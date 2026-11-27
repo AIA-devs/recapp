@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "dark-mode-checklist",
+  "template": "checklist",
+  "title": "Dark mode: what was asked and what was done",
+  "summary": "Dark mode works across the app and follows the system. Charts are partly done, dark emails were dropped by agreement, and two risks remain.",
+  "asks": [
+    {"id": "switch", "label": "A dark mode switch", "result": "done", "details": ["In Settings, under Appearance"]},
+    {"id": "system", "label": "Follow the system setting"},
+    {"id": "remember", "label": "Remember the choice"},
+    {"id": "charts", "label": "Charts in dark mode", "outcome": "Two of the five charts so far"},
+    {"id": "emails", "label": "Dark emails", "details": ["The order and welcome emails"], "outcome": "Kept light by agreement: mail apps restyle emails"},
+    {"id": "contrast", "label": "Readable contrast", "result": "done", "details": ["Every text at least 4.5 to 1"]}
+  ],
+  "work": [
+    {"id": "tokens", "label": "Theme colour tokens", "answers": ["switch", "contrast"], "ref": [{"file": "web/src/theme/tokens.css"}]},
+    {"id": "toggle", "label": "Switch in Settings", "answers": ["switch"], "ref": [{"file": "web/src/settings/Appearance.tsx", "symbol": "ThemeSwitch"}]},
+    {"id": "audit", "label": "Contrast check in CI", "answers": ["contrast"], "ref": [{"file": "web/scripts/contrast.ts"}]},
+    {"id": "media", "label": "System theme hook", "details": ["Listens to prefers-color-scheme"], "answers": ["system"], "hidden": true, "ref": [{"file": "web/src/theme/useSystemTheme.ts"}]},
+    {"id": "storage", "label": "Saved in the browser", "details": ["localStorage, key \"theme\""], "answers": ["remember"], "hidden": true},
+    {"id": "chart-theme", "label": "Chart theme", "answers": ["charts"], "hidden": true, "ref": [{"file": "web/src/charts/theme.ts"}]},
+    {"id": "buttons", "label": "Button styles cleaned up", "details": ["Needed so both themes share one set of buttons"], "change": "changed", "hidden": true, "ref": [{"file": "web/src/ui/Button.tsx"}]}
+  ],
+  "risks": [
+    {"id": "flash", "label": "Light flash on first load", "level": "medium", "details": ["The saved choice is read after the first paint"], "about": ["storage", "remember"], "hidden": true},
+    {"id": "docs", "label": "Old screenshots in docs", "level": "low", "about": ["switch"], "hidden": true}
+  ],
+  "steps": [
+    {"part": "Done first", "say": "Six things were asked for dark mode. Two of them were simple and are already done: the switch, and readable contrast in both themes.", "focus": ["switch", "contrast", "tokens", "toggle", "audit"]},
+    {"part": "The rest of the list", "say": "The page also follows the system setting, and it remembers the viewer's choice in the browser.", "show": ["media", "storage"], "check": {"system": "done", "remember": "done"}, "focus": ["system", "remember", "media", "storage"]},
+    {"say": "Charts are only partly done: so far two of the five charts support the dark theme.", "show": ["chart-theme"], "check": {"charts": "partly"}, "set": {"chart-theme": {"status": "busy", "badge": "2 of 5"}}, "focus": ["charts", "chart-theme"]},
+    {"title": "Dropped by agreement", "say": "Dark emails were dropped on purpose, after a short discussion: most mail apps change how an email looks on their own.", "check": {"emails": "dropped"}, "focus": ["emails"], "callout": [{"at": "emails", "text": "Agreed in the chat at 01:40"}]},
+    {"part": "Not asked for", "say": "One piece of work was not asked for. The button styles were cleaned up, because both themes needed one shared set of buttons.", "show": ["buttons"], "focus": ["buttons"], "pulse": ["buttons"]},
+    {"part": "Open risks", "say": "Two risks remain. A page may flash light for a moment before the saved choice is read, and the screenshots in the docs still show only the light theme.", "show": ["flash", "docs"], "set": {"chart-theme": {"status": null}}, "focus": ["flash", "docs"], "camera": ["flash", "docs", "storage"]}
+  ]
+}

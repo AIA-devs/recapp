@@ -16,6 +16,18 @@ Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`.
 | V7 Composition | todo | | | |
 | V8 Kit and polish | todo | | | |
 
+## Template contracts
+
+A template is built only from an accepted contract. The contracts of `flow`, `sequence`, `pipeline` and `table` are sections 5 to 8 of `visuals/SPEC.md`, accepted with V0. The others are files in `visuals/spec/`, each with two or three example scenes in `visuals/examples/`.
+
+| Template | State | Updated |
+| --- | --- | --- |
+| `timeline` | accepted after two review rounds | 2026-11-27 23:45 |
+| `checklist` | accepted after two review rounds | 2026-11-27 23:45 |
+| `states` | review round 3 | 2026-11-27 23:45 |
+| `chart`, `code` | review round 2 | 2026-11-27 23:27 |
+| `schema`, `tree`, `buckets`, `layout` | review round 1 | 2026-11-27 23:24 |
+
 ## For the core
 
 - The core's contract in `docs/PLAN.md` is honoured: `mount(container, visual, options)` with `goTo` and `destroy`, step `-1`, `onSelect`, `catalog.json`. The exact behaviour is in `visuals/SPEC.md` section 12.

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "order-emails-checklist",
+  "template": "checklist",
+  "title": "Order emails: what was asked and what was done",
+  "summary": "Six things were asked for the order emails. Three are done, one was done differently by agreement, one is partly done, and one is not done.",
+  "asks": [
+    {"id": "email", "label": "Send a confirmation email", "note": "From the first message of the chat: every order should get an email."},
+    {"id": "fast", "label": "Keep checkout fast", "details": ["Checkout must not wait for the email"]},
+    {"id": "retry", "label": "Retry when sending fails", "details": ["Up to three times"], "outcome": "Three attempts, with a longer pause each time"},
+    {"id": "provider", "label": "Use SendGrid", "outcome": "A provider interface, agreed; SendGrid is the first"},
+    {"id": "tests", "label": "Tests for the new flow", "details": ["From the order to the email"], "outcome": "Unit tests added, no end-to-end test"},
+    {"id": "unsubscribe", "label": "Unsubscribe link", "details": ["In every email"], "outcome": "Needs a settings page the shop does not have"}
+  ],
+  "work": [
+    {"id": "queue", "label": "Events queue", "answers": ["fast", "email"], "hidden": true, "ref": [{"file": "api/src/orders/events.ts", "symbol": "publishOrderCreated"}]},
+    {"id": "worker", "label": "Mailer worker", "details": ["Three attempts with backoff"], "answers": ["email", "retry"], "hidden": true, "ref": [{"file": "worker/src/mailer.ts", "symbol": "sendConfirmation"}]},
+    {"id": "iface", "label": "Email provider interface", "answers": ["provider"], "hidden": true, "ref": [{"file": "worker/src/provider.ts", "symbol": "EmailProvider"}]},
+    {"id": "unit", "label": "Unit tests", "details": ["14 new tests, all passing"], "answers": ["tests"], "hidden": true, "ref": [{"file": "worker/src/mailer.test.ts"}]}
+  ],
+  "risks": [
+    {"id": "twice", "label": "A retry may send twice", "level": "medium", "details": ["If the provider times out after sending"], "about": ["worker", "retry"], "hidden": true},
+    {"id": "quota", "label": "SendGrid daily quota", "level": "low", "details": ["100 000 emails a day on the current plan"], "about": ["iface"], "hidden": true}
+  ],
+  "steps": [
+    {"part": "What was asked", "say": "Here is what was asked for the order emails: six things in all. None of them is checked yet."},
+    {"part": "What was done", "say": "The confirmation email is sent by a new mailer worker, which reads orders from a new events queue.", "show": ["queue", "worker"], "check": {"email": "done"}, "focus": ["email", "queue", "worker"]},
+    {"say": "Checkout stays fast, because the API only drops a message into the queue and answers at once.", "check": {"fast": "done"}, "focus": ["fast", "queue"], "callout": [{"at": "fast->queue", "text": "The API does not wait for the email"}]},
+    {"say": "A failed send is retried up to three times, with a longer pause each time.", "check": {"retry": "done"}, "focus": ["retry", "worker"]},
+    {"title": "Changed on the way", "say": "SendGrid was asked for. With your agreement the code talks to a small provider interface instead, and SendGrid is its first provider.", "show": ["iface"], "check": {"provider": "changed"}, "set": {"provider": {"badge": "agreed"}}, "focus": ["provider", "iface"]},
+    {"say": "Unit tests were added, but there is no end-to-end test yet. The unsubscribe link is not done: it needs a settings page that the shop does not have.", "show": ["unit"], "check": {"tests": "partly", "unsubscribe": "not-done"}, "focus": ["tests", "unit", "unsubscribe"], "pulse": ["unsubscribe"]},
+    {"part": "Open risks", "say": "Two risks remain. A retry after a timeout may send the same email twice, and the SendGrid plan caps the emails per day.", "show": ["twice", "quota"], "focus": ["twice", "quota"], "pulse": ["twice"]}
+  ]
+}
