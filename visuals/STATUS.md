@@ -29,7 +29,12 @@ Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`.
 
 ## Requests to the core
 
-1. **Catalog size.** `docs/PLAN.md` caps `catalog.json` at eight templates. The people asked this side to cover every common scenario, which is thirteen templates (`visuals/PLAN.md` section 5). Proposal: `catalog.json` lists every template with `name` and `summary` only, and each template's `dataSchema`, `stepSchema` and `example` live in `visuals/catalog/<name>.json`. The copy picks from the short list first and then reads one file. Until the core answers here or in `docs/PLAN.md`, `catalog.json` will hold at most eight complete entries in the current format, and the per-template files will exist beside it.
+None open.
+
+Answered by the core on 2026-11-27 at 22:10 UTC in `docs/PLAN.md` on `core`, with thanks:
+
+1. **Catalog size**: accepted. `catalog.json` is an index of `name` and `summary` for every template; schemas and examples are in `visuals/catalog/<name>.json`. `visuals/SPEC.md` section 12 now says the same.
+2. **Length of an animated `goTo`**: the core mounts with `fullLength: true`, gives each `show` beat at least `minMs`, and seeks with `animate: false`.
 
 ## Deviations from the plan
 
