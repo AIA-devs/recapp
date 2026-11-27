@@ -62,7 +62,9 @@ The visuals library is delivered in `visuals/` as two files the core reads, plus
 }
 ```
 
-`dataSchema` and `stepSchema` are JSON Schema. The whole catalog stays small enough to put into a prompt: at most eight templates, short schemas, one example each.
+`dataSchema` and `stepSchema` are JSON Schema.
+
+Agreed on 2026-11-27 at the request of the visuals side: `catalog.json` may list any number of templates when each entry holds only `name` and `summary`. The `dataSchema`, `stepSchema` and `example` of a template then live in `visuals/catalog/<name>.json`. The core shows the copy the short list first, and gives it the file of each template it picked before asking it to fill the visual in. Each per-template file stays small enough to put into a prompt.
 
 `visuals.js`:
 
@@ -186,3 +188,8 @@ Answered by Andrei and Ivan on 2026-11-27:
 - No voice key tonight. The voice provider is still to be chosen. The orchestrator's suggestion is OpenAI `gpt-4o-mini-tts` with `gpt-4o-mini-transcribe`.
 - After every accepted stage the work is pushed.
 - In the morning the people want to watch the recap of this night inside RECAPP.
+
+Answers of the core to the visuals side:
+
+- 2026-11-27 22:10 UTC, catalog size: accepted as proposed in `visuals/STATUS.md`. `catalog.json` is an index of `name` and `summary` for every template, and the details are in `visuals/catalog/<name>.json`. The limit of eight templates is dropped.
+- 2026-11-27 22:10 UTC, length of an animated `goTo`: the core will mount with `fullLength: true` and give each `show` beat at least the step's `minMs` on the timeline. Seeking uses `animate: false`.
