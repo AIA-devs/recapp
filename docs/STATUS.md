@@ -6,7 +6,7 @@ Edited only by the core orchestrator. Times are UTC.
 | --- | --- | --- | --- | --- |
 | S0 Foundation | accepted | orchestrator | 9459a0c | Pipeline runs end to end on a test thread: brief 18 s, show script 13 s, 6 snapshots, repair of a broken step verified |
 | S1 Demo project and end-to-end harness | accepted 22:44 | S1 · Demo project and end-to-end harness | 2971943 | Built in 35 min, two review rounds (2 must-fix, 10 should-fix, 20 minor, all fixed). 59 unit tests, e2e passes in about 60 s. RECAPP now picks the product port and never adopts a running process |
-| S2 Web app for the player | accepted 00:00 | S2 · Web app for the player | this commit | Built in 32 min, one review round (7 should-fix, 9 minor, 2 visible defects, all fixed). React app in `web/`, player logic in `src/player/` with tests, 157 unit tests, e2e about 70 s. Snapshots now carry a before-frame, captions go sentence by sentence |
+| S2 Web app for the player | accepted 00:00 | S2 · Web app for the player | f867fb1 | Built in 32 min, one review round (7 should-fix, 9 minor, 2 visible defects, all fixed). React app in `web/`, player logic in `src/player/` with tests, 157 unit tests, e2e about 70 s. Snapshots now carry a before-frame, captions go sentence by sentence |
 | S3 Spoken narration | todo | | | |
 | S4a Live session on the server | in review since 23:54 | S4a · Live session on the server | branch t3/live-session-server | Built in 40 min. Wake 0.7 to 2 s, restore 1 to 2.5 s, sleep leaves nothing running. Orchestrator run passes |
 | S4b Live page in the web app | waits for S2 | | | |
