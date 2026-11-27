@@ -1,6 +1,6 @@
 # Visuals library: contract
 
-Version 0.6, 2026-11-27. Version 0.5 was accepted by review round 4; 0.6 only records what the core agreed to on 2026-11-27 at 22:10 UTC (section 12: the catalog in two levels, and `fullLength`). This file is the contract between the visuals library and everything around it: the model that writes scenes, the core that plays them, and the threads that build the library. If code and this file disagree, this file wins until the visuals orchestrator changes it.
+Version 0.7, 2026-11-27. Version 0.5 was accepted by review round 4; 0.6 only records what the core agreed to on 2026-11-27 at 22:10 UTC (section 12: the catalog in two levels, and `fullLength`). Version 0.7 adds 3.10, the exact ways in which a template extends the common rules, and with it two small changes: numbers are shown in their shortest form (3.10 point 8, section 8), and the pipeline token starts at T1 like every mover (3.10 point 7). This file is the contract between the visuals library and everything around it: the model that writes scenes, the core that plays them, and the threads that build the library. If code and this file disagree, this file wins until the visuals orchestrator changes it.
 
 Version 0.3 added step −1, optional narration, time inside a step (3.8), drill-down into a node (section 5), playback driven from outside (section 11), delivery to the core (section 12) and the palette of three neutral tones and one accent (section 13). Version 0.4 applies the findings of `visuals/reviews/V0-round-3.md`: what leaves the picture and what repeats (3.8), a unique list of actions, the size of a node with an inner flow, the library's clock, `retime`, the viewer's view, `goTo` within the core's contract, `validateVisual`, and one place on an object for each fact (section 13). Version 0.5 applies the findings of `visuals/reviews/V0-round-4.md`, none of them blocking: loops on the clock, where a packet is at any moment, a node that opens without growing, a fully ordered list of actions, the first step of a scene in a deck, the look of table parts and of lines, and the camera of the viewer's view.
 
@@ -10,7 +10,7 @@ A **scene** is a JSON description of one picture plus a list of **steps**. Each 
 
 ## 2. Terms
 
-- **Template**: a kind of picture. This version defines four: `flow`, `sequence`, `pipeline`, `table`. Others are added by later stages under the same rules.
+- **Template**: a kind of picture. This file defines four: `flow`, `sequence`, `pipeline`, `table`. Others are defined in `visuals/spec/<name>.md` under the rules of 3.10.
 - **Object**: anything in a scene that a step can change and the viewer can select: a node, an edge, a group, a participant, a message, a stage, a lane, a table, a column, a row, a cell.
 - **Step**: one beat of the story.
 - **State**: what every object looks like at a given step.
@@ -30,7 +30,7 @@ Steps are numbered from 0 everywhere in the data and the API. Step −1 is the s
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | See 3.1 |
-| `label` | yes | Short text drawn in the picture. Optional for edges. Rows have none |
+| `label` | yes | Short text drawn in the picture. Optional for edges. Rows have none. A template says the same for each of its object types (3.10) |
 | `note` | no | One or two sentences: what this object is and what it does in the work being explained. Not drawn. Shown on hover and given to the agent when the object is selected |
 | `ref` | no | Where it lives in the code: array of `{ "file": string, "line"?: number, "symbol"?: string }`. `file` is relative to the repository root, `line` counts from 1 |
 | `data` | no | Flat map of extra facts. Keys are any text of 1 to 40 characters, values are string, number or boolean. Given to the agent on selection |
@@ -174,8 +174,9 @@ Actions with the same start are listed by kind in this order: `appear`, `disappe
 
 - Let T0 be 800 when the step has a `camera`, `open` or `scene` action, otherwise 0.
 - `camera`, `open` and `scene` start at 0 and last 800 ms.
-- Every other action except packets, messages and the waiting changes below starts at T0. It lasts 800 ms, or 300 ms for `callout`, `pulse` and `title`.
-- Let T1 be T0 + 800 when the step has `appear` actions, otherwise T0. Packets and messages wait for what appears.
+- Every other action except packets, messages, movers (3.10) and the waiting changes below starts at T0. It lasts 800 ms, or 300 ms for `callout`, `pulse` and `title`.
+- The pipeline `token` is a mover: it starts at T1 and lasts 800 ms.
+- Let T1 be T0 + 800 when the step has `appear` actions, otherwise T0. Packets, messages and movers wait for what appears.
 - Messages are drawn one after another from T1, 500 ms each, in array order.
 - Packets fly in groups (section 5). The first group starts at T1. A packet takes 1200 ms for each edge of its path, whatever the length of the edge on screen. A group starts when every packet of the group before it has arrived.
 - A packet is drawn only from its start to its end. It is not drawn before it starts, and it vanishes when it arrives. At time t it is at the fraction e(u) of the length of its whole path, where u = (t − start) / duration and e is the curve `cubic-bezier(0.42, 0, 0.58, 1)`. It does not slow down at the nodes it passes. The `camera` action and the change of the frame in the `open` action follow the same curve. Fades are linear.
@@ -227,6 +228,25 @@ Going over a recommended value gives a warning. Going over a hard value is a val
 | Scene and deck `title` | 60 | 120 |
 | `summary`, `note` | 200 | 400 |
 | Cell value and `data` value as text | 24 | 60 |
+
+### 3.10 What a template may add
+
+The four templates of this file are defined in sections 5 to 8. Every other template has its own file, `visuals/spec/<name>.md`, with the same standing as a section here. Where sections 3, 10 and 13 name the object types, fields and action kinds of the first four templates, read the lists as open: a template adds to them, in exactly these ways, and states each one.
+
+1. **Object types.** For each type: its fields; whether `label` is required, optional or absent, and what label the selection gives an object that has none; whether it may be `hidden` and named in `show` and `hide`; which patch keys of `set` it accepts; its place in the Tab order; its item `type` in the selection, any extra item fields and its relation roles.
+2. **Lines.** A template may declare an object type to be a line: an object with two ends, as an edge or a message is. A line follows every rule this file gives for edges: it is drawn only when both its ends are (3.5), focus rules 3 and 4 apply to it (3.4), it has an `appear` or `disappear` of its own when an end appears or disappears (3.8), and it looks as section 13 says lines look.
+3. **Containers.** A template may declare containers. The parts of any container move with the container's `appear` or `disappear` and have none of their own.
+4. **Step fields.** For each: lasting or momentary, its initial value, and what a jump to any step shows. A template's lasting fields are applied where `apply` and `at` are, before `open`, `show`, `hide`, `set`, `mark` and `camera`, in the order the template states. `set` keeps its four keys in every template; what they cannot say, a template field says.
+5. **Never dimmed.** A template may name things that focus never dims, as packets, callouts, the title and the pipeline item are.
+6. **Action kinds.** For each: its id form, its exact source, its `targets`, its duration, and its start, which is one of: at T0; at T1; as a mover (point 7). In the order of actions with the same start, the kinds a template adds sit between `token` and the table kinds, in the order the template lists them.
+7. **Movers.** A mover is a thing that stays in the picture between its actions and moves only during them: the pipeline item, a token on a state, a "now" line. The template says where the mover is at step −1. A move starts at T1 and follows the curve of 3.8. A template may declare that a `set`, `mark` or `pulse` on the object where a move ends waits for that move, exactly as a waiting change waits for a packet; `retime` then treats it as it treats a waiting change. The pipeline's `token` is a mover in this sense.
+8. **Numbers as text.** A number the author gave is shown as the shortest decimal text that reads back to the same number: `1.50` in the JSON is shown as `1.5`, and an author who needs `1.50` writes a string. Where a template computes a number, its section gives the rounding and the format.
+9. **References.** A template may narrow 3.6, for example by letting steps name only ids the author wrote. It may not widen it.
+10. **Selection text.** The `text` of section 10 is made of sentence patterns. A template gives the patterns for its item types and may add sentences.
+11. **Limits**, recommended and hard.
+12. **Validation errors** of its own, each with the hint a model needs to repair its scene.
+
+A template may change nothing else: not the meaning of the common fields, not the step as a state, not time as a pure function, not the default schedule, not the four colours or the place each fact has on an object.
 
 ## 4. Scene
 
@@ -388,7 +408,7 @@ For data: what rows looked like before and after.
 
 **Table**: common fields plus `columns` and `rows`. **Column**: `id`, `label`, optional `sublabel` (type or constraint, drawn under the header), optional `align`: `"left"` (default) or `"right"`, optional `note`, `ref`, `data`, `change`. **Row**: `id`, `cells`, optional `note`, `ref`, `data`, `change`. Rows have no `label`.
 
-Cell values are string, number, boolean or null. Numbers are drawn exactly as the JSON writes them, booleans as `true` and `false`. A `null` cell is drawn as an italic `null` in the middle tone (section 13). A missing cell is drawn empty.
+Cell values are string, number, boolean or null. Numbers are drawn as 3.10 point 8 says, booleans as `true` and `false`. A `null` cell is drawn as an italic `null` in the middle tone (section 13). A missing cell is drawn empty.
 
 Ids of the parts of a table, used in steps and in the selection:
 
@@ -688,4 +708,4 @@ The reviewer judges the result against this section.
 
 Nested groups, edges and packets that cross levels of drill-down, templates other than flow inside a node, branching pipelines, loop and alternative frames in a sequence, a "wait" message style, timing written inside the scene, free drawing, 3D, editing a scene from the picture, a hover event.
 
-Templates planned by later stages, each with its own section in this file: `states`, `timeline`, `schema`, `chart`, `code`, `tree`, `buckets`, `layout`, `checklist`, and scenes that put two templates side by side.
+Templates defined outside this file, each in `visuals/spec/<name>.md`: `states`, `timeline`, `schema`, `chart`, `code`, `tree`, `buckets`, `layout`, `checklist`. Scenes that put two templates side by side come with a later stage.

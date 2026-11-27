@@ -36,7 +36,7 @@ From the team discussions of 2026-11-27 and from `docs/PLAN.md`. Not optional.
    - writes its own tests for what it suspects and runs the whole test suite;
    - runs the playground in a headless browser, takes screenshots of every example at every step in both themes, looks at them, and tries to break the interaction.
 4. **Findings go back to the thread that wrote the code.** The builder fixes, a reviewer checks again. The loop ends only when a reviewer reports no blocking findings and the orchestrator has looked at the screenshots itself.
-5. **Up to three tasks at the same time**, builders and reviewers counted together, plus short reviews of documents. Ivan allowed this on 2026-11-27 so that more is ready by the morning; it overrides, for this side only, the rule of `docs/PLAN.md` that stages never overlap. What keeps it from turning into a mess:
+5. **Up to three tasks that build or test code at the same time**, builders and reviewers counted together. Tasks that only write or review contract documents run beside them while memory allows. Ivan allowed this on 2026-11-27 so that more is ready by the morning; it overrides, for this side only, the rule of `docs/PLAN.md` that stages never overlap. What keeps it from turning into a mess:
    - a task starts only when everything it builds on is accepted, or is fixed by the contract;
    - parallel tasks own different folders, listed in each task's brief, and never edit each other's files;
    - threads do not commit, switch branches or stash. The orchestrator commits each task by its paths when it is accepted;
@@ -100,7 +100,7 @@ A stage is accepted when every point of its definition holds, a reviewer has no 
 
 ### V0. Contract
 
-Owner: orchestrator. `visuals/SPEC.md` with the common rules and the `flow` template, example scenes, reviewed by an independent reviewer until accepted. Sections for other templates are added in the stage that builds them.
+Owner: orchestrator. `visuals/SPEC.md` with the common rules and the templates `flow`, `sequence`, `pipeline` and `table`, example scenes, reviewed by an independent reviewer until accepted. The contract of every other template is a file `visuals/spec/<name>.md`, written under SPEC 3.10 by a separate thread, reviewed the same way, and accepted before the template is built.
 
 ### V1. Engine and the flow template
 
@@ -170,7 +170,7 @@ Review the core's latest pushed stage into `docs/reviews/<stage>.md`, and help t
 
 Every 30 minutes the orchestrator is woken and verifies:
 
-1. at most three tasks run at once, and each of them builds only on accepted work or on the contract;
+1. at most three tasks that build or test code run at once, and every task builds only on accepted work or on the contract;
 2. nothing is built on a task that has not passed its review;
 3. every accepted stage has its review files and a commit, pushed when access allows;
 4. the active thread is alive and moving, not waiting on a question nobody answered;
