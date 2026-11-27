@@ -30,7 +30,7 @@ Not tonight: landing page, mobile app, iOS simulators, native desktop apps, agen
 ## Rules for both sides
 
 - Branches: both sides start from `main`. The core works on `core`, the visuals library on `visuals`. Each side pushes its own branch after every accepted stage, and reads the other side's progress with `git fetch` and `git show origin/<branch>:<status file>`. The core merges `visuals` into `core` in S7, and the merged result goes to `main`.
-- Stages run in the fixed order below. A stage starts only after the previous one is accepted and pushed. No two stages of one side run at the same time.
+- Stages run in the fixed order below. A stage starts only after the previous one is accepted and pushed. Parts of stages may overlap only as written in "Parallel work inside the core".
 - Each stage is built in its own thread. When the thread reports it is done, the stage is reviewed: the code is read for mistakes, and the orchestrator runs the product and checks every acceptance line by eye. Findings go back to the thread that wrote the code. This repeats until nothing is left.
 - After acceptance: commit, push, update the status file. Each side edits only its own status file: `docs/STATUS.md` on `core`, `visuals/STATUS.md` on `visuals`.
 - A side that finishes early reviews the other side's latest pushed stage and writes its findings to `docs/reviews/<stage>.md`.
@@ -97,6 +97,99 @@ Behaviour the core relies on:
 - `onSelect` fires when the viewer clicks an element, so a question can carry what was selected.
 
 How the core uses it: the show has beats of kind `show` that name a step, the timeline calls `goTo` at those moments, and seeking calls `goTo` with `animate: false`. The core validates `data` and `steps` against the schemas and asks the copy to repair what does not match. Until the library is pushed, the core draws static Mermaid diagrams in the same place.
+
+## Parallel work inside the core
+
+Since 23:10 UTC on 2026-11-27, with Andrei's permission, core stages may overlap where they do not touch the same files. S4 and S5 are split into a server half, built now, and an interface half, built on the web app once S2 is accepted.
+
+| Part | What | Where | Model |
+| --- | --- | --- | --- |
+| S4a | Live session on the server | its own worktree | Fable high |
+| S5a | Questions and answers on the server | its own worktree | Opus xhigh |
+| S4b | Live page in the web app | after S2 is accepted | Opus xhigh |
+| S5b | Ask tab in the web app | after S2 is accepted | Opus xhigh |
+
+Rules for parts that run at the same time:
+
+- Each works in its own worktree and commits there. Only the orchestrator pushes and merges, and it merges a part into `core` after its review.
+- A part keeps its code in its own folder (`src/live/`, `src/ask/`), registers its routes from one function, and puts its end-to-end checks in its own file under `src/e2e/`, so that shared files change by a line or two.
+- The two halves of a stage meet at the interfaces below. A half that needs something the interface lacks asks the orchestrator instead of inventing it.
+
+### Live session interface (S4a provides, S4b and S5a use)
+
+The page is 1280 by 800 CSS pixels, the same as the snapshots.
+
+```ts
+interface LiveStatus {
+  state: "asleep" | "waking" | "ready" | "restoring" | "failed";
+  snapshotId: number | null;
+  offScript: boolean;
+  url: string | null;
+  error: string | null;
+}
+```
+
+`snapshotId` is the snapshot whose state the page was last brought to. `offScript` turns true when the viewer or the copy acts on the page after that.
+
+- `GET /api/recaps/:id/live` returns `LiveStatus`.
+- `POST /api/recaps/:id/live/wake` starts the product and the browser if they are not running and returns `LiveStatus` at once.
+- `POST /api/recaps/:id/live/sleep` stops them and returns `LiveStatus`.
+- WebSocket `/api/recaps/:id/live/stream`. Connecting wakes the session.
+  - Server to client, text: `{ "type": "status", ...LiveStatus }` on every change and once on connect. Binary: one JPEG of the page, the latest one sent on connect.
+  - Client to server, text:
+    - `{ "type": "restore", "snapshotId": 4 }` brings the page to the state right after that snapshot, by replaying the show's actions.
+    - `{ "type": "pointer", "action": "move" | "down" | "up" | "wheel", "x": 0, "y": 0, "button": 0, "deltaX": 0, "deltaY": 0 }`
+    - `{ "type": "key", "action": "down" | "up", "key": "Enter", "code": "Enter", "shift": false, "control": false, "alt": false, "meta": false }`
+    - `{ "type": "text", "text": "hello" }` for typed or pasted text.
+- The session sleeps after preparation and after ten idle minutes. Nothing of it runs while asleep.
+
+For code inside the local process, `src/live/index.ts` exports:
+
+```ts
+interface LivePage {
+  status(): LiveStatus;
+  restore(snapshotId: number): Promise<void>;
+  act(beat: Beat): Promise<{ url: string; status: number | null }>;
+  look(): Promise<{ url: string; title: string; aria: string }>;
+}
+
+function livePage(recapId: string): LivePage;
+```
+
+`act` takes the same action fields as a `do` beat of the show and wakes the session if needed.
+
+### Ask interface (S5a provides, S5b uses)
+
+```ts
+interface Moment {
+  time: number;
+  pointIndex: number;
+  beatIndex: number;
+  snapshotId: number | null;
+  url: string | null;
+}
+
+interface Question {
+  id: string;
+  text: string;
+  at: Moment;
+  askedAt: string;
+  status: "waiting" | "answering" | "done" | "failed";
+  answer: string;
+  actions: { text: string; snapshotFile: string | null }[];
+  error: string | null;
+}
+```
+
+- `POST /api/recaps/:id/questions` with `{ "text": "...", "at": Moment }` returns `{ "id": "..." }`.
+- `GET /api/recaps/:id/questions` returns `Question[]`, oldest first. Questions are kept with the recap.
+- `GET /api/recaps/:id/events` is a server-sent event stream:
+  - `question`: the whole `Question`, when it is created and whenever its status or actions change.
+  - `answer`: `{ "id": "...", "delta": "..." }`, text to append to the answer.
+  - `player`: `{ "seek": 63500 }`, when the copy points the viewer at a moment of the show.
+- Moments inside an answer are written as `m:ss`, and the web app turns them into links that seek.
+- One question is answered at a time per recap. Others wait in order.
+- While answering, the copy has read-only tools for the project and three tools from RECAPP: look at the live page, act on it (the same action fields as a `do` beat), and point the viewer at a moment. S6 adds a tool that records a change request.
 
 ## Core stages
 
