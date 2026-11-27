@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "recapp-pipeline",
+  "template": "pipeline",
+  "title": "From finished work to a talk",
+  "summary": "What recapp does between the moment a coding agent finishes and the moment you ask for the report.",
+  "item": "Night task",
+  "lanes": [
+    {"id": "agent", "label": "Coding agent"},
+    {"id": "recapp", "label": "recapp"},
+    {"id": "you", "label": "You"}
+  ],
+  "stages": [
+    {"id": "done", "label": "Work finished", "sublabel": "5 am", "lane": "agent", "note": "The coding agent ends its task and calls recapp."},
+    {"id": "context", "label": "Pull context", "sublabel": "from the chat", "lane": "recapp", "note": "recapp reads what was asked and what was done from the chat where the work happened."},
+    {"id": "copy", "label": "Copy the thread", "sublabel": "fast copy", "lane": "recapp", "note": "A copy of the working thread leads the talk, so the original chat stays clean."},
+    {"id": "script", "label": "Plan the story", "sublabel": "steps and key points", "lane": "recapp", "note": "The copy decides what to say and what to show: a warm-up, then the key points."},
+    {"id": "record", "label": "Prepare the show", "sublabel": "browser and diagrams", "lane": "recapp", "note": "The app is opened in a browser, diagrams are generated, everything is saved so it starts instantly."},
+    {"id": "sleep", "label": "Wait", "sublabel": "nothing running", "lane": "recapp", "note": "Until you ask, nothing uses memory."},
+    {"id": "talk", "label": "Give the report", "sublabel": "10 am", "lane": "you", "note": "You say: give me the report. The show is ready in a minute or two, with voice."}
+  ],
+  "steps": [
+    {"say": "This is the path from a finished night task to the report you hear in the morning."},
+    {"part": "At night", "say": "The coding agent finishes at five in the morning and hands over to recapp.", "at": "done"},
+    {"say": "recapp pulls the context from the chat: what you asked for and what was done.", "at": "context"},
+    {"say": "It makes a copy of the working thread. The copy knows everything the agent knows and will lead the talk.", "at": "copy"},
+    {"say": "The copy plans the story: a short warm-up and the key points worth stopping at.", "at": "script"},
+    {"say": "Then it prepares the show: opens the app in a browser, draws the diagrams, and saves each key moment.", "at": "record", "callout": [{"at": "record", "text": "The slowest stage"}]},
+    {"part": "In the morning", "say": "Now it waits. Nothing is running, nothing eats memory.", "at": "sleep", "set": {"sleep": {"badge": "5 hours"}}},
+    {"say": "At ten you say: give me the report. In a minute or two the show starts, and you can stop it and ask at any moment.", "at": "talk", "set": {"sleep": {"badge": null}}, "pulse": ["talk"]}
+  ]
+}
