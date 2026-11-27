@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "login-refresh",
+  "template": "sequence",
+  "title": "Login with a refresh token",
+  "summary": "The access token now lives 15 minutes and is renewed silently with a refresh token.",
+  "participants": [
+    {"id": "browser", "kind": "client", "label": "Browser"},
+    {"id": "api", "kind": "service", "label": "API", "ref": [{"file": "api/src/middleware/auth.ts"}]},
+    {"id": "auth", "kind": "service", "label": "Auth service", "change": "changed", "note": "Issues and checks tokens. Now issues two tokens instead of one.", "ref": [{"file": "auth/src/tokens.ts", "symbol": "issuePair"}]},
+    {"id": "db", "kind": "database", "label": "Sessions", "note": "Stores refresh tokens so they can be revoked."}
+  ],
+  "messages": [
+    {"id": "login", "from": "browser", "to": "auth", "label": "POST /login"},
+    {"id": "save", "from": "auth", "to": "db", "label": "save refresh token", "change": "added"},
+    {"id": "pair", "from": "auth", "to": "browser", "label": "access + refresh", "style": "reply", "change": "changed", "note": "Access token: 15 minutes. Refresh token: 30 days, in an HttpOnly cookie."},
+    {"id": "call", "from": "browser", "to": "api", "label": "GET /orders"},
+    {"id": "expired", "from": "api", "to": "browser", "label": "401 expired", "style": "reply"},
+    {"id": "refresh", "from": "browser", "to": "auth", "label": "POST /refresh", "change": "added"},
+    {"id": "check", "from": "auth", "to": "db", "label": "is it revoked?", "change": "added"},
+    {"id": "rotate", "from": "auth", "to": "auth", "label": "rotate refresh token", "style": "async", "change": "added", "note": "The old refresh token is replaced, so a stolen one stops working."},
+    {"id": "newpair", "from": "auth", "to": "browser", "label": "new access token", "style": "reply", "change": "added"},
+    {"id": "retry", "from": "browser", "to": "api", "label": "GET /orders", "note": "The same request, repeated with the new token. The user notices nothing."},
+    {"id": "ok", "from": "api", "to": "browser", "label": "200 OK", "style": "reply"}
+  ],
+  "steps": [
+    {"part": "Logging in", "say": "Four parties take part: the browser, our API, the auth service and the sessions store."},
+    {"say": "The user logs in. The auth service saves a refresh token and returns two tokens: a short-lived access token and a long-lived refresh token.", "at": "pair", "callout": [{"at": "pair", "text": "Access: 15 min. Refresh: 30 days"}]},
+    {"part": "Fifteen minutes later", "say": "Some time later the browser asks for orders. The access token has expired, so the API answers 401.", "at": "expired", "set": {"api": {"status": "error"}}},
+    {"say": "This is the new behaviour. The browser quietly asks the auth service for a new access token. The service checks that the refresh token was not revoked.", "at": "newpair", "focus": ["refresh", "check", "rotate", "newpair"], "set": {"api": {"status": "idle"}}},
+    {"say": "The browser repeats the request with the new token and gets its answer. The user stays logged in and sees no error.", "at": "end", "pulse": ["ok"]}
+  ]
+}

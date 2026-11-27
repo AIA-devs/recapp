@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "order-status-migration",
+  "template": "table",
+  "title": "Orders get a status",
+  "summary": "A migration adds a status column, fills it for old orders and records each change in a history table.",
+  "tables": [
+    {
+      "id": "orders",
+      "label": "orders",
+      "note": "One row per order.",
+      "ref": [
+        {"file": "db/migrations/0042_order_status.sql"}
+      ],
+      "columns": [
+        {"id": "id", "label": "id", "align": "right"},
+        {"id": "customer", "label": "customer"},
+        {"id": "total", "label": "total", "align": "right"},
+        {"id": "paid-at", "label": "paid_at"}
+      ],
+      "rows": [
+        {"id": "r1", "cells": {"id": 101, "customer": "anna@example.com", "total": "49.00", "paid-at": "2026-11-20"}},
+        {"id": "r2", "cells": {"id": 102, "customer": "boris@example.com", "total": "15.50", "paid-at": null}},
+        {"id": "r3", "cells": {"id": 103, "customer": "vera@example.com", "total": "230.00", "paid-at": "2026-11-26"}},
+        {"id": "r4", "cells": {"id": 104, "customer": "test@example.com", "total": "0.00", "paid-at": null}}
+      ]
+    },
+    {
+      "id": "history",
+      "label": "order_status_history",
+      "hidden": true,
+      "change": "added",
+      "note": "One row per status change, so we can see when and why an order moved.",
+      "columns": [
+        {"id": "order", "label": "order_id", "align": "right"},
+        {"id": "from", "label": "from"},
+        {"id": "to", "label": "to"},
+        {"id": "at", "label": "at"}
+      ],
+      "rows": []
+    }
+  ],
+  "steps": [
+    {"part": "Before", "say": "This is the orders table before the change. Whether an order is paid can only be guessed from the paid_at date.", "focus": ["orders.paid-at"]},
+    {"part": "The migration", "say": "The migration adds a status column, and every existing order starts as new. It also removes a leftover test order.", "apply": [{"table": "orders", "addColumn": {"id": "status", "label": "status", "sublabel": "text NOT NULL"}, "fill": "new"}, {"table": "orders", "delete": "r4"}]},
+    {"say": "Then it fills the column from the old data: orders with a payment date become paid.", "apply": [{"table": "orders", "update": "r1", "cells": {"status": "paid"}}, {"table": "orders", "update": "r3", "cells": {"status": "paid"}}], "focus": ["orders#r1", "orders#r3"]},
+    {"part": "From now on", "say": "A second table is added. It keeps the history of every status change.", "show": ["history"], "mark": {"orders.status": "none", "orders#r1.status": "none", "orders#r3.status": "none"}},
+    {"say": "When Boris pays, his order moves to paid, and one row lands in the history.", "apply": [{"table": "orders", "update": "r2", "cells": {"status": "paid", "paid-at": "2026-11-27"}}, {"table": "history", "insert": {"id": "h1", "cells": {"order": 102, "from": "new", "to": "paid", "at": "2026-11-27 14:02"}}}], "focus": ["orders#r2", "history#h1"], "callout": [{"at": "history#h1", "text": "Written in the same transaction"}]}
+  ]
+}
