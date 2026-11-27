@@ -1,4 +1,4 @@
-import type { Snapshot } from "../presentation.js";
+import { beforeFileFor, type ActionName, type Snapshot } from "../presentation.js";
 import type { Recap } from "../recap.js";
 
 export const MIN_SNAPSHOTS = 3;
@@ -118,7 +118,7 @@ export function recapProblems(recap: Recap, expected: Expected): string[] {
   problems.push(...briefProblems(recap, expected.requests));
   problems.push(...snapshotProblems(recap));
   for (const failure of recap.failures) problems.push(`Step ${beatName(failure.pointIndex, failure.beatIndex)} failed: ${failure.message}`);
-  problems.push(...timelineProblems(recap), ...firstFrameProblems(recap));
+  problems.push(...timelineProblems(recap), ...beforeFrameProblems(recap), ...firstFrameProblems(recap));
   if (expected.english) problems.push(...languageProblems(recap));
   return problems;
 }
@@ -134,6 +134,21 @@ export function snapshotProblems(recap: Recap): string[] {
     if (shown !== origin) problems.push(`Snapshot ${snapshot.id} shows ${snapshot.url}, which is not the product at ${product.url}`);
     if (snapshot.status === null) problems.push(`Snapshot ${snapshot.id} was taken before the product answered any page`);
     else if (snapshot.status >= 400) problems.push(`Snapshot ${snapshot.id} shows an error page: the product answered ${snapshot.status} for ${snapshot.url}`);
+  }
+  return problems;
+}
+
+const TARGETED: ReadonlySet<ActionName | ""> = new Set(["click", "fill", "select", "hover"]);
+
+export function beforeFrameProblems(recap: Recap): string[] {
+  const problems: string[] = [];
+  for (const snapshot of recap.snapshots) {
+    const beat = recap.presentation?.points[snapshot.pointIndex]?.beats[snapshot.beatIndex];
+    if (!beat || !TARGETED.has(beat.action)) continue;
+    const name = beatName(snapshot.pointIndex, snapshot.beatIndex);
+    const before = snapshot.before ?? null;
+    if (!before) problems.push(`The action ${name} "${short(beat.text)}" has no frame from just before it`);
+    else if (before.file !== beforeFileFor(snapshot.file)) problems.push(`The frame before action ${name} is stored as ${before.file}`);
   }
   return problems;
 }

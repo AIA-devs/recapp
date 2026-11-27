@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTimeline, type Beat, type Presentation, type Snapshot } from "../presentation.js";
 import type { Brief, Recap } from "../recap.js";
-import { firstFrameProblems, languageProblems, looksEnglish, recapProblems, seekBackPair, seekTargets, snapshotProblems, timelineProblems } from "./checks.js";
+import { beforeFrameProblems, firstFrameProblems, languageProblems, looksEnglish, recapProblems, seekBackPair, seekTargets, snapshotProblems, timelineProblems } from "./checks.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
 const act = (text: string): Beat => ({ kind: "do", text, action: "click", find: "role", role: "button", query: text, value: "" });
@@ -22,7 +22,9 @@ function snapshotsFor(show: Presentation): Snapshot[] {
     point.beats.forEach((beat, beatIndex) => {
       if (beat.kind !== "do") return;
       const id = taken.length;
-      taken.push({ id, pointIndex, beatIndex, file: `${String(id).padStart(4, "0")}.png`, url: `http://localhost:41234/${pointIndex === 2 ? "admin" : ""}`, status: 200, box: null });
+      const file = `${String(id).padStart(4, "0")}.png`;
+      const url = `http://localhost:41234/${pointIndex === 2 ? "admin" : ""}`;
+      taken.push({ id, pointIndex, beatIndex, file, url, status: 200, box: null, before: { file: file.replace(".png", "-before.png"), url } });
     }),
   );
   return taken;
@@ -170,6 +172,31 @@ test("reports an action that shows another action's snapshot", () => {
   const segment = timeline?.segments.find((candidate) => candidate.kind === "do" && candidate.snapshotId === 2);
   if (segment) segment.snapshotId = 1;
   assert.ok(timelineProblems(broken).some((problem) => problem.includes("instead of its own 2")));
+});
+
+test("reports an action with a target that has no frame from before it", () => {
+  const broken = recap();
+  const [first, second] = broken.snapshots;
+  assert.ok(first && second);
+  first.before = null;
+  second.before = { file: "0009-before.png", url: second.url };
+  assert.deepEqual(beforeFrameProblems(broken), [
+    'The action 1.2 "Open the board" has no frame from just before it',
+    "The frame before action 2.1 is stored as 0009-before.png",
+  ]);
+  assert.ok(recapProblems(broken, expected).some((problem) => problem.includes("no frame from just before it")));
+});
+
+test("does not ask for a before-frame where nothing is pointed at", () => {
+  const goto = recap();
+  const presentation = goto.presentation;
+  assert.ok(presentation);
+  const beat = presentation.points[0]?.beats[1];
+  const snapshot = goto.snapshots[0];
+  assert.ok(beat && snapshot);
+  beat.action = "goto";
+  snapshot.before = null;
+  assert.deepEqual(beforeFrameProblems(goto), []);
 });
 
 test("seeks between narration moments that show different snapshots", () => {

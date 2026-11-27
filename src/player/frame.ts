@@ -1,0 +1,213 @@
+import type { Box, Failure, Point, Presentation, Segment, Snapshot, Timeline } from "../presentation.js";
+import { estimateCues, type Cue, type CueSource } from "./sentences.js";
+import { segmentIndexAt, SWAP_AT } from "./timeline.js";
+
+export const MOVE_UNTIL = 0.6;
+export const RING_UNTIL = 0.9;
+export const RING_SCALE_FROM = 0.4;
+export const RING_SCALE_GROWTH = 0.9;
+
+export interface Position {
+  x: number;
+  y: number;
+}
+
+export interface Ring extends Position {
+  scale: number;
+  opacity: number;
+}
+
+export interface Diagram {
+  pointIndex: number;
+  source: string;
+  caption: string;
+}
+
+export interface Picture {
+  snapshotId: number;
+  file: string;
+  url: string;
+  before: boolean;
+}
+
+export interface ShowCue extends Cue {
+  segmentIndex: number;
+  acting: boolean;
+}
+
+export type StageLayout = "browser" | "split" | "diagram";
+
+export interface Show {
+  timeline: Timeline;
+  points: Point[];
+  snapshots: Map<number, Snapshot>;
+  failures: Map<string, string>;
+  own: (Snapshot | null)[];
+  targets: (Box | null)[];
+  resting: (Position | null)[];
+  cues: ShowCue[];
+  firstCue: number[];
+}
+
+export interface ShowSource {
+  presentation: Presentation;
+  timeline: Timeline;
+  snapshots: Snapshot[];
+  failures: Failure[];
+}
+
+export interface Frame {
+  time: number;
+  segmentIndex: number;
+  pointIndex: number;
+  beatIndex: number;
+  progress: number;
+  cueIndex: number;
+  caption: string;
+  acting: boolean;
+  title: string;
+  picture: Picture | null;
+  address: string;
+  cursor: Position | null;
+  target: Box | null;
+  ring: Ring | null;
+  failure: string | null;
+  diagram: Diagram | null;
+  layout: StageLayout;
+}
+
+function beatKey(pointIndex: number, beatIndex: number): string {
+  return `${pointIndex}:${beatIndex}`;
+}
+
+function center(box: Box): Position {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+function ease(value: number): number {
+  return value < 0.5 ? 2 * value * value : 1 - Math.pow(-2 * value + 2, 2) / 2;
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+function ownOf(segment: Segment, snapshots: Map<number, Snapshot>): Snapshot | null {
+  if (segment.kind !== "do" || segment.failed || segment.snapshotId === null) return null;
+  const snapshot = snapshots.get(segment.snapshotId);
+  if (!snapshot || snapshot.pointIndex !== segment.pointIndex || snapshot.beatIndex !== segment.beatIndex) return null;
+  return snapshot;
+}
+
+function pictureOf(snapshot: Snapshot): Picture {
+  return { snapshotId: snapshot.id, file: snapshot.file, url: snapshot.url, before: false };
+}
+
+export function showOf(source: ShowSource, cueSource: CueSource = estimateCues): Show {
+  const { timeline } = source;
+  const points = source.presentation.points;
+  const snapshots = new Map(source.snapshots.map((snapshot) => [snapshot.id, snapshot]));
+  const failures = new Map(source.failures.map((failure) => [beatKey(failure.pointIndex, failure.beatIndex), failure.message]));
+  const own = timeline.segments.map((segment) => ownOf(segment, snapshots));
+  const targets = own.map((snapshot) => snapshot?.box ?? null);
+  const resting: (Position | null)[] = [];
+  let last: Position | null = null;
+  for (const target of targets) {
+    if (target) last = center(target);
+    resting.push(last);
+  }
+  const cues: ShowCue[] = [];
+  const firstCue: number[] = [];
+  timeline.segments.forEach((segment, segmentIndex) => {
+    const text = points[segment.pointIndex]?.beats[segment.beatIndex]?.text ?? "";
+    const found = cueSource(text, segment.start, segment.end);
+    const list = found.length > 0 ? found : [{ text, start: segment.start, end: segment.end }];
+    firstCue.push(cues.length);
+    for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind === "do" });
+  });
+  return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue };
+}
+
+export function diagramOf(point: Point, pointIndex: number): Diagram | null {
+  const { visual } = point;
+  if (visual.kind !== "mermaid" || visual.source.trim() === "") return null;
+  return { pointIndex, source: visual.source, caption: visual.caption };
+}
+
+export function cueIndexAt(show: Show, segmentIndex: number, time: number): number {
+  const first = show.firstCue[segmentIndex] ?? 0;
+  const next = show.firstCue[segmentIndex + 1] ?? show.cues.length;
+  let found = first;
+  for (let index = first + 1; index < next; index++) {
+    const cue = show.cues[index];
+    if (cue && cue.start <= time) found = index;
+  }
+  return found;
+}
+
+export function imageFiles(snapshots: Snapshot[]): string[] {
+  return snapshots.flatMap((snapshot) => (snapshot.before ? [snapshot.before.file, snapshot.file] : [snapshot.file]));
+}
+
+export function frameAt(show: Show, time: number): Frame {
+  const { timeline } = show;
+  const segmentIndex = segmentIndexAt(timeline, time);
+  const segment = timeline.segments[segmentIndex];
+  if (!segment) throw new Error("The show has no beats");
+  const point = show.points[segment.pointIndex];
+  const beat = point?.beats[segment.beatIndex];
+  if (!point || !beat) throw new Error(`The timeline names beat ${segment.pointIndex + 1}.${segment.beatIndex + 1}, which the show does not have`);
+
+  const acting = segment.kind === "do";
+  const progress = clamp01((time - segment.start) / (segment.end - segment.start));
+  const own = show.own[segmentIndex] ?? null;
+  const beforeAction = acting && progress < SWAP_AT;
+  let picture: Picture | null = null;
+  const before = own?.before ?? null;
+  if (beforeAction && own && before) {
+    picture = { snapshotId: own.id, file: before.file, url: before.url, before: true };
+  } else {
+    const shownId = beforeAction ? (timeline.segments[segmentIndex - 1]?.snapshotId ?? null) : segment.snapshotId;
+    const snapshot = shownId === null ? null : show.snapshots.get(shownId);
+    picture = snapshot ? pictureOf(snapshot) : null;
+  }
+
+  const box = show.targets[segmentIndex] ?? null;
+  const resting = (box ? show.resting[segmentIndex - 1] : show.resting[segmentIndex]) ?? null;
+  let cursor = resting;
+  if (box) {
+    const goal = center(box);
+    const from = resting ?? { x: timeline.viewport.width / 2, y: timeline.viewport.height / 2 };
+    const moved = ease(Math.min(1, progress / MOVE_UNTIL));
+    cursor = { x: from.x + (goal.x - from.x) * moved, y: from.y + (goal.y - from.y) * moved };
+  }
+  const clicking = box !== null && beat.action === "click" && progress >= MOVE_UNTIL && progress < RING_UNTIL;
+  const grown = (progress - MOVE_UNTIL) / (RING_UNTIL - MOVE_UNTIL);
+  const ring = clicking ? { ...center(box), scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } : null;
+
+  const diagram = diagramOf(point, segment.pointIndex);
+  const usesBrowser = point.beats.some((candidate) => candidate.kind === "do");
+  const layout: StageLayout = !diagram ? "browser" : !usesBrowser && segment.snapshotId === null ? "diagram" : "split";
+  const onScreen = picture !== null;
+  const cueIndex = cueIndexAt(show, segmentIndex, time);
+
+  return {
+    time,
+    segmentIndex,
+    pointIndex: segment.pointIndex,
+    beatIndex: segment.beatIndex,
+    progress,
+    cueIndex,
+    caption: show.cues[cueIndex]?.text ?? beat.text,
+    acting,
+    title: point.title,
+    picture,
+    address: picture?.url ?? "",
+    cursor: onScreen ? cursor : null,
+    target: onScreen && box && beforeAction ? box : null,
+    ring: onScreen ? ring : null,
+    failure: show.failures.get(beatKey(segment.pointIndex, segment.beatIndex)) ?? null,
+    diagram,
+    layout,
+  };
+}

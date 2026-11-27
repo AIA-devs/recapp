@@ -6,10 +6,10 @@ import { killAllAppsNow, stopAllApps } from "./app.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
 import { runPipeline, stages } from "./pipeline/index.js";
-import type { Recap, RecapOptions } from "./recap.js";
+import type { Recap, RecapOptions, RecapStatus, RecapSummary, RecapView } from "./recap.js";
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
-import { VIEWER_HTML } from "./viewer.js";
+import { WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const SHUTDOWN_LIMIT_MS = 15_000;
@@ -30,19 +30,21 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-function sendHtml(res: ServerResponse, html: string): void {
-  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-  res.end(html);
+export const PROXY_HEADER = "x-recapp-proxy";
+const FORWARDED_HEADERS = [PROXY_HEADER, "x-forwarded-for", "forwarded", "via"];
+
+export function localOnlyProblem(remoteAddress: string | undefined, headers: IncomingMessage["headers"]): string | null {
+  if (!LOOPBACK.has(remoteAddress ?? "")) return "This action is only available on the machine RECAPP runs on";
+  if (FORWARDED_HEADERS.some((name) => headers[name] !== undefined)) return "This action is not accepted through a proxy";
+  const origin = headers.origin;
+  if (origin === undefined) return null;
+  const sameHost = URL.canParse(origin) && new URL(origin).host === headers.host;
+  return sameHost ? null : "Cross-site requests are not accepted";
 }
 
 function requireLocal(req: IncomingMessage): void {
-  if (!LOOPBACK.has(req.socket.remoteAddress ?? "")) {
-    throw new HttpError(403, "This action is only available on the machine RECAPP runs on");
-  }
-  const origin = req.headers.origin;
-  if (origin === undefined) return;
-  const sameHost = URL.canParse(origin) && new URL(origin).host === req.headers.host;
-  if (!sameHost) throw new HttpError(403, "Cross-site requests are not accepted");
+  const problem = localOnlyProblem(req.socket.remoteAddress, req.headers);
+  if (problem) throw new HttpError(403, problem);
 }
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
@@ -93,20 +95,21 @@ async function sessionFrom(body: unknown): Promise<SessionRef> {
   return { agent, sessionId, cwd, agentBin, agentPid };
 }
 
-function overallStatus(recap: Recap): string {
+export function overallStatus(recap: Recap, running: boolean): RecapStatus {
+  if (running) return "preparing";
   if (recap.stages.some((stage) => stage.status === "failed")) return "failed";
   if (recap.stages.every((stage) => stage.status === "done")) return "ready";
   return "preparing";
 }
 
-function summary(recap: Recap): object {
+function summary(recap: Recap, running: boolean): RecapSummary {
   return {
     id: recap.id,
     createdAt: recap.createdAt,
     agent: recap.session.agent,
     cwd: recap.session.cwd,
     title: recap.brief?.title ?? null,
-    status: overallStatus(recap),
+    status: overallStatus(recap, running),
   };
 }
 
@@ -128,6 +131,7 @@ export async function serve(): Promise<void> {
   const port = daemonPort();
   const baseUrl = publicBaseUrl(host, port);
   const store = new RecapStore(join(recappHome(), "recaps"));
+  const preparing = new Set<string>();
   await store.load();
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -136,7 +140,7 @@ export async function serve(): Promise<void> {
     const method = req.method ?? "GET";
 
     if (method === "GET" && path === "/api/health") return sendJson(res, 200, { name: "recapp", version: VERSION, pid: process.pid });
-    if (method === "GET" && path === "/api/recaps") return sendJson(res, 200, store.list().map(summary));
+    if (method === "GET" && path === "/api/recaps") return sendJson(res, 200, store.list().map((recap) => summary(recap, preparing.has(recap.id))));
 
     if (method === "POST" && path === "/api/recaps") {
       requireLocal(req);
@@ -154,7 +158,8 @@ export async function serve(): Promise<void> {
         stages.map((stage) => stage.name),
       );
       await store.save(recap);
-      void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated));
+      preparing.add(recap.id);
+      void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated)).finally(() => preparing.delete(recap.id));
       return sendJson(res, 201, { id: recap.id, url: `${baseUrl}/r/${recap.id}` });
     }
 
@@ -165,7 +170,7 @@ export async function serve(): Promise<void> {
       return;
     }
 
-    const imageMatch = /^\/api\/recaps\/([a-f0-9]{8})\/snapshots\/(\d{4}\.png)$/.exec(path);
+    const imageMatch = /^\/api\/recaps\/([a-f0-9]{8})\/snapshots\/(\d{4}(?:-before)?\.png)$/.exec(path);
     if (method === "GET" && imageMatch) {
       const image = await readFile(join(store.dirFor(imageMatch[1] ?? ""), "snapshots", imageMatch[2] ?? "")).catch(() => null);
       if (!image) throw new HttpError(404, "No such snapshot");
@@ -178,10 +183,20 @@ export async function serve(): Promise<void> {
     if (method === "GET" && recapMatch) {
       const recap = store.get(recapMatch[1] ?? "");
       if (!recap) throw new HttpError(404, "No such recap");
-      return sendJson(res, 200, { ...recap, status: overallStatus(recap) });
+      const view: RecapView = { ...recap, status: overallStatus(recap, preparing.has(recap.id)) };
+      return sendJson(res, 200, view);
     }
 
-    if (method === "GET" && (path === "/" || /^\/r\/[a-f0-9]{8}$/.test(path))) return sendHtml(res, VIEWER_HTML);
+    if (method === "GET" && !path.startsWith("/api/")) {
+      const file = await webFile(WEB_ROOT, path).catch((error: unknown) => {
+        throw error instanceof WebAppMissing ? new HttpError(503, error.message) : error;
+      });
+      if (file) {
+        res.writeHead(200, { "content-type": file.type, "cache-control": file.cache, "x-content-type-options": "nosniff" });
+        res.end(file.body);
+        return;
+      }
+    }
 
     throw new HttpError(404, "Not found");
   }

@@ -1,7 +1,7 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
-import { VIEWPORT, type Beat, type Box, type Snapshot } from "./presentation.js";
+import { beforeFileFor, VIEWPORT, type Beat, type Box, type Shot, type Snapshot } from "./presentation.js";
 
 const TARGET_TIMEOUT_MS = 4000;
 const ACTION_TIMEOUT_MS = 6000;
@@ -87,23 +87,26 @@ export class Recorder {
     return { locator, box: await locator.boundingBox() };
   }
 
-  private async perform(beat: Beat, baseUrl: string): Promise<Box | null> {
+  private async perform(beat: Beat, baseUrl: string, beforeFile: string): Promise<{ box: Box | null; before: Shot | null }> {
     const options = { timeout: ACTION_TIMEOUT_MS };
     if (beat.action === "goto") {
       await this.page.goto(new URL(beat.value || "/", baseUrl).toString(), { waitUntil: "load", timeout: NAVIGATION_TIMEOUT_MS });
-      return null;
+      return { box: null, before: null };
     }
     if (beat.action === "press") {
       await this.page.keyboard.press(beat.value);
-      return null;
+      return { box: null, before: null };
     }
-    const { locator, box } = await this.target(beat);
+    const { locator } = await this.target(beat);
+    await this.page.screenshot({ path: join(this.dir, beforeFile), type: "png" });
+    const before = { file: beforeFile, url: this.page.url() };
+    const box = await locator.boundingBox();
     if (beat.action === "click") await locator.click(options);
     else if (beat.action === "fill") await locator.fill(beat.value, options);
     else if (beat.action === "select") await locator.selectOption(beat.value, options);
     else if (beat.action === "hover") await locator.hover(options);
     else throw new Error(`The step "${beat.text}" has no action`);
-    return box;
+    return { box, before };
   }
 
   private async settle(): Promise<void> {
@@ -113,11 +116,13 @@ export class Recorder {
   }
 
   async run(pointIndex: number, beatIndex: number, beat: Beat, baseUrl: string): Promise<Snapshot> {
-    let box: Box | null;
+    let taken: { box: Box | null; before: Shot | null };
+    const beforeFile = beforeFileFor(`${String(this.count).padStart(4, "0")}.png`);
     try {
-      box = await this.perform(beat, baseUrl);
+      taken = await this.perform(beat, baseUrl, beforeFile);
       await this.settle();
     } catch (error) {
+      await rm(join(this.dir, beforeFile), { force: true });
       const aria = await this.page
         .locator("body")
         .ariaSnapshot({ timeout: 3000 })
@@ -127,6 +132,6 @@ export class Recorder {
     const id = this.count++;
     const file = `${String(id).padStart(4, "0")}.png`;
     await this.page.screenshot({ path: join(this.dir, file), type: "png" });
-    return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box };
+    return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box: taken.box, before: taken.before };
   }
 }
