@@ -108,6 +108,7 @@ Owner: orchestrator. `visuals/SPEC.md` with the common rules and the `flow` temp
 - Validation with errors that say where and how to fix. The structural part comes from a schema library that can emit JSON Schema, so the types, the strict rejection of unknown fields and the catalog schemas have one source. Cross-reference checks are written by hand.
 - State computation for any step, with unit tests for jumping in any order. Unit tests also cover what the examples do not use: a hidden group, parallel edges with explicit ids, `label` and `sublabel` patches.
 - The time-driven animation engine: every change of a step is an action with a start and a duration, a frame at any moment is computable, with unit tests that do not need a browser.
+- The playback API of `visuals/SPEC.md` section 11 on the library's clock: `viz.steps` with `actions` and `minMs`, `listSteps`, `setStep`, `next`, `prev`, `seek`, `pause`, `resume`, `setRate` and `retime`. Unit tests compare `listSteps` with the hand-computed schedules of `visuals/reviews/V0-round-4.md` section 2.
 - The `flow` template in full: every node kind, groups, edges, automatic layout, appear and disappear, focus, statuses, badges, change marks, packets, callouts, and the camera and drill-down as far as steps drive them (`camera` and `open`).
 - Unit tests also cover `inside` at depth 2 with a group, a hidden inner node, and a step that sets `open` and `camera` together.
 - Both themes in the four-tone palette.
@@ -120,7 +121,8 @@ Owner: orchestrator. `visuals/SPEC.md` with the common rules and the `flow` temp
 - Selection and its payload, pointing by the agent, `fit`.
 - Unit tests cover opening and closing by the viewer and selection of inner objects.
 - `visuals/catalog.json`, `visuals/dist/visuals.js` with `mount` as the core expects, `visuals/INTEGRATION.md` with a complete example.
-- Done when the scenario from the team discussion works (two databases and an arrow, select one, the payload names it, its role and its connections), drill-down works on an example, and a page that uses only `mount`, `goTo` and `destroy` plays an example.
+- `goTo` with the rate of `visuals/SPEC.md` section 12 and `fullLength`, and `validateVisual` running in Node 22 without a DOM.
+- Done when the scenario from the team discussion works (two databases and an arrow, select one, the payload names it, its role and its connections), drill-down works on an example, a page that uses only `mount`, `goTo` and `destroy` plays an example, and a page that drives an example only through `seek` from its own clock draws the same frames as the library's own playback.
 - After acceptance `visuals/STATUS.md` says **ready to embed**. This is the stage the core's S7 waits for.
 
 ### V3. Generation kit and simulator
