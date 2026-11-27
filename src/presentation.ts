@@ -42,6 +42,7 @@ export interface Snapshot {
   beatIndex: number;
   file: string;
   url: string;
+  status: number | null;
   box: Box | null;
 }
 

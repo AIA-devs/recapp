@@ -45,24 +45,38 @@ function locate(page: Page, beat: Beat): Locator {
   }
 }
 
+const openRecorders = new Set<Recorder>();
+
+export async function closeAllRecorders(): Promise<void> {
+  await Promise.all([...openRecorders].map((recorder) => recorder.close()));
+}
+
 export class Recorder {
   private count = 0;
+  private status: number | null = null;
 
   private constructor(
     private readonly browser: Browser,
     private readonly page: Page,
     private readonly dir: string,
-  ) {}
+  ) {
+    page.on("response", (response) => {
+      if (response.request().isNavigationRequest() && response.frame() === page.mainFrame()) this.status = response.status();
+    });
+  }
 
   static async open(dir: string): Promise<Recorder> {
     await mkdir(dir, { recursive: true });
-    const browser = await chromium.launch({ headless: true });
+    const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
     const context = await browser.newContext({ viewport: { ...VIEWPORT }, deviceScaleFactor: 2 });
     const page = await context.newPage();
-    return new Recorder(browser, page, dir);
+    const recorder = new Recorder(browser, page, dir);
+    openRecorders.add(recorder);
+    return recorder;
   }
 
   async close(): Promise<void> {
+    openRecorders.delete(this);
     await this.browser.close().catch(() => {});
   }
 
@@ -113,6 +127,6 @@ export class Recorder {
     const id = this.count++;
     const file = `${String(id).padStart(4, "0")}.png`;
     await this.page.screenshot({ path: join(this.dir, file), type: "png" });
-    return { id, pointIndex, beatIndex, file, url: this.page.url(), box };
+    return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box };
   }
 }

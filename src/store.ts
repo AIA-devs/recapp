@@ -54,6 +54,7 @@ export class RecapStore {
       brief: null,
       copyId: null,
       presentation: null,
+      product: null,
       snapshots: [],
       failures: [],
       timeline: null,

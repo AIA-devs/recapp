@@ -1,12 +1,12 @@
 import type { UserRequest } from "../agents/types.js";
 import { BRIEF_SCHEMA, type Brief } from "../recap.js";
 import type { Stage } from "./index.js";
+import { languageRule } from "./language.js";
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 
 function prompt(requests: UserRequest[], language: string | null): string {
   const messages = requests.map((request) => `[${request.index}] ${request.text}`).join("\n\n");
-  const written = language ? `Write in ${language}.` : "Write in the language the person wrote in.";
   return `RECAPP is preparing a recap of this thread for the person you worked with. They started it themselves from this thread. They will go through the recap instead of reading the whole conversation, so it has to let them see what they asked for, what they got, and where the two differ.
 
 Below are the messages they wrote in this thread, numbered. Use these numbers in "sourceMessages" and "shows" to point at what they asked.
@@ -20,12 +20,12 @@ Fill in the recap from what happened in this thread:
 - title and summary: a short name for the work and two or three sentences on where it stands.
 - items: one entry per thing they asked for. "request" says it in plain words. "status" is done, done_differently, partly_done, not_done or not_verified. "result" says what exists now, in words a non-developer can follow. "evidence" says how it was checked (a test run, opening the page, reading the output) or says plainly that it was not checked.
 - decisions: choices that were made without asking them, each with the reason. These are what they most need to hear about.
-- run: how to start what was built so it can be shown, with the commands and the address. Give the address as it is reached on this machine, starting with http://localhost. Use kind "none" and empty strings when there is nothing to run.
+- run: how RECAPP starts the product to record the show. "start" is one shell command that RECAPP runs with bash in the project folder: it starts the product and stays in the foreground until it is stopped, and it must not install, reset, migrate or delete anything. "url" is the address that command serves, starting with http://localhost. "portEnv" is the name of the environment variable that sets the product's port, such as PORT, or an empty string when the port cannot be set that way. When there is one, "url" carries the port the product uses when that variable is not set, RECAPP picks a free port and sets the variable, and "start" leaves the port out. "install" and "notes" are for the person only: what to install first, and anything else worth knowing. Use kind "none" and empty strings when there is nothing to run.
 - demo: the scenes worth showing, in order. Each has the steps a person would take in the product and, in "shows", the numbers of the messages it answers.
 - questions: what they are likely to ask after seeing this, each with the answer you would give.
 - risks: what may be broken, unfinished or surprising.
 
-${written} Be exact about what was not done or not checked: a recap that hides it is useless to them. You can read files in the project to confirm details. Do not change anything.`;
+${languageRule(language)} Be exact about what was not done or not checked: a recap that hides it is useless to them. You can read files in the project to confirm details. Do not change anything.`;
 }
 
 export const brief: Stage = {

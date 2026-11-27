@@ -25,7 +25,7 @@ Then type `/recapp` in a Claude Code thread, or run `recapp start` from it, and 
 2. When the thread finishes its turn, RECAPP makes a copy of it. The original thread is left untouched. The copy holds the whole context, so everything else is asked of the copy.
 3. The copy writes the brief: each request and what came of it, the decisions made along the way, how to run the result, likely questions with answers, and the risks.
 4. The copy writes the show: a few points, each a list of things to say and actions to take in the browser, with a diagram where there is nothing to click.
-5. RECAPP starts the product, drives a real browser through the show and takes a snapshot after every action. A step that fails goes back to the copy with what the page contains, and the corrected steps are run again. Then the product is stopped.
+5. When the show has browser steps, RECAPP starts the product, drives a real browser through the show and takes a snapshot after every action. The copy gives the command that starts the product in the foreground and the variable that sets its port; RECAPP picks a free port itself, checks that the process answering there is the one it started, and never records anything else. Products served over https are not supported yet. A step that fails goes back to the copy with what the page contains, and the corrected steps are run again. Then the whole product is stopped.
 6. The page plays the show like a video: captions, snapshots with a moving cursor, a timeline you can seek on, and a pause at the end of every point.
 
 Each agent is supported through an adapter in `src/agents`. An adapter finds the calling thread, reads what the user wrote in it, tells when the thread is idle and asks the copy of the thread a question.
@@ -54,6 +54,9 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 
 ```sh
 npm test
+npm run e2e
 ```
+
+`npm run e2e` runs the whole pipeline on a real Claude Code thread that builds a feature in the demo project. See [demo/README.md](demo/README.md).
 
 The show is recorded with Playwright. If its browser is missing, run `npx playwright install chromium`.

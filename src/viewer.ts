@@ -161,12 +161,16 @@ li { margin:3px 0; }
     return box;
   }
 
-  function run(brief) {
+  function run(recap) {
+    var brief = recap.brief;
     var card = el("div", "card");
     if (brief.run.kind === "none") return add(card, el("div", null, brief.run.notes || "There is nothing to run."));
     if (brief.run.install) add(card, el("div", "muted", "Install"), el("pre", null, brief.run.install));
     if (brief.run.start) add(card, el("div", "muted", "Start"), el("pre", null, brief.run.start));
     if (brief.run.url) add(card, el("p", null, brief.run.url));
+    if (brief.run.portEnv) add(card, el("p", "muted", "The port is set with " + brief.run.portEnv + "."));
+    if (recap.product && recap.product.port !== null) add(card, el("p", "muted", "To record the show, RECAPP set " + recap.product.portEnv + " to a free port and started the product at " + recap.product.url + "."));
+    else if (recap.product) add(card, el("p", "muted", "To record the show, RECAPP started the product at " + recap.product.url + "."));
     if (brief.run.notes) add(card, el("p", "muted", brief.run.notes));
     return card;
   }
@@ -483,7 +487,7 @@ li { margin:3px 0; }
     add(box, el("p", "lead", brief.summary));
     add(box, heading("What you asked and what you got"), items(recap));
     if (brief.decisions.length) add(box, heading("Decided without asking you"), decisions(brief));
-    add(box, heading("How to run it"), run(brief));
+    add(box, heading("How to run it"), run(recap));
     if (brief.questions.length) add(box, heading("You may want to ask"), questions(brief));
     if (brief.risks.length) add(box, heading("Risks"), risks(brief));
     add(box, el("p", "meta", recap.session.agent + " · " + recap.session.cwd + " · " + when(recap.createdAt)));

@@ -1,0 +1,26 @@
+# Demo
+
+The product RECAPP is tested and shown on, and the thread that builds a feature in it.
+
+- `app/` is the idea board before the feature: a plain Node server with no dependencies, a page, and ideas kept in `data/ideas.json`. Run it with `npm start` inside `app/` (port 4870, or `PORT`), and put the seed back with `npm run reset`.
+- `thread.json` is what the person asks for in the thread: voting with three votes per visitor, a "Top idea" badge, taking a vote back, new ideas that can win the badge, and a reset that clears votes.
+
+Tests never run in `app/`. They work on a copy under `.recapp/`.
+
+## Make the thread
+
+```sh
+npm run demo:thread
+```
+
+copies `app/` to `.recapp/demo/<id>/idea-board`, makes it a git repository with one commit, and sends the messages of `thread.json` to a headless Claude Code session there. The thread gets a free port of its own in `PORT` and may only read, edit files inside its folder, start the demo server, call that port with curl and stop its own background tasks. It runs without user or project settings (`--setting-sources ""`), so only these rules apply. After every message the harness checks the commands that ran and fails if one reached another port or host, or gave curl a path outside the folder. The session id and the folder are kept in `.recapp/demo-thread.json`, so later runs reuse the thread. `--fresh` makes a new one, `--model` picks the model (default `sonnet`). It takes about three minutes.
+
+## Run the whole pipeline
+
+```sh
+npm run e2e
+```
+
+builds, makes the thread if it is missing, resets the demo data, starts its own RECAPP process on a free port with its own `RECAPP_HOME`, recaps the thread, checks the recap, and plays it in a headless browser. It fails unless every stage is done, the brief covers every message, the recap is in English, the product is on screen within 15 seconds, there are at least three snapshots of the product that RECAPP started and none of them is an error page, no step failed, the timeline is consistent, and the player plays, stops at the end of a point, goes on, and seeks back. Each run keeps its recap, log, screenshots and `summary.json` in `.recapp/e2e/<run>/`, and `.recapp/e2e/latest` points at the last one. Options: `--model` (default `sonnet`), `--fresh-thread`, `--timeout <minutes>` (default 15), `--language`.
+
+Every process the harness starts carries `RECAPP_E2E_RUN=<run>` in its environment, and the harness stops only processes that carry its own run. Ctrl-C, `SIGTERM` and `SIGHUP` stop everything the run started; a second Ctrl-C stops it at once. Only one run at a time: `.recapp/harness.lock` holds the running one, and a lock left by a run that died is taken over after its processes are stopped.

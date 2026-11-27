@@ -2,15 +2,17 @@ import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { isAbsolute, join } from "node:path";
 import { adapterFor, agentNames } from "./agents/index.js";
-import { stopAllApps } from "./app.js";
+import { killAllAppsNow, stopAllApps } from "./app.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
 import { runPipeline, stages } from "./pipeline/index.js";
 import type { Recap, RecapOptions } from "./recap.js";
+import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
 import { VIEWER_HTML } from "./viewer.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
+const SHUTDOWN_LIMIT_MS = 15_000;
 const SESSION_ID = /^[A-Za-z0-9_-]{8,80}$/;
 const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
@@ -108,6 +110,19 @@ function summary(recap: Recap): object {
   };
 }
 
+let shuttingDown = false;
+
+async function shutdown(): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  setTimeout(() => {
+    killAllAppsNow();
+    process.exit(1);
+  }, SHUTDOWN_LIMIT_MS);
+  await Promise.allSettled([stopAllApps(), closeAllRecorders()]);
+  process.exit(0);
+}
+
 export async function serve(): Promise<void> {
   const host = daemonHost();
   const port = daemonPort();
@@ -120,7 +135,7 @@ export async function serve(): Promise<void> {
     const path = url.pathname;
     const method = req.method ?? "GET";
 
-    if (method === "GET" && path === "/api/health") return sendJson(res, 200, { name: "recapp", version: VERSION });
+    if (method === "GET" && path === "/api/health") return sendJson(res, 200, { name: "recapp", version: VERSION, pid: process.pid });
     if (method === "GET" && path === "/api/recaps") return sendJson(res, 200, store.list().map(summary));
 
     if (method === "POST" && path === "/api/recaps") {
@@ -146,8 +161,7 @@ export async function serve(): Promise<void> {
     if (method === "POST" && path === "/api/shutdown") {
       requireLocal(req);
       sendJson(res, 200, { ok: true });
-      stopAllApps();
-      setImmediate(() => process.exit(0));
+      setImmediate(() => void shutdown());
       return;
     }
 
@@ -187,9 +201,12 @@ export async function serve(): Promise<void> {
     server.listen(port, host, resolve);
   });
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.once(signal, () => {
-      stopAllApps();
-      process.exit(0);
+    process.on(signal, () => {
+      if (shuttingDown) {
+        killAllAppsNow();
+        process.exit(1);
+      }
+      void shutdown();
     });
   }
   console.log(`${new Date().toISOString()} RECAPP ${VERSION} listening on ${baseUrl}`);

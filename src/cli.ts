@@ -52,6 +52,7 @@ async function ensureProcess(): Promise<void> {
   const logPath = join(home, "daemon.log");
   const log = openSync(logPath, "a");
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "serve"], {
+    cwd: home,
     detached: true,
     stdio: ["ignore", log, log],
     env: withoutSessionVars(process.env),

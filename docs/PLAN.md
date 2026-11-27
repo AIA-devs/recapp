@@ -105,12 +105,14 @@ How the core uses it: the show has beats of kind `show` that name a step, the ti
 | S0 | Foundation: command, local process, Claude Code adapter, copy, brief, show script, app start, snapshots with repair, timeline, first player | done by the orchestrator |
 | S1 | Demo project and end-to-end harness | Opus xhigh |
 | S2 | Web app for the player | Opus xhigh |
-| S3 | Spoken narration | Opus xhigh |
 | S4 | Live page and viewer input, sleep and wake | Fable high, hard |
 | S5 | Questions and answers with actions on the live page | Fable high, hard |
 | S6 | Change requests: collect, review, send | Opus xhigh |
+| S3 | Spoken narration | Opus xhigh |
 | S7 | Visuals library plugged in | Opus xhigh |
 | S8 | Install flow, and the recap of this night made with RECAPP | Opus xhigh |
+
+The stages keep their names, but S3 now runs after S6. Decided by the core orchestrator at 22:44 UTC on 2026-11-27: S1 took 95 minutes instead of 60, there is no voice key tonight, and narration through the browser's own voice gives the people the least per hour of work. The live page, questions and change requests come first.
 
 ### S1. Demo project and end-to-end harness
 

@@ -1,14 +1,21 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { claudeCode } from "./claude-code.js";
 
 const SESSION = "11111111-2222-3333-4444-555555555555";
 
+const roots: string[] = [];
+
+after(async () => {
+  await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
+});
+
 async function transcript(entries: object[]): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "recapp-test-"));
+  roots.push(root);
   const project = join(root, "projects", "-some-project");
   await mkdir(project, { recursive: true });
   await writeFile(join(project, `${SESSION}.jsonl`), entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n");

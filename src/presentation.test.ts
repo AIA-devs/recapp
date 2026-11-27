@@ -27,8 +27,8 @@ test("lays beats end to end and marks where each point starts", () => {
 
 test("keeps showing the latest snapshot until the next one is taken", () => {
   const snapshots = [
-    { id: 0, pointIndex: 0, beatIndex: 1, file: "0000.png", url: "http://localhost/", box: null },
-    { id: 1, pointIndex: 1, beatIndex: 1, file: "0001.png", url: "http://localhost/", box: null },
+    { id: 0, pointIndex: 0, beatIndex: 1, file: "0000.png", url: "http://localhost/", status: 200, box: null },
+    { id: 1, pointIndex: 1, beatIndex: 1, file: "0001.png", url: "http://localhost/", status: 200, box: null },
   ];
   const failures = [{ pointIndex: 1, beatIndex: 0, message: "not found" }];
   const timeline = buildTimeline(presentation, snapshots, failures);
