@@ -125,9 +125,12 @@ interface LiveStatus {
   snapshotId: number | null;
   offScript: boolean;
   url: string | null;
+  warning: string | null;
   error: string | null;
 }
 ```
+
+`warning` is set when the page is ready but may not be exactly what the snapshot recorded, with the reason in plain words. `error` is set only when the session failed.
 
 `snapshotId` is the snapshot whose state the page was last brought to. `offScript` turns true when the viewer or the copy acts on the page after that.
 
@@ -142,6 +145,8 @@ interface LiveStatus {
     - `{ "type": "key", "action": "down" | "up", "key": "Enter", "code": "Enter", "shift": false, "control": false, "alt": false, "meta": false }`
     - `{ "type": "text", "text": "hello" }` for typed or pasted text.
 - The session sleeps after preparation and after ten idle minutes. Nothing of it runs while asleep.
+- Replaying the show cannot undo what earlier actions changed in the product's data. The brief may name a `reset` command: one that puts the product's data back to a known state, given only when the project already has such a command. RECAPP runs it before recording the show and before a replay from a clean browser, and only when the person allowed it with `recapp start --reset` or `RECAPP_ALLOW_RESET=1`. Without that the page is brought as close as replay allows and `warning` says so.
+- Every `goto`, in the show, in a replay and in `act`, stays on the product's own origin.
 
 For code inside the local process, `src/live/index.ts` exports:
 
