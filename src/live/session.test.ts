@@ -164,6 +164,11 @@ test("restore, act, look and screenshot each wake a sleeping session and wait un
   assert.equal(done.status, 200);
   assert.deepEqual([live.status().state, live.status().snapshotId, live.status().offScript], ["ready", null, true]);
 
+  for (const value of ["//127.0.0.1:1/", "/\\127.0.0.1:1/", "http://localhost:1/", "file:///etc/hostname"]) {
+    await assert.rejects(live.act(act("Open another service", "goto", { value })), /only opens addresses of the product/, value);
+  }
+  assert.equal((await live.look()).url, done.url, "a refused address leaves the page where it was");
+
   assert.equal((await live.sleep()).state, "asleep");
   assert.deepEqual(await live.look(), { url: "about:blank", title: "", aria: "" });
   assert.equal(live.status().state, "ready");

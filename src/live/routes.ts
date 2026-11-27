@@ -1,6 +1,7 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
+import { mayOpenStream, sameSite } from "./access.js";
 import { parseMessage } from "./input.js";
 import type { LiveSession } from "./session.js";
 
@@ -19,12 +20,6 @@ type Listener = (req: IncomingMessage, res: ServerResponse) => void;
 
 function pathOf(req: IncomingMessage): string {
   return new URL(req.url ?? "/", "http://recapp.local").pathname;
-}
-
-function sameSite(req: IncomingMessage): boolean {
-  const origin = req.headers.origin;
-  if (origin === undefined) return true;
-  return URL.canParse(origin) && new URL(origin).host === req.headers.host;
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -116,7 +111,7 @@ export function attachLive(server: Server, sessions: SessionSource): () => void 
       if (server.listenerCount("upgrade") === 1) refuse(socket, 404, "Not found");
       return;
     }
-    if (!sameSite(req)) return refuse(socket, 403, "Cross-site connections are not accepted");
+    if (!mayOpenStream(req)) return refuse(socket, 403, "Cross-site connections are not accepted");
     const session = sessions.find(match[1] ?? "");
     if (!session) return refuse(socket, 404, "No such recap");
     sockets.handleUpgrade(req, socket, head, (client) => {

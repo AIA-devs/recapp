@@ -6,6 +6,7 @@ import { freePort, planLaunch, startApp, type RunningApp } from "../app.js";
 import { VIEWPORT, type Beat } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { ariaFileOf, ariaOf, runBeat } from "../recorder.js";
+import { insideProduct } from "./access.js";
 import { IdleTimer } from "./idle.js";
 import { keyPlan, leavesScript, modifierChanges, nextPress, queueInput, type Button, type Input, type KeyInput, type PointerInput, type Press } from "./input.js";
 import { exactness, planReplay, replaySteps } from "./replay.js";
@@ -198,10 +199,11 @@ export class LiveSession {
   act(beat: Beat): Promise<{ url: string; status: number | null }> {
     this.wake();
     return this.job(async (run) => {
+      const step = beat.action === "goto" ? { ...beat, value: insideProduct(beat.value, run.app.url) } : beat;
       await this.releaseInputs(run.view);
       this.leaveScript(run);
       try {
-        await runBeat(run.view.page, beat, run.app.url);
+        await runBeat(run.view.page, step, run.app.url);
       } catch (error) {
         void this.checkProduct(run);
         throw error;
