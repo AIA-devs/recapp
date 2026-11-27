@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "csv-export-checklist",
+  "template": "checklist",
+  "title": "CSV export: what was asked and what was done",
+  "summary": "Four things were asked for the CSV export. Export and filters are done, the progress bar was built differently, and the email is not done.",
+  "asks": [
+    {"id": "csv", "label": "Export to CSV"},
+    {"id": "filters", "label": "Filters on the export", "details": ["Date range and status"]},
+    {"id": "progress", "label": "A progress bar", "details": ["Built as a percentage in the status line"]},
+    {"id": "email", "label": "Email when it is done"}
+  ],
+  "work": [
+    {"id": "export-api", "label": "Export endpoint", "answers": ["csv"], "hidden": true, "ref": [{"file": "api/src/export/csv.ts"}]},
+    {"id": "filter-form", "label": "Filter form", "answers": ["filters"], "hidden": true, "ref": [{"file": "web/src/export/Filters.tsx"}]},
+    {"id": "progress-text", "label": "Percent in the status line", "answers": ["progress"], "hidden": true, "ref": [{"file": "web/src/export/Status.tsx"}]}
+  ],
+  "steps": [
+    {"part": "What was asked", "say": "Four things were asked for the CSV export: the export itself, filters, a progress bar, and an email when it is done."},
+    {"part": "What was done", "say": "The export works: a new endpoint writes the rows as CSV.", "show": ["export-api"], "check": {"csv": "done"}, "focus": ["csv", "export-api"]},
+    {"say": "The filters are there too: a date range and a status.", "show": ["filter-form"], "check": {"filters": "done"}, "focus": ["filters", "filter-form"]},
+    {"title": "Built differently", "say": "The progress bar was not built as asked. Progress shows as a percentage in the status line instead of a bar.", "show": ["progress-text"], "check": {"progress": "changed"}, "focus": ["progress", "progress-text"], "callout": [{"at": "progress", "text": "A percentage, not a bar"}]},
+    {"say": "The email when the export is done was not built at all.", "check": {"email": "not-done"}, "focus": ["email"], "pulse": ["email"]}
+  ]
+}
