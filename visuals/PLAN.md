@@ -92,7 +92,7 @@ The core's contract in `docs/PLAN.md` is honoured, with the deviations listed in
 
 On top of that the same module exports the richer API of `visuals/SPEC.md`: time-driven playback, camera, pointing, the full selection payload, validation with repair hints.
 
-One point needs agreement with the core. Its contract caps the catalog at eight templates so that it fits into a prompt, and this side is asked to cover every scenario of section 5. Proposed change, recorded in `visuals/STATUS.md` for the core to accept or decline: `catalog.json` keeps its format and lists every template with `name` and `summary` only, and each template's schemas and example move to `visuals/catalog/<name>.json`. The model first picks a template from the short list, then gets the one file it needs. Until the core agrees, `catalog.json` contains at most eight complete entries and the rest are available only through the per-template files.
+Agreed with the core on 2026-11-27 at 22:10 UTC (`docs/PLAN.md` on `core`): `catalog.json` is an index that lists every template with `name` and `summary` only, and each template's schemas and example live in `visuals/catalog/<name>.json`. The model first picks from the short list, then gets the one file it needs. The limit of eight templates is dropped. The core mounts with `fullLength: true`, gives each `show` beat at least the step's `minMs`, and seeks with `animate: false`.
 
 ## 7. Stages
 
@@ -204,5 +204,4 @@ Answered by Ivan and Andrei on 2026-11-27.
 ## 11. Open points
 
 - Write access for `izhukau` exists since about 21:54 UTC. Before that, stages were committed locally only.
-- The catalog size proposal of section 6 waits for the core.
 - `docs/PLAN.md` says "no AI attribution in commits". Commits on this side carry a co-author line by the standing instruction of this environment. Ivan was asked twice and told that without an answer the line stays; he granted push access without answering, so the line stays until he says otherwise.
