@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "nightly-jobs",
+  "template": "timeline",
+  "title": "The nightly jobs no longer run into the morning",
+  "summary": "The backup became incremental and the jobs now run one after another, so the sales report is ready an hour before the morning traffic.",
+  "unit": "min",
+  "clock": "01:00",
+  "groups": [
+    {"id": "before", "label": "Before the change"},
+    {"id": "after", "label": "After the change", "hidden": true, "change": "changed", "ref": [{"file": "ops/cron/nightly.yaml"}]}
+  ],
+  "lanes": [
+    {"id": "b-backup", "label": "Backup", "group": "before"},
+    {"id": "b-reindex", "label": "Search reindex", "group": "before"},
+    {"id": "b-report", "label": "Sales report", "group": "before"},
+    {"id": "a-backup", "label": "Backup", "sublabel": "incremental", "group": "after"},
+    {"id": "a-reindex", "label": "Search reindex", "group": "after"},
+    {"id": "a-report", "label": "Sales report", "group": "after"}
+  ],
+  "spans": [
+    {"id": "b-backup-run", "lane": "b-backup", "label": "full backup", "start": 0, "end": 120, "note": "Copies the whole database and holds a lock on the orders table while it reads it."},
+    {"id": "b-reindex-run", "lane": "b-reindex", "label": "reindex", "start": 60, "end": 170, "note": "Started at two by its own timer, whether the backup was done or not."},
+    {"id": "b-report-run", "lane": "b-report", "label": "report", "start": 170, "end": 330},
+    {"id": "a-backup-run", "lane": "a-backup", "label": "incremental", "start": 0, "end": 45, "change": "changed", "note": "Copies only what changed since the last night.", "ref": [{"file": "ops/backup/run.sh", "line": 14}]},
+    {"id": "a-reindex-run", "lane": "a-reindex", "label": "reindex", "start": 45, "end": 135, "change": "changed", "note": "Now starts when the backup finishes."},
+    {"id": "a-report-run", "lane": "a-report", "label": "report", "start": 135, "end": 240, "change": "changed"}
+  ],
+  "events": [
+    {"id": "traffic", "label": "morning traffic", "time": 300, "note": "From six, customers in Europe start to order. Heavy jobs must be done by then."}
+  ],
+  "steps": [
+    {"part": "Before", "say": "These are the nightly jobs before the change, starting at one in the morning. The backup reads the whole database."},
+    {"say": "At two the search reindex starts on its own timer while the backup is still running. Both need the orders table, so both slow down.", "now": 60, "set": {"b-reindex-run": {"status": "busy"}, "b-backup-run": {"badge": "locks orders"}}, "focus": ["b-backup-run", "b-reindex-run"], "callout": [{"at": "b-reindex-run", "text": "Waits for the same lock"}]},
+    {"say": "Everything slips. The sales report ends at half past six, after the morning traffic has started.", "now": 330, "set": {"b-reindex-run": {"status": null}, "b-report-run": {"status": "error"}}, "pulse": ["traffic"]},
+    {"part": "After", "title": "One after another", "say": "After the change the backup copies only what changed, and each job starts when the one before it ends.", "now": null, "show": ["after"], "focus": ["after"]},
+    {"say": "The sales report is now ready at five, an hour before the traffic.", "now": 240, "set": {"a-report-run": {"status": "ok"}}, "camera": ["after", "traffic"]},
+    {"say": "Even on a slow night, when the backup takes an hour, the report still ends at a quarter past five.", "now": 255, "times": {"a-backup-run": {"end": 60}, "a-reindex-run": {"start": 60, "end": 150}, "a-report-run": {"start": 150, "end": 255}}, "set": {"a-backup-run": {"badge": "slow night"}}, "pulse": ["a-report-run"], "callout": [{"at": "a-report-run", "text": "45 minutes before the traffic"}]}
+  ]
+}
