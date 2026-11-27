@@ -1,8 +1,8 @@
 # Visuals library: contract
 
-Version 0.3, 2026-11-27. This file is the contract between the visuals library and everything around it: the model that writes scenes, the core that plays them, and the threads that build the library. If code and this file disagree, this file wins until the visuals orchestrator changes it.
+Version 0.4, 2026-11-27. This file is the contract between the visuals library and everything around it: the model that writes scenes, the core that plays them, and the threads that build the library. If code and this file disagree, this file wins until the visuals orchestrator changes it.
 
-What changed since 0.2: the findings of `visuals/reviews/V0-round-2.md`; the word "board" became "template" to match `docs/PLAN.md`; step −1; narration became optional; time inside a step (3.8); drill-down into a node (section 5); playback driven from outside (section 11); delivery to the core (section 12); a palette of three neutral tones and one accent (section 13).
+Version 0.3 added step −1, optional narration, time inside a step (3.8), drill-down into a node (section 5), playback driven from outside (section 11), delivery to the core (section 12) and the palette of three neutral tones and one accent (section 13). Version 0.4 applies the findings of `visuals/reviews/V0-round-3.md`: what leaves the picture and what repeats (3.8), a unique list of actions, the size of a node with an inner flow, the library's clock, `retime`, the viewer's view, `goTo` within the core's contract, `validateVisual`, and one place on an object for each fact (section 13).
 
 ## 1. Idea in one paragraph
 
@@ -60,13 +60,13 @@ Inside one step lasting fields are applied in this order: `apply`, `at`, `open`,
 | Field | Kind | Type | Meaning |
 |---|---|---|---|
 | `say` | — | string | What this step tells, in one to three spoken sentences. The core may use it as the narration or write its own; the library gives it to the agent with a selection |
-| `part` | — | string | Starts a chapter with this title. The chapter lasts until the next step with `part` in the same scene. Not drawn: the core shows it |
+| `part` | — | string | Starts a chapter with this title. The chapter lasts until the next step with `part` in the same scene. Not drawn by the library |
 | `title` | momentary | string | Short caption drawn in a corner of the picture for this step |
 | `show` | lasting | id[] | Reveal hidden objects |
 | `hide` | lasting | id[] | Hide objects |
 | `set` | lasting | map id → patch | Change how objects look. See the table below |
 | `mark` | lasting | map id → `"added"` \| `"changed"` \| `"removed"` \| `"none"` | Set or clear the change mark |
-| `camera` | lasting | id[] \| `"all"` | Zoom and pan to fit these objects. `"all"` fits every object of the scene, including those hidden at this step. Initial value: `"all"`. A camera list keeps fitting its objects at later steps even where they are hidden: it uses their places in the layout, which never move (3.7) |
+| `camera` | lasting | id[] \| `"all"` | Zoom and pan to fit these objects. `"all"` fits every object of the scene, including those hidden at this step, or, while a node is open, the innermost open node (section 5). Initial value: `"all"`. A camera list keeps fitting its objects at later steps even where they are hidden: it uses their places in the layout, which never move (3.7) |
 | `focus` | momentary | id[] | Keep these bright and dim the rest. Without `focus` nothing is dimmed |
 | `pulse` | momentary | id[] | Attention ring on these objects for as long as the step is shown |
 | `callout` | momentary | `{ "at": id, "text": string }[]` | Note bubbles pinned to objects |
@@ -131,7 +131,7 @@ The checks run after all lasting fields of the step are applied. A step must not
 An id in a step must name an object that exists at that step, otherwise validation fails. Rows exist from their `insert` on. Columns and their cells exist from their `addColumn` on.
 
 - `show`, `hide`, `set`, `mark`, `apply` and `at` may name objects that are not visible at that step, to prepare them.
-- `focus`, `pulse`, `callout`, `camera` and `send` may name only objects that are visible once the step's lasting fields are applied. A sequence message after the cursor counts as not visible. A deleted row and a removed column count as visible. For `send`, the edge used between each neighbouring pair must be visible too.
+- `focus`, `pulse`, `callout`, `camera`, `open` and `send` may name only objects that are visible once the step's lasting fields are applied. A sequence message after the cursor counts as not visible. A deleted row and a removed column count as visible. For `send`, the edge used between each neighbouring pair must be visible too.
 
 Naming an object that is not visible there is a validation error, and its hint says at which step the object becomes visible.
 
@@ -149,36 +149,43 @@ An animated step is a list of **actions**. An action has an id, a kind, the ids 
 
 | Kind | Id | Comes from |
 |---|---|---|
-| `appear`, `disappear` | `appear:replica` | `show`, `hide`, and objects that become visible or not through a container, `open` or `at` |
+| `appear`, `disappear` | `appear:replica` | An object named in `show` or `hide` whose visibility changes, and an edge that becomes visible or not because an end node did. The parts of a group or a table that is shown or hidden move with its action and have none of their own |
 | `set` | `set:db` | A `set` patch |
 | `mark` | `mark:reports-old` | A `mark` entry |
 | `focus` | `focus` | The dimming changes between step N−1 and N |
 | `pulse` | `pulse:customer` | A `pulse` entry |
 | `callout` | `callout:0` | A `callout` entry |
-| `camera` | `camera` | The camera value changes |
-| `open` | `open` | The open node changes (flow) |
+| `title` | `title` | The step has a `title` |
+| `camera` | `camera` | The region the camera fits changes: its value changes, or it is `"all"` and the innermost open node changes |
+| `open` | `open` | The open node changes (flow). The action carries the inner objects that become visible or not. When a node opens, its frame grows during the first half of the action and its inner objects fade in during the second half. When it closes, the reverse |
 | `packet` | `packet:0` | A `send` entry (flow) |
-| `message` | `message:refresh` | A message the cursor passes (sequence) |
-| `token` | `token` | The pipeline item moves |
-| `insert`, `update`, `delete`, `addColumn`, `removeColumn` | `update:orders#r1.status`, `insert:orders#r4` | An `apply` entry (table) |
+| `message` | `message:refresh` | A message the cursor passes moving forward (sequence). Messages behind a cursor that moves back vanish at 0 and have no action |
+| `token` | `token` | The pipeline cursor moves. It carries the stage statuses the cursor derives |
+| `insert`, `update`, `delete`, `addColumn`, `removeColumn` | `insert:orders#r4`, `update:orders#r1.status`, `delete:orders#r4`, `addColumn:orders.status`, `removeColumn:orders.legacy-flag` | An `apply` entry (table). The entry carries the cells of its row or column. `update` has one action for each cell it changes |
 | `scene` | `scene` | The step is the first of its scene and follows another scene of a deck |
+
+`targets` of an action is: the one object for `appear`, `disappear`, `set`, `mark`, `pulse`, `message` and the table kinds; the `at` object for `callout`; the nodes of the path for `packet`; the `focus` list of step N for `focus`, empty when the focus ends; the node that opens or closes for `open`; the camera list, or the innermost open node, or nothing for `"all"` with no open node, for `camera`; the new cursor stage for `token`, nothing at `"start"` and `"end"`; nothing for `scene` and `title`.
+
+Actions with the same start are listed in the order of the kinds in the table above, then in the order their targets are named in the step, then in the order of the scene.
 
 **Default schedule** (full motion).
 
 - Let T0 be 800 when the step has a `camera`, `open` or `scene` action, otherwise 0.
 - `camera`, `open` and `scene` start at 0 and last 800 ms.
-- Every other action except packets, messages and the waiting changes below starts at T0. It lasts 800 ms, or 300 ms for `callout` and `pulse`.
-- Messages are drawn one after another from T0, 500 ms each, in array order.
-- Packets fly in groups (section 5). The first group starts at T0. A packet takes 1200 ms for each edge of its path, whatever the length of the edge on screen. A group starts when every packet of the group before it has arrived.
+- Every other action except packets, messages and the waiting changes below starts at T0. It lasts 800 ms, or 300 ms for `callout`, `pulse` and `title`.
+- Let T1 be T0 + 800 when the step has `appear` actions, otherwise T0. Packets and messages wait for what appears.
+- Messages are drawn one after another from T1, 500 ms each, in array order.
+- Packets fly in groups (section 5). The first group starts at T1. A packet takes 1200 ms for each edge of its path, whatever the length of the edge on screen. A group starts when every packet of the group before it has arrived.
 - **Waiting changes.** A `set`, `mark` or `pulse` on a node where at least one packet path ends starts when the earliest such packet, in time, reaches the end of its path, and lasts 300 ms. Passing through the node before that does not count.
-- The **run** of the step ends at the latest end of its actions. That time is the step's `minMs`.
-- After the run there is a pause of 1500 ms, then the packets repeat with the same relative times, for as long as the step is shown. Repeats change nothing else.
+- The **run** of the step ends at the latest end of its actions. That time, R, is the step's `minMs`.
+- **What leaves.** The momentary fields of step N−1 leave when step N starts: its packets vanish at 0, and its title, callouts and pulse rings fade out from 0 over 300 ms. The dimming changes with the `focus` action.
+- **Repeats.** Let P0 be the earliest start and P1 the latest end of the step's packets. Repeat k = 1, 2, … starts at S_k = R + 1500 + (k − 1) × (P1 − P0 + 1500). In it every packet starts at S_k + (its start − P0) and keeps its duration. Between repeats no packet is drawn. Repeats change nothing else.
 
-The core may move the start of any action (section 11, `retime`). A waiting change keeps following its packet unless it is moved itself.
+The core may move the start of any action (section 11, `retime`).
 
-**Without animation** the state of step N is drawn at once, including the waiting changes, and the packets start their loop.
+**Without animation** the step is drawn as it is at R, including the waiting changes, and the clock runs on from R, so the first repeat starts 1500 ms later.
 
-**With reduced motion** every action is a fade of 200 ms at its start time, new messages appear together, and packets are a static highlight of their path. `minMs` always describes full motion.
+**With reduced motion** every action is a fade of 200 ms at its start time, except that messages and waiting changes start at T0 and packets do not move. Each packet is drawn still in its shape and tone, with its label, at the end of its path, and its path is highlighted. The run ends at the latest end of these fades, and an animated `setStep` resolves then. `minMs` always describes full motion.
 
 ### 3.9 Limits
 
@@ -301,8 +308,8 @@ A node may hold a smaller flow inside it. Zooming into the node reveals it.
 - `inside` has `nodes` (at least one), and optional `edges`, `groups` and `direction`. Its objects follow all rules of this section and share the id space of the scene. An inner node may have its own `inside`, within the depth limit.
 - **Step field `open`** (lasting): a node id or `null`. Initial value: `null`. The named node must have `inside`. That node and every node that contains it are open; every other node is closed.
 - A closed node is drawn as an ordinary node with a sign that it can be opened. An open node is drawn as a frame with its label as the title, and its inner objects are drawn inside it.
-- The inner flow is laid out once, inside the place its node occupies in the layout. Opening and closing move nothing outside the node.
-- **Camera.** While a node is open, `"camera": "all"` fits the innermost open node instead of the whole scene. A step that changes `open` and does not set `camera` itself sets the camera to `"all"`.
+- A node with `inside` takes the place of an ordinary node in the layout of its level, sized by 3.7 for its own `label` and `sublabel`. Its inner flow is laid out on its own at full size, then scaled down to fit inside that place with a margin; its text scales with it. Opening and closing move nothing outside the node. A camera that fits an open node fills the picture with it, so the inner flow is drawn near full size.
+- **Camera.** While a node is open, `"camera": "all"` fits the innermost open node instead of the whole scene. A step that changes `open` and does not set `camera` itself sets the camera to `"all"`. A step changes `open` when its value differs from that of the step before.
 - The outer objects stay where they are and stay addressable. Edges of an open node end at its frame.
 - **The viewer** can open a node with a double-click on it, and go back one level with a double-click on empty space or with the back control in the frame title. This is the viewer's own view, like pan and zoom: it is not part of the step state, the next `setStep` discards it, and it fires `interact` with kind `open`.
 
@@ -405,7 +412,7 @@ Column ids are unique inside their table, row ids inside their table.
 Each entry has `table` and exactly one of `insert`, `update`, `delete`, `addColumn`, `removeColumn`.
 
 - `insert` appends the row after the last row and gives the row the mark `added`.
-- `addColumn` appends the column after the last column and gives the column the mark `added`. `fill` is optional: with it every row on the board, deleted ones included, gets that value in the new column; without it the new cells are missing.
+- `addColumn` appends the column after the last column and gives the column the mark `added`. `fill` is optional: with it every row of the table, deleted ones included, gets that value in the new column; without it the new cells are missing.
 - The row in `insert` and the column in `addColumn` take no `change` field: the operation sets the mark.
 - `update` gives each cell it changes the mark `changed` and marks nothing else. During the step that updates it, the cell shows the old value struck through next to the new one. The old value is the cell's value at the end of the previous step; a cell that was missing shows no old value. A cell may be updated once per step, and a row inserted at a step may not be updated at the same step.
 - `delete` and `removeColumn` keep the row or column in the picture with the mark `removed`. Any other mark on a deleted row or a removed column is a validation error.
@@ -430,12 +437,14 @@ The selection is a set of ids in the current scene.
 **Gestures.**
 
 - Click selects one object. Shift-click adds to or removes from the selection. A click on empty space or Escape clears it.
-- A double-click on a node that has `inside` opens it (section 5).
+- A double-click on a node that has `inside` is one gesture: it selects the node as a click does, opens it (section 5), and fires `interact` once, with kind `open`.
 - A drag on empty space pans. Wheel and pinch zoom around the pointer.
 - A shift-drag on empty space draws a selection rectangle.
 - Tab and Shift-Tab move keyboard focus through the visible objects in this order: groups, nodes, edges, level by level from the top (flow); participants, then drawn messages (sequence); lanes, then stages (pipeline); for each table, the table, its columns, then its rows (table). Cells are not Tab stops. Enter or Space acts like a click on the focused object, and Shift with Enter or Space like a shift-click. The picture does not use arrow keys.
 - Resting the pointer on an object for 400 ms shows its `note`.
 - Objects that are not visible cannot be selected. Dimmed objects can. During a transition, objects that are not visible at the target step cannot be selected.
+
+**The view.** What is drawn is the state of the step plus the viewer's view: pan, zoom, and the nodes the viewer opened or closed. Selection, `select`, `point`, `fit`, Tab and hover use what is drawn. An inner object of a node opened in the view counts as visible, and one of a node closed in the view counts as hidden. `openPath` and the relation `contains` of an open node follow the view; everything else in the payload follows the state of the step. When the view opens or closes a node, ids that stop being drawn are dropped from the selection, and `select` fires if the payload changed. `point(ids)` on an inner object of a closed node opens the path to it in the view, and `clearPoint()` closes it again.
 
 **When the payload is emitted.** On every step change, after the `step` event and before `setStep` returns, the library drops ids that are not visible at the new step, clears the selection when the new step is in another scene, and fires `select` if the payload differs from the last one emitted. The payload always describes the state of step N as 3.3 defines it, never a frame of the transition: a waiting change is already in it, and the payload does not change while the step animates or its packets repeat. `getSelection()` returns the new step's payload as soon as `setStep` returns. An empty selection is reported as `null`.
 
@@ -506,7 +515,7 @@ Extra item fields by type:
 | column | `column-of` its table |
 | cell | `cell-of`, listed twice: once for its row, once for its column |
 
-**Text.** `text` holds the same information as plain sentences, ready to be placed into a prompt. Step numbers in it count from 1 and count within the scene; a deck adds "scene 2 of 3". Example:
+**Text.** `text` holds the same information as plain sentences, ready to be placed into a prompt. Step numbers in it count from 1 and count within the scene; a deck adds "scene 2 of 3". At step −1 the first sentence says "before the first step" instead of "at step n of m" and names no chapter. Example:
 
 ```
 The viewer selected 1 object in the picture "Checkout: how an order is saved" (flow), at step 4 of 7, chapter "Placing the order".
@@ -582,9 +591,15 @@ const viz = createViz(container, sceneOrDeck, {
 - `setStep(viz.step)` does nothing else. It does not fire `step`, does not restart or cut short a running animation, and resolves at once with `completed: true`.
 - The `step` event does not fire for the initial step given to `createViz`.
 
-**`viz.seek(n, ms)`** is for a core that owns the clock. It draws the picture of step `n` at `ms` milliseconds after the start of that step, exactly as 3.8 defines, and stops the library's clock, so nothing moves until the next `seek`, `resume` or `setStep`. `ms` is any number from 0 up; past the run it continues into the pause and the repeats. `n` follows the range rule of `setStep`; for step −1 `ms` is ignored. When `n` differs from `viz.step`, `seek` does what a step change does: `viz.step`, the `step` event, the selection rules of section 10, clearing of pointing and of the viewer's view. It returns nothing. `resume()` after a `seek` continues on the library's clock from that moment.
+**The library's clock** moves the actions of the current step, its repeats and the cross-fade between scenes, and nothing else. Viewer gestures, hover, selection marks, `point`, `clearPoint`, `fit` and the camera reset of `setStep` run in real time and are not affected by `pause`, `seek` or `setRate`.
 
-**`viz.retime(n, times)`** moves actions of step `n`. `times` maps an action id to its new start in milliseconds, or to `null` to return it to the default schedule. Durations do not change. Unknown action ids throw `RangeError`. `viz.steps[n].actions` and `minMs` reflect the result at once. `listSteps` has no retiming: it returns the default schedule.
+- `pause()` and `seek()` stop the clock and set `paused` to `true`. `resume()`, `setStep()`, `next()` and `prev()` start it and set `paused` to `false`. `paused` is `false` after `createViz`.
+- While the clock is stopped, the promise of an animated `setStep` stays pending. It resolves when the run ends on the clock, or with `completed: false` as defined above.
+- `setRate(rate)` takes a finite number from 0.1 to 10 and throws `RangeError` otherwise. The rate lasts until the next `setRate`. At rate r the run of a step takes `minMs / r` real milliseconds.
+
+**`viz.seek(n, ms)`** is for a core that owns the clock. It draws the picture of step `n` at `ms` milliseconds after the start of that step, exactly as 3.8 defines, and stops the library's clock, so nothing moves until the next `seek`, `resume` or `setStep`. `ms` is any number from 0 up; past the run it continues into the pause and the repeats. `n` follows the range rule of `setStep`; for step −1 `ms` is ignored. When `n` differs from `viz.step`, `seek` does what a step change does: `viz.step`, the `step` event, the selection rules of section 10, clearing of pointing and of the viewer's view. It returns nothing. `resume()` after a `seek` continues on the library's clock from that moment. `seek` on the current step keeps the viewer's view and the pointing. After the viewer has panned or zoomed, or `fit` or `point` with zoom has moved the camera, the `camera` action no longer moves it until the next step change.
+
+**`viz.retime(n, times)`** moves actions of step `n`. `times` maps an action id to its new start in milliseconds, a finite number of at least 0, or to `null` to return it to the default schedule. A moved action starts exactly there. Every other action keeps its start from the default schedule, even when that start was computed from the moved one (T0, T1, the next packet group). The exception is a waiting change, which keeps following its packet unless it is moved itself. Durations do not change. `n` must satisfy `0 ≤ n < viz.steps.length`. An unknown action id, a bad start or a bad `n` throws `RangeError` and changes nothing. `viz.steps[n].actions` and `minMs` reflect the result at once. Retiming the current step takes effect at its next `setStep` or `seek`. `listSteps` has no retiming: it returns the default schedule.
 
 **Events**
 
@@ -619,16 +634,20 @@ The core loads two files, as `docs/PLAN.md` on `main` defines.
 mount(container: HTMLElement, visual: Visual, options: MountOptions): Mounted
 
 interface Visual { template: string; data: unknown; steps: unknown[] }
-interface MountOptions { theme: "light" | "dark"; onSelect?: (element: SelectedElement) => void }
+interface MountOptions { theme: "light" | "dark"; onSelect?: (element: SelectedElement) => void; fullLength?: boolean }
 interface SelectedElement { id: string; label: string; type: string; text: string; payload: object }
 interface Mounted { goTo(step: number, options: { animate: boolean }): void; destroy(): void; viz: Viz }
 ```
 
 - A `Visual` is a scene split in three: `template` is the scene's `template`, `steps` are its steps, and `data` is every other field of the scene (`title`, `summary` and the template's content). `version` and `id` may be left out of `data`.
 - `mount` shows step −1. It throws `VizValidationError` on an invalid visual.
-- `goTo(step, { animate })` is `viz.setStep(step, { animate })` without the promise.
-- `onSelect` is called when the selection becomes non-empty or changes, with the object selected last. `payload` is the full payload of section 10 and `text` is its `text`. It is not called when the selection is cleared; `mounted.viz.on("select", …)` reports that too.
+- `goTo(step, { animate })` is `viz.setStep(step, { animate })` without the promise, with one difference that keeps the core's contract ("moves to the requested state in under a second"): with `animate: true` the run of the step plays at the rate `max(1, minMs / 900)`, so it ends within 900 ms, and the repeats after it play at rate 1. A step that is not the next one first shows the step before it at once, as `setStep` does.
+- `fullLength: true` in the options turns that difference off: `goTo` then plays the full schedule, and the core should place the next `show` beat no sooner than `mounted.viz.steps[n].minMs` after it, often 2 to 5 seconds.
+- `goTo` throws `RangeError` for a step outside `-1 ≤ step < visual.steps.length`. The core checks its `show` beats against `visual.steps.length` during preparation.
+- `onSelect` is called only after a gesture of the viewer that changes the selection and leaves it non-empty, that is, when `interact` fires with kind `select` or `open`. `element` describes the object the gesture added. For a rectangle it is the first added object in Tab order. For a shift-click that removed an object it is the first object of the remaining selection in Tab order. `onSelect` is not called on step changes, on `select()` from code, or when the selection becomes empty; `mounted.viz.on("select", …)` reports all of these. `payload` is the full payload of section 10 and `text` is its `text`.
 - `mounted.viz` is the full API of section 11 for the same picture.
+- `visuals/dist/visuals.js` can also be imported in Node 22 without a DOM. `validateVisual`, `validateScene` and `listSteps` run there.
+- `validateVisual(visual)` returns what `validateScene` returns for the scene the visual stands for, with issue paths written against the `Visual`: `data.nodes[2].group`, `steps[3].send[0].path[1]`. The core runs it during preparation, together with the schema check, and hands the issues to the copy. A visual that passes it never makes `mount` throw.
 
 **`visuals/catalog.json`** lists the templates in the core's format: `name`, `summary`, `dataSchema`, `stepSchema`, `example` with `data` and `steps`. `dataSchema` and `stepSchema` are JSON Schema emitted from the same source as the validator. The schemas cover structure; the cross-reference rules of 3.5 and 3.6 are checked by `validateScene`, whose issues the core can hand back to the model.
 
@@ -637,18 +656,22 @@ interface Mounted { goTo(step: number, options: { animate: boolean }): void; des
 The reviewer judges the result against this section.
 
 - **Four colours.** Three neutral tones, from the paper to the ink, and one accent hue. Nothing else: no second hue for success, warning or error. Lighter and darker steps come from mixing these four, not from new colours. The default accent is a vivid pink.
-- **Meaning without hue.** Everything the accent cannot say is said by shape, line style, fill, weight and small glyphs:
-  - marks: added is an accent outline with a plus sign; changed is a dashed accent outline with a tilde; removed is a dashed outline in the middle tone, reduced opacity, struck-through label and a minus sign;
-  - statuses: active is an accent outline; busy is a moving dashed outline with a spinner; ok is a tick; error is an ink-filled badge with a cross and a hatched fill; off is the middle tone, dashed, at low opacity;
-  - packets: request is a filled accent capsule; response is an outlined accent capsule; event is a filled accent diamond; data is an outlined ink capsule; error is an ink-filled capsule with a cross;
-  - viewer and agent: hover is an outline in the middle tone; keyboard focus is a dotted ink outline; selected is a solid accent outline with corner brackets; pointed at by the agent is a soft pulsing accent halo with a pointer sign.
+- **One place for each fact.** Everything the accent cannot say is said by shape, line style, fill, weight and small glyphs, and each fact has its own place on the object, so any combination shows every fact:
+  - the body outline carries the mark: ink when there is none; added, a solid accent outline; changed, a dashed accent outline; removed, a dashed outline in the middle tone with the label struck through. The mark glyph (plus, tilde, minus) sits on the bottom-left corner;
+  - the status is a glyph on the top-left corner: active, a filled accent dot; busy, three dots that move only with full motion; ok, a tick; error, a cross on an ink disc; off, a slash. Error also fills the body with a hatch. Off draws the body without fill and its label in the middle tone. Idle has no glyph;
+  - the badge is the pill on the top-right corner;
+  - focus dims a whole object, signs included, to 35 % opacity. Nothing else changes opacity;
+  - selection is drawn outside the body: accent corner brackets and a solid accent ring 4 px out. Hover is a middle-tone ring in the same place when the object is not selected. Keyboard focus is a dotted ink ring 8 px out. The agent's pointing is an accent halo outside all of these, with a pointer glyph. A pulse is an ink ring that grows from the body and fades, once every 1.2 s;
+  - silhouettes are drawn with a solid line, the external cloud included. Dashes on a body always mean a mark;
+  - a `null` cell is an italic `null` in the middle tone.
+- **Edges and messages.** The line pattern carries the style only: sync solid, async dashed, data dotted; for messages, sync solid, async dashed with an open arrowhead, reply dotted. The mark colours the line: added in the accent; changed in the accent with a tilde at the label; removed in the middle tone with a minus and the label struck through. The status is a glyph at the midpoint: active, an accent chevron pointing along the edge plus a heavier line; error, a cross on an ink disc; off, a slash. Keyboard focus on an edge is an ink halo along it.
+- **Packets** are small labelled shapes that follow the edge line and ease in and out. Request is a filled accent capsule; response is an outlined accent capsule; event is a filled accent diamond; data is an outlined ink capsule; error is an ink-filled capsule with a cross. With reduced motion they are drawn still, as 3.8 defines.
 - **States stay distinct in combination.** A selected object that is dimmed, marked as changed and has status error still shows all four facts.
 - **Calm by default, motion with meaning.** Nothing moves unless a step says so. A change caused by a packet appears when the packet arrives, as 3.8 defines.
 - **The camera directs attention.** Camera moves are smooth and never end with a named object cut by the edge of the picture.
 - **One family.** All templates share type, spacing, corner radius, line weight and the look of marks, statuses, focus and selection.
 - **Kinds are recognisable without reading.** Six silhouettes, plus a small glyph for the exact kind: a box (service, function, worker, agent, client, generic), a cylinder (database, cache, storage), a pipe (queue), a person (user), a dashed cloud (external), a page (file).
 - **Text is never cut, never overlaps.** Labels wrap or the object is sized for them (3.7). Edge labels do not sit on nodes. Callouts do not cover the object they point at.
-- **Packets** are small labelled shapes that follow the edge line and ease in and out.
 - **Timing** is defined in 3.8.
 - **Themes**: light and dark, both designed from the same four colours, neither an inversion of the other. The library declares its `--rv-*` CSS variables on its own root element, `.rv-root[data-theme]`, and sets nothing on the document root. The core restyles with a selector on that element, the accent included.
 - **Fonts**: system UI font for text, system monospace for code-like sublabels and table cells.

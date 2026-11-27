@@ -85,7 +85,7 @@ Every template follows the common rules of `visuals/SPEC.md`: the same step fiel
 
 ## 6. Delivery to the core
 
-The core's contract in `docs/PLAN.md` is honoured as written:
+The core's contract in `docs/PLAN.md` is honoured, with the deviations listed in `visuals/SPEC.md` section 12:
 
 - `visuals/catalog.json` with `name`, `summary`, `dataSchema`, `stepSchema`, `example` per template;
 - `visuals/dist/visuals.js` exporting `mount(container, visual, options)` with `goTo(step, { animate })` and `destroy()`, step `-1` being the state before the first step, and `onSelect` receiving at least `{ id, label }`.
@@ -108,17 +108,17 @@ Owner: orchestrator. `visuals/SPEC.md` with the common rules and the `flow` temp
 - Validation with errors that say where and how to fix. The structural part comes from a schema library that can emit JSON Schema, so the types, the strict rejection of unknown fields and the catalog schemas have one source. Cross-reference checks are written by hand.
 - State computation for any step, with unit tests for jumping in any order. Unit tests also cover what the examples do not use: a hidden group, parallel edges with explicit ids, `label` and `sublabel` patches.
 - The time-driven animation engine: every change of a step is an action with a start and a duration, a frame at any moment is computable, with unit tests that do not need a browser.
-- The `flow` template in full: every node kind, groups, edges, automatic layout, appear and disappear, focus, statuses, badges, change marks, packets, callouts.
+- The `flow` template in full: every node kind, groups, edges, automatic layout, appear and disappear, focus, statuses, badges, change marks, packets, callouts, and the camera and drill-down as far as steps drive them (`camera` and `open`).
+- Unit tests also cover `inside` at depth 2 with a group, a hidden inner node, and a step that sets `open` and `camera` together.
 - Both themes in the four-tone palette.
 - Playground: example picker, step controls, a scrubber inside the step, theme switch.
 - Done when every flow example plays correctly forward, backward, by random jumps and by scrubbing, at 60 fps on a scene at the hard limits of the spec.
 
-### V2. Camera, drill-down, selection, hooks, first delivery
+### V2. The viewer, the agent, first delivery
 
-- Camera: zoom and pan as part of a step, smooth moves, viewer pan and zoom.
-- Drill-down: a node holds a diagram inside it, zooming in reveals it, zooming out folds it back.
-- Selection and its payload, pointing by the agent.
-- Hooks for the core's timeline: the list of actions of every step with default times, retiming of actions, frame-by-frame driving.
+- The viewer's view: pan, zoom, opening and closing nodes, hover notes, keyboard.
+- Selection and its payload, pointing by the agent, `fit`.
+- Unit tests cover opening and closing by the viewer and selection of inner objects.
 - `visuals/catalog.json`, `visuals/dist/visuals.js` with `mount` as the core expects, `visuals/INTEGRATION.md` with a complete example.
 - Done when the scenario from the team discussion works (two databases and an arrow, select one, the payload names it, its role and its connections), drill-down works on an example, and a page that uses only `mount`, `goTo` and `destroy` plays an example.
 - After acceptance `visuals/STATUS.md` says **ready to embed**. This is the stage the core's S7 waits for.
@@ -139,8 +139,8 @@ Lives in `visuals/gen/` with its own `package.json`. Starts together with V1, be
 
 One task per template, in this order. Each task delivers the template, its section in the spec, its catalog entry, its generation prompt, its examples and its evaluation case.
 
-- V4: `sequence`, `pipeline`, `states`, `timeline`.
-- V5: `table`, `schema`, `chart`.
+- V4: `sequence`, `pipeline`, `states`, `timeline`. Unit tests cover `mark` on a message.
+- V5: `table`, `schema`, `chart`. Unit tests cover `removeColumn`.
 - V6: `code`, `tree`, `buckets`, `layout`, `checklist`.
 
 ### V7. Composition

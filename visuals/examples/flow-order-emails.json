@@ -27,7 +27,7 @@
     {"id": "backend", "label": "Backend"}
   ],
   "steps": [
-    {"part": "Overview", "say": "This is the checkout path with the new email feature. Everything marked in green was added by this work."},
+    {"part": "Overview", "say": "This is the checkout path with the new email feature. Everything marked with a plus was added by this work."},
     {"part": "Placing the order", "say": "The customer presses Pay. The web shop sends the cart to the Orders API.", "focus": ["customer", "web", "api"], "send": [{"path": ["customer", "web", "api"], "label": "cart"}], "set": {"api": {"status": "active"}}},
     {"say": "The API checks the cart and saves the order in Postgres.", "focus": ["api", "db"], "send": [{"path": ["api", "db"], "label": "order"}], "set": {"db": {"badge": "+1 row"}}},
     {"part": "Inside the API", "say": "Let us step inside the Orders API for a moment. The handler validates the cart, saves the order, and then, this is the new line, passes a message to the publisher.", "open": "api", "send": [{"path": ["handler", "validate"], "label": "cart"}, {"path": ["handler", "save"], "label": "order"}, {"path": ["handler", "publish"], "label": "order.created", "tone": "event"}], "pulse": ["publish"]},
