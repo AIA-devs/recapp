@@ -6,7 +6,7 @@ Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`.
 
 | Stage | State | Commit | Updated | Notes |
 | --- | --- | --- | --- | --- |
-| V0 Contract | in review, round 4 | — | 2026-11-27 22:03 | Spec 0.4, six example scenes. Rounds 1 to 3 are in `visuals/reviews/` |
+| V0 Contract | accepted | see the log | 2026-11-27 22:25 | Spec 0.5. Round 4 accepted it with no blocking findings; its fifteen smaller ones are applied. Four review rounds are in `visuals/reviews/` |
 | V1 Engine and the flow template | building | | 2026-11-27 21:58 | Started on spec 0.3; version 0.4 was sent to the builder at 22:03 |
 | V2 The viewer, the agent, first delivery | todo | | | The stage the core's S7 waits for |
 | V3 Generation kit and simulator | building | | 2026-11-27 21:58 | In `visuals/gen/`. Runs in parallel with V1 |
