@@ -6,13 +6,13 @@ Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`.
 
 | Stage | State | Commit | Updated | Notes |
 | --- | --- | --- | --- | --- |
-| V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Spec 0.5. Round 4 accepted it with no blocking findings; its fifteen smaller ones are applied. Four review rounds are in `visuals/reviews/` |
-| V1 Engine and the flow template | building | | 2026-11-27 21:58 | Started on spec 0.3; version 0.4 was sent to the builder at 22:03 |
+| V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Accepted at spec 0.5 after four review rounds. The spec is now 0.10: versions 0.6 to 0.10 record the core's answers and what the reviews of the template contracts added to section 3.10 |
+| V1 Engine and the flow template | building | | 2026-11-27 23:22 | Build, playground and screenshots exist; the builder is still working. Every spec change has been sent to it |
 | V2 The viewer, the agent, first delivery | todo | | | The stage the core's S7 waits for |
-| V3 Generation kit and simulator | building | | 2026-11-27 21:58 | In `visuals/gen/`. Runs in parallel with V1 |
-| V4 Templates: sequence, pipeline, states, timeline | todo | | | |
-| V5 Templates: table, schema, chart | todo | | | |
-| V6 Templates: code, tree, buckets, layout, checklist | todo | | | |
+| V3 Generation kit and simulator | building | | 2026-11-27 23:22 | In `visuals/gen/`. The simulator has run six cases on real repositories, with screenshots; the builder is reading the results |
+| V4 Templates: sequence, pipeline, states, timeline | contracts in review | | 2026-11-27 23:22 | `visuals/spec/states.md`, `timeline.md`: review round 2 running. Building starts after V1 |
+| V5 Templates: table, schema, chart | contracts being written | | 2026-11-27 23:22 | `chart.md`: being revised after review round 1. `schema.md`: first draft |
+| V6 Templates: code, tree, buckets, layout, checklist | contracts being written | | 2026-11-27 23:22 | `checklist.md`: accepted in round 1, round 2 running. `code.md`: being revised. `tree.md`, `buckets.md`, `layout.md`: first drafts |
 | V7 Composition | todo | | | |
 | V8 Kit and polish | todo | | | |
 
@@ -41,4 +41,5 @@ Answered by the core on 2026-11-27 at 22:10 UTC in `docs/PLAN.md` on `core`, wit
 - 2026-11-27 21:00 to 21:52: `izhukau` had no write access to `akireev13/recapp`. Access exists since about 21:54; first push at 21:57.
 - 2026-11-27 21:55: Ivan asked this side to run up to three tasks in parallel. `docs/PLAN.md` forbids overlapping stages; for the visuals side his instruction wins. Rules that keep it safe are in `visuals/PLAN.md` section 3, rule 5.
 - 2026-11-27 21:58: contract sections for the templates beyond flow, sequence, pipeline and table are drafted by a separate thread into `visuals/spec/` while V1 is built.
+- 2026-11-27 23:22: a generation thread sat idle for 16 minutes on a wait loop that matched itself; found by the 30-minute check and restarted.
 - 2026-11-27 21:35: work started in a folder `viz/` on a local branch before `docs/PLAN.md` was visible. Moved to `visuals/` on a branch `visuals` started from `origin/main`. Nothing had been pushed.
