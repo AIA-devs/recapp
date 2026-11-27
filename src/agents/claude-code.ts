@@ -5,7 +5,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { withoutSessionVars } from "../env.js";
-import type { AgentAdapter, AskOptions, AskResult, SessionRef, UserRequest } from "./types.js";
+import { ClaudeStreamParser } from "./claude-stream.js";
+import type { AgentAdapter, AskOptions, AskResult, SessionRef, StreamOptions, StreamResult, ToolServer, UserRequest } from "./types.js";
 
 const CONVERSATION_LINE = /"type"\s*:\s*"(user|assistant)"/;
 const WRAPPER_BLOCKS =
@@ -17,6 +18,8 @@ const NO_MCP_SERVERS = JSON.stringify({ mcpServers: {} });
 const QUIET_MS = 2000;
 const POLL_MS = 1000;
 const DEFAULT_ASK_TIMEOUT_MS = 15 * 60 * 1000;
+const DEFAULT_STREAM_TIMEOUT_MS = 5 * 60 * 1000;
+const STOP_GRACE_MS = 3000;
 
 interface Entry {
   type?: string;
@@ -176,6 +179,105 @@ function structuredData(result: ResultMessage): unknown {
   }
 }
 
+function claudeBin(session: SessionRef): string {
+  return process.env.RECAPP_CLAUDE_BIN ?? session.agentBin ?? "claude";
+}
+
+export function toolServerConfig(servers: Record<string, ToolServer>): string {
+  const mcpServers: Record<string, object> = {};
+  for (const [name, server] of Object.entries(servers)) mcpServers[name] = { type: "stdio", command: server.command, args: server.args };
+  return JSON.stringify({ mcpServers });
+}
+
+export function streamArgs(options: Omit<StreamOptions, "onText">): string[] {
+  const args = [
+    "-p",
+    "--resume",
+    options.copyId,
+    "--output-format",
+    "stream-json",
+    "--include-partial-messages",
+    "--verbose",
+    "--tools",
+    (options.tools ?? READ_ONLY_TOOLS).join(","),
+    "--strict-mcp-config",
+    "--mcp-config",
+    toolServerConfig(options.toolServers ?? {}),
+  ];
+  if (options.allowedTools && options.allowedTools.length > 0) args.push("--allowedTools", options.allowedTools.join(","));
+  if (options.model) args.push("--model", options.model);
+  return args;
+}
+
+function streamRun(session: SessionRef, prompt: string, options: StreamOptions): Promise<StreamResult> {
+  return new Promise((resolve, reject) => {
+    if (options.signal?.aborted) {
+      reject(new Error("The answer was stopped"));
+      return;
+    }
+    const bin = claudeBin(session);
+    const started = Date.now();
+    const child = spawn(bin, streamArgs(options), {
+      cwd: session.cwd,
+      env: { ...withoutSessionVars(process.env), ...options.env },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const parser = new ClaudeStreamParser();
+    let streamed = "";
+    let result: { text: string; isError: boolean; sessionId: string | null } | null = null;
+    let stderr = "";
+    let stopped: string | null = null;
+    let killTimer: NodeJS.Timeout | null = null;
+    const stop = (reason: string) => {
+      if (stopped) return;
+      stopped = reason;
+      child.kill("SIGTERM");
+      killTimer = setTimeout(() => child.kill("SIGKILL"), STOP_GRACE_MS);
+    };
+    const timeoutMs = options.timeoutMs ?? DEFAULT_STREAM_TIMEOUT_MS;
+    const timer = setTimeout(() => stop(`Claude Code did not finish the answer within ${Math.round(timeoutMs / 1000)} s`), timeoutMs);
+    const onAbort = () => stop("The answer was stopped");
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    const cleanup = () => {
+      clearTimeout(timer);
+      if (killTimer) clearTimeout(killTimer);
+      options.signal?.removeEventListener("abort", onAbort);
+    };
+    const lines = createInterface({ input: child.stdout.setEncoding("utf8"), crlfDelay: Infinity });
+    lines.on("line", (line) => {
+      for (const event of parser.line(line)) {
+        if (event.type === "text") {
+          streamed += event.delta;
+          options.onText(event.delta);
+        } else if (event.type === "result") {
+          result = event;
+        }
+      }
+    });
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr = (stderr + chunk).slice(-4000)));
+    child.on("error", (error) => {
+      cleanup();
+      reject(new Error(`Could not run ${bin}: ${error.message}`));
+    });
+    child.on("close", (code) => {
+      cleanup();
+      lines.close();
+      const durationMs = Date.now() - started;
+      if (stopped) return reject(new Error(stopped));
+      const final = result as { text: string; isError: boolean; sessionId: string | null } | null;
+      if (!final) return reject(new Error(`Claude Code exited with code ${code} and no result. ${stderr.trim().slice(-600)}`));
+      if (final.isError) return reject(new Error(`Claude Code reported an error: ${final.text.slice(0, 600)}`));
+      if (streamed === "" && final.text !== "") {
+        streamed = final.text;
+        options.onText(final.text);
+      }
+      resolve({ text: streamed, copyId: final.sessionId ?? options.copyId, durationMs });
+    });
+    child.stdin.on("error", () => {});
+    child.stdin.end(prompt);
+  });
+}
+
 export const claudeCode: AgentAdapter = {
   name: "claude-code",
 
@@ -224,7 +326,7 @@ export const claudeCode: AgentAdapter = {
   },
 
   async ask<T>(session: SessionRef, prompt: string, schema: object, options: AskOptions = {}): Promise<AskResult<T>> {
-    const bin = process.env.RECAPP_CLAUDE_BIN ?? session.agentBin ?? "claude";
+    const bin = claudeBin(session);
     const args = [
       "-p",
       "--resume",
@@ -255,5 +357,9 @@ export const claudeCode: AgentAdapter = {
     const copyId = result.session_id ?? options.copyId;
     if (!copyId) throw new Error("Claude Code did not say which session the copy is");
     return { data: data as T, copyId, durationMs };
+  },
+
+  stream(session, prompt, options) {
+    return streamRun(session, prompt, options);
   },
 };

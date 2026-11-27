@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { isAbsolute, join } from "node:path";
 import { adapterFor, agentNames } from "./agents/index.js";
 import { killAllAppsNow, stopAllApps } from "./app.js";
+import { askRoutes } from "./ask/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
 import { runPipeline, stages } from "./pipeline/index.js";
@@ -129,6 +130,7 @@ export async function serve(): Promise<void> {
   const baseUrl = publicBaseUrl(host, port);
   const store = new RecapStore(join(recappHome(), "recaps"));
   await store.load();
+  const ask = askRoutes({ store, host, port });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", "http://recapp.local");
@@ -180,6 +182,8 @@ export async function serve(): Promise<void> {
       if (!recap) throw new HttpError(404, "No such recap");
       return sendJson(res, 200, { ...recap, status: overallStatus(recap) });
     }
+
+    if (await ask(req, res)) return;
 
     if (method === "GET" && (path === "/" || /^\/r\/[a-f0-9]{8}$/.test(path))) return sendHtml(res, VIEWER_HTML);
 

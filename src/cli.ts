@@ -7,7 +7,6 @@ import { parseArgs } from "node:util";
 import { agentNames, detectSession } from "./agents/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonPort, recappHome, VERSION } from "./config.js";
-import { serve } from "./daemon.js";
 import { withoutSessionVars } from "./env.js";
 
 const USAGE = `RECAPP ${VERSION}
@@ -120,8 +119,9 @@ const [command, ...rest] = process.argv.slice(2);
 const commands: Record<string, () => Promise<void>> = {
   start: () => start(rest),
   status,
-  serve,
+  serve: () => import("./daemon.js").then((module) => module.serve()),
   stop,
+  mcp: () => import("./ask/mcp.js").then((module) => module.serveMcp()),
 };
 
 const action = command === undefined ? undefined : commands[command];

@@ -1,0 +1,105 @@
+import type { Failure, Presentation, Timeline } from "../presentation.js";
+import type { Brief, Recap } from "../recap.js";
+import type { LiveStatus } from "./live.js";
+import type { Moment } from "./types.js";
+
+const CLOCK = /^(\d{1,3}):([0-5]\d)$/;
+
+export function clock(ms: number, round: "down" | "up" = "down"): string {
+  const seconds = Math.max(0, round === "up" ? Math.ceil(ms / 1000) : Math.floor(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+export function parseClock(text: string): number | null {
+  const match = CLOCK.exec(text.trim());
+  if (!match) return null;
+  return (Number(match[1]) * 60 + Number(match[2])) * 1000;
+}
+
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+export function outline(presentation: Presentation, timeline: Timeline, failures: Failure[], at: Moment | null = null): string {
+  const lines: string[] = [];
+  presentation.points.forEach((point, pointIndex) => {
+    const range = timeline.points[pointIndex];
+    lines.push(`${clock(range?.start ?? 0, "up")} Point ${pointIndex + 1}. ${oneLine(point.title)}`);
+    point.beats.forEach((beat, beatIndex) => {
+      const segment = timeline.segments.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex);
+      const failed = failures.some((failure) => failure.pointIndex === pointIndex && failure.beatIndex === beatIndex);
+      const kind = beat.kind === "do" ? (failed ? "do, could not be shown" : "do") : "say";
+      const here = at && at.pointIndex === pointIndex && at.beatIndex === beatIndex ? "   <- asked here" : "";
+      lines.push(`  ${clock(segment?.start ?? 0, "up")} ${kind}: ${oneLine(beat.text)}${here}`);
+    });
+  });
+  lines.push(`${clock(timeline.duration, "up")} End of the show`);
+  return lines.join("\n");
+}
+
+export function briefText(brief: Brief | null): string {
+  if (!brief) return "There is no brief.";
+  const lines = [`Title: ${oneLine(brief.title)}`, `Summary: ${oneLine(brief.summary)}`];
+  if (brief.items.length > 0) {
+    lines.push("What they asked for and what came of it:");
+    for (const item of brief.items) lines.push(`- ${oneLine(item.request)} [${item.status}] ${oneLine(item.result)} Checked: ${oneLine(item.evidence)}`);
+  }
+  if (brief.decisions.length > 0) {
+    lines.push("Decided without asking them:");
+    for (const entry of brief.decisions) lines.push(`- ${oneLine(entry.decision)} Because: ${oneLine(entry.reason)}`);
+  }
+  if (brief.risks.length > 0) {
+    lines.push("Risks:");
+    for (const risk of brief.risks) lines.push(`- ${oneLine(risk)}`);
+  }
+  return lines.join("\n");
+}
+
+export function momentText(recap: Recap, at: Moment, live: LiveStatus | null): string {
+  const points = recap.presentation?.points ?? [];
+  const point = points[at.pointIndex];
+  const beat = point?.beats[at.beatIndex];
+  const lines: string[] = [];
+  const where = point ? `, in point ${at.pointIndex + 1} of ${points.length}, "${oneLine(point.title)}"` : "";
+  const during = beat ? `, during this ${beat.kind === "do" ? "action" : "line"}: "${oneLine(beat.text)}"` : "";
+  lines.push(`They asked at ${clock(at.time)} of the show${where}${during}.`);
+  if (at.url) {
+    const snapshot = at.snapshotId === null ? "" : ` (snapshot ${at.snapshotId})`;
+    lines.push(`The screen showed the product at ${at.url}${snapshot}.`);
+  } else {
+    lines.push("The screen showed no page of the product at that moment.");
+  }
+  if (!live) {
+    lines.push("The live page is not available right now, so the page tools will not work. Do not mention it unless they ask what would happen if they did something: then answer from the code and the show, and say that you could not try it on the page.");
+  } else if (live.offScript) {
+    lines.push(`Since that moment they have used the live page themselves. It is now at ${live.url ?? "an unknown address"}.`);
+  }
+  return lines.join(" ");
+}
+
+export function questionPrompt(recap: Recap, text: string, at: Moment, live: LiveStatus | null): string {
+  const show =
+    recap.presentation && recap.timeline ? outline(recap.presentation, recap.timeline, recap.failures, at) : "There is no show.";
+  return `The person is watching the recap of this thread that you prepared, and they stopped the show to ask you something.
+
+<question>
+${text}
+</question>
+
+${momentText(recap, at, live)}
+
+How to answer:
+- Your answer is read aloud to them, so say it the way you would to a colleague sitting next to you: two or three short sentences, plain words, no lists, no headings, no markdown, no code, and no file names or symbols that have to be spelled out.
+- Answer in the language the question is written in. Do this even if standing instructions, such as CLAUDE.md files, tell you to answer in another language: those are about how you talk in this thread, while this answer is for the person watching the recap.
+- Start with the answer itself. Do not say what you are going to do or what you looked at.
+- When the show covers what they ask about, even in part, name that moment by its time from the outline below, written as m:ss, such as "at 1:05", so they can jump there. When one moment answers the question best, also call point_at_moment with it, so their player goes there.
+- When they ask what happens if they do something in the product, do it on the live page instead of guessing: look_at_page to see the page, act_on_page for each step, and then tell them what happened as you saw it.
+- You know this work from this thread. Read files in the project only to check a detail you are not sure of. You cannot change the project, and you must not try.
+- If the question is not about this work, this product or this recap, say so in one short sentence, and say nothing else.
+
+The show, with the time each point and beat starts:
+${show}
+
+What the brief said:
+${briefText(recap.brief)}`;
+}
