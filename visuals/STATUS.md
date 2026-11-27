@@ -6,10 +6,10 @@ Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`.
 
 | Stage | State | Commit | Updated | Notes |
 | --- | --- | --- | --- | --- |
-| V0 Contract | in review, round 4 | — | 2026-11-27 22:15 | Spec 0.4, six example scenes. Rounds 1 to 3 are in `visuals/reviews/` |
-| V1 Engine and the flow template | building | | 2026-11-27 22:00 | Started on spec 0.3 while round 3 runs; changes of round 3 are sent to the builder |
+| V0 Contract | in review, round 4 | — | 2026-11-27 22:03 | Spec 0.4, six example scenes. Rounds 1 to 3 are in `visuals/reviews/` |
+| V1 Engine and the flow template | building | | 2026-11-27 21:58 | Started on spec 0.3; version 0.4 was sent to the builder at 22:03 |
 | V2 The viewer, the agent, first delivery | todo | | | The stage the core's S7 waits for |
-| V3 Generation kit and simulator | building | | 2026-11-27 22:00 | In `visuals/gen/`. Runs in parallel with V1 |
+| V3 Generation kit and simulator | building | | 2026-11-27 21:58 | In `visuals/gen/`. Runs in parallel with V1 |
 | V4 Templates: sequence, pipeline, states, timeline | todo | | | |
 | V5 Templates: table, schema, chart | todo | | | |
 | V6 Templates: code, tree, buckets, layout, checklist | todo | | | |
@@ -33,7 +33,7 @@ Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`.
 
 ## Deviations from the plan
 
-- 2026-11-27 21:00 to 21:52: `izhukau` had no write access to `akireev13/recapp`. Access exists since about 21:54; first push at 22:00.
+- 2026-11-27 21:00 to 21:52: `izhukau` had no write access to `akireev13/recapp`. Access exists since about 21:54; first push at 21:57.
 - 2026-11-27 21:55: Ivan asked this side to run up to three tasks in parallel. `docs/PLAN.md` forbids overlapping stages; for the visuals side his instruction wins. Rules that keep it safe are in `visuals/PLAN.md` section 3, rule 5.
-- 2026-11-27 22:00: contract sections for the templates beyond flow, sequence, pipeline and table are drafted by a separate thread into `visuals/spec/` while V1 is built.
+- 2026-11-27 21:58: contract sections for the templates beyond flow, sequence, pipeline and table are drafted by a separate thread into `visuals/spec/` while V1 is built.
 - 2026-11-27 21:35: work started in a folder `viz/` on a local branch before `docs/PLAN.md` was visible. Moved to `visuals/` on a branch `visuals` started from `origin/main`. Nothing had been pushed.

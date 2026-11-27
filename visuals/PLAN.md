@@ -2,7 +2,7 @@
 
 The plan of the visuals side of RECAPP. The shared rules for both agents are in `docs/PLAN.md` on `main`; this file adds what concerns only the visuals library. The visuals orchestrator owns it. Every builder and reviewer thread reads it first. The 30-minute check compares the real state against it.
 
-Version 3, 2026-11-27 22:00 UTC. Version 2 followed the answers of the people (section 10). Version 3 adds parallel work and the simulator, both asked for by Ivan at 21:55.
+Version 3, 2026-11-27 21:57 UTC. Version 2 followed the answers of the people (section 10). Version 3 adds parallel work and the simulator, both asked for by Ivan at 21:55.
 
 ## 1. Goal
 
