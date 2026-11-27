@@ -2,7 +2,7 @@
 
 The plan of the visuals side of RECAPP. The shared rules for both agents are in `docs/PLAN.md` on `main`; this file adds what concerns only the visuals library. The visuals orchestrator owns it. Every builder and reviewer thread reads it first. The 30-minute check compares the real state against it.
 
-Version 2, 2026-11-27 21:35 UTC. It replaces version 1 after the people answered the open questions (section 10).
+Version 3, 2026-11-27 22:00 UTC. Version 2 followed the answers of the people (section 10). Version 3 adds parallel work and the simulator, both asked for by Ivan at 21:55.
 
 ## 1. Goal
 
@@ -36,7 +36,11 @@ From the team discussions of 2026-11-27 and from `docs/PLAN.md`. Not optional.
    - writes its own tests for what it suspects and runs the whole test suite;
    - runs the playground in a headless browser, takes screenshots of every example at every step in both themes, looks at them, and tries to break the interaction.
 4. **Findings go back to the thread that wrote the code.** The builder fixes, a reviewer checks again. The loop ends only when a reviewer reports no blocking findings and the orchestrator has looked at the screenshots itself.
-5. **Strictly one stage at a time.** The next stage starts only after the previous one is built, reviewed, accepted and committed. Tasks inside a stage also run one after another.
+5. **Up to three tasks at the same time**, builders and reviewers counted together, plus short reviews of documents. Ivan allowed this on 2026-11-27 so that more is ready by the morning; it overrides, for this side only, the rule of `docs/PLAN.md` that stages never overlap. What keeps it from turning into a mess:
+   - a task starts only when everything it builds on is accepted, or is fixed by the contract;
+   - parallel tasks own different folders, listed in each task's brief, and never edit each other's files;
+   - threads do not commit, switch branches or stash. The orchestrator commits each task by its paths when it is accepted;
+   - every task still goes through the full review loop before anything is built on it.
 6. **Push after every accepted stage** to the branch `visuals`, then update `visuals/STATUS.md`.
 7. **Models.** Every builder and reviewer runs on Claude Opus 5.5 at effort xhigh. Fable only for the orchestrator.
 8. **Code.** TypeScript, strict. No code comments. English only. Tests for logic.
@@ -119,7 +123,11 @@ Owner: orchestrator. `visuals/SPEC.md` with the common rules and the `flow` temp
 - Done when the scenario from the team discussion works (two databases and an arrow, select one, the payload names it, its role and its connections), drill-down works on an example, and a page that uses only `mount`, `goTo` and `destroy` plays an example.
 - After acceptance `visuals/STATUS.md` says **ready to embed**. This is the stage the core's S7 waits for.
 
-### V3. Generation kit
+### V3. Generation kit and simulator
+
+Lives in `visuals/gen/` with its own `package.json`. Starts together with V1, because its first half needs only the contract.
+
+- **The simulator**: one command runs a case from start to end. A case is a real repository at a real change plus what was asked. The simulator gathers the context, runs the generation in stages, validates and repairs, renders every step of every visual to screenshots in a headless browser, and writes a report a reviewer can judge: the outline, each visual with its screenshots and narration side by side, the validation log, the rubric to fill in. Reviewers of every later stage use it to check that generated visuals are correct.
 
 - The catalog as the model sees it: when to use which template, how to cut a piece of work into scenes and steps, good and bad examples.
 - Generation in stages, as code with the model behind an interface: outline of the visuals for a piece of work, then the objects of one visual, then its steps, then validation and repair from the issues, then a self-check against a rubric. Each stage can be run and inspected alone.
@@ -160,8 +168,8 @@ Review the core's latest pushed stage into `docs/reviews/<stage>.md`, and help t
 
 Every 30 minutes the orchestrator is woken and verifies:
 
-1. exactly one stage is in progress, and it is the lowest unaccepted one;
-2. no stage was started before the previous one was reviewed, accepted and committed;
+1. at most three tasks run at once, and each of them builds only on accepted work or on the contract;
+2. nothing is built on a task that has not passed its review;
 3. every accepted stage has its review files and a commit, pushed when access allows;
 4. the active thread is alive and moving, not waiting on a question nobody answered;
 5. every thread was started on Opus 5.5 at xhigh;
@@ -193,6 +201,6 @@ Answered by Ivan and Andrei on 2026-11-27.
 
 ## 11. Open points
 
-- `izhukau` has no write access to `akireev13/recapp` (checked three times between 21:00 and 21:31 UTC). Until that changes, stages are committed locally and the core cannot see them.
+- Write access for `izhukau` exists since about 21:54 UTC. Before that, stages were committed locally only.
 - The catalog size proposal of section 6 waits for the core.
-- `docs/PLAN.md` says "no AI attribution in commits". Commits on this side carry a co-author line by the standing instruction of this environment. Waiting for Ivan to say which rule applies; local history can still be rewritten before the first push.
+- `docs/PLAN.md` says "no AI attribution in commits". Commits on this side carry a co-author line by the standing instruction of this environment. Ivan was asked twice and told that without an answer the line stays; he granted push access without answering, so the line stays until he says otherwise.
