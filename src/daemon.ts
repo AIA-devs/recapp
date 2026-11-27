@@ -5,6 +5,7 @@ import { adapterFor, agentNames } from "./agents/index.js";
 import { killAllAppsNow, stopAllApps } from "./app.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
+import { closeAllLive, registerLiveRoutes } from "./live/index.js";
 import { runPipeline, stages } from "./pipeline/index.js";
 import type { Recap, RecapOptions } from "./recap.js";
 import { closeAllRecorders } from "./recorder.js";
@@ -119,7 +120,7 @@ async function shutdown(): Promise<void> {
     killAllAppsNow();
     process.exit(1);
   }, SHUTDOWN_LIMIT_MS);
-  await Promise.allSettled([stopAllApps(), closeAllRecorders()]);
+  await Promise.allSettled([stopAllApps(), closeAllRecorders(), closeAllLive()]);
   process.exit(0);
 }
 
@@ -196,6 +197,7 @@ export async function serve(): Promise<void> {
     });
   });
 
+  registerLiveRoutes(server, store);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, host, resolve);
