@@ -7,7 +7,7 @@ Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`.
 | Stage | State | Commit | Updated | Notes |
 | --- | --- | --- | --- | --- |
 | V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Accepted at spec 0.5 after four review rounds. The spec is now 0.10: versions 0.6 to 0.10 record the core's answers and what the reviews of the template contracts added to section 3.10 |
-| V1 Engine and the flow template | building | | 2026-11-27 23:22 | Build, playground and screenshots exist; the builder is still working. Every spec change has been sent to it |
+| V1 Engine and the flow template | in review, round 1 | | 2026-11-27 23:55 | Built: 378 tests, 296 screenshots. Two reviewers: one on logic and API, one on the picture |
 | V2 The viewer, the agent, first delivery | todo | | | The stage the core's S7 waits for |
 | V3 Generation kit and simulator | in review, round 1 | | 2026-11-27 23:31 | In `visuals/gen/`. Six cases on real repositories run through the simulator; the reviewer checks every generated visual against the code |
 | V4 Templates: sequence, pipeline, states, timeline | contracts in review | | 2026-11-27 23:22 | `visuals/spec/states.md`, `timeline.md`: review round 2 running. Building starts after V1 |
