@@ -1,0 +1,196 @@
+import { readFile, stat } from "node:fs/promises";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { isAbsolute, join } from "node:path";
+import { adapterFor, agentNames } from "./agents/index.js";
+import { stopAllApps } from "./app.js";
+import type { SessionRef } from "./agents/types.js";
+import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
+import { runPipeline, stages } from "./pipeline/index.js";
+import type { Recap, RecapOptions } from "./recap.js";
+import { RecapStore } from "./store.js";
+import { VIEWER_HTML } from "./viewer.js";
+
+const MAX_BODY_BYTES = 64 * 1024;
+const SESSION_ID = /^[A-Za-z0-9_-]{8,80}$/;
+const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
+}
+
+function sendHtml(res: ServerResponse, html: string): void {
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  res.end(html);
+}
+
+function requireLocal(req: IncomingMessage): void {
+  if (!LOOPBACK.has(req.socket.remoteAddress ?? "")) {
+    throw new HttpError(403, "This action is only available on the machine RECAPP runs on");
+  }
+  const origin = req.headers.origin;
+  if (origin === undefined) return;
+  const sameHost = URL.canParse(origin) && new URL(origin).host === req.headers.host;
+  if (!sameHost) throw new HttpError(403, "Cross-site requests are not accepted");
+}
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  if (!(req.headers["content-type"] ?? "").startsWith("application/json")) {
+    throw new HttpError(415, "Send the request as application/json");
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buffer = chunk as Buffer;
+    size += buffer.length;
+    if (size > MAX_BODY_BYTES) throw new HttpError(413, "The request is too large");
+    chunks.push(buffer);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new HttpError(400, "The request is not valid JSON");
+  }
+}
+
+function optionalString(value: unknown, name: string): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string" || value.length > 200) throw new HttpError(400, `"${name}" must be a short string`);
+  return value;
+}
+
+async function sessionFrom(body: unknown): Promise<SessionRef> {
+  const raw = (body as { session?: Record<string, unknown> } | null)?.session;
+  if (typeof raw !== "object" || raw === null) throw new HttpError(400, 'The request needs a "session"');
+  const { agent, sessionId, cwd, agentBin, agentPid } = raw;
+  if (typeof agent !== "string" || !adapterFor(agent)) {
+    throw new HttpError(400, `Unknown agent. Supported: ${agentNames().join(", ")}`);
+  }
+  if (typeof sessionId !== "string" || !SESSION_ID.test(sessionId)) throw new HttpError(400, "The session id is not valid");
+  if (typeof cwd !== "string" || !isAbsolute(cwd)) throw new HttpError(400, "The project directory must be an absolute path");
+  const isDirectory = await stat(cwd).then(
+    (info) => info.isDirectory(),
+    () => false,
+  );
+  if (!isDirectory) throw new HttpError(400, `The project directory does not exist: ${cwd}`);
+  if (agentBin !== undefined && (typeof agentBin !== "string" || !isAbsolute(agentBin))) {
+    throw new HttpError(400, "The agent binary must be an absolute path");
+  }
+  if (agentPid !== undefined && (typeof agentPid !== "number" || !Number.isInteger(agentPid) || agentPid <= 0)) {
+    throw new HttpError(400, "The agent process id is not valid");
+  }
+  return { agent, sessionId, cwd, agentBin, agentPid };
+}
+
+function overallStatus(recap: Recap): string {
+  if (recap.stages.some((stage) => stage.status === "failed")) return "failed";
+  if (recap.stages.every((stage) => stage.status === "done")) return "ready";
+  return "preparing";
+}
+
+function summary(recap: Recap): object {
+  return {
+    id: recap.id,
+    createdAt: recap.createdAt,
+    agent: recap.session.agent,
+    cwd: recap.session.cwd,
+    title: recap.brief?.title ?? null,
+    status: overallStatus(recap),
+  };
+}
+
+export async function serve(): Promise<void> {
+  const host = daemonHost();
+  const port = daemonPort();
+  const baseUrl = publicBaseUrl(host, port);
+  const store = new RecapStore(join(recappHome(), "recaps"));
+  await store.load();
+
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? "/", "http://recapp.local");
+    const path = url.pathname;
+    const method = req.method ?? "GET";
+
+    if (method === "GET" && path === "/api/health") return sendJson(res, 200, { name: "recapp", version: VERSION });
+    if (method === "GET" && path === "/api/recaps") return sendJson(res, 200, store.list().map(summary));
+
+    if (method === "POST" && path === "/api/recaps") {
+      requireLocal(req);
+      const body = await readJson(req);
+      const session = await sessionFrom(body);
+      const options: RecapOptions = {
+        model: optionalString((body as { model?: unknown }).model, "model"),
+        language: optionalString((body as { language?: unknown }).language, "language"),
+      };
+      const adapter = adapterFor(session.agent);
+      if (!adapter) throw new HttpError(400, "Unknown agent");
+      const recap = store.create(
+        session,
+        options,
+        stages.map((stage) => stage.name),
+      );
+      await store.save(recap);
+      void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated));
+      return sendJson(res, 201, { id: recap.id, url: `${baseUrl}/r/${recap.id}` });
+    }
+
+    if (method === "POST" && path === "/api/shutdown") {
+      requireLocal(req);
+      sendJson(res, 200, { ok: true });
+      stopAllApps();
+      setImmediate(() => process.exit(0));
+      return;
+    }
+
+    const imageMatch = /^\/api\/recaps\/([a-f0-9]{8})\/snapshots\/(\d{4}\.png)$/.exec(path);
+    if (method === "GET" && imageMatch) {
+      const image = await readFile(join(store.dirFor(imageMatch[1] ?? ""), "snapshots", imageMatch[2] ?? "")).catch(() => null);
+      if (!image) throw new HttpError(404, "No such snapshot");
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" });
+      res.end(image);
+      return;
+    }
+
+    const recapMatch = /^\/api\/recaps\/([a-f0-9]{8})$/.exec(path);
+    if (method === "GET" && recapMatch) {
+      const recap = store.get(recapMatch[1] ?? "");
+      if (!recap) throw new HttpError(404, "No such recap");
+      return sendJson(res, 200, { ...recap, status: overallStatus(recap) });
+    }
+
+    if (method === "GET" && (path === "/" || /^\/r\/[a-f0-9]{8}$/.test(path))) return sendHtml(res, VIEWER_HTML);
+
+    throw new HttpError(404, "Not found");
+  }
+
+  const server = createServer((req, res) => {
+    handle(req, res).catch((error: unknown) => {
+      const status = error instanceof HttpError ? error.status : 500;
+      const message = error instanceof Error ? error.message : String(error);
+      if (status === 500) console.error(error);
+      if (res.headersSent) res.end();
+      else sendJson(res, status, { error: message });
+    });
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, resolve);
+  });
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+      stopAllApps();
+      process.exit(0);
+    });
+  }
+  console.log(`${new Date().toISOString()} RECAPP ${VERSION} listening on ${baseUrl}`);
+}

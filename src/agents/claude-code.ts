@@ -1,0 +1,259 @@
+import { spawn } from "node:child_process";
+import { createReadStream } from "node:fs";
+import { readdir, stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { withoutSessionVars } from "../env.js";
+import type { AgentAdapter, AskOptions, AskResult, SessionRef, UserRequest } from "./types.js";
+
+const CONVERSATION_LINE = /"type"\s*:\s*"(user|assistant)"/;
+const WRAPPER_BLOCKS =
+  /<(system-reminder|local-command-caveat|local-command-stdout|local-command-stderr|command-name|command-message|command-args|task-notification)>[\s\S]*?<\/\1>/g;
+const INTERRUPTED = /^\[Request interrupted by user/;
+const FINISHED_STOP_REASONS = new Set(["end_turn", "stop_sequence", "max_tokens", "refusal"]);
+const READ_ONLY_TOOLS = ["Read", "Grep", "Glob"];
+const NO_MCP_SERVERS = JSON.stringify({ mcpServers: {} });
+const QUIET_MS = 2000;
+const POLL_MS = 1000;
+const DEFAULT_ASK_TIMEOUT_MS = 15 * 60 * 1000;
+
+interface Entry {
+  type?: string;
+  isMeta?: boolean;
+  isSidechain?: boolean;
+  isCompactSummary?: boolean;
+  toolUseResult?: unknown;
+  timestamp?: string;
+  message?: { content?: unknown; stop_reason?: string | null };
+}
+
+interface ResultMessage {
+  is_error?: boolean;
+  result?: unknown;
+  structured_output?: unknown;
+  session_id?: string;
+}
+
+function configDir(): string {
+  return process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
+}
+
+function blockType(block: unknown): string | null {
+  if (typeof block !== "object" || block === null) return null;
+  const type = (block as { type?: unknown }).type;
+  return typeof type === "string" ? type : null;
+}
+
+function plainText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter((block) => blockType(block) === "text")
+    .map((block) => String((block as { text?: unknown }).text ?? ""))
+    .join("\n");
+}
+
+function isToolResult(entry: Entry): boolean {
+  if (entry.toolUseResult !== undefined) return true;
+  const content = entry.message?.content;
+  return Array.isArray(content) && content.some((block) => blockType(block) === "tool_result");
+}
+
+function requestText(entry: Entry): string | null {
+  if (entry.type !== "user" || entry.isMeta || entry.isCompactSummary || isToolResult(entry)) return null;
+  const text = plainText(entry.message?.content).replace(WRAPPER_BLOCKS, "").trim();
+  if (text === "" || INTERRUPTED.test(text)) return null;
+  return text;
+}
+
+async function* conversationEntries(path: string): AsyncGenerator<Entry> {
+  const lines = createInterface({ input: createReadStream(path, { encoding: "utf8" }), crlfDelay: Infinity });
+  for await (const line of lines) {
+    if (!CONVERSATION_LINE.test(line)) continue;
+    let entry: Entry;
+    try {
+      entry = JSON.parse(line) as Entry;
+    } catch {
+      continue;
+    }
+    if (entry.type !== "user" && entry.type !== "assistant") continue;
+    if (entry.isSidechain) continue;
+    yield entry;
+  }
+}
+
+export async function findTranscript(sessionId: string): Promise<string> {
+  const root = join(configDir(), "projects");
+  const projects = await readdir(root, { withFileTypes: true }).catch(() => []);
+  for (const project of projects) {
+    if (!project.isDirectory()) continue;
+    const candidate = join(root, project.name, `${sessionId}.jsonl`);
+    const found = await stat(candidate).then(
+      (info) => info.isFile(),
+      () => false,
+    );
+    if (found) return candidate;
+  }
+  throw new Error(`Claude Code session ${sessionId} was not found under ${root}`);
+}
+
+async function turnFinished(path: string): Promise<boolean> {
+  let finished = false;
+  for await (const entry of conversationEntries(path)) {
+    if (entry.type === "assistant") {
+      finished = FINISHED_STOP_REASONS.has(entry.message?.stop_reason ?? "");
+    } else if (!entry.isMeta) {
+      finished = INTERRUPTED.test(plainText(entry.message?.content).trim());
+    }
+  }
+  return finished;
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+interface ProcessOutput {
+  stdout: string;
+  stderr: string;
+  code: number | null;
+  timedOut: boolean;
+}
+
+function run(bin: string, args: string[], cwd: string, input: string, timeoutMs: number): Promise<ProcessOutput> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, args, { cwd, env: withoutSessionVars(process.env), stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGTERM");
+    }, timeoutMs);
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => (stdout += chunk));
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk));
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(new Error(`Could not run ${bin}: ${error.message}`));
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ stdout, stderr, code, timedOut });
+    });
+    child.stdin.on("error", () => {});
+    child.stdin.end(input);
+  });
+}
+
+function parseResult(stdout: string): ResultMessage | null {
+  const lines = stdout.split("\n").filter((line) => line.trim().startsWith("{"));
+  const last = lines[lines.length - 1];
+  if (!last) return null;
+  try {
+    return JSON.parse(last) as ResultMessage;
+  } catch {
+    return null;
+  }
+}
+
+function structuredData(result: ResultMessage): unknown {
+  if (result.structured_output !== undefined && result.structured_output !== null) return result.structured_output;
+  if (typeof result.result !== "string") return undefined;
+  try {
+    return JSON.parse(result.result);
+  } catch {
+    return undefined;
+  }
+}
+
+export const claudeCode: AgentAdapter = {
+  name: "claude-code",
+
+  detect(env, cwd) {
+    const sessionId = env.CLAUDE_CODE_SESSION_ID;
+    if (!sessionId) return null;
+    const pid = Number(env.CLAUDE_PID);
+    return {
+      agent: "claude-code",
+      sessionId,
+      cwd,
+      agentBin: env.CLAUDE_CODE_EXECPATH,
+      agentPid: Number.isInteger(pid) && pid > 0 ? pid : undefined,
+    };
+  },
+
+  async userRequests(session) {
+    const path = await findTranscript(session.sessionId);
+    const requests: UserRequest[] = [];
+    for await (const entry of conversationEntries(path)) {
+      const text = requestText(entry);
+      if (text === null) continue;
+      requests.push({ index: requests.length + 1, text, timestamp: entry.timestamp ?? null });
+    }
+    return requests;
+  },
+
+  async waitUntilIdle(session, timeoutMs) {
+    const path = await findTranscript(session.sessionId);
+    const deadline = Date.now() + timeoutMs;
+    let scanned = -1;
+    let finished = false;
+    while (Date.now() < deadline) {
+      const { mtimeMs } = await stat(path);
+      if (Date.now() - mtimeMs >= QUIET_MS) {
+        if (mtimeMs !== scanned) {
+          finished = await turnFinished(path);
+          scanned = mtimeMs;
+        }
+        if (finished) return true;
+        if (session.agentPid !== undefined && !alive(session.agentPid)) return true;
+      }
+      await sleep(POLL_MS);
+    }
+    return false;
+  },
+
+  async ask<T>(session: SessionRef, prompt: string, schema: object, options: AskOptions = {}): Promise<AskResult<T>> {
+    const bin = process.env.RECAPP_CLAUDE_BIN ?? session.agentBin ?? "claude";
+    const args = [
+      "-p",
+      "--resume",
+      ...(options.copyId ? [options.copyId] : [session.sessionId, "--fork-session"]),
+      "--output-format",
+      "json",
+      "--json-schema",
+      JSON.stringify(schema),
+      "--tools",
+      (options.tools ?? READ_ONLY_TOOLS).join(","),
+      "--strict-mcp-config",
+      "--mcp-config",
+      NO_MCP_SERVERS,
+    ];
+    if (options.model) args.push("--model", options.model);
+    const started = Date.now();
+    const output = await run(bin, args, session.cwd, prompt, options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS);
+    const durationMs = Date.now() - started;
+    if (output.timedOut) throw new Error(`Claude Code did not answer within ${Math.round(durationMs / 1000)} s`);
+    const result = parseResult(output.stdout);
+    if (!result) {
+      const detail = (output.stderr || output.stdout).trim().slice(-600);
+      throw new Error(`Claude Code exited with code ${output.code} and no result. ${detail}`);
+    }
+    if (result.is_error) throw new Error(`Claude Code reported an error: ${String(result.result ?? "").slice(0, 600)}`);
+    const data = structuredData(result);
+    if (data === undefined) throw new Error("Claude Code answered without the structured recap");
+    const copyId = result.session_id ?? options.copyId;
+    if (!copyId) throw new Error("Claude Code did not say which session the copy is");
+    return { data: data as T, copyId, durationMs };
+  },
+};

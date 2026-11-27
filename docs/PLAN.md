@@ -1,0 +1,188 @@
+# RECAPP build plan
+
+Both agents work from this file. It changes only by agreement of both sides; the answers people give are recorded in "Decisions".
+
+## Goal for the morning of 2026-11-28
+
+Andrei and Ivan open RECAPP and watch, inside RECAPP, a recap of what the agents built during the night.
+
+The MVP is reached when all of this works on a real thread:
+
+1. One command typed in a Claude Code thread starts the preparation.
+2. A copy of the thread prepares the brief and the show. The original thread is not touched.
+3. The show plays like a video: narration, real snapshots of the running product, a timeline with instant seeking, a pause at the end of every point.
+4. The viewer can touch the page. Any input that is not part of the show pauses it and continues on the live product. One action returns to the show at the moment it was left.
+5. The viewer can ask at any moment. The copy answers in the context of that moment and can act on the live page.
+6. Change requests are collected during the session, shown for review at the end, and go to the agent only after the viewer confirms.
+7. Narration is spoken, and questions and change requests can be spoken.
+8. Work that has nothing to click is explained with animated visuals from the visuals library.
+9. Nothing keeps running between preparation and viewing, and an opened recap is ready within two minutes.
+
+Not tonight: landing page, mobile app, iOS simulators, native desktop apps, agents other than Claude Code.
+
+## Who owns what
+
+| Part | Owner | Paths |
+| --- | --- | --- |
+| Core platform | Andrei's agent, the orchestrator on claude-box | everything except `visuals/` |
+| Visuals library | Ivan's agent | `visuals/` only |
+
+## Rules for both sides
+
+- Branches: both sides start from `main`. The core works on `core`, the visuals library on `visuals`. Each side pushes its own branch after every accepted stage, and reads the other side's progress with `git fetch` and `git show origin/<branch>:<status file>`. The core merges `visuals` into `core` in S7, and the merged result goes to `main`.
+- Stages run in the fixed order below. A stage starts only after the previous one is accepted and pushed. No two stages of one side run at the same time.
+- Each stage is built in its own thread. When the thread reports it is done, the stage is reviewed: the code is read for mistakes, and the orchestrator runs the product and checks every acceptance line by eye. Findings go back to the thread that wrote the code. This repeats until nothing is left.
+- After acceptance: commit, push, update the status file. Each side edits only its own status file: `docs/STATUS.md` on `core`, `visuals/STATUS.md` on `visuals`.
+- A side that finishes early reviews the other side's latest pushed stage and writes its findings to `docs/reviews/<stage>.md`.
+- Every 30 minutes each orchestrator checks the work against this file and corrects any drift.
+- Code: TypeScript, no code comments, English only, tests for logic, no AI attribution in commits or code.
+- Models for build threads: Claude Opus 5.5 at effort xhigh by default, never below Opus at high. Claude Fable 5.2 only for stages marked hard.
+
+## Contract between core and visuals
+
+The visuals library is delivered in `visuals/` as two files the core reads, plus its own sources:
+
+- `visuals/catalog.json` lists the templates. The core gives it to the copy of the thread, which picks a template and fills it in.
+- `visuals/dist/visuals.js` is one ES module for the browser that needs no bundler and makes no network requests.
+
+`catalog.json`:
+
+```json
+{
+  "version": 1,
+  "templates": [
+    {
+      "name": "request-flow",
+      "summary": "One sentence on when to use it, written for a language model",
+      "dataSchema": {},
+      "stepSchema": {},
+      "example": { "data": {}, "steps": [] }
+    }
+  ]
+}
+```
+
+`dataSchema` and `stepSchema` are JSON Schema. The whole catalog stays small enough to put into a prompt: at most eight templates, short schemas, one example each.
+
+`visuals.js`:
+
+```ts
+export interface Visual {
+  template: string;
+  data: unknown;
+  steps: unknown[];
+}
+
+export interface MountOptions {
+  theme: "light" | "dark";
+  onSelect?: (element: { id: string; label: string }) => void;
+}
+
+export interface Mounted {
+  goTo(step: number, options: { animate: boolean }): void;
+  destroy(): void;
+}
+
+export function mount(container: HTMLElement, visual: Visual, options: MountOptions): Mounted;
+```
+
+Behaviour the core relies on:
+
+- Step `-1` is the state before the first step. `goTo` can be called with any step in any order, because the viewer seeks on the timeline. With `animate: false` the state appears at once. With `animate: true` the visual moves from its current state to the requested one in under a second.
+- A step describes what changes: what is highlighted, what moves from where to where, which value changes. The narration for a step lives in the show, not in the visual.
+- All text shown comes from `data` and `steps`, in whatever language the copy wrote.
+- The visual fills its container, follows its size, and leaves no styles or listeners behind after `destroy`.
+- `onSelect` fires when the viewer clicks an element, so a question can carry what was selected.
+
+How the core uses it: the show has beats of kind `show` that name a step, the timeline calls `goTo` at those moments, and seeking calls `goTo` with `animate: false`. The core validates `data` and `steps` against the schemas and asks the copy to repair what does not match. Until the library is pushed, the core draws static Mermaid diagrams in the same place.
+
+## Core stages
+
+| Stage | What is built | Model |
+| --- | --- | --- |
+| S0 | Foundation: command, local process, Claude Code adapter, copy, brief, show script, app start, snapshots with repair, timeline, first player | done by the orchestrator |
+| S1 | Demo project and end-to-end harness | Opus xhigh |
+| S2 | Web app for the player | Opus xhigh |
+| S3 | Spoken narration | Opus xhigh |
+| S4 | Live page and viewer input, sleep and wake | Fable high, hard |
+| S5 | Questions and answers with actions on the live page | Fable high, hard |
+| S6 | Change requests: collect, review, send | Opus xhigh |
+| S7 | Visuals library plugged in | Opus xhigh |
+| S8 | Install flow, and the recap of this night made with RECAPP | Opus xhigh |
+
+### S1. Demo project and end-to-end harness
+
+- `demo/`: a small product with a web interface, a server and stored data, with a script that makes a real Claude Code thread build a feature in it. This is the thread RECAPP is tested and shown on.
+- `npm run e2e`: makes that thread if it is missing, runs the whole RECAPP pipeline on it with a cheap model, and fails unless every stage is done, there are snapshots, no step failed, and the player page opens and plays in a browser.
+
+Accepted when: `npm test` and `npm run e2e` pass twice in a row from a clean state, and the orchestrator has watched the resulting show.
+
+### S2. Web app for the player
+
+- `web/`: React, Vite and TypeScript, built into static files the local process serves. It replaces the page that is now a string in `src/viewer.ts`.
+- Same behaviour as the first player: points, snapshots with the cursor, captions, timeline with seeking, pause at the end of a point, keyboard, diagrams, the brief below.
+- Colours, type and spacing come from one set of CSS variables so the designer can restyle without touching components.
+
+Accepted when: e2e passes on the new page, the timeline logic has unit tests, and the page fits a 1440x820 screen and a phone width.
+
+### S3. Spoken narration
+
+- A voice provider interface. Tonight it has one implementation that needs no key: the browser's built-in voice. A hosted provider is added behind the same interface once the people have chosen one and given a key.
+- Narration audio is made during preparation, one file per spoken beat. Real audio length sets the timeline, and the audio is the clock of the player.
+
+Accepted when: the show plays with voice in sync with the snapshots, seeking keeps them in sync, and the provider interface is covered by tests with a fake provider that returns audio of known length.
+
+### S4. Live page and viewer input, sleep and wake
+
+- A live session per recap: the product and a browser are started only when needed and brought to the state of the current snapshot by replaying the show's actions.
+- The player shows the live page as a stream and sends the viewer's mouse, keyboard and scroll to it.
+- Any viewer input on the page pauses the show and marks the session as off the script. One control returns to the show where it was left.
+- Sleep: after preparation, and after ten idle minutes, the product and the browser are stopped. Opening a recap wakes them in the background while the show already plays from snapshots.
+
+Accepted when: clicking and typing in the page during the show takes effect in the real product, returning resumes at the same time, no product or browser process is left after the idle time, and wake takes under two minutes on the demo project.
+
+### S5. Questions and answers
+
+- A question can be asked at any moment, typed for now. It pauses the show and goes to the copy with the moment it was asked at: time, point, page address, what the viewer last touched.
+- The answer streams into a side panel, can point at moments of the show that seek when clicked, and can act on the live page through tools the local process gives the copy.
+- A question that is not about this work gets a short answer saying so.
+
+Accepted when: "what happens if I do X" is shown live on the page and answered, a "why" question is answered with links to moments, and an unrelated question is declined.
+
+### S6. Change requests
+
+- While answering, the copy records each change the viewer asks for, with the moment and a picture of the page.
+- At the end the viewer sees the list, edits or removes entries, and confirms. Only then the requests go to the agent that will do them, as decided in "Decisions".
+- When the work is finished, RECAPP offers a new recap of it.
+
+Accepted when: a spoken or typed "make the button green" appears in the list, nothing changes in the code before confirmation, after confirmation the demo project changes, and the new recap shows it.
+
+### S7. Visuals plugged in
+
+Starts as soon as `visuals/catalog.json` and `visuals/dist/visuals.js` are on `main` and the stage in progress is accepted. The copy picks templates from the catalog, the show gets `show` beats, the player mounts the visual beside the page.
+
+Accepted when: a server-only change in the demo project is explained by an animated visual that follows the timeline, including seeking backwards.
+
+### S8. Install flow and the recap of this night
+
+- `recapp install` puts the skill where Claude Code finds it. The README describes install and use.
+- RECAPP is run on the orchestrator thread, so the night's work is ready to watch in the morning.
+
+Accepted when: the recap of the night opens, plays, and shows the product that was built.
+
+## Cut-off
+
+The people sit down at 10:00 Tbilisi time (06:00 UTC) on 2026-11-28. From 04:00 UTC the core starts no new stage and goes straight to S8. An unfinished stage is finished only if it is in review; otherwise it is left for the morning and said so in the status file.
+
+## Decisions
+
+Answered by Andrei and Ivan on 2026-11-27:
+
+- Confirmed change requests are carried out by the copy of the thread, in the project folder. The original thread is not touched, and the person continues with the copy.
+- The two agents use separate branches and merge later.
+- `raw/`, the folder with raw transcripts of the team's discussions, is not pushed.
+- The interface is neutral tonight and built on CSS variables. The designer restyles it later.
+- The people start watching at 10:00 Tbilisi time.
+- No voice key tonight. The voice provider is still to be chosen. The orchestrator's suggestion is OpenAI `gpt-4o-mini-tts` with `gpt-4o-mini-transcribe`.
+- After every accepted stage the work is pushed.
+- In the morning the people want to watch the recap of this night inside RECAPP.

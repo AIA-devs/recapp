@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+import { spawn } from "node:child_process";
+import { mkdirSync, openSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { agentNames, detectSession } from "./agents/index.js";
+import type { SessionRef } from "./agents/types.js";
+import { daemonPort, recappHome, VERSION } from "./config.js";
+import { serve } from "./daemon.js";
+import { withoutSessionVars } from "./env.js";
+
+const USAGE = `RECAPP ${VERSION}
+
+Usage:
+  recapp start [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>]
+      Prepare a recap of an agent thread. Run it from inside the thread, or pass --session.
+  recapp status
+      List recaps and where they stand.
+  recapp serve
+      Run the RECAPP process in the foreground.
+  recapp stop
+      Stop the RECAPP process.
+
+Environment:
+  RECAPP_PORT (default 4821), RECAPP_HOST (default 127.0.0.1), RECAPP_HOME (default ~/.recapp)`;
+
+function localUrl(path: string): string {
+  return `http://127.0.0.1:${daemonPort()}${path}`;
+}
+
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
+
+async function healthy(): Promise<boolean> {
+  try {
+    const response = await fetch(localUrl("/api/health"), { signal: AbortSignal.timeout(1500) });
+    if (!response.ok) return false;
+    const body = (await response.json()) as { name?: string };
+    return body.name === "recapp";
+  } catch {
+    return false;
+  }
+}
+
+async function ensureProcess(): Promise<void> {
+  if (await healthy()) return;
+  const home = recappHome();
+  mkdirSync(home, { recursive: true });
+  const logPath = join(home, "daemon.log");
+  const log = openSync(logPath, "a");
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "serve"], {
+    detached: true,
+    stdio: ["ignore", log, log],
+    env: withoutSessionVars(process.env),
+  });
+  child.unref();
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    if (await healthy()) return;
+    await new Promise((done) => setTimeout(done, 200));
+  }
+  fail(`RECAPP did not start. See ${logPath}`);
+}
+
+async function start(args: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    options: {
+      session: { type: "string" },
+      agent: { type: "string" },
+      cwd: { type: "string" },
+      model: { type: "string" },
+      language: { type: "string" },
+    },
+  });
+  const cwd = resolve(values.cwd ?? process.cwd());
+  const detected = detectSession(process.env, cwd);
+  const session: SessionRef | null = values.session
+    ? { agent: values.agent ?? detected?.agent ?? "claude-code", sessionId: values.session, cwd, agentBin: detected?.agentBin }
+    : detected;
+  if (!session) {
+    fail(
+      `RECAPP could not tell which thread to recap. Run it from inside an agent thread, or pass --session <id>.\nSupported agents: ${agentNames().join(", ")}`,
+    );
+  }
+  await ensureProcess();
+  const response = await fetch(localUrl("/api/recaps"), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ session, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null }),
+  });
+  const body = (await response.json()) as { url?: string; error?: string };
+  if (!response.ok || !body.url) fail(`RECAPP could not start the recap: ${body.error ?? response.statusText}`);
+  console.log(`RECAPP is preparing a recap of this thread.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
+}
+
+async function status(): Promise<void> {
+  if (!(await healthy())) fail("RECAPP is not running.");
+  const response = await fetch(localUrl("/api/recaps"));
+  const recaps = (await response.json()) as { id: string; status: string; title: string | null; cwd: string }[];
+  if (recaps.length === 0) console.log("No recaps yet.");
+  for (const recap of recaps) console.log(`${recap.id}  ${recap.status.padEnd(9)}  ${recap.title ?? "(preparing)"}  ${recap.cwd}`);
+}
+
+async function stop(): Promise<void> {
+  if (!(await healthy())) {
+    console.log("RECAPP is not running.");
+    return;
+  }
+  await fetch(localUrl("/api/shutdown"), { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  console.log("RECAPP stopped.");
+}
+
+const [command, ...rest] = process.argv.slice(2);
+
+const commands: Record<string, () => Promise<void>> = {
+  start: () => start(rest),
+  status,
+  serve,
+  stop,
+};
+
+const action = command === undefined ? undefined : commands[command];
+if (!action) {
+  console.log(USAGE);
+  process.exit(command === undefined || command === "help" || command === "--help" ? 0 : 1);
+}
+action().catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));

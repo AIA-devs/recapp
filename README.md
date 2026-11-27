@@ -1,0 +1,59 @@
+<img src="assets/icon.svg" width="64" height="64" alt="">
+
+# RECAPP
+
+Talk through what your coding agents built instead of reading it.
+
+RECAPP is a local process that sits above your coding agent. You start it from a thread. It works out what you asked for and what was actually done, and prepares a recap you can go through: what you asked, what you got, what was decided without you, how to run it and what to show.
+
+Status: early. Claude Code is the first supported agent.
+
+## Try it
+
+```sh
+npm install
+npm run build
+npm link
+cp -r skills/recapp ~/.claude/skills/
+```
+
+Then type `/recapp` in a Claude Code thread, or run `recapp start` from it, and open the address it prints.
+
+## How it works
+
+1. `recapp start` runs inside the thread. It learns which thread called it from the agent's environment and hands that thread to the local RECAPP process, starting the process if it is not running.
+2. When the thread finishes its turn, RECAPP makes a copy of it. The original thread is left untouched. The copy holds the whole context, so everything else is asked of the copy.
+3. The copy writes the brief: each request and what came of it, the decisions made along the way, how to run the result, likely questions with answers, and the risks.
+4. The copy writes the show: a few points, each a list of things to say and actions to take in the browser, with a diagram where there is nothing to click.
+5. RECAPP starts the product, drives a real browser through the show and takes a snapshot after every action. A step that fails goes back to the copy with what the page contains, and the corrected steps are run again. Then the product is stopped.
+6. The page plays the show like a video: captions, snapshots with a moving cursor, a timeline you can seek on, and a pause at the end of every point.
+
+Each agent is supported through an adapter in `src/agents`. An adapter finds the calling thread, reads what the user wrote in it, tells when the thread is idle and asks the copy of the thread a question.
+
+What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `recapp start` | Prepare a recap of the thread it is run from. `--session <id>` picks another thread, `--model` and `--language` set how the brief is written. |
+| `recapp status` | List recaps and where they stand. |
+| `recapp serve` | Run the RECAPP process in the foreground. |
+| `recapp stop` | Stop the RECAPP process. |
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `RECAPP_PORT` | `4821` | Port of the local process. |
+| `RECAPP_HOST` | `127.0.0.1` | Address it listens on. Starting recaps and stopping the process are accepted from the same machine only. |
+| `RECAPP_HOME` | `~/.recapp` | Where recaps and the log are kept. |
+| `RECAPP_MODEL` | the agent's default | Model the copy of the thread runs on. |
+
+## Development
+
+```sh
+npm test
+```
+
+The show is recorded with Playwright. If its browser is missing, run `npx playwright install chromium`.

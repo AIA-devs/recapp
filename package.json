@@ -1,0 +1,28 @@
+{
+  "name": "recapp",
+  "version": "0.0.1",
+  "description": "Talk through what your coding agents built instead of reading it.",
+  "type": "module",
+  "bin": {
+    "recapp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "skills"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/cli.js",
+    "dev": "tsc -p tsconfig.json --watch",
+    "test": "npm run build && node --test \"dist/**/*.test.js\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "playwright": "^1.65.1"
+  }
+}
