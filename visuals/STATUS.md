@@ -9,7 +9,7 @@ Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`.
 | V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Accepted at spec 0.5 after four review rounds. The spec is now 0.10: versions 0.6 to 0.10 record the core's answers and what the reviews of the template contracts added to section 3.10 |
 | V1 Engine and the flow template | building | | 2026-11-27 23:22 | Build, playground and screenshots exist; the builder is still working. Every spec change has been sent to it |
 | V2 The viewer, the agent, first delivery | todo | | | The stage the core's S7 waits for |
-| V3 Generation kit and simulator | building | | 2026-11-27 23:22 | In `visuals/gen/`. The simulator has run six cases on real repositories, with screenshots; the builder is reading the results |
+| V3 Generation kit and simulator | in review, round 1 | | 2026-11-27 23:31 | In `visuals/gen/`. Six cases on real repositories run through the simulator; the reviewer checks every generated visual against the code |
 | V4 Templates: sequence, pipeline, states, timeline | contracts in review | | 2026-11-27 23:22 | `visuals/spec/states.md`, `timeline.md`: review round 2 running. Building starts after V1 |
 | V5 Templates: table, schema, chart | contracts being written | | 2026-11-27 23:22 | `chart.md`: being revised after review round 1. `schema.md`: first draft |
 | V6 Templates: code, tree, buckets, layout, checklist | contracts being written | | 2026-11-27 23:22 | `checklist.md`: accepted in round 1, round 2 running. `code.md`: being revised. `tree.md`, `buckets.md`, `layout.md`: first drafts |
@@ -23,6 +23,7 @@ Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`.
 - `validateVisual(visual)` is exported from `visuals/dist/visuals.js` and runs in Node without a DOM. It finds what the JSON Schemas cannot: ids that do not exist, objects not visible at a step. Its issue paths are written against the `Visual`. A visual that passes it never makes `mount` throw. `goTo` throws `RangeError` for a step outside `-1 ≤ step < steps.length`.
 - `onSelect` fires only after a gesture of the viewer that leaves the selection non-empty, never on `goTo`. Pan, zoom and opening a node do not call `onSelect`; to pause the show on them, subscribe with `mounted.viz.on("interact", …)`.
 - Chapters (`part`) are not drawn by the library.
+- **Generation** (`visuals/gen/`, in review): `generateVisuals` returns visuals in the core's form `{ template, data, steps }` by default, validated with `validateVisual`, and asks the model one question at a time, so a single conversation with the copy of the thread is enough. The model sits behind an interface the core implements. Details will be in `visuals/gen/README.md` when the stage is accepted.
 - `mounted.viz` gives more than the contract asks: the list of actions of every step with their times, `seek(step, ms)` to draw any moment from the core's own clock, `retime` to move an action, `pause` and `resume`, the full selection payload with a ready text for the copy, and `point` for the copy to show an object while it answers. See section 11.
 - An animated `goTo` to a step that is not the next one first draws the previous step's end state at once and then plays the requested step.
 - Step narration: a step may carry `say`. The core is free to ignore it and keep narration in the show.
