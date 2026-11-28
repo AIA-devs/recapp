@@ -383,7 +383,7 @@
           "id": "one-request",
           "title": "One request does the work",
           "summary": "How the inbox page, the list endpoint and the data file work together after the thread.",
-          "direction": "down",
+          "direction": "right",
           "nodes": [
             {
               "id": "page",
@@ -415,28 +415,19 @@
                 }
               ],
               "inside": {
-                "direction": "down",
+                "direction": "right",
                 "nodes": [
                   {
-                    "id": "search",
+                    "id": "filter",
                     "kind": "function",
-                    "label": "Search",
-                    "sublabel": "priority and every word",
-                    "note": "Keeps tickets of the chosen priority where every search word appears in the subject, the customer's name or email, or a message. Case does not matter.",
+                    "label": "Search and filter",
+                    "sublabel": "every word, then the tabs",
+                    "note": "Keeps tickets of the chosen priority where every search word appears, then applies the status tab, the Mine or Unassigned view and the Overdue filter.",
                     "ref": [
                       {
                         "file": "landing/demos/support-inbox/app/store.js",
                         "symbol": "matchesSearch"
-                      }
-                    ]
-                  },
-                  {
-                    "id": "filter",
-                    "kind": "function",
-                    "label": "Filter",
-                    "sublabel": "status, view, overdue",
-                    "note": "Applies the status tab, the Mine or Unassigned view and the Overdue filter.",
-                    "ref": [
+                      },
                       {
                         "file": "landing/demos/support-inbox/app/store.js",
                         "symbol": "filterTickets"
@@ -491,15 +482,11 @@
                 ],
                 "edges": [
                   {
-                    "from": "search",
-                    "to": "filter"
-                  },
-                  {
                     "from": "filter",
                     "to": "count"
                   },
                   {
-                    "from": "count",
+                    "from": "filter",
                     "to": "overdue"
                   },
                   {
@@ -508,6 +495,20 @@
                   }
                 ]
               }
+            },
+            {
+              "id": "assign",
+              "kind": "service",
+              "label": "POST …/assignee",
+              "sublabel": "team members only",
+              "change": "added",
+              "note": "Saves the assignee chosen on the ticket page. Anyone who is not on the team is refused with a 400; an unknown ticket gets a 404.",
+              "ref": [
+                {
+                  "file": "landing/demos/support-inbox/app/store.js",
+                  "symbol": "setAssignee"
+                }
+              ]
             },
             {
               "id": "inbox",
@@ -528,7 +529,16 @@
               "to": "list"
             },
             {
+              "from": "page",
+              "to": "assign"
+            },
+            {
               "from": "list",
+              "to": "inbox",
+              "style": "data"
+            },
+            {
+              "from": "assign",
               "to": "inbox",
               "style": "data"
             }
@@ -536,7 +546,7 @@
         },
         "steps": [
           {
-            "camera": [
+            "focus": [
               "page",
               "list",
               "inbox"
@@ -581,48 +591,30 @@
           },
           {
             "open": "list",
+            "set": {
+              "filter": {
+                "badge": "2 of 24"
+              }
+            },
             "send": [
-              {
-                "path": [
-                  "search",
-                  "filter"
-                ],
-                "label": "3 of 24",
-                "tone": "data"
-              },
               {
                 "path": [
                   "filter",
                   "count"
                 ],
-                "label": "2 open",
+                "label": "3 to count",
                 "tone": "data"
               },
               {
                 "path": [
-                  "count",
+                  "filter",
                   "overdue"
                 ],
-                "label": "+ tab counts",
-                "tone": "data"
-              },
-              {
-                "path": [
-                  "overdue",
-                  "sort"
-                ],
                 "label": "2 tickets",
-                "tone": "data"
+                "tone": "data",
+                "with": "previous"
               }
-            ],
-            "set": {
-              "search": {
-                "badge": "3 tickets"
-              },
-              "filter": {
-                "badge": "2 open"
-              }
-            }
+            ]
           },
           {
             "camera": [
@@ -678,6 +670,10 @@
           {
             "open": null,
             "camera": "all",
+            "focus": [
+              "page",
+              "list"
+            ],
             "send": [
               {
                 "path": [
@@ -691,6 +687,36 @@
             "set": {
               "page": {
                 "badge": "#1038 first"
+              }
+            }
+          },
+          {
+            "focus": [
+              "page",
+              "assign",
+              "inbox"
+            ],
+            "send": [
+              {
+                "path": [
+                  "page",
+                  "assign"
+                ],
+                "label": "maya",
+                "tone": "request"
+              },
+              {
+                "path": [
+                  "assign",
+                  "inbox"
+                ],
+                "label": "save",
+                "tone": "data"
+              }
+            ],
+            "set": {
+              "assign": {
+                "badge": "team only"
               }
             }
           }
@@ -741,6 +767,13 @@
         },
         {
           "say": "The page gets two tickets back, with the overdue one on top."
+        },
+        {
+          "show": 6,
+          "text": "The other branch: assigning"
+        },
+        {
+          "say": "The other branch is assigning: one POST, checked against the team, saved to the same file."
         }
       ]
     },
