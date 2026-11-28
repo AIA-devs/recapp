@@ -44,8 +44,10 @@ try {
     values.model,
     "--setting-sources",
     "project",
+    "--tools",
+    "Bash,Skill,Read",
     "--allowedTools",
-    "Bash(recapp start*)",
+    ["recapp start", `${process.execPath} ${CLI} start`].flatMap((command) => [`Bash(${command})`, `Bash(${command} *)`]).join(","),
     "--permission-mode",
     "dontAsk",
     "--strict-mcp-config",
@@ -55,14 +57,15 @@ try {
   console.log(`claude ${args.slice(0, 2).join(" ")} in ${project}`);
   const run = await runProcess(process.env.RECAPP_CLAUDE_BIN ?? "claude", args, { cwd: project, env, timeoutMs: 5 * 60 * 1000 });
   const seen = (await readFile(calls, "utf8")).trim();
-  const reply = (() => {
+  const result = (() => {
     try {
-      return String((JSON.parse(run.stdout.trim().split("\n").pop() ?? "{}") as { result?: unknown }).result ?? "");
+      return JSON.parse(run.stdout.trim().split("\n").pop() ?? "{}") as { result?: unknown; permission_denials?: { tool_input?: { command?: unknown } }[] };
     } catch {
-      return run.stdout.slice(-400);
+      return { result: run.stdout.slice(-400) };
     }
   })();
-  console.log(`Claude Code answered: ${reply.replace(/\s+/g, " ").slice(0, 300)}`);
+  console.log(`Claude Code answered: ${String(result.result ?? "").replace(/\s+/g, " ").slice(0, 300)}`);
+  for (const denial of result.permission_denials ?? []) console.log(`  denied: ${String(denial.tool_input?.command ?? JSON.stringify(denial.tool_input))}`);
   if (!/^start\b/m.test(seen)) throw new Error(`The skill did not make Claude Code run recapp start. It ran: ${seen || "nothing"}\n${run.stderr.slice(-600)}`);
   const session = /^session=(.+)$/m.exec(seen)?.[1] ?? "";
   console.log(`The skill made Claude Code run: recapp ${seen.split("\n")[0]}${session ? `, from session ${session}` : ""}`);

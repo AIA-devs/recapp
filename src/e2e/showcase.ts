@@ -1,5 +1,5 @@
 import { closeSync, existsSync, openSync, statSync } from "node:fs";
-import { mkdir, readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Recap } from "../recap.js";
@@ -13,7 +13,9 @@ const HOME = join(WORK, "showcase");
 const START_TIMEOUT_MS = 15_000;
 const RECAP_TIMEOUT_MS = 20 * 60 * 1000;
 
-const { values } = parseArgs({ options: { model: { type: "string", default: "sonnet" }, fresh: { type: "boolean", default: false } } });
+const { values } = parseArgs({
+  options: { model: { type: "string", default: "sonnet" }, language: { type: "string", default: "English" }, fresh: { type: "boolean", default: false } },
+});
 
 installShutdown();
 
@@ -94,7 +96,7 @@ async function prepare(): Promise<Recap> {
   const env = childEnv({ RECAPP_HOME: HOME, RECAPP_PORT: String(port), RECAPP_HOST: "127.0.0.1" });
   const recapp = await serve(process.execPath, [CLI, "serve"], port, env, join(HOME, "prepare.log"), true);
   try {
-    const started = await runProcess(process.execPath, [CLI, "start", "--session", thread.sessionId, "--cwd", thread.cwd, "--model", values.model], {
+    const started = await runProcess(process.execPath, [CLI, "start", "--session", thread.sessionId, "--cwd", thread.cwd, "--model", values.model, "--language", values.language], {
       cwd: HOME,
       env,
       timeoutMs: 30_000,
@@ -141,6 +143,7 @@ async function check(recap: Recap, command: string): Promise<void> {
 
 let ok = false;
 try {
+  if (values.fresh) await rm(HOME, { recursive: true, force: true });
   await mkdir(HOME, { recursive: true });
   const existing = values.fresh ? null : finishedRecap(await recapsIn(HOME), isDirectory);
   const recap = existing ?? (await prepare());
