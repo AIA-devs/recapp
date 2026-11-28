@@ -243,6 +243,7 @@ class VizImpl implements Viz {
       signs,
       tips,
       host.measure,
+      this.prefix,
     );
     this.input = interactive ? new Input(this.root, this.viewer, () => host.now()) : null;
     this.themeWatch = host.media("(prefers-color-scheme: dark)");
