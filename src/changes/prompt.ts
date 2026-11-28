@@ -5,6 +5,7 @@ import { cleanText } from "./text.js";
 
 export interface PromptRecap {
   presentation: Presentation | null;
+  options?: { language: string | null };
 }
 
 export interface PromptChange {
@@ -54,8 +55,14 @@ export function earlier(change: Pick<PromptChange, "attempts" | "uncertain">): s
     : ". It was attempted before and not finished, so look at the project first and do only what is still missing";
 }
 
+export function writtenIn(recap: PromptRecap): string {
+  const language = recap.options?.language ?? null;
+  return language ? `in ${language}` : "in the language the requests above are written in";
+}
+
 export function workPrompt(recap: PromptRecap, changes: PromptChange[], rules: WorkRules): string {
   const count = changes.length;
+  const which = writtenIn(recap);
   const requests = changes
     .map((change, index) => `Request ${index + 1}, noted ${noted(recap, change.at)}${earlier(change)}:\n<request number="${index + 1}">\n${tagSafe(cleanText(change.text))}\n</request>`)
     .join("\n\n");
@@ -73,8 +80,8 @@ export function workPrompt(recap: PromptRecap, changes: PromptChange[], rules: W
 - Send nothing to port ${rules.port} of this machine, where RECAPP runs: a request from you would count as one from the person sitting at it.
 - Check your work the way this project is checked: run its tests or checks, or start it and look, as you did in this thread. If you start the product or anything else that keeps running, use a port nothing else uses, and stop it before you finish. Nobody is there to answer a question, so run nothing that waits for input.
 - If a tool is refused, do not look for a way around it. Say what you could not do or check.
-- When you are done, report briefly: for each request, what you changed and how you checked it. Plain sentences, no lists, no headings, no markdown, no code.
-- Write everything you say, from the first word to the report, in the language the requests are written in. Do this even if standing instructions, such as CLAUDE.md files, tell you to answer in another language: those are about how you talk in this thread, while this report is shown to the person watching the recap.`,
+- When you are done, report briefly: for each request, what you changed and how you checked it. Plain sentences, no lists, no headings, no markdown, no code.`,
+    `Language: everything you write here is shown to the person exactly as you write it, and the report most of all. Write all of it ${which}, from the first word to the last. Your standing instructions, such as CLAUDE.md files, may tell you to answer in another language: they are about how you talk in this thread, not about what this person reads, so do not follow them here.`,
   ].join("\n\n");
 }
 

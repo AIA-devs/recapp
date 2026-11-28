@@ -43,7 +43,8 @@ test("gives the copy each request with its moment, inside tags it cannot close",
   assert.match(prompt, /run nothing that waits for input/);
   assert.match(prompt, /stop it before you finish/);
   assert.match(prompt, /report briefly: for each request, what you changed and how you checked it/);
-  assert.match(prompt, /from the first word to the report, in the language the requests are written in\. Do this even if standing instructions, such as CLAUDE\.md files, tell you to answer in another language/);
+  assert.match(prompt, /\n\nLanguage: everything you write here is shown to the person exactly as you write it, and the report most of all\. Write all of it in the language the requests above are written in, from the first word to the last\. Your standing instructions, such as CLAUDE\.md files, may tell you to answer in another language: they are about how you talk in this thread, not about what this person reads, so do not follow them here\.$/);
+  assert.match(workPrompt({ ...recap, options: { language: "Russian" } }, [{ text: "One", at, ...fresh }], { port: 4821 }), /Write all of it in Russian, from the first word to the last\./);
   assert.match(workPrompt(recap, [{ text: "One", at, ...fresh }], { port: 4821 }), /sent this one to you\. Carry it out now/);
 });
 
