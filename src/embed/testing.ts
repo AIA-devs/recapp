@@ -1,6 +1,11 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { cp, mkdtemp, rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { chromium, type Browser, type Frame, type Page } from "playwright";
+import { freePort } from "../app.js";
 import { embedProxies } from "./index.js";
 import { DriverLink, embedOrigin, type Command, type DriverEvent } from "./protocol.js";
 import type { EmbedProxy } from "./proxy.js";
@@ -103,6 +108,40 @@ export async function openStage(productUrl: string, browser: Browser, options: S
       await proxy.close();
       stage.closeAllConnections();
       await new Promise((resolve) => stage.close(resolve));
+    },
+  };
+}
+
+export interface StartedProduct {
+  url: string;
+  stop(): Promise<void>;
+}
+
+export async function startProduct(source: string): Promise<StartedProduct> {
+  const dir = await mkdtemp(join(tmpdir(), "recapp-embed-product-"));
+  await cp(source, dir, { recursive: true, filter: (path) => basename(path) !== "data" });
+  const port = await freePort();
+  const server: ChildProcess = spawn("node", ["server.js"], { cwd: dir, env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" }, stdio: "ignore" });
+  const began = Date.now();
+  for (;;) {
+    const up = await fetch(`http://127.0.0.1:${port}/`).then(
+      () => true,
+      () => false,
+    );
+    if (up) break;
+    if (Date.now() - began > 10_000) {
+      server.kill();
+      throw new Error(`The product in ${source} did not start`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  }
+  return {
+    url: `http://127.0.0.1:${port}/`,
+    async stop() {
+      const exited = server.exitCode !== null ? Promise.resolve() : new Promise((resolve) => server.once("exit", resolve));
+      server.kill();
+      await exited;
+      await rm(dir, { recursive: true, force: true });
     },
   };
 }

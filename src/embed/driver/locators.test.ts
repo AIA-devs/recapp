@@ -1,19 +1,16 @@
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
-import { freePort } from "../../app.js";
 import { ROOT } from "../../e2e/paths.js";
 import type { Beat } from "../../presentation.js";
 import { embedProxies } from "../index.js";
 import { PROTOCOL, type Acted, type Answer, type Step, type Target } from "../protocol.js";
 import type { EmbedProxy } from "../proxy.js";
-import { noBrowser } from "../testing.js";
+import { noBrowser, startProduct, type StartedProduct } from "../testing.js";
 import type { DriverHandle } from "./page.js";
 
 type Role = Parameters<Page["getByRole"]>[0];
@@ -201,8 +198,7 @@ async function drive(page: Page, step: Step): Promise<Acted | "navigated"> {
 }
 
 interface Product {
-  dir: string;
-  server: ChildProcess;
+  started: StartedProduct;
   proxy: EmbedProxy;
   origin: string;
 }
@@ -213,23 +209,10 @@ let tricky: Server;
 let trickyProxy: EmbedProxy;
 const allow = { viewer: () => ({ allowed: true }) as const };
 
-async function startProduct(source: string): Promise<Product> {
-  const dir = await mkdtemp(join(tmpdir(), "recapp-driver-product-"));
-  await cp(source, dir, { recursive: true, filter: (path) => basename(path) !== "data" });
-  const port = await freePort();
-  const server = spawn("node", ["server.js"], { cwd: dir, env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" }, stdio: "ignore" });
-  const began = Date.now();
-  for (;;) {
-    const up = await fetch(`http://127.0.0.1:${port}/`).then(
-      () => true,
-      () => false,
-    );
-    if (up) break;
-    if (Date.now() - began > 10_000) throw new Error(`The product in ${source} did not start`);
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  }
-  const proxy = await embedProxies({ gate: allow, host: "127.0.0.1", port: 4821 })(`http://127.0.0.1:${port}/`, () => {});
-  const product = { dir, server, proxy, origin: `http://localhost:${proxy.port}` };
+async function start(source: string): Promise<Product> {
+  const started = await startProduct(source);
+  const proxy = await embedProxies({ gate: allow, host: "127.0.0.1", port: 4821 })(started.url, () => {});
+  const product = { started, proxy, origin: `http://localhost:${proxy.port}` };
   products.push(product);
   return product;
 }
@@ -309,16 +292,14 @@ after(async () => {
   tricky.closeAllConnections();
   await new Promise((resolve) => tricky.close(resolve));
   for (const product of products) {
-    product.server.kill();
     await product.proxy.close();
-    await rm(product.dir, { recursive: true, force: true });
+    await product.started.stop();
   }
 });
 
 test("on a page of hard cases the driver finds what Playwright finds, by every way of finding", { skip: noBrowser }, async () => {
   const page = await open(`http://localhost:${trickyProxy.port}`);
   const result = await differences(page);
-  if (process.env.RECAPP_LOCATOR_STATS) console.log(`hard cases: ${result.compared} compared, ${result.found} found by Playwright`);
   await page.context().close();
   assert.ok(result.compared > 1500, `only ${result.compared} targets were compared`);
   assert.ok(result.found > 250, `Playwright found only ${result.found} of them`);
@@ -326,7 +307,7 @@ test("on a page of hard cases the driver finds what Playwright finds, by every w
 });
 
 test("on the idea board as it is before its thread, the driver finds what Playwright finds", { skip: noBrowser }, async () => {
-  const product = await startProduct(join(ROOT, "demo", "app"));
+  const product = await start(join(ROOT, "demo", "app"));
   const page = await open(product.origin);
   const first = await differences(page);
   await page.context().close();
@@ -338,7 +319,7 @@ test("on the idea board as it is before its thread, the driver finds what Playwr
 });
 
 test("a real show of the idea board runs through the driver, each step on the element Playwright finds", { skip: noBrowser }, async () => {
-  const product = await startProduct(join(ROOT, "demo", "built", "idea-board"));
+  const product = await start(join(ROOT, "demo", "built", "idea-board"));
   const beats = await showOf("idea-board");
   const played = await playShow(product, beats, "fail");
   assert.deepEqual(played.different, []);
@@ -350,7 +331,7 @@ test("a real show of the idea board runs through the driver, each step on the el
 });
 
 test("on the landing page as it is before its thread, the driver finds what Playwright finds", { skip: noBrowser }, async () => {
-  const product = await startProduct(join(ROOT, "demo", "landing"));
+  const product = await start(join(ROOT, "demo", "landing"));
   const page = await open(product.origin);
   const result = await differences(page);
   await page.context().close();
@@ -359,7 +340,7 @@ test("on the landing page as it is before its thread, the driver finds what Play
 });
 
 test("a real show of the landing page runs through the driver, each step on the element Playwright finds", { skip: noBrowser }, async () => {
-  const product = await startProduct(join(ROOT, "demo", "built", "landing"));
+  const product = await start(join(ROOT, "demo", "built", "landing"));
   const beats = await showOf("landing");
   const played = await playShow(product, beats, "fail");
   assert.deepEqual(played.different, []);

@@ -3,6 +3,8 @@ import type { Verdict } from "../access.js";
 import { driverSource } from "./driver/source.js";
 import { startEmbedProxy, type EmbedProxy } from "./proxy.js";
 
+export { openHeadlessFrame, type HeadlessFrame, type HeadlessOptions } from "./headless.js";
+export { localEmbedOrigin, renderPage } from "./picture.js";
 export type { EmbedProxy } from "./proxy.js";
 export type { EmbedAddress } from "./protocol.js";
 
