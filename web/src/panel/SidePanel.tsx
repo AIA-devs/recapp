@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type AnimationEvent, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Icon } from "../Icon";
 import { keepFocus } from "../player/focus";
 import { useVoice } from "../voice/VoiceProvider";
@@ -12,22 +12,31 @@ export interface PanelTab {
 
 export type PanelState = "opening" | "open" | "closing" | "closed";
 
-function seconds(value: string | undefined): number {
-  const parsed = Number.parseFloat(value ?? "");
-  return Number.isFinite(parsed) ? parsed : 0;
+type Side = "before" | "after";
+
+function finite(animation: Animation): boolean {
+  const end = animation.effect?.getComputedTiming().endTime;
+  return typeof end === "number" && Number.isFinite(end);
 }
 
-function motionMs(element: HTMLElement | null): number {
-  if (!element) return 0;
-  const style = getComputedStyle(element);
-  const names = style.animationName.split(",").map((name) => name.trim());
-  if (names.every((name) => name === "none")) return 0;
-  const durations = style.animationDuration.split(",");
-  const delays = style.animationDelay.split(",");
-  return Math.max(...names.map((_, index) => seconds(durations[index]) + seconds(delays[index]))) * 1000;
+function motionOf(elements: (Element | null | undefined)[]): Animation[] {
+  return elements.flatMap((element) => (element && typeof element.getAnimations === "function" ? element.getAnimations() : [])).filter(finite);
 }
 
-function usePanelState(open: boolean, panel: RefObject<HTMLElement | null>): { state: PanelState; settle: () => void } {
+function afterMotion(elements: (Element | null | undefined)[], done: () => void): () => void {
+  let current = true;
+  const finish = () => {
+    if (current) done();
+  };
+  const motion = motionOf(elements);
+  if (motion.length === 0) finish();
+  else void Promise.allSettled(motion.map((animation) => animation.finished)).then(finish);
+  return () => {
+    current = false;
+  };
+}
+
+function usePanelState(open: boolean, panel: RefObject<HTMLElement | null>): PanelState {
   const [state, setState] = useState<PanelState>(open ? "open" : "closed");
   const [was, setWas] = useState(open);
   if (was !== open) {
@@ -35,25 +44,19 @@ function usePanelState(open: boolean, panel: RefObject<HTMLElement | null>): { s
     setState(open ? "opening" : "closing");
   }
 
-  const settle = useCallback(() => setState((current) => (current === "opening" ? "open" : current === "closing" ? "closed" : current)), []);
-  const moving = state === "opening" || state === "closing";
   useEffect(() => {
-    if (!moving) return;
-    const motion = motionMs(panel.current);
-    if (motion === 0) {
-      settle();
-      return;
-    }
-    const timer = setTimeout(settle, motion * 2 + 200);
-    return () => clearTimeout(timer);
-  }, [moving, state, panel, settle]);
+    if (state !== "opening" && state !== "closing") return;
+    const element = panel.current;
+    return afterMotion([element, element?.parentElement, ...(element ? Array.from(element.children) : [])], () => setState(state === "opening" ? "open" : "closed"));
+  }, [state, panel]);
 
-  return { state, settle };
+  return state;
 }
 
 interface Bar {
-  left: number;
-  width: number;
+  start: number;
+  end: number;
+  direction: "forward" | "back";
 }
 
 function useBar(list: RefObject<HTMLDivElement | null>, activeId: string | undefined): Bar | null {
@@ -67,8 +70,12 @@ function useBar(list: RefObject<HTMLDivElement | null>, activeId: string | undef
         setBar(null);
         return;
       }
-      const next = { left: tab.offsetLeft, width: tab.offsetWidth };
-      setBar((current) => (current && current.left === next.left && current.width === next.width ? current : next));
+      const start = tab.offsetLeft;
+      const end = tab.offsetLeft + tab.offsetWidth;
+      setBar((current) => {
+        if (current && current.start === start && current.end === end) return current;
+        return { start, end, direction: current && start < current.start ? "back" : "forward" };
+      });
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
@@ -88,18 +95,24 @@ export function SidePanel({ tabs }: { tabs: PanelTab[] }) {
   const active = tabs.find((tab) => tab.id === selected) ?? tabs[0];
   const open = voice ? voice.panelOpen : true;
   const panel = useRef<HTMLElement>(null);
-  const { state, settle } = usePanelState(open, panel);
+  const state = usePanelState(open, panel);
   const list = useRef<HTMLDivElement>(null);
   const bar = useBar(list, active?.id);
 
   const [shown, setShown] = useState(active?.id);
-  const [entering, setEntering] = useState<{ id: string; from: "left" | "right" } | null>(null);
+  const [leaving, setLeaving] = useState<{ id: string; side: Side } | null>(null);
   if (active && shown !== active.id) {
     const before = tabs.findIndex((tab) => tab.id === shown);
     const after = tabs.indexOf(active);
     setShown(active.id);
-    setEntering(state === "open" && before !== -1 ? { id: active.id, from: after > before ? "right" : "left" } : null);
+    setLeaving(state === "open" && shown !== undefined && before !== -1 ? { id: shown, side: before < after ? "before" : "after" } : null);
   }
+  if (leaving && state !== "open" && state !== "opening") setLeaving(null);
+
+  useEffect(() => {
+    if (!leaving) return;
+    return afterMotion([document.getElementById(`panel-${leaving.id}`)], () => setLeaving(null));
+  }, [leaving]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (tabs.length < 2 || !active || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
@@ -111,14 +124,11 @@ export function SidePanel({ tabs }: { tabs: PanelTab[] }) {
     document.getElementById(`tab-${next.id}`)?.focus();
   };
 
-  const onAnimationEnd = (event: AnimationEvent<HTMLElement>) => {
-    if (event.target === event.currentTarget && event.animationName.startsWith("side-panel-")) settle();
-  };
-
-  const barStyle = bar ? ({ "--bar-left": `${bar.left}px`, "--bar-width": `${bar.width}px` } as CSSProperties) : undefined;
+  const activeIndex = active ? tabs.indexOf(active) : -1;
+  const barStyle = bar ? ({ "--panel-bar-start": `${bar.start}px`, "--panel-bar-end": `${bar.end}px` } as CSSProperties) : undefined;
 
   return (
-    <aside ref={panel} className="side-panel" id="side-panel" data-testid="side-panel" data-state={state} aria-label="Details" hidden={state === "closed"} inert={state === "closing"} onAnimationEnd={onAnimationEnd}>
+    <aside ref={panel} className="side-panel" id="side-panel" data-testid="side-panel" data-state={state} aria-label="Details" hidden={state === "closed"} inert={state === "closing"}>
       <div className="panel-head">
         <div className="panel-tabs" ref={list}>
           <div className="panel-tablist" role="tablist" aria-label="Details" onKeyDown={onKeyDown}>
@@ -142,7 +152,7 @@ export function SidePanel({ tabs }: { tabs: PanelTab[] }) {
               );
             })}
           </div>
-          {bar && <span className="panel-tab-bar" style={barStyle} aria-hidden="true" />}
+          {bar && <span className="panel-tab-bar" data-direction={bar.direction} style={barStyle} aria-hidden="true" />}
         </div>
         {voice && (
           <button type="button" className="icon-button panel-close" data-testid="panel-close" aria-label="Hide the panel" title="Hide the panel" onMouseDown={keepFocus} onClick={() => voice.setPanelOpen(false)}>
@@ -150,23 +160,28 @@ export function SidePanel({ tabs }: { tabs: PanelTab[] }) {
           </button>
         )}
       </div>
-      {tabs.map((tab) => (
-        <div
-          key={tab.id}
-          className="tab-panel"
-          role="tabpanel"
-          id={`panel-${tab.id}`}
-          aria-labelledby={`tab-${tab.id}`}
-          data-testid={`panel-${tab.id}`}
-          data-enter={entering?.id === tab.id ? entering.from : undefined}
-          hidden={tab.id !== active?.id}
-          onAnimationEnd={(event) => {
-            if (event.target === event.currentTarget && entering?.id === tab.id) setEntering(null);
-          }}
-        >
-          {tab.content}
-        </div>
-      ))}
+      <div className="panel-body">
+        {tabs.map((tab, index) => {
+          const current = tab.id === active?.id;
+          const going = tab.id === leaving?.id;
+          return (
+            <div
+              key={tab.id}
+              className="tab-panel"
+              role="tabpanel"
+              id={`panel-${tab.id}`}
+              aria-labelledby={`tab-${tab.id}`}
+              data-testid={`panel-${tab.id}`}
+              data-place={current ? "current" : index < activeIndex ? "before" : "after"}
+              data-from={current && leaving ? (leaving.side === "before" ? "after" : "before") : undefined}
+              hidden={!current && !going}
+              inert={going}
+            >
+              {tab.content}
+            </div>
+          );
+        })}
+      </div>
     </aside>
   );
 }
