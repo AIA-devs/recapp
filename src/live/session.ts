@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from "playwright";
 import { freePort, planLaunch, runReset, startApp, type LaunchPlan, type RunningApp } from "../app.js";
 import type { EmbedProxy, EmbedStarter } from "../embed/index.js";
+import { manyPorts } from "../embed/ports.js";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "../guard.js";
 import { VIEWPORT, type Beat } from "../presentation.js";
 import type { Recap } from "../recap.js";
@@ -63,6 +64,7 @@ interface Running {
   view: View;
   swapping: boolean;
   embed: EmbedProxy | null;
+  embedProblem: string | null;
 }
 
 interface Heard extends Refusal {
@@ -171,8 +173,9 @@ export class LiveSession {
   }
 
   status(): LiveStatus {
-    const embed = this.running?.embed;
-    return embed ? { ...this.current, embed: { port: embed.port } } : { ...this.current };
+    const run = this.running;
+    if (run?.embed) return { ...this.current, embed: { port: run.embed.port } };
+    return run?.embedProblem ? { ...this.current, embedProblem: run.embedProblem } : { ...this.current };
   }
 
   wake(): LiveStatus {
@@ -493,9 +496,15 @@ export class LiveSession {
       if (startedBrowser.status === "rejected") throw startedBrowser.reason;
       if (!app || !browser) throw new Error("The live page could not be started");
       const view = await this.openView(browser, app.url);
-      embed = this.embed ? await this.embed(app.url, () => this.idle.touch()).catch(() => null) : null;
+      let embedProblem = this.embed ? manyPorts(recap.brief?.run) : null;
+      if (this.embed && embedProblem === null) {
+        embed = await this.embed(app.url, () => this.idle.touch()).catch((error: unknown) => {
+          embedProblem = `The product could not be put in a frame: ${messageOf(error)}`;
+          return null;
+        });
+      }
       if (wake !== this.wakes) throw new Error("The live page was put to sleep while it was waking");
-      const running: Running = { app, browser, view, swapping: false, embed };
+      const running: Running = { app, browser, view, swapping: false, embed, embedProblem };
       this.running = running;
       browser.on("disconnected", () => void this.fail(running, "The browser showing the live page stopped"));
       this.watchProduct(running, app);

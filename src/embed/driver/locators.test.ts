@@ -72,6 +72,64 @@ const TRICKY = `<!doctype html><html><head><title>Orders</title></head><body>
 <footer>© Shop</footer>
 </body></html>`;
 
+const place = (x: number, y: number, width = 160, height = 40): string => `position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
+
+const SCROLLING = `<!doctype html><html><head><title>Scrolling</title><style>body{margin:0;position:relative;width:2600px;height:3200px}button{box-sizing:border-box}</style></head><body>
+<button style="${place(20, 20)}">At the top</button>
+<button style="${place(400, 780, 160, 60)}">Cut at the bottom</button>
+<button style="${place(1240, 200, 120, 40)}">Cut at the right</button>
+<button style="${place(300, 2100)}">Far below</button>
+<button style="${place(2100, 120)}">Far to the right</button>
+<button style="${place(2200, 2900)}">Far in the corner</button>
+<button style="${place(600, 1000, 300, 1300)}">Taller than the screen</button>
+<div style="${place(40, 300, 300, 150)};overflow:auto;border:4px solid #888"><div style="position:relative;height:900px;width:700px">
+  <button style="${place(10, 10)}">Inside and seen</button>
+  <button style="${place(10, 130, 160, 40)}">Inside and cut</button>
+  <button style="${place(10, 600)}">Inside and hidden</button>
+  <button style="${place(500, 40)}">Inside to the right</button>
+</div></div>
+<div style="${place(100, 2600, 300, 150)};overflow:auto"><div style="position:relative;height:900px">
+  <button style="${place(10, 700)}">Deep and hidden</button>
+</div></div>
+</body></html>`;
+
+type Scrolled = [number, number, number][];
+
+async function scrolledOf(page: Page): Promise<Scrolled> {
+  return page.evaluate(() => {
+    const out: [number, number, number][] = [[-1, Math.round(scrollX), Math.round(scrollY)]];
+    [...document.querySelectorAll("body *")].forEach((el, index) => {
+      if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) out.push([index, Math.round(el.scrollLeft), Math.round(el.scrollTop)]);
+    });
+    return out;
+  });
+}
+
+async function scrollTo(page: Page, state: Scrolled): Promise<void> {
+  await page.evaluate((wanted) => {
+    const all = [...document.querySelectorAll("body *")];
+    for (const [index, left, top] of wanted) {
+      if (index === -1) window.scrollTo({ left, top, behavior: "instant" });
+      else all[index]?.scrollTo({ left, top, behavior: "instant" });
+    }
+  }, state);
+}
+
+function sameScroll(one: Scrolled, other: Scrolled): boolean {
+  return one.length === other.length && one.every((entry, at) => entry[0] === other[at]?.[0] && Math.abs(entry[1] - (other[at]?.[1] ?? 0)) <= 1 && Math.abs(entry[2] - (other[at]?.[2] ?? 0)) <= 1);
+}
+
+async function scrollDifference(page: Page, target: Target): Promise<string | null> {
+  const before = await scrolledOf(page);
+  await locatorOf(page, target).first().scrollIntoViewIfNeeded({ timeout: 4000 });
+  const theirs = await scrolledOf(page);
+  await scrollTo(page, before);
+  const answer = await page.evaluate(([command]) => (window as unknown as Driven).__recappDriver.command(command as never) as Promise<Answer<"find">>, [{ recapp: PROTOCOL, id: 1, type: "find", target }]);
+  if (!answer.ok) return `${target.query}: the driver did not find it, ${answer.error}`;
+  const mine = await scrolledOf(page);
+  return sameScroll(theirs, mine) ? null : `"${target.query}" from ${JSON.stringify(before)}: Playwright scrolls to ${JSON.stringify(theirs)}, the driver to ${JSON.stringify(mine)}`;
+}
+
 function locatorOf(page: Page, target: Target): Locator {
   switch (target.find) {
     case "role":
@@ -255,6 +313,8 @@ async function playShow(product: Product, beats: Beat[], whenMissing: "fail" | "
         if (whenMissing === "fail") different.push(`Playwright does not see the target of "${beat.text}"`);
         continue;
       }
+      const scrolled = await scrollDifference(page, beat);
+      if (scrolled) different.push(scrolled);
       await drive(page, beat);
       acted += 1;
       if (beat.action === "fill") assert.equal(await locatorOf(page, beat).first().inputValue(), beat.value, beat.text);
@@ -277,9 +337,9 @@ async function playShow(product: Product, beats: Beat[], whenMissing: "fail" | "
 before(async () => {
   if (noBrowser) return;
   browser = await chromium.launch({ headless: true });
-  tricky = createServer((_req, res) => {
+  tricky = createServer((req, res) => {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    res.end(TRICKY);
+    res.end(req.url === "/scrolling" ? SCROLLING : TRICKY);
   });
   await new Promise<void>((resolve) => tricky.listen(0, "127.0.0.1", resolve));
   trickyProxy = await embedProxies({ gate: allow, host: "127.0.0.1", port: 4821 })(`http://127.0.0.1:${(tricky.address() as AddressInfo).port}/`, () => {});
@@ -305,6 +365,34 @@ test("on a page of hard cases the driver finds what Playwright finds, by every w
   assert.ok(result.found > 250, `Playwright found only ${result.found} of them`);
   assert.deepEqual(result.different, []);
 });
+
+for (const way of ["the browser's own way", "the driver's own arithmetic"] as const) {
+  test(`a target is scrolled to only when it is not fully in sight, and then to where Playwright puts it, by ${way}`, { skip: noBrowser }, async () => {
+    const page = await open(`http://localhost:${trickyProxy.port}`, "/scrolling");
+    if (way === "the driver's own arithmetic") {
+      await page.evaluate(() => {
+        delete (Element.prototype as unknown as { scrollIntoViewIfNeeded?: unknown }).scrollIntoViewIfNeeded;
+      });
+    }
+    const names = await page.getByRole("button").allTextContents();
+    assert.equal(names.length, 12);
+    const starts: Scrolled[] = [[[-1, 0, 0]], [[-1, 300, 900]], [[-1, 1400, 2400]]];
+    const different: string[] = [];
+    let stayed = 0;
+    for (const start of starts) {
+      for (const name of names) {
+        await scrollTo(page, [...start, ...(await scrolledOf(page)).slice(1).map((entry): [number, number, number] => [entry[0], 0, 0])]);
+        const before = await scrolledOf(page);
+        const found = await scrollDifference(page, { find: "role", role: "button", query: name });
+        if (found) different.push(found);
+        if (sameScroll(before, await scrolledOf(page))) stayed += 1;
+      }
+    }
+    await page.context().close();
+    assert.deepEqual(different, []);
+    assert.ok(stayed >= 3, `the page stayed where it was for only ${stayed} targets`);
+  });
+}
 
 test("on the idea board as it is before its thread, the driver finds what Playwright finds", { skip: noBrowser }, async () => {
   const product = await start(join(ROOT, "demo", "app"));

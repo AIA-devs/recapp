@@ -8,6 +8,7 @@ export interface LiveStatus {
   warning: string | null;
   error: string | null;
   embed?: EmbedAddress | null;
+  embedProblem?: string | null;
 }
 
 export type LiveEvent =
