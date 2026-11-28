@@ -87,7 +87,7 @@ function statusOf(live: LivePage): LiveStatus {
   try {
     return live.status();
   } catch (error) {
-    return { state: "failed", snapshotId: null, offScript: false, url: null, warning: null, error: message(error) };
+    return { state: "failed", error: message(error) };
   }
 }
 

@@ -75,7 +75,6 @@ after(async () => {
 
 test("with no viewer's page open, the copy acts on a headless frame of the product brought to the moment of the question", { skip: noBrowser }, async () => {
   await session.copyRestore(1);
-  assert.equal(session.copyStatus().snapshotId, null, "the copy's page is not the screencast page, so the tools always ask for the moment");
   const before = await session.copyLook();
   assert.match(before.aria, /textbox "Name"[^\n]*: Ann/, "the show's steps up to the moment were replayed");
   assert.match(before.url, /^http:\/\/(localhost|127\.0\.0\.1):\d+\/$/);

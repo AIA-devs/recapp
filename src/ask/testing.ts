@@ -101,7 +101,8 @@ export function visualRecap(id = "abcd1234", dir = "/tmp/recapp-sample"): Recap 
 export class FakeLivePage implements LivePage {
   readonly calls: string[] = [];
   readonly acted: Beat[] = [];
-  current: LiveStatus = { state: "ready", snapshotId: 0, offScript: false, url: "http://localhost:4870/", warning: null, error: null };
+  current: LiveStatus = { state: "ready", error: null };
+  url = "http://localhost:4870/";
   failAct: string | null = null;
   failScreenshot = false;
   aria = '- heading "Ideas" [level=1]\n- button "Vote for Dark mode"';
@@ -114,20 +115,18 @@ export class FakeLivePage implements LivePage {
 
   async restore(snapshotId: number): Promise<void> {
     this.calls.push(`restore ${snapshotId}`);
-    this.current = { ...this.current, snapshotId, offScript: false };
   }
 
   async act(beat: Beat): Promise<{ url: string; status: number | null }> {
     this.calls.push(`act ${beat.action}`);
     if (this.failAct) throw new Error(this.failAct);
     this.acted.push(beat);
-    this.current = { ...this.current, offScript: true };
-    return { url: this.current.url ?? "", status: beat.action === "goto" ? 200 : null };
+    return { url: this.url, status: beat.action === "goto" ? 200 : null };
   }
 
   async look(): Promise<{ url: string; title: string; aria: string; note?: string }> {
     this.calls.push("look");
-    const page = { url: this.current.url ?? "", title: "Idea board", aria: this.aria };
+    const page = { url: this.url, title: "Idea board", aria: this.aria };
     return this.note === null ? page : { ...page, note: this.note };
   }
 

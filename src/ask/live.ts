@@ -1,1 +1,1 @@
-export { livePage, NoLivePage, Replaced, type LivePage, type LiveStatus } from "../live/index.js";
+export { livePage, NoLivePage, type LivePage, type LiveStatus } from "../live/index.js";

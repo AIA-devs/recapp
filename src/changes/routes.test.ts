@@ -260,22 +260,19 @@ test("notes a change the copy records while it answers, with the moment and the 
   replay.close();
 });
 
-test("takes the live page's picture when there is a live page, and the snapshot otherwise", async () => {
+test("a change the copy notes without acting takes the snapshot of the moment, even while a live page runs", async () => {
   const live = new FakeLivePage();
   const { adapter, askQuestion, events, answered, list, root } = await setup({ livePage: () => live });
   adapter.answer = noting("Green button", "The Post idea button turns green.");
   const stream = await events();
-  live.current = { ...live.current, snapshotId: 1 };
   await answered(stream, await askQuestion("Make it green"));
-  live.current = { ...live.current, offScript: true };
-  await answered(stream, await askQuestion("And the title bigger"));
   live.current = { ...live.current, state: "asleep" };
   await answered(stream, await askQuestion("And the footer smaller"));
   stream.close();
-  const [first, second, third] = await list();
-  assert.deepEqual(await readFile(join(root, "recaps", "abcd1234", "answers", first?.picture ?? "")), Buffer.from("picture 0"), "the live page sits at the moment of the question");
-  assert.deepEqual(await readFile(join(root, "recaps", "abcd1234", "answers", second?.picture ?? "")), SNAPSHOT, "the live page was left off the show elsewhere, so the snapshot of the moment is used");
-  assert.deepEqual(await readFile(join(root, "recaps", "abcd1234", "answers", third?.picture ?? "")), SNAPSHOT);
+  const [first, second] = await list();
+  assert.deepEqual(await readFile(join(root, "recaps", "abcd1234", "answers", first?.picture ?? "")), SNAPSHOT, "the live page is not known to be at the moment of the question");
+  assert.deepEqual(await readFile(join(root, "recaps", "abcd1234", "answers", second?.picture ?? "")), SNAPSHOT);
+  assert.equal(live.calls.includes("screenshot"), false);
 });
 
 test("a change is added by hand, edited while it can still be sent, and removed with its picture", async () => {
@@ -723,18 +720,16 @@ test("refuses sends it cannot carry out", async () => {
 
 test("a change added by hand takes the live picture only when the viewer is on the live page", async () => {
   const live = new FakeLivePage();
-  live.current = { ...live.current, snapshotId: 0, offScript: true };
   const { json, root } = await setup({ livePage: () => live });
   const left = (await json("/changes", "POST", { text: "Bigger title", at })).body as ChangeRequest;
   const there = (await json("/changes", "POST", { text: "Green button", at, live: true })).body as ChangeRequest;
   assert.deepEqual(await readFile(join(root, "recaps", "abcd1234", "answers", left.picture ?? "")), SNAPSHOT);
   assert.deepEqual(await readFile(join(root, "recaps", "abcd1234", "answers", there.picture ?? "")), Buffer.from("picture 0"));
   const status = (over: object) => ({ status: () => ({ ...live.current, ...over }) });
-  assert.equal(livePictureFits(status({ state: "ready", snapshotId: 1, offScript: false }), at, "match"), true);
-  assert.equal(livePictureFits(status({ state: "ready", snapshotId: 1, offScript: true }), at, "match"), false);
-  assert.equal(livePictureFits(status({ state: "ready", snapshotId: 0, offScript: false }), at, "match"), false);
-  assert.equal(livePictureFits(status({ state: "ready", snapshotId: 0, offScript: true }), at, "acted"), true);
-  assert.equal(livePictureFits(status({ state: "asleep" }), at, "viewer"), false);
+  assert.equal(livePictureFits(status({ state: "ready" }), "snapshot"), false);
+  assert.equal(livePictureFits(status({ state: "ready" }), "acted"), true);
+  assert.equal(livePictureFits(status({ state: "ready" }), "viewer"), true);
+  assert.equal(livePictureFits(status({ state: "asleep" }), "viewer"), false);
 });
 
 test("a confirmation whose shown prompt differs from what would be sent is refused", async () => {
