@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 import type { Recap } from "../recap.js";
 import { recapProblems, recapWarnings } from "./checks.js";
 import { checkLive } from "./live.js";
+import { checkLiveUi } from "./live-ui.js";
 import { acquireLock, HarnessBusy } from "./lock.js";
 import { CLI, DEMO_APP, E2E_RUNS, LOCK, ROOT } from "./paths.js";
 import { checkPlayer } from "./player.js";
@@ -342,6 +343,7 @@ async function main(summary: Summary): Promise<void> {
     warnings.push(...player.warnings);
     log(player.problems.length === 0 ? "The player plays, stops between points and seeks back" : "The player check found problems");
     problems.push(...(await checkLive(recapp.url(`/api/recaps/${id}/live`), recap, recapp.child.pid, screensDir, summary.screenshots, log)));
+    problems.push(...(await checkLiveUi(recapp.url(`/r/${id}`), recapp.url(`/api/recaps/${id}/live`), recap, screensDir, summary.screenshots, log)));
   } catch (error) {
     const signal = stoppingSignal();
     if (signal) problems.push(`Stopped by ${signal}`);

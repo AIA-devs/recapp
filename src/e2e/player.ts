@@ -88,6 +88,7 @@ function seconds(ms: number): string {
 
 async function checkPhone(browser: Browser, url: string, expect: (ok: boolean, message: string) => boolean): Promise<void> {
   const context = await browser.newContext({ viewport: PHONE, colorScheme: "light" });
+  await context.routeWebSocket(/\/live\/stream$/, () => {});
   try {
     const page = await context.newPage();
     await page.goto(url, { waitUntil: "load" });
@@ -115,6 +116,7 @@ export async function checkPlayer(url: string, recap: Recap, screensDir: string)
   const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
   try {
     const context = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
+    await context.routeWebSocket(/\/live\/stream$/, () => {});
     const page = await context.newPage();
     page.on("pageerror", (error) => problems.push(`Page error: ${error.message}`));
     page.on("console", (message) => {

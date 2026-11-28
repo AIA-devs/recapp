@@ -6,6 +6,7 @@ import { frameAt, showOf, type Frame, type Show } from "../../../src/player/fram
 import { actionForKey, runAction, type KeyTarget } from "../../../src/player/keys.js";
 import { queryWithTime, timeFromQuery } from "../../../src/player/timeline.js";
 import type { RecapView } from "../../../src/recap.js";
+import { LiveProvider } from "../live/LiveProvider";
 import { animationFrames } from "./frames";
 import { useSnapshots, type SnapshotImages } from "./useSnapshots";
 
@@ -186,7 +187,9 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
 
   return (
     <ControlsContext.Provider value={controls}>
-      <MomentContext.Provider value={moment}>{children}</MomentContext.Provider>
+      <MomentContext.Provider value={moment}>
+        <LiveProvider recap={recap} player={live} show={show}>{children}</LiveProvider>
+      </MomentContext.Provider>
     </ControlsContext.Provider>
   );
 }
