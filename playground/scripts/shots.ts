@@ -46,7 +46,10 @@ async function main(): Promise<void> {
       if (key.startsWith("click:")) await page.click(key.slice(6), { force: true });
       else if (key.startsWith("hover:")) await page.hover(key.slice(6), { force: true });
       else if (key.startsWith("wait:")) await settle(page, Number(key.slice(5)));
-      else await page.keyboard.press(key);
+      else if (key.startsWith("mouse:")) {
+        const [x = 0, y = 0] = key.slice(6).split(";").map(Number);
+        await page.mouse.click(x, y);
+      } else await page.keyboard.press(key);
       await settle(page, 150);
     }
     await settle(page, shot.wait ?? 400);
