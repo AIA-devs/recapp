@@ -4,7 +4,7 @@ import type { Cover, ViewEnv } from "../core/template.js";
 import { baselineOffset, TEXT } from "./fonts.js";
 import { make, round, setAttr, setOpacity, translate } from "./svg.js";
 
-export const DIM_OPACITY = 0.35;
+export const DIM_OPACITY = 0.72;
 
 export const BADGE = { height: 19, pad: 16, overhang: 8 } as const;
 
