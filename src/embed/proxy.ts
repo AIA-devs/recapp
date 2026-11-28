@@ -28,6 +28,7 @@ export interface EmbedProxyOptions {
   onUse?: () => void;
   holdMs?: number;
   slowPageMs?: number;
+  port?: number;
 }
 
 export interface EmbedProxy {
@@ -354,10 +355,17 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
   });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, options.host, resolve);
-  });
+  const listenOn = (wanted: number) =>
+    new Promise<void>((resolve, reject) => {
+      const failed = (error: Error) => reject(error);
+      server.once("error", failed);
+      server.listen(wanted, options.host, () => {
+        server.off("error", failed);
+        resolve();
+      });
+    });
+  if (options.port) await listenOn(options.port).catch(() => listenOn(0));
+  else await listenOn(0);
   const port = (server.address() as AddressInfo).port;
 
   return {

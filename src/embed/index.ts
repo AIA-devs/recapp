@@ -22,6 +22,11 @@ export interface EmbedSettings {
 
 export type EmbedStarter = (productUrl: string, onUse: () => void) => Promise<EmbedProxy>;
 
+export function wantedPort(raw: string | undefined): number | undefined {
+  const port = Number(raw);
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : undefined;
+}
+
 export function embedProxies(settings: EmbedSettings): EmbedStarter {
   return (productUrl, onUse) =>
     startEmbedProxy({
@@ -33,5 +38,6 @@ export function embedProxies(settings: EmbedSettings): EmbedStarter {
       onUse,
       holdMs: settings.holdMs,
       slowPageMs: settings.slowPageMs,
+      port: wantedPort(process.env.RECAPP_EMBED_PORT),
     });
 }
