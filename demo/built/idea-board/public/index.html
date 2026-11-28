@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Idea board</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="/"><img src="/icon.svg" alt="" width="28" height="28"> Idea board</a>
+    <span class="tagline">Ideas for the product, from the whole team</span>
+  </div>
+</header>
+
+<main class="wrap layout">
+  <section class="composer" aria-labelledby="composer-heading">
+    <h1 id="composer-heading">What should we build next?</h1>
+    <p class="hint">Share an idea. Everyone on the team sees the list.</p>
+    <form id="idea-form" novalidate>
+      <label for="title">Your idea</label>
+      <input id="title" name="title" maxlength="120" placeholder="For example: dark mode" autocomplete="off">
+      <label for="details">Details <span class="optional">optional</span></label>
+      <textarea id="details" name="details" rows="3" maxlength="500" placeholder="What problem does it solve?"></textarea>
+      <label for="author">Your name <span class="optional">optional</span></label>
+      <input id="author" name="author" maxlength="40" placeholder="Anonymous" autocomplete="name">
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+      <button type="submit">Post idea</button>
+    </form>
+  </section>
+
+  <section class="board" aria-labelledby="ideas-heading">
+    <div class="board-head">
+      <h2 id="ideas-heading">Ideas</h2>
+      <span id="idea-count" class="count"></span>
+      <span id="votes-left" class="votes-left" aria-live="polite"></span>
+    </div>
+    <p id="load-error" class="form-error" role="alert" hidden></p>
+    <ol id="ideas" class="ideas"></ol>
+    <p id="empty" class="empty" hidden>No ideas yet. Be the first to post one.</p>
+  </section>
+</main>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>
