@@ -115,7 +115,9 @@ Owner: orchestrator. `visuals/SPEC.md` with the common rules and the templates `
 - Playground: example picker, step controls, a scrubber inside the step, theme switch.
 - Done when every flow example plays correctly forward, backward, by random jumps and by scrubbing, at 60 fps on a scene at the hard limits of the spec.
 
-### V2. The viewer, the agent, first delivery
+### V2. The viewer and the agent, final delivery
+
+The thin delivery layer (`mount`, `validateVisual`, the catalog files, `INTEGRATION.md`) was moved into V1 on 2026-11-28 so that the core can embed before its 04:00 UTC cut-off; V2 completes it with selection.
 
 - The viewer's view: pan, zoom, opening and closing nodes, hover notes, keyboard.
 - Selection and its payload, pointing by the agent, `fit`.
