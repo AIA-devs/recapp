@@ -54,6 +54,11 @@ export interface LibraryPlace {
   text: string;
 }
 
+export interface Resolved {
+  applied: string[];
+  skipped: { id: string; reason: "unknown" | "hidden" | "no-inside" }[];
+}
+
 export interface Viz {
   readonly ready: Promise<void>;
   readonly step: number;
@@ -69,7 +74,11 @@ export interface Viz {
   on(event: "place", handler: (place: LibraryPlace | null) => void): () => void;
   on(event: string, handler: (payload: unknown) => void): () => void;
   getPlace(): LibraryPlace | null;
+  select(ids: readonly string[]): Resolved;
   clearSelection(): void;
+  open(id: string | null): Resolved;
+  point(ids: readonly string[], options?: { text?: string; zoom?: boolean }): Resolved;
+  clearPoint(): void;
   destroy(): void;
   clock?(): number;
 }
@@ -98,6 +107,7 @@ export interface VisualsLibrary {
   validateVisual(visual: unknown): ValidationResult;
   validateScene(input: unknown): ValidationResult;
   listSteps(input: unknown): LibraryStep[];
+  describeElement(visual: Visual, id: string, step?: number): LibrarySelection | null;
 }
 
 let loading: Promise<VisualsLibrary> | null = null;

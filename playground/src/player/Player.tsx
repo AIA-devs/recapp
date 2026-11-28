@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AgentShows } from "../ask/AgentShows";
 import { AskBox } from "../ask/AskBox";
 import { questionFor } from "../ask/question";
 import { formatRef, routeOfRef, type Ref } from "../data/address";
@@ -220,6 +221,7 @@ export function Player({ entry, start }: { entry: SceneEntry; start: Ref | null 
           <p className="place-line" title="Where the viewer is inside the picture, as the library tells the product. The product sends it with a question.">
             {place && <span data-testid="place">{place.text}</span>}
           </p>
+          {library && mounted && entry.visual && <AgentShows key={entry.id} library={library} visual={entry.visual} mounted={mounted} step={step} onShow={pause} />}
           <StepStrip transport={transport} steps={steps} step={step} />
           <Scrubber transport={transport} step={step} />
           <Controls transport={transport} step={step} playing={playing} autoplay={view.autoplay} rate={view.rate} onAutoplay={(autoplay) => setView({ autoplay })} onRate={(rate) => setView({ rate })}>
