@@ -1,0 +1,693 @@
+{
+  "language": "English",
+  "requests": [
+    "Five of us are in Lisbon from Thursday: me (Maya), Leo, Sofia, Tom and Priya. Every trip ends in a mess of who paid for what, so build us a small web app for it.\n\nAnyone can add an expense: what it was, how much, who paid, and who it's for (usually all of us, sometimes just a few). Everyone sees the full list. Just the shared list for now, we'll get to the money maths later.\n\nNo sign-up, no server, nothing to install. Static files I can throw on any host and open on a phone or a laptop. The signal in Alfama is terrible, so it has to work offline: nothing loaded from the internet. Keep the code clean, no comments. Euros. Make it look good, we're really going to use it.\n\nPut in what we've already spent so it isn't empty:\n- Airbnb in Alfama, 4 nights, €960, Maya paid, all five\n- Dinner at Time Out Market, €186.50, Leo paid, all five\n- Tram 28 tickets, €29.50, Sofia paid, for Sofia, Tom and Priya\n- Car rental for Sintra, €284, Priya paid, everyone except Leo\n- Pena Palace tickets, €80, Priya paid, everyone except Leo\n- Pastéis de nata, €14.40, Tom paid, all five\n- Fado night, €135, Sofia paid, for Maya, Leo and Sofia",
+    "Looks great. Now show each person's balance: who's up and who owes, and by how much. I want to glance at it and know where I stand.",
+    "Yes, last thing: add a Settle up that tells us exactly who pays whom, with as few transfers as possible. We'll sort it all out on the last night over dinner."
+  ],
+  "knowledge": [],
+  "product": {
+    "start": "node /home/orchestrator/.t3/worktrees/talkable/design-player-landing/landing/demos/split-trip/serve.js",
+    "url": "http://127.0.0.1:4000/",
+    "portEnv": "PORT"
+  },
+  "brief": {
+    "title": "Lisbon Tab: shared trip expenses, balances and settle-up",
+    "summary": "A static web app for five friends (Maya, Leo, Sofia, Tom, Priya). It lists expenses, shows each person's balance and works out the fewest transfers to settle up. It needs no server and works offline, and your seven expenses are already in it. None of it has been opened in a real browser: the session blocked starting a server and running a browser, so everything was checked only by reading the code and working the numbers by hand. Instead of one live list everyone shares, each phone keeps its own copy and the copies are merged by sending a link.",
+    "items": [
+      {
+        "request": "A web app where anyone can add an expense: what it was, how much, who paid, and who it was for (all five or just some).",
+        "status": "not_verified",
+        "result": "An 'Add expense' button opens a form with a description, an amount in euros (12,50 or 12.50 both work), one tap for who paid, and ticks for who it was for. Everyone is ticked by default. Tapping an expense lets you edit it, and deleting takes two taps. Error messages show for a missing description, a bad amount or nobody ticked.",
+        "evidence": "Not run in a browser. A test agent was sent to check it but couldn't start a server or a browser in this session. Checked only by reading the code."
+      },
+      {
+        "request": "Everyone sees the full list.",
+        "status": "done_differently",
+        "result": "There is no live shared list, because that needs a server and you asked for none. Each phone keeps its own copy. Tapping 'Share list' makes a link with the whole list inside it, and opening that link on another phone merges it in. Edits and deletions carry over and nothing gets duplicated. To stay in sync, people have to keep sending the link around.",
+        "evidence": "Not run in a browser. The merge and link-making code was only read, never tried between two devices."
+      },
+      {
+        "request": "Static files that work on any host, on a phone or a laptop, with nothing loaded from the internet and working offline.",
+        "status": "not_verified",
+        "result": "Six plain files: index.html, app.js, styles.css, sw.js, manifest.webmanifest and icon.svg. There's no build step and nothing comes from outside the app, not even fonts. An offline helper (a service worker) stores the app after the first visit over http or https, so it opens with no signal after that. The README explains how to host it.",
+        "evidence": "Not checked. Offline loading and the offline helper starting up were never tested."
+      },
+      {
+        "request": "Put in the seven expenses already spent.",
+        "status": "not_verified",
+        "result": "All seven are built in with the payers and people you gave, adding up to €1,689.40. They only appear on a phone that has no saved list yet.",
+        "evidence": "The total and every split were worked out by hand from the code. Never seen on screen."
+      },
+      {
+        "request": "Make it look good, and keep the code clean with no comments.",
+        "status": "not_verified",
+        "result": "An azulejo-blue header with a tile pattern, a cream background, a coloured initial for each person, and pop-up panels that slide up from the bottom on phones. Dark mode switches on automatically. There are no comments in the code.",
+        "evidence": "No screenshots were taken. Nobody has looked at how it renders on a phone or a laptop."
+      },
+      {
+        "request": "Show each person's balance, who's up and who owes and by how much, so I can see my standing at a glance.",
+        "status": "not_verified",
+        "result": "A Balances section above the expenses has one row per person: net amount (+ gets back / − owes), what they paid, their share, and a bar showing how far up or down they are. Rows go from most up to most owing. Tap your own name and that phone remembers you, and the header then shows e.g. 'You get back €591.82'. Current numbers: Maya +€591.82, Priya +€30.99, Leo −€90.68, Sofia −€213.52, Tom −€318.61.",
+        "evidence": "Balances were worked out by hand from the code and add up to zero. Never seen on screen."
+      },
+      {
+        "request": "A Settle up that says exactly who pays whom, with as few transfers as possible, for the last-night dinner.",
+        "status": "not_verified",
+        "result": "A 'Settle up · 4 transfers' button under Balances opens the list: Tom pays Maya €318.61, Sofia pays Maya €213.52, Leo pays Maya €59.69, Leo pays Priya €30.99. It tries every way of splitting the group into smaller groups that settle among themselves, so the number of transfers is the true minimum, not a rough guess. Your own transfers are highlighted. 'Copy as text' copies lines like 'Tom → Maya: €318.61' for the group chat.",
+        "evidence": "The transfer list for the current data was worked through by hand against the code. Never run in a browser."
+      }
+    ],
+    "decisions": [
+      {
+        "decision": "Sharing between phones works by sending a link with the list inside it, not through a live shared list.",
+        "reason": "A live list needs a server, and the request was no server and no sign-up."
+      },
+      {
+        "decision": "When a cost doesn't divide exactly, the leftover cent goes to whoever comes first in the order Maya, Leo, Sofia, Tom, Priya.",
+        "reason": "Every phone then shows the same balances, and they always add up to exactly zero."
+      },
+      {
+        "decision": "Added things nobody asked for: editing an expense, deleting with two taps, the app remembering who paid last, and a 'which one are you' choice made by tapping your name under Balances.",
+        "reason": "Mistakes have to be fixable during the trip, and the header can only show 'where I stand' if the app knows who you are."
+      },
+      {
+        "decision": "The row of five names in the header was replaced by your own balance line.",
+        "reason": "So you see your standing at a glance, as asked in the balances request."
+      },
+      {
+        "decision": "iPhone users are advised in the README to use a normal Safari tab, not 'Add to Home Screen'.",
+        "reason": "Links from the chat open in Safari, and a Home Screen app keeps its own separate data, so merged lists wouldn't show up there."
+      },
+      {
+        "decision": "Added an offline helper and an app manifest, and changed the cache version (v1 → v3) with each update.",
+        "reason": "So the app opens with no signal in Alfama and phones pick up new versions."
+      }
+    ],
+    "install": "Nothing to install.",
+    "notes": "The seven built-in expenses only appear when the browser has no saved list for this site. To start fresh, clear the site's storage or use a new private window. The offline helper only starts over http(s), not when index.html is opened straight from disk.",
+    "questions": [
+      {
+        "question": "If Leo adds a dinner on his phone, do I see it straight away?",
+        "answer": "No. Each phone has its own copy. Leo taps 'Share list' and posts the link in the chat, and when you open it the dinner merges in. Live sync would need a small server."
+      },
+      {
+        "question": "Are the settle-up amounts really the fewest transfers?",
+        "answer": "Yes. With five people the app tries every way of splitting the group into smaller groups that settle among themselves, so the count is the true minimum. For the current expenses that's 4. Which person pays which person can vary when several answers have the same count."
+      },
+      {
+        "question": "Why does Sofia pay one cent more for the tram than Tom and Priya?",
+        "answer": "€29.50 doesn't split evenly three ways. The leftover cent goes to whoever comes first in the fixed order Maya, Leo, Sofia, Tom, Priya, so the books balance to the cent on every phone."
+      },
+      {
+        "question": "Can we mark transfers as paid?",
+        "answer": "Not yet. It was offered as a next step: a 'Mark paid' button that records the payment so balances drop to zero."
+      },
+      {
+        "question": "Has it been tested on a phone?",
+        "answer": "No. Nothing has been opened in a browser yet. It should be opened on a laptop and a phone before Thursday."
+      }
+    ],
+    "risks": [
+      "Nothing has been run in a browser. Layout, dark mode, the pop-up panels, the offline mode and share-link merging are all untested, so there may be bugs nobody has seen yet.",
+      "Phones only agree if people keep sharing and opening the latest link. Before the dinner, everyone needs to merge the newest list or Settle up will differ between phones.",
+      "If two people edit the same expense on different phones, the later edit wins and the other is dropped without warning.",
+      "Data lives only in the browser's storage. Clearing browser data, using a private window, or Safari clearing data from a site you haven't visited in a while can lose the list on that phone.",
+      "Offline mode only works after one visit while online, over https (or localhost). Opening index.html straight from a file doesn't turn it on.",
+      "The share link holds the whole list, so it gets longer with every expense. With many expenses some chat apps may cut it off.",
+      "On iPhone, a Home Screen app and Safari keep separate lists."
+    ]
+  },
+  "points": [
+    {
+      "title": "Hi, I'm recapp",
+      "beats": [
+        {
+          "goto": "/",
+          "text": "Open Lisbon Tab"
+        },
+        {
+          "say": "Hi, I'm recapp. When your coding agent is done, I show you what it built, instead of making you read about it."
+        },
+        {
+          "say": "Here's a real one."
+        }
+      ]
+    },
+    {
+      "title": "Last night",
+      "visual": {
+        "template": "table",
+        "data": {
+          "title": "What you asked for",
+          "summary": "The three requests from the thread and their statuses in the brief.",
+          "tables": [
+            {
+              "id": "asked",
+              "label": "Lisbon Tab",
+              "columns": [
+                {
+                  "id": "request",
+                  "label": "You asked for"
+                },
+                {
+                  "id": "status",
+                  "label": "Status"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "list",
+                  "cells": {
+                    "request": "A shared expense list",
+                    "status": "Done differently"
+                  },
+                  "note": "Done differently: there is no server, so each phone keeps its own copy and the list is shared as a link. Adding expenses was not tried in a browser by the agent."
+                },
+                {
+                  "id": "balances",
+                  "cells": {
+                    "request": "Each person's balance",
+                    "status": "Not verified"
+                  },
+                  "note": "Not verified: the agent worked the balances out by hand from the code and never opened the app in a browser."
+                },
+                {
+                  "id": "settle",
+                  "cells": {
+                    "request": "Settle up",
+                    "status": "Not verified"
+                  },
+                  "note": "Not verified: the transfers for the sample data were worked out by hand from the code."
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "focus": [
+              "asked#list"
+            ],
+            "callout": [
+              {
+                "at": "asked#list",
+                "text": "No server: phones share a link"
+              }
+            ]
+          },
+          {
+            "focus": [
+              "asked#balances",
+              "asked#settle"
+            ],
+            "callout": [
+              {
+                "at": "asked#settle",
+                "text": "Never opened in a browser"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "hover": {
+            "role": "heading",
+            "name": "Trip expenses"
+          },
+          "text": "Point at the app"
+        },
+        {
+          "say": "Last night an agent built Lisbon Tab, a trip expense app. You asked for three things. Here's what you got."
+        },
+        {
+          "show": 0,
+          "text": "The shared list: done differently"
+        },
+        {
+          "say": "The shared list: done, but differently."
+        },
+        {
+          "show": 1,
+          "text": "Balances and Settle up: not verified"
+        },
+        {
+          "say": "Balances and Settle up: built, but not verified."
+        }
+      ]
+    },
+    {
+      "title": "Ten debts, four transfers",
+      "visual": {
+        "template": "flow",
+        "data": {
+          "id": "settle-up",
+          "title": "Ten debts become four transfers",
+          "summary": "The seven expenses from the first message. Paying back every share directly leaves ten debts between pairs; Settle up turns each person into one balance and clears them in four transfers.",
+          "direction": "right",
+          "nodes": [
+            {
+              "id": "tom",
+              "kind": "user",
+              "label": "Tom",
+              "sublabel": "paid €14.40",
+              "group": "owes",
+              "note": "Tom paid €14.40 (pastéis de nata). His share of the seven expenses is €333.01, so he owes €318.61."
+            },
+            {
+              "id": "sofia",
+              "kind": "user",
+              "label": "Sofia",
+              "sublabel": "paid €164.50",
+              "group": "owes",
+              "note": "Sofia paid €164.50 (tram tickets and the fado night). Her share is €378.02, so she owes €213.52."
+            },
+            {
+              "id": "leo",
+              "kind": "user",
+              "label": "Leo",
+              "sublabel": "paid €186.50",
+              "group": "owes",
+              "note": "Leo paid €186.50 (dinner at Time Out Market). His share is €277.18, so he owes €90.68."
+            },
+            {
+              "id": "priya",
+              "kind": "user",
+              "label": "Priya",
+              "sublabel": "paid €364.00",
+              "group": "owed",
+              "note": "Priya paid €364.00 (car rental and Pena Palace tickets). Her share is €333.01, so she gets back €30.99."
+            },
+            {
+              "id": "maya",
+              "kind": "user",
+              "label": "Maya",
+              "sublabel": "paid €960.00",
+              "group": "owed",
+              "note": "Maya paid €960.00 (the Airbnb). Her share is €368.18, so she gets back €591.82."
+            }
+          ],
+          "edges": [
+            {
+              "id": "d-tom-maya",
+              "from": "tom",
+              "to": "maya",
+              "label": "€189.12",
+              "note": "What one owes the other if every share is paid back directly, after netting what they owe each other."
+            },
+            {
+              "id": "d-leo-maya",
+              "from": "leo",
+              "to": "maya",
+              "label": "€154.70",
+              "note": "What one owes the other if every share is paid back directly, after netting what they owe each other."
+            },
+            {
+              "id": "d-sofia-maya",
+              "from": "sofia",
+              "to": "maya",
+              "label": "€147.00",
+              "note": "What one owes the other if every share is paid back directly, after netting what they owe each other."
+            },
+            {
+              "id": "d-priya-maya",
+              "from": "priya",
+              "to": "maya",
+              "label": "€101.00",
+              "note": "What one owes the other if every share is paid back directly, after netting what they owe each other."
+            },
+            {
+              "id": "d-tom-priya",
+              "from": "tom",
+              "to": "priya",
+              "label": "€88.12",
+              "note": "What one owes the other if every share is paid back directly, after netting what they owe each other."
+            },
+            {
+              "id": "d-sofia-priya",
+              "from": "sofia",
+              "to": "priya",
+              "label": "€81.17",
+              "note": "What one owes the other if every share is paid back directly, after netting what they owe each other."
+            },
+            {
+              "id": "d-priya-leo",
+              "from": "priya",
+              "to": "leo",
+              "label": "€37.30",
+              "note": "What one owes the other if every share is paid back directly, after netting what they owe each other."
+            },
+            {
+              "id": "d-tom-leo",
+              "from": "tom",
+              "to": "leo",
+              "label": "€34.42",
+              "note": "What one owes the other if every share is paid back directly, after netting what they owe each other."
+            },
+            {
+              "id": "d-leo-sofia",
+              "from": "leo",
+              "to": "sofia",
+              "label": "€7.70",
+              "note": "What one owes the other if every share is paid back directly, after netting what they owe each other."
+            },
+            {
+              "id": "d-tom-sofia",
+              "from": "tom",
+              "to": "sofia",
+              "label": "€6.95",
+              "note": "What one owes the other if every share is paid back directly, after netting what they owe each other."
+            },
+            {
+              "id": "t-tom-maya",
+              "from": "tom",
+              "to": "maya",
+              "label": "€318.61",
+              "hidden": true,
+              "change": "added",
+              "note": "A Settle up transfer, as the app lists it for the seven expenses."
+            },
+            {
+              "id": "t-sofia-maya",
+              "from": "sofia",
+              "to": "maya",
+              "label": "€213.52",
+              "hidden": true,
+              "change": "added",
+              "note": "A Settle up transfer, as the app lists it for the seven expenses."
+            },
+            {
+              "id": "t-leo-maya",
+              "from": "leo",
+              "to": "maya",
+              "label": "€59.69",
+              "hidden": true,
+              "change": "added",
+              "note": "A Settle up transfer, as the app lists it for the seven expenses."
+            },
+            {
+              "id": "t-leo-priya",
+              "from": "leo",
+              "to": "priya",
+              "label": "€30.99",
+              "hidden": true,
+              "change": "added",
+              "note": "A Settle up transfer, as the app lists it for the seven expenses."
+            }
+          ],
+          "groups": [
+            {
+              "id": "owes",
+              "label": "Paid less than their share"
+            },
+            {
+              "id": "owed",
+              "label": "Paid more than their share"
+            }
+          ]
+        },
+        "steps": [
+          {
+            "part": "Before",
+            "title": "Settled pair by pair: 10 debts",
+            "send": [
+              {
+                "path": [
+                  "tom",
+                  "maya"
+                ],
+                "label": "€189.12"
+              },
+              {
+                "path": [
+                  "sofia",
+                  "priya"
+                ],
+                "label": "€81.17",
+                "with": "previous"
+              },
+              {
+                "path": [
+                  "priya",
+                  "leo"
+                ],
+                "label": "€37.30",
+                "with": "previous"
+              }
+            ]
+          },
+          {
+            "part": "Balances",
+            "title": "One number each: paid minus share",
+            "hide": [
+              "d-tom-maya",
+              "d-leo-maya",
+              "d-sofia-maya",
+              "d-priya-maya",
+              "d-tom-priya",
+              "d-sofia-priya",
+              "d-priya-leo",
+              "d-tom-leo",
+              "d-leo-sofia",
+              "d-tom-sofia"
+            ],
+            "set": {
+              "maya": {
+                "status": "ok",
+                "badge": "+€591.82"
+              },
+              "priya": {
+                "status": "ok",
+                "badge": "+€30.99"
+              },
+              "leo": {
+                "status": "error",
+                "badge": "−€90.68"
+              },
+              "sofia": {
+                "status": "error",
+                "badge": "−€213.52"
+              },
+              "tom": {
+                "status": "error",
+                "badge": "−€318.61"
+              }
+            }
+          },
+          {
+            "part": "Settle up",
+            "title": "Biggest debts to the biggest credit",
+            "show": [
+              "t-tom-maya",
+              "t-sofia-maya"
+            ],
+            "send": [
+              {
+                "path": [
+                  "tom",
+                  "maya"
+                ],
+                "label": "€318.61"
+              },
+              {
+                "path": [
+                  "sofia",
+                  "maya"
+                ],
+                "label": "€213.52",
+                "with": "previous"
+              }
+            ],
+            "set": {
+              "tom": {
+                "status": "ok",
+                "badge": "square"
+              },
+              "sofia": {
+                "status": "ok",
+                "badge": "square"
+              },
+              "maya": {
+                "badge": "+€59.69"
+              }
+            }
+          },
+          {
+            "title": "4 transfers, everyone square",
+            "show": [
+              "t-leo-maya",
+              "t-leo-priya"
+            ],
+            "send": [
+              {
+                "path": [
+                  "leo",
+                  "maya"
+                ],
+                "label": "€59.69"
+              },
+              {
+                "path": [
+                  "leo",
+                  "priya"
+                ],
+                "label": "€30.99",
+                "with": "previous"
+              }
+            ],
+            "set": {
+              "leo": {
+                "status": "ok",
+                "badge": "square"
+              },
+              "maya": {
+                "badge": "square"
+              },
+              "priya": {
+                "badge": "square"
+              }
+            }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "show": 0,
+          "text": "Ten debts between five friends"
+        },
+        {
+          "say": "Here are your seven expenses. Settled pair by pair, that's ten debts between five friends."
+        },
+        {
+          "show": 1,
+          "text": "One balance each"
+        },
+        {
+          "say": "The app turns each person into one number: what they paid, minus their share."
+        },
+        {
+          "show": 2,
+          "text": "Tom and Sofia pay Maya"
+        },
+        {
+          "say": "Then the biggest debts go to the biggest credit: Tom and Sofia pay Maya."
+        },
+        {
+          "show": 3,
+          "text": "Leo pays Maya and Priya"
+        },
+        {
+          "say": "Leo splits his between Maya and Priya. Four transfers, and everyone's square."
+        }
+      ]
+    },
+    {
+      "title": "Using it",
+      "beats": [
+        {
+          "click": {
+            "css": "#add"
+          },
+          "text": "Open Add expense"
+        },
+        {
+          "fill": {
+            "label": "What was it?"
+          },
+          "value": "Groceries at Pingo Doce",
+          "text": "Type what it was"
+        },
+        {
+          "fill": {
+            "label": "How much?"
+          },
+          "value": "99.48",
+          "text": "Type the amount"
+        },
+        {
+          "click": {
+            "css": "#f-payer label:has(input[value='Leo'])"
+          },
+          "text": "Leo paid"
+        },
+        {
+          "say": "Now Leo buys groceries for all five: ninety-nine euros forty-eight."
+        },
+        {
+          "click": {
+            "css": "#f-save"
+          },
+          "text": "Add the expense"
+        },
+        {
+          "hover": {
+            "css": ".bal[data-name='Leo']"
+          },
+          "text": "Point at Leo's balance"
+        },
+        {
+          "say": "His balance updates at once: he owes eleven euros ten, exactly what Priya is owed."
+        },
+        {
+          "click": {
+            "css": "#settle-open"
+          },
+          "text": "Open Settle up"
+        },
+        {
+          "say": "So the two settle between themselves, and Settle up drops to three transfers."
+        }
+      ]
+    },
+    {
+      "title": "Done differently",
+      "beats": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Done"
+          },
+          "text": "Close Settle up"
+        },
+        {
+          "hover": {
+            "role": "button",
+            "name": "Share list"
+          },
+          "text": "Point at Share list"
+        },
+        {
+          "say": "One thing works differently: with no server, each phone keeps its own copy, and you share it as a link."
+        },
+        {
+          "say": "And the agent never opened it in a browser. Try it on a phone before Thursday."
+        }
+      ]
+    },
+    {
+      "title": "Your turn",
+      "beats": [
+        {
+          "say": "It's real: click it and try it. Or ask me what happens if someone pays only for themselves."
+        }
+      ]
+    },
+    {
+      "title": "Anything to change?",
+      "beats": [
+        {
+          "say": "Anything you'd change? Say it. I'll write it down, and nothing changes until you send it."
+        }
+      ]
+    },
+    {
+      "title": "That's recapp",
+      "beats": [
+        {
+          "say": "That's recapp. When your agent is done, type /recapp in its thread."
+        }
+      ]
+    }
+  ]
+}

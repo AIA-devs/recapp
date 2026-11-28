@@ -33,6 +33,28 @@ export function driver(config: DriverConfig, view: DriverView): void {
   const scope = window as unknown as { __recappDriver?: DriverHandle; __recappEvent?: (event: DriverEvent) => void };
   if (scope.__recappDriver) return;
   const framed = window.parent !== window;
+  const freshMark = "__recapp_fresh";
+  const opened = new URL(location.href);
+  if (framed && opened.searchParams.has(freshMark)) {
+    try {
+      localStorage.clear();
+    } catch {}
+    try {
+      sessionStorage.clear();
+    } catch {}
+    try {
+      const listing = (indexedDB as IDBFactory & { databases?: () => Promise<{ name?: string }[]> }).databases;
+      if (listing) void listing.call(indexedDB).then((all) => all.forEach((db) => db.name && indexedDB.deleteDatabase(db.name)), () => {});
+    } catch {}
+    try {
+      if ("serviceWorker" in navigator) void navigator.serviceWorker.getRegistrations().then((all) => all.forEach((one) => void one.unregister()), () => {});
+    } catch {}
+    try {
+      if ("caches" in window) void caches.keys().then((all) => all.forEach((key) => void caches.delete(key)), () => {});
+    } catch {}
+    opened.searchParams.delete(freshMark);
+    history.replaceState(history.state, "", opened.pathname + opened.search + opened.hash);
+  }
 
   type Failure = { code: FailureCode; message: string };
   const fail = (code: FailureCode, message: string): Failure => ({ code, message });

@@ -42,6 +42,12 @@ const RETRY_PAUSE_MS = 1500;
 const PING_LIMIT_MS = 1000;
 const TYPED_KEPT_MS = 900;
 const START_PLACE = "/";
+
+function freshPlace(place: string): string {
+  const url = new URL(place, "http://product.invalid");
+  url.searchParams.set("__recapp_fresh", "1");
+  return url.pathname + url.search + url.hash;
+}
 const LIST_OPEN_MS = 2500;
 const LIST_HOLD_MS = 350;
 
@@ -430,7 +436,7 @@ export class EmbeddedFrame {
     if (ticket !== this.loads || !this.up) return;
     const first = this.steps[0];
     const opens = first?.beat.action === "goto";
-    const page = await this.driver.load(opens && first ? placeIn(first.beat.value) : START_PLACE, LOAD_LIMIT_MS);
+    const page = await this.driver.load(freshPlace(opens && first ? placeIn(first.beat.value) : START_PLACE), LOAD_LIMIT_MS);
     if (ticket !== this.loads) return;
     this.at = opens ? 0 : -1;
     this.set({ ...this.state, frame: "ready", place: page.place, note });
