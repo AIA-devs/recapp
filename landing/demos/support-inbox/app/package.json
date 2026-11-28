@@ -1,0 +1,14 @@
+{
+  "name": "hollow-oak-support",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The support inbox of Hollow Oak Coffee, a small coffee roaster with a subscription.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "reset": "node reset.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
