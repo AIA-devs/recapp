@@ -236,12 +236,6 @@
   background: var(--color-accent-hover);
 }
 
-.live-actions .icon,
-.live-close .icon {
-  width: var(--text-md);
-  height: var(--text-md);
-}
-
 .live-banner {
   position: absolute;
   top: var(--space-5);

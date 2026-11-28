@@ -80,6 +80,7 @@ interface ViewState {
   guard: string;
   level: number;
   badge: string;
+  look: string;
   kind: string;
   text: string;
   words: number;
@@ -103,6 +104,7 @@ async function viewState(page: Page): Promise<ViewState> {
       guard: view?.dataset.guard ?? "",
       level: Number(view?.dataset.level ?? "0"),
       badge: view?.querySelector<HTMLElement>('[data-testid="voice-status"]')?.innerText.trim() ?? "",
+      look: view?.dataset.look ?? "",
       kind: text?.dataset.kind ?? "",
       text: text?.querySelector<HTMLElement>(".caption-words")?.innerText.replace(/\s+/g, " ").trim() ?? text?.innerText.replace(/\s+/g, " ").trim() ?? "",
       words: words.length,
@@ -621,7 +623,7 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     await page.keyboard.up("v");
     await page.waitForTimeout(400);
     const muted = await viewState(page);
-    expect(recordings.length === 2 && muted.badge === "Muted", `muted, the microphone still recorded or says "${muted.badge}"`);
+    expect(recordings.length === 2 && muted.look === "muted" && muted.badge === "Idle", `muted, the microphone still recorded, looks "${muted.look}" or the agent says "${muted.badge}"`);
   };
 
   const withoutMicrophone = async (): Promise<void> => {

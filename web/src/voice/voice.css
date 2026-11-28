@@ -97,7 +97,7 @@
 .voice-row[data-look="muted"] .mic-button {
   border-color: var(--color-line-strong);
   background: transparent;
-  color: var(--color-muted);
+  color: var(--color-faint);
 }
 
 .mic-popover {

@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
+import arrowLeft from "./assets/icons/arrow-left.svg";
 import close from "./assets/icons/close.svg";
 import external from "./assets/icons/external.svg";
+import keyboard from "./assets/icons/keyboard.svg";
 import micOffSmall from "./assets/icons/mic-off-small.svg";
 import micOff from "./assets/icons/mic-off.svg";
 import mic from "./assets/icons/mic.svg";
@@ -18,8 +20,10 @@ import trash from "./assets/icons/trash.svg";
 import logo from "./assets/logo.svg";
 
 const SOURCES = {
+  "arrow-left": arrowLeft,
   close,
   external,
+  keyboard,
   mic,
   "mic-off": micOff,
   "mic-off-small": micOffSmall,
