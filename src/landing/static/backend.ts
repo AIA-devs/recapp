@@ -1,5 +1,6 @@
 import { notReady, parseQuestion } from "../../ask/question.js";
 import { changeTextFrom, reviewedFrom } from "../../changes/request.js";
+import type { LiveStatus } from "../../live/status.js";
 import type { Recap } from "../../recap.js";
 import { COLLECT_SETTINGS, StaticChanges } from "./changes.js";
 import { empty, json, readJson, readObject, Refused, refusal } from "./http.js";
@@ -13,10 +14,12 @@ const MAX_SEND_BYTES = 512 * 1024;
 const RECAP = /^\/api\/recaps\/([a-f0-9]{8})(\/.*)?$/;
 const CHANGE = /^\/changes\/([a-f0-9]{12})$/;
 const POINTED = /^\/questions\/[a-f0-9]{12}\/pointed$/;
+const LIVE_ACTIONS = new Set(["/wake", "/keep", "/sleep", "/reset"]);
 const NO_NEW_RECAP = "This demo keeps change requests for the recapp team and carries none of them out, so there is no new recap to watch.";
 
 export interface StaticBackendOptions {
   base: string;
+  product?: string | null;
   fetch: Fetch;
   objectUrl(bytes: Uint8Array, type: string): string;
   now?(): Date;
@@ -121,7 +124,21 @@ export class StaticBackend {
     }
     if (rest === "/voice" || rest.startsWith("/voice/")) return this.voice(request, kept, rest);
     if (rest === "/changes" || rest.startsWith("/changes/")) return this.changes(request, kept, rest);
+    if (rest === "/live" || rest.startsWith("/live/")) return this.live(request, rest.slice("/live".length));
     throw new Refused(404, "Not found");
+  }
+
+  private live(request: Request, action: string): Response {
+    const product = this.options.product ?? null;
+    if (product === null) throw new Refused(404, "This demo has no live product");
+    const status: LiveStatus = { state: "ready", error: null, embed: { path: product } };
+    if (action === "") {
+      if (request.method !== "GET") throw new Refused(405, "The live status is read with GET");
+      return json(200, status);
+    }
+    if (!LIVE_ACTIONS.has(action)) throw new Refused(404, "Not found");
+    if (request.method !== "POST") throw new Refused(405, `Send ${action.slice(1)} as a POST`);
+    return json(200, action === "/reset" ? { note: null, status } : status);
   }
 
   private async questions(request: Request, kept: Kept): Promise<Response> {
