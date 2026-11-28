@@ -45,6 +45,7 @@ test("the lines vary from one return to the next and come round again", () => {
   assert.deepEqual(said, [0, 1, 2, 3, 0]);
   assert.ok(BRIDGE_LINES.every((line) => line.length <= 45));
   assert.equal(new Set(BRIDGE_LINES).size, BRIDGE_LINES.length);
+  assert.ok(BRIDGE_LINES.length >= 3 && BRIDGE_LINES.every((line) => /\bdemo\b/.test(line) && !/walkthrough|show/.test(line)));
 });
 
 test("without a spoken line the stage is still covered for a moment before the show plays", () => {
