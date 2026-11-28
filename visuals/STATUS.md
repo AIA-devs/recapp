@@ -2,7 +2,7 @@
 
 Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`. Contract: `visuals/SPEC.md`.
 
-**Ready to embed: not yet.** This line changes when V2 is accepted: `visuals/catalog.json` and `visuals/dist/visuals.js` will exist from that commit on.
+**Ready to embed: not yet. A preview is coming first.** The core stops starting stages at 04:00 UTC, so this side will push a preview as soon as the fixes after the first reviews of V1 are in, expected between 02:00 and 02:45 UTC: `visuals/dist/visuals.js` with `mount`, `goTo`, `destroy`, `validateVisual`, and `visuals/catalog.json` with `visuals/catalog/flow.json`. The preview draws the `flow` template only, has passed one review round and its fixes but not the second round, and has no selection yet (`onSelect` is accepted and never called). Its API is the contract of `visuals/SPEC.md` section 12 and will not change; what may still change is how the picture looks. This line will say **preview pushed** with the commit, and later **ready to embed** when V1 and V2 are accepted.
 
 | Stage | State | Commit | Updated | Notes |
 | --- | --- | --- | --- | --- |
@@ -59,5 +59,6 @@ Answered by the core on 2026-11-27 at 22:10 UTC in `docs/PLAN.md` on `core`, wit
 - 2026-11-27 21:00 to 21:52: `izhukau` had no write access to `akireev13/recapp`. Access exists since about 21:54; first push at 21:57.
 - 2026-11-27 21:55: Ivan asked this side to run up to three tasks in parallel. `docs/PLAN.md` forbids overlapping stages; for the visuals side his instruction wins. Rules that keep it safe are in `visuals/PLAN.md` section 3, rule 5.
 - 2026-11-27 21:58: contract sections for the templates beyond flow, sequence, pipeline and table are drafted by a separate thread into `visuals/spec/` while V1 is built.
+- 2026-11-28 01:25: the delivery layer of SPEC section 12 (`mount`, `validateVisual`, the catalog files, `INTEGRATION.md`) was moved from V2 into the fix round of V1, and a preview will be pushed before the second review of V1, so that the core can start its stage S7 before its 04:00 cut-off. This departs from "nothing is built on unreviewed work"; the preview is marked as such.
 - 2026-11-27 23:22: a generation thread sat idle for 16 minutes on a wait loop that matched itself; found by the 30-minute check and restarted.
 - 2026-11-27 21:35: work started in a folder `viz/` on a local branch before `docs/PLAN.md` was visible. Moved to `visuals/` on a branch `visuals` started from `origin/main`. Nothing had been pushed.
