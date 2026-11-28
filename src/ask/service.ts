@@ -6,7 +6,7 @@ import type { AgentAdapter, ToolServer } from "../agents/types.js";
 import type { Recap } from "../recap.js";
 import { QuestionBook } from "./book.js";
 import { questionPrompt } from "./context.js";
-import { EventHub } from "./events.js";
+import { EventHub, type HubEvent } from "./events.js";
 import type { LivePage, LiveStatus } from "./live.js";
 import { ENDPOINT_VARIABLE, TOKEN_VARIABLE } from "./mcp.js";
 import { SerialQueues } from "./queue.js";
@@ -41,6 +41,12 @@ export interface AskServiceOptions {
 
 export class TooMany extends Error {}
 
+export interface AskExtension {
+  ready(recapId: string): Promise<void>;
+  initialEvents(recapId: string): HubEvent[];
+  recordChange(recapId: string, question: Question, live: LivePage | null, args: Record<string, unknown>): Promise<ToolResult>;
+}
+
 interface Active {
   recapId: string;
   token: string;
@@ -71,9 +77,37 @@ export class AskService {
   private readonly books = new Map<string, Promise<QuestionBook>>();
   private readonly queues = new SerialQueues((key, error) => console.error(`Answering a question of recap ${key} failed:`, error));
   private readonly active = new Map<string, Active>();
+  private extension: AskExtension | null = null;
 
   constructor(private readonly options: AskServiceOptions) {
     this.hub = new EventHub(options.streamsPerRecap, options.maxStreams);
+  }
+
+  extend(extension: AskExtension): void {
+    this.extension = extension;
+  }
+
+  async withCopy(recapId: string, job: (copyId: string | null) => Promise<string | null>): Promise<void> {
+    let failure: unknown = null;
+    await this.queues.push(recapId, async () => {
+      let book: QuestionBook;
+      try {
+        book = await this.book(recapId);
+      } catch (error) {
+        failure = error;
+        return;
+      }
+      const recap = this.options.recaps.get(recapId);
+      const next = await job(book.session.copyId ?? recap?.copyId ?? null);
+      if (!next) return;
+      book.session.copyId = next;
+      await this.persist(recapId, book);
+      if (recap && recap.copyId !== next) {
+        recap.copyId = next;
+        await this.options.recaps.save(recap).catch((error: unknown) => console.error(`Could not save the new copy session of recap ${recapId}:`, error));
+      }
+    });
+    if (failure !== null) throw failure;
   }
 
   book(recapId: string): Promise<QuestionBook> {
@@ -112,12 +146,10 @@ export class AskService {
   }
 
   async open(recapId: string, res: ServerResponse): Promise<boolean> {
-    const questions = await this.list(recapId);
-    return this.hub.open(
-      recapId,
-      res,
-      questions.map((question) => ({ event: "question", data: question })),
-    );
+    const book = await this.book(recapId);
+    await this.extension?.ready(recapId);
+    const initial: HubEvent[] = [...book.list().map((question): HubEvent => ({ event: "question", data: question })), ...(this.extension?.initialEvents(recapId) ?? [])];
+    return this.hub.open(recapId, res, initial);
   }
 
   async callTool(recapId: string, questionId: string, token: string, name: string, args: Record<string, unknown>): Promise<ToolResult | null> {
@@ -213,6 +245,7 @@ export class AskService {
         onSeek: (ms) => {
           if (question.status === "answering") this.hub.publish(recapId, { event: "player", data: { seek: ms } });
         },
+        onRecordChange: this.extension ? (args) => (this.extension as AskExtension).recordChange(recapId, question, live, args) : undefined,
       });
       const token = randomBytes(32).toString("hex");
       const abort = new AbortController();

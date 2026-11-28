@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 
 export interface PanelTab {
   id: string;
-  label: string;
+  label: ReactNode;
   content: ReactNode;
 }
 

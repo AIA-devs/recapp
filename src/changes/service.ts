@@ -1,0 +1,497 @@
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { AgentAdapter, SessionRef } from "../agents/types.js";
+import { freePort } from "../app.js";
+import type { HubEvent } from "../ask/events.js";
+import type { LivePage } from "../ask/live.js";
+import { PICTURES, type AskService, type LivePageSource, type RecapSource } from "../ask/service.js";
+import type { ToolResult } from "../ask/tools.js";
+import type { Moment, Question } from "../ask/types.js";
+import type { Recap, RecapOptions, RecapScope } from "../recap.js";
+import { ChangeBook, MAX_REPORT_CHARS } from "./book.js";
+import { projectFingerprint } from "./fingerprint.js";
+import { groupsOf, MARK_VARIABLE, markedProcesses, markOf, owner, ownerRuns, signalMarked, startTimeOf, stopMarked } from "./processes.js";
+import { OUTCOME_SCHEMA, outcomePrompt, portVariable, readOutcomes } from "./prompt.js";
+import { differences, sentPrompt, type Reviewed, type WorkSettings } from "./review.js";
+import { isSendable } from "./shape.js";
+import { recordArguments } from "./tool.js";
+import type { ChangeRequest, ChangeUpdate, RunningWork, WorkRun } from "./types.js";
+
+export const WORK_TIMEOUT_MS = 20 * 60 * 1000;
+export const OUTCOME_TIMEOUT_MS = 2 * 60 * 1000;
+export const MAX_CHANGES = 50;
+export const MAX_SEND = 20;
+const SCREENSHOT_TIMEOUT_MS = 10_000;
+const WATCH_MS = 2000;
+export const CUT_NOTE = "\n\n(The rest of the report is too long to keep.)";
+export const NOT_KNOWN = "The work ended, but RECAPP could not learn whether this one was carried out. It may be done in whole or in part: look at the project before you send it again.";
+export const NOT_STARTED = "RECAPP could not start the work, so nothing was done. Send it again.";
+const MAY_BE_PART = "It may be done in whole or in part: look at the project before you send it again.";
+
+export class ChangeRefusal extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly details: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
+
+class NotStarted extends Error {}
+
+export interface ChangeServiceOptions {
+  recaps: RecapSource & { list?(): Recap[] };
+  ask: Pick<AskService, "hub" | "withCopy">;
+  adapterFor(name: string): AgentAdapter | null;
+  livePage?: LivePageSource;
+  startRecap(session: SessionRef, options: RecapOptions, scope: RecapScope): Promise<Recap>;
+  preparing?(recapId: string): boolean;
+  port: number;
+  timeoutMs?: number;
+  outcomeTimeoutMs?: number;
+  fingerprint?(cwd: string): Promise<string | null>;
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function pictureName(changeId: string): string {
+  return `${changeId}-00.png`;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(null);
+      },
+    );
+  });
+}
+
+function failedRecap(recap: Recap): boolean {
+  return recap.stages.some((stage) => stage.status === "failed");
+}
+
+export class ChangeService {
+  private readonly books = new Map<string, Promise<ChangeBook>>();
+  private readonly opened = new Map<string, ChangeBook>();
+  private readonly aborts = new Set<AbortController>();
+  private readonly working = new Map<string, RunningWork | null>();
+  private readonly recapping = new Map<string, Promise<{ recap: Recap; created: boolean }>>();
+
+  constructor(private readonly options: ChangeServiceOptions) {}
+
+  book(recapId: string): Promise<ChangeBook> {
+    let opening = this.books.get(recapId);
+    if (!opening) {
+      opening = ChangeBook.open(this.options.recaps.dirFor(recapId)).then(async ({ book, problem, survivor }) => {
+        if (problem) console.error(`Change requests of recap ${recapId}: ${problem}`);
+        if (survivor) await this.stopLeftWork(recapId, survivor);
+        this.opened.set(recapId, book);
+        return book;
+      });
+      opening.catch(() => this.books.delete(recapId));
+      this.books.set(recapId, opening);
+    }
+    return opening;
+  }
+
+  async recover(): Promise<void> {
+    for (const recap of this.options.recaps.list?.() ?? []) {
+      const raw = await readFile(join(this.options.recaps.dirFor(recap.id), "changes.json"), "utf8").catch(() => null);
+      if (raw !== null && /"status": "(sent|working)"|"running": \{/.test(raw)) await this.book(recap.id).catch(() => null);
+    }
+  }
+
+  async list(recapId: string): Promise<ChangeRequest[]> {
+    return (await this.book(recapId)).list();
+  }
+
+  async ready(recapId: string): Promise<void> {
+    await this.book(recapId);
+  }
+
+  initialEvents(recapId: string): HubEvent[] {
+    const book = this.opened.get(recapId);
+    if (!book) return [];
+    const events: HubEvent[] = book.list().map((change) => ({ event: "change", data: change }));
+    const run = book.lastRun();
+    if (run && run.text !== "") events.push({ event: "work", data: { runId: run.id, delta: run.text } });
+    if (run?.finishedAt) events.push({ event: "workdone", data: { runId: run.id, ok: run.ok === true, summary: run.summary ?? "" } });
+    return events;
+  }
+
+  async settings(recapId: string): Promise<WorkSettings> {
+    const recap = this.options.recaps.get(recapId);
+    if (!recap) throw new ChangeRefusal(404, "No such recap");
+    const adapter = this.options.adapterFor(recap.session.agent);
+    if (!adapter?.workPermissions) throw new ChangeRefusal(409, `RECAPP cannot carry out changes with the agent ${recap.session.agent}.`);
+    const permissions = await adapter.workPermissions(recap.session);
+    return { ...permissions, port: this.options.port };
+  }
+
+  async record(recapId: string, question: Question, live: LivePage | null, args: Record<string, unknown>): Promise<ToolResult> {
+    if (question.status !== "answering") return { text: "This answer is over, so nothing can be noted from it.", isError: true };
+    let text: string;
+    try {
+      text = recordArguments(args);
+    } catch (error) {
+      return { text: message(error), isError: true };
+    }
+    const book = await this.book(recapId);
+    const same = book.list().find((change) => change.questionId === question.id && change.text === text);
+    if (same) return { text: `This change is already noted. Tell them you noted it.`, isError: false };
+    try {
+      await this.note(recapId, book, text, question.at, question.id, live);
+    } catch (error) {
+      return { text: message(error), isError: true };
+    }
+    return {
+      text: "Noted in their list of changes. Nothing is changed now: it is carried out only after they review the list and send it. Tell them in your answer that you noted it.",
+      isError: false,
+    };
+  }
+
+  async add(recapId: string, text: string, at: Moment): Promise<ChangeRequest> {
+    const book = await this.book(recapId);
+    return this.note(recapId, book, text, at, null, this.liveFor(recapId));
+  }
+
+  async edit(recapId: string, id: string, text: string): Promise<ChangeRequest> {
+    const book = await this.book(recapId);
+    const change = book.get(id);
+    if (!change) throw new ChangeRefusal(404, "No such change request");
+    if (!isSendable(change)) throw new ChangeRefusal(409, "A change request that was sent to the copy of the thread can no longer be edited.");
+    change.text = text;
+    await this.changed(recapId, book, change);
+    return change;
+  }
+
+  async remove(recapId: string, id: string): Promise<ChangeRequest> {
+    const book = await this.book(recapId);
+    const change = book.get(id);
+    if (!change) throw new ChangeRefusal(404, "No such change request");
+    if (!isSendable(change)) throw new ChangeRefusal(409, "A change request that was sent to the copy of the thread stays in the list.");
+    book.remove(id);
+    this.publish(recapId, { ...change, removed: true });
+    await this.persist(recapId, book);
+    if (change.picture) await rm(join(this.options.recaps.dirFor(recapId), PICTURES, change.picture), { force: true }).catch(() => {});
+    return change;
+  }
+
+  async send(recapId: string, reviewed: Reviewed[], mode: string): Promise<string> {
+    const book = await this.book(recapId);
+    const recap = this.options.recaps.get(recapId);
+    if (!recap?.copyId) throw new ChangeRefusal(409, "This recap has no copy of the thread to carry out changes.");
+    const settings = await this.settings(recapId);
+    if (book.active()) throw new ChangeRefusal(409, "The copy of the thread is already carrying out changes. Send these once it has finished.");
+    const ids = reviewed.map((item) => item.id);
+    if (ids.length === 0) throw new ChangeRefusal(400, "Choose at least one change request to send.");
+    if (new Set(ids).size !== ids.length) throw new ChangeRefusal(400, "A change request is listed twice.");
+    if (ids.length > MAX_SEND) throw new ChangeRefusal(400, `At most ${MAX_SEND} change requests can be sent at once.`);
+    const changed = differences(reviewed, book.list());
+    if (changed.length > 0) throw new ChangeRefusal(409, "The list changed after you reviewed it. Read it again before you send it.", { changed });
+    if (settings.mode !== mode) {
+      throw new ChangeRefusal(409, `The copy would now work in ${settings.mode} mode, not in ${mode} mode as the review said. Read it again before you send it.`, { mode: settings.mode, summary: settings.summary });
+    }
+    const changes = ids.map((id) => book.get(id) as ChangeRequest);
+    const run = book.startRun(ids);
+    run.mode = settings.mode;
+    run.prompt = sentPrompt(recap, changes, settings);
+    for (const change of changes) {
+      change.status = "sent";
+      change.result = null;
+      this.publish(recapId, change);
+    }
+    await this.persist(recapId, book);
+    let started = false;
+    void this.options.ask
+      .withCopy(recapId, (copyId) => {
+        started = true;
+        return this.work(recapId, book, run, copyId);
+      })
+      .catch(async (error: unknown) => {
+        console.error(`The work on changes of recap ${recapId} could not start:`, error);
+        if (!started) await this.finish(recapId, book, run, changes, NOT_STARTED, null);
+      });
+    return run.id;
+  }
+
+  newRecap(recapId: string): Promise<{ recap: Recap; created: boolean }> {
+    const pending = this.recapping.get(recapId);
+    if (pending) return pending.then(({ recap }) => ({ recap, created: false }));
+    const starting = this.startNewRecap(recapId).finally(() => this.recapping.delete(recapId));
+    this.recapping.set(recapId, starting);
+    return starting;
+  }
+
+  stopAll(): void {
+    for (const abort of this.aborts) abort.abort();
+    for (const running of this.working.values()) if (running) signalMarked(running.mark, running.groups, "SIGTERM");
+  }
+
+  private async startNewRecap(recapId: string): Promise<{ recap: Recap; created: boolean }> {
+    const book = await this.book(recapId);
+    const recap = this.options.recaps.get(recapId);
+    if (!recap) throw new ChangeRefusal(404, "No such recap");
+    if (book.active()) throw new ChangeRefusal(409, "The copy of the thread is still carrying out changes. Start the new recap once it has finished.");
+    const run = book.lastRun();
+    if (!run?.finishedAt) throw new ChangeRefusal(409, "No change has been carried out yet, so there is nothing new to watch.");
+    const changes = run.ids.map((id) => book.get(id)).filter((change): change is ChangeRequest => change !== null);
+    if (!changes.some((change) => change.status === "done")) throw new ChangeRefusal(409, "None of the changes was carried out, so there is nothing new to watch.");
+    const existing = run.recapId ? this.options.recaps.get(run.recapId) : null;
+    if (existing && (this.options.preparing?.(existing.id) || !failedRecap(existing))) return { recap: existing, created: false };
+    if (!recap.copyId) throw new ChangeRefusal(409, "This recap has no copy of the thread to recap.");
+    const session: SessionRef = { agent: recap.session.agent, sessionId: recap.copyId, cwd: recap.session.cwd };
+    if (recap.session.agentBin) session.agentBin = recap.session.agentBin;
+    const created = await this.options.startRecap(session, { ...recap.options }, { kind: "changes", from: recapId, requests: changes.map((change) => change.text) });
+    run.recapId = created.id;
+    await this.persist(recapId, book);
+    return { recap: created, created: true };
+  }
+
+  private async stopLeftWork(recapId: string, running: RunningWork): Promise<void> {
+    if (ownerRuns(running.owner)) {
+      console.error(`The work on changes of recap ${recapId} belongs to RECAPP process ${running.owner?.pid}, which still runs, so it was left alone`);
+      return;
+    }
+    const groups = running.startTime === null ? running.groups : [{ group: running.pid, startTime: running.startTime }, ...running.groups];
+    const stopped = await stopMarked(running.mark, groups);
+    if (stopped > 0) console.error(`Stopped ${stopped} processes of the work on changes of recap ${recapId} that an earlier RECAPP process left running`);
+  }
+
+  private liveFor(recapId: string): LivePage | null {
+    try {
+      return this.options.livePage?.(recapId) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async note(recapId: string, book: ChangeBook, text: string, at: Moment, questionId: string | null, live: LivePage | null): Promise<ChangeRequest> {
+    if (book.list().length >= MAX_CHANGES) throw new ChangeRefusal(429, `The list already holds ${MAX_CHANGES} change requests. Send or remove some first.`);
+    const change = book.add(text, at, questionId);
+    change.picture = await this.takePicture(recapId, change.id, at, live);
+    await this.changed(recapId, book, change);
+    return change;
+  }
+
+  private async takePicture(recapId: string, changeId: string, at: Moment, live: LivePage | null): Promise<string | null> {
+    const dir = this.options.recaps.dirFor(recapId);
+    let image: Buffer | null = null;
+    if (live) {
+      let ready = false;
+      try {
+        ready = live.status().state === "ready";
+      } catch {
+        ready = false;
+      }
+      if (ready) image = await withTimeout(live.screenshot(), SCREENSHOT_TIMEOUT_MS);
+    }
+    if (!image && at.snapshotId !== null) {
+      const snapshot = this.options.recaps.get(recapId)?.snapshots.find((candidate) => candidate.id === at.snapshotId);
+      if (snapshot) image = await readFile(join(dir, "snapshots", snapshot.file)).catch(() => null);
+    }
+    if (!image || image.length === 0) return null;
+    const file = pictureName(changeId);
+    const pictures = join(dir, PICTURES);
+    return mkdir(pictures, { recursive: true })
+      .then(() => writeFile(join(pictures, file), image))
+      .then(
+        () => file,
+        () => null,
+      );
+  }
+
+  private publish(recapId: string, change: ChangeUpdate): void {
+    this.options.ask.hub.publish(recapId, { event: "change", data: change });
+  }
+
+  private async persist(recapId: string, book: ChangeBook): Promise<void> {
+    await book.save().catch((error: unknown) => console.error(`Could not save the change requests of recap ${recapId}:`, error));
+  }
+
+  private async changed(recapId: string, book: ChangeBook, change: ChangeRequest): Promise<void> {
+    this.publish(recapId, change);
+    await this.persist(recapId, book);
+  }
+
+  private report(recapId: string, run: WorkRun, delta: string): void {
+    if (run.cut || delta === "") return;
+    const room = MAX_REPORT_CHARS - run.text.length;
+    const piece = delta.length <= room ? delta : `${delta.slice(0, Math.max(0, room))}${CUT_NOTE}`;
+    if (delta.length > room) run.cut = true;
+    run.text += piece;
+    this.options.ask.hub.publish(recapId, { event: "work", data: { runId: run.id, delta: piece } });
+  }
+
+  private told(recapId: string, error: unknown, minutes: number): string {
+    const detail = message(error);
+    console.error(`The work on changes of recap ${recapId} failed: ${detail}`);
+    if (/did not finish the work within/.test(detail)) return `The copy of the thread worked for longer than ${minutes} minutes and was stopped.`;
+    if (/was stopped/.test(detail)) return "RECAPP stopped the copy of the thread while it worked.";
+    return "The copy of the thread stopped with an error, and RECAPP's log has the details.";
+  }
+
+  private watch(recapId: string, book: ChangeBook, running: RunningWork): () => void {
+    const look = () => {
+      const seen = groupsOf(markedProcesses(running.mark)).filter((group) => group.group !== running.pid && !running.groups.some((known) => known.group === group.group));
+      if (seen.length === 0) return;
+      running.groups.push(...seen);
+      void this.persist(recapId, book);
+    };
+    const timer = setInterval(look, WATCH_MS);
+    timer.unref();
+    return () => clearInterval(timer);
+  }
+
+  private async work(recapId: string, book: ChangeBook, run: WorkRun, copyId: string | null): Promise<string | null> {
+    const changes = run.ids.map((id) => book.get(id)).filter((change): change is ChangeRequest => change !== null);
+    const abort = new AbortController();
+    this.aborts.add(abort);
+    const mark = markOf(recapId, run.id);
+    const timeoutMs = this.options.timeoutMs ?? WORK_TIMEOUT_MS;
+    let next: string | null = null;
+    let failure: string | null = null;
+    let summary: string | null = null;
+    try {
+      const recap = this.options.recaps.get(recapId);
+      if (!recap || !copyId) throw new NotStarted("There is no copy of the thread to carry out the changes, so nothing was done.");
+      const adapter = this.options.adapterFor(recap.session.agent);
+      if (!adapter) throw new NotStarted(`RECAPP has no adapter for the agent ${recap.session.agent}, so nothing was done.`);
+      const before = await (this.options.fingerprint ?? projectFingerprint)(recap.session.cwd);
+      const variable = portVariable(recap);
+      const env: Record<string, string> = { [MARK_VARIABLE]: mark };
+      if (variable) env[variable] = String(await freePort());
+      for (const change of changes) {
+        change.status = "working";
+        change.attempts += 1;
+        change.uncertain = false;
+        this.publish(recapId, change);
+      }
+      await this.persist(recapId, book);
+      let unwatch: () => void = () => {};
+      let done;
+      try {
+        done = await adapter.stream(recap.session, run.prompt ?? "", {
+          copyId,
+          model: recap.options.model ?? undefined,
+          work: { mode: run.mode ?? "acceptEdits" },
+          toolServers: {},
+          env,
+          signal: abort.signal,
+          timeoutMs,
+          onSpawn: (pid) => {
+            const running: RunningWork = { pid, startTime: startTimeOf(pid), copyId, mark, owner: owner(), groups: [] };
+            run.running = running;
+            this.working.set(mark, running);
+            unwatch = this.watch(recapId, book, running);
+            void this.persist(recapId, book);
+          },
+          onText: (delta) => this.report(recapId, run, delta),
+        });
+      } finally {
+        unwatch();
+        const running = run.running;
+        const groups = running && running.startTime !== null ? [{ group: running.pid, startTime: running.startTime }, ...running.groups] : (running?.groups ?? []);
+        await stopMarked(mark, groups);
+        run.running = null;
+        this.working.delete(mark);
+      }
+      next = done.copyId;
+      summary = run.text.trim() === "" ? this.withoutReport(recapId, changes) : await this.settle(recapId, recap, adapter, changes, done.copyId, before, abort.signal);
+    } catch (error) {
+      if (error instanceof NotStarted) {
+        failure = error.message;
+        for (const change of changes) {
+          if (change.status !== "sent") continue;
+          change.status = "failed";
+          change.uncertain = false;
+          change.result = error.message;
+        }
+      } else {
+        failure = this.told(recapId, error, Math.round(timeoutMs / 60_000));
+        for (const change of changes) {
+          if (change.status !== "sent" && change.status !== "working") continue;
+          const attempted = change.status === "working";
+          change.status = "failed";
+          change.uncertain = attempted;
+          change.result = attempted ? `${failure} ${MAY_BE_PART}` : NOT_STARTED;
+        }
+      }
+    } finally {
+      this.aborts.delete(abort);
+    }
+    await this.finish(recapId, book, run, changes, failure, summary);
+    return next;
+  }
+
+  private withoutReport(recapId: string, changes: ChangeRequest[]): string {
+    console.error(`The work on changes of recap ${recapId} ended without a report`);
+    for (const change of changes) {
+      change.status = "failed";
+      change.uncertain = true;
+      change.result = `The copy of the thread ended without a report of its work. ${MAY_BE_PART}`;
+    }
+    return "The copy of the thread ended without a report of its work.";
+  }
+
+  private async settle(recapId: string, recap: Recap, adapter: AgentAdapter, changes: ChangeRequest[], copyId: string, before: string | null, signal: AbortSignal): Promise<string | null> {
+    const fingerprint = this.options.fingerprint ?? projectFingerprint;
+    const after = await fingerprint(recap.session.cwd);
+    const projectChanged = before === null || after === null ? null : before !== after;
+    const answer = await adapter
+      .ask({ agent: recap.session.agent, sessionId: copyId, cwd: recap.session.cwd, agentBin: recap.session.agentBin }, outcomePrompt(changes.length), OUTCOME_SCHEMA, {
+        model: recap.options.model ?? undefined,
+        timeoutMs: this.options.outcomeTimeoutMs ?? OUTCOME_TIMEOUT_MS,
+        signal,
+      })
+      .catch((error: unknown) => {
+        console.error(`Could not learn the outcome of the changes of recap ${recapId}: ${message(error)}`);
+        return null;
+      });
+    const outcomes = readOutcomes(changes.length, answer?.data ?? null);
+    changes.forEach((change, index) => {
+      const outcome = outcomes.results[index] ?? null;
+      if (outcome === null) {
+        change.status = "failed";
+        change.uncertain = true;
+        change.result = NOT_KNOWN;
+      } else if (outcome.done && projectChanged === false) {
+        change.status = "failed";
+        change.uncertain = true;
+        change.result = `The copy of the thread says this is done, but no file in the project changed while it worked. Look at the project before you send it again. It said: ${outcome.result}`;
+      } else {
+        change.status = outcome.done ? "done" : "failed";
+        change.uncertain = false;
+        change.result = outcome.result || (outcome.done ? "The copy of the thread says it is done." : "The copy of the thread says it is not done.");
+      }
+    });
+    if (projectChanged === false && changes.some((change) => change.uncertain)) return "The copy of the thread says it is done, but no file in the project changed while it worked.";
+    return outcomes.summary;
+  }
+
+  private async finish(recapId: string, book: ChangeBook, run: WorkRun, changes: ChangeRequest[], failure: string | null, summary: string | null): Promise<void> {
+    for (const change of changes) {
+      if (change.status !== "sent" && change.status !== "working") continue;
+      change.status = "failed";
+      change.uncertain = false;
+      change.result = failure ?? NOT_STARTED;
+    }
+    run.finishedAt = new Date().toISOString();
+    run.ok = failure === null && changes.every((change) => change.status === "done");
+    run.summary = failure ?? summary ?? (run.ok ? "The changes were carried out." : "Not every change was carried out.");
+    for (const change of changes) this.publish(recapId, change);
+    await this.persist(recapId, book);
+    this.options.ask.hub.publish(recapId, { event: "workdone", data: { runId: run.id, ok: run.ok, summary: run.summary } });
+  }
+}
