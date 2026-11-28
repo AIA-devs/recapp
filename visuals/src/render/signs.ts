@@ -1,4 +1,4 @@
-import type { Measure, Rect, Shape, Spot } from "../core/template.js";
+import type { Cover, Measure, Outline, Rect, Shape, Spot } from "../core/template.js";
 import { TEXT } from "./fonts.js";
 import { HUD } from "./hud-layout.js";
 import { rectPath } from "./facts.js";
@@ -15,9 +15,13 @@ export const SIGN = {
   lineBracket: 7,
   pointerGap: 5,
   back: { radius: 11, gap: 6 },
-  tip: { gap: 10 },
   hit: { line: 6, body: 2, back: 13 },
+  width: { select: 1.8, hover: 1.6, focus: 2.2, point: 6 },
+  dot: { length: 2.2, gap: 2.4 },
+  coverGap: 1.5,
 } as const;
+
+const REACH = 1e5;
 
 export const SIGN_CSS = `
 .rv-root .rv-sign path { fill: none; }
@@ -34,6 +38,8 @@ export const SIGN_CSS = `
 .rv-root .rv-sign-line.rv-sign-hover { stroke-opacity: 0.5; stroke-width: 8; }
 .rv-root .rv-sign-line.rv-sign-focus { stroke-opacity: 0.2; stroke-width: 16; stroke-dasharray: none; }
 .rv-root .rv-sign-line.rv-sign-point { stroke-opacity: 0.22; stroke-width: 26; }
+.rv-root .rv-band { stroke-linejoin: round; }
+.rv-root .rv-sign .rv-band-cut { fill: black; stroke: black; stroke-linejoin: round; }
 .rv-root .rv-sign-ends { stroke: var(--rv-accent-line); stroke-width: 2.2; stroke-linecap: round; }
 .rv-root .rv-sign-pointer { fill: var(--rv-accent-line) !important; stroke: var(--rv-bg); stroke-width: 1.4; stroke-linejoin: round; }
 .rv-root .rv-back-box { fill: var(--rv-surface); stroke: var(--rv-line); stroke-width: 1.2; }
@@ -136,6 +142,47 @@ function midpoint(points: readonly Spot[]): { at: Spot; normal: Spot } {
   return { at: points[0] ?? { x: 0, y: 0 }, normal: { x: 0, y: -1 } };
 }
 
+type BandKind = "point" | "focus" | "hover" | "select";
+
+const BANDS: Record<BandKind, { offset: number; width: number; dotted: boolean }> = {
+  point: { offset: SIGN.point, width: SIGN.width.point, dotted: false },
+  focus: { offset: SIGN.focus, width: SIGN.width.focus, dotted: true },
+  hover: { offset: SIGN.select, width: SIGN.width.hover, dotted: false },
+  select: { offset: SIGN.select, width: SIGN.width.select, dotted: false },
+};
+
+export function bandStrokes(offset: number, width: number, scale: number): { outer: number; inner: number } {
+  const s = Math.max(1e-6, scale);
+  return { outer: (2 * offset + width) / s, inner: Math.max(0, 2 * offset - width) / s };
+}
+
+class Band {
+  readonly root: SVGGElement;
+  private readonly line: SVGPathElement;
+  private readonly cut: SVGPathElement;
+
+  constructor(doc: Document, parent: Element, defs: Element, id: string, kind: BandKind) {
+    const mask = make(doc, "mask", { id, maskUnits: "userSpaceOnUse", x: -REACH, y: -REACH, width: 2 * REACH, height: 2 * REACH }, defs);
+    make(doc, "rect", { x: -REACH, y: -REACH, width: 2 * REACH, height: 2 * REACH, fill: "white" }, mask);
+    this.cut = make(doc, "path", { class: "rv-band-cut" }, mask);
+    this.root = make(doc, "g", { mask: `url(#${id})` }, parent);
+    this.line = make(doc, "path", { class: `rv-band rv-sign-${kind}` }, this.root);
+    setOpacity(this.root, 0);
+  }
+
+  draw(on: boolean, kind: BandKind, d: string, scale: number): void {
+    setOpacity(this.root, on ? 1 : 0);
+    if (!on) return;
+    const band = BANDS[kind];
+    const widths = bandStrokes(band.offset, band.width, scale);
+    setAttr(this.line, "d", d);
+    setAttr(this.cut, "d", d);
+    const dash = band.dotted ? `${round(SIGN.dot.length / scale)} ${round(SIGN.dot.gap / scale)}` : "none";
+    setAttr(this.line, "style", `stroke-width: ${round(widths.outer)}px; stroke-dasharray: ${dash}; stroke-linecap: butt`);
+    setAttr(this.cut, "style", `stroke-width: ${round(widths.inner)}px`);
+  }
+}
+
 interface ShapeView {
   root: SVGGElement;
   point: SVGPathElement;
@@ -144,18 +191,45 @@ interface ShapeView {
   select: SVGPathElement;
   bracket: SVGPathElement;
   pointer: SVGPathElement;
+  outline: SVGGElement;
+  bands: Record<BandKind, Band>;
+}
+
+export function outlineScreen(outline: Outline, toScreen: ToScreen): { transform: string; scale: number; box: Rect } {
+  const origin = toScreen({ x: outline.x, y: outline.y });
+  const unit = toScreen({ x: outline.x + 1, y: outline.y });
+  const scale = Math.hypot(unit.x - origin.x, unit.y - origin.y);
+  return { transform: `${translate(origin.x, origin.y)} scale(${round(scale)})`, scale, box: screenRect(outline.box, toScreen) };
+}
+
+export function coverRect(cover: Cover, toScreen: ToScreen): { rect: Rect; radius: number } {
+  const r = screenRect(cover.rect, toScreen);
+  const scale = r.width / Math.max(1e-6, cover.rect.width);
+  return { rect: grow(r, SIGN.coverGap), radius: cover.radius * scale + SIGN.coverGap };
 }
 
 export class SignLayer {
   readonly root: SVGGElement;
+  readonly shapesRoot: SVGGElement;
   private readonly views: ShapeView[] = [];
   private readonly backRoot: SVGGElement;
+  private readonly id: string;
+  private readonly coverMask: SVGMaskElement;
+  private readonly coverPaths: SVGPathElement[] = [];
+
+  private readonly defs: SVGDefsElement;
 
   constructor(
     private readonly doc: Document,
     parent: Element,
+    id: string,
   ) {
+    this.id = id;
     this.root = make(doc, "g", { class: "rv-signs" }, parent);
+    this.defs = make(doc, "defs", {}, this.root);
+    this.coverMask = make(doc, "mask", { id: `${this.id}-covers`, maskUnits: "userSpaceOnUse", x: -REACH, y: -REACH, width: 2 * REACH, height: 2 * REACH }, this.defs);
+    make(doc, "rect", { x: -REACH, y: -REACH, width: 2 * REACH, height: 2 * REACH, fill: "white" }, this.coverMask);
+    this.shapesRoot = make(doc, "g", { class: "rv-sign-shapes" }, this.root);
     this.backRoot = make(doc, "g", { class: "rv-back" }, this.root);
     make(this.doc, "circle", { class: "rv-back-box", r: SIGN.back.radius }, this.backRoot);
     make(this.doc, "path", { class: "rv-back-glyph", d: "M2 -5L-3 0L2 5" }, this.backRoot);
@@ -165,9 +239,13 @@ export class SignLayer {
   private view(i: number): ShapeView {
     let view = this.views[i];
     if (!view) {
-      const root = make(this.doc, "g", { class: "rv-sign" }, this.root);
+      const root = make(this.doc, "g", { class: "rv-sign" }, this.shapesRoot);
+      const outline = make(this.doc, "g", { class: "rv-sign-outline" }, root);
+      const band = (kind: BandKind) => new Band(this.doc, outline, this.defs, `${this.id}-${String(i)}-${kind}`, kind);
       view = {
         root,
+        outline,
+        bands: { point: band("point"), focus: band("focus"), hover: band("hover"), select: band("select") },
         point: make(this.doc, "path", {}, root),
         focus: make(this.doc, "path", {}, root),
         hover: make(this.doc, "path", {}, root),
@@ -176,12 +254,30 @@ export class SignLayer {
         pointer: make(this.doc, "path", { class: "rv-sign-pointer", d: POINTER }, root),
       };
       this.views[i] = view;
-      this.root.insertBefore(view.root, this.backRoot);
     }
     return view;
   }
 
-  draw(entries: readonly SignEntry[], toScreen: ToScreen): void {
+  private drawCovers(covers: readonly Cover[], toScreen: ToScreen): void {
+    let used = 0;
+    for (const cover of covers) {
+      if (cover.rect.width <= 0 || cover.rect.height <= 0) continue;
+      const { rect, radius } = coverRect(cover, toScreen);
+      let path = this.coverPaths[used];
+      if (!path) {
+        path = make(this.doc, "path", { fill: "black" }, this.coverMask);
+        this.coverPaths[used] = path;
+      }
+      setAttr(path, "d", rectPath(rect.x, rect.y, rect.width, rect.height, radius));
+      setAttr(path, "visibility", null);
+      used++;
+    }
+    for (let i = used; i < this.coverPaths.length; i++) setAttr(this.coverPaths[i] as SVGPathElement, "visibility", "hidden");
+    setAttr(this.shapesRoot, "mask", used > 0 ? `url(#${this.id}-covers)` : null);
+  }
+
+  draw(entries: readonly SignEntry[], toScreen: ToScreen, covers: readonly Cover[] = []): void {
+    this.drawCovers(entries.some((entry) => entry.opacity > 0 && (entry.selected || entry.hovered || entry.focused || entry.pointed)) ? covers : [], toScreen);
     let used = 0;
     for (const entry of entries) {
       if (entry.opacity <= 0 || !(entry.selected || entry.hovered || entry.focused || entry.pointed)) continue;
@@ -206,6 +302,7 @@ export class SignLayer {
     };
     const hovered = entry.hovered && !entry.selected;
     if (shape.form === "line") {
+      for (const band of Object.values(view.bands)) band.draw(false, "select", "", 1);
       const points = shape.points.map(toScreen);
       const d = polyline(points);
       show(view.point, entry.pointed, "rv-sign-line rv-sign-point", d);
@@ -223,6 +320,20 @@ export class SignLayer {
       return;
     }
     const inset = shape.form === "inset";
+    const outline = shape.form === "body" && shape.outline ? outlineScreen(shape.outline, toScreen) : null;
+    setAttr(view.outline, "transform", outline?.transform ?? null);
+    for (const kind of ["point", "focus", "hover", "select"] as const) {
+      const on = outline !== null && (kind === "point" ? entry.pointed : kind === "focus" ? entry.focused : kind === "hover" ? hovered : entry.selected);
+      view.bands[kind].draw(on, kind, on && shape.form === "body" && shape.outline ? shape.outline.d : "", outline?.scale ?? 1);
+    }
+    if (outline) {
+      for (const el of [view.point, view.focus, view.hover, view.select]) setOpacity(el, 0);
+      const box = outline.box;
+      show(view.bracket, entry.selected, "rv-sign-bracket", brackets(grow(screenRect(shape.rect, toScreen), SIGN.select), SIGN.bracket));
+      const out = SIGN.point + SIGN.pointWidth / 2 + 1;
+      this.pointer(view, entry.pointed && first, { x: box.x - out * 0.72, y: box.y - out * 0.72 }, 180);
+      return;
+    }
     const r = screenRect(shape.rect, toScreen);
     const scale = r.width / Math.max(1e-6, shape.rect.width);
     const radius = shape.form === "body" ? shape.radius * scale : 2;
@@ -310,14 +421,6 @@ export class Tip {
     this.key = key;
     this.size = { width: Math.ceil(Math.max(0, ...widths)) + 2 * HUD.notePadX, height: lines * TEXT.callout.line + 2 * HUD.notePadY };
     return this.size;
-  }
-
-  place(anchor: Rect, size: { width: number; height: number }, bounds: Rect): Spot {
-    const gap = SIGN.tip.gap;
-    const fitsAbove = anchor.y - gap - size.height >= bounds.y;
-    const y = fitsAbove ? anchor.y - gap - size.height : Math.min(bounds.y + bounds.height - size.height, anchor.y + anchor.height + gap);
-    const x = Math.max(bounds.x, Math.min(bounds.x + bounds.width - size.width, anchor.x + anchor.width / 2 - size.width / 2));
-    return { x, y: Math.max(bounds.y, y) };
   }
 
   draw(title: string | null, text: string | null, at: Spot | null, leader: readonly [number, number, number, number] | null = null): void {

@@ -1,10 +1,10 @@
 import type { CameraRegion } from "../../core/frame.js";
 import { clamp01, mix } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
-import type { CameraState, Framing, Obstacles, Rect, SceneView, Shape, Spot, ViewAt, ViewEnv } from "../../core/template.js";
-import { inflate, Polyline, union, type Point } from "../../layout/geometry.js";
+import type { CameraState, Cover, Framing, Obstacles, Rect, SceneView, Shape, Spot, ViewAt, ViewEnv } from "../../core/template.js";
+import { inflate, Polyline, subtractRect, union, type Point } from "../../layout/geometry.js";
 import { baselineOffset, TEXT } from "../../render/fonts.js";
-import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, rectPath, RingSet, weight, type RingShape } from "../../render/facts.js";
+import { badgeWidthFor, BadgeSlot, dimOpacity, GLYPH_HALF, glyphCover, GlyphSlot, pair, rectPath, RingSet, weight, type RingShape } from "../../render/facts.js";
 import { kindGlyph, markGlyph, openSign, statusGlyph } from "../../render/glyphs.js";
 import { LineView, shiftRoute } from "../../render/line.js";
 import { wrap } from "../../render/measure.js";
@@ -164,6 +164,8 @@ class NodeView {
   private readonly dx: number;
   private readonly dy: number;
   private readonly lineCache = new Map<string, number>();
+  private shown = 0;
+  private openShown = 0;
 
   constructor(
     doc: Document,
@@ -242,9 +244,11 @@ class NodeView {
   draw(f: ObjectFrame, openValue: number, busyPhase: number, prefix: string, light: number): void {
     const dim = dimOpacity(f);
     const opacity = f.visible * dim;
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     if (opacity <= 0) return;
     const m = this.local ? clamp01(openValue) : 0;
+    this.openShown = this.open ? 1 - m : 0;
     const strength = this.box.shape === "person" ? LIGHT.person : LIGHT.body;
     setOpacity(this.light, clamp01((light * (1 - m) * strength) / Math.max(dim, 1e-3)));
     const box = this.box;
@@ -352,6 +356,29 @@ class NodeView {
     this.rings.draw(f.pulses, (grow) => (m > 0 ? { d: rectPath(morph.x - grow, morph.y - grow, morph.width + 2 * grow, morph.height + 2 * grow, FRAME.radius + grow) } : silhouetteRing(p, grow)));
   }
 
+  covers(): Cover[] {
+    if (this.shown <= 0) return [];
+    const { x, y } = this.rect;
+    const out = [
+      this.status.cover((key) => (key === "idle" ? null : GLYPH_HALF.status(key)), x, y),
+      this.mark.cover(GLYPH_HALF.mark, x, y),
+      this.openMark?.cover(GLYPH_HALF.mark, x, y) ?? null,
+      this.badge.cover(x, y),
+      this.openShown > 0 ? glyphCover(x + this.paths.open.x, y + this.paths.open.y, GLYPH_HALF.open) : null,
+    ];
+    return out.filter((cover): cover is Cover => cover !== null);
+  }
+
+  outline(): { d: string; x: number; y: number; box: Rect } | null {
+    if (this.box.shape === "box") return null;
+    const ring = this.paths.ring;
+    return { d: this.paths.body, x: this.rect.x, y: this.rect.y, box: { x: this.rect.x + ring.x, y: this.rect.y + ring.y, width: ring.width, height: ring.height } };
+  }
+
+  isPerson(): boolean {
+    return this.box.shape === "person";
+  }
+
   hideRects(): Rect[] {
     const r = this.rect;
     if (this.box.shape !== "person") return [r];
@@ -410,6 +437,7 @@ class GroupView {
   private readonly badge: BadgeSlot;
   private readonly mark: GlyphSlot<Mark>;
   private titleWidth = 0;
+  private shown = 0;
 
   constructor(
     doc: Document,
@@ -435,6 +463,11 @@ class GroupView {
     return this.rects[0] ?? { x: 0, y: 0, width: 0, height: 0 };
   }
 
+  covers(): Cover[] {
+    if (this.shown <= 0) return [];
+    return [this.mark.cover(GLYPH_HALF.mark), this.badge.cover()].filter((cover): cover is Cover => cover !== null);
+  }
+
   titleRects(): Rect[] {
     return this.rects.map((r) => ({ x: r.x, y: r.y, width: Math.min(r.width, GROUP_TITLE.padX * 2 + this.titleWidth + 2 * GROUP_TITLE.markGap), height: GROUP_TITLE.height }));
   }
@@ -455,6 +488,7 @@ class GroupView {
 
   draw(f: ObjectFrame): void {
     const opacity = f.visible * dimOpacity(f);
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     if (opacity <= 0) return;
     const removed = weight(f.mark, "removed");
@@ -521,6 +555,7 @@ class PacketView {
   private tone = "";
   private label: string | null | undefined = undefined;
   width = 0;
+  half = { x: 0, y: 0 };
 
   constructor(
     doc: Document,
@@ -572,6 +607,7 @@ class PacketView {
     this.width = w;
     const hx = w / 2;
     const dot = PACKET.dotWidth / 2;
+    this.half = { x: hx, y: label === null ? (tone === "event" ? hx : dot) : h / 2 };
     let d: string;
     if (tone === "event") {
       const tip = label === null ? hx : 7;
@@ -618,6 +654,15 @@ class LevelView {
   }
 }
 
+export function packetCovers(point: Point, half: { x: number; y: number }, hidden: readonly Rect[]): Cover[] {
+  const hx = half.x + PACKET.halo;
+  const hy = half.y + PACKET.halo;
+  const rect = { x: point.x - hx, y: point.y - hy, width: 2 * hx, height: 2 * hy };
+  const pieces = subtractRect(rect, hidden);
+  if (pieces.length === 1 && pieces[0] === rect) return [{ rect, radius: hy }];
+  return pieces.map((piece) => ({ rect: piece, radius: 0 }));
+}
+
 function packetIndex(key: string): number {
   return Number(key.slice(key.indexOf(":") + 1));
 }
@@ -654,6 +699,7 @@ export class FlowView implements SceneView<FlowFrame> {
   private readonly tracks = new Map<string, Track | null>();
   private readonly obstacleCache = new Map<number, Obstacles>();
   private zoom = NaN;
+  private drawnCovers: Cover[] = [];
 
   constructor(
     readonly engine: FlowEngine,
@@ -937,7 +983,7 @@ export class FlowView implements SceneView<FlowFrame> {
       }
     }
     const lights = new Map<string, number>();
-    const placed: { view: PacketView; point: Point; opacity: number }[] = [];
+    const placed: { view: PacketView; point: Point; opacity: number; level: string | null; hidden: Rect[] }[] = [];
     const used = new Set<PacketView>();
     for (const packet of [...frame.packets, ...frame.landings]) {
       const level = this.levels.get(packet.level);
@@ -958,7 +1004,7 @@ export class FlowView implements SceneView<FlowFrame> {
       if (at.opacity <= 0) continue;
       if (packet.still) view.clearMask();
       else view.hideIn(`${String(frame.step)}|${packet.key}`, this.defs, `${this.env.idPrefix}-pass-${String(level.index)}-${packet.key.replace(/[^\w-]/g, "-")}`, track.nodes);
-      placed.push({ view, point: at.point, opacity: at.opacity });
+      placed.push({ view, point: at.point, opacity: at.opacity, level: packet.level, hidden: track.nodes.filter((node) => node.isPerson()).flatMap((node) => node.hideRects()) });
     }
     for (const [id, view] of this.nodes) {
       const f = frame.objects.get(id);
@@ -975,10 +1021,34 @@ export class FlowView implements SceneView<FlowFrame> {
       used.add(view);
     }
     for (const level of this.levels.values()) for (const view of level.packetViews.values()) if (!used.has(view)) view.hide();
+    this.drawnCovers = this.collectCovers(frame, placed);
+  }
+
+  private collectCovers(frame: FlowFrame, packets: readonly { view: PacketView; point: Point; opacity: number; level: string | null; hidden: Rect[] }[]): Cover[] {
+    const out: Cover[] = [];
+    for (const view of this.groups.values()) out.push(...view.covers());
+    for (const view of this.edges.values()) out.push(...view.covers());
+    for (const stubs of this.stubs.values()) for (const stub of stubs.values()) out.push(...stub.line.covers());
+    for (const view of this.nodes.values()) out.push(...view.covers());
+    for (const packet of packets) {
+      if (packet.level !== null && !((frame.open.get(packet.level) ?? 0) > 0)) continue;
+      out.push(...packetCovers(packet.point, packet.view.half, packet.hidden));
+    }
+    return out;
+  }
+
+  covers(): readonly Cover[] {
+    return this.drawnCovers;
   }
 
   shapes(at: ViewAt<FlowFrame>): Shape[] {
-    return flowShapes(this.engine, this.layout, at);
+    return flowShapes(this.engine, this.layout, at).map((shape) => {
+      if (shape.form !== "body") return shape;
+      const node = this.nodes.get(shape.id);
+      if (!node || shape.rect.width !== node.rect.width || shape.rect.height !== node.rect.height) return shape;
+      const outline = node.outline();
+      return outline ? { ...shape, outline } : shape;
+    });
   }
 
   back(at: ViewAt<FlowFrame>): Spot | null {

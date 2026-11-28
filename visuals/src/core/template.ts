@@ -80,8 +80,20 @@ export interface Spot {
   y: number;
 }
 
+export interface Outline {
+  d: string;
+  x: number;
+  y: number;
+  box: Rect;
+}
+
+export interface Cover {
+  rect: Rect;
+  radius: number;
+}
+
 export type Shape =
-  | { id: string; form: "body"; rect: Rect; radius: number }
+  | { id: string; form: "body"; rect: Rect; radius: number; outline?: Outline }
   | { id: string; form: "line"; points: readonly Spot[]; areas: readonly Rect[] }
   | { id: string; form: "inset"; rect: Rect };
 
@@ -96,6 +108,7 @@ export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   draw(frame: F, camera: CameraState): void;
   shapes?(at: ViewAt<F>): Shape[];
   back?(at: ViewAt<F>): Spot | null;
+  covers?(): readonly Cover[];
   destroy(): void;
 }
 
