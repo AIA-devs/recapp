@@ -137,7 +137,7 @@ export interface SelectionScope {
 
 export interface Resolved {
   applied: string[];
-  skipped: { id: string; reason: "unknown" | "hidden" }[];
+  skipped: { id: string; reason: "unknown" | "hidden" | "no-inside" }[];
 }
 
 export function openPathOf(source: SelectionSource, open: string | null): string[] {
