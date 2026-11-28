@@ -1,0 +1,343 @@
+{
+  "language": "English",
+  "requests": ["Show me what recapp is and what it does."],
+  "knowledge": ["README.md", "landing/tour/pages/report/index.html"],
+  "product": {"start": "node landing/tour/serve.js", "url": "http://127.0.0.1:4000/", "portEnv": "PORT"},
+  "brief": {
+    "title": "recapp, shown by itself",
+    "summary": "recapp turns what a coding agent did into a show you watch and talk to: what you asked for, what you got, and the real product on screen. Everything in this show is built and works today with Claude Code. What is not built yet is listed below as not done.",
+    "items": [
+      {
+        "request": "Recap a Claude Code thread",
+        "status": "done",
+        "result": "Type /recapp in the thread. I make a copy of it, write the brief and prepare the show, usually in a minute or two. Your thread is never changed.",
+        "evidence": "The night recapp was built, it recapped its own thread of hundreds of messages: the brief took 41 seconds and the show 25."
+      },
+      {
+        "request": "Show the real product, not a description of it",
+        "status": "done",
+        "result": "Your product is started and a real browser clicks through it, with a snapshot after every action. Where there is nothing to click, an animated diagram takes the stage.",
+        "evidence": "Every page in this show was served and clicked through in a real browser while it was prepared."
+      },
+      {
+        "request": "Talk to it while it plays",
+        "status": "done",
+        "result": "Ask by voice or by typing. The show pauses the moment you speak, the copy of the thread answers, and the show picks up one sentence back.",
+        "evidence": "Checked end to end with a recorded voice played into the microphone, and by voice with a real key."
+      },
+      {
+        "request": "Try the product yourself",
+        "status": "done",
+        "result": "Click the stage and you are on the live page, at the state the show was in. Back to the show returns you. The live page is a stream from a browser on the machine that runs recapp, so it lags a little.",
+        "evidence": "Checked end to end on the demo projects."
+      },
+      {
+        "request": "Send changes back to your agent",
+        "status": "done",
+        "result": "What you ask to change is noted, not done. You review the exact text the agent will get, confirm it, and the copy does the work; then you can watch a recap of just those changes.",
+        "evidence": "The report in the first point is the night this was built and reviewed."
+      },
+      {
+        "request": "Work with agents other than Claude Code",
+        "status": "not_done",
+        "result": "Only Claude Code is supported. recapp is a separate process with an adapter for each agent, so others can be added, but none is built yet.",
+        "evidence": "Not built."
+      },
+      {
+        "request": "Install with one command",
+        "status": "not_done",
+        "result": "recapp is not on npm yet: it is installed from the repository, as the last point shows.",
+        "evidence": "Not published."
+      }
+    ],
+    "decisions": [
+      {
+        "decision": "On this page, what you send from Changes goes to the recapp team",
+        "reason": "This is a public demo, so no agent works on what a visitor sends and nothing on the page changes."
+      },
+      {
+        "decision": "recapp runs on your own machine",
+        "reason": "No account and no server of ours: your code and your conversation stay where they are. The voice uses your own ElevenLabs key, and the work goes through your own Claude Code."
+      }
+    ],
+    "install": "git clone https://github.com/akireev13/recapp.git\ncd recapp\nnpm install\nnpm run build\nnpm link\nrecapp install",
+    "notes": "Then type /recapp in any Claude Code thread. The start line above only serves the pages of this show.",
+    "questions": [
+      {
+        "question": "Does it change my thread or my code?",
+        "answer": "No. I work on a copy of the thread. Your project changes only when you send change requests you have reviewed."
+      },
+      {
+        "question": "Where does my code go?",
+        "answer": "Nowhere new. I run on your machine and the work goes through your own Claude Code. With the voice on, the narration and your spoken questions go to ElevenLabs under your own key."
+      },
+      {"question": "Do I need the voice?", "answer": "No. Without a key the show plays with subtitles, and you can type your questions."},
+      {
+        "question": "Can it be wrong?",
+        "answer": "Yes: it is the same agent telling you about its own work. That is why every request has a status and says how it was checked, and why you can try the real product yourself."
+      }
+    ],
+    "risks": [
+      "It is early, and Claude Code is the only agent it works with.",
+      "Products served over https cannot be recorded yet, and native or mobile apps cannot be shown.",
+      "The live page lags a little and takes a few seconds to open at a late moment of the show.",
+      "The voice was chosen and tuned for English."
+    ]
+  },
+  "points": [
+    {
+      "title": "Hey, you're using me",
+      "beats": [
+        {"goto": "/report/", "text": "Open the report of one night of work"},
+        {"say": "Hey. You're already using me."},
+        {"hover": {"role": "heading", "name": "Change requests"}, "text": "Point at the report's title"},
+        {"say": "This is a report from one of the agents that worked on me overnight."},
+        {"hover": {"role": "heading", "name": "Carrying out"}, "text": "Scroll down the report"},
+        {"say": "One feature, a few fixes, two rounds of review."},
+        {"hover": {"role": "heading", "name": "The review"}, "text": "Scroll on to the review"},
+        {"say": "It's a real page: pause me and read it if you like."},
+        {"hover": {"role": "heading", "name": "How it was checked"}, "text": "Scroll on to how it was checked"},
+        {"say": "Or let me show you instead. Interrupt me any time: click the microphone and just talk."}
+      ]
+    },
+    {
+      "title": "How I work",
+      "visual": {
+        "template": "flow",
+        "data": {
+          "title": "What happens after /recapp",
+          "summary": "Six parts, from typing /recapp in a thread to the changes going back to your agent. Open any block to see its steps.",
+          "direction": "right",
+          "nodes": [
+            {
+              "id": "start",
+              "kind": "user",
+              "label": "/recapp in your thread",
+              "note": "You type /recapp in the Claude Code thread you want to look back on.",
+              "inside": {
+                "direction": "right",
+                "nodes": [
+                  {"id": "type", "kind": "user", "label": "you type /recapp"},
+                  {"id": "find", "kind": "function", "label": "finds the thread", "sublabel": "the one that called it"},
+                  {"id": "wait", "kind": "function", "label": "waits for its turn to end"}
+                ],
+                "edges": [{"from": "type", "to": "find"}, {"from": "find", "to": "wait"}]
+              }
+            },
+            {
+              "id": "copy",
+              "kind": "agent",
+              "label": "A copy of the thread",
+              "note": "recapp forks your thread. The copy holds the whole conversation and answers every question; your thread is never changed.",
+              "inside": {
+                "direction": "right",
+                "nodes": [
+                  {"id": "fork", "kind": "agent", "label": "forked from your thread"},
+                  {"id": "holds", "kind": "storage", "label": "holds the whole thread"},
+                  {"id": "untouched", "kind": "generic", "label": "yours is never changed"},
+                  {"id": "questions", "kind": "agent", "label": "every question goes here"}
+                ],
+                "edges": [{"from": "fork", "to": "holds"}, {"from": "holds", "to": "untouched"}, {"from": "untouched", "to": "questions"}]
+              }
+            },
+            {
+              "id": "brief",
+              "kind": "file",
+              "label": "Brief",
+              "note": "What you asked for and what you got, each with a status and how it was checked, what was decided without you, and the risks.",
+              "inside": {
+                "direction": "right",
+                "nodes": [
+                  {"id": "asked", "kind": "user", "label": "each thing you asked"},
+                  {
+                    "id": "status",
+                    "kind": "generic",
+                    "label": "Done · Done differently",
+                    "sublabel": "Partly done · Not done · Not verified",
+                    "note": "Each request gets one of five statuses: Done, Done differently, Partly done, Not done, Not verified."
+                  },
+                  {"id": "checked", "kind": "function", "label": "how it was checked"},
+                  {"id": "decided", "kind": "generic", "label": "decided without you"},
+                  {"id": "risks", "kind": "generic", "label": "risks"}
+                ],
+                "edges": [
+                  {"from": "asked", "to": "status"},
+                  {"from": "status", "to": "checked"},
+                  {"from": "checked", "to": "decided"},
+                  {"from": "decided", "to": "risks"}
+                ]
+              }
+            },
+            {
+              "id": "show",
+              "kind": "service",
+              "label": "The show",
+              "note": "Your product is started and driven in a real browser, a snapshot after every action, and every line of narration is spoken once and kept.",
+              "inside": {
+                "direction": "right",
+                "nodes": [
+                  {"id": "started", "kind": "service", "label": "start your product"},
+                  {"id": "browser", "kind": "client", "label": "a real browser", "sublabel": "clicks through it"},
+                  {"id": "snapshot", "kind": "storage", "label": "a snapshot", "sublabel": "after every action"},
+                  {"id": "fixed", "kind": "agent", "label": "a failed step", "sublabel": "goes back, is fixed"},
+                  {"id": "spoken", "kind": "file", "label": "each line spoken", "sublabel": "once, and kept"},
+                  {"id": "stopped", "kind": "service", "label": "stop the product"}
+                ],
+                "edges": [
+                  {"from": "started", "to": "browser"},
+                  {"from": "browser", "to": "snapshot"},
+                  {"from": "snapshot", "to": "fixed"},
+                  {"from": "fixed", "to": "spoken"},
+                  {"from": "spoken", "to": "stopped"}
+                ]
+              }
+            },
+            {
+              "id": "you",
+              "kind": "user",
+              "label": "You",
+              "note": "You watch, interrupt by voice, get the copy's answer, click the real product, and go back to the show.",
+              "inside": {
+                "direction": "right",
+                "nodes": [
+                  {"id": "watch", "kind": "user", "label": "watch"},
+                  {"id": "voice", "kind": "user", "label": "interrupt by voice"},
+                  {"id": "answers", "kind": "agent", "label": "the copy answers"},
+                  {"id": "click", "kind": "client", "label": "click the product"},
+                  {"id": "back", "kind": "client", "label": "back to the show"}
+                ],
+                "edges": [{"from": "watch", "to": "voice"}, {"from": "voice", "to": "answers"}, {"from": "answers", "to": "click"}, {"from": "click", "to": "back"}]
+              }
+            },
+            {
+              "id": "changes",
+              "kind": "agent",
+              "label": "Changes → your agent",
+              "note": "What you want changed is noted, not done. You review the exact text and confirm; then the copy does the work, and you can watch a recap of just those changes.",
+              "inside": {
+                "direction": "right",
+                "nodes": [
+                  {"id": "noted", "kind": "file", "label": "noted, not done"},
+                  {"id": "review", "kind": "user", "label": "you review the exact text"},
+                  {"id": "confirm", "kind": "user", "label": "you confirm"},
+                  {"id": "work", "kind": "agent", "label": "the copy does the work"},
+                  {"id": "again", "kind": "service", "label": "a recap of just those"}
+                ],
+                "edges": [{"from": "noted", "to": "review"}, {"from": "review", "to": "confirm"}, {"from": "confirm", "to": "work"}, {"from": "work", "to": "again"}]
+              }
+            }
+          ],
+          "edges": [
+            {"from": "start", "to": "copy"},
+            {"from": "copy", "to": "brief"},
+            {"from": "brief", "to": "show"},
+            {"from": "show", "to": "you"},
+            {"from": "you", "to": "changes"}
+          ]
+        },
+        "steps": [
+          {"send": [{"path": ["start", "copy"], "label": "your thread"}], "pulse": ["copy"]},
+          {"send": [{"path": ["copy", "brief"], "label": "brief"}], "pulse": ["brief"]},
+          {"send": [{"path": ["brief", "show"], "label": "show"}], "pulse": ["show"]},
+          {"send": [{"path": ["show", "you"], "label": "the show"}], "pulse": ["you"]},
+          {"send": [{"path": ["you", "changes"], "label": "changes", "tone": "event"}], "pulse": ["changes"]},
+          {"open": "show", "title": "How a show gets made"},
+          {
+            "send": [{"path": ["started", "browser", "snapshot", "fixed", "spoken", "stopped"], "label": "show"}],
+            "set": {
+              "started": {"status": "ok"},
+              "browser": {"status": "ok"},
+              "snapshot": {"status": "ok"},
+              "fixed": {"status": "ok"},
+              "spoken": {"status": "ok"},
+              "stopped": {"status": "ok"}
+            }
+          },
+          {"open": null}
+        ]
+      },
+      "beats": [
+        {"say": "Here's what happens when you type /recapp."},
+        {"show": 0, "text": "Your thread goes to a copy"},
+        {"say": "I make a copy of your thread: yours stays untouched, and the copy knows everything that happened."},
+        {"show": 1, "text": "The copy writes the brief"},
+        {"say": "It writes the brief, what you asked for and what you got."},
+        {"show": 2, "text": "The copy prepares the show"},
+        {"say": "Then it prepares the show: starts your product, clicks through it in a real browser and records every step."},
+        {"show": 3, "text": "You watch the show"},
+        {"say": "You watch and talk to me."},
+        {"show": 4, "text": "Changes go back to your agent"},
+        {"say": "And whatever you want changed goes back to your agent, but only when you say so."},
+        {"say": "Let me open one for you."},
+        {"show": 5, "text": "Inside the show"},
+        {"say": "This is how a show gets made."},
+        {"show": 6, "text": "Each step of making a show"},
+        {"show": 7, "text": "Back to the whole flow"},
+        {
+          "say": "This is my main flow, and it's alive. Pause me and play with it: open any block, zoom in, drag it around, ask me about anything you see. When you're done, hit Play."
+        }
+      ]
+    },
+    {
+      "title": "Talk to me",
+      "visual": {
+        "template": "sequence",
+        "data": {
+          "title": "When you talk to me",
+          "summary": "You speak, the show pauses, recapp answers, and the show resumes one sentence back.",
+          "participants": [
+            {"id": "you", "kind": "user", "label": "You"},
+            {"id": "show", "kind": "client", "label": "The show"},
+            {"id": "recapp", "kind": "agent", "label": "recapp"}
+          ],
+          "messages": [
+            {"id": "speak", "from": "you", "to": "recapp", "label": "you speak"},
+            {"id": "pause", "from": "recapp", "to": "show", "label": "pause", "style": "async"},
+            {"id": "answer", "from": "recapp", "to": "you", "label": "the answer", "style": "reply"},
+            {"id": "resume", "from": "recapp", "to": "show", "label": "resume, one sentence back", "style": "async"}
+          ]
+        },
+        "steps": [
+          {"at": "speak", "pulse": ["speak"]},
+          {"at": "pause", "set": {"show": {"status": "off"}}},
+          {"at": "answer", "pulse": ["answer"]},
+          {"at": "resume", "set": {"show": {"status": "active"}}}
+        ]
+      },
+      "beats": [
+        {"say": "You can ask me anything, any time."},
+        {"show": 0, "text": "You speak"},
+        {"show": 1, "text": "The show pauses"},
+        {"say": "The moment you speak, I pause."},
+        {"show": 2, "text": "recapp answers"},
+        {"show": 3, "text": "The show resumes one sentence back"},
+        {"say": "I answer, then pick up right where you stopped me, one sentence back so you don't lose the thread."},
+        {"say": "Try it now: ask me what I can't do."}
+      ]
+    },
+    {
+      "title": "Tell me what to change",
+      "beats": [
+        {"goto": "/hero/", "text": "Open a page that stands in for this one"},
+        {"say": "Don't like something on this page? Tell me."},
+        {"hover": {"role": "button", "name": "Play"}, "text": "Point at the Play button"},
+        {"say": "I'll write it down with this moment and a picture, and nothing changes until you review it and send it."},
+        {"hover": {"css": ".mark"}, "text": "Point at the word recapp"},
+        {"say": "Here, what you send goes to our team."}
+      ]
+    },
+    {
+      "title": "Your turn",
+      "beats": [
+        {"goto": "/install/", "text": "Open the install lines"},
+        {"say": "That's me."},
+        {"hover": {"css": "code.slash"}, "text": "Point at /recapp"},
+        {"say": "When your agent is done, type /recapp in its thread and I'll walk you through what it built."},
+        {"hover": {"role": "button", "name": "See a real recapp"}, "text": "Point at See a real recapp"},
+        {
+          "say": "Or see a real recapp: an agent built a request form for a cleaning company overnight. Press See a real recapp, and I'll show you what it did."
+        }
+      ]
+    }
+  ]
+}
