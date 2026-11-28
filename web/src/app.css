@@ -944,13 +944,10 @@ pre {
 }
 
 .visual .rv-root[data-theme] {
-  --rv-paper: var(--color-ink);
+  --rv-paper: var(--color-surface);
   --rv-middle: var(--color-muted);
-  --rv-ink: var(--color-surface);
+  --rv-ink: var(--color-ink);
   --rv-accent: var(--color-accent);
-  --rv-bg: var(--color-bg);
-  --rv-surface: var(--color-surface);
-  --rv-frame-fill: color-mix(in srgb, var(--color-surface) 94%, var(--color-muted));
 }
 
 .player-bar {
