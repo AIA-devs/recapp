@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { initialVoice, listening, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
+import { conversationCaption, initialVoice, listening, micBadge, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
 
 function play(state: VoiceState, ...events: VoiceEvent[]): { state: VoiceState; effects: VoiceEffect[] } {
   const effects: VoiceEffect[] = [];
@@ -158,6 +158,9 @@ test("when the viewer goes back to the show the answer stops and nothing resumes
   const playing = voiceStep(state, { type: "showPlaying" });
   assert.deepEqual(playing.effects, [{ type: "cancelResume" }, { type: "stopAnswer" }]);
   assert.equal(playing.state.phase, "idle");
+  assert.equal(playing.state.said, "");
+  assert.equal(playing.state.questionId, null);
+  assert.equal(conversationCaption({ state: playing.state, saying: null, question: null }), null);
   assert.deepEqual(voiceStep(playing.state, { type: "answerFinished", id: "q1", failed: false, moved: false }).effects, []);
 });
 
@@ -180,4 +183,40 @@ test("without a microphone or a voice service the view says what is wrong and wh
   assert.equal(statusLine(off).text, serviceProblem("off")?.title);
   assert.match(serviceProblem("off")?.advice ?? "", /elevenlabs\.key/);
   assert.equal(statusLine(initialVoice()).text, "Opening the microphone…");
+});
+
+test("under the stage there is always one text: the viewer's words, then the sentence being spoken", () => {
+  const idle = ready();
+  assert.equal(conversationCaption({ state: idle, saying: null, question: null }), null);
+  const hearing = voiceStep(idle, { type: "speechStart" }).state;
+  assert.deepEqual(conversationCaption({ state: hearing, saying: null, question: null }), { kind: "hearing", text: "" });
+  const thinking = play(hearing, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "Why three votes?" }, { type: "asked", turn: 1, id: "q1" }).state;
+  const answering = { status: "answering", answer: "Because", error: null, speech: [] };
+  assert.deepEqual(conversationCaption({ state: thinking, saying: null, question: answering }), { kind: "said", text: "Why three votes?" });
+  assert.deepEqual(conversationCaption({ state: thinking, saying: "Because the board is small.", question: answering }), { kind: "answer", text: "Because the board is small." });
+  const done = { status: "done", answer: "Because the board is small. It was asked for.", error: null, speech: [{}, {}] };
+  assert.deepEqual(conversationCaption({ state: thinking, saying: "It was asked for.", question: done }), { kind: "answer", text: "It was asked for." });
+});
+
+test("an answer that could not be spoken is shown whole, a failed one says why, a fault is a note", () => {
+  const thinking = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "Why?" }, { type: "asked", turn: 1, id: "q1" }).state;
+  assert.deepEqual(conversationCaption({ state: thinking, saying: null, question: { status: "done", answer: " Because. ", error: null, speech: [] } }), { kind: "answer", text: "Because." });
+  assert.deepEqual(conversationCaption({ state: thinking, saying: null, question: { status: "failed", answer: "", error: "The copy stopped", speech: [] } }), { kind: "note", text: "The answer failed. The copy stopped" });
+  const empty = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "" }).state;
+  assert.deepEqual(conversationCaption({ state: empty, saying: null, question: null }), { kind: "note", text: NOTHING_HEARD });
+});
+
+test("the small microphone says in a word or two what is happening", () => {
+  const idle = ready();
+  assert.deepEqual(micBadge(idle), { text: "Listening", look: "listening", problem: false });
+  assert.equal(micBadge(voiceStep(idle, { type: "speechStart" }).state).text, "Hearing you");
+  const thinking = play(idle, { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "Why?" }, { type: "asked", turn: 1, id: "q1" }).state;
+  assert.equal(micBadge(thinking).text, "Thinking");
+  assert.equal(micBadge(voiceStep(thinking, { type: "answerStarted", id: "q1" }).state).text, "Answering");
+  assert.deepEqual(micBadge(voiceStep(idle, { type: "mute", on: true }).state), { text: "Muted", look: "muted", problem: false });
+  assert.deepEqual(micBadge(voiceStep(idle, { type: "handsFree", on: false }).state), { text: "Hold to speak (V)", look: "hold", problem: false });
+  assert.deepEqual(micBadge(voiceStep(idle, { type: "mic", mic: "insecure" }).state), { text: "No microphone", look: "off", problem: true });
+  assert.deepEqual(micBadge(voiceStep(initialVoice(), { type: "service", service: "off" }).state), { text: "No voice", look: "off", problem: true });
+  assert.equal(micBadge(initialVoice()).text, "Opening…");
+  assert.equal(micBadge(idle, false).look, "off");
 });

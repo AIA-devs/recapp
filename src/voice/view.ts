@@ -141,7 +141,7 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
       return { state: { ...state, phase: "answered" }, effects: [{ type: "resumeIn", ms: RESUME_AFTER_MS }] };
     case "showPlaying":
       if (state.phase === "hearing" || state.phase === "transcribing") return { state, effects: [{ type: "cancelResume" }] };
-      return { state: { ...state, phase: "idle" }, effects: [{ type: "cancelResume" }, { type: "stopAnswer" }] };
+      return { state: { ...state, phase: "idle", said: "", questionId: null, note: null }, effects: [{ type: "cancelResume" }, { type: "stopAnswer" }] };
     case "resume":
       if (state.phase !== "idle" && state.phase !== "answered") return { state, effects: [] };
       return { state: { ...state, phase: "idle" }, effects: [{ type: "backToShow" }] };
@@ -213,4 +213,48 @@ export function statusLine(state: VoiceState, answerVisible = false): StatusLine
   if (state.muted) return { text: "The microphone is muted.", tone: "idle" };
   if (!state.handsFree) return { text: `Hold the microphone or the ${HOLD_KEY_LABEL} key and speak.`, tone: "idle" };
   return { text: state.phase === "answered" ? "Listening. Ask more, or the show goes on." : "Listening. Just ask.", tone: "live" };
+}
+
+export type MicLook = "off" | "muted" | "listening" | "hearing" | "busy" | "hold";
+
+export interface MicBadge {
+  text: string;
+  look: MicLook;
+  problem: boolean;
+}
+
+export function micBadge(state: VoiceState, ready = true): MicBadge {
+  if (!ready) return { text: "Not ready", look: "off", problem: false };
+  if (serviceProblem(state.service)) return { text: "No voice", look: "off", problem: true };
+  if (state.service === "unknown") return { text: "Opening…", look: "off", problem: false };
+  if (state.phase === "hearing") return { text: "Hearing you", look: "hearing", problem: false };
+  if (state.phase === "transcribing") return { text: "Writing it down", look: "busy", problem: false };
+  if (state.phase === "thinking") return { text: "Thinking", look: "busy", problem: false };
+  if (state.phase === "answering") return { text: "Answering", look: "busy", problem: false };
+  if (state.muted) return { text: "Muted", look: "muted", problem: false };
+  if (micProblem(state.mic)) return { text: "No microphone", look: "off", problem: true };
+  if (state.mic === "starting") return { text: "Opening…", look: "off", problem: false };
+  if (state.mic === "blocked") return { text: "Tap to listen", look: "off", problem: false };
+  if (!state.handsFree) return { text: `Hold to speak (${HOLD_KEY_LABEL})`, look: "hold", problem: false };
+  return { text: "Listening", look: "listening", problem: false };
+}
+
+export type ConversationCaption = { kind: "hearing" | "said" | "answer" | "note"; text: string };
+
+export interface CaptionSource {
+  state: VoiceState;
+  saying: string | null;
+  question: { status: string; answer: string; error: string | null; speech?: readonly unknown[] } | null;
+}
+
+export function conversationCaption({ state, saying, question }: CaptionSource): ConversationCaption | null {
+  if (state.phase === "hearing" || state.phase === "transcribing") return { kind: "hearing", text: "" };
+  if (state.questionId !== null && question) {
+    if (question.status === "failed") return { kind: "note", text: `The answer failed. ${question.error ?? "No reason was given."}` };
+    if (saying !== null && saying !== "") return { kind: "answer", text: saying };
+    if (question.status === "done" && (question.speech?.length ?? 0) === 0 && question.answer.trim() !== "") return { kind: "answer", text: question.answer.trim() };
+  }
+  if (state.said !== "") return { kind: "said", text: state.said };
+  if (state.note !== null) return { kind: "note", text: state.note };
+  return null;
 }

@@ -6,7 +6,7 @@ import { ConversationProvider } from "../ask/ConversationProvider";
 import { ChangesProvider } from "../changes/ChangesProvider";
 import { ChangesTab, ChangesTabLabel } from "../changes/ChangesTab";
 import { Chip } from "../Chip";
-import { RECAP_STATUS } from "../format";
+import { RECAP_STATUS, type Label } from "../format";
 import { LiveProvider } from "../live/LiveProvider";
 import { BriefTab } from "../panel/BriefTab";
 import { SidePanel } from "../panel/SidePanel";
@@ -14,7 +14,8 @@ import { Player } from "../player/Player";
 import { ReturnProvider } from "../player/ReturnToShow";
 import { isPlayable, showKey, ShowProvider, type PlayableRecap } from "../player/ShowProvider";
 import { useReplacedRecap } from "../player/voiceSwitch";
-import { VoiceProvider } from "../voice/VoiceProvider";
+import { PanelToggle } from "../voice/MicButton";
+import { useVoice, VoiceProvider } from "../voice/VoiceProvider";
 import { Preparation } from "./Preparation";
 
 const POLL_MS = 1500;
@@ -27,6 +28,42 @@ function useStablePlayable(recap: RecapView | null): { key: string; recap: Playa
   const playable = recap !== null && isPlayable(recap) ? recap : null;
   const key = playable ? showKey(playable) : "";
   return useMemo(() => (playable ? { key, recap: playable } : null), [key]);
+}
+
+function RecapLayout({ recap, status, playable }: { recap: RecapView; status: Label; playable: boolean }) {
+  const voice = useVoice();
+  const open = voice?.panelOpen ?? true;
+  return (
+    <div className="recap-page" data-testid="recap" data-status={recap.status} data-panel={open ? "open" : "closed"}>
+      <header className="recap-header">
+        <a className="brand" href="/">
+          RECAPP
+        </a>
+        <h1 className="recap-title" title={recap.brief?.title}>
+          {recap.brief?.title ?? "Preparing a recap of this thread"}
+        </h1>
+        <Chip label={status} testId="recap-status" />
+        {!playable && <PanelToggle />}
+      </header>
+      <main className="recap-main">
+        {playable ? (
+          <>
+            {recap.status !== "ready" && <Preparation recap={recap} compact />}
+            <Player />
+          </>
+        ) : (
+          <Preparation recap={recap} />
+        )}
+      </main>
+      <SidePanel
+        tabs={[
+          { id: "brief", label: "Brief", content: <BriefTab recap={recap} /> },
+          { id: "ask", label: "Ask", content: <AskTab /> },
+          { id: "changes", label: <ChangesTabLabel />, content: <ChangesTab /> },
+        ]}
+      />
+    </div>
+  );
 }
 
 export function RecapPage({ id }: { id: string }) {
@@ -72,40 +109,13 @@ export function RecapPage({ id }: { id: string }) {
     <ShowProvider recap={playable?.recap ?? null}>
       <ReturnProvider recapId={recap.id}>
         <LiveProvider recap={playable?.recap ?? null}>
-          <div className="recap-page" data-testid="recap" data-status={recap.status}>
-            <header className="recap-header">
-              <a className="brand" href="/">
-                RECAPP
-              </a>
-              <h1 className="recap-title" title={recap.brief?.title}>
-                {recap.brief?.title ?? "Preparing a recap of this thread"}
-              </h1>
-              <Chip label={status} testId="recap-status" />
-            </header>
-            <main className="recap-main">
-              {playable ? (
-                <>
-                  {recap.status !== "ready" && <Preparation recap={recap} compact />}
-                  <Player />
-                </>
-              ) : (
-                <Preparation recap={recap} />
-              )}
-            </main>
-            <ConversationProvider recap={recap}>
-              <ChangesProvider recap={recap}>
-                <VoiceProvider recap={recap}>
-                  <SidePanel
-                    tabs={[
-                      { id: "brief", label: "Brief", content: <BriefTab recap={recap} /> },
-                      { id: "ask", label: "Ask", content: <AskTab /> },
-                      { id: "changes", label: <ChangesTabLabel />, content: <ChangesTab /> },
-                    ]}
-                  />
-                </VoiceProvider>
-              </ChangesProvider>
-            </ConversationProvider>
-          </div>
+          <ConversationProvider recap={recap}>
+            <ChangesProvider recap={recap}>
+              <VoiceProvider recap={recap}>
+                <RecapLayout recap={recap} status={status} playable={playable !== null} />
+              </VoiceProvider>
+            </ChangesProvider>
+          </ConversationProvider>
         </LiveProvider>
       </ReturnProvider>
     </ShowProvider>

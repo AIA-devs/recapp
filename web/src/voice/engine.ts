@@ -56,6 +56,7 @@ export class VoiceEngine {
   private destroyed = false;
   private spoken: readonly string[] = [];
   private pointed: string | null = null;
+  private saying: string | null = null;
 
   constructor(
     public deps: VoiceDeps,
@@ -267,6 +268,7 @@ export class VoiceEngine {
   }
 
   private stopAudio(): void {
+    this.say(null);
     if (this.current) this.queue.skip(this.current);
     this.current = null;
     const audio = this.audio;
@@ -328,6 +330,7 @@ export class VoiceEngine {
     const audio = new Audio(recordingUrl(this.deps.recapId, part.file));
     audio.volume = loudness(getSound());
     this.audio = audio;
+    this.say(part.text);
     const done = (event?: unknown) => {
       if (this.audio !== audio) return;
       this.audio = null;
@@ -346,4 +349,12 @@ export class VoiceEngine {
   }
 
   readonly getSpoken = (): readonly string[] => this.spoken;
+
+  readonly getSaying = (): string | null => this.saying;
+
+  private say(text: string | null): void {
+    if (text === this.saying) return;
+    this.saying = text;
+    for (const listener of [...this.listeners]) listener();
+  }
 }
