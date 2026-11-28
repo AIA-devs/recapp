@@ -1,0 +1,194 @@
+import { readFile } from "node:fs/promises";
+import type { UserRequest } from "../agents/types.js";
+import type { BriefAnswer } from "../pipeline/brief.js";
+import type { ActionName, Beat, FindBy, SceneVisual, ShowAnswer } from "../presentation.js";
+import type { Brief } from "../recap.js";
+
+export interface TourProduct {
+  start: string;
+  url: string;
+  portEnv: string;
+}
+
+export interface TourPoint {
+  title: string;
+  beats: Beat[];
+  visual: SceneVisual | null;
+}
+
+export type TourBrief = Omit<Brief, "run" | "demo"> & { install: string; notes: string };
+
+export interface Tour {
+  language: string;
+  requests: string[];
+  knowledge: string[];
+  product: TourProduct;
+  brief: TourBrief;
+  points: TourPoint[];
+}
+
+export class TourError extends Error {}
+
+const ACTIONS: readonly ActionName[] = ["goto", "click", "fill", "press", "select", "hover"];
+const TARGETS: readonly Exclude<FindBy, "">[] = ["role", "label", "text", "placeholder", "css"];
+const STATUSES = new Set(["done", "done_differently", "partly_done", "not_done", "not_verified"]);
+
+type Raw = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Raw {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function record(value: unknown, where: string): Raw {
+  if (!isRecord(value)) throw new TourError(`${where} must be an object`);
+  return value;
+}
+
+function text(value: unknown, where: string, empty = false): string {
+  if (typeof value !== "string" || (!empty && value.trim() === "")) throw new TourError(`${where} must be ${empty ? "a string" : "a string that is not empty"}`);
+  return value;
+}
+
+function list(value: unknown, where: string): unknown[] {
+  if (!Array.isArray(value)) throw new TourError(`${where} must be a list`);
+  return value;
+}
+
+function texts(value: unknown, where: string): string[] {
+  return list(value, where).map((item, index) => text(item, `${where}[${index}]`));
+}
+
+function blank(): Pick<Beat, "action" | "find" | "role" | "query" | "value"> {
+  return { action: "", find: "", role: "", query: "", value: "" };
+}
+
+export function beatOf(raw: unknown, where: string): Beat {
+  const beat = record(raw, where);
+  if ("say" in beat) return { kind: "say", text: text(beat.say, `${where}.say`), ...blank() };
+  if ("show" in beat) {
+    const step = beat.show;
+    if (typeof step !== "number" || !Number.isInteger(step) || step < 0) throw new TourError(`${where}.show must be the number of a step of the visual, counted from 0`);
+    return { kind: "show", step, text: text(beat.text, `${where}.text`), ...blank() };
+  }
+  const action = ACTIONS.find((name) => name in beat);
+  if (!action) throw new TourError(`${where} must say something ("say"), show a step of the visual ("show") or do one of ${ACTIONS.join(", ")}`);
+  const caption = text(beat.text, `${where}.text`);
+  if (action === "goto" || action === "press") return { kind: "do", text: caption, ...blank(), action, value: text(beat[action], `${where}.${action}`) };
+  const target = record(beat[action], `${where}.${action}`);
+  const find = TARGETS.find((name) => name in target);
+  if (!find) throw new TourError(`${where}.${action} must find its element by one of ${TARGETS.join(", ")}`);
+  const value = action === "fill" || action === "select" ? text(beat.value, `${where}.value`, true) : "";
+  if (find === "role") {
+    return { kind: "do", text: caption, action, find, role: text(target.role, `${where}.${action}.role`), query: text(target.name, `${where}.${action}.name`), value };
+  }
+  return { kind: "do", text: caption, action, find, role: "", query: text(target[find], `${where}.${action}.${find}`), value };
+}
+
+function visualOf(raw: unknown, where: string): SceneVisual | null {
+  if (raw === undefined || raw === null) return null;
+  const visual = record(raw, where);
+  return {
+    template: text(visual.template, `${where}.template`),
+    data: record(visual.data, `${where}.data`),
+    steps: list(visual.steps, `${where}.steps`).map((step, index) => record(step, `${where}.steps[${index}]`)),
+  };
+}
+
+function pointOf(raw: unknown, index: number): TourPoint {
+  const where = `points[${index}]`;
+  const point = record(raw, where);
+  const beats = list(point.beats, `${where}.beats`).map((beat, at) => beatOf(beat, `${where}.beats[${at}]`));
+  if (beats.length === 0) throw new TourError(`${where}.beats must not be empty`);
+  const visual = visualOf(point.visual, `${where}.visual`);
+  if (!visual && beats.some((beat) => beat.kind === "show")) throw new TourError(`${where} shows steps of a visual but has none`);
+  return { title: text(point.title, `${where}.title`), beats, visual };
+}
+
+function briefOf(raw: unknown): TourBrief {
+  const brief = record(raw, "brief");
+  return {
+    title: text(brief.title, "brief.title"),
+    summary: text(brief.summary, "brief.summary"),
+    items: list(brief.items, "brief.items").map((value, index) => {
+      const where = `brief.items[${index}]`;
+      const item = record(value, where);
+      const status = text(item.status, `${where}.status`);
+      if (!STATUSES.has(status)) throw new TourError(`${where}.status must be one of ${[...STATUSES].join(", ")}`);
+      return { request: text(item.request, `${where}.request`), sourceMessages: [], status: status as Brief["items"][number]["status"], result: text(item.result, `${where}.result`), evidence: text(item.evidence, `${where}.evidence`) };
+    }),
+    decisions: list(brief.decisions, "brief.decisions").map((value, index) => {
+      const entry = record(value, `brief.decisions[${index}]`);
+      return { decision: text(entry.decision, `brief.decisions[${index}].decision`), reason: text(entry.reason, `brief.decisions[${index}].reason`) };
+    }),
+    questions: list(brief.questions, "brief.questions").map((value, index) => {
+      const entry = record(value, `brief.questions[${index}]`);
+      return { question: text(entry.question, `brief.questions[${index}].question`), answer: text(entry.answer, `brief.questions[${index}].answer`) };
+    }),
+    risks: texts(brief.risks, "brief.risks"),
+    install: text(brief.install ?? "", "brief.install", true),
+    notes: text(brief.notes ?? "", "brief.notes", true),
+  };
+}
+
+export function parseTour(raw: unknown): Tour {
+  const tour = record(raw, "The show");
+  const product = record(tour.product, "product");
+  const points = list(tour.points, "points").map(pointOf);
+  if (points.length === 0) throw new TourError("points must not be empty");
+  const requests = texts(tour.requests, "requests");
+  if (requests.length === 0) throw new TourError("requests must not be empty");
+  return {
+    language: text(tour.language, "language"),
+    requests,
+    knowledge: texts(tour.knowledge ?? [], "knowledge"),
+    product: { start: text(product.start, "product.start"), url: text(product.url, "product.url"), portEnv: text(product.portEnv ?? "", "product.portEnv", true) },
+    brief: briefOf(tour.brief),
+    points,
+  };
+}
+
+export async function loadTour(file: string): Promise<Tour> {
+  const source = await readFile(file, "utf8").catch(() => null);
+  if (source === null) throw new TourError(`There is no show definition at ${file}`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(source);
+  } catch (error) {
+    throw new TourError(`${file} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  try {
+    return parseTour(raw);
+  } catch (error) {
+    if (error instanceof TourError) throw new TourError(`${file}: ${error.message}`);
+    throw error;
+  }
+}
+
+export function tourRequests(tour: Tour): UserRequest[] {
+  return tour.requests.map((request, index) => ({ index: index + 1, text: request, timestamp: null }));
+}
+
+export function briefAnswer(tour: Tour): BriefAnswer {
+  const { install, notes, ...brief } = tour.brief;
+  return {
+    ...brief,
+    run: { kind: "web_app", install, start: tour.product.start, url: tour.product.url, portEnv: tour.product.portEnv, reset: "", notes },
+    demo: tour.points.map((point) => ({ title: point.title, shows: [], steps: point.beats.filter((beat) => beat.kind === "do").map((beat) => beat.text) })),
+    notWrittenByPerson: [],
+  };
+}
+
+export function showAnswer(tour: Tour): ShowAnswer {
+  return {
+    points: tour.points.map((point) => ({
+      title: point.title,
+      relatesTo: [],
+      beats: point.beats.map((beat) => ({ ...beat })),
+      visual: { kind: "none", source: "", caption: "" },
+      template: point.visual?.template ?? "",
+    })),
+    visuals: tour.points.flatMap((point, index) =>
+      point.visual ? [{ point: index + 1, template: point.visual.template, data: point.visual.data, steps: point.visual.steps, beats: point.beats.map((beat) => ({ ...beat, step: beat.step ?? 0 })) }] : [],
+    ),
+  };
+}

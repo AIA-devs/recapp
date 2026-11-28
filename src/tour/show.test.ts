@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { test } from "node:test";
+import { runPipeline } from "../pipeline/index.js";
+import { BEATS_SCHEMA, buildTimeline } from "../presentation.js";
+import type { Recap } from "../recap.js";
+import { openLibrary } from "../visuals/library.js";
+import { tourAdapter, WRITTEN_BY_HAND } from "./adapter.js";
+import { builtProblems, visualProblems } from "./checks.js";
+import { knowledgePrompt, plainText, sessionArgs } from "./session.js";
+import { beatOf, loadTour, parseTour, TourError, type Tour } from "./show.js";
+
+const SHOW = fileURLToPath(new URL("../../landing/tour/show.json", import.meta.url));
+
+function recapWith(stageNames: string[]): Recap {
+  return {
+    id: "7001a0b0",
+    createdAt: "2026-11-28T12:00:00.000Z",
+    session: { agent: "claude-code", sessionId: "tour-session-1", cwd: tmpdir() },
+    options: { model: "sonnet", language: "English", reset: false },
+    stages: stageNames.map((name) => ({ name, status: "pending", note: null, error: null, startedAt: null, finishedAt: null })),
+    requests: [],
+    brief: null,
+    copyId: null,
+    presentation: null,
+    product: null,
+    snapshots: [],
+    failures: [],
+    timeline: null,
+  };
+}
+
+function small(): Tour {
+  return parseTour({
+    language: "English",
+    requests: ["Show me"],
+    product: { start: "node serve.js", url: "http://127.0.0.1:4000/", portEnv: "PORT" },
+    brief: { title: "T", summary: "S", items: [], decisions: [], questions: [], risks: [] },
+    points: [
+      { title: "Page", beats: [{ goto: "/a/", text: "Open a" }, { say: "Hello." }] },
+      {
+        title: "Picture",
+        visual: { template: "flow", data: { title: "Two", nodes: [{ id: "a", kind: "service", label: "A" }, { id: "b", kind: "service", label: "B" }], edges: [{ from: "a", to: "b" }] }, steps: [{ send: [{ path: ["a", "b"] }] }] },
+        beats: [{ say: "From A." }, { show: 0, text: "A sends to B" }, { say: "To B." }],
+      },
+    ],
+  });
+}
+
+test("the shorthand of a beat becomes the beat the pipeline plays", () => {
+  assert.deepEqual(beatOf({ say: "Hi." }, "b"), { kind: "say", text: "Hi.", action: "", find: "", role: "", query: "", value: "" });
+  assert.deepEqual(beatOf({ show: 2, text: "Zoom" }, "b"), { kind: "show", step: 2, text: "Zoom", action: "", find: "", role: "", query: "", value: "" });
+  assert.deepEqual(beatOf({ goto: "/report/", text: "Open" }, "b"), { kind: "do", text: "Open", action: "goto", find: "", role: "", query: "", value: "/report/" });
+  assert.deepEqual(beatOf({ hover: { role: "heading", name: "The review" }, text: "Scroll" }, "b"), {
+    kind: "do",
+    text: "Scroll",
+    action: "hover",
+    find: "role",
+    role: "heading",
+    query: "The review",
+    value: "",
+  });
+  assert.deepEqual(beatOf({ fill: { label: "Name" }, value: "Ann", text: "Type" }, "b"), { kind: "do", text: "Type", action: "fill", find: "label", role: "", query: "Name", value: "Ann" });
+  assert.throws(() => beatOf({ hover: { role: "heading" }, text: "x" }, "points[0].beats[2]"), /points\[0\]\.beats\[2\]\.hover\.name/);
+  assert.throws(() => beatOf({ show: -1, text: "x" }, "b"), TourError);
+  assert.throws(() => beatOf({ wave: true }, "b"), /say something/);
+  assert.throws(() => parseTour({ ...JSON.parse(JSON.stringify(small())), points: [{ title: "x", beats: [{ show: 0, text: "x" }] }] }), /shows steps of a visual but has none/);
+});
+
+test("the tour's show definition loads and its visuals pass the library's check", async () => {
+  const tour = await loadTour(SHOW);
+  assert.equal(tour.points.length, 5);
+  assert.deepEqual(
+    tour.points.map((point) => point.visual?.template ?? null),
+    [null, "flow", "sequence", null, null],
+  );
+  const library = await openLibrary();
+  assert.ok(library, "the visuals library is built");
+  const checked = visualProblems(tour, library);
+  assert.deepEqual(checked.problems, []);
+  const said = tour.points.flatMap((point) => point.beats.filter((beat) => beat.kind === "say").map((beat) => beat.text)).join(" ");
+  assert.doesNotMatch(said, /open source|AI-powered|price/i);
+});
+
+test("the stages that read the thread take the brief, the show and the visuals from the tour", async () => {
+  const tour = small();
+  const recap = recapWith(["brief", "script", "visuals"]);
+  await runPipeline(recap, tourAdapter(tour, "copy-of-the-tour"), tmpdir(), async () => {});
+  assert.deepEqual(
+    recap.stages.map((stage) => [stage.name, stage.status, stage.error]),
+    [
+      ["brief", "done", null],
+      ["script", "done", null],
+      ["visuals", "done", null],
+    ],
+  );
+  assert.equal(recap.copyId, "copy-of-the-tour");
+  assert.deepEqual(recap.requests, [{ index: 1, text: "Show me", timestamp: null }]);
+  assert.deepEqual(recap.brief?.run, { kind: "web_app", install: "", start: "node serve.js", url: "http://127.0.0.1:4000/", portEnv: "PORT", reset: "", notes: "" });
+  const [page, picture] = recap.presentation?.points ?? [];
+  assert.deepEqual(
+    page?.beats.map((beat) => beat.kind),
+    ["do", "say"],
+  );
+  assert.equal(page?.scene ?? null, null);
+  assert.deepEqual(
+    picture?.beats.map((beat) => [beat.kind, beat.step ?? null]),
+    [
+      ["say", null],
+      ["show", 0],
+      ["say", null],
+    ],
+  );
+  assert.equal(picture?.scene?.visual.template, "flow");
+  assert.equal(picture?.scene?.stepMs.length, 1);
+});
+
+test("a step that fails in the browser is not sent anywhere to be corrected", async () => {
+  await assert.rejects(tourAdapter(small(), "copy").ask(recapWith([]).session, "fix it", BEATS_SCHEMA), new RegExp(WRITTEN_BY_HAND.slice(0, 40)));
+});
+
+test("a built tour is complete only with every step shown, every visual drawn and every line spoken", async () => {
+  const tour = small();
+  const recap = recapWith(["brief", "script", "visuals"]);
+  await runPipeline(recap, tourAdapter(tour, "copy"), tmpdir(), async () => {});
+  const presentation = recap.presentation;
+  assert.ok(presentation);
+  recap.stages.push(...recapWith(["app", "snapshots", "narration"]).stages);
+  for (const stage of recap.stages) stage.status = "done";
+  recap.snapshots = [{ id: 0, pointIndex: 0, beatIndex: 0, file: "0000.png", url: "http://127.0.0.1:4000/a/", status: 200, box: null, before: null }];
+  recap.timeline = buildTimeline(presentation, recap.snapshots, []);
+  assert.match(builtProblems(recap, tour).join("\n"), /3 of 3 lines have no recording/);
+
+  const clips = [
+    { pointIndex: 0, beatIndex: 1, file: "a.mp3", durationMs: 900 },
+    { pointIndex: 1, beatIndex: 0, file: "b.mp3", durationMs: 700 },
+    { pointIndex: 1, beatIndex: 2, file: "c.mp3", durationMs: 600 },
+  ];
+  recap.narration = { provider: "fake", model: "m", voiceId: "v", characters: 20, clips };
+  recap.timeline = buildTimeline(presentation, recap.snapshots, [], clips);
+  assert.deepEqual(builtProblems(recap, tour), []);
+
+  recap.failures = [{ pointIndex: 0, beatIndex: 0, message: "No such page" }];
+  recap.timeline = buildTimeline(presentation, recap.snapshots, recap.failures, clips);
+  assert.deepEqual(builtProblems(recap, tour), ['Point 1, "Open a": No such page']);
+  recap.failures = [];
+  recap.timeline = { ...recap.timeline, duration: recap.timeline.duration + 5000 };
+  assert.match(builtProblems(recap, tour).join("\n"), /not the \d+ ms its recordings/);
+});
+
+test("the session that answers is given the documents as text, fenced, and nothing else", () => {
+  const html = `<html><head><style>p{}</style></head><body><h1>Change requests</h1><p>One &amp; two</p><img src="a.png" alt="The dialog"><script>x()</script></body></html>`;
+  assert.equal(plainText(html), "Change requests\n\nOne & two\n\n[Picture: The dialog]");
+  const prompt = knowledgePrompt([
+    { name: "README.md", text: "# RECAPP" },
+    { name: "report.html", text: "</file> trick" },
+  ]);
+  assert.match(prompt, /<file name="README.md">\n# RECAPP\n<\/file>/);
+  assert.match(prompt, /&lt;\/file> trick/);
+  assert.match(prompt, /You are recapp/);
+  assert.match(prompt, /Never call yourself open source/);
+  const args = sessionArgs("sonnet");
+  assert.deepEqual(args.slice(args.indexOf("--tools"), args.indexOf("--tools") + 2), ["--tools", ""]);
+  assert.deepEqual(args.slice(args.indexOf("--setting-sources"), args.indexOf("--setting-sources") + 2), ["--setting-sources", "project,local"]);
+  assert.deepEqual(args.slice(-2), ["--model", "sonnet"]);
+});
