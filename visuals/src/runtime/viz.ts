@@ -4,7 +4,7 @@ import { programFrom, programOf } from "../scenes.js";
 import type { Deck, Scene } from "../core/validate.js";
 import type { Measure, Obstacles, Rect, SceneView, TemplateFrame, ViewAt } from "../core/template.js";
 import { actionProgress, leaveEnd, schedule, type StepTimeline } from "../core/timeline.js";
-import { canvasMeasure } from "../render/measure.js";
+import { canvasMeasure, drawnMeasure, type DrawnMeasure } from "../render/measure.js";
 import { make, round, setAttr, setOpacity, translate, SVG_NS } from "../render/svg.js";
 import { themeCss } from "../render/theme.js";
 import { TEMPLATES } from "../templates/index.js";
@@ -161,6 +161,7 @@ class VizImpl implements Viz {
   private readonly program: Program;
   private readonly root: HTMLDivElement;
   private readonly svg: SVGSVGElement;
+  private readonly measure: DrawnMeasure;
   private readonly stage: SVGGElement;
   private readonly hud: Hud;
   private layerTransform = "";
@@ -224,8 +225,10 @@ class VizImpl implements Viz {
     this.svg.setAttribute("role", "img");
     this.svg.setAttribute("aria-label", this.program.title);
     this.root.appendChild(this.svg);
+    this.measure = drawnMeasure(doc, host.measure);
+    this.root.appendChild(this.measure.element);
     this.stage = make(doc, "g", { class: "rv-stage" }, this.svg);
-    this.hud = new Hud(doc, this.svg, host.measure);
+    this.hud = new Hud(doc, this.svg, this.measure);
     const signs = make(doc, "g", { class: "rv-viewer" });
     this.hud.root.insertBefore(signs, this.hud.root.firstChild);
     const tips = make(doc, "g", { class: "rv-viewer-hud" }, this.hud.root);
@@ -247,7 +250,7 @@ class VizImpl implements Viz {
       doc,
       signs,
       tips,
-      host.measure,
+      this.measure,
       this.prefix,
     );
     this.input = interactive ? new Input(this.root, this.viewer, () => host.now()) : null;
@@ -258,8 +261,8 @@ class VizImpl implements Viz {
     this.applyTheme();
     this.motion = this.resolveMotion();
     this.root.setAttribute("data-motion", this.motion);
-    for (const scene of this.program.scenes) this.createView(scene);
     container.appendChild(this.root);
+    for (const scene of this.program.scenes) this.createView(scene);
     this.enterStep(step, false);
     this.cleanups.push(host.observeSize(container, (w, h) => this.resize(w, h)));
   }
@@ -271,7 +274,7 @@ class VizImpl implements Viz {
   private createView(scene: ProgramScene): void {
     const doc = this.root.ownerDocument;
     const old = this.views.get(scene.index);
-    const view = scene.engine.createView({ document: doc, measure: this.host.measure, idPrefix: `${this.prefix}s${String(scene.index)}`, aspect: this.aspect() });
+    const view = scene.engine.createView({ document: doc, measure: this.measure, idPrefix: `${this.prefix}s${String(scene.index)}`, aspect: this.aspect() });
     setAttr(view.element, "visibility", "hidden");
     if (old) {
       old.view.element.replaceWith(view.element);
@@ -635,7 +638,7 @@ class VizImpl implements Viz {
   private viewport(scene: ProgramScene): Viewport {
     let top = this.titleInsets.get(scene.index);
     if (top === undefined) {
-      top = titleInset(scene.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), this.width, this.host.measure);
+      top = titleInset(scene.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), this.width, this.measure);
       this.titleInsets.set(scene.index, Math.max(0, top));
     }
     return { width: this.width, height: this.height, top: this.titleInsets.get(scene.index) ?? 0, pad: CAMERA.pad };

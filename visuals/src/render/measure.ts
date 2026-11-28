@@ -1,5 +1,6 @@
 import type { FontSpec, Measure } from "../core/template.js";
 import { fontString } from "./fonts.js";
+import { SVG_NS } from "./svg.js";
 
 const NARROW = new Set("iljtf.,;:'|!()[]{} ");
 const WIDE = new Set("mwMW@%");
@@ -51,6 +52,36 @@ export function canvasMeasure(doc: Document | undefined): Measure {
       const value = ctx.measureText(text).width;
       cache.set(key, value);
       return value;
+    },
+  };
+}
+
+export interface DrawnMeasure extends Measure {
+  readonly element: SVGSVGElement;
+}
+
+export function drawnMeasure(doc: Document, fallback: Measure): DrawnMeasure {
+  const element = doc.createElementNS(SVG_NS, "svg");
+  element.setAttribute("class", "rv-measure");
+  element.setAttribute("aria-hidden", "true");
+  element.setAttribute("style", "position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none");
+  const text = doc.createElementNS(SVG_NS, "text");
+  element.appendChild(text);
+  const cache = new Map<string, number>();
+  return {
+    element,
+    width(value: string, font: FontSpec): number {
+      const f = fontString(font);
+      const key = `${f}\u0000${value}`;
+      const known = cache.get(key);
+      if (known !== undefined) return known;
+      if (!element.isConnected || typeof text.getComputedTextLength !== "function") return fallback.width(value, font);
+      text.setAttribute("style", `font: ${f}`);
+      text.textContent = value;
+      const drawn = text.getComputedTextLength();
+      if (!(drawn > 0) && value.trim() !== "") return fallback.width(value, font);
+      cache.set(key, drawn);
+      return drawn;
     },
   };
 }

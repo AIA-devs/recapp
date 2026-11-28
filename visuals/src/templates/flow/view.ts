@@ -1,3 +1,4 @@
+import { HUD } from "../../render/hud-layout.js";
 import type { CameraRegion } from "../../core/frame.js";
 import { clamp01, mix } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
@@ -821,14 +822,13 @@ export class FlowView implements SceneView<FlowFrame> {
         if (!stub) return undefined;
         const label = stub.line.labelRect(state.objects.get(id)?.status);
         const mid = stub.stub.route.mid;
-        return label ?? { x: mid.x - 5, y: mid.y - 5, width: 10, height: 10 };
+        return label ? inflate(label, HUD.textAnchorRoom) : { x: mid.x - 5, y: mid.y - 5, width: 10, height: 10 };
       }
       const edge = this.edges.get(id);
       if (!edge) return undefined;
       const mid = edge.geometry.mid;
       const label = edge.labelRect(state.objects.get(id)?.status);
-      const markRoom = this.layout.edgeLabels.get(id)?.markRoom ?? 0;
-      return label ? { ...label, x: label.x + markRoom, width: Math.max(1, label.width - markRoom) } : { x: mid.x - 5, y: mid.y - 5, width: 10, height: 10 };
+      return label ? inflate(label, HUD.textAnchorRoom) : { x: mid.x - 5, y: mid.y - 5, width: 10, height: 10 };
     }
     if (object.type === "group") return this.groups.get(id)?.titleRect() ?? this.layout.rects.get(id);
     if (id === inner) {
