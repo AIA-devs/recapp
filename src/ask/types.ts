@@ -7,6 +7,7 @@ export interface Moment {
   beatIndex: number;
   snapshotId: number | null;
   url: string | null;
+  openPath?: string[];
   selected?: SelectedElement;
 }
 

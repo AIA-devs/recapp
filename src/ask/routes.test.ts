@@ -770,3 +770,58 @@ test("takes the label and type of the selected element from the stored visual, n
   assert.deepEqual(pick("undo"), { id: "undo", label: "Take back", type: "edge", text: "x".repeat(4000) });
   assert.deepEqual(pick("server"), { id: "server", label: "Server", type: "group", text: "x".repeat(4000) });
 });
+
+function withDeepFlow(): ReturnType<typeof sampleRecap> {
+  const recap = withFlow();
+  const data = recap.presentation?.points[1]?.scene?.visual.data as typeof flowData;
+  const store = data.nodes[1]?.inside?.nodes[1] as Record<string, unknown>;
+  store.inside = { nodes: [{ id: "file", kind: "file", label: "The file" }, { id: "lock", kind: "function", label: "Lock" }], edges: [{ from: "lock", to: "file" }] };
+  return recap;
+}
+
+test("carries the nodes the viewer had open, checked level by level against the stored visual", () => {
+  const flow = withDeepFlow();
+  assert.deepEqual(parseQuestion({ text: "Why?", at: { ...at, openPath: ["api"] } }, flow).at, { ...at, openPath: ["api"] });
+  assert.deepEqual(parseQuestion({ text: "Why?", at: { ...at, openPath: ["api", "store"] } }, flow).at.openPath, ["api", "store"]);
+  assert.equal("openPath" in parseQuestion({ text: "Why?", at: { ...at, openPath: [] } }, flow).at, false);
+  assert.equal("openPath" in parseQuestion({ text: "Why?", at: { ...at, openPath: null } }, flow).at, false);
+  const refused = (openPath: unknown, recap = flow) =>
+    assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, openPath } }, recap), (error: unknown) => {
+      assert.ok(error instanceof RequestError);
+      assert.equal(error.status, 400);
+      assert.match(error.message, /"at.openPath"/);
+      return true;
+    });
+  refused(["nowhere"]);
+  refused(["api", "nowhere"]);
+  refused(["board"]);
+  refused(["store"]);
+  refused(["store", "api"]);
+  refused(["api", "limit"]);
+  refused(["api", "store", "file"]);
+  refused("api");
+  refused([7]);
+  refused([""]);
+  refused(Array.from({ length: 17 }, () => "api"));
+  refused(["api"], sampleRecap());
+});
+
+test("refuses a selected element that is not inside the innermost open node, and takes one that is", () => {
+  const flow = withDeepFlow();
+  const ask = (openPath: string[], id: string) => parseQuestion({ text: "Why?", at: { ...at, openPath, selected: { id, label: "", type: "", text: "" } } }, flow).at;
+  assert.equal(ask(["api"], "limit").selected?.label, "Rate limit");
+  assert.equal(ask(["api"], "limit->store").selected?.type, "edge");
+  assert.equal(ask(["api"], "api").selected?.label, "Votes API");
+  assert.equal(ask(["api", "store"], "file").selected?.label, "The file");
+  assert.equal(ask(["api", "store"], "lock->file").selected?.type, "edge");
+  assert.equal(ask(["api", "store"], "store").selected?.label, "votes.json");
+  for (const [openPath, id] of [
+    [["api"], "board"],
+    [["api"], "file"],
+    [["api"], "board->api"],
+    [["api", "store"], "limit"],
+    [["api", "store"], "api"],
+  ] as const) {
+    assert.throws(() => ask([...openPath], id), /"at.selected" is not inside the innermost node of "at.openPath"/);
+  }
+});
