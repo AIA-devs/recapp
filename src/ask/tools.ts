@@ -1,19 +1,14 @@
 import { RECORD_CHANGE_TOOL } from "../changes/tool.js";
-import type { ActionName, Beat, FindBy } from "../presentation.js";
 import { clock, parseClock } from "./context.js";
 import type { LivePage } from "./live.js";
+import { ACT_ON_PAGE, ACTIONS, actedText, beatFrom, failedText, FINDS, LOOK_AT_PAGE, NOT_AVAILABLE, pageText } from "./page.js";
 import type { Timeline } from "../presentation.js";
 import type { Moment, PointingReport } from "./types.js";
 import { pointingTime, type ShowVisual, type VisualElement } from "./visual.js";
 
-export const TOOL_SERVER = "recapp";
-export const NOT_AVAILABLE = "The live page is not available.";
+export { beatFrom, NOT_AVAILABLE, productPath } from "./page.js";
 
-const ARIA_LIMIT = 6000;
-const ACTIONS: ActionName[] = ["goto", "click", "fill", "press", "select", "hover"];
-const FINDS: FindBy[] = ["role", "label", "text", "placeholder", "css"];
-const NEEDS_TARGET = new Set<ActionName>(["click", "fill", "select", "hover"]);
-const UNKNOWN_PRODUCT = "http://product.invalid/";
+export const TOOL_SERVER = "recapp";
 export const MAX_POINTED = 6;
 export const POINTER_TEXT_CHARS = 80;
 
@@ -27,13 +22,13 @@ const text = { type: "string" } as const;
 
 export const TOOLS: ToolDefinition[] = [
   {
-    name: "look_at_page",
+    name: LOOK_AT_PAGE,
     description:
       "Look at the live page of the product as it is now: its address, its title and what it contains as an accessibility tree. Use it to find the exact names of elements before acting.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
-    name: "act_on_page",
+    name: ACT_ON_PAGE,
     description:
       'Do one action on the live page, the viewer sees it happen. The fields are the same as a "do" beat of the show. action "goto": value is the path to open, such as /signup. action "click", "fill", "select" or "hover": say how to find the element with find (prefer "role" with role such as button, link, textbox or checkbox and query as its visible name, then "label" or "placeholder" with query as that text, then "text", and "css" only when nothing else identifies it); value is what to type or which option to pick. action "press": value is the key, such as Enter. text is a few words describing the action for the viewer. Returns the page as it is after the action. Some things a script cannot do in the page: open a native list of options, a file dialog or the browser\'s calendar or colour picker, or make a menu appear that opens only under the real pointer. When an action runs into one of these, the result begins with "What the last action could not do"; tell the viewer what really happened and never say such a thing opened. The options of a list and the chosen one are in the tree; to pick an option use "select".',
     inputSchema: {
@@ -133,52 +128,6 @@ function field(args: Record<string, unknown>, name: string): string {
   return value;
 }
 
-export function productPath(value: string, productUrl: string | null): string {
-  const base = new URL(productUrl && URL.canParse(productUrl) ? productUrl : UNKNOWN_PRODUCT);
-  const refuse = () => new Error(`A "goto" opens a path on the product, such as /signup, and "${value}" leads away from it`);
-  if (!value.startsWith("/")) throw refuse();
-  let target: URL;
-  try {
-    target = new URL(value, base);
-  } catch {
-    throw refuse();
-  }
-  const path = `${target.pathname}${target.search}${target.hash}`;
-  if (target.origin !== base.origin || !path.startsWith("/") || path.startsWith("//")) throw refuse();
-  return path;
-}
-
-export function beatFrom(args: Record<string, unknown>, productUrl: string | null = null): Beat {
-  const action = field(args, "action") as ActionName;
-  if (!ACTIONS.includes(action)) throw new Error(`"action" must be one of ${ACTIONS.join(", ")}`);
-  const find = field(args, "find") as FindBy | "";
-  if (find !== "" && !FINDS.includes(find)) throw new Error(`"find" must be one of ${FINDS.join(", ")}`);
-  const beat: Beat = {
-    kind: "do",
-    text: field(args, "text").trim(),
-    action,
-    find,
-    role: field(args, "role"),
-    query: field(args, "query"),
-    value: field(args, "value"),
-  };
-  if (NEEDS_TARGET.has(action)) {
-    if (find === "") throw new Error(`A "${action}" needs "find" to say how to find the element`);
-    if (beat.query === "") throw new Error(`A "${action}" needs "query" to name the element`);
-    if (find === "role" && beat.role === "") throw new Error('Finding by "role" needs "role", such as button');
-  }
-  if (action === "goto") beat.value = productPath(beat.value, productUrl);
-  if (action === "press" && beat.value === "") throw new Error('A "press" needs the key in "value", such as Enter');
-  if (beat.text === "") beat.text = [action, beat.query || beat.value].filter(Boolean).join(" ");
-  return beat;
-}
-
-function pageText(page: { url: string; title: string; aria: string; note?: string }): string {
-  const aria = page.aria.length > ARIA_LIMIT ? `${page.aria.slice(0, ARIA_LIMIT)}\n(cut here)` : page.aria;
-  const note = page.note ? `What the last action could not do: ${page.note}\n\n` : "";
-  return `${note}Address: ${page.url}\nTitle: ${page.title}\nWhat the page contains, as an accessibility tree:\n${aria || "(the page could not be read)"}`;
-}
-
 export class AnswerTools {
   private preparing: Promise<string> | null = null;
 
@@ -186,8 +135,8 @@ export class AnswerTools {
 
   async call(name: string, args: Record<string, unknown>): Promise<ToolResult> {
     try {
-      if (name === "look_at_page") return await this.look();
-      if (name === "act_on_page") return await this.act(args);
+      if (name === LOOK_AT_PAGE) return await this.look();
+      if (name === ACT_ON_PAGE) return await this.act(args);
       if (name === "point_at_moment") return this.point(args);
       if (name === "point_at_visual") return await this.pointVisual(args);
       if (name === "continue_show") return this.goOn();
@@ -236,13 +185,12 @@ export class AnswerTools {
       done = await live.act(beat);
     } catch (error) {
       const page = await live.look().then(pageText, () => "");
-      return { text: `${note}The action "${beat.text}" did not work: ${message(error)}${page ? `\n\n${page}` : ""}`, isError: true };
+      return { text: note + failedText(beat.text, message(error), page), isError: true };
     }
     const picture = await live.screenshot().catch(() => null);
     await this.context.onAction({ text: beat.text, picture });
-    const answered = done.status === null ? "" : `, which answered ${done.status}`;
     const page = await live.look().then(pageText, (error: unknown) => `The page could not be read afterwards: ${message(error)}`);
-    return { text: `${note}Done: ${beat.text}. The page is at ${done.url}${answered}.\n\n${page}`, isError: false };
+    return { text: note + actedText(beat.text, done.url, done.status, page), isError: false };
   }
 
   private goOn(): ToolResult {
