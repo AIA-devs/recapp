@@ -8,6 +8,10 @@ export interface DriverConfig {
   quietMs: number;
   settleLimitMs: number;
   outlineLimit: number;
+  stalledMark: string;
+  alivePath: string;
+  aliveGapMs: number;
+  leavingLimitMs: number;
 }
 
 export interface DriverHandle {
@@ -30,6 +34,9 @@ export function driver(config: DriverConfig): void {
     if (framed) window.parent.postMessage(full, config.stageOrigin);
     else scope.__recappEvent?.(full as DriverEvent);
   };
+
+  const stalled = document.documentElement.getAttribute(config.stalledMark);
+  const nativeFetchForProbe = typeof window.fetch === "function" ? window.fetch.bind(window) : null;
 
   let inFlight = 0;
   let lastChange = performance.now();
@@ -60,9 +67,37 @@ export function driver(config: DriverConfig): void {
   };
   new MutationObserver(changed).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
 
+  let leavingSince: number | null = null;
+  const leavingSoon = (): boolean => leavingSince !== null && performance.now() - leavingSince < config.leavingLimitMs;
+  const startsLeaving = (): void => {
+    leavingSince = performance.now();
+  };
+  const navigation = (window as unknown as { navigation?: EventTarget }).navigation;
+  if (navigation && typeof navigation.addEventListener === "function") {
+    navigation.addEventListener("navigate", (event) => {
+      const about = event as Event & { destination?: { sameDocument?: boolean }; downloadRequest?: string | null; hashChange?: boolean };
+      if (about.destination?.sameDocument === false && !about.hashChange && (about.downloadRequest ?? null) === null) startsLeaving();
+    });
+  } else {
+    window.addEventListener("click", (event) => {
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(link instanceof HTMLAnchorElement) || link.target === "_blank" || link.hasAttribute("download")) return;
+      const to = link.href.split("#")[0];
+      setTimeout(() => {
+        if (!event.defaultPrevented && /^https?:/.test(link.href) && to !== location.href.split("#")[0]) startsLeaving();
+      }, 0);
+    });
+    window.addEventListener("submit", (event) => {
+      setTimeout(() => {
+        if (!event.defaultPrevented) startsLeaving();
+      }, 0);
+    });
+  }
+
   async function quiet(limitMs: number): Promise<boolean> {
     const started = performance.now();
     for (;;) {
+      if (leavingSoon()) return false;
       if (document.readyState === "complete" && inFlight <= 0 && performance.now() - lastChange >= config.quietMs) return true;
       if (performance.now() - started >= limitMs) return false;
       await sleep(25);
@@ -691,10 +726,13 @@ export function driver(config: DriverConfig): void {
     }
     changed();
     const settled = await quiet(config.settleLimitMs);
-    return { box, quiet: settled, navigating: false, chosen, ...place() };
+    return { box, quiet: settled, navigating: leavingSoon(), chosen, ...place() };
   }
 
   async function run(command: Command): Promise<object> {
+    if (stalled !== null && command.type !== "ping" && command.type !== "reload") {
+      throw fail("gone", "The product is not answering, so there is no page of it to act on; its page opens by itself as soon as it answers");
+    }
     switch (command.type) {
       case "find": {
         const el = await waitFor(command.target, command.target.query);
@@ -839,10 +877,25 @@ export function driver(config: DriverConfig): void {
   const ready = (): void => {
     if (announced) return;
     announced = true;
+    if (stalled !== null) {
+      tell({ event: "stalled", url: place().url, reason: stalled });
+      const probe = (): void => {
+        const asked = nativeFetchForProbe ? nativeFetchForProbe(config.alivePath, { cache: "no-store" }) : Promise.reject(new Error("no fetch"));
+        asked.then(
+          (answer) => {
+            if (answer.status === 204) location.replace(location.href);
+            else setTimeout(probe, config.aliveGapMs);
+          },
+          () => setTimeout(probe, config.aliveGapMs),
+        );
+      };
+      setTimeout(probe, config.aliveGapMs);
+      return;
+    }
     lastPlace = place().url;
     tell({ event: "ready", ...place() });
   };
-  if (document.readyState === "complete") ready();
+  if (document.readyState === "complete" || stalled !== null) ready();
   else {
     window.addEventListener("load", ready);
     document.addEventListener("DOMContentLoaded", () => setTimeout(ready, 5000));

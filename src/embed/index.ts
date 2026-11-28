@@ -16,6 +16,8 @@ export interface EmbedSettings {
   gate: EmbedGate;
   host: string;
   port: number;
+  holdMs?: number;
+  slowPageMs?: number;
 }
 
 export type EmbedStarter = (productUrl: string, onUse: () => void) => Promise<EmbedProxy>;
@@ -29,5 +31,7 @@ export function embedProxies(settings: EmbedSettings): EmbedStarter {
       admit: (req) => settings.gate.viewer(req),
       driver: (stageOrigin) => driverSource(stageOrigin),
       onUse,
+      holdMs: settings.holdMs,
+      slowPageMs: settings.slowPageMs,
     });
 }

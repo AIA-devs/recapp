@@ -2,6 +2,8 @@ import type { Beat, Box } from "../presentation.js";
 
 export const PROTOCOL = 1;
 export const DRIVER_PATH = "/__recapp/driver.js";
+export const ALIVE_PATH = "/__recapp/alive";
+export const STALLED_MARK = "data-recapp-stalled";
 export const DEFAULT_LIMIT_MS = 15_000;
 export const ACT_LIMIT_MS = 60_000;
 
@@ -103,6 +105,7 @@ export type DriverEvent =
   | ({ recapp: typeof PROTOCOL; event: "ready" } & Place)
   | ({ recapp: typeof PROTOCOL; event: "moved" } & Place)
   | { recapp: typeof PROTOCOL; event: "leaving" }
+  | { recapp: typeof PROTOCOL; event: "stalled"; url: string; reason: string }
   | { recapp: typeof PROTOCOL; event: "typed"; id: number; key: string }
   | { recapp: typeof PROTOCOL; event: "viewer"; input: ViewerInput };
 
@@ -144,6 +147,8 @@ export function isDriverEvent(value: unknown): value is DriverEvent {
       return text(value.url) && text(value.title);
     case "leaving":
       return true;
+    case "stalled":
+      return text(value.url) && text(value.reason);
     case "typed":
       return Number.isInteger(value.id) && text(value.key);
     case "viewer":
