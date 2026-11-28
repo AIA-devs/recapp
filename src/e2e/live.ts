@@ -456,13 +456,16 @@ export async function checkLive(
     let began = Date.now();
     stream.send({ type: "restore", snapshotId: earlier.id });
     let status = await stream.until(`the restore to snapshot ${earlier.id}`, RESTORE_LIMIT_MS, (seen) => seen.state === "ready" && seen.snapshotId === earlier.id);
+    times[`restore to snapshot ${earlier.id} from a clean start`] = Date.now() - began;
+    log(`live: restored to snapshot ${earlier.id} in ${Date.now() - began} ms by resetting the data with "${reset}" and replaying ${earlier.id + 1} actions`);
     const votesAtEarlier = await votes(new URL(status.url ?? "").origin);
+    began = Date.now();
     stream.send({ type: "restore", snapshotId: before.id });
     status = await stream.until(`the restore to snapshot ${before.id}`, RESTORE_LIMIT_MS, (seen) => seen.state === "ready" && seen.snapshotId === before.id);
-    times[`restore to snapshot ${before.id} from a clean start`] = Date.now() - began;
-    log(`live: restored to snapshot ${before.id} in ${Date.now() - began} ms by resetting the data with "${reset}" and replaying ${before.id + 1} actions, by way of snapshot ${earlier.id} with ${votesAtEarlier.total} votes`);
+    times[`restore to snapshot ${before.id} on from snapshot ${earlier.id}`] = Date.now() - began;
+    log(`live: restored on to snapshot ${before.id} in ${Date.now() - began} ms by replaying the actions after snapshot ${earlier.id}, which had ${votesAtEarlier.total} votes`);
     expect(stream.statuses.some((seen) => seen.state === "restoring"), "The stream never reported the restoring state");
-    exact(status, before, `After the restore to snapshot ${before.id}, on data the preparation had changed`);
+    exact(status, before, `After the restore to snapshot ${before.id} by way of snapshot ${earlier.id}, on data the preparation had changed`);
     await sleep(SETTLE_MS);
 
     const late = await open();
