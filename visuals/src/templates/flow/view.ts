@@ -16,11 +16,12 @@ import { CLOUD, computeFlowLayout, FRAME, layoutAspect, PACKET, packetWidth, PAT
 import type { FlowModel } from "./model.js";
 import { buildPassage, passageAt, type PassageTrack } from "./passage.js";
 import { flowBack, flowShapes } from "./select.js";
+import { FLOW_BODY, nodeTextTop } from "./place.js";
 import { NODE, textBlockHeight, type NodeBox } from "./sizing.js";
 import { innermostOpen, isStub, type FlowState } from "./state.js";
 
 export const GROUP_TITLE = { padX: 14, top: 8, height: 28, markGap: 13, badgeInset: 18, markScale: 0.9 } as const;
-const BOX_RADIUS = 9;
+const BOX_RADIUS = FLOW_BODY.radius;
 const GROUP_RADIUS = 12;
 const GLYPH_R = 9;
 const TRACK = { probe: 6 } as const;
@@ -228,7 +229,8 @@ class NodeView {
 
   private textTop(label: string | null, sub: string | null): number {
     const height = textBlockHeight(this.lines(label, false), this.lines(sub, true), this.box.subStyle);
-    return this.dy + this.box.textTop + (this.box.textBottom - this.box.textTop - height) / 2;
+    if (this.box.centred) return this.dy + this.box.textTop + (this.box.textBottom - this.box.textTop - height) / 2;
+    return nodeTextTop(this.box, this.rect.width, this.rect.height, height);
   }
 
   morphRect(m: number): Rect {
