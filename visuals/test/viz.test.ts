@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { VizValidationError } from "../src/core/issues.js";
-import { listSteps } from "../src/core/program.js";
+import { listSteps } from "../src/index.js";
 import { createVizWithHost, type Viz } from "../src/runtime/viz.js";
 import { seededRandom } from "./flow-fixtures.js";
 import { baseScene, example, withStep } from "./helpers.js";
@@ -472,5 +472,69 @@ describe("what the examples do not use, drawn", () => {
     expect(container.querySelectorAll(".rv-packet").length).toBe(2);
     viz.seek(1, 5000);
     expect(container.textContent).toContain("Postgres 16");
+  });
+});
+
+describe("the camera on a composited layer (S6)", () => {
+  const clockOf = (viz: Viz) => (viz as unknown as { clock(): number }).clock();
+  type Move = { x: number; y: number; scale: number };
+  const numbers = (text: string) => [...text.matchAll(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g)].map((m) => Number(m[0]));
+  const world = (container: HTMLElement): Move => {
+    const [x = 0, y = 0, scale = 1] = numbers(container.querySelector(".rv-world")?.getAttribute("transform") ?? "");
+    return { x, y, scale };
+  };
+  const layer = (container: HTMLElement) => container.querySelector("svg.rv-svg") as SVGSVGElement;
+  const onScreen = (container: HTMLElement): Move => {
+    const w = world(container);
+    const text = layer(container).style.transform;
+    if (!text) return w;
+    const [dx = 0, dy = 0, r = 1] = numbers(text);
+    return { x: r * w.x + dx, y: r * w.y + dy, scale: r * w.scale };
+  };
+  const sought = (step: number, ms: number): Move => {
+    const { host, container, viz } = setup(example("flow-order-emails"), { step: 2, motion: "full" });
+    host.frame();
+    viz.seek(step, ms);
+    const out = world(container);
+    expect(layer(container).style.transform).toBe("");
+    viz.destroy();
+    host.window.close();
+    return out;
+  };
+
+  it("moves the scene by the layer's transform while a move plays, and draws it at the real camera when the move ends", () => {
+    const { host, container, viz } = setup(example("flow-order-emails"), { step: 2, motion: "full" });
+    host.frame();
+    const rest = world(container);
+    void viz.setStep(3, { animate: true });
+    host.run(16 * 20);
+    expect(layer(container).style.transform).toMatch(/^translate\(/);
+    expect(layer(container).style.willChange).toBe("transform");
+    expect(world(container)).toEqual(rest);
+    expect(container.querySelector(".rv-hud")?.getAttribute("transform")).toMatch(/^translate\(/);
+    const expected = sought(3, clockOf(viz));
+    const shown = onScreen(container);
+    expect(shown.x).toBeCloseTo(expected.x, 0);
+    expect(shown.y).toBeCloseTo(expected.y, 0);
+    expect(shown.scale).toBeCloseTo(expected.scale, 3);
+    host.run(1000);
+    expect(layer(container).style.transform).toBe("");
+    expect(layer(container).getAttribute("style")).toBeNull();
+    expect(container.querySelector(".rv-hud")?.getAttribute("transform")).toBeNull();
+    expect(world(container)).toEqual(sought(3, clockOf(viz)));
+    viz.destroy();
+    host.window.close();
+  });
+
+  it("draws a move paused half way at the real camera, as a seek to that moment does", () => {
+    const { host, container, viz } = setup(example("flow-order-emails"), { step: 2, motion: "full" });
+    host.frame();
+    void viz.setStep(3, { animate: true });
+    host.run(16 * 20);
+    viz.pause();
+    expect(layer(container).style.transform).toBe("");
+    expect(world(container)).toEqual(sought(3, clockOf(viz)));
+    viz.destroy();
+    host.window.close();
   });
 });
