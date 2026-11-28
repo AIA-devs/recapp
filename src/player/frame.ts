@@ -90,6 +90,7 @@ export interface Frame {
   acting: boolean;
   title: string;
   picture: Picture | null;
+  coming: string[];
   address: string;
   cursor: Position | null;
   target: Box | null;
@@ -235,6 +236,13 @@ export function imageFiles(snapshots: Snapshot[]): string[] {
   });
 }
 
+export function comingFiles(show: Show, segmentIndex: number): string[] {
+  const here = show.own[segmentIndex] ?? null;
+  let next: Snapshot | null = null;
+  for (let index = segmentIndex + 1; index < show.own.length && next === null; index++) next = show.own[index] ?? null;
+  return imageFiles([here, next].filter((snapshot): snapshot is Snapshot => snapshot !== null));
+}
+
 export function frameAt(show: Show, time: number): Frame {
   const { timeline } = show;
   const segmentIndex = segmentIndexAt(timeline, time);
@@ -302,6 +310,7 @@ export function frameAt(show: Show, time: number): Frame {
     acting,
     title: point.title,
     picture,
+    coming: comingFiles(show, segmentIndex),
     address: picture?.url ?? "",
     cursor: onScreen ? cursor : null,
     target: onScreen && box && beforeAction ? { ...box, y: box.y + shift } : null,
