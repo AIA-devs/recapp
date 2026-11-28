@@ -147,8 +147,17 @@ describe("pipeline: the cursor at", () => {
     expect(issue.hint).toMatch(/^Name a stage of that lane: "run", "store"\./);
   });
 
-  it("an empty at", () => {
-    expectError(withSteps(plainPipeline(), [{ at: "" }]), "steps[0].at", /must not be empty/);
+  it("an empty at, with the places it takes", () => {
+    expect(expectError(withSteps(plainPipeline(), [{ at: "" }]), "steps[0].at", /^"at" is empty\.$/).hint).toBe('"at" takes "start", "end" or the id of a stage: "receive", "queue", "run", "store".');
+  });
+
+  it("a stage may not have the id start or end, with a hint to rename it", () => {
+    const scene = plainPipeline();
+    (stages(scene)[0] as Json)["id"] = "start";
+    (stages(scene)[0] as Json)["label"] = "Start the runner";
+    (stages(scene)[3] as Json)["id"] = "end";
+    expect(expectError(scene, "stages[0].id", /^A stage may not have the id "start": "at": "start" names the place before the first stage\.$/).hint).toBe('Rename the stage, for example "start-runner", and use the new id in the steps.');
+    expect(expectError(scene, "stages[3].id", /names the place after the last stage/).hint).toBe('Rename the stage, for example "end-store", and use the new id in the steps.');
   });
 });
 
@@ -245,8 +254,8 @@ describe("pipeline: limits (3.9)", () => {
     const result = expectValid(pipelineFixture("limit-16x5"));
     const warning = result.warnings.find((w) => w.path === "");
     expect(warning?.message).toMatch(/^At "all" the picture would be \d+ label sizes wide \(the budget is 110\) and \d+ label sizes high \(the budget is 60\), so its text would be drawn under 11 px in a picture of 1280 by 720\.$/);
-    expect(warning?.hint).toMatch(/Make the pipeline narrower: shorten the longest stage labels and sublabels \(the longest: "Drop duplicates", "Store raw file", "Claim the job"\)/);
-    expect(warning?.hint).toMatch(/Make the pipeline lower: use fewer stages, or use fewer lanes/);
+    expect(warning?.hint).toMatch(/Make the pipeline narrower: use fewer stages or merge routine stages into one, so that a row of lanes holds fewer of them, and keep labels to about 16 characters so that each stage stays one column wide \(the longest: "Drop duplicates", "Store raw file", "Claim the job"\)\./);
+    expect(warning?.hint).toMatch(/Make the pipeline lower: keep labels to about 16 characters and sublabels to about 18 so that each fits on one line, use fewer lanes or fewer stages, or let the item come back to a lane less often\./);
     expect(warning?.hint).toMatch(/Steps whose "camera" names only a few stages still show those readable\./);
   });
 

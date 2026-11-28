@@ -23,7 +23,7 @@ export const pipelineContentShape = {
 };
 
 export const pipelineStepShape = {
-  at: z.string().min(1).optional().describe("The cursor: \"start\" (before the first stage), \"end\" (every stage done) or the id of a stage"),
+  at: z.string().optional().describe("The cursor: \"start\" (before the first stage), \"end\" (every stage done) or the id of a stage"),
 };
 
 export const pipelineSceneSchema = sceneSchema("pipeline", pipelineContentShape, pipelineStepShape);

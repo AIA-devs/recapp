@@ -2,7 +2,7 @@ import type { StepState } from "../../core/fold.js";
 import type { TemplateHooks } from "../../core/machine.js";
 import { TIMING, type ActionSeed } from "../../core/timeline.js";
 import { article, quote } from "../../core/words.js";
-import { START, type PipelineModel } from "./model.js";
+import { END, START, type PipelineModel } from "./model.js";
 import type { PipelineStep } from "./types.js";
 
 export interface PipelineLasting {
@@ -43,8 +43,9 @@ export function pipelineHooks(model: PipelineModel): TemplateHooks<PipelineStep,
     seeds: (context): ActionSeed[] => {
       const { prev, cur } = context;
       if (prev.lasting.at === cur.lasting.at) return [];
-      const targets = model.isStage(cur.lasting.at) ? [cur.lasting.at] : [];
-      return [{ id: TOKEN_ACTION, kind: "token", targets, stepOrder: 0, sceneOrder: 0, timing: { at: "mover", segments: [{ duration: TIMING.main, arrives: [] }], self: null } }];
+      const at = cur.lasting.at;
+      const targets = at !== START && at !== END && model.isStage(at) ? [at] : [];
+      return [{ id: TOKEN_ACTION, kind: "token", targets, stepOrder: 0, sceneOrder: 0, timing: { at: "mover", segments: [{ duration: TIMING.main, arrives: targets }], self: null } }];
     },
     carries: (id, key, context) => (key === "status" && model.isStage(id) && context.prev.lasting.at !== context.cur.lasting.at ? TOKEN_ACTION : undefined),
   };
