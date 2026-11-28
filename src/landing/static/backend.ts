@@ -4,8 +4,9 @@ import type { LiveStatus } from "../../live/status.js";
 import type { Recap } from "../../recap.js";
 import { COLLECT_SETTINGS, StaticChanges } from "./changes.js";
 import { empty, json, readJson, readObject, Refused, refusal } from "./http.js";
+import { guideTargetOf, guideTextOf } from "../../voice/guide.js";
 import { StaticFrame } from "./page.js";
-import { ASK_PATH, BRIDGE_FILE, demoDataUrl, RECAP_FILE, TRANSCRIBE_PATH, transcribeUrl } from "./paths.js";
+import { ASK_PATH, BRIDGE_FILE, demoDataUrl, LINES_FILE, RECAP_FILE, TRANSCRIBE_PATH, transcribeUrl } from "./paths.js";
 import { ASK_TEXT_LIMIT } from "./protocol.js";
 import { StaticQuestions, type Fetch } from "./questions.js";
 import { LocalHub, localEventSourceClass, type LocalEventSource, type LocalEventSourceClass } from "./stream.js";
@@ -166,6 +167,20 @@ export class StaticBackend {
       const response = await this.options.fetch(demoDataUrl(this.options.base, kept.recap.id, BRIDGE_FILE), { cache: "no-store" }).catch(() => null);
       const body = response?.ok ? ((await response.json().catch(() => null)) as { lines?: unknown } | null) : null;
       return json(200, { lines: Array.isArray(body?.lines) ? body.lines : [] });
+    }
+    if (rest === "/voice/thinking" || rest === "/voice/guide") {
+      if (method !== "GET") throw new Refused(405, "Use GET");
+      const response = await this.options.fetch(demoDataUrl(this.options.base, kept.recap.id, LINES_FILE), { cache: "no-store" }).catch(() => null);
+      const body = response?.ok ? ((await response.json().catch(() => null)) as { thinking?: unknown; guide?: unknown } | null) : null;
+      const list = (value: unknown): { text?: unknown }[] => (Array.isArray(value) ? value : []);
+      if (rest === "/voice/thinking") return json(200, { lines: list(body?.thinking) });
+      const query = new URL(request.url).searchParams;
+      if (!query.has("point")) return json(200, { lines: list(body?.guide) });
+      const asked = guideTargetOf(query);
+      if (!asked) throw new Refused(400, 'Name a "point" and either the "open" nodes or the "pick"ed element');
+      const text = guideTextOf(kept.recap.presentation?.points[asked.pointIndex]?.scene?.visual.data, asked.target);
+      if (text === null) throw new Refused(400, "That is not in the visual of that point");
+      return json(200, { line: list(body?.guide).find((line) => line.text === text) ?? null });
     }
     if (rest === "/voice/transcribe") {
       if (method !== "POST") throw new Refused(405, "Use POST");
