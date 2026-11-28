@@ -2,7 +2,9 @@ import type { PlayerController } from "./controller.js";
 
 export type KeyTarget = "text" | "control" | "page";
 
-export type PlayerAction = "toggle" | "play" | "nextBeat" | "previousBeat" | "nextPoint" | "previousPoint";
+export const SEEK_STEP_MS = 5000;
+
+export type PlayerAction = "toggle" | "play" | "seekBack" | "seekForward" | "nextBeat" | "previousBeat" | "nextPoint" | "previousPoint";
 
 export interface KeyPress {
   key: string;
@@ -14,7 +16,8 @@ export interface KeyPress {
 }
 
 export function actionForKey(press: KeyPress, target: KeyTarget): PlayerAction | null {
-  if (press.repeat || press.altKey || press.ctrlKey || press.metaKey || target === "text") return null;
+  const held = press.key === "ArrowRight" || press.key === "ArrowLeft";
+  if ((press.repeat && !(held && !press.shiftKey)) || press.altKey || press.ctrlKey || press.metaKey || target === "text") return null;
   switch (press.key) {
     case " ":
       return target === "control" ? null : "toggle";
@@ -24,9 +27,13 @@ export function actionForKey(press: KeyPress, target: KeyTarget): PlayerAction |
     case "Enter":
       return target === "control" ? null : "play";
     case "ArrowRight":
-      return press.shiftKey ? "nextPoint" : "nextBeat";
+      return press.shiftKey ? "nextPoint" : "seekForward";
     case "ArrowLeft":
-      return press.shiftKey ? "previousPoint" : "previousBeat";
+      return press.shiftKey ? "previousPoint" : "seekBack";
+    case ".":
+      return "nextBeat";
+    case ",":
+      return "previousBeat";
     default:
       return null;
   }
@@ -38,6 +45,10 @@ export function runAction(player: PlayerController, action: PlayerAction): void 
       return player.toggle();
     case "play":
       return player.play();
+    case "seekBack":
+      return player.seek(player.getState().time - SEEK_STEP_MS);
+    case "seekForward":
+      return player.seek(player.getState().time + SEEK_STEP_MS);
     case "nextBeat":
       return player.nextBeat();
     case "previousBeat":
