@@ -15,7 +15,8 @@ function normaliseColumn(column: ColumnInput): TableColumn {
 }
 
 function normaliseNewColumn(column: NewColumnInput): NewColumn {
-  return strip({ ...column, align: column.align ?? "left" }) as NewColumn;
+  const { change: _change, ...rest } = column;
+  return strip({ ...rest, align: column.align ?? "left" }) as NewColumn;
 }
 
 function normaliseTable(table: TableSceneInput["tables"][number]): TableDef {
@@ -26,7 +27,10 @@ function normaliseTable(table: TableSceneInput["tables"][number]): TableDef {
 function normaliseEntry(entry: NonNullable<TableSceneInput["steps"][number]["apply"]>[number]): ApplyEntry {
   const { addColumn, insert, cells, ...rest } = entry;
   const out = strip({ ...rest }) as ApplyEntry;
-  if (insert) out.insert = strip({ ...insert, cells: { ...insert.cells } }) as ApplyEntry["insert"] & object;
+  if (insert) {
+    const { change: _change, ...row } = insert;
+    out.insert = strip({ ...row, cells: { ...row.cells } }) as ApplyEntry["insert"] & object;
+  }
   if (cells) out.cells = { ...cells };
   if (addColumn) out.addColumn = normaliseNewColumn(addColumn);
   return out;

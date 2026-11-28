@@ -11,7 +11,7 @@ export const TABLE_LIMITS = {
 export const ALIGNS = ["left", "right"] as const;
 export type Align = (typeof ALIGNS)[number];
 
-export const cellValueSchema = z.union([z.string().max(LIMITS.valueText.hard), z.number(), z.boolean(), z.null()]);
+export const cellValueSchema = z.union([z.string().meta({ maxLength: LIMITS.valueText.hard }), z.number(), z.boolean(), z.null()]);
 
 export const cellsSchema = z.record(z.string().min(1), cellValueSchema).describe("Map from column id to value: text, number, true or false, or null. A missing cell is drawn empty");
 
@@ -36,10 +36,12 @@ export const tableSchema = z.strictObject({
   id: idSchema,
   label: labelSchema.describe("The real table name"),
   hidden: z.boolean().optional(),
-  columns: z.array(columnSchema).min(1).max(TABLE_LIMITS.columns.hard),
+  columns: z.array(columnSchema).max(TABLE_LIMITS.columns.hard).meta({ minItems: 1 }),
   rows: z.array(rowSchema).max(TABLE_LIMITS.rows.hard),
   ...commonObjectShape,
 });
+
+const forbiddenChange = z.unknown().optional().meta({ not: {}, description: "Not allowed: the operation sets the mark" });
 
 const plainFields = {
   note: commonObjectShape.note,
@@ -51,6 +53,7 @@ export const newRowSchema = z.strictObject({
   id: idSchema,
   cells: cellsSchema,
   ...plainFields,
+  change: forbiddenChange,
 });
 
 export const newColumnSchema = z.strictObject({
@@ -59,6 +62,7 @@ export const newColumnSchema = z.strictObject({
   sublabel: columnSublabel,
   align: alignSchema,
   ...plainFields,
+  change: forbiddenChange,
 });
 
 export const applySchema = z.strictObject({

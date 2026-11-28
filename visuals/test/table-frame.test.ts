@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { motionCurve } from "../src/core/curve.js";
 import type { Motion } from "../src/core/frame.js";
@@ -8,6 +9,10 @@ import type { TableFrame } from "../src/templates/table/frame.js";
 import { valueText } from "../src/templates/table/layout.js";
 import { example, type Json } from "./helpers.js";
 import { FakeHost } from "./host.js";
+import { estimateMeasure } from "../src/render/measure.js";
+import { TABLE_TEXT } from "../src/templates/table/layout.js";
+
+const TEXT_VALUE = TABLE_TEXT.value;
 import { tableBase, tableEngine, withSteps } from "./table-fixtures.js";
 
 function frameAt(engine: TableEngine, step: number, t: number, motion: Motion = "full"): TableFrame {
@@ -50,29 +55,32 @@ describe("an updated cell during its step", () => {
 
   it("with reduced motion the old value cross-fades from its place to the side, and the new one fades in after", () => {
     const early = frameAt(engine, 0, 50, "reduced").cells.get("orders#r1.note");
-    expect(early?.olds).toEqual([{ value: "first", place: 0, opacity: 0.5, struck: 0 }]);
+    expect(early?.olds).toEqual([{ value: "first", beside: "second", place: 0, opacity: 0.5, struck: 0, leaving: false }]);
     expect(early?.valueIn).toBe(0);
     const late = frameAt(engine, 0, 150, "reduced").cells.get("orders#r1.note");
-    expect(late?.olds).toEqual([{ value: "first", place: 1, opacity: 0.5, struck: 1 }]);
+    expect(late?.olds).toEqual([{ value: "first", beside: "second", place: 1, opacity: 0.5, struck: 1, leaving: false }]);
     expect(late?.valueIn).toBeCloseTo(0.5);
   });
 
   it("at the next step the old value leaves like a momentary field: it fades out over 300 ms", () => {
-    expect(frameAt(engine, 1, 0).cells.get("orders#r1.note")?.olds).toEqual([{ value: "first", place: 1, opacity: 1, struck: 1 }]);
+    expect(frameAt(engine, 1, 0).cells.get("orders#r1.note")?.olds).toEqual([{ value: "first", beside: "second", place: 1, opacity: 1, struck: 1, leaving: true }]);
     expect(frameAt(engine, 1, 150).cells.get("orders#r1.note")?.olds[0]?.opacity).toBeCloseTo(0.5);
     expect(frameAt(engine, 1, 300).cells.get("orders#r1.note")?.olds).toEqual([]);
     expect(frameAt(engine, 1, 300).cells.get("orders#r1.note")).toMatchObject({ value: "second", valueIn: 1 });
   });
 
-  it("the old value of a cell updated twice in a row leaves while the next one moves aside", () => {
+  it("the old value of a cell updated twice in a row leaves beside the value it stood beside, while the next one moves aside", () => {
     const twice = tableEngine(withSteps([{ apply: [{ table: "orders", update: "r1", cells: { note: "a" } }] }, { apply: [{ table: "orders", update: "r1", cells: { note: "b" } }] }]));
     const cell = frameAt(twice, 1, 100).cells.get("orders#r1.note");
-    expect(cell?.olds.map((o) => o.value)).toEqual(["first", "a"]);
+    expect(cell?.olds.map((o) => [o.value, o.beside, o.leaving])).toEqual([
+      ["first", "a", true],
+      ["a", "b", false],
+    ]);
     expect(cell?.olds[0]?.opacity).toBeCloseTo(2 / 3);
   });
 
   it("a deck cross-fade and step -1 use the settled picture: the leaving frame fades the old values out", () => {
-    expect(engine.leaving(0, 0, "full").cells.get("orders#r1.note")?.olds).toEqual([{ value: "first", place: 1, opacity: 1, struck: 1 }]);
+    expect(engine.leaving(0, 0, "full").cells.get("orders#r1.note")?.olds).toEqual([{ value: "first", beside: "second", place: 1, opacity: 1, struck: 1, leaving: true }]);
     expect(engine.leaving(0, 300, "full").cells.get("orders#r1.note")?.olds).toEqual([]);
     expect(engine.frame(-1, 0, schedule([]), "full").cells.get("orders#r1.note")).toMatchObject({ value: "first", valueIn: 1, olds: [] });
   });
@@ -167,5 +175,53 @@ describe("the frame of the example", () => {
   it("draws every cell of a drawn row and no cell of a row that does not exist yet", () => {
     expect(frameAt(engine, 3, 800).cells.has("history#h1.order")).toBe(false);
     expect(frameAt(engine, 4, 800).cells.get("history#h1.order")?.value).toBe(102);
+  });
+});
+
+describe("values of one cell never lie on each other above a faint opacity, at any moment", () => {
+  const meet = JSON.parse(readFileSync(new URL("fixtures/review-table/meet.json", import.meta.url), "utf8")) as Json;
+
+  function pieces(container: HTMLElement, id: string): { left: number; right: number; opacity: number; text: string }[] {
+    const root = container.querySelector(`g.rv-table-cell[data-id="${id}"]`);
+    const out: { left: number; right: number; opacity: number; text: string }[] = [];
+    for (const text of root?.querySelectorAll("text.rv-table-value") ?? []) {
+      let opacity = 1;
+      for (let e: Element | null = text; e && e !== root?.parentElement; e = e.parentElement) {
+        if (e.getAttribute("visibility") === "hidden") opacity = 0;
+        const v = e.getAttribute("opacity");
+        if (v !== null) opacity *= Number(v);
+      }
+      const content = text.textContent ?? "";
+      if (content === "" || opacity <= 0) continue;
+      const width = estimateMeasure.width(content, TEXT_VALUE);
+      const x = Number(text.getAttribute("x"));
+      const end = text.getAttribute("text-anchor") === "end";
+      out.push({ left: end ? x - width : x, right: end ? x : x + width, opacity, text: content });
+    }
+    return out;
+  }
+
+  it.each(["full", "reduced"] as const)("with %s motion, through steps 1 and 2 of meet", { timeout: 60000 }, (motion) => {
+    const host = new FakeHost(1280, 720);
+    const container = host.container();
+    const viz = createVizWithHost(host, container, meet, { step: -1, motion });
+    host.frame();
+    const found: string[] = [];
+    const cells = [...container.querySelectorAll("g.rv-table-cell")].map((g) => g.getAttribute("data-id") ?? "");
+    for (const step of [1, 2]) {
+      for (let ms = 0; ms <= 900; ms += 25) {
+        viz.seek(step, ms);
+        for (const id of cells) {
+          const list = pieces(container, id);
+          list.forEach((a, i) =>
+            list.slice(i + 1).forEach((b) => {
+              if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.opacity, b.opacity) > 0.15) found.push(`step ${String(step)} ${String(ms)} ms ${id}: "${a.text}" ${a.opacity.toFixed(2)} x "${b.text}" ${b.opacity.toFixed(2)}`);
+            }),
+          );
+        }
+      }
+    }
+    viz.destroy();
+    expect(found).toEqual([]);
   });
 });

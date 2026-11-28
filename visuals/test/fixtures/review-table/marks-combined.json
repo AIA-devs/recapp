@@ -1,0 +1,117 @@
+{
+ "version": 1,
+ "id": "review-marks",
+ "template": "table",
+ "title": "Marks in combination",
+ "tables": [
+  {
+   "id": "m",
+   "label": "members",
+   "columns": [
+    {
+     "id": "name",
+     "label": "name"
+    },
+    {
+     "id": "role",
+     "label": "role",
+     "change": "added"
+    },
+    {
+     "id": "score",
+     "label": "score",
+     "align": "right",
+     "change": "changed"
+    },
+    {
+     "id": "since",
+     "label": "since"
+    }
+   ],
+   "rows": [
+    {
+     "id": "r1",
+     "cells": {
+      "name": "ada",
+      "role": "admin",
+      "score": 10,
+      "since": "2020"
+     },
+     "change": "changed"
+    },
+    {
+     "id": "r2",
+     "cells": {
+      "name": "bo",
+      "role": "user",
+      "score": 7,
+      "since": "2021"
+     },
+     "change": "added"
+    },
+    {
+     "id": "r3",
+     "cells": {
+      "name": "cy",
+      "role": "user",
+      "score": 3,
+      "since": "2022"
+     }
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "mark": {
+    "m#r1.name": "added",
+    "m#r1.score": "removed",
+    "m#r2.name": "changed",
+    "m#r3.role": "changed"
+   }
+  },
+  {
+   "apply": [
+    {
+     "table": "m",
+     "update": "r1",
+     "cells": {
+      "name": "adele",
+      "score": 11
+     }
+    },
+    {
+     "table": "m",
+     "update": "r2",
+     "cells": {
+      "role": "owner"
+     }
+    }
+   ],
+   "focus": [
+    "m#r1.name"
+   ]
+  },
+  {
+   "apply": [
+    {
+     "table": "m",
+     "delete": "r1"
+    }
+   ],
+   "callout": [
+    {
+     "at": "m#r2.role",
+     "text": "Promoted by the migration"
+    },
+    {
+     "at": "m.score",
+     "text": "Score is recomputed"
+    }
+   ]
+  },
+  {
+   "say": "End."
+  }
+ ]
+}

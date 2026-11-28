@@ -1,4 +1,4 @@
-import { checkObjectFields, checkStepCount, countLimit, warnLength } from "../../core/check-common.js";
+import { checkObjectFields, checkStepCount, warnLength } from "../../core/check-common.js";
 import { formatPath, type IssueSink, type PathPart } from "../../core/issues.js";
 import { LIMITS } from "../../core/limits.js";
 import { StepMachine } from "../../core/machine.js";
@@ -11,17 +11,23 @@ import { TABLE_LIMITS, type TableSceneInput } from "./schema.js";
 import { creationText, tableHooks, type TableState } from "./state.js";
 import type { CellValue, TableScene, TableStep } from "./types.js";
 
-function checkValue(sink: IssueSink, path: PathPart[], value: CellValue): void {
+function checkValue(sink: IssueSink, path: PathPart[], value: CellValue, where: string): void {
   const text = valueText(value);
+  const asText = typeof value === "string" ? "" : " as text";
   if (text.length > LIMITS.valueText.hard) {
-    sink.error(path, `The value is ${String(text.length)} characters long as text; the limit is ${String(LIMITS.valueText.hard)}.`, "Shorten it: rows are examples, and a short value that fits the column reads best.");
+    sink.error(path, `The value ${where} is ${String(text.length)} characters long${asText}; the limit is ${String(LIMITS.valueText.hard)}.`, "Shorten it: rows are examples, and a short value that fits the column reads best.");
   } else if (text.length > LIMITS.valueText.recommended) {
-    sink.warn(path, `The value is ${String(text.length)} characters long; up to ${String(LIMITS.valueText.recommended)} reads best.`, "Shorten it if the column allows: rows are examples.");
+    sink.warn(path, `The value ${where} is ${String(text.length)} characters long${asText}; up to ${String(LIMITS.valueText.recommended)} reads best.`, "Shorten it if the column allows: rows are examples.");
   }
 }
 
 function checkCells(sink: IssueSink, path: PathPart[], cells: Readonly<Record<string, CellValue>>): void {
-  for (const [key, value] of Object.entries(cells)) checkValue(sink, [...path, key], value);
+  for (const [key, value] of Object.entries(cells)) checkValue(sink, [...path, key], value, `in ${quote(key)}`);
+}
+
+function limit(sink: IssueSink, path: PathPart[], count: number, bound: { recommended: number; hard: number }, what: string, hint: string): void {
+  if (count > bound.hard) sink.error(path, `${String(count)} ${what}; the limit is ${String(bound.hard)}.`, hint);
+  else if (count > bound.recommended) sink.warn(path, `${String(count)} ${what}; up to ${String(bound.recommended)} reads best.`, hint);
 }
 
 function checkStructure(model: TableModel, scene: TableScene, sink: IssueSink): void {
@@ -49,7 +55,7 @@ function checkStructure(model: TableModel, scene: TableScene, sink: IssueSink): 
       checkObjectFields(sink, rowPath, row);
       for (const [key, value] of Object.entries(row.cells)) {
         const cellPath = [...rowPath, "cells", key];
-        checkValue(sink, cellPath, value);
+        checkValue(sink, cellPath, value, `in ${quote(key)}`);
         if (defined.includes(key)) continue;
         const later = own?.columnById.get(key);
         if (later && later.addedAt >= 0) {
@@ -66,8 +72,8 @@ function checkStructure(model: TableModel, scene: TableScene, sink: IssueSink): 
 function checkCounts(sink: IssueSink, path: PathPart[], info: TableInfo): void {
   const inserted = info.rows.some((row) => row.insertedAt >= 0);
   const added = info.columns.some((column) => column.addedAt >= 0);
-  countLimit(sink, [...path, "rows"], info.rows.length, TABLE_LIMITS.rows, `rows in ${quote(info.id)}${inserted ? ", counting the rows the steps insert" : ""}`, "Keep the rows the story needs: rows are examples, not the real data.");
-  countLimit(sink, [...path, "columns"], info.columns.length, TABLE_LIMITS.columns, `columns in ${quote(info.id)}${added ? ", counting the columns the steps add" : ""}`, "Show only the columns the story needs.");
+  limit(sink, [...path, "rows"], info.rows.length, TABLE_LIMITS.rows, `rows in ${quote(info.id)}${inserted ? ", counting the rows the steps insert" : ""}`, "Keep the rows the story needs: rows are examples, not the real data.");
+  limit(sink, [...path, "columns"], info.columns.length, TABLE_LIMITS.columns, `columns in ${quote(info.id)}${added ? ", counting the columns the steps add" : ""}`, "Show only the columns the story needs.");
 }
 
 function reporter(sink: IssueSink, base: PathPart[]): Reporter {
@@ -88,7 +94,7 @@ function checkStep(model: TableModel, step: TableStep, index: number, prev: Tabl
     }
     if (entry.addColumn) checkObjectFields(sink, [...path, "addColumn"], entry.addColumn);
     if (entry.cells) checkCells(sink, [...path, "cells"], entry.cells);
-    if (entry.fill !== undefined) checkValue(sink, [...path, "fill"], entry.fill);
+    if (entry.fill !== undefined) checkValue(sink, [...path, "fill"], entry.fill, "of \"fill\"");
   });
   for (const field of ["set", "mark"] as const) {
     for (const id of Object.keys(step[field] ?? {})) {
@@ -111,8 +117,21 @@ function checkStep(model: TableModel, step: TableStep, index: number, prev: Tabl
   }
 }
 
-export function checkTable(_input: TableSceneInput, scene: TableScene, ctx: CheckContext): void {
+function checkInput(input: TableSceneInput, sink: IssueSink): void {
+  input.tables.forEach((table, i) => {
+    if (table.columns.length === 0) sink.error(["tables", i, "columns"], "A table has at least one column in its definition.", "Give the table the columns it has before the work; a column the work adds still comes with addColumn.");
+  });
+  input.steps.forEach((step, i) => {
+    (step.apply ?? []).forEach((entry, k) => {
+      if (entry.insert?.change !== undefined) sink.error(["steps", i, "apply", k, "insert", "change"], "An inserted row takes no \"change\": insert gives it the mark \"added\".", "Remove \"change\" from the row in \"insert\".");
+      if (entry.addColumn?.change !== undefined) sink.error(["steps", i, "apply", k, "addColumn", "change"], "An added column takes no \"change\": addColumn gives it the mark \"added\".", "Remove \"change\" from the column in \"addColumn\".");
+    });
+  });
+}
+
+export function checkTable(input: TableSceneInput, scene: TableScene, ctx: CheckContext): void {
   const sink = ctx.sink;
+  checkInput(input, sink);
   const model = new TableModel(scene);
   checkStructure(model, scene, sink);
   warnLength(sink, ["title"], scene.title, LIMITS.sceneTitle, "The title");

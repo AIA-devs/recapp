@@ -1,10 +1,8 @@
-import { PICTURE } from "../../core/picture.js";
 import type { Measure, Rect } from "../../core/template.js";
 import { badgeWidthFor } from "../../render/facts.js";
 import { TEXT, type TextStyle } from "../../render/fonts.js";
-import { titleInset } from "../../render/hud-layout.js";
 import { applyStep, initialLasting, type TableLasting } from "./apply.js";
-import { EST, estimateScene, LABEL_PX, patchTexts, valueText, type SceneEstimate } from "./estimate.js";
+import { chooseArrangement, EST, estimateScene, LABEL_PX, patchTexts, REFERENCE_ASPECT, valueText, valueUnits, type SceneEstimate } from "./estimate.js";
 import type { Align } from "./schema.js";
 import type { TableModel } from "./model.js";
 import type { CellValue } from "./types.js";
@@ -48,7 +46,7 @@ export const BOX = {
   gapY: EST.gap * L,
 } as const;
 
-export const REFERENCE_ASPECT = 16 / 9;
+export { REFERENCE_ASPECT };
 const ASPECT_STEP = 1.25;
 
 export function layoutAspect(aspect: number): number {
@@ -65,6 +63,10 @@ export function valueStyle(value: CellValue): TextStyle {
 export function valueWidth(value: CellValue, measure: Measure): number {
   const text = valueText(value);
   return text === "" ? 0 : measure.width(text, valueStyle(value));
+}
+
+export function valueRoom(value: CellValue, measure: Measure): number {
+  return Math.max(valueWidth(value, measure), valueUnits(value) * LABEL_PX);
 }
 
 export interface ColumnBox {
@@ -138,14 +140,14 @@ function sizeTables(model: TableModel, lastings: readonly TableLasting[], measur
     for (const lasting of lastings) {
       for (const [cell, value] of lasting.tables.get(info.id)?.values ?? []) {
         const column = model.get(cell)?.column;
-        if (column !== null && column !== undefined) grow(column, valueWidth(value, measure) + 2 * BOX.minPad);
+        if (column !== null && column !== undefined) grow(column, valueRoom(value, measure) + 2 * BOX.minPad);
       }
       for (const change of lasting.changes) {
         if (change.kind !== "update" || change.table !== info.id || !change.previous) continue;
         const column = model.get(change.target)?.column;
         if (column === null || column === undefined) continue;
-        const old = valueWidth(change.previous.value, measure);
-        const next = valueWidth(change.value as CellValue, measure);
+        const old = valueRoom(change.previous.value, measure);
+        const next = valueRoom(change.value as CellValue, measure);
         grow(column, old + (old > 0 && next > 0 ? BOX.oldGap : 0) + next + 2 * BOX.minPad);
       }
     }
@@ -186,12 +188,6 @@ function sizeTables(model: TableModel, lastings: readonly TableLasting[], measur
   return out;
 }
 
-function arrangements(count: number): number[][][] {
-  if (count <= 1) return [[[0]]];
-  if (count === 2) return [[[0, 1]], [[0], [1]]];
-  return [[[0, 1, 2]], [[0], [1], [2]], [[0, 1], [2]], [[0], [1, 2]]];
-}
-
 function place(sized: readonly Sized[], lines: number[][]): { rects: Rect[]; width: number; height: number } {
   const rects: Rect[] = sized.map(() => ({ x: 0, y: 0, width: 0, height: 0 }));
   let y = 0;
@@ -211,38 +207,21 @@ function place(sized: readonly Sized[], lines: number[][]): { rects: Rect[]; wid
   return { rects, width, height: y };
 }
 
-export function pictureZoom(width: number, height: number, aspect: number, top: number): number {
-  const w = Math.sqrt(PICTURE.width * PICTURE.height * aspect);
-  const h = w / aspect;
-  return Math.min((w - 2 * PICTURE.pad) / Math.max(1, width), (h - top - 2 * PICTURE.pad) / Math.max(1, height), PICTURE.maxScale);
-}
-
 export class TableSizes {
   readonly sized: Sized[];
-  private readonly titles: string[];
-
   readonly estimate: SceneEstimate;
 
   constructor(
     readonly model: TableModel,
     lastings: readonly TableLasting[],
-    private readonly measure: Measure,
+    measure: Measure,
   ) {
     this.estimate = estimateScene(model, lastings);
     this.sized = sizeTables(model, lastings, measure, this.estimate);
-    this.titles = model.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : []));
   }
 
   choose(aspect: number): { lines: number[][]; key: string } {
-    const w = Math.sqrt(PICTURE.width * PICTURE.height * aspect);
-    const top = titleInset(this.titles, w, this.measure);
-    let best: { lines: number[][]; zoom: number } | null = null;
-    for (const lines of arrangements(this.sized.length)) {
-      const placed = place(this.sized, lines);
-      const zoom = pictureZoom(placed.width, placed.height, aspect, top);
-      if (!best || zoom > best.zoom * 1.01) best = { lines, zoom };
-    }
-    const lines = best?.lines ?? [[0]];
+    const lines = chooseArrangement([...this.estimate.tables.values()], aspect, this.estimate.titleRoom);
     return { lines, key: JSON.stringify(lines) };
   }
 
