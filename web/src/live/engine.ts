@@ -185,7 +185,7 @@ export class LiveEngine {
       const action = attached.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "";
       const target = actingTarget({ acting: frame.acting, progress: frame.progress, own, action }, restoreTarget(frame.picture, attached.steps));
       this.embed.follow(target, state.status === "playing");
-      if (frame.acting && own !== null && frame.progress < ACT_AT) this.embed.aimAt(own);
+      if (frame.acting && own !== null && frame.progress < ACT_AT) this.embed.aimAt(own, frame.progress);
       return;
     }
     const target = this.follower.next({

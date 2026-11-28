@@ -108,6 +108,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         action: controls?.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "",
         step: own,
         aim: embedState.aim,
+        aiming: embedState.aiming,
         rest: embedState.rest,
         recorded: { cursor: frame.cursor, ring: frame.ring },
         page: VIEWPORT,
