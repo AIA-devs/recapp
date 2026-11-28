@@ -81,9 +81,9 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
 
   const fallbackState = useMemo(() => ({ time: 0, status: "loading" as const }), []);
   const state = moment?.state ?? fallbackState;
-  const away = live?.view === "going" || live?.view === "live" || back?.at != null;
+  const away = live?.view === "live" || back?.at != null;
   const chosen = useSyncExternalStore(controls?.stage.subscribe ?? noSubscription, controls?.stage.get ?? noChoice);
-  const taken = live?.view === "going" || live?.view === "live";
+  const taken = live?.view === "live";
   const wasTaken = useRef(taken);
   useEffect(() => {
     if (taken && !wasTaken.current) controls?.stage.set(null);
@@ -115,7 +115,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const { player, images } = controls;
   const { frame } = moment;
   const viewport = controls.show.timeline.viewport;
-  const onLive = live?.view === "going" || live?.view === "live";
+  const onLive = live?.view === "live";
   const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
   const ownLine = voice?.bridgeView.line ?? voice?.guideView.line ?? null;
   const caption = ownLine ? { kind: "answer" as const, text: ownLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
@@ -178,7 +178,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               images={images}
               recordings={controls.recordings}
               onToggle={() => toggleShow.current()}
-              lead={<BackToShowButton hidden={onLive && layout === "browser"} />}
+              lead={<BackToShowButton hidden={(onLive && layout === "browser") || live?.reason != null} />}
             />
           }
           after={

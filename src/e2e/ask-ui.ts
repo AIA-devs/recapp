@@ -187,7 +187,7 @@ class FixtureServer {
           res.writeHead(response.status, { "content-type": type, "cache-control": "no-store" });
           const body = Buffer.from(await response.arrayBuffer());
           if (path !== `${prefix}/live` || !type.startsWith("application/json")) return res.end(body);
-          const { embed: _embed, embedProblem: _problem, ...status } = JSON.parse(body.toString("utf8")) as Record<string, unknown>;
+          const { embed: _embed, ...status } = JSON.parse(body.toString("utf8")) as Record<string, unknown>;
           res.end(JSON.stringify(status));
         })
         .catch((error: unknown) => {

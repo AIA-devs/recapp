@@ -255,7 +255,7 @@ function useEventStream(recapId: string, conversation: Conversation, onPointer: 
 function momentNow(controls: ShowControls | null, shown: Moment | null, live: LiveControls | null): AskedMoment | null {
   if (!controls || !shown) return null;
   const { frame, state } = shown;
-  const pageInUse = live?.view === "going" || live?.view === "live";
+  const pageInUse = live?.view === "live";
   const layout = shownLayout(frame.layout, { pageInUse, chosen: controls.stage.get(), time: state.time, playing: state.status === "playing" });
   return momentOf(controls.show, frame, controls.selection.at(frame.pointIndex), controls.place.at(frame.pointIndex), layout, pageInUse);
 }
@@ -422,7 +422,7 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
     const action = goOnAction(back?.at ?? null, player.getState().status);
     if (action === "none") return;
     const live = liveRef.current;
-    if (live?.view === "live" || live?.view === "going") live.showSnapshots();
+    if (live?.view === "live") live.showSnapshots();
     if (action === "back") back?.back();
     else player.play();
   }, []);

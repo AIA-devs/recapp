@@ -75,20 +75,19 @@ test("a step being done counts as in step, so the stage does not fall back to th
 const READY: EmbedState = { ...EMBED_OFF, frame: "ready", inStep: true, place: "/" };
 
 test("the stage shows the real page only while it is in step with the show and nobody holds it", () => {
-  assert.equal(shownLive(READY, "show"), true);
-  assert.equal(shownLive({ ...READY, inStep: false }, "show"), false);
-  assert.equal(shownLive({ ...READY, control: true }, "show"), false);
-  assert.equal(shownLive({ ...READY, waiting: true }, "show"), false);
-  assert.equal(shownLive(READY, "live"), false, "the stream fallback has the stage");
-  assert.equal(shownLive({ ...READY, frame: "loading" }, "show"), false);
+  assert.equal(shownLive(READY), true);
+  assert.equal(shownLive({ ...READY, inStep: false }), false);
+  assert.equal(shownLive({ ...READY, control: true }), false);
+  assert.equal(shownLive({ ...READY, waiting: true }), false);
+  assert.equal(shownLive({ ...READY, frame: "loading" }), false);
 });
 
 test("only a click or a tap on the real page takes it; a key that reached the frame because a step of the show focused it does not", () => {
-  assert.equal(viewerTakesPage(READY, "show", "pointer"), true);
-  assert.equal(viewerTakesPage(READY, "show", "key"), false, "holding V or pressing Space while a step had the focus is not using the page");
-  assert.equal(viewerTakesPage(READY, "show", "wheel"), false);
-  assert.equal(viewerTakesPage({ ...READY, inStep: false }, "show", "pointer"), false);
-  assert.equal(viewerTakesPage({ ...READY, control: true }, "show", "pointer"), false, "a page already taken is not taken again");
+  assert.equal(viewerTakesPage(READY, "pointer"), true);
+  assert.equal(viewerTakesPage(READY, "key"), false, "holding V or pressing Space while a step had the focus is not using the page");
+  assert.equal(viewerTakesPage(READY, "wheel"), false);
+  assert.equal(viewerTakesPage({ ...READY, inStep: false }, "pointer"), false);
+  assert.equal(viewerTakesPage({ ...READY, control: true }, "pointer"), false, "a page already taken is not taken again");
 });
 
 test("a key that reached the frame while the viewer was not using the page goes on to the show only when it is one of the show's keys", () => {
@@ -108,15 +107,14 @@ test("the frame keeps the keyboard only while the viewer or the copy uses the pa
   assert.equal(frameKeepsFocus({ ...READY, waiting: true }), true);
 });
 
-test("the small note says when the recording is shown because the product cannot be embedded or a step failed", () => {
-  assert.equal(embedPill({ ...EMBED_OFF, frame: "failed", problem: "The product's page did not load in the frame within 10 s" }, "show")?.text, "Recording · the product cannot be shown live here");
-  assert.equal(embedPill({ ...EMBED_OFF, frame: "failed", problem: "The product listens on more than one port." }, "show")?.title, "The product listens on more than one port. Click the page to open it the other way.", "the reason why it cannot be embedded is said on hover");
-  assert.equal(embedPill({ ...READY, inStep: false, broken: true, note: "The show's step \"Send\" failed." }, "show")?.title, "The show's step \"Send\" failed.");
-  assert.equal(embedPill(READY, "show")?.tone, "ok");
-  assert.equal(embedPill({ ...READY, inStep: false }, "show")?.short, "Catching up");
-  assert.equal(embedPill(EMBED_OFF, "show"), null);
-  assert.equal(embedPill({ ...READY, control: true }, "show"), null);
-  assert.equal(embedPill(READY, "live"), null);
+test("the small note says when a step failed or the real page is catching up, and nothing about a frame that failed", () => {
+  assert.equal(embedPill({ ...READY, inStep: false, broken: true, note: "The show's step \"Send\" failed." })?.title, "The show's step \"Send\" failed.");
+  assert.equal(embedPill(READY)?.tone, "ok");
+  assert.equal(embedPill({ ...READY, inStep: false })?.short, "Catching up");
+  assert.equal(embedPill(EMBED_OFF), null);
+  assert.equal(embedPill({ ...READY, control: true }), null);
+  assert.equal(embedPill({ ...READY, waiting: true }), null);
+  assert.equal(embedPill({ ...EMBED_OFF, frame: "failed", problem: "The product's page did not load in the frame within 10 s" }), null);
 });
 
 test("the typing drawn over the page shows its last keys", () => {
@@ -198,23 +196,19 @@ test("a step that left the page at another address than the recording is a step 
   assert.equal(stepMismatch({ ...send, url: "" }, { place: "/#request", outline: null }), null);
 });
 
-test("a step the page refused is a step that did not work; a page that stopped answering is loaded once more, then left for the recording", () => {
+test("a step the page refused is a step that did not work; a page that stopped answering is loaded once more, then given up", () => {
   assert.equal(onFrameFailure("not-found", 0), "step");
   assert.equal(onFrameFailure("covered", 1), "step");
   assert.equal(onFrameFailure("timeout", 0), "reload");
   assert.equal(onFrameFailure(null, 0), "reload", "a page without the driver, or one that never said it was ready");
-  assert.equal(onFrameFailure("gone", 1), "fallback");
-  assert.equal(onFrameFailure(null, 1), "fallback");
+  assert.equal(onFrameFailure("gone", 1), "stop");
+  assert.equal(onFrameFailure(null, 1), "stop");
 });
 
 test("nothing the stage waits for may take longer than its limit", async () => {
   assert.equal(await withinLimit(Promise.resolve(7), 50, "Nothing"), 7);
   await assert.rejects(withinLimit(new Promise(() => {}), 20, "Putting the data back"), (error: unknown) => error instanceof TimedOut && error.code === "timeout" && /^Putting the data back took longer than 0 s$/.test(error.message));
   await assert.rejects(withinLimit(Promise.reject(new Error("refused")), 50, "x"), /refused/);
-});
-
-test("with embedding switched off the stage says nothing about it", () => {
-  assert.equal(embedPill({ ...EMBED_OFF, frame: "none" }, "show"), null);
 });
 
 test("a frame that failed is tried again by itself after a while, a few times, then left until something changes", () => {

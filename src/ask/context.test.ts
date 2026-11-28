@@ -49,17 +49,15 @@ test("describes the moment, the page and the live session", () => {
   assert.match(unavailable, /They asked at 0:07 of the show, in point 2 of 2, "Taking a vote back", during this action: "Take the vote back"\./);
   assert.match(unavailable, /The screen showed the product at http:\/\/localhost:4870\/ \(snapshot 1\)\./);
   assert.match(unavailable, /The live page is not available right now, so the page tools will not work\. Do not mention it unless/);
-  const touched: LiveStatus = { state: "ready", snapshotId: 1, offScript: true, url: "http://localhost:4870/?sort=new", warning: "The data could not be reset", error: null };
-  const live = momentText(recap, { ...at, url: null, snapshotId: null }, touched);
+  const ready: LiveStatus = { state: "ready", error: null };
+  const live = momentText(recap, { ...at, url: null, snapshotId: null }, ready);
   assert.match(live, /The screen showed no page of the product at that moment\./);
-  assert.match(live, /used the live page themselves\. It is now at "http:\/\/localhost:4870\/\?sort=new"\./);
   assert.doesNotMatch(live, /not available/);
-  assert.match(live, /The live page reports: The data could not be reset/);
 });
 
 test("tells the copy that the viewer is on the live page they changed, and to look at it, instead of the recording", () => {
   const recap = sampleRecap();
-  const ready: LiveStatus = { state: "ready", snapshotId: null, offScript: false, url: null, warning: null, error: null };
+  const ready: LiveStatus = { state: "ready", error: null };
   const text = momentText(recap, { ...at, onPage: true }, ready);
   assert.match(text, /They had the live page of the product on the screen and had used it themselves since that moment, so it holds what they clicked and typed/);
   assert.match(text, /look at it with look_at_page/);

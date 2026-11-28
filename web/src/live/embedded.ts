@@ -41,6 +41,7 @@ const WAIT_LIMIT_MS = 30_000;
 const RETRY_PAUSE_MS = 1500;
 const PING_LIMIT_MS = 1000;
 const TYPED_KEPT_MS = 900;
+const WAKE_GRACE_MS = 4000;
 const START_PLACE = "/";
 
 function freshPlace(place: string): string {
@@ -56,7 +57,6 @@ export interface EmbedHost {
   back(): void;
   wake(): void;
   putBack(): Promise<string | null>;
-  otherWay(): void;
   key(press: ViewerPress): void;
 }
 
@@ -66,6 +66,10 @@ function sleep(ms: number): Promise<void> {
 
 function messageOf(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).replace(/[.\s]+$/, "");
+}
+
+function sentence(text: string): string {
+  return `${text.replace(/[.\s]+$/, "")}.`;
 }
 
 function codeOf(error: unknown): string | null {
@@ -104,10 +108,11 @@ export class EmbeddedFrame {
   private listTimer: ReturnType<typeof setTimeout> | null = null;
   private strikes = 0;
   private sessionFailed = false;
-  private failure: "trouble" | "unembeddable" | null = null;
+  private sessionError: string | null = null;
+  private wokenAt = 0;
+  private troubled = false;
   private revived = 0;
   private reviveTimer: ReturnType<typeof setTimeout> | null = null;
-  private clickRevived = false;
   private pauseUntil = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private waitTimer: ReturnType<typeof setTimeout> | null = null;
@@ -134,8 +139,7 @@ export class EmbeddedFrame {
     this.driver.attach(frame);
     this.loads++;
     this.at = null;
-    const kept = this.state.frame === "none" || this.state.frame === "failed";
-    this.set({ ...this.state, frame: kept ? this.state.frame : "off", control: false, place: null });
+    this.set({ ...this.state, frame: this.state.frame === "failed" ? "failed" : "off", control: false, place: null });
     this.pump();
   };
 
@@ -144,7 +148,7 @@ export class EmbeddedFrame {
   }
 
   get usable(): boolean {
-    return this.state.frame !== "failed" && this.state.frame !== "none" && this.steps.length > 0;
+    return this.state.frame !== "failed" && this.steps.length > 0;
   }
 
   setShow(steps: FrameStep[] | null): void {
@@ -155,19 +159,12 @@ export class EmbeddedFrame {
   }
 
   update(status: LiveStatus | null): void {
-    this.sessionFailed = status?.state === "failed";
-    if (this.sessionFailed && this.state.waiting) {
-      this.disarmWait();
-      this.set({ ...this.state, waiting: false });
-      this.host.otherWay();
-    }
-    const running = status?.state === "ready" || status?.state === "restoring";
-    if (running && !status?.embed) {
-      this.up = false;
-      if (status?.embedProblem) this.giveUp(status.embedProblem, "unembeddable");
-      else this.switchedOff();
-      return;
-    }
+    const failed = status?.state === "failed";
+    if (failed && Date.now() - this.wokenAt < WAKE_GRACE_MS) return;
+    this.sessionFailed = failed;
+    this.sessionError = failed ? (status?.error ?? null) : null;
+    if (failed && (this.state.waiting || this.state.control)) this.stop(this.whyNot());
+    const running = status?.state === "ready";
     const origin = running ? frameOrigin(status?.embed) : this.driver.origin;
     if (origin !== null && !this.state.offered) this.set({ ...this.state, offered: true });
     const waking = running && !this.up;
@@ -176,8 +173,8 @@ export class EmbeddedFrame {
       this.loads++;
       this.at = null;
     }
-    if ((waking || moved) && (this.state.frame === "none" || this.state.frame === "failed")) this.revive();
-    else if (moved && this.state.frame !== "failed" && this.state.frame !== "none") this.set({ ...this.state, frame: "off", place: null });
+    if ((waking || moved) && this.state.frame === "failed") this.revive();
+    else if (moved && this.state.frame !== "failed") this.set({ ...this.state, frame: "off", place: null });
     const up = running && origin !== null;
     if (up !== this.up) {
       this.up = up;
@@ -239,20 +236,18 @@ export class EmbeddedFrame {
     this.at = null;
     this.driver.setOrigin(null);
     this.driver.unload();
-    this.set({ ...this.state, frame: this.state.frame === "none" ? "none" : "off", control: false, place: null, note: null, problem: null });
-    this.failure = null;
+    this.set({ ...this.state, frame: "off", control: false, place: null, note: null, problem: null });
+    this.troubled = false;
   }
 
-  takeControl(): boolean {
-    if (this.state.control || this.state.waiting) return true;
-    if (this.sessionFailed) return false;
-    if (this.state.frame === "failed" && this.failure === "trouble" && !this.clickRevived && this.steps.length > 0) {
-      this.clickRevived = true;
-      this.revive();
-    }
-    if (!this.usable) return false;
-    if (!this.up) this.host.wake();
+  takeControl(): void {
+    if (this.state.control || this.state.waiting) return;
     this.host.leave();
+    if (this.sessionFailed || !this.usable) {
+      this.stop(this.whyNot());
+      return;
+    }
+    if (!this.up) this.host.wake();
     this.set({ ...this.state, waiting: true, ended: null });
     this.armWait();
     if (this.state.frame === "ready" && inStep(this.seen()) && !this.working) {
@@ -267,10 +262,29 @@ export class EmbeddedFrame {
           this.pump();
         },
       );
-      return true;
+      return;
     }
     this.pump();
-    return true;
+  }
+
+  retry(): void {
+    if (this.state.control || this.state.waiting) return;
+    this.host.leave();
+    this.revived = 0;
+    if (this.sessionFailed || !this.up) {
+      this.wokenAt = Date.now();
+      this.sessionFailed = false;
+      this.sessionError = null;
+      this.host.wake();
+    }
+    this.revive();
+    if (this.steps.length === 0) {
+      this.stop(this.whyNot());
+      return;
+    }
+    this.set({ ...this.state, waiting: true, ended: null });
+    this.armWait();
+    this.pump();
   }
 
   giveBack(): void {
@@ -298,21 +312,22 @@ export class EmbeddedFrame {
     this.frame = null;
   }
 
-  private switchedOff(): void {
-    if (this.state.frame === "none") return;
-    const wanted = this.state.waiting;
-    this.loads++;
-    this.at = null;
+  private stop(reason: string): void {
     this.disarmWait();
-    this.driver.unload();
-    this.set({ ...this.state, frame: "none", control: false, waiting: false, problem: null, ended: null, offered: false });
-    if (wanted) this.host.otherWay();
+    this.set({ ...this.state, control: false, waiting: false, ended: reason });
+  }
+
+  private whyNot(): string {
+    if (this.sessionFailed) return sentence(this.sessionError ?? "The live product stopped without saying why");
+    if (this.state.frame === "failed") return sentence(`The real page could not be brought to this moment: ${this.state.problem ?? "it did not say why"}`);
+    if (this.steps.length === 0) return "The show has no steps that can be played on the real page.";
+    return "The real page could not be brought to this moment.";
   }
 
   private revive(): void {
     if (this.reviveTimer) clearTimeout(this.reviveTimer);
     this.reviveTimer = null;
-    this.failure = null;
+    this.troubled = false;
     this.strikes = 0;
     this.pauseUntil = 0;
     this.loads++;
@@ -327,28 +342,22 @@ export class EmbeddedFrame {
     if (delay === null) return;
     this.reviveTimer = setTimeout(() => {
       this.reviveTimer = null;
-      if (this.state.frame !== "failed" || this.failure !== "trouble") return;
+      if (this.state.frame !== "failed" || !this.troubled) return;
       this.revived++;
       this.revive();
     }, delay);
   }
 
-  private giveUp(problem: string, why: "unembeddable" | "trouble"): void {
-    const wanted = this.state.waiting;
-    this.failure = why;
-    if (why === "trouble") this.scheduleRevive();
+  private giveUp(problem: string): void {
+    const wanted = this.state.waiting || this.state.control;
+    this.troubled = true;
+    this.scheduleRevive();
     this.loads++;
     this.at = null;
     this.disarmWait();
     if (this.state.frame !== "failed") this.driver.unload();
-    this.set({
-      ...this.state,
-      frame: "failed",
-      control: false,
-      waiting: false,
-      problem,
-      ended: wanted ? `${why === "unembeddable" ? "The product cannot be shown live here" : "The real page could not be brought to this moment"}: ${problem.replace(/[.\s]+$/, "")}. ${why === "trouble" && !this.clickRevived ? "Click the page to try again." : "Click the page to open it the other way."}` : this.state.ended,
-    });
+    this.set({ ...this.state, frame: "failed", control: false, waiting: false, problem });
+    if (wanted) this.stop(this.whyNot());
   }
 
   private armWait(): void {
@@ -356,7 +365,7 @@ export class EmbeddedFrame {
     this.waitTimer = setTimeout(() => {
       this.waitTimer = null;
       if (!this.state.waiting) return;
-      this.set({ ...this.state, waiting: false, ended: `The real page was not brought to this moment within ${Math.round(WAIT_LIMIT_MS / 1000)} s. Click the page to try again.` });
+      this.stop(`The real page was not brought to this moment within ${Math.round(WAIT_LIMIT_MS / 1000)} s.`);
     }, WAIT_LIMIT_MS);
   }
 
@@ -367,8 +376,8 @@ export class EmbeddedFrame {
 
   private trouble(error: unknown): void {
     const reason = messageOf(error);
-    if (onFrameFailure(null, this.strikes) === "fallback") {
-      this.giveUp(reason, "trouble");
+    if (onFrameFailure(null, this.strikes) === "stop") {
+      this.giveUp(reason);
       return;
     }
     this.strikes++;
@@ -590,7 +599,6 @@ export class EmbeddedFrame {
     if (settled && inStep(this.seen())) {
       this.strikes = 0;
       this.revived = 0;
-      this.clickRevived = false;
     }
     if (this.state.waiting && settled && (inStep(this.seen()) || this.broken !== null)) {
       this.disarmWait();
@@ -612,7 +620,7 @@ export class EmbeddedFrame {
             if (ticket === this.loads) this.set({ ...this.state, place: page.place, note: "The page showed something that is not the product, so it was brought back." });
           },
           (error: unknown) => {
-            if (ticket === this.loads) this.giveUp(messageOf(error), "trouble");
+            if (ticket === this.loads) this.giveUp(messageOf(error));
           },
         );
         return;
@@ -633,7 +641,7 @@ export class EmbeddedFrame {
     }
     if (event.kind === "viewer" && event.input !== "wheel") {
       this.closeList();
-      if (viewerTakesPage(this.state, "show", event.input)) {
+      if (viewerTakesPage(this.state, event.input)) {
         this.dirty = true;
         this.set({ ...this.state, control: true, ended: null });
         if (this.frame && document.activeElement !== this.frame) this.frame.focus({ preventScroll: true });
