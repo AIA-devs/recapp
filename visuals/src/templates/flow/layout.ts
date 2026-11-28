@@ -64,7 +64,7 @@ export const PORT_CLEAR = 3;
 export const PORT_EDGE = 6;
 export const GROUP_TITLE_ROOM = { mark: 24, badgeGap: 16, end: 8 } as const;
 export const BADGE_ROOM = 13;
-export const PACKET = { height: 21, pad: 20, errorRoom: 12, dotWidth: 13, eventDot: 15, clear: 3, halo: 3 } as const;
+export const PACKET = { height: 21, pad: 20, errorRoom: 12, dotWidth: 13, eventDot: 15, clear: 3, halo: 3, travel: 16 } as const;
 export const SMALLEST_LABEL = Math.min(TEXT.label.size, TEXT.edgeLabel.size, TEXT.groupLabel.size, TEXT.packet.size, TEXT.frameTitle.size, TEXT.stubName.size);
 export const READABLE_ZOOM = PICTURE.minText / SMALLEST_LABEL;
 export const ASPECT_STEP = 1.25;
@@ -124,15 +124,20 @@ export function packetWidth(label: string | null, tone: string, measure: Measure
   return Math.ceil(measure.width(label, TEXT.packet)) + PACKET.pad + crossRoom;
 }
 
-function corridors(model: FlowModel, measure: Measure): Map<string, { across: number; along: number }> {
-  const out = new Map<string, { across: number; along: number }>();
+// What the packets riding an edge need: room across the line for the packet beside its neighbours
+// (`across` for right, `along` for down, where the packet lies across the line), and `run`, the length
+// between the two outlines on which the whole packet is seen and still travels (section 13, Packets).
+function corridors(model: FlowModel, measure: Measure): Map<string, { across: number; along: number; run: number }> {
+  const out = new Map<string, { across: number; along: number; run: number }>();
   for (const step of model.scene.steps) {
     for (const packet of step.send ?? []) {
       const width = packetWidth(packet.label ?? null, packet.tone, measure);
       for (let i = 0; i + 1 < packet.path.length; i++) {
         for (const id of model.edgesJoining(packet.path[i] ?? "", packet.path[i + 1] ?? "")) {
-          const known = out.get(id) ?? { across: 0, along: 0 };
-          out.set(id, { across: Math.max(known.across, PACKET.height / 2 + PACKET.clear), along: Math.max(known.along, width / 2 + PACKET.clear) });
+          const right = model.level(model.get(id)?.level ?? null)?.direction !== "down";
+          const known = out.get(id) ?? { across: 0, along: 0, run: 0 };
+          const run = (right ? width : PACKET.height) + 2 * PACKET.clear + PACKET.travel;
+          out.set(id, { across: Math.max(known.across, PACKET.height / 2 + PACKET.clear), along: Math.max(known.along, width / 2 + PACKET.clear), run: Math.max(known.run, run) });
         }
       }
     }
@@ -274,7 +279,13 @@ interface StubPlan {
   nameWidth: number;
 }
 
-export function computeFlowLayout(model: FlowModel, measure: Measure, aspect: number): FlowLayout {
+interface Sized {
+  nodes: Map<string, NodeBox>;
+  edgeLabels: Map<string, EdgeLabelBox>;
+  inputs: Map<string, LayoutInput>;
+}
+
+export function flowLevelInputs(model: FlowModel, measure: Measure, aspect: number): Sized {
   const nodes = new Map<string, NodeBox>();
   const edgeLabels = new Map<string, EdgeLabelBox>();
   for (const object of model.objects.values()) {
@@ -285,7 +296,7 @@ export function computeFlowLayout(model: FlowModel, measure: Measure, aspect: nu
     }
   }
   const room = corridors(model, measure);
-  const raw = new Map<string, LevelLayout>();
+  const inputs = new Map<string, LayoutInput>();
   for (const [key, info] of model.levels) {
     const right = info.direction === "right";
     const input: LayoutInput = {
@@ -315,12 +326,20 @@ export function computeFlowLayout(model: FlowModel, measure: Measure, aspect: nu
             labelGap: EDGE.labelGap,
             statusRoom: label?.statusRoom ?? 0,
             corridor: corridor ? (right ? corridor.across : corridor.along) : 0,
+            ...(corridor ? { run: corridor.run } : {}),
           };
         }),
       groups: info.groups.map((id) => ({ id, labelWidth: groupTitleWidth(model, id, measure) })),
     };
-    raw.set(key, layoutLevel(input));
+    inputs.set(key, input);
   }
+  return { nodes, edgeLabels, inputs };
+}
+
+export function computeFlowLayout(model: FlowModel, measure: Measure, aspect: number): FlowLayout {
+  const { nodes, edgeLabels, inputs } = flowLevelInputs(model, measure, aspect);
+  const raw = new Map<string, LevelLayout>();
+  for (const [key, input] of inputs) raw.set(key, layoutLevel(input));
   const top = raw.get(levelKey(null));
   if (!top) throw new Error("The scene has no top level.");
   const levels = new Map<string, PlacedLevel>();
