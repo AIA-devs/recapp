@@ -27,6 +27,7 @@ Then type `/recapp` in a Claude Code thread, or run `recapp start` from it, and 
 4. The copy writes the show: a few points, each a list of things to say and actions to take in the browser, with a diagram where there is nothing to click.
 5. When the show has browser steps, RECAPP starts the product, drives a real browser through the show and takes a snapshot after every action. The copy gives the command that starts the product in the foreground and the variable that sets its port; RECAPP picks a free port itself, checks that the process answering there is the one it started, and never records anything else. Products served over https are not supported yet. A step that fails goes back to the copy with what the page contains, and the corrected steps are run again. Then the whole product is stopped.
 6. The page plays the show like a video: captions, snapshots with a moving cursor, a timeline you can seek on, and a pause at the end of every point.
+7. When you ask for something to be different, the copy notes it in the Changes tab with the moment and a picture of the page, and changes nothing. You review the list, edit or remove what you want, and send it. Only then the copy carries the requests out in the project folder, in its own session, and reports what it changed and how it checked it. Afterwards the tab offers a new recap of that work.
 
 Each agent is supported through an adapter in `src/agents`. An adapter finds the calling thread, reads what the user wrote in it, tells when the thread is idle and asks the copy of the thread a question.
 
@@ -49,6 +50,7 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 | `RECAPP_HOST` | `127.0.0.1` | Address it listens on. Starting recaps and stopping the process are accepted from the same machine only. |
 | `RECAPP_HOME` | `~/.recapp` | Where recaps and the log are kept. |
 | `RECAPP_MODEL` | the agent's default | Model the copy of the thread runs on. |
+| `RECAPP_REMOTE_CHANGES` | unset | `1` lets a viewer with the key send change requests to the copy, and start the recap of that work, from another machine. Without it only this machine can. |
 
 ## Access from other machines
 
@@ -79,6 +81,10 @@ The page is a React app in `web/`, built with Vite. The logic of the player is n
 - `useShowControls()` returns `{ player, show, images, suspendKeys }`. `player.pause()`, `player.seek(ms)`, `player.playFrom(ms)` and `player.playPoint(index)` drive the show. `suspendKeys()` turns the show's keyboard shortcuts off until the function it returns is called, for a tab or a live page that takes typing.
 
 The Ask tab in `web/src/ask/` keeps the questions of a recap in `ConversationProvider`. `useConversation()` returns `ask(text)`, the one function that sends a question with the moment on screen and pauses the show, and `conversation.onAnswer(listener)`, which reports each piece of text added to an answer and when it is done or failed. `useQuestions()` returns the list, oldest first. Its pure logic, with tests, is in `src/conversation/`: moments in an answer, merging the event stream, and what Enter does in the field.
+
+The Changes tab in `web/src/changes/` listens on the same event stream through `conversation.tap()`. `useChangesState()` returns the change requests, oldest first, and the report of the latest run. Its pure logic, with tests, is in `src/changes/list.ts`, and the confirmation shows the exact text from `src/changes/prompt.ts` that the server sends to the copy.
+
+When the copy of a Claude Code thread carries out changes, it runs with `--permission-mode` set to the person's own `permissions.defaultMode` from the Claude Code settings it reads (managed, then the project's local and shared settings, then the user's) when that mode lets the agent edit (`acceptEdits`, `auto` or `bypassPermissions`), and `acceptEdits` otherwise, with `--permission-prompts none`, so whatever would ask for approval is refused at once. It gets the file and shell tools and no MCP servers. The person's allow and deny rules apply as they do in their own threads.
 
 To work on the page with live reload, run a RECAPP process and point the dev server at it:
 

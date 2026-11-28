@@ -18,6 +18,12 @@ export interface Denial {
   reason: string | null;
 }
 
+export interface StreamTap {
+  events: readonly string[];
+  onOpen(): void;
+  onMessage(event: string, data: string): void;
+}
+
 export interface ConversationValue {
   recapId: string;
   conversation: Conversation;
@@ -28,6 +34,7 @@ export interface ConversationValue {
   ask(text: string): Promise<AskOutcome>;
   resume(): void;
   seek(ms: number): void;
+  tap(tap: StreamTap): () => void;
 }
 
 const ConversationContext = createContext<ConversationValue | null>(null);
@@ -74,7 +81,20 @@ async function denialOf(recapId: string): Promise<Denial | null> {
   }
 }
 
-function useEventStream(recapId: string, conversation: Conversation, onSeek: (ms: number) => void): { connection: Connection; denial: Denial | null; deny: (denial: Denial) => void } {
+function attachTap(source: EventSource, tap: StreamTap, taps: Set<StreamTap>): void {
+  for (const name of tap.events) source.addEventListener(name, (event) => taps.has(tap) && tap.onMessage(event.type, (event as MessageEvent<string>).data));
+}
+
+function useEventStream(recapId: string, conversation: Conversation, onSeek: (ms: number) => void): { connection: Connection; denial: Denial | null; deny: (denial: Denial) => void; tap: (tap: StreamTap) => () => void } {
+  const taps = useRef(new Set<StreamTap>());
+  const current = useRef<EventSource | null>(null);
+  const tap = useCallback((added: StreamTap) => {
+    taps.current.add(added);
+    const live = current.current;
+    if (live && live.readyState !== EventSource.CLOSED) attachTap(live, added, taps.current);
+    if (live?.readyState === EventSource.OPEN) added.onOpen();
+    return () => void taps.current.delete(added);
+  }, []);
   const [connection, setConnection] = useState<Connection>("connecting");
   const [denial, setDenial] = useState<Denial | null>(null);
   const seekRef = useRef(onSeek);
@@ -116,7 +136,10 @@ function useEventStream(recapId: string, conversation: Conversation, onSeek: (ms
       source?.close();
       const created = new EventSource(eventsUrl(recapId));
       source = created;
+      current.current = created;
+      for (const added of taps.current) attachTap(created, added, taps.current);
       created.onopen = () => {
+        for (const added of taps.current) added.onOpen();
         failures = 0;
         setDenial(null);
         setConnection("open");
@@ -158,7 +181,7 @@ function useEventStream(recapId: string, conversation: Conversation, onSeek: (ms
     };
   }, [recapId, conversation]);
 
-  return { connection, denial, deny };
+  return { connection, denial, deny, tap };
 }
 
 function resumeKey(recapId: string): string {
@@ -233,7 +256,7 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   momentRef.current = moment;
 
   const seekFromStream = useCallback((ms: number) => controlsRef.current?.player.seek(ms), []);
-  const { connection, denial, deny } = useEventStream(recapId, conversation, seekFromStream);
+  const { connection, denial, deny, tap } = useEventStream(recapId, conversation, seekFromStream);
   const readiness = readinessOf(recap, controls !== null, denial !== null);
   const ready = readiness.ready;
   const reason = readiness.ready ? "" : readiness.reason;
@@ -289,8 +312,8 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   }, []);
 
   const value = useMemo<ConversationValue>(
-    () => ({ recapId, conversation, connection, denial, readiness: stableReadiness, resumeAt, ask, resume, seek }),
-    [recapId, conversation, connection, denial, stableReadiness, resumeAt, ask, resume, seek],
+    () => ({ recapId, conversation, connection, denial, readiness: stableReadiness, resumeAt, ask, resume, seek, tap }),
+    [recapId, conversation, connection, denial, stableReadiness, resumeAt, ask, resume, seek, tap],
   );
 
   return <ConversationContext.Provider value={value}>{children}</ConversationContext.Provider>;

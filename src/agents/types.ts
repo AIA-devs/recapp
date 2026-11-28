@@ -37,6 +37,7 @@ export interface StreamOptions {
   toolServers?: Record<string, ToolServer>;
   allowedTools?: string[];
   env?: Record<string, string>;
+  work?: boolean;
   timeoutMs?: number;
   signal?: AbortSignal;
   onSpawn?(pid: number): void;

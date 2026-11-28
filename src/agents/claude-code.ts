@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { withoutSessionVars } from "../env.js";
 import { ClaudeStreamParser } from "./claude-stream.js";
+import { WORK_TOOLS, workPermissionMode } from "./claude-work.js";
 import type { AgentAdapter, AskOptions, AskResult, SessionRef, StreamOptions, StreamResult, ToolServer, UserRequest } from "./types.js";
 
 const CONVERSATION_LINE = /"type"\s*:\s*"(user|assistant)"/;
@@ -16,6 +17,7 @@ const FINISHED_STOP_REASONS = new Set(["end_turn", "stop_sequence", "max_tokens"
 const READ_ONLY_TOOLS = ["Read", "Grep", "Glob"];
 const NO_MCP_SERVERS = JSON.stringify({ mcpServers: {} });
 export const CONFINED = ["--permission-mode", "dontAsk", "--permission-prompts", "none"];
+export const workFlags = (mode: string) => ["--permission-mode", mode, "--permission-prompts", "none"];
 const QUIET_MS = 2000;
 const POLL_MS = 1000;
 const DEFAULT_ASK_TIMEOUT_MS = 15 * 60 * 1000;
@@ -190,7 +192,7 @@ export function toolServerConfig(servers: Record<string, ToolServer>): string {
   return JSON.stringify({ mcpServers });
 }
 
-export function streamArgs(options: Omit<StreamOptions, "onText">): string[] {
+export function streamArgs(options: Omit<StreamOptions, "onText">, workMode = "acceptEdits"): string[] {
   const args = [
     "-p",
     "--resume",
@@ -200,26 +202,27 @@ export function streamArgs(options: Omit<StreamOptions, "onText">): string[] {
     "--include-partial-messages",
     "--verbose",
     "--tools",
-    (options.tools ?? READ_ONLY_TOOLS).join(","),
+    (options.tools ?? (options.work ? WORK_TOOLS : READ_ONLY_TOOLS)).join(","),
     "--strict-mcp-config",
     "--mcp-config",
     toolServerConfig(options.toolServers ?? {}),
-    ...CONFINED,
+    ...(options.work ? workFlags(workMode) : CONFINED),
   ];
   if (options.allowedTools && options.allowedTools.length > 0) args.push("--allowedTools", options.allowedTools.join(","));
   if (options.model) args.push("--model", options.model);
   return args;
 }
 
-function streamRun(session: SessionRef, prompt: string, options: StreamOptions): Promise<StreamResult> {
+function streamRun(session: SessionRef, prompt: string, options: StreamOptions, workMode: string): Promise<StreamResult> {
+  const what = options.work ? "work" : "answer";
   return new Promise((resolve, reject) => {
     if (options.signal?.aborted) {
-      reject(new Error("The answer was stopped"));
+      reject(new Error(`The ${what} was stopped`));
       return;
     }
     const bin = claudeBin(session);
     const started = Date.now();
-    const child = spawn(bin, streamArgs(options), {
+    const child = spawn(bin, streamArgs(options, workMode), {
       cwd: session.cwd,
       env: { ...withoutSessionVars(process.env), ...options.env },
       stdio: ["pipe", "pipe", "pipe"],
@@ -238,8 +241,8 @@ function streamRun(session: SessionRef, prompt: string, options: StreamOptions):
       killTimer = setTimeout(() => child.kill("SIGKILL"), STOP_GRACE_MS);
     };
     const timeoutMs = options.timeoutMs ?? DEFAULT_STREAM_TIMEOUT_MS;
-    const timer = setTimeout(() => stop(`Claude Code did not finish the answer within ${Math.round(timeoutMs / 1000)} s`), timeoutMs);
-    const onAbort = () => stop("The answer was stopped");
+    const timer = setTimeout(() => stop(`Claude Code did not finish the ${what} within ${Math.round(timeoutMs / 1000)} s`), timeoutMs);
+    const onAbort = () => stop(`The ${what} was stopped`);
     options.signal?.addEventListener("abort", onAbort, { once: true });
     const cleanup = () => {
       clearTimeout(timer);
@@ -363,7 +366,7 @@ export const claudeCode: AgentAdapter = {
     return { data: data as T, copyId, durationMs };
   },
 
-  stream(session, prompt, options) {
-    return streamRun(session, prompt, options);
+  async stream(session, prompt, options) {
+    return streamRun(session, prompt, options, options.work ? await workPermissionMode(session.cwd) : "acceptEdits");
   },
 };

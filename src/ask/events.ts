@@ -1,6 +1,8 @@
 import type { ServerResponse } from "node:http";
 import type { AskEvent } from "./types.js";
 
+export type HubEvent = AskEvent | { event: string; data: unknown };
+
 const HEARTBEAT_MS = 15_000;
 const RETRY_MS = 2000;
 export const STREAMS_PER_RECAP = 6;
@@ -8,7 +10,7 @@ export const MAX_STREAMS = 64;
 export const MAX_BUFFERED_BYTES = 1024 * 1024;
 const KEEPALIVE_MS = 30_000;
 
-export function sseMessage(event: AskEvent): string {
+export function sseMessage(event: HubEvent): string {
   return `event: ${event.event}\ndata: ${JSON.stringify(event.data)}\n\n`;
 }
 
@@ -76,7 +78,7 @@ export class EventHub {
     private readonly maxBuffered = MAX_BUFFERED_BYTES,
   ) {}
 
-  open(key: string, res: StreamTarget | ServerResponse, initial: AskEvent[]): boolean {
+  open(key: string, res: StreamTarget | ServerResponse, initial: HubEvent[]): boolean {
     const target = res as StreamTarget;
     const own = this.clients.get(key);
     if (own && own.size >= this.perKey) {
@@ -115,7 +117,7 @@ export class EventHub {
     return true;
   }
 
-  publish(key: string, event: AskEvent): void {
+  publish(key: string, event: HubEvent): void {
     const set = this.clients.get(key);
     if (!set) return;
     const message = sseMessage(event);

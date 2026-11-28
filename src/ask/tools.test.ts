@@ -21,12 +21,12 @@ function tools(live: FakeLivePage | null, moment: Moment = at) {
   return { tools: new AnswerTools(context), actions, seeks };
 }
 
-test("offers three tools under the recapp server", () => {
+test("offers the answer tools under the recapp server", () => {
   assert.deepEqual(
     TOOLS.map((tool) => tool.name),
-    ["look_at_page", "act_on_page", "point_at_moment"],
+    ["look_at_page", "act_on_page", "point_at_moment", "record_change"],
   );
-  assert.deepEqual(allowedToolNames(), ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment"]);
+  assert.deepEqual(allowedToolNames(), ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__record_change"]);
 });
 
 test("says the live page is not available when none is plugged in", async () => {
