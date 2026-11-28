@@ -424,7 +424,8 @@ if (summary.runDir) await writeFile(join(summary.runDir, "summary.json"), JSON.s
 console.log("");
 for (const warning of summary.warnings) console.log(`warning: ${warning.replace(/\n/g, "\n  ")}`);
 if (summary.ok) {
-  console.log(`E2E PASSED in ${summary.seconds.total} s (thread ${summary.seconds.thread} s, recap ${summary.seconds.recap} s, player ${summary.seconds.player} s)`);
+  if (values.voice === "real") console.log(`E2E PASSED with the real voice in ${summary.seconds.total} s`);
+  else console.log(`E2E PASSED in ${summary.seconds.total} s (thread ${summary.seconds.thread} s, recap ${summary.seconds.recap} s, player ${summary.seconds.player} s)`);
 } else {
   console.log(`E2E FAILED in ${summary.seconds.total} s:`);
   for (const problem of summary.problems) console.log(`  - ${problem.replace(/\n/g, "\n    ")}`);
