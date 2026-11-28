@@ -54,7 +54,7 @@ before(async () => {
   project = await mkdtemp(join(tmpdir(), "recapp-embed-project-"));
   dir = await mkdtemp(join(tmpdir(), "recapp-embed-recap-"));
   await writeFile(join(project, "server.js"), PRODUCT);
-  const gate = { check: () => ({ allowed: true }) as const };
+  const gate = { viewer: () => ({ allowed: true }) as const };
   session = new LiveSession(dir, recap, { embed: embedProxies({ gate, host: "127.0.0.1", port: 4821 }) });
 });
 

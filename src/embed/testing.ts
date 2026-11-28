@@ -46,7 +46,7 @@ export async function openStage(productUrl: string, browser: Browser, options: S
   await new Promise<void>((resolve) => stage.listen(0, "127.0.0.1", resolve));
   const stagePort = (stage.address() as AddressInfo).port;
   const proxy = await embedProxies({
-    gate: { check: (req) => (options.admit?.(req) === false ? { allowed: false, status: 403, message: "Refused" } : { allowed: true }) },
+    gate: { viewer: (req) => (options.admit?.(req) === false ? { allowed: false, status: 403, message: "Refused" } : { allowed: true }) },
     host: "127.0.0.1",
     port: stagePort,
   })(productUrl, () => {});

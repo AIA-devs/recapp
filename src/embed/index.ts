@@ -7,7 +7,7 @@ export type { EmbedProxy } from "./proxy.js";
 export type { EmbedAddress } from "./protocol.js";
 
 export interface EmbedGate {
-  check(req: IncomingMessage, needsKey?: boolean): Verdict;
+  viewer(req: IncomingMessage): Verdict;
 }
 
 export interface EmbedSettings {
@@ -24,7 +24,7 @@ export function embedProxies(settings: EmbedSettings): EmbedStarter {
       target: productUrl,
       host: settings.host,
       recappPort: settings.port,
-      admit: (req) => settings.gate.check(req, true),
+      admit: (req) => settings.gate.viewer(req),
       driver: (stageOrigin) => driverSource(stageOrigin),
       onUse,
     });
