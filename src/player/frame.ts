@@ -133,8 +133,9 @@ export function showOf(source: ShowSource, cueSource: CueSource = estimateCues):
   const firstCue: number[] = [];
   timeline.segments.forEach((segment, segmentIndex) => {
     const text = points[segment.pointIndex]?.beats[segment.beatIndex]?.text ?? "";
-    const found = cueSource(text, segment.start, segment.end);
-    const list = found.length > 0 ? found : [{ text, start: segment.start, end: segment.end }];
+    const end = segment.clip ? Math.min(segment.end, segment.start + segment.clip.durationMs) : segment.end;
+    const found = cueSource(text, segment.start, end);
+    const list = found.length > 0 ? found : [{ text, start: segment.start, end }];
     firstCue.push(cues.length);
     for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" });
   });

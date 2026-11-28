@@ -27,9 +27,9 @@ export function segmentIndexAt(timeline: Timeline, time: number): number {
   let low = 0;
   let high = segments.length - 1;
   while (low < high) {
-    const middle = (low + high) >> 1;
-    if (time < segmentAt(timeline, middle).end) high = middle;
-    else low = middle + 1;
+    const middle = (low + high + 1) >> 1;
+    if (time >= segmentAt(timeline, middle).start) low = middle;
+    else high = middle - 1;
   }
   return low;
 }
