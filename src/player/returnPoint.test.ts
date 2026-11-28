@@ -130,3 +130,33 @@ test("with a bridge set, going back hands it the moment to resume at instead of 
   point.back();
   assert.equal(player.getState().status, "playing");
 });
+
+test("pressing play after the page was used goes through the bridge, and a plain play does not", () => {
+  const { player } = setup();
+  const bridged: number[] = [];
+  let used = false;
+  const point = new ReturnPoint(player, null, (time) => Math.floor(time / 1000) * 1000);
+  point.setBridge(
+    (target) => bridged.push(target),
+    () => used,
+  );
+  player.seek(2600);
+  point.leave(2600);
+  player.play();
+  assert.deepEqual(bridged, []);
+  assert.equal(player.getState().status, "playing");
+  assert.equal(point.get(), null);
+
+  player.pause();
+  player.seek(2600);
+  point.leave(2600);
+  used = true;
+  player.play();
+  assert.deepEqual(bridged, [2000]);
+  assert.notEqual(player.getState().status, "playing");
+  assert.equal(point.get(), null);
+
+  player.play();
+  assert.deepEqual(bridged, [2000]);
+  assert.equal(player.getState().status, "playing");
+});

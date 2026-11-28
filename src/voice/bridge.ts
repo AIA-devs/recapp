@@ -2,8 +2,8 @@ import type { SpokenPart } from "../ask/types.js";
 import type { Recap } from "../recap.js";
 import { recapLanguage } from "./language.js";
 
-export const BRIDGE_LINES = ["Okay, let's get back to the walkthrough.", "Alright, back to where we were.", "Good. Let's pick the walkthrough up again.", "Okay, back to the show."] as const;
-export const BRIDGE_TITLE = "Back to the walkthrough";
+export const BRIDGE_LINES = ["Now, let's get back to the demo.", "Okay, back to the demo.", "Alright, let's pick the demo up again.", "Good. Back to the demo."] as const;
+export const BRIDGE_TITLE = "Back to the demo";
 export const COVER_MS = 280;
 export const SILENT_HOLD_MS = 900;
 export const LINE_LIMIT_MS = 8000;
