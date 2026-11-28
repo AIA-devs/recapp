@@ -10,12 +10,16 @@ export const GUIDE_KEPT = 1000;
 
 export type GuideTarget = { kind: "inside"; openPath: string[] } | { kind: "picked"; id: string };
 
+function ended(label: string): string {
+  return /[.!?…]$/.test(label) ? label : `${label}.`;
+}
+
 export function insideLine(label: string): string {
-  return `We are inside ${label}. Ask what you want to know.`;
+  return `We are inside ${ended(label)} Ask what you want to know.`;
 }
 
 export function pickedLine(label: string): string {
-  return `You picked ${label}. What do you want to know about it?`;
+  return `You picked ${ended(label)} What do you want to know about it?`;
 }
 
 export function spokenLabel(label: string): string {
