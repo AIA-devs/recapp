@@ -9,6 +9,7 @@ import { Controls } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
+import { useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
 import { Stage } from "./Stage";
 import { Timeline } from "./Timeline";
@@ -20,6 +21,7 @@ export function Player() {
   const moment = useMoment();
   const scheme = useScheme();
   const live = useLive();
+  const back = useReturnToShow();
   const show = controls?.show;
 
   const chapters = useMemo<Chapter[]>(
@@ -65,7 +67,14 @@ export function Player() {
       />
       <Captions lines={lines} current={frame.cueIndex} />
       <Timeline player={player} time={state.time} marks={marks} chapters={chapters} />
-      <Controls player={player} state={state} last={chapters[chapters.length - 1]?.pointIndex === frame.pointIndex} images={images} />
+      <Controls
+        player={player}
+        state={state}
+        last={chapters[chapters.length - 1]?.pointIndex === frame.pointIndex}
+        images={images}
+        recordings={controls.recordings}
+        away={live?.view === "going" || live?.view === "live" || back?.at != null}
+      />
     </section>
   );
 }

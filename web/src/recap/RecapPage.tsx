@@ -13,6 +13,7 @@ import { SidePanel } from "../panel/SidePanel";
 import { Player } from "../player/Player";
 import { ReturnProvider } from "../player/ReturnToShow";
 import { isPlayable, showKey, ShowProvider, type PlayableRecap } from "../player/ShowProvider";
+import { useReplacedRecap } from "../player/voiceSwitch";
 import { Preparation } from "./Preparation";
 
 const POLL_MS = 1500;
@@ -28,7 +29,9 @@ function useStablePlayable(recap: RecapView | null): { key: string; recap: Playa
 }
 
 export function RecapPage({ id }: { id: string }) {
-  const loaded = usePolled<RecapView>(`/api/recaps/${encodeURIComponent(id)}`, POLL_MS, settled);
+  const polled = usePolled<RecapView>(`/api/recaps/${encodeURIComponent(id)}`, POLL_MS, settled);
+  const replaced = useReplacedRecap(id);
+  const loaded = replaced && polled.state === "ready" ? { state: "ready" as const, data: replaced } : polled;
   const title = loaded.state === "ready" ? loaded.data.brief?.title : undefined;
   const playable = useStablePlayable(loaded.state === "ready" ? loaded.data : null);
 

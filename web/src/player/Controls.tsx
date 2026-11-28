@@ -1,8 +1,11 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import type { PlayerController, PlayerState } from "../../../src/player/controller.js";
 import { clock } from "../format";
 import { keepFocus } from "./focus";
 import { NextIcon, PauseIcon, PlayIcon, PreviousIcon, ReplayIcon } from "./icons";
+import { SoundControl } from "./SoundControl";
+import { useNarration } from "./useNarration";
+import type { Recordings } from "./useRecordings";
 import type { SnapshotImages } from "./useSnapshots";
 
 function ControlButton({ label, testId, onClick, disabled, className, state, children }: { label: string; testId: string; onClick: () => void; disabled?: boolean; className?: string; state?: string; children: ReactNode }) {
@@ -13,7 +16,23 @@ function ControlButton({ label, testId, onClick, disabled, className, state, chi
   );
 }
 
-export function Controls({ player, state, last, images }: { player: PlayerController; state: PlayerState; last: boolean; images: SnapshotImages }) {
+export function Controls({
+  player,
+  state,
+  last,
+  images,
+  recordings,
+  away,
+}: {
+  player: PlayerController;
+  state: PlayerState;
+  last: boolean;
+  images: SnapshotImages;
+  recordings: Recordings;
+  away: boolean;
+}) {
+  const audioBox = useRef<HTMLDivElement>(null);
+  const narration = useNarration(audioBox, player.timeline, recordings, state, away);
   const { status } = state;
   const playing = status === "playing";
   const playLabel = playing ? "Pause (Space or K)" : status === "ended" ? "Play again (Space or K)" : "Play (Space or K)";
@@ -31,9 +50,11 @@ export function Controls({ player, state, last, images }: { player: PlayerContro
       </ControlButton>
       {status === "loading" && (
         <span className="controls-note" data-testid="loading-note">
-          Loading snapshots {images.settled} of {images.total}
+          {images.ready && recordings.total > 0 ? `Loading the narration ${recordings.settled} of ${recordings.total}` : `Loading snapshots ${images.settled} of ${images.total}`}
         </span>
       )}
+      <SoundControl narration={narration} />
+      <div className="narration-audio" hidden data-testid="narration" ref={audioBox} />
       <span className="time" data-testid="time">
         {clock(state.time)} / {clock(player.timeline.duration)}
       </span>

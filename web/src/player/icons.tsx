@@ -67,3 +67,16 @@ export function CursorIcon() {
     </svg>
   );
 }
+
+export function SpeakerIcon({ muted }: { muted: boolean }) {
+  return (
+    <Icon>
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+      {muted ? (
+        <path className="icon-line" d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" strokeLinecap="round" />
+      ) : (
+        <path className="icon-line" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" strokeLinecap="round" />
+      )}
+    </Icon>
+  );
+}

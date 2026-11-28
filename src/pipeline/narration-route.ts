@@ -1,5 +1,4 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Access } from "../access.js";
 import type { Recap, StageState } from "../recap.js";
 import type { RecapStore } from "../store.js";
 import type { VoiceProvider } from "../voice/types.js";
@@ -9,7 +8,6 @@ export const NARRATION_PATH = /^\/api\/recaps\/([a-f0-9]{8})\/narration$/;
 
 export interface NarrationRouteOptions {
   store: RecapStore;
-  access: Pick<Access, "localOnly">;
   preparing(id: string): boolean;
   provider?: () => Promise<VoiceProvider | null>;
   home?: string;
@@ -51,8 +49,7 @@ export function narrationRoutes(options: NarrationRouteOptions): (req: IncomingM
   return async (req, res) => {
     const match = NARRATION_PATH.exec(new URL(req.url ?? "/", "http://recapp.local").pathname);
     if (!match || req.method !== "POST") return false;
-    const verdict = options.access.localOnly(req);
-    if (!verdict.allowed) return reply(res, verdict.status, { error: verdict.message });
+    if (!(req.headers["content-type"] ?? "").startsWith("application/json")) return reply(res, 415, { error: "Send the request as application/json" });
     const id = match[1] ?? "";
     const recap = options.store.get(id);
     if (!recap) return reply(res, 404, { error: "No such recap" });
