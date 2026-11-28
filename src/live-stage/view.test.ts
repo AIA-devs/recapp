@@ -61,7 +61,7 @@ test("a stopped attempt shows its reason once and offers to try again", () => {
 
 test("on the live page failures, sleep and a lost connection are shown", () => {
   const live = stage({ mode: "live", connected: true, cause: "viewer", status: status("ready", { snapshotId: 2 }) });
-  assert.deepEqual(stageView(live, STEPS, null), { pill: null, cover: null, banner: null, toasts: [] });
+  assert.deepEqual(stageView(live, STEPS, null), { pill: null, cover: null, banner: null, toasts: [], back: "header" });
   assert.equal(stageView({ ...live, status: status("failed", { error: "Browser crashed" }) }, STEPS, null).cover?.detail, "Browser crashed");
   assert.equal(stageView({ ...live, status: status("asleep") }, STEPS, null).cover?.action, "Wake it");
   assert.equal(stageView({ ...live, connected: false }, STEPS, null).banner?.kind, "offline");
@@ -75,4 +75,22 @@ test("warnings and refusals are shown on the live page once and until dismissed"
   assert.deepEqual(stageView({ ...live, notice: "A dialog was answered with Cancel" }, STEPS, null).toasts.length, 1);
   const more = stageView({ ...live, notice: "Too much input" }, STEPS, "A dialog was answered with Cancel").toasts;
   assert.deepEqual(more, [{ kind: "notice", text: "Too much input" }]);
+});
+
+test("there is one way back to the show at a time: the frame's own while live, the cover's while a cover is up", () => {
+  const live = stage({ mode: "live", connected: true, cause: "app", status: status("ready", { snapshotId: 2 }) });
+  assert.equal(stageView(live, STEPS, null).back, "header");
+  for (const state of ["asleep", "failed"] as const) {
+    const covered = stageView({ ...live, status: status(state, { error: "x" }) }, STEPS, null);
+    assert.equal(covered.back, "cover");
+    assert.ok(covered.cover);
+  }
+  assert.equal(stageView(stage({ mode: "going", phase: "asked", connected: true, target: 2 }), STEPS, null).back, "cover");
+  assert.equal(stageView(stage({ status: status("ready") }), STEPS, null).back, null);
+});
+
+test("a live page that is still connecting says so instead of saying the connection was lost", () => {
+  const live = stage({ mode: "live", connected: false, cause: "app", status: null });
+  assert.match(stageView(live, STEPS, null).banner?.text ?? "", /Connecting to the live page/);
+  assert.match(stageView({ ...live, status: status("ready") }, STEPS, null).banner?.text ?? "", /lost/);
 });
