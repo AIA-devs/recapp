@@ -52,14 +52,16 @@ export function withoutBrowserBeats(presentation: Presentation): number {
   return dropped;
 }
 
-export function prompt(language: string | null, run: Run | null | undefined): string {
+export const CHANGES_SHOW = "This show covers only the changes in the brief, which they asked for while watching an earlier recap. Open the product where each change can be seen and show it as it is now. Do not go through the rest of the thread again.";
+
+export function prompt(language: string | null, run: Run | null | undefined, changesOnly = false): string {
   const mode = showMode(run);
   const intro =
     mode === "diagrams"
       ? "RECAPP will play it to the person like a video with your voice over it: you talk, and diagrams change on screen in front of them."
       : "RECAPP will play it to the person like a video with your voice over it: you talk, a real browser does what you say, and the screen changes in front of them.";
   const opening = mode === "browser" ? "Open with where things stand, with the product already on screen: what works and what does not." : "Open with where things stand: what works and what does not.";
-  return `Now prepare the show. ${intro} They can stop you at any point to ask a question.
+  return `Now prepare the show. ${intro} They can stop you at any point to ask a question.${changesOnly ? `\n\n${CHANGES_SHOW}` : ""}
 
 Split it into points, the few places worth stopping at. Each point is a list of beats in the order they happen:
 
@@ -83,7 +85,7 @@ export const script: Stage = {
     const { recap, adapter } = context;
     if (!recap.copyId) throw new Error("There is no copy of the thread to write the show");
     await context.note("The copy is writing the show");
-    const answer = await adapter.ask<Presentation>(recap.session, prompt(recap.options.language, recap.brief?.run), PRESENTATION_SCHEMA, {
+    const answer = await adapter.ask<Presentation>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope?.kind === "changes"), PRESENTATION_SCHEMA, {
       copyId: recap.copyId,
       model: recap.options.model ?? undefined,
     });
