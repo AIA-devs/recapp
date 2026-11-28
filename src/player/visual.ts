@@ -73,3 +73,36 @@ export function selectedElementOf(raw: unknown): SelectedElement | null {
   }
   return element.id === "" ? null : (element as SelectedElement);
 }
+
+export interface ReportedItem {
+  id: string;
+  label: string;
+  type: string;
+}
+
+export interface SelectionReport {
+  items: ReportedItem[];
+  openPath: string[];
+  text: string;
+}
+
+function itemOf(raw: unknown): ReportedItem | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { id, label, type } = raw as Record<string, unknown>;
+  if (typeof id !== "string" || id === "" || typeof label !== "string" || typeof type !== "string") return null;
+  return { id: id.slice(0, LIMITS.id), label: label.slice(0, LIMITS.label), type: type.slice(0, LIMITS.type) };
+}
+
+export function selectionReportOf(raw: unknown): SelectionReport | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const value = raw as Record<string, unknown>;
+  const items = Array.isArray(value.items) ? value.items.map(itemOf).filter((item): item is ReportedItem => item !== null) : [];
+  const openPath = Array.isArray(value.openPath) ? value.openPath.filter((id): id is string => typeof id === "string" && id !== "") : [];
+  return { items, openPath, text: typeof value.text === "string" ? value.text.slice(0, LIMITS.text) : "" };
+}
+
+export function selectionAfter(stored: SelectedElement | null, report: SelectionReport | null): SelectedElement | null {
+  if (!report) return null;
+  const item = report.items.find((candidate) => candidate.id === stored?.id) ?? report.items[0];
+  return item ? { id: item.id, label: item.label, type: item.type, text: report.text } : null;
+}
