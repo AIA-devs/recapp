@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { POINT_GAP_MS } from "../presentation.js";
 import { sampleShow, say, segmentOf, timelineOf } from "./testing.js";
 import {
   clampTime,
@@ -9,11 +10,9 @@ import {
   nextPointTime,
   pointIndexAt,
   playablePoints,
-  pointWaitingAt,
   previousBeatTime,
   previousPointTime,
   queryWithTime,
-  restMoment,
   segmentIndexAt,
   SWAP_AT,
   timeFromQuery,
@@ -41,14 +40,18 @@ test("keeps time inside the show", () => {
   assert.equal(clampTime(timeline, Number.NaN), 0);
 });
 
-test("rests on the last moment of a point, and on the very end of the show", () => {
-  assert.equal(restMoment(timeline, 0), first.end - 1);
-  assert.equal(restMoment(timeline, 2), timeline.duration);
-  assert.equal(pointWaitingAt(timeline, first.end - 1), 0);
-  assert.equal(pointWaitingAt(timeline, second.end - 1), 1);
-  assert.equal(pointWaitingAt(timeline, first.end - 2), null);
-  assert.equal(pointWaitingAt(timeline, timeline.duration), null);
-  assert.equal(pointIndexAt(timeline, restMoment(timeline, 1)), 1);
+test("the pause after a point belongs to that point and to its last beat", () => {
+  const lastOfFirst = timeline.segments.findIndex((segment) => segment.pointIndex === 1) - 1;
+  const segment = timeline.segments[lastOfFirst];
+  assert.ok(segment);
+  assert.equal(first.end, segment.end + POINT_GAP_MS);
+  assert.equal(second.start, first.end);
+  assert.equal(segmentIndexAt(timeline, segment.end), lastOfFirst);
+  assert.equal(segmentIndexAt(timeline, first.end - 1), lastOfFirst);
+  assert.equal(segmentIndexAt(timeline, first.end), lastOfFirst + 1);
+  assert.equal(pointIndexAt(timeline, segment.end + 500), 0);
+  assert.equal(nextBeatTime(timeline, segment.end + 500), second.start);
+  assert.equal(third.end, timeline.duration, "nothing follows the last point");
 });
 
 test("steps to the next beat and back to the start of this or the previous one", () => {
@@ -106,7 +109,7 @@ test("writes the moment into the address and keeps the rest of it", () => {
   assert.equal(queryWithTime("?x=1", 900), "?x=1&t=900");
 });
 
-test("points with no beats get no chapter, no waiting and are stepped over", () => {
+test("points with no beats get no chapter and are stepped over", () => {
   const quiet = { kind: "none", source: "", caption: "" } as const;
   const gapped = timelineOf([
     { title: "Empty first", relatesTo: [], beats: [], visual: quiet },
@@ -122,10 +125,6 @@ test("points with no beats get no chapter, no waiting and are stepped over", () 
   assert.deepEqual(marksOf(gapped).chapters.map((mark) => mark.pointIndex), [1, 3]);
   assert.equal(nextPlayablePoint(gapped, 1), 3);
   assert.equal(nextPlayablePoint(gapped, 3), null);
-  assert.equal(restMoment(gapped, 1), one.end - 1);
-  assert.equal(restMoment(gapped, 3), gapped.duration);
-  assert.equal(pointWaitingAt(gapped, one.end - 1), 1);
-  assert.equal(pointWaitingAt(gapped, gapped.duration), null);
   assert.equal(nextPointTime(gapped, 0), two.start);
   assert.equal(previousPointTime(gapped, two.start), one.start);
   assert.equal(pointIndexAt(gapped, 0), 1);

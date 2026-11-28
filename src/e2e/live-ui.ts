@@ -871,14 +871,14 @@ async function checkWith(
       await small.locator(READY).waitFor({ state: "visible", timeout: 15_000 });
       await small.locator(SURFACE).scrollIntoViewIfNeeded();
       await tap(small, '[data-testid="play"]');
-      await until(small, "the show to wait at the end of the point", 15_000, (seen) => seen.player === "waiting");
+      await until(small, "the show to play on at the end of the point", 15_000, (seen) => seen.player === "playing" && seen.time >= point.end - 1000);
       const rect = await surfaceRect(small);
       await small.touchscreen.tap(rect.left + rect.width * 0.43, rect.top + rect.height * 0.68);
       await sleep(1500);
       const ended = await look(small);
-      expect(ended.mode === "going" || ended.mode === "live", `A tap on the page while the show waited at the end of a point left the stage ${ended.mode} and the show ${ended.player}`);
-      expect(ended.player !== "playing", "A tap on the page while the show waited at the end of a point started the show instead of going live");
-      if (ended.mode !== "show") log(`live page: a tap at ${PHONE.width}x${PHONE.height} while the show waited at the end of a point went live, where the opening cover's own Back button sits`);
+      expect(ended.mode === "going" || ended.mode === "live", `A tap on the page while the show played on at the end of a point left the stage ${ended.mode} and the show ${ended.player}`);
+      expect(ended.player !== "playing", "A tap on the page while the show played on at the end of a point kept the show playing instead of going live");
+      if (ended.mode !== "show") log(`live page: a tap at ${PHONE.width}x${PHONE.height} while the show played on at the end of a point went live, where the opening cover's own Back button sits`);
     }
     await phone.close();
 

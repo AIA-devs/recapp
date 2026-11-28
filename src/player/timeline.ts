@@ -3,7 +3,6 @@ import type { Segment, Timeline } from "../presentation.js";
 export const SWAP_AT = 0.72;
 export const BEAT_RESTART_MS = 600;
 export const POINT_RESTART_MS = 1500;
-export const POINT_REST_MS = 1;
 
 function segmentAt(timeline: Timeline, index: number): Segment {
   const segment = timeline.segments[index];
@@ -49,17 +48,6 @@ export function nextPlayablePoint(timeline: Timeline, pointIndex: number): numbe
 function previousPlayablePoint(timeline: Timeline, pointIndex: number): number | null {
   const earlier = playablePoints(timeline).filter((index) => index < pointIndex);
   return earlier[earlier.length - 1] ?? null;
-}
-
-export function restMoment(timeline: Timeline, pointIndex: number): number {
-  return nextPlayablePoint(timeline, pointIndex) === null ? timeline.duration : Math.round(pointRange(timeline, pointIndex).end) - POINT_REST_MS;
-}
-
-export function pointWaitingAt(timeline: Timeline, time: number): number | null {
-  for (const index of playablePoints(timeline)) {
-    if (nextPlayablePoint(timeline, index) !== null && time === restMoment(timeline, index)) return index;
-  }
-  return null;
 }
 
 export function nextBeatTime(timeline: Timeline, time: number): number | null {

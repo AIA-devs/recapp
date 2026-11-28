@@ -10,7 +10,6 @@ import { seekBackPair, seekTargets, type SeekTarget } from "./checks.js";
 const PLAYER = '[data-testid="player"]';
 const READY = '[data-testid="player"]:not([data-status="loading"])';
 const PLAY_PAUSE = '[data-testid="play"]';
-const PROCEED = '[data-testid="continue"]';
 const TIMELINE = '[data-testid="timeline"]';
 const BRIEF_ITEM = '[data-testid="panel-brief"] [data-testid="brief-item"]';
 const TOLERANCE_MS = 60;
@@ -146,12 +145,6 @@ export async function checkPlayer(url: string, recap: Recap, screensDir: string)
       if (!ok) problems.push(message);
       return ok;
     };
-    const waitForEndOfPoint = () =>
-      page
-        .waitForSelector(PROCEED, { state: "visible", timeout: END_OF_POINT_LEAD_MS + 4000 })
-        .then(() => true)
-        .catch(() => false);
-
     await page.goto(url, { waitUntil: "load" });
     await page.locator(PLAYER).waitFor({ state: "visible", timeout: 15_000 });
     const loaded = await page
@@ -184,40 +177,41 @@ export async function checkPlayer(url: string, recap: Recap, screensDir: string)
     expect(playing.time > initial.time + 500, `Time did not advance after pressing Space: ${seconds(initial.time)} then ${seconds(playing.time)}`);
     await shoot("02-playing.png");
 
-    const firstPoint = timeline.points[0];
-    const secondPoint = timeline.points[1];
-    if (firstPoint && secondPoint && firstPoint.end > firstPoint.start && secondPoint.end > secondPoint.start) {
-      const goOnWith = async (how: string, act: () => Promise<void>, screenshot: string | null): Promise<void> => {
-        await seek(page, Math.max(firstPoint.start, firstPoint.end - END_OF_POINT_LEAD_MS), duration);
-        if ((await state()).status !== "playing") await page.click(PLAY_PAUSE);
-        if (!expect(await waitForEndOfPoint(), `The player did not stop at the end of the first point before trying ${how}`)) return;
-        const atEnd = await state();
-        await page.waitForTimeout(800);
-        const later = await state();
-        expect(atEnd.status === "waiting", `At the end of the first point the player is ${atEnd.status} instead of waiting`);
-        expect(Math.abs(atEnd.time - firstPoint.end) < TOLERANCE_MS, `It stopped at ${seconds(atEnd.time)}, not at the end of the point (${seconds(firstPoint.end)})`);
-        expect(Math.abs(later.time - atEnd.time) < 1, "Time kept moving while the player waited at the end of the point");
-        expect(atEnd.point === 0, `While waiting, point ${atEnd.point + 1} is marked current instead of point 1`);
-        if (screenshot) await shoot(screenshot);
-
-        await act();
-        await page.waitForTimeout(1000);
-        const resumed = await state();
-        expect(resumed.status === "playing", `${how} at the end of the first point did not play on: the player is ${resumed.status}`);
-        expect(
-          resumed.time > secondPoint.start && resumed.time < secondPoint.start + 2500,
-          `${how} at the end of the first point went on at ${seconds(resumed.time)} instead of from ${seconds(secondPoint.start)}`,
-        );
-        expect(resumed.point === 1 || resumed.time >= secondPoint.end, `After ${how}, point ${resumed.point + 1} is current instead of point 2`);
-        expect(!resumed.waiting, `The control to continue is still shown after ${how}`);
-      };
-
-      await goOnWith("the control to continue", () => page.click(PROCEED), "03-end-of-point.png");
-      await shoot("04-next-point.png");
-      await goOnWith("Play", () => page.click(PLAY_PAUSE), null);
-      await goOnWith("Enter", () => page.keyboard.press("Enter"), null);
-    } else {
-      warnings.push("The show does not start with two points that have beats, so stopping between points was not checked");
+    const boundaries = timeline.points.flatMap((range, index) => {
+      const next = timeline.points.slice(index + 1).find((candidate) => candidate.end > candidate.start);
+      return range.end > range.start && next ? [{ index, range, next, nextIndex: timeline.points.indexOf(next) }] : [];
+    });
+    if (boundaries.length === 0) warnings.push("The show has only one point with beats, so going on between points was not checked");
+    for (const [number, { index, range, next, nextIndex }] of boundaries.entries()) {
+      await seek(page, Math.max(range.start, range.end - END_OF_POINT_LEAD_MS), duration);
+      if ((await state()).status !== "playing") await page.click(PLAY_PAUSE);
+      const before = await state();
+      expect(before.status === "playing", `Before the end of point ${index + 1} the player is ${before.status} instead of playing`);
+      const passed = await page
+        .waitForFunction((at) => Number(document.querySelector<HTMLElement>('[data-testid="player"]')?.dataset.time ?? "0") > at, next.start + 600, { timeout: END_OF_POINT_LEAD_MS + 6000 })
+        .then(() => true)
+        .catch(() => false);
+      const after = await state();
+      expect(passed, `The show did not go on from point ${index + 1} into point ${nextIndex + 1}: it is ${after.status} at ${seconds(after.time)}`);
+      expect(after.status === "playing", `After the end of point ${index + 1} the player is ${after.status} instead of playing`);
+      expect(after.point === nextIndex, `After the end of point ${index + 1}, point ${after.point + 1} is current instead of point ${nextIndex + 1}`);
+      expect(!after.waiting, `A control to continue is shown after the end of point ${index + 1}`);
+      if (number === 0) await shoot("03-next-point.png");
+    }
+    const ending = timeline.points.filter((range) => range.end > range.start).at(-1);
+    if (ending) {
+      await seek(page, Math.max(ending.start, duration - END_OF_POINT_LEAD_MS), duration);
+      if ((await state()).status !== "playing") await page.click(PLAY_PAUSE);
+      const ended = await page
+        .waitForSelector('[data-testid="player"][data-status="ended"]', { timeout: END_OF_POINT_LEAD_MS + 4000 })
+        .then(() => true)
+        .catch(() => false);
+      expect(ended, `The show did not stop at its own end: it is ${(await state()).status}`);
+      await shoot("04-ended.png");
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(300);
+      const again = await state();
+      expect(again.status === "playing" && again.time < 1500, `Play at the end did not play again from the start: ${again.status} at ${seconds(again.time)}`);
     }
 
     if ((await state()).status === "playing") await page.keyboard.press("Space");
