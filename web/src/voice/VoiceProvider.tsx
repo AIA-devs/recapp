@@ -26,6 +26,8 @@ export interface VoiceValue {
   noted: string | null;
   panelOpen: boolean;
   panelTab: string | null;
+  railSlot: HTMLElement | null;
+  setRailSlot(slot: HTMLElement | null): void;
   setPanelOpen(open: boolean): void;
   openPanel(tab: string): void;
   setPanelTab(tab: string): void;
@@ -143,6 +145,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   const [preferences] = useState(stored);
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<string | null>(null);
+  const [railSlot, setRailSlot] = useState<HTMLElement | null>(null);
   const [engine, setEngine] = useState<VoiceEngine | null>(null);
   const idle = useMemo(() => initialVoice(preferences), [preferences]);
 
@@ -277,6 +280,8 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       noted,
       panelOpen,
       panelTab,
+      railSlot,
+      setRailSlot,
       setPanelOpen,
       setPanelTab,
       openPanel: (tab) => {
@@ -288,7 +293,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       hold: () => engine?.dispatch({ type: "hold" }),
       release: () => engine?.dispatch({ type: "release" }),
     }),
-    [engine, state, spoken, saying, activity, noted, panelOpen, panelTab],
+    [engine, state, spoken, saying, activity, noted, panelOpen, panelTab, railSlot],
   );
 
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;
