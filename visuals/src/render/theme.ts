@@ -2,10 +2,27 @@ import { MONO, SANS, TEXT } from "./fonts.js";
 
 export const CSS = `
 .rv-root {
-  --rv-paper: #faf9f6;
-  --rv-middle: #8e8a83;
-  --rv-ink: #1e1d1b;
-  --rv-accent: #e5177e;
+  --rv-bg: var(--rv-canvas);
+  --rv-surface: var(--rv-paper);
+  --rv-frame-fill: var(--rv-raised);
+  --rv-open-fill: var(--rv-raised);
+  --rv-line: var(--rv-rule);
+  --rv-edge: var(--rv-ink);
+  --rv-mid: var(--rv-middle);
+  --rv-frame-line: var(--rv-rule);
+  --rv-text: var(--rv-ink);
+  --rv-text-2: var(--rv-middle);
+  --rv-text-3: var(--rv-middle);
+  --rv-accent-line: var(--rv-accent);
+  --rv-accent-text: var(--rv-accent);
+  --rv-accent-fill: var(--rv-accent);
+  --rv-strong: var(--rv-ink);
+  --rv-on-strong: var(--rv-on-accent);
+  --rv-note-bg: var(--rv-ink);
+  --rv-note-text: var(--rv-paper);
+  --rv-hatch: color-mix(in srgb, var(--rv-ink) 30%, transparent);
+  --rv-ring: var(--rv-ink);
+  --rv-halo: var(--rv-accent-soft);
   position: relative;
   display: block;
   width: 100%;
@@ -36,53 +53,27 @@ export const CSS = `
 }
 .rv-root, .rv-root * { transition: none; animation: none; }
 .rv-root * { letter-spacing: normal; word-spacing: normal; text-transform: none; font-style: normal; font-variant: normal; text-shadow: none; }
-.rv-root[data-theme="light"] {
-  --rv-bg: color-mix(in srgb, var(--rv-paper) 91%, var(--rv-middle));
-  --rv-surface: var(--rv-paper);
-  --rv-frame-fill: color-mix(in srgb, var(--rv-paper) 82%, var(--rv-middle));
-  --rv-open-fill: color-mix(in srgb, var(--rv-paper) 94%, var(--rv-middle));
-  --rv-line: var(--rv-ink);
-  --rv-edge: color-mix(in srgb, var(--rv-ink) 74%, var(--rv-middle));
-  --rv-mid: color-mix(in srgb, var(--rv-middle) 86%, var(--rv-ink));
-  --rv-frame-line: color-mix(in srgb, var(--rv-middle) 70%, var(--rv-paper));
-  --rv-text: var(--rv-ink);
-  --rv-text-2: color-mix(in srgb, var(--rv-ink) 52%, var(--rv-middle));
-  --rv-text-3: color-mix(in srgb, var(--rv-middle) 62%, var(--rv-ink));
-  --rv-accent-line: var(--rv-accent);
-  --rv-accent-text: color-mix(in srgb, var(--rv-accent) 76%, var(--rv-ink));
-  --rv-accent-fill: color-mix(in srgb, var(--rv-accent) 84%, var(--rv-ink));
-  --rv-on-accent: var(--rv-paper);
-  --rv-strong: var(--rv-ink);
-  --rv-on-strong: var(--rv-paper);
-  --rv-note-bg: var(--rv-ink);
-  --rv-note-text: var(--rv-paper);
-  --rv-hatch: color-mix(in srgb, var(--rv-ink) 30%, transparent);
-  --rv-ring: var(--rv-ink);
-  --rv-halo: color-mix(in srgb, var(--rv-accent) 28%, transparent);
+.rv-root, .rv-root[data-theme="light"] {
+  --rv-paper: #ffffff;
+  --rv-middle: #666666;
+  --rv-ink: #171717;
+  --rv-accent: #2b16ff;
+  --rv-canvas: #fafafa;
+  --rv-raised: #f2f2f2;
+  --rv-rule: #d4d4d4;
+  --rv-accent-soft: #ebe9ff;
+  --rv-on-accent: #ffffff;
 }
 .rv-root[data-theme="dark"] {
-  --rv-bg: color-mix(in srgb, var(--rv-ink) 93%, var(--rv-middle));
-  --rv-surface: color-mix(in srgb, var(--rv-ink) 81%, var(--rv-middle));
-  --rv-frame-fill: color-mix(in srgb, var(--rv-ink) 87%, var(--rv-middle));
-  --rv-open-fill: color-mix(in srgb, var(--rv-ink) 90%, var(--rv-middle));
-  --rv-line: color-mix(in srgb, var(--rv-paper) 86%, var(--rv-middle));
-  --rv-edge: color-mix(in srgb, var(--rv-paper) 64%, var(--rv-middle));
-  --rv-mid: var(--rv-middle);
-  --rv-frame-line: color-mix(in srgb, var(--rv-middle) 62%, var(--rv-ink));
-  --rv-text: var(--rv-paper);
-  --rv-text-2: color-mix(in srgb, var(--rv-paper) 62%, var(--rv-middle));
-  --rv-text-3: color-mix(in srgb, var(--rv-middle) 80%, var(--rv-paper));
-  --rv-accent-line: color-mix(in srgb, var(--rv-accent) 86%, var(--rv-paper));
-  --rv-accent-text: color-mix(in srgb, var(--rv-accent) 58%, var(--rv-paper));
-  --rv-accent-fill: color-mix(in srgb, var(--rv-accent) 66%, var(--rv-paper));
-  --rv-on-accent: var(--rv-ink);
-  --rv-strong: var(--rv-paper);
-  --rv-on-strong: var(--rv-ink);
-  --rv-note-bg: var(--rv-paper);
-  --rv-note-text: var(--rv-ink);
-  --rv-hatch: color-mix(in srgb, var(--rv-paper) 26%, transparent);
-  --rv-ring: var(--rv-paper);
-  --rv-halo: color-mix(in srgb, var(--rv-accent) 34%, transparent);
+  --rv-paper: #111111;
+  --rv-middle: #a1a1a1;
+  --rv-ink: #ededed;
+  --rv-accent: #7f73ff;
+  --rv-canvas: #0a0a0a;
+  --rv-raised: #1a1a1a;
+  --rv-rule: #333333;
+  --rv-accent-soft: #1b1742;
+  --rv-on-accent: #0a0a0a;
 }
 .rv-root svg.rv-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 0 0; }
 .rv-root text { font-family: ${SANS}; font-kerning: normal; }
@@ -98,9 +89,9 @@ export const CSS = `
 .rv-root .rv-outline.rv-m-added { stroke: var(--rv-accent-line); stroke-width: 2.1; }
 .rv-root .rv-outline.rv-m-changed { stroke: var(--rv-accent-line); stroke-width: 2.1; stroke-dasharray: 6 4; }
 .rv-root .rv-outline.rv-m-removed { stroke: var(--rv-mid); stroke-width: 1.6; stroke-dasharray: 5 4; }
-.rv-root .rv-detail { fill: none; stroke: var(--rv-line); stroke-width: 1.2; opacity: 0.55; }
-.rv-root .rv-kind { fill: none; stroke: var(--rv-text-2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.rv-root .rv-kind .rv-solid { fill: var(--rv-text-2); stroke: none; }
+.rv-root .rv-detail { fill: none; stroke: var(--rv-line); stroke-width: 1.2; }
+.rv-root .rv-kind { fill: none; stroke: var(--rv-text); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.rv-root .rv-kind .rv-solid { fill: var(--rv-text); stroke: none; }
 .rv-root .rv-label { fill: var(--rv-text); font-size: ${TEXT.label.size}px; font-weight: ${TEXT.label.weight}; }
 .rv-root .rv-sublabel { fill: var(--rv-text-2); font-size: ${TEXT.sublabel.size}px; font-weight: ${TEXT.sublabel.weight}; }
 .rv-root .rv-sublabel.rv-mono { font-size: ${TEXT.sublabelMono.size}px; }
