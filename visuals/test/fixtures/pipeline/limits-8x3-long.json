@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "upload-limits",
+  "template": "pipeline",
+  "title": "An image upload, from the request to the thumbnails",
+  "summary": "Eight stages in three lanes, every text at its recommended length: the virus scan the work added sits in the middle.",
+  "item": "Upload img_2041.png (4.2 MB)",
+  "lanes": [
+    { "id": "api", "label": "API process on the web node" },
+    { "id": "worker", "label": "Background image worker" },
+    { "id": "storage", "label": "Object storage buckets" }
+  ],
+  "stages": [
+    { "id": "receive", "label": "Receive the upload request", "sublabel": "POST /images, multipart body", "lane": "api", "note": "The handler reads the multipart body into a stream.", "ref": [{ "file": "api/images.ts", "line": 14, "symbol": "uploadImage" }] },
+    { "id": "validate", "label": "Check size and content type", "sublabel": "rejects files over 20 MB", "lane": "api" },
+    { "id": "temp", "label": "Store in a temporary bucket", "sublabel": "tmp/uploads/<uuid>.bin", "lane": "storage" },
+    { "id": "enqueue", "label": "Enqueue the processing job", "sublabel": "queue image-jobs, priority 2", "lane": "api" },
+    { "id": "scan", "label": "Scan for viruses with ClamAV", "sublabel": "worker/scan.ts, about 2 s", "lane": "worker", "change": "added", "note": "New in this work: every upload is scanned before it is processed." },
+    { "id": "resize", "label": "Resize to three thumbnails", "sublabel": "sharp, 64, 256 and 1024 px", "lane": "worker" },
+    { "id": "publish", "label": "Move to the public bucket", "sublabel": "public/images/<id>.webp", "lane": "storage" },
+    { "id": "notify", "label": "Notify the user by websocket", "sublabel": "event image.ready to the tab", "lane": "api" }
+  ],
+  "steps": [
+    { "say": "An image upload passes eight stages in three places.", "title": "An image upload, from the request to the thumbnails" },
+    { "part": "The request", "say": "The API receives the upload.", "at": "receive" },
+    { "say": "It checks the size and the type.", "at": "validate", "callout": [{ "at": "validate", "text": "Files over 20 MB stop here with a 413, before anything is stored." }] },
+    { "say": "The file goes to a temporary bucket.", "at": "temp" },
+    { "say": "A job is queued for the worker.", "at": "enqueue", "set": { "enqueue": { "badge": "job #8812" } } },
+    { "part": "The scan", "say": "The worker scans the file first: this is what the work added.", "at": "scan", "pulse": ["scan"], "callout": [
+      { "at": "scan", "text": "New: every upload is scanned before anything else touches the file." },
+      { "at": "temp", "text": "The file waits in the temporary bucket until the scan is clean." },
+      { "at": "publish", "text": "Nothing reaches the public bucket without a clean scan first." }
+    ] },
+    { "say": "A large file takes a while to scan.", "set": { "scan": { "status": "busy", "badge": "2.1 s so far" } } },
+    { "part": "After the scan", "say": "Clean: the worker resizes the image.", "at": "resize", "set": { "scan": { "status": null, "badge": null } } },
+    { "say": "The thumbnails move to the public bucket.", "at": "publish" },
+    { "say": "The user's tab is told the image is ready.", "at": "end", "set": { "notify": { "badge": "sent" } }, "focus": ["scan", "notify"] }
+  ]
+}

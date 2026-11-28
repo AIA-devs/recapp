@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "cache-twice",
+  "template": "pipeline",
+  "title": "The same lookup before and after the cache",
+  "stages": [
+    { "id": "key", "label": "Build cache key", "sublabel": "price:<sku>" },
+    { "id": "cache", "label": "Read the cache", "sublabel": "redis GET", "change": "added" },
+    { "id": "db", "label": "Query the database", "sublabel": "prices table" },
+    { "id": "reply", "label": "Reply", "sublabel": "JSON" }
+  ],
+  "steps": [
+    { "part": "Before", "say": "Before the work, every lookup went to the database.", "set": { "cache": { "status": "off", "badge": "not yet" } } },
+    { "say": "The key is built.", "at": "key" },
+    { "say": "There is no cache yet, so the lookup goes straight to the database.", "at": "db" },
+    { "say": "The reply is sent.", "at": "end" },
+    { "part": "After", "say": "After the work, the same lookup starts again.", "at": "start", "set": { "cache": { "status": null, "badge": null } } },
+    { "say": "The cache answers.", "at": "cache", "set": { "cache": { "badge": "hit" } }, "pulse": ["cache"] },
+    { "say": "The database is skipped.", "at": "end", "set": { "db": { "status": "off", "badge": "skipped" } } }
+  ]
+}
