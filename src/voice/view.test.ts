@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTIVITY_LABELS, conversationCaption, notedLine, initialVoice, listening, micBadge, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
+import { ACTIVITY_LABELS, conversationCaption, hintFor, NOT_CAUGHT, notedLine, initialVoice, listening, micBadge, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
 
 function play(state: VoiceState, ...events: VoiceEvent[]): { state: VoiceState; effects: VoiceEffect[] } {
   const effects: VoiceEffect[] = [];
@@ -250,4 +250,21 @@ test("the note of a recorded change is its first sentence, cut at a word when it
   assert.equal(notedLine("Make it blue\nand larger"), "Noted: Make it blue");
   const long = notedLine(`Change ${"the very long name of a thing ".repeat(8)}`);
   assert.ok(long.length <= 120 && long.endsWith("…") && !long.endsWith(" …"), long);
+});
+
+test("when nothing was caught the microphone says so for a moment, also after the show went on", () => {
+  const transcribing = play(ready(), { type: "speechStart" }, { type: "speechEnd" }).state;
+  const empty = voiceStep(transcribing, { type: "transcript", turn: 1, text: "" }).state;
+  assert.equal(hintFor(transcribing, empty), NOT_CAUGHT);
+  const playing = voiceStep(empty, { type: "showPlaying" }).state;
+  assert.equal(playing.note, null);
+  assert.equal(hintFor(empty, playing), null);
+  assert.equal(micBadge(playing, true, null, NOT_CAUGHT).text, "Did not catch that");
+  assert.equal(micBadge(playing, true, null, null).text, "Listening");
+  assert.equal(micBadge(voiceStep(playing, { type: "speechStart" }).state, true, null, NOT_CAUGHT).text, "Hearing you");
+  assert.equal(micBadge(voiceStep(playing, { type: "mute", on: true }).state, true, null, NOT_CAUGHT).text, "Muted");
+  const hearing = voiceStep(ready(), { type: "speechStart" }).state;
+  assert.equal(hintFor(hearing, voiceStep(hearing, { type: "speechDropped" }).state), NOT_CAUGHT);
+  const thinking = voiceStep(transcribing, { type: "transcript", turn: 1, text: "Why?" }).state;
+  assert.equal(hintFor(thinking, voiceStep(thinking, { type: "askFailed", turn: 1, reason: "Too many questions are waiting." }).state), null);
 });

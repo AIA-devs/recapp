@@ -24,6 +24,7 @@ export interface VoiceValue {
   saying: string | null;
   activity: ActivityKind | null;
   noted: string | null;
+  hint: string | null;
   panelOpen: boolean;
   panelTab: string | null;
   railSlot: HTMLElement | null;
@@ -198,6 +199,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   const saying = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSaying ?? (() => null));
   const activity = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getActivity ?? (() => null));
   const noted = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getNoted ?? (() => null));
+  const hint = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getHint ?? (() => null));
 
   const tap = conversation?.tap;
   const questions = conversation?.conversation;
@@ -278,6 +280,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       saying,
       activity,
       noted,
+      hint,
       panelOpen,
       panelTab,
       railSlot,
@@ -293,7 +296,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       hold: () => engine?.dispatch({ type: "hold" }),
       release: () => engine?.dispatch({ type: "release" }),
     }),
-    [engine, state, spoken, saying, activity, noted, panelOpen, panelTab, railSlot],
+    [engine, state, spoken, saying, activity, noted, hint, panelOpen, panelTab, railSlot],
   );
 
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;
