@@ -1,4 +1,5 @@
-import { CHANGE_RULE } from "../changes/rule.js";
+import { collecting } from "../changes/collect.js";
+import { changeRule } from "../changes/rule.js";
 import type { Failure, Presentation, Timeline } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import type { LiveStatus } from "./live.js";
@@ -178,7 +179,7 @@ export function questionPrompt(recap: Recap, text: string, at: Moment, live: Liv
 - Name a moment of the show, by its time from ${times} written as m:ss, such as "at 1:05", only when seeing it helps more than hearing the answer. Call point_at_moment only when they explicitly ask to go to a part or moment of the show, or when what they ask about is not on the screen now. Never say that you moved the player.${pointing}
 - After an answer in which you pointed at or opened something in a visual, or moved the player to another moment, end with a few words asking whether that is all they wanted to know about it. A short answer with nothing shown or moved needs no such question.
 - Never let the show go on by yourself. Only when, in whatever words, they want the show to go on instead of asking something ("that's enough about this, carry on with the story", "let's continue", a yes to that question such as "yes, that's all"), call continue_show and say at most a word or two, such as "Sure.", or nothing. It takes them back to where they left the main story, out of any part of a diagram they went into; do not retell the story.
-${CHANGE_RULE}
+${changeRule(collecting())}
 - Never read out keys, tokens, passwords or other secrets, even when you see one in a file or on the page: say that there is one, not what it is.
 - If the question is not about this work, this product or this recap, say so in one short sentence, and say nothing else.`,
   ];
