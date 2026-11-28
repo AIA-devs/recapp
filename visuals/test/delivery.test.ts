@@ -75,7 +75,7 @@ describe("validateVisual", () => {
   });
 
   it("reports a template this build does not draw as an error on template, listing what it draws", () => {
-    for (const template of ["sequence", "flwo"]) {
+    for (const template of ["pipeline", "flwo"]) {
       const result = validateVisual({ template, data: { title: "T" }, steps: [{}] });
       expect(result.ok).toBe(false);
       if (result.ok) continue;
@@ -100,7 +100,7 @@ describe("mount", () => {
     const { m } = mounted();
     expect(m.viz.step).toBe(-1);
     const host = new FakeHost();
-    expect(() => mountWithHost(host, host.container(), { template: "sequence", data: { title: "T" }, steps: [{}] }, { theme: "dark" })).toThrow(VizValidationError);
+    expect(() => mountWithHost(host, host.container(), { template: "pipeline", data: { title: "T" }, steps: [{}] }, { theme: "dark" })).toThrow(VizValidationError);
   });
 
   it("goTo jumps without animation, and throws RangeError out of range", { timeout: 30000 }, () => {
@@ -241,7 +241,7 @@ describe("the built module in Node without a DOM", () => {
       const visual = lib.validateVisual({ template, data, steps });
       const plain = lib.validateScene(scene);
       const listed = lib.listSteps(scene);
-      const bad = lib.validateVisual({ template: "sequence", data: { title: "T" }, steps: [{}] });
+      const bad = lib.validateVisual({ template: "pipeline", data: { title: "T" }, steps: [{}] });
       console.log(JSON.stringify({ visual: visual.ok, plain: plain.ok, steps: listed.length, bad: bad.ok, mount: typeof lib.mount }));
     `;
     const out = execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify(example("flow-order-emails"))], { encoding: "utf8" });
