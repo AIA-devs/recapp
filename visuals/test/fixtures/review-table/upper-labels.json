@@ -1,0 +1,141 @@
+{
+ "version": 1,
+ "id": "review-upper",
+ "template": "table",
+ "title": "Uppercase column names",
+ "tables": [
+  {
+   "id": "cust",
+   "label": "CUSTOMER_BILLING_ADDRESSES",
+   "columns": [
+    {
+     "id": "a",
+     "label": "CUSTOMER_BILLING_ADDRESS_ID"
+    },
+    {
+     "id": "b",
+     "label": "WAREHOUSE_MANAGEMENT_MODE"
+    },
+    {
+     "id": "c",
+     "label": "MAXIMUM_WITHDRAWAL_AMOUNT",
+     "align": "right"
+    },
+    {
+     "id": "d",
+     "label": "MEMBERSHIP_WAIVER_WINDOW"
+    },
+    {
+     "id": "e",
+     "label": "ID"
+    }
+   ],
+   "rows": [
+    {
+     "id": "r1",
+     "cells": {
+      "a": 1,
+      "b": "AUTO",
+      "c": 100,
+      "d": "NONE",
+      "e": 1
+     }
+    },
+    {
+     "id": "r2",
+     "cells": {
+      "a": 2,
+      "b": "AUTO",
+      "c": 200,
+      "d": "NONE",
+      "e": 2
+     }
+    },
+    {
+     "id": "r3",
+     "cells": {
+      "a": 3,
+      "b": "AUTO",
+      "c": 300,
+      "d": "NONE",
+      "e": 3
+     }
+    },
+    {
+     "id": "r4",
+     "cells": {
+      "a": 4,
+      "b": "AUTO",
+      "c": 400,
+      "d": "NONE",
+      "e": 4
+     }
+    },
+    {
+     "id": "r5",
+     "cells": {
+      "a": 5,
+      "b": "AUTO",
+      "c": 500,
+      "d": "NONE",
+      "e": 5
+     }
+    },
+    {
+     "id": "r6",
+     "cells": {
+      "a": 6,
+      "b": "AUTO",
+      "c": 600,
+      "d": "NONE",
+      "e": 6
+     }
+    },
+    {
+     "id": "r7",
+     "cells": {
+      "a": 7,
+      "b": "AUTO",
+      "c": 700,
+      "d": "NONE",
+      "e": 7
+     }
+    },
+    {
+     "id": "r8",
+     "cells": {
+      "a": 8,
+      "b": "AUTO",
+      "c": 800,
+      "d": "NONE",
+      "e": 8
+     }
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "say": "a"
+  },
+  {
+   "apply": [
+    {
+     "table": "cust",
+     "update": "r1",
+     "cells": {
+      "b": "MANUAL"
+     }
+    }
+   ]
+  },
+  {
+   "mark": {
+    "cust.b": "changed"
+   }
+  },
+  {
+   "say": "d"
+  }
+ ]
+}

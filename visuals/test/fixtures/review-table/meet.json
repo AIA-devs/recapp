@@ -1,0 +1,154 @@
+{
+ "version": 1,
+ "id": "review-meet",
+ "template": "table",
+ "title": "Operations that meet",
+ "tables": [
+  {
+   "id": "t",
+   "label": "jobs",
+   "columns": [
+    {
+     "id": "id",
+     "label": "id",
+     "align": "right"
+    },
+    {
+     "id": "state",
+     "label": "state"
+    },
+    {
+     "id": "owner",
+     "label": "owner"
+    },
+    {
+     "id": "amount",
+     "label": "amount",
+     "align": "right"
+    }
+   ],
+   "rows": [
+    {
+     "id": "r1",
+     "cells": {
+      "id": 1,
+      "state": "waiting-for-upstream-ack",
+      "owner": "ana",
+      "amount": 10.5
+     }
+    },
+    {
+     "id": "r2",
+     "cells": {
+      "id": 2,
+      "state": "done",
+      "owner": "ben",
+      "amount": 1250
+     }
+    },
+    {
+     "id": "r3",
+     "cells": {
+      "id": 3,
+      "state": "done",
+      "owner": null,
+      "amount": 7
+     }
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "say": "Before."
+  },
+  {
+   "say": "r1 leaves the long state; amount of r2 shrinks.",
+   "apply": [
+    {
+     "table": "t",
+     "update": "r1",
+     "cells": {
+      "state": "ok",
+      "amount": 3
+     }
+    },
+    {
+     "table": "t",
+     "update": "r2",
+     "cells": {
+      "amount": 1234567.25
+     }
+    }
+   ]
+  },
+  {
+   "say": "r1 again, with a long new value; r2's amount again.",
+   "apply": [
+    {
+     "table": "t",
+     "update": "r1",
+     "cells": {
+      "state": "rescheduled-by-operator",
+      "amount": 0.1
+     }
+    },
+    {
+     "table": "t",
+     "update": "r2",
+     "cells": {
+      "amount": 1
+     }
+    }
+   ]
+  },
+  {
+   "say": "A column is added and removed later; a row is inserted and updated.",
+   "apply": [
+    {
+     "table": "t",
+     "addColumn": {
+      "id": "tmp",
+      "label": "tmp_flag"
+     },
+     "fill": true
+    },
+    {
+     "table": "t",
+     "insert": {
+      "id": "r4",
+      "cells": {
+       "id": 4,
+       "state": "new",
+       "owner": "cy"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "say": "Update the inserted row and the new column, then remove it.",
+   "apply": [
+    {
+     "table": "t",
+     "update": "r4",
+     "cells": {
+      "tmp": false,
+      "amount": -0.5
+     }
+    },
+    {
+     "table": "t",
+     "removeColumn": "tmp"
+    },
+    {
+     "table": "t",
+     "delete": "r2"
+    }
+   ]
+  },
+  {
+   "say": "End."
+  }
+ ]
+}
