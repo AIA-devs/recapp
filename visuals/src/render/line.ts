@@ -1,11 +1,11 @@
 import { MARKS, LINE_STATUSES, type Mark, type Status } from "../core/schema.js";
 import type { ObjectFrame } from "../core/object-frames.js";
-import type { Rect, ViewEnv } from "../core/template.js";
+import type { Cover, Rect, ViewEnv } from "../core/template.js";
 import { mix } from "../core/frame.js";
 import { Polyline, sampleCubics, type Cubic, type Point } from "../layout/geometry.js";
 import { TEXT } from "./fonts.js";
 import { chevron, markGlyph, statusGlyph } from "./glyphs.js";
-import { dimOpacity, GlyphSlot, pair, weight } from "./facts.js";
+import { dimOpacity, GLYPH_HALF, GlyphSlot, pair, weight } from "./facts.js";
 import { make, round, setAttr, setOpacity } from "./svg.js";
 import { TextBlock } from "./text.js";
 
@@ -98,6 +98,7 @@ export class LineView {
   private readonly rings: SVGPathElement[] = [];
   private readonly lines: { line: SVGPathElement; arrow: SVGPathElement; mark: Mark | null | undefined }[] = [];
   private readonly labels: TextBlock[];
+  private shown = 0;
   private readonly status: GlyphSlot<Status>;
   private readonly mark: GlyphSlot<Mark>;
 
@@ -144,8 +145,19 @@ export class LineView {
     };
   }
 
+  covers(): Cover[] {
+    if (this.shown <= 0) return [];
+    const out: Cover[] = [];
+    const status = this.status.cover((key) => (key === "active" ? { w: 7.5, h: 7.5 } : key === "idle" ? null : GLYPH_HALF.status(key)));
+    const mark = this.mark.cover(GLYPH_HALF.mark);
+    if (status) out.push(status);
+    if (mark) out.push(mark);
+    return out;
+  }
+
   draw(frame: ObjectFrame, highlight: number, amount = 1): void {
     const opacity = frame.visible * dimOpacity(frame) * amount;
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     if (opacity <= 0) return;
     setOpacity(this.highlight, highlight);

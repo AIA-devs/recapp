@@ -1,6 +1,6 @@
 import type { Tween } from "../core/frame.js";
 import type { PulseFrame } from "../core/object-frames.js";
-import type { ViewEnv } from "../core/template.js";
+import type { Cover, ViewEnv } from "../core/template.js";
 import { baselineOffset, TEXT } from "./fonts.js";
 import { make, round, setAttr, setOpacity, translate } from "./svg.js";
 
@@ -28,6 +28,20 @@ export function dimOpacity(frame: Faded): number {
 export function rectPath(x: number, y: number, w: number, h: number, r: number): string {
   const rr = Math.min(r, w / 2, h / 2);
   return `M${round(x + rr)} ${round(y)}H${round(x + w - rr)}A${round(rr)} ${round(rr)} 0 0 1 ${round(x + w)} ${round(y + rr)}V${round(y + h - rr)}A${round(rr)} ${round(rr)} 0 0 1 ${round(x + w - rr)} ${round(y + h)}H${round(x + rr)}A${round(rr)} ${round(rr)} 0 0 1 ${round(x)} ${round(y + h - rr)}V${round(y + rr)}A${round(rr)} ${round(rr)} 0 0 1 ${round(x + rr)} ${round(y)}Z`;
+}
+
+export type GlyphHalf = { w: number; h: number };
+
+export const GLYPH_HALF = {
+  status: (key: string): GlyphHalf => (key === "busy" ? { w: 12, h: 7 } : key === "active" ? { w: 6, h: 6 } : { w: 8, h: 8 }),
+  mark: (): GlyphHalf => ({ w: 7.5, h: 7.5 }),
+  open: { w: 8, h: 8 } as GlyphHalf,
+} as const;
+
+export function glyphCover(x: number, y: number, half: GlyphHalf, scale = 1): Cover {
+  const w = half.w * scale;
+  const h = half.h * scale;
+  return { rect: { x: x - w, y: y - h, width: 2 * w, height: 2 * h }, radius: Math.min(w, h) };
 }
 
 export function pair<T>(tw: Tween<T>): [T, number][] {
@@ -76,6 +90,7 @@ export class RingSet {
 export class GlyphSlot<K extends string> {
   readonly group: SVGGElement;
   private readonly cache = new Map<K, { element: SVGGElement; dots: SVGCircleElement[] }>();
+  private shown: { x: number; y: number; scale: number; keys: K[] } | null = null;
 
   constructor(
     private readonly doc: Document,
@@ -114,6 +129,7 @@ export class GlyphSlot<K extends string> {
     if (tw.from !== null && tw.p < 1) active.set(tw.from, (active.get(tw.from) ?? 0) + (1 - tw.p));
     if (tw.to !== null && tw.p > 0) active.set(tw.to, (active.get(tw.to) ?? 0) + tw.p);
     for (const [key, entry] of this.cache) if (!active.has(key)) setOpacity(entry.element, 0);
+    this.shown = { x: place.x, y: place.y, scale: place.scale, keys: [...active.keys()] };
     for (const [key, amount] of active) {
       const entry = this.get(key);
       if (!entry) continue;
@@ -125,11 +141,27 @@ export class GlyphSlot<K extends string> {
       });
     }
   }
+
+  cover(half: (key: K) => GlyphHalf | null, dx = 0, dy = 0, visible = 1): Cover | null {
+    const shown = this.shown;
+    if (!shown || visible <= 0) return null;
+    let w = 0;
+    let h = 0;
+    for (const key of shown.keys) {
+      if (!this.get(key)) continue;
+      const size = half(key);
+      if (!size) continue;
+      w = Math.max(w, size.w);
+      h = Math.max(h, size.h);
+    }
+    return w > 0 && h > 0 ? glyphCover(shown.x + dx, shown.y + dy, { w, h }, shown.scale) : null;
+  }
 }
 
 export class BadgeSlot {
   readonly group: SVGGElement;
   private readonly pills: { root: SVGGElement; box: SVGRectElement; text: SVGTextElement; value: string | null; width: number }[] = [];
+  private shown: { place: { x: number; y: number; scale: number }; spans: [number, number][] } | null = null;
 
   constructor(
     doc: Document,
@@ -151,6 +183,8 @@ export class BadgeSlot {
       [tw.from, tw.from === tw.to ? 0 : 1 - tw.p],
       [tw.to, tw.from === tw.to ? 1 : tw.p],
     ];
+    const spans: [number, number][] = [];
+    this.shown = { place, spans };
     values.forEach(([value, amount], i) => {
       const pill = this.pills[i];
       if (!pill) return;
@@ -168,7 +202,18 @@ export class BadgeSlot {
       setAttr(pill.box, "width", pill.width);
       setAttr(pill.text, "x", x + pill.width / 2);
       setOpacity(pill.root, amount);
+      spans.push([x, x + pill.width]);
     });
+  }
+
+  cover(dx = 0, dy = 0, visible = 1): Cover | null {
+    const shown = this.shown;
+    if (!shown || shown.spans.length === 0 || visible <= 0) return null;
+    const { x, y, scale } = shown.place;
+    const x0 = Math.min(...shown.spans.map((s) => s[0]));
+    const x1 = Math.max(...shown.spans.map((s) => s[1]));
+    const h = BADGE.height * scale;
+    return { rect: { x: x + dx + x0 * scale, y: y + dy - h / 2, width: (x1 - x0) * scale, height: h }, radius: h / 2 };
   }
 }
 

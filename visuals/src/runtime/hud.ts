@@ -108,21 +108,22 @@ export class Hud {
   // Where a callout goes (section 13): never over its own object, the objects its step focuses on, another
   // callout or another callout's leader; over no node, label or line when a place without them exists in
   // the picture; otherwise where it covers the least. In a narrow picture it may wrap narrower to find room.
-  place(text: string, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, focused: readonly Rect[] = []): Placement {
+  place(text: string, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, focused: readonly Rect[] = [], fixed?: { width: number; height: number }): Placement {
     const big = PLACE.bigShare * bounds.width * bounds.height;
     const avoid = focused.filter((r) => r.width * r.height <= big);
     let best: { score: number; placement: Placement } | null = null;
-    [HUD.noteMax, ...PLACE.narrower.filter((w) => w < HUD.noteMax)].forEach((wrapWidth, k) => {
+    const widths = fixed ? [HUD.noteMax] : [HUD.noteMax, ...PLACE.narrower.filter((w) => w < HUD.noteMax)];
+    widths.forEach((wrapWidth, k) => {
       if (best && best.score < PLACE.cover) return;
-      const found = this.placeWrapped(text, wrapWidth, anchor, obstacles, placed, bounds, avoid);
+      const found = this.placeWrapped(text, wrapWidth, anchor, obstacles, placed, bounds, avoid, fixed);
       const score = found.score + k * PLACE.narrowCost;
       if (!best || score < best.score) best = { score, placement: found.placement };
     });
     return (best as { score: number; placement: Placement } | null)?.placement ?? { dx: 0, dy: 0, ...this.noteSize(text), wrap: HUD.noteMax };
   }
 
-  private placeWrapped(text: string, wrapWidth: number, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, avoid: readonly Rect[]): { score: number; placement: Placement } {
-    const size = this.noteSize(text, wrapWidth);
+  private placeWrapped(text: string, wrapWidth: number, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, avoid: readonly Rect[], fixed?: { width: number; height: number }): { score: number; placement: Placement } {
+    const size = fixed ?? this.noteSize(text, wrapWidth);
     const w = size.width;
     const h = size.height;
     const cx = anchor.x + anchor.width / 2;
