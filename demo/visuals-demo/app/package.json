@@ -1,0 +1,14 @@
+{
+  "name": "lockbox",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The web page and the server of Lockbox, a small network of parcel lockers.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "reset": "node reset.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
