@@ -1,23 +1,12 @@
-import { SIZE_BUDGET } from "../../core/limits.js";
-import { PICTURE } from "../../core/picture.js";
 import type { SizeEstimate } from "../../core/template.js";
 import { quoteList } from "../../core/words.js";
-import { titleInset } from "../../render/hud-layout.js";
-import { estimateMeasure } from "../../render/measure.js";
-import { foldLasting, REFERENCE_ASPECT, SMALLEST_TEXT, TableSizes, valueText } from "./layout.js";
+import { estimateScene, valueText, type SceneEstimate } from "./estimate.js";
+import { foldLasting } from "./layout.js";
 import { TableModel } from "./model.js";
 import type { CellValue, TableScene } from "./types.js";
 
 const CACHE = new Map<string, SizeEstimate>();
 const CACHE_SIZE = 64;
-
-export function tablePictureInLabels(width: number, height: number, top: number): { width: number; height: number } {
-  const zoom = PICTURE.minText / SMALLEST_TEXT;
-  return {
-    width: ((width * zoom + 2 * PICTURE.pad) / PICTURE.width) * SIZE_BUDGET.width,
-    height: ((height * zoom + 2 * PICTURE.pad + top) / PICTURE.height) * SIZE_BUDGET.height,
-  };
-}
 
 export function estimateTableSize(scene: TableScene): SizeEstimate {
   const key = JSON.stringify(scene);
@@ -46,17 +35,19 @@ function longestValues(scene: TableScene): string[] {
   return [...values].sort((a, b) => b.length - a.length || a.localeCompare(b)).slice(0, 3);
 }
 
-function computeEstimate(scene: TableScene): SizeEstimate {
+export function tableSizeInLabels(scene: TableScene): SceneEstimate {
   const model = new TableModel(scene);
-  const layout = new TableSizes(model, foldLasting(model), estimateMeasure).layout(REFERENCE_ASPECT);
-  const top = titleInset(scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), PICTURE.width, estimateMeasure);
-  const size = tablePictureInLabels(layout.all.width, layout.all.height, top);
+  return estimateScene(model, foldLasting(model));
+}
+
+function computeEstimate(scene: TableScene): SizeEstimate {
+  const size = tableSizeInLabels(scene);
   const longest = longestValues(scene);
   const several = scene.tables.length > 1;
   return {
-    width: size.width,
-    height: size.height,
-    narrower: `Make the tables narrower: shorten the longest values${longest.length > 0 ? ` (the longest: ${quoteList(longest)})` : ""}, show only the columns the story needs, or shorten the column labels and sublabels.${several ? " Tables beside each other add up: show a table in its own scene of a deck." : ""} Steps whose "camera" names one table or a few rows still show those readable.`,
+    width: size.pictureWidth,
+    height: size.pictureHeight,
+    narrower: `Make the tables narrower: shorten the longest values${longest.length > 0 ? ` (the longest: ${quoteList(longest)})` : ""}, show only the columns the story needs, or shorten the column labels and sublabels.${several ? " Tables stand side by side: show a table in its own scene of a deck." : ""} Steps whose "camera" names one table or a few rows still show those readable.`,
     lower: `Make the tables lower: show fewer example rows${several ? ", or show a table in its own scene of a deck" : ""}. Steps whose "camera" names one table or a few rows still show those readable.`,
   };
 }
