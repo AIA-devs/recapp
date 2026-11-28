@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "push-devices-schema",
+  "template": "schema",
+  "title": "A user can now get push on every phone",
+  "summary": "The single push token on users moves into a devices table, many per user, with a platform enum, and each user gets one row of notification settings.",
+  "entities": [
+    {"id": "users", "label": "users", "sublabel": "Postgres", "ref": [{"file": "db/schema/users.sql", "line": 1}], "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "email", "label": "email", "type": "text", "key": "unique"},
+      {"id": "push-token", "label": "push_token", "type": "text", "nullable": true, "note": "The token of the last phone the user signed in on; signing in on a second phone replaced it."}
+    ]},
+    {"id": "devices", "label": "devices", "sublabel": "Postgres", "hidden": true, "change": "added", "ref": [{"file": "db/migrations/0057_devices.sql", "line": 3}], "note": "One row per phone or browser that can receive push.", "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "user-id", "label": "user_id", "type": "uuid", "ref": [{"file": "db/migrations/0057_devices.sql", "line": 5}]},
+      {"id": "push-token", "label": "push_token", "type": "text", "key": "unique", "note": "Filled for existing users from users.push_token by the migration."},
+      {"id": "platform", "label": "platform", "type": "device_platform"},
+      {"id": "last-seen-at", "label": "last_seen_at", "type": "timestamptz"}
+    ]},
+    {"id": "device-platform", "kind": "type", "label": "device_platform", "sublabel": "Postgres enum", "hidden": true, "change": "added", "ref": [{"file": "db/migrations/0057_devices.sql", "line": 1}], "fields": [
+      {"id": "ios", "label": "ios"},
+      {"id": "android", "label": "android"},
+      {"id": "web", "label": "web"}
+    ]},
+    {"id": "settings", "label": "notification_settings", "sublabel": "Postgres", "hidden": true, "change": "added", "ref": [{"file": "db/migrations/0058_notification_settings.sql", "line": 1}], "note": "At most one row per user; a user without a row gets the defaults.", "fields": [
+      {"id": "user-id", "label": "user_id", "type": "uuid", "key": "primary"},
+      {"id": "push-enabled", "label": "push_enabled", "type": "boolean", "data": {"default": true}},
+      {"id": "quiet-hours", "label": "quiet_hours", "type": "int4range", "nullable": true, "note": "Hours of the day without push, in the user's time zone."}
+    ]}
+  ],
+  "relations": [
+    {"id": "device-owner", "from": "devices.user-id", "to": "users.id", "cardinality": "many-to-one", "label": "belongs to", "hidden": true, "change": "added", "ref": [{"file": "db/migrations/0057_devices.sql", "line": 5}]},
+    {"id": "platform-type", "from": "devices.platform", "to": "device-platform", "cardinality": "many-to-one", "hidden": true, "change": "added"},
+    {"id": "settings-owner", "from": "settings.user-id", "to": "users.id", "cardinality": "one-to-one", "label": "settings of", "hidden": true, "change": "added", "ref": [{"file": "db/migrations/0058_notification_settings.sql", "line": 2}]}
+  ],
+  "steps": [
+    {"part": "Before", "say": "A user had one push token, stored on the user row. Signing in on a second phone replaced it, so only the last phone got notifications.", "focus": ["users.push-token"], "callout": [{"at": "users.push-token", "text": "One token, so one phone per user"}]},
+    {"part": "Devices", "title": "A table for devices", "say": "Push tokens now get a table of their own. Each row is one phone or browser, and many of them can belong to one user.", "show": ["devices", "device-owner"], "focus": ["devices", "device-owner"]},
+    {"say": "Each device records its platform, from a new enum with three values, so the sender knows which push service to call.", "show": ["device-platform", "platform-type"], "focus": ["devices.platform", "device-platform"]},
+    {"say": "The migration copies every existing token into a device row, then drops the column from users.", "mark": {"users.push-token": "removed"}, "focus": ["users.push-token", "devices.push-token"], "callout": [{"at": "devices.push-token", "text": "Copied from users.push_token"}]},
+    {"part": "Settings", "say": "Each user also gets one row of notification settings. Its key is the user id itself, so there is at most one row per user.", "show": ["settings", "settings-owner"], "focus": ["settings", "settings-owner"]},
+    {"say": "Quiet hours are optional: without them, push is sent at any time of day.", "focus": ["settings.quiet-hours"]},
+    {"title": "Push on every phone", "say": "Code that sends push now reads the user's devices and skips users whose settings turn push off or who are in their quiet hours.", "camera": "all", "pulse": ["devices", "settings"]}
+  ]
+}

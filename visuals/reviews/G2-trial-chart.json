@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "test-run-in-memory-db",
+  "template": "chart",
+  "title": "Integration tests no longer wait for a database container",
+  "summary": "Integration tests run against an in-memory database instead of a Postgres container, which takes the median test run on main from 18.6 to 12.2 minutes.",
+  "tiles": [
+    {"id": "run", "label": "Median test run", "sublabel": "main, last 40 runs", "value": 12.2, "unit": "min", "before": 18.6, "better": "lower", "hidden": true, "note": "From the CI summary the agent quoted: 40 runs before and 40 after the change."}
+  ],
+  "plot": {
+    "id": "suites",
+    "label": "Median time per suite",
+    "kind": "bar",
+    "stacked": true,
+    "unit": "min",
+    "ref": [{"file": ".ci/test.yml"}],
+    "categories": [
+      {"id": "before", "label": "Before"},
+      {"id": "after", "label": "In-memory database", "hidden": true, "change": "added", "note": "Runs after the change: integration tests open an in-memory database per worker."}
+    ],
+    "series": [
+      {"id": "integration", "label": "Integration", "values": {"before": 9.4, "after": 3.0}, "ref": [{"file": "test/integration/setup.ts", "line": 12, "symbol": "createTestDatabase"}], "note": "Includes starting the database: a Postgres container before, an in-memory database after."},
+      {"id": "e2e", "label": "End-to-end", "hidden": true, "values": {"before": 6.3, "after": 6.3}, "note": "Browser tests against a staging build. Not touched by the change."},
+      {"id": "other", "label": "Unit and lint", "hidden": true, "values": {"before": 2.9, "after": 2.9}, "note": "Unit tests 2.1 min and lint 0.8 min, drawn as one part."}
+    ],
+    "thresholds": [
+      {"id": "budget", "label": "budget 15 min", "value": 15, "note": "The team's budget for a test run on main."}
+    ]
+  },
+  "steps": [
+    {"part": "Before", "say": "Each bar is one test run on the main branch, split into its suites. At the bottom are the integration tests, which took over nine minutes.", "camera": ["suites"], "focus": ["integration"]},
+    {"say": "On top come the end-to-end tests, the unit tests and lint. Together a run took 18.6 minutes, over the budget of fifteen.", "show": ["e2e", "other"], "pulse": ["budget"]},
+    {"say": "Most of the integration time went into starting a Postgres container and running the migrations before the first test.", "set": {"integration.before": {"status": "error"}}, "callout": [{"at": "integration.before", "text": "Container start and migrations"}]},
+    {"part": "After", "title": "An in-memory database", "say": "Integration tests now open an in-memory database for each worker. That suite drops from 9.4 to 3 minutes; the others take as long as before.", "show": ["after"], "set": {"integration.before": {"status": null}}, "focus": ["integration"]},
+    {"say": "A test run on main now takes 12.2 minutes instead of 18.6, inside the budget.", "show": ["run"], "focus": ["run", "after"], "camera": "all"}
+  ]
+}
