@@ -122,6 +122,17 @@ test("resumes the copy itself with read-only tools, streaming output and only th
   assert.deepEqual(JSON.parse(streamArgs({ copyId: "c" })[streamArgs({ copyId: "c" }).indexOf("--mcp-config") + 1] ?? ""), { mcpServers: {} });
 });
 
+test("starts a new named session for a new agent instead of resuming one", () => {
+  const args = streamArgs({ copyId: "aaaaaaaa-0000-4000-8000-000000000001", start: { name: "recapp: Make the button green" }, work: { mode: "acceptEdits" } });
+  assert.deepEqual(args.slice(0, 5), ["-p", "--session-id", "aaaaaaaa-0000-4000-8000-000000000001", "-n", "recapp: Make the button green"]);
+  assert.ok(!args.includes("--resume"));
+  assert.ok(!args.includes("--fork-session"));
+  assert.equal(args[args.indexOf("--permission-mode") + 1], "acceptEdits");
+  const inPlace = streamArgs({ copyId: "11111111-2222-3333-4444-555555555555", work: { mode: "auto" } });
+  assert.deepEqual(inPlace.slice(0, 3), ["-p", "--resume", "11111111-2222-3333-4444-555555555555"]);
+  assert.ok(!inPlace.includes("--fork-session"), "the thread is continued in place");
+});
+
 test("fails with what Claude Code said when there is no result, and stops on abort", async () => {
   process.env.RECAPP_CLAUDE_BIN = await fakeClaude(`process.stderr.write("session not found"); process.exit(1);`);
   await assert.rejects(claudeCode.stream(session, "q", { copyId: "c", onText: () => {} }), /exited with code 1 and no result\. session not found/);
