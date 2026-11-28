@@ -44,7 +44,7 @@ How to cut a code picture into steps:
 - A removed line hidden at the last step instead of marked `removed`; a `"changed"` line right after a `"removed"` one.
 - `error` on an error handler; `ok` on a test the context does not say passed.
 - Callouts on both panes when one would do, which shrinks the code everywhere.
-- Code as a picture of files or calls: which files changed is `tree`, who calls whom is `flow`.
+- Code as a picture of files or calls: which files changed, or who calls whom, is not a code visual.
 
 ## Good and bad
 

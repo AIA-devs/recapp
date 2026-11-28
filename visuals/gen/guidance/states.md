@@ -48,8 +48,8 @@ How to cut a states picture into steps:
 - `"status": "active"` on a state or a transition; an attempt count as a badge on a state instead of the token's `tag`.
 - A derived id written with labels instead of ids: it is `"sent->paid"`.
 - A transition leaving a `final` state; a state that `start` cannot reach, which is drawn after the last layer. For two beginnings, add a state such as `new` before them and make it the `start`.
-- States that are the steps of a function ("Validating", "Saving") rather than values the code keeps: that is a `pipeline` or a `flow`.
-- Two things moving at once: there is one token. Many items waiting at once is `buckets`; time spent in each state is `timeline`.
+- States that are the steps of a function ("Validating", "Saving") rather than values the code keeps: those are not states.
+- Two things moving at once: there is one token. Many items waiting at once, or the time spent in each state, is not a states picture.
 
 ## Good and bad
 
