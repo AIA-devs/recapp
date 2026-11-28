@@ -1,6 +1,6 @@
 # Template `layout`
 
-Contract of one template under `visuals/SPEC.md` version 0.18. It has the standing of a section of SPEC (3.10). It adds to the common rules only in the ways 3.10 allows, states each addition, and changes nothing else. "3.4", "section 10" and so on mean those parts of SPEC. Examples: `visuals/examples/layout-order-export.json`, `visuals/examples/layout-checkout-mobile.json`.
+Contract of one template under `visuals/SPEC.md` version 0.19. It has the standing of a section of SPEC (3.10). It adds to the common rules only in the ways 3.10 allows, states each addition, and changes nothing else. "3.4", "section 10" and so on mean those parts of SPEC. Examples: `visuals/examples/layout-order-export.json`, `visuals/examples/layout-checkout-mobile.json`.
 
 ## 1. What it is for
 
@@ -158,7 +158,7 @@ A frame that receives a larger size than its natural one places its own children
 
 - **Callouts.** When some step has a callout, a margin 28 characters of the UI font wide is reserved right of the root frame. A callout sits in the margin, level with the top of its region, and its text wraps inside the margin. The callout starts with its number n, its position in the step's `callout` counted from 1, in a small ink disc with the digit in the paper tone. The region shows the same disc on its bottom-right corner, a place no other fact of a region uses. When several callouts of one step name one region, their discs stand side by side along its bottom edge, leftwards from the corner, in the order of the step's `callout`. A disc covers no text, glyph or badge of any region. The library chooses p, g and the size of the disc so that this holds also for a disc on one child of a column and a badge on the next one. A disc is drawn in the layer of its region: a drawn modal that does not hold the region covers the disc as it covers the region. No pointer is drawn. The disc on the region belongs to the callout: it fades in and out with it and is never dimmed. The callouts of one step never overlap one another. Each sits level with the top of its region, or lower by as little as the callouts before it in the step's `callout` require. The margin reaches down as far as the lowest callout of any step; that height is reserved from step −1 and belongs to the region of the root.
 - **Regions**, used by `camera`, `fit`, `point` and the selection rectangle: a frame, its outline; a widget, its body; the root, its outline together with the callout margin, so that `"camera": "all"` fits every callout.
-- **Readable at a glance** (SPEC 13). At `"all"` the screen and its callout margin fill the picture. A scene within the recommended limits of section 12, the estimated size included, draws its labels at 11 px or more in a picture of 1280 by 720: 110 by 60 label sizes at 11 px take 1210 by 660 px, which leaves room for the difference between the estimate and the font. The estimate follows the natural size above, in multiples of the label size: a character 0.55, or 0.6 in the monospace font; a glyph 1.1; a text line 1.3; p and g 1.2 each; the minimum width of an input 12, of an image or a button 6; the minimum height of a widget 3.7. The callout margin counts 28 characters and a gap. The validator checks this estimate. Every widget in a column adds about 5 to the height, so a tall screen, such as a phone's, reaches the height limit first: keep such a screen to about a dozen widgets, draw a group of fields as one `input` when its parts are not the point, or let the steps' cameras show its parts.
+- **Size and readability** (SPEC 3.9, Size budget; SPEC 13, Readable at a glance). At `"all"` the screen and its callout margin fill the picture. The size budget of SPEC 3.9 is checked on the estimate below, so a scene within the recommended limits of section 12 is readable at a glance. The estimate follows the natural size above, in multiples of the label size: a character 0.55, or 0.6 in the monospace font; a glyph 1.1; a text line 1.3; p and g 1.2 each; the minimum width of an input 12, of an image or a button 6; the minimum height of a widget 3.7. The callout margin counts 28 characters and a gap. The validator checks this estimate. Every widget in a column adds about 5 to the height, so a tall screen, such as a phone's, reaches the height limit first: keep such a screen to about a dozen widgets, draw a group of fields as one `input` when its parts are not the point, or let the steps' cameras show its parts.
 - **Reserved from step −1.** The place of every region, hidden ones included, and the callout margin.
 - **What never moves.** Every region keeps its place and size at every step. Only labels, sublabels, badges, marks, statuses and callout discs change.
 
@@ -224,7 +224,7 @@ This template computes no number. The callout discs show the callout's position 
 | Depth of a region | up to 4 | 6 |
 | Children of one stack | up to 3 | 6 |
 | Modals in the scene | up to 2 | 4 |
-| Estimated size of the picture at `"all"`, section 8, in label sizes | up to 110 wide and 60 tall | — |
+| Estimated size of the picture at `"all"`, section 8 | within the size budget of SPEC 3.9 | — |
 
 ## 13. Visual language
 
@@ -264,7 +264,7 @@ Besides the common checks, each issue with its path, message and hint:
 | Problem | Message |
 |---|---|
 | A label longer than the recommended 28 characters | `The label of "promo" has 41 characters. Name the part, for example "Promo banner", rather than quoting its text.` |
-| The estimated size of the picture is over the recommended limit | `At "all" the screen is about 92 label sizes tall, so its labels are drawn under 11 px in a picture of 1280 by 720. Draw a group of fields as one input, leave out a part the story does not need, or let the steps' cameras show its parts.` |
+| The estimated size of the picture is over the size budget (SPEC 3.9) | `At "all" the screen is about 92 label sizes tall, over the size budget. Draw a group of fields as one input, leave out a part the story does not need, or let the steps' cameras show its parts.` |
 | A stack with one child | `The stack "results" has one child; a stack is for alternatives.` |
 | A callout on a region that may lie under a drawn modal: a descendant of the modal's parent that is neither the modal nor inside it | `Step 2 pins a callout to "results" while the modal "export-dialog" is drawn over "page"; "results" may lie under it. Pin the callout to the modal or one of its parts, or at a step without the modal.` |
 | A step with a callout whose camera is a list, not `"all"` | `Step 4 has a callout, but its camera fits only "error-banner" and "pay". Callouts sit right of the screen and may be outside the picture. Use "camera": "all" at a step with a callout, or say it in "say".` |

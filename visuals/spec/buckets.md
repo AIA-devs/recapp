@@ -1,6 +1,6 @@
 # Template `buckets`
 
-Contract of one template under `visuals/SPEC.md` version 0.18. It has the standing of a section of SPEC (3.10). It adds to the common rules only in the ways 3.10 allows, states each addition, and changes nothing else. "3.4", "section 10" and so on mean those parts of SPEC. Examples: `visuals/examples/buckets-email-retries.json`, `visuals/examples/buckets-price-cache.json`.
+Contract of one template under `visuals/SPEC.md` version 0.19. It has the standing of a section of SPEC (3.10). It adds to the common rules only in the ways 3.10 allows, states each addition, and changes nothing else. "3.4", "section 10" and so on mean those parts of SPEC. Examples: `visuals/examples/buckets-email-retries.json`, `visuals/examples/buckets-price-cache.json`.
 
 ## 1. What it is for
 
@@ -152,7 +152,7 @@ A pulse ring on an item stays with the item, also while it moves.
 - **Where an item is.** At step N an item that is drawn sits in slot Q(i, N) of bucket B(i, N).
 - **Callout margin.** When some step pins a callout to a bucket or to an item in it, the bucket reserves a margin right of its frame, 28 characters of the UI font wide, and the next bucket starts after it. A callout sits in that margin, level with the title bar for the bucket and with the item's slot for an item; its text wraps inside the margin. Its pointer runs from the bubble to the right edge of the frame for a bucket, and to the right edge of the item's body for an item. Callouts of one step that would overlap in one margin move down by whole slots, in the order of the step's `callout`. The margin reaches down as far as the frame, or as far as the lowest callout of any step reaches, whichever is lower. That height is reserved from step −1 and belongs to the bucket's region.
 - **Regions**, used by `camera`, `fit`, `point` and the selection rectangle: a bucket, its frame together with its callout margin when it has one; an item, its body at its place at that moment. The region of a bucket does not depend on the step, so the camera never changes without its value changing.
-- **Readable at a glance** (SPEC 13). At `"all"` the row of buckets fills the picture, so its width decides the size of the text. A scene within the recommended limits of section 12, the estimated size included, draws its labels at 11 px or more in a picture of 1280 by 720: 110 by 60 label sizes at 11 px take 1210 by 660 px, which leaves room for the difference between the estimate and the font. The estimate, in multiples of the label size: a character 0.55; a glyph 1.1; a text line 1.3; the padding of a frame and every gap 1.2. An item is as wide as its longest label over all steps plus 2.2, and 2.5 tall. A bucket is as wide as the widest of its title line, its longest sublabel and one item, plus 2.4, where the title line counts three glyphs, the longest label and, when the bucket has a badge at some step, the longest badge plus 1.5. It is as tall as its title bar (one line, or two with a sublabel), 1.2, its S(b) slots with the gaps between them, and 1.2. The row is the buckets side by side, 1.2 apart, and each callout margin counts 28 characters and a gap. The validator checks this estimate. Within the recommended limits S(b) is at most 8, so the row is at most about 35 label sizes tall and the width is the limit that matters: shorten the labels and badges of buckets, use fewer buckets, or pin callouts to fewer of them.
+- **Size and readability** (SPEC 3.9, Size budget; SPEC 13, Readable at a glance). At `"all"` the row of buckets fills the picture, so its width decides the size of the text. The size budget of SPEC 3.9 is checked on the estimate below, so a scene within the recommended limits of section 12 is readable at a glance. The estimate, in multiples of the label size: a character 0.55; a glyph 1.1; a text line 1.3; the padding of a frame and every gap 1.2. An item is as wide as its longest label over all steps plus 2.2, and 2.5 tall. A bucket is as wide as the widest of its title line, its longest sublabel and one item, plus 2.4, where the title line counts three glyphs, the longest label and, when the bucket has a badge at some step, the longest badge plus 1.5. It is as tall as its title bar (one line, or two with a sublabel), 1.2, its S(b) slots with the gaps between them, and 1.2. The row is the buckets side by side, 1.2 apart, and each callout margin counts 28 characters and a gap. The validator checks this estimate. Within the recommended limits S(b) is at most 8, so the row is at most about 35 label sizes tall and the width is the limit that matters: shorten the labels and badges of buckets, use fewer buckets, or pin callouts to fewer of them.
 - **Reserved from step −1.** Every bucket, hidden ones included, with all its S(b) slots and its callout margin.
 - **What never moves.** Buckets and slots keep their places at every step. Only items move, and only during their actions (section 9).
 
@@ -263,7 +263,7 @@ Capacities, positions and the counts in the selection text are integers, written
 | Items with a `move`, `enter` or `leave` in one step | up to 6 | 40 |
 | Entries in `holds` in one step | up to 3 | 8 |
 | Buckets in one `via` list | 1 | 3 |
-| Estimated size of the picture at `"all"`, section 8, in label sizes | up to 110 wide and 60 tall | — |
+| Estimated size of the picture at `"all"`, section 8 | within the size budget of SPEC 3.9 | — |
 
 ## 13. Visual language
 
@@ -304,7 +304,7 @@ Besides the common checks, each issue with its path, message and hint:
 |---|---|
 | A `holds` entry that gives a bucket the list it would hold without the entry | `"holds" at step 5 gives "evicted" the list it would hold anyway: "p3" is named in "cache".` |
 | A `via` bucket that holds items at that step | `"m2" passes "queue" at step 4 under "m4", so it is drawn overtaking it.` |
-| The estimated size of the picture is over the recommended limit | `At "all" the picture is about 150 label sizes wide, so its labels are drawn under 11 px in a picture of 1280 by 720. Shorten the labels and badges of buckets, use fewer buckets, or pin callouts to fewer of them.` |
+| The estimated size of the picture is over the size budget (SPEC 3.9) | `At "all" the picture is about 150 label sizes wide, over the size budget. Shorten the labels and badges of buckets, use fewer buckets, or pin callouts to fewer of them.` |
 | An item that is in no drawn bucket at any step | `Item "m9" is never drawn.` |
 
 ## 15. Worked timing

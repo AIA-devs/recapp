@@ -1,6 +1,6 @@
 # Template `tree`
 
-Contract of one template under `visuals/SPEC.md` version 0.16. It has the standing of a section of SPEC (3.10). It adds to the common rules only in the ways 3.10 allows, states each addition, and changes nothing else. "3.4", "section 10" and so on mean those parts of SPEC. Examples: `visuals/examples/tree-refund-files.json`, `visuals/examples/tree-orders-call-tree.json`.
+Contract of one template under `visuals/SPEC.md` version 0.19. It has the standing of a section of SPEC (3.10). It adds to the common rules only in the ways 3.10 allows, states each addition, and changes nothing else. "3.4", "section 10" and so on mean those parts of SPEC. Examples: `visuals/examples/tree-refund-files.json`, `visuals/examples/tree-orders-call-tree.json`.
 
 ## 1. What it is for
 
@@ -144,6 +144,9 @@ Layout is computed once from every node, hidden ones and those under collapsed n
 ### 8.3 Both looks
 
 - **Regions**, used by `camera`, `fit`, `point` and the selection rectangle: in the `list` look, a node's whole row and the part of the callout margin level with it, when the list has a margin; in the `tree` look, its body and its callout slot, when it has one. `"all"` fits the regions of every node, so it includes the margin and the slots.
+- **Size and readability** (SPEC 3.9, Size budget; SPEC 13, Readable at a glance). The size budget of SPEC 3.9 is checked on this estimate of the picture at `"all"`, in multiples of the label size: a character 0.55; a glyph 1.1; a text line 1.3; padding and gaps 1.2. Labels, sublabels and badges count with their longest text over all steps.
+  - **`list` look.** A row is 2.0 tall. It is as wide as the mark bar 0.4, the padding 1.2 at each end, 1.5 for each step of depth, the chevron and kind glyph places 1.1 each, a gap 0.5, the label, and, when the node has a sublabel, a gap 1.1 and the sublabel; then the status column 1.1 and, when some node has a badge at some step, the badge column, 0.5 plus the longest badge of any node plus 1.5. The list is as wide as its widest row, plus 1.2 and the callout margin of 28 characters when some step has a callout, and 2.0 times the largest number of rows of any step tall. Within the recommended 30 nodes the list is at most 60 tall, so it fits the height of the picture.
+  - **`tree` look.** A body is 1.1 + 0.5 + the longer of its label and its sublabel + 2.4 wide, and 1.3 + 2.4 tall, or 2.6 + 2.4 with a sublabel. A callout slot adds 1.2 + 20 characters to the width, and is as tall as the step that stacks most callouts in it: each callout counts its characters divided by 20, rounded up, times 1.3, plus 1.2. Widths add up by blocks: W(n) is the larger of w(n), the width of the body and its slot, and the widths W of its children together, g apart; the roots stand side by side g apart. Here g is 1.2, or half of 1.5 plus the longest badge, whichever is larger. The picture is as tall as the tallest body or slot of every depth together, with 2.4 between depths. Within the recommended limits, at most 5 nodes of one depth with labels and sublabels of at most 20 characters, the widest depth stays under 110.
 - **Reserved from step −1.** In the `tree` look, the place of every node and every connector, hidden ones and those under collapsed nodes included, and every callout slot. In the `list` look, the width of the list and the callout margin; the rows of the nodes that are not folded, at their places of the step.
 - **What never moves.** Every body and connector of the `tree` look, and every row of the `list` look except as the action `rows` moves them. Labels, sublabels, badges, marks, chevrons and the signs of section 13 change in place.
 
@@ -235,8 +238,10 @@ This template computes no number and draws no number of its own. Numbers in `dat
 | Roots | up to 3 | 10 |
 | Children of one node | up to 8 | 24 |
 | Depth of a node | up to 4 | 8 |
-| Nodes of one depth, `tree` look | up to 8 | 16 |
+| Nodes of one depth, `tree` look | up to 5 | 16 |
+| `label` and `sublabel` in the `tree` look, characters | 20 | 60 |
 | Ids in `expand` and `collapse` of one step, together | up to 3 | 20 |
+| Estimated size of the picture at `"all"`, section 8.3 | within the size budget of SPEC 3.9 | — |
 
 ## 13. Visual language
 
@@ -280,6 +285,7 @@ Besides the common checks, each issue with its path, message and hint:
 | Problem | Message |
 |---|---|
 | `expand` of an expanded node, `collapse` of a collapsed one | `Step 2 expands "src", which is already expanded.` |
+| The estimated size of the picture is over the size budget (SPEC 3.9) | `At "all" the tree is about 140 label sizes wide, over the size budget. Shorten the labels, collapse a subtree the story does not need, or let the steps' cameras show its parts; in the list look, fold the folders the change did not touch.` |
 | A node of kind `file` with children | `"routes-ts" is a file with children. Did you mean the kind "folder" or "module"?` |
 
 ## 15. Worked timing
