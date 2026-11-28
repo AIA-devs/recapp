@@ -1,0 +1,167 @@
+{
+ "version": 1,
+ "template": "sequence",
+ "title": "At the recommended limits with labels of 16 characters",
+ "participants": [
+  {
+   "id": "p0",
+   "kind": "user",
+   "label": "Customer in the "
+  },
+  {
+   "id": "p1",
+   "kind": "client",
+   "label": "Single page chec"
+  },
+  {
+   "id": "p2",
+   "kind": "service",
+   "label": "Orders service w"
+  },
+  {
+   "id": "p3",
+   "kind": "queue",
+   "label": "Payment jobs que"
+  },
+  {
+   "id": "p4",
+   "kind": "database",
+   "label": "Ledger of settle"
+  },
+  {
+   "id": "p5",
+   "kind": "external",
+   "label": "Card payment pro"
+  }
+ ],
+ "messages": [
+  {
+   "id": "m0",
+   "from": "p1",
+   "to": "p2",
+   "label": "POST /orders wit",
+   "style": "sync"
+  },
+  {
+   "id": "m1",
+   "from": "p2",
+   "to": "p4",
+   "label": "reserve stock fo",
+   "style": "sync"
+  },
+  {
+   "id": "m2",
+   "from": "p4",
+   "to": "p2",
+   "label": "reservation id a",
+   "style": "reply"
+  },
+  {
+   "id": "m3",
+   "from": "p2",
+   "to": "p3",
+   "label": "enqueue charge j",
+   "style": "async"
+  },
+  {
+   "id": "m4",
+   "from": "p2",
+   "to": "p1",
+   "label": "202 Accepted, or",
+   "style": "reply"
+  },
+  {
+   "id": "m5",
+   "from": "p3",
+   "to": "p5",
+   "label": "charge card with",
+   "style": "sync"
+  },
+  {
+   "id": "m6",
+   "from": "p5",
+   "to": "p3",
+   "label": "card declined, r",
+   "style": "reply"
+  },
+  {
+   "id": "m7",
+   "from": "p3",
+   "to": "p3",
+   "label": "wait 30 s, then ",
+   "style": "async"
+  },
+  {
+   "id": "m8",
+   "from": "p3",
+   "to": "p5",
+   "label": "charge card agai",
+   "style": "sync"
+  },
+  {
+   "id": "m9",
+   "from": "p5",
+   "to": "p3",
+   "label": "charge succeeded",
+   "style": "reply"
+  },
+  {
+   "id": "m10",
+   "from": "p3",
+   "to": "p4",
+   "label": "write settled pa",
+   "style": "sync"
+  },
+  {
+   "id": "m11",
+   "from": "p3",
+   "to": "p1",
+   "label": "push: order paid",
+   "style": "async"
+  },
+  {
+   "id": "m12",
+   "from": "p1",
+   "to": "p0",
+   "label": "shows the receip",
+   "style": "sync"
+  },
+  {
+   "id": "m13",
+   "from": "p0",
+   "to": "p5",
+   "label": "log the order fo",
+   "style": "async"
+  }
+ ],
+ "steps": [
+  {
+   "say": "a"
+  },
+  {
+   "say": "b",
+   "at": "m4"
+  },
+  {
+   "say": "c",
+   "at": "m9",
+   "set": {
+    "p3": {
+     "status": "busy",
+     "badge": "retry 1"
+    },
+    "m6": {
+     "status": "error"
+    }
+   },
+   "mark": {
+    "m7": "added"
+   }
+  },
+  {
+   "say": "d",
+   "at": "end",
+   "title": "A title of sixty characters for the whole exchange, at last."
+  }
+ ]
+}

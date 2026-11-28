@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "template": "sequence",
+  "title": "Messages that cross a lifeline they do not belong to",
+  "participants": [
+    {"id": "web", "kind": "client", "label": "Web"},
+    {"id": "api", "kind": "service", "label": "API"},
+    {"id": "cache", "kind": "cache", "label": "Cache"}
+  ],
+  "messages": [
+    {"id": "get", "from": "web", "to": "cache", "label": "get"},
+    {"id": "miss", "from": "cache", "to": "web", "label": "miss", "style": "reply"},
+    {"id": "ask", "from": "web", "to": "api", "label": "GET /items"},
+    {"id": "put", "from": "web", "to": "cache", "label": "put", "style": "async"}
+  ],
+  "steps": [
+    {"say": "All of it.", "at": "end"},
+    {"say": "Statuses on the long ones.", "set": {"get": {"status": "error"}, "miss": {"status": "active"}, "put": {"status": "off"}}},
+    {"say": "And the API is busy.", "set": {"api": {"status": "error"}}}
+  ]
+}

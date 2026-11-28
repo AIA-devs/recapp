@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "request-chain",
+  "template": "pipeline",
+  "title": "One HTTP request through the middleware chain",
+  "item": "GET /orders/42",
+  "stages": [
+    { "id": "accept", "label": "Accept socket", "sublabel": "server.ts" },
+    { "id": "parse", "label": "Parse headers", "sublabel": "http-parser" },
+    { "id": "trace", "label": "Start trace", "sublabel": "otel span" },
+    { "id": "cors", "label": "CORS check", "sublabel": "cors.ts" },
+    { "id": "auth", "label": "Check session", "sublabel": "auth.ts" },
+    { "id": "limit", "label": "Rate limit", "sublabel": "100 per minute", "change": "added" },
+    { "id": "route", "label": "Match route", "sublabel": "router.ts" },
+    { "id": "load", "label": "Load order", "sublabel": "orders.repo.ts" },
+    { "id": "render", "label": "Serialize JSON", "sublabel": "orders.view.ts" },
+    { "id": "compress", "label": "Compress body", "sublabel": "gzip level 6" },
+    { "id": "log", "label": "Write access log", "sublabel": "pino" },
+    { "id": "send", "label": "Send response", "sublabel": "200 OK" }
+  ],
+  "steps": [
+    { "say": "A request passes twelve middlewares." },
+    { "say": "The first four are routine.", "at": "cors" },
+    { "say": "The session is checked.", "at": "auth" },
+    { "say": "The new rate limit counts the request.", "at": "limit", "pulse": ["limit"], "set": { "limit": { "badge": "41 of 100" } } },
+    { "say": "The route is matched and the order loaded.", "at": "load", "camera": ["route", "load", "render"] },
+    { "say": "The response is compressed and sent.", "at": "end", "camera": "all" }
+  ]
+}
