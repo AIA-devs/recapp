@@ -32550,8 +32550,6 @@ function momentText(recap, at, live) {
 		}
 	}
 	if (!live) lines.push("The live page is not available right now, so the page tools will not work. Do not mention it unless they ask what would happen if they did something: then answer from the code and the show, and say that you could not try it on the page.");
-	else if (live.offScript) lines.push(`Since that moment they have used the live page themselves. It is now at "${live.url ? quoted(oneLine(live.url)).replace(/"/g, "%22") : "an unknown address"}".`);
-	if (live?.warning) lines.push(`The live page reports: ${oneLine(live.warning)}`);
 	if (lines.length > 0) parts.push(lines.join(" "));
 	return parts.join("\n");
 }
@@ -32827,9 +32825,8 @@ var AnswerTools = class {
 	}
 	async restore(live) {
 		const { at } = this.context;
+		if (at.snapshotId === null) return "";
 		try {
-			const status = live.status();
-			if (at.snapshotId === null || status.offScript || status.snapshotId === at.snapshotId) return "";
 			await live.restore(at.snapshotId);
 			return "";
 		} catch (error) {
