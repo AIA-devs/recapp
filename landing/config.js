@@ -1,5 +1,5 @@
 window.RECAPP_LANDING = {
-  recappOrigin: "https://recapp.example.com",
+  recappOrigin: window.location.origin,
   tourRecapId: "ce8e0269",
   viewerKey: ""
 };

@@ -23,6 +23,7 @@ export interface StepOptions {
   alsoKnownAs?: string[];
   limitMs?: number;
   settle?: (page: Page) => Promise<void>;
+  reveal?: (locator: Locator) => Promise<void>;
 }
 
 export class StepError extends Error {
@@ -58,10 +59,11 @@ function locate(page: Page, beat: Beat): Locator {
   }
 }
 
-async function target(page: Page, beat: Beat): Promise<Locator> {
+async function target(page: Page, beat: Beat, reveal?: (locator: Locator) => Promise<void>): Promise<Locator> {
   const locator = locate(page, beat).first();
   await locator.waitFor({ state: "visible", timeout: TARGET_TIMEOUT_MS });
-  await locator.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS });
+  if (reveal) await reveal(locator);
+  else await locator.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS });
   return locator;
 }
 
@@ -75,7 +77,7 @@ async function perform(page: Page, beat: Beat, baseUrl: string, step: StepOption
     await page.keyboard.press(beat.value);
     return null;
   }
-  const locator = await target(page, beat);
+  const locator = await target(page, beat, step.reveal);
   await step.onTarget?.();
   const box = await locator.boundingBox();
   if (beat.action === "click") await locator.click(options);

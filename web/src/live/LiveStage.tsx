@@ -108,12 +108,12 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         action: controls?.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "",
         step: own,
         aim: embedState.aim,
+        aiming: embedState.aiming,
         rest: embedState.rest,
         recorded: { cursor: frame.cursor, ring: frame.ring },
         page: VIEWPORT,
       })
     : null;
-  const aimed = realShown && frame.target !== null && embedState.aim !== null && embedState.aim.snapshotId === own ? embedState.aim : null;
   const stepAction = controls?.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "";
   const showList = realShown && frame.acting && stepAction === "select" && embedState.aim?.snapshotId === own && embedState.aim.options ? listedAt(embedState.aim, frame.progress, VIEWPORT).list : null;
   const drawnList = framed ? embedState.list : showList;
@@ -444,7 +444,6 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         {framed && embedState.copy && <CopyLayer copy={embedState.copy} typed={embedState.typed} />}
         {drawn && (
           <div className="live-drawn" data-testid="live-drawn" aria-hidden="true">
-            {aimed && <div className="target" data-testid="live-drawn-target" style={{ left: percent(aimed.x / VIEWPORT.width), top: percent(aimed.y / VIEWPORT.height), width: percent(aimed.width / VIEWPORT.width), height: percent(aimed.height / VIEWPORT.height) }} />}
             {drawn.ring && <div className="ring" data-testid="live-drawn-ring" style={{ left: percent(drawn.ring.x / VIEWPORT.width), top: percent(drawn.ring.y / VIEWPORT.height), transform: `scale(${drawn.ring.scale})`, opacity: drawn.ring.opacity }} />}
             {drawn.cursor && (
               <div className="cursor" data-testid="live-drawn-cursor" data-x={Math.round(drawn.cursor.x)} data-y={Math.round(drawn.cursor.y)} style={{ left: percent(drawn.cursor.x / VIEWPORT.width), top: percent(drawn.cursor.y / VIEWPORT.height) }}>

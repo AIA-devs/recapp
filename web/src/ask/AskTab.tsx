@@ -13,7 +13,7 @@ import { keepFocus } from "../player/focus";
 import { useMoment, useShowControls } from "../player/ShowProvider";
 import { AnswerMoments, MomentLink } from "./AnswerText";
 import { useConversation, useQuestions, type AskOutcome } from "./ConversationProvider";
-import { VoiceSettings } from "../voice/VoiceSettings";
+import { VoiceProblem } from "../voice/VoiceProblem";
 import { QuestionField } from "./QuestionField";
 import "./ask.css";
 
@@ -293,7 +293,7 @@ export function AskTab() {
 
   return (
     <div className="ask" data-testid="ask" data-connection={value.connection}>
-      <VoiceSettings />
+      <VoiceProblem />
       {questions.length === 0 ? (
         value.denial === null && <Empty loading={value.connection === "connecting"} />
       ) : (
