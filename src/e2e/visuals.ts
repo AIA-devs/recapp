@@ -1,3 +1,4 @@
+import { textPanels } from "./panel.js";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
@@ -164,7 +165,7 @@ function middle(segment: Segment): number {
 }
 
 async function open(browser: Browser, url: string, viewport: { width: number; height: number }, recap: Recap | null, problems: string[], scheme: "light" | "dark" = "light"): Promise<Page> {
-  const context = await browser.newContext({ viewport, colorScheme: scheme });
+  const context = await textPanels(browser.newContext({ viewport, colorScheme: scheme }));
   const page = await context.newPage();
   page.on("pageerror", (error) => problems.push(`Page error: ${error.message}`));
   page.on("console", (message) => {
