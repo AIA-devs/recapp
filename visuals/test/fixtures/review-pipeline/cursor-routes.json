@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "review-cursor-routes",
+  "template": "pipeline",
+  "title": "A payout through six stages, by every route of the cursor",
+  "item": "Payout 311",
+  "stages": [
+    {"id": "request", "label": "Receive the request", "sublabel": "POST /payouts"},
+    {"id": "limits", "label": "Check the limits", "sublabel": "limits.ts"},
+    {"id": "fraud", "label": "Score for fraud", "sublabel": "fraud-model v4"},
+    {"id": "ledger", "label": "Write the ledger", "sublabel": "ledger table"},
+    {"id": "bank", "label": "Send to the bank", "sublabel": "SEPA batch"},
+    {"id": "notify", "label": "Notify the user", "sublabel": "email and push"}
+  ],
+  "steps": [
+    {"say": "A payout waits before the first stage."},
+    {"say": "Three stages pass in one step.", "at": "fraud"},
+    {"say": "To the end in one step.", "at": "end"},
+    {"say": "Back to the start.", "at": "start"},
+    {"say": "Forward with a camera.", "at": "limits", "camera": ["limits", "fraud"]},
+    {"say": "Forward over a row turn, a failed stage, a title and a focus.", "at": "bank", "title": "The bank rejects the batch", "focus": ["bank"], "set": {"bank": {"status": "error", "badge": "rejected"}}, "mark": {"ledger": "changed"}, "camera": "all"},
+    {"say": "Same place, the status returned.", "at": "bank", "set": {"bank": {"status": null}}},
+    {"say": "Back over several stages.", "at": "request"},
+    {"say": "To the end, a mark on the last stage.", "at": "end", "mark": {"notify": "added"}, "pulse": ["notify"]}
+  ]
+}

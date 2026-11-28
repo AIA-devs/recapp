@@ -86,10 +86,11 @@
   --size-diagram-phone: 60vh;
   --size-continue: 520px;
   --size-volume: 72px;
-  --size-voice: 104px;
   --size-ask-field: 160px;
   --size-ask-picture: 200px;
   --size-caption-spoken: 5.8em;
+  --size-mic: 76px;
+  --size-mic-icon: 30px;
   --size-mic-status-narrow: 120px;
   --size-switch-width: 36px;
   --size-switch-height: 20px;

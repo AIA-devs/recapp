@@ -341,13 +341,13 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     const backs = page.locator('[data-testid="back-to-show"]:visible');
     const backCount = await backs.count();
     if (expect(backCount === 1, `after a card's moment, ${backCount} "Back to the show" controls are on screen instead of one`)) {
-      const inTab = (await page.locator('[data-testid="panel-changes"] [data-testid="back-to-show"]:visible').count()) === 1;
-      log(`changes: one "Back to the show" control is on screen, ${inTab ? "in the Changes tab" : "in the live frame"}`);
+      const inControls = (await page.locator('.controls [data-testid="back-to-show"]:visible').count()) === 1;
+      log(`changes: one "Back to the show" control is on screen, ${inControls ? "beside the player's controls" : "in the live frame"}`);
       await shoot(page, "changes-06-back-to-show.png");
       await backs.click();
       await page.waitForTimeout(600);
       const resumed = await page.locator('[data-testid="player"]').getAttribute("data-status");
-      expect(resumed === "playing", `"Back to the show" from the Changes tab left the show ${resumed}`);
+      expect(resumed === "playing", `"Back to the show" after a change's moment left the show ${resumed}`);
       if (resumed === "playing") await page.click('[data-testid="play"]');
     }
 

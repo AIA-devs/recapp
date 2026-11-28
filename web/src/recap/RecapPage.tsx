@@ -58,7 +58,7 @@ function RecapLayout({ recap, status, playable }: { recap: RecapView; status: La
       <SidePanel
         tabs={[
           { id: "brief", label: "Brief", content: <BriefTab recap={recap} /> },
-          { id: "ask", label: "Ask", content: <AskTab /> },
+          { id: "ask", label: "History", content: <AskTab /> },
           { id: "changes", label: <ChangesTabLabel />, content: <ChangesTab /> },
         ]}
       />

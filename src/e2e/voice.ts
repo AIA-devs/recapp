@@ -6,7 +6,8 @@ import type { Question, SpeechEvent } from "../ask/types.js";
 import type { Recap } from "../recap.js";
 import { FAKE_TRANSCRIPT } from "../voice/fake.js";
 import { MAX_RECORDING_BYTES, TRANSCRIPTIONS_PER_MINUTE } from "../voice/routes.js";
-import { micProblem, NOTHING_HEARD } from "../voice/view.js";
+import { ACTIVITY_LABELS, micProblem, NOTHING_HEARD } from "../voice/view.js";
+import { closePanel, openPanel } from "./panel.js";
 
 const DESKTOP = { width: 1440, height: 820 };
 const PHONE = { width: 390, height: 844 };
@@ -15,6 +16,9 @@ const LEAD_MS = 9000;
 const SPEECH_MS = 1700;
 const ANSWER_TIMEOUT_MS = 4 * 60_000;
 const VIEW = '[data-testid="voice-view"]';
+const TEXT = '[data-testid="voice-text"]';
+const PANEL = '[data-testid="side-panel"]';
+const CHANGE_REQUEST = "Please write down a change request: make the vote buttons green.";
 const PLAYER = '[data-testid="player"]';
 const READY = '[data-testid="player"]:not([data-status="loading"])';
 
@@ -74,26 +78,36 @@ interface ViewState {
   spoken: number;
   guard: string;
   level: number;
+  badge: string;
   kind: string;
   text: string;
-  status: string;
+  words: number;
+  pending: number;
+  texts: number;
+  captions: number;
 }
 
 async function viewState(page: Page): Promise<ViewState> {
-  return page.locator(VIEW).evaluate((element) => {
-    const view = element as HTMLElement;
-    const text = view.querySelector<HTMLElement>('[data-testid="voice-text"]');
+  return page.evaluate(() => {
+    const view = document.querySelector<HTMLElement>('[data-testid="voice-view"]');
+    const texts = document.querySelectorAll<HTMLElement>('[data-testid="voice-text"]');
+    const text = texts[0];
+    const words = text ? [...text.querySelectorAll<HTMLElement>(".caption-word")] : [];
     return {
-      phase: view.dataset.phase ?? "",
-      mic: view.dataset.mic ?? "",
-      turn: Number(view.dataset.turn ?? "0"),
-      question: view.dataset.question ?? "",
-      spoken: Number(view.dataset.spoken ?? "0"),
-      guard: view.dataset.guard ?? "",
-      level: Number(view.dataset.level ?? "0"),
+      phase: view?.dataset.phase ?? "",
+      mic: view?.dataset.mic ?? "",
+      turn: Number(view?.dataset.turn ?? "0"),
+      question: view?.dataset.question ?? "",
+      spoken: Number(view?.dataset.spoken ?? "0"),
+      guard: view?.dataset.guard ?? "",
+      level: Number(view?.dataset.level ?? "0"),
+      badge: view?.querySelector<HTMLElement>('[data-testid="voice-status"]')?.innerText.trim() ?? "",
       kind: text?.dataset.kind ?? "",
-      text: text?.innerText.trim() ?? "",
-      status: view.querySelector<HTMLElement>('[data-testid="voice-status"]')?.innerText.trim() ?? "",
+      text: text?.querySelector<HTMLElement>(".caption-words")?.innerText.replace(/\s+/g, " ").trim() ?? text?.innerText.replace(/\s+/g, " ").trim() ?? "",
+      words: words.length,
+      pending: words.filter((word) => word.dataset.pending !== undefined).length,
+      texts: texts.length,
+      captions: document.querySelectorAll('[data-testid="caption"]').length,
     };
   });
 }
@@ -122,15 +136,22 @@ async function launch(recording: string): Promise<Browser> {
   });
 }
 
+interface Heard {
+  event: string;
+  data: Record<string, unknown>;
+  at: number;
+}
+
 interface Listened {
-  speech: SpeechEvent[];
+  events: Heard[];
+  speech(): SpeechEvent[];
   close(): void;
 }
 
 async function listen(base: string, recapId: string): Promise<Listened> {
   const controller = new AbortController();
   const response = await fetch(`${base}/api/recaps/${recapId}/events`, { signal: controller.signal });
-  const speech: SpeechEvent[] = [];
+  const events: Heard[] = [];
   const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
   const sse = new SseReader();
   void (async () => {
@@ -138,13 +159,15 @@ async function listen(base: string, recapId: string): Promise<Listened> {
       for (;;) {
         const chunk = await reader?.read();
         if (!chunk || chunk.done) return;
-        for (const frame of sse.push(chunk.value)) if (frame.event === "speech") speech.push(JSON.parse(frame.data) as SpeechEvent);
+        for (const frame of sse.push(chunk.value)) {
+          if (frame.event === "speech" || frame.event === "player" || frame.event === "activity" || frame.event === "change") events.push({ event: frame.event, data: JSON.parse(frame.data) as Record<string, unknown>, at: Date.now() });
+        }
       }
     } catch {
       return;
     }
   })();
-  return { speech, close: () => controller.abort() };
+  return { events, speech: () => events.filter((heard) => heard.event === "speech").map((heard) => heard.data as unknown as SpeechEvent), close: () => controller.abort() };
 }
 
 async function questionsOf(base: string, recapId: string): Promise<Question[]> {
@@ -211,36 +234,49 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
   const contexts: BrowserContext[] = [];
   const stream = await listen(base, recap.id);
 
-  const conversation = async (viewport: { width: number; height: number }, where: "desktop" | "phone"): Promise<void> => {
-    const browser = await launch(once);
+  const open = async (recording: string, viewport: { width: number; height: number }, where: string, phone = false): Promise<Page> => {
+    const browser = await launch(recording);
     browsers.push(browser);
-    const context = await browser.newContext({ viewport, colorScheme: "light", hasTouch: where === "phone", isMobile: where === "phone" });
+    const context = await browser.newContext({ viewport, colorScheme: "light", hasTouch: phone, isMobile: phone });
     contexts.push(context);
     const page = await context.newPage();
     watch(page, where);
-    const suffix = where === "phone" ? "-phone" : "";
-    const before = (await questionsOf(base, recap.id)).length;
-    const heard = stream.speech.length;
-    let transcriptions = 0;
-    page.on("request", (request) => {
-      if (request.url().endsWith("/voice/transcribe")) transcriptions++;
-    });
+    return page;
+  };
 
+  const ready = async (page: Page, where: string): Promise<boolean> => {
     await page.goto(url, { waitUntil: "load" });
     await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
-    if (!expect(await page.locator(VIEW).isVisible(), `(${where}) the side panel does not open on the voice view`)) return;
-    expect(!(await page.locator('[data-testid="tab-brief"]').isVisible()), `(${where}) the text tabs show next to the voice view`);
     const listening = await until(
       () => viewState(page),
       (state) => state.mic === "ready",
       8000,
     );
-    if (!expect(listening !== null, `(${where}) the microphone did not open: ${JSON.stringify(await viewState(page))}`)) return;
-    expect(/^Listening/.test(listening?.status ?? ""), `(${where}) the open microphone says "${listening?.status}" instead of listening`);
+    return expect(listening !== null, `(${where}) the microphone did not open: ${JSON.stringify(await viewState(page))}`);
+  };
+
+  const conversation = async (viewport: { width: number; height: number }, where: "desktop" | "phone"): Promise<void> => {
+    const phone = where === "phone";
+    const page = await open(once, viewport, where, phone);
+    const suffix = phone ? "-phone" : "";
+    const before = (await questionsOf(base, recap.id)).length;
+    const heard = stream.events.length;
+    let transcriptions = 0;
+    page.on("request", (request) => {
+      if (request.url().endsWith("/voice/transcribe")) transcriptions++;
+    });
+
+    if (!(await ready(page, where))) return;
+    expect(!(await page.locator(PANEL).isVisible()), `(${where}) the side panel is open when the page opens`);
+    const start = await viewState(page);
+    expect(start.badge === "Listening", `(${where}) the open microphone says "${start.badge}" instead of Listening`);
+    expect(await page.locator('[data-testid="voice-mic"]').isVisible(), `(${where}) there is no microphone button in the controls`);
+    expect((await page.locator('[data-testid="chapter"]').count()) === 0, `(${where}) the strip with the names of the points is still there`);
     await page.locator('[data-testid="play"]').click();
     await page.locator(`${PLAYER}[data-status="playing"]`).waitFor({ timeout: 5000 });
-    await page.locator(VIEW).scrollIntoViewIfNeeded();
-    await shoot(page, `voice-01-listening${suffix}.png`);
+    await page.waitForTimeout(1200);
+    expect((await viewState(page)).texts === 0, `(${where}) the conversation shows in the subtitles line while the show just plays`);
+    await shoot(page, `voice-01-playing${suffix}.png`);
 
     let lastPlaying = await playerState(page);
     const hearing = await until(
@@ -261,8 +297,8 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
       20,
     );
     expect(paused !== null, `(${where}) the show kept playing while the viewer spoke`);
-    expect(hearing?.state.status === "Hearing you…", `(${where}) while hearing the line says "${hearing?.state.status}"`);
-    expect(hearing?.state.kind === "none", `(${where}) text shows while the viewer is still speaking: "${hearing?.state.text}"`);
+    expect(hearing?.state.badge === "Hearing you", `(${where}) while hearing the microphone says "${hearing?.state.badge}"`);
+    expect(hearing?.state.kind === "hearing" && hearing.state.captions === 0, `(${where}) while the viewer speaks the subtitles line shows ${hearing?.state.kind} "${hearing?.state.text}" and ${hearing?.state.captions} captions`);
     await shoot(page, `voice-02-hearing${suffix}.png`);
     const loud = await page.locator(VIEW).evaluate((element) => Number((element as HTMLElement).style.getPropertyValue("--voice-level") || "0"));
     expect(loud > 0.1, `(${where}) the microphone does not move with the voice (level ${loud})`);
@@ -274,7 +310,8 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
       25,
     );
     if (!expect(said !== null, `(${where}) the transcript never showed: ${JSON.stringify(await viewState(page))}`)) return;
-    expect(said?.kind === "said" && said.text.includes(FAKE_TRANSCRIPT), `(${where}) after speaking the view shows ${said?.kind} "${said?.text}" instead of the transcript`);
+    expect(said?.kind === "said" && said.text === FAKE_TRANSCRIPT, `(${where}) after speaking the subtitles line shows ${said?.kind} "${said?.text}" instead of the transcript`);
+    expect((await page.locator(`${TEXT} .caption-who`).count()) === 1, `(${where}) the transcript is not marked as the viewer's`);
     await shoot(page, `voice-03-transcript${suffix}.png`);
 
     const asked = await until(
@@ -293,47 +330,55 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     expect(at >= lastPlaying.time - 1500, `(${where}) the question is at ${at} ms, long before the show was last seen playing at ${lastPlaying.time} ms`);
 
     let raised = false;
-    const answered = await until(
-      async () => {
-        const state = await viewState(page);
-        if (state.phase === "answering" && state.guard === "raised") raised = true;
-        return state;
-      },
-      (state) => state.kind === "answer",
-      ANSWER_TIMEOUT_MS,
-      50,
-    );
-    if (!expect(answered !== null, `(${where}) no answer showed in the voice view: ${JSON.stringify(await viewState(page))}`)) return;
-    expect(!(answered?.text ?? "").includes(FAKE_TRANSCRIPT) || (question?.answer ?? "").includes(FAKE_TRANSCRIPT), `(${where}) the transcript still shows next to the answer`);
-    expect((await page.locator('[data-testid="voice-text"] p').count()) === 1, `(${where}) the voice view shows more than one text`);
+    let wordByWord = false;
+    let most = 0;
+    const sample = async (): Promise<ViewState> => {
+      const state = await viewState(page);
+      if (state.phase === "answering" && state.guard === "raised") raised = true;
+      if (state.kind === "answer" && state.words > 2 && state.pending > 0 && state.pending < state.words) wordByWord = true;
+      most = Math.max(most, state.texts + state.captions);
+      return state;
+    };
+    const answered = await until(sample, (state) => state.kind === "answer", ANSWER_TIMEOUT_MS, 40);
+    if (!expect(answered !== null, `(${where}) no answer showed in the subtitles line: ${JSON.stringify(await viewState(page))}`)) return;
+    expect(!(answered?.text ?? "").includes(FAKE_TRANSCRIPT), `(${where}) the transcript still shows next to the answer`);
+    expect((await page.locator(`${TEXT} .caption-who`).count()) === 0, `(${where}) the answer is marked as the viewer's words`);
+    await page.waitForTimeout(500);
+    await sample();
     await shoot(page, `voice-04-answering${suffix}.png`);
 
     const done = await until(
       async () => {
-        const state = await viewState(page);
-        if (state.phase === "answering" && state.guard === "raised") raised = true;
+        const state = await sample();
         const stored = (await questionsOf(base, recap.id)).find((candidate) => candidate.id === question?.id);
         return { state, stored };
       },
       ({ state, stored }) => (stored?.status === "done" || stored?.status === "failed") && state.phase !== "thinking" && state.phase !== "answering",
       ANSWER_TIMEOUT_MS,
-      60,
+      40,
     );
     if (!expect(done !== null, `(${where}) the spoken answer never finished: ${JSON.stringify(await viewState(page))}`)) return;
     const finishedAt = Date.now();
     const stored = done?.stored;
     expect(stored?.status === "done", `(${where}) the answer failed: ${stored?.error}`);
-    const parts = stream.speech.slice(heard).filter((part) => part.id === question?.id);
+    const mine = stream.events.slice(heard);
+    const parts = mine.filter((event) => event.event === "speech").map((event) => event.data as unknown as SpeechEvent).filter((part) => part.id === question?.id);
     expect(parts.length > 0, `(${where}) no speech event arrived for the answer`);
     expect(
       parts.every((part, index) => part.index === index),
       `(${where}) the speech events arrived out of order: ${parts.map((part) => part.index).join(" ")}`,
     );
-    expect(JSON.stringify(stored?.speech ?? []) === JSON.stringify(parts.map(({ file, durationMs, text }) => ({ file, durationMs, text }))), `(${where}) the speech kept with the question is not what the events carried`);
+    expect(JSON.stringify(stored?.speech ?? []) === JSON.stringify(parts.map(({ file, durationMs, text, words }) => ({ file, durationMs, text, words }))), `(${where}) the speech kept with the question is not what the events carried`);
+    expect(
+      parts.every((part) => (part.words?.length ?? 0) > 0 && (part.words ?? []).every((word, index, all) => word.endMs <= part.durationMs + 1 && (index === 0 || word.startMs >= (all[index - 1]?.startMs ?? 0)))),
+      `(${where}) a part of the speech has no word times, or they are not in order within its length`,
+    );
     expect(parts.reduce((sum, part) => sum + part.text.length, 0) <= 1500, `(${where}) more than 1,500 characters of the answer were spoken`);
-    expect(!parts.some((part) => /[*`#]|\d:\d\d/.test(part.text)), `(${where}) marks or moments are read out: ${parts.map((part) => part.text).join(" | ")}`);
+    expect(!parts.some((part) => /[*`#]|\d:\d\d/.test(part.text)), `(${where}) marks or moments as digits are read out: ${parts.map((part) => part.text).join(" | ")}`);
     expect(done?.state.spoken === parts.length, `(${where}) ${done?.state.spoken} of ${parts.length} parts of the speech were played`);
     expect(raised, `(${where}) the threshold was not raised while the answer was sounding`);
+    expect(wordByWord, `(${where}) the answer never showed some of its words as not yet spoken: it did not appear word by word`);
+    expect(most <= 1, `(${where}) more than one text showed in the subtitles line at a time`);
     for (const part of parts.slice(0, 2)) {
       const recording = await fetch(`${base}/api/recaps/${recap.id}/voice/${part.file}`);
       expect(recording.status === 200 && recording.headers.get("content-type") === "audio/wav", `(${where}) the recording ${part.file} was answered ${recording.status} ${recording.headers.get("content-type")}`);
@@ -341,11 +386,13 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     const stranger = await fetch(`${base}/api/recaps/${recap.id}/voice/${"0".repeat(64)}.wav`);
     expect(stranger.status === 404, `(${where}) a recording no question refers to was answered ${stranger.status}`);
 
-    const acted = (stored?.actions.length ?? 0) > 0;
-    if (acted) {
+    const pointed = mine.some((event) => event.event === "player");
+    const moved = pointed || (stored?.actions.length ?? 0) > 0;
+    if (moved) {
       await page.waitForTimeout(3500);
-      expect((await playerState(page)).status !== "playing", `(${where}) the show went on although the copy acted on the live page`);
-      log(`voice (${where}): the copy acted on the live page, so the show rightly stayed where it was`);
+      expect((await playerState(page)).status !== "playing", `(${where}) the show went on although the copy ${pointed ? "pointed the viewer at a moment" : "acted on the live page"}`);
+      expect(await page.locator('.controls [data-testid="back-to-show"]').isVisible(), `(${where}) there is no control to go back to the show after the copy moved the viewer`);
+      log(`voice (${where}): the copy ${pointed ? "pointed at a moment" : "acted on the live page"}, so the show rightly stayed where it was`);
     } else {
       const resumed = await until(
         () => playerState(page),
@@ -356,35 +403,78 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
       const waited = Date.now() - finishedAt;
       expect(resumed !== null, `(${where}) the show did not go on after the answer was spoken`);
       expect(waited >= 1200 && waited <= 4500, `(${where}) the show went on ${waited} ms after the answer, not about two seconds`);
-      expect((resumed?.time ?? 0) >= at - 100 && (resumed?.time ?? 0) <= at + 3000, `(${where}) the show went on at ${resumed?.time} ms, not from ${at} ms where it was left`);
+      expect((resumed?.time ?? -1) >= 0 && (resumed?.time ?? 0) <= at + 3000 && (resumed?.time ?? 0) >= at - 20_000, `(${where}) the show went on at ${resumed?.time} ms, not from the sentence it was left in at ${at} ms`);
+      const cleared = await until(
+        () => viewState(page),
+        (state) => state.texts === 0 && state.captions === 1,
+        3000,
+      );
+      expect(cleared !== null, `(${where}) the answer stays in the subtitles line after the show goes on`);
     }
     const after = await viewState(page);
     expect(after.turn === 1 && transcriptions === 1 && (await questionsOf(base, recap.id)).length === before + 1, `(${where}) the answer played by the page started another question (turn ${after.turn}, ${transcriptions} recordings sent)`);
+    if ((await playerState(page)).status === "playing") await page.locator('[data-testid="play"]').click();
 
-    await page.locator('[data-testid="voice-open-text"]').click();
-    await page.locator('[data-testid="tab-ask"]').click();
+    await openPanel(page, "ask");
     const card = page.locator(`[data-testid="question"][data-id="${question?.id}"]`);
-    expect((await card.count()) === 1, `(${where}) the history tab does not list the spoken question`);
-    expect(((await card.locator('[data-testid="question-text"]').innerText().catch(() => "")) || "").trim() === FAKE_TRANSCRIPT, `(${where}) the history tab does not show the words of the question`);
-    expect(((await card.locator('[data-testid="answer"]').innerText().catch(() => "")) || "").trim().length > 0, `(${where}) the history tab does not show the answer`);
-    expect(await page.locator('[data-testid="ask-field"]').isVisible(), `(${where}) the typed question field is not in the history tab`);
-    expect(!(await page.locator(VIEW).isVisible()), `(${where}) the voice view stays next to the text panels`);
+    expect((await card.count()) === 1, `(${where}) the history in the panel does not list the spoken question`);
+    expect(((await card.locator('[data-testid="question-text"]').innerText().catch(() => "")) || "").trim() === FAKE_TRANSCRIPT, `(${where}) the history does not show the words of the question`);
+    expect(((await card.locator('[data-testid="answer"]').innerText().catch(() => "")) || "").trim().length > 0, `(${where}) the history does not show the answer`);
+    expect(await page.locator('[data-testid="ask-field"]').isVisible(), `(${where}) the typed question field is not in the history`);
+    expect((await page.locator('[data-testid="voice-handsfree"]').isVisible()) && (await page.locator('[data-testid="voice-mute"]').isVisible()), `(${where}) the hands-free switch and the mute control are not in the panel`);
+    const panel = await page.locator(PANEL).boundingBox();
+    if (phone) expect(panel !== null && panel.x <= 0 && panel.y <= 0 && panel.width >= viewport.width && panel.height >= viewport.height, `(${where}) the pulled-out panel does not cover the page: ${JSON.stringify(panel)}`);
+    else expect(panel !== null && panel.x >= viewport.width / 2 && (await page.locator('[data-testid="stage"]').isVisible()), `(${where}) the pulled-out panel is not a sidebar beside the stage: ${JSON.stringify(panel)}`);
     await card.scrollIntoViewIfNeeded();
-    await shoot(page, `voice-05-text-panels${suffix}.png`);
-    await page.locator('[data-testid="voice-open-voice"]').click();
-    expect((await page.locator(VIEW).isVisible()) && !(await page.locator('[data-testid="tab-ask"]').isVisible()), `(${where}) the button does not bring the voice view back`);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `(${where}) the page scrolls sideways with the voice view`);
-    await context.close();
-    await browser.close();
+    await shoot(page, `voice-05-panel${suffix}.png`);
+    if (phone) await closePanel(page);
+    else await page.locator('[data-testid="panel-toggle"]').click();
+    expect(!(await page.locator(PANEL).isVisible()), `(${where}) the panel does not go back`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `(${where}) the page scrolls sideways`);
+  };
+
+  const changeRequest = async (): Promise<void> => {
+    const page = await open(once, DESKTOP, "change request");
+    const heard = stream.events.length;
+    const before = (await questionsOf(base, recap.id)).length;
+    await page.route(/\/voice\/transcribe$/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ text: CHANGE_REQUEST, language: "en" }) }));
+    if (!(await ready(page, "change request"))) return;
+    let labelAt: number | null = null;
+    let noted: ViewState | null = null;
+    const done = await until(
+      async () => {
+        const state = await viewState(page);
+        if (labelAt === null && state.badge === ACTIVITY_LABELS.change) {
+          labelAt = Date.now();
+          await shoot(page, "voice-08-writing-down.png");
+        }
+        if (noted === null && state.kind === "note" && state.text.startsWith("Noted: ")) {
+          noted = state;
+          await shoot(page, "voice-09-noted.png");
+        }
+        const questions = await questionsOf(base, recap.id);
+        return questions.length > before ? questions[questions.length - 1] : undefined;
+      },
+      (question) => question?.status === "done" || question?.status === "failed",
+      LEAD_MS + ANSWER_TIMEOUT_MS,
+      40,
+    );
+    const mine = stream.events.slice(heard);
+    const activity = mine.find((event) => event.event === "activity" && event.data.id === done?.id && event.data.kind === "change");
+    const change = mine.find((event) => event.event === "change" && event.data.questionId === done?.id && event.data.removed !== true);
+    if (!expect(done?.status === "done", `the spoken change request was not answered: ${done?.status ?? "no question"} ${done?.error ?? ""}`)) return;
+    if (expect(change !== undefined, `the copy recorded no change for "${CHANGE_REQUEST}": ${done?.answer}`)) {
+      expect(activity !== undefined && activity.at <= (change?.at ?? 0), "no activity event said that the copy was writing down the change before the change arrived");
+      expect(labelAt !== null && labelAt <= (change?.at ?? 0) + 500, `the microphone did not say "${ACTIVITY_LABELS.change}" while the copy was writing the change down`);
+      const seen = noted as ViewState | null;
+      expect(seen !== null && seen.texts === 1 && seen.captions === 0, `the recorded change did not show as "Noted: …" in the subtitles line`);
+      const removed = await fetch(`${base}/api/recaps/${recap.id}/changes/${String(change?.data.id)}`, { method: "DELETE" });
+      expect(removed.ok, `the change request made by this check could not be removed again (${removed.status})`);
+    }
   };
 
   const held = async (): Promise<void> => {
-    const browser = await launch(long);
-    browsers.push(browser);
-    const context = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
-    contexts.push(context);
-    const page = await context.newPage();
-    watch(page, "hold");
+    const page = await open(long, DESKTOP, "hold");
     const recordings: number[] = [];
     const asked: { text?: unknown; spoken?: unknown; at?: { time?: unknown } }[] = [];
     page.on("request", (request) => {
@@ -397,16 +487,18 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     });
     await page.goto(url, { waitUntil: "load" });
     await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
+    await openPanel(page);
     const toggle = page.locator('[data-testid="voice-handsfree"]');
     await toggle.click();
     expect((await toggle.getAttribute("aria-checked")) === "false", "the hands-free switch did not turn off");
+    await closePanel(page);
     const ready = await until(
       () => viewState(page),
       (state) => state.mic === "ready",
       8000,
     );
     if (!expect(ready !== null, `(hold) the microphone did not open: ${JSON.stringify(await viewState(page))}`)) return;
-    expect(/Hold the microphone or the V key/.test(ready?.status ?? ""), `with hands-free off the line says "${ready?.status}"`);
+    expect(ready?.badge === "Hold to speak (V)", `with hands-free off the microphone says "${ready?.badge}"`);
     const sounding = await until(
       () => viewState(page),
       (state) => state.level > 0.02,
@@ -447,7 +539,7 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     );
     expect(sent === 1 && asked[0]?.text === FAKE_TRANSCRIPT && asked[0]?.spoken === true, `the held recording was asked as ${JSON.stringify(asked)}`);
 
-    await page.locator("body").click({ position: { x: 5, y: 5 } });
+    await page.mouse.move(5, 300);
     await page.keyboard.down("v");
     const byKey = await until(
       () => viewState(page),
@@ -470,16 +562,23 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     await page.waitForTimeout(600);
     expect(recordings.length === 2, "a tap on the V key shorter than 300 ms was sent as a recording");
 
-    const mute = page.locator('[data-testid="voice-mute"]');
-    await mute.click();
-    await page.mouse.down();
+    await openPanel(page, "ask");
+    await page.locator('[data-testid="ask-field"]').click();
+    await page.keyboard.down("v");
     await page.waitForTimeout(500);
-    await page.mouse.up();
+    await page.keyboard.up("v");
+    await page.waitForTimeout(400);
+    expect(recordings.length === 2 && (await page.locator('[data-testid="ask-field"]').inputValue()) === "v", "typing the letter v into the question field was taken as holding the microphone");
+    await page.locator('[data-testid="ask-field"]').fill("");
+    await page.locator('[data-testid="voice-mute"]').click();
+    await closePanel(page);
+    await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+    await page.keyboard.down("v");
+    await page.waitForTimeout(500);
+    await page.keyboard.up("v");
     await page.waitForTimeout(400);
     const muted = await viewState(page);
-    expect(recordings.length === 2 && muted.status === "The microphone is muted.", `muted, the microphone still recorded or says "${muted.status}"`);
-    await context.close();
-    await browser.close();
+    expect(recordings.length === 2 && muted.badge === "Muted", `muted, the microphone still recorded or says "${muted.badge}"`);
   };
 
   const withoutMicrophone = async (): Promise<void> => {
@@ -504,20 +603,24 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
         (found) => found.mic === "insecure",
         8000,
       );
-      const problem = micProblem("insecure");
-      expect(state !== null && state.status === problem?.title, `(${where}) without a microphone the line says "${(await viewState(page)).status}"`);
-      const advice = await page
+      expect(state !== null && state.badge === "No microphone", `(${where}) without a microphone the button says "${(await viewState(page)).badge}"`);
+      await shoot(page, `voice-07-no-microphone${where === "phone" ? "-phone" : ""}.png`);
+      await page.locator('[data-testid="voice-mic"]').click();
+      expect(await page.locator(PANEL).isVisible(), `(${where}) clicking the microphone that cannot work does not open the panel that says why`);
+      const note = await page
         .locator('[data-testid="voice-problem"]')
         .innerText()
         .catch(() => "");
-      expect(/https/.test(advice) && /ssh tunnel/.test(advice) && /unsafely-treat-insecure-origin-as-secure/.test(advice), `(${where}) the note without a microphone does not name the three ways out: "${advice}"`);
-      await page.locator(VIEW).scrollIntoViewIfNeeded();
-      await shoot(page, `voice-07-no-microphone${where === "phone" ? "-phone" : ""}.png`);
-      await page.locator('[data-testid="voice-problem-text"]').click();
+      expect(note.includes(micProblem("insecure")?.title ?? "?"), `(${where}) the panel does not say that the browser gives no microphone: "${note}"`);
+      expect(/https/.test(note) && /ssh tunnel/.test(note) && /unsafely-treat-insecure-origin-as-secure/.test(note), `(${where}) the note without a microphone does not name the three ways out: "${note}"`);
+      await shoot(page, `voice-07-no-microphone-panel${where === "phone" ? "-phone" : ""}.png`);
       await page.locator('[data-testid="tab-brief"]').click();
       expect(await page.locator('[data-testid="panel-brief"] [data-testid="brief-item"]').first().isVisible(), `(${where}) the text panels do not work without a microphone`);
       await page.locator('[data-testid="tab-ask"]').click();
       expect(await page.locator('[data-testid="ask-field"]').isEnabled(), `(${where}) the typed question field does not work without a microphone`);
+      await closePanel(page);
+      await page.locator('[data-testid="play"]').click();
+      expect((await page.locator(`${PLAYER}[data-status="playing"]`).count()) === 1, `(${where}) the show does not play without a microphone`);
       await context.close();
     }
     const context = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
@@ -531,19 +634,13 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
       (found) => found.mic === "denied" || found.mic === "missing" || found.mic === "failed",
       10_000,
     );
-    expect(refused !== null, `a browser that gives no microphone leaves the view at "${(await viewState(page)).status}"`);
+    expect(refused !== null && refused.badge === "No microphone", `a browser that gives no microphone leaves the button at "${(await viewState(page)).badge}"`);
+    await page.locator('[data-testid="voice-mic"]').click();
     expect(await page.locator('[data-testid="voice-retry"]').isVisible(), "a refused microphone offers no way to try again");
-    await context.close();
-    await browser.close();
   };
 
   const nothingHeard = async (): Promise<void> => {
-    const browser = await launch(once);
-    browsers.push(browser);
-    const context = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
-    contexts.push(context);
-    const page = await context.newPage();
-    watch(page, "empty transcript");
+    const page = await open(once, DESKTOP, "empty transcript");
     let asked = 0;
     await page.route(/\/voice\/transcribe$/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ text: "", language: null }) }));
     await page.route(/\/api\/recaps\/[a-f0-9]{8}\/questions$/, async (route) => {
@@ -555,10 +652,10 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     await page.locator('[data-testid="play"]').click();
     const told = await until(
       () => viewState(page),
-      (state) => state.status === NOTHING_HEARD,
+      (state) => state.kind === "note" && state.text === NOTHING_HEARD,
       LEAD_MS + 15_000,
     );
-    expect(told !== null, `an empty transcript is not said: "${(await viewState(page)).status}"`);
+    expect(told !== null, `an empty transcript is not said in the subtitles line: ${JSON.stringify(await viewState(page))}`);
     const resumed = await until(
       () => playerState(page),
       (player) => player.status === "playing",
@@ -566,27 +663,33 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     );
     expect(asked === 0, "an empty transcript was asked as a question");
     expect(resumed !== null, "after an empty transcript the show did not go on");
-    await context.close();
-    await browser.close();
   };
 
+  const steps: [string, () => Promise<void>][] = [
+    ["the conversation at desktop width", () => conversation(DESKTOP, "desktop")],
+    ["the conversation at phone width", () => conversation(PHONE, "phone")],
+    ["a spoken change request", changeRequest],
+    ["holding the microphone", held],
+    ["an empty transcript", nothingHeard],
+    ["no microphone", withoutMicrophone],
+    ["the routes", () => checkRoutes(base, recap.id, expect)],
+  ];
   try {
-    await conversation(DESKTOP, "desktop");
-    await conversation(PHONE, "phone");
-    await held();
-    await nothingHeard();
-    await withoutMicrophone();
-    await checkRoutes(base, recap.id, expect);
-  } catch (error) {
-    problems.push(`Voice: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+    for (const [name, step] of steps) {
+      try {
+        await step();
+      } catch (error) {
+        problems.push(`Voice: ${name}: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+      }
+      await Promise.all(contexts.splice(0).map((context) => context.close().catch(() => {})));
+      await Promise.all(browsers.splice(0).map((browser) => browser.close().catch(() => {})));
+    }
   } finally {
     stream.close();
-    await Promise.all(contexts.map((context) => context.close().catch(() => {})));
-    await Promise.all(browsers.map((browser) => browser.close().catch(() => {})));
   }
   log(
     problems.length === 0
-      ? "voice: speech pauses the show and becomes a question at its moment, the transcript gives way to the answer, the speech arrives in order and is played, the show goes on, held and muted modes record only when they should, and the routes refuse what they must"
+      ? "voice: speech pauses the show and becomes a question at its moment, the transcript gives way to the answer word by word in the subtitles line, the speech arrives in order and is played, the show goes on or stays where the copy put the viewer, a change request is announced and noted, held and muted modes record only when they should, and the routes refuse what they must"
       : "voice: problems found",
   );
   return problems;

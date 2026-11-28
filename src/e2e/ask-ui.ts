@@ -8,6 +8,7 @@ import type { Question } from "../ask/types.js";
 import { ASLEEP } from "../live/status.js";
 import { momentOf } from "../conversation/moment.js";
 import { frameAt, showOf } from "../player/frame.js";
+import { resumeMoment } from "../player/resume.js";
 import type { Recap } from "../recap.js";
 import { CROSS_SITE, DENIED } from "../conversation/readiness.js";
 import { looksEnglish } from "./checks.js";
@@ -379,7 +380,7 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
     if (!expect(status === "done", `The answer to "${WHERE_QUESTION}" ${status}: ${short((await card.locator('[data-testid="answer-error"]').textContent().catch(() => "")) ?? "")}`)) return problems;
     expect(looksEnglish(answer), `The answer to the English question is not in English: "${short(answer)}"`);
 
-    const back = page.locator('[data-testid="panel-ask"] [data-testid="back-to-show"]');
+    const back = page.locator('.controls [data-testid="back-to-show"]');
     const links = card.locator('[data-testid="moment-link"]');
     const linkCount = await links.count();
     let returnKept = true;
@@ -410,7 +411,8 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
       await page.waitForTimeout(700);
       const resumed = await playerState(page);
       expect(resumed.status === "playing", `Going back to the show did not play it: it is ${resumed.status}`);
-      expect(resumed.time >= askedAt && resumed.time < askedAt + 2500, `Going back to the show went on at ${clockText(resumed.time)}, not from ${clockText(askedAt)}`);
+      const resumeAt = recap.presentation && recap.timeline ? resumeMoment(showOf({ presentation: recap.presentation, timeline: recap.timeline, snapshots: recap.snapshots, failures: recap.failures }), askedAt) : askedAt;
+      expect(resumed.time >= resumeAt && resumed.time < resumeAt + 2500, `Going back to the show went on at ${clockText(resumed.time)}, not from the start of the sentence the question was asked in, ${clockText(resumeAt)}`);
       expect(!(await back.isVisible()), "The control to go back to the show stays after the show plays again");
       await page.click('[data-testid="play"]');
     }
