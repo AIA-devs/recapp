@@ -607,9 +607,12 @@ async function checkWith(
     await sleep(300);
     expect((await look(page)).keys, "After a click into the live page its keyboard marker is not on");
     await page.evaluate(() => {
-      const record = globalThis as unknown as { keysKept?: { key: string; kept: boolean }[] } & EventTarget;
+      const record = globalThis as unknown as { keysKept?: { key: string; control: boolean; kept: boolean }[] } & EventTarget;
       record.keysKept = [];
-      record.addEventListener("keydown", (event) => record.keysKept?.push({ key: (event as Event & { key: string }).key, kept: !event.defaultPrevented }));
+      record.addEventListener("keydown", (event) => {
+        const press = event as Event & { key: string; ctrlKey: boolean };
+        record.keysKept?.push({ key: press.key, control: press.ctrlKey, kept: !event.defaultPrevented });
+      });
     });
     await page.keyboard.type(title, { delay: 15 });
     await page.keyboard.press("Space");
@@ -619,7 +622,9 @@ async function checkWith(
     await sleep(500);
     const typing = await look(page);
     expect(typing.player === "paused" && typing.mode === "live", `Typing with spaces into the live page changed the show: it is ${typing.player}, the stage is ${typing.mode}`);
-    const findKept = (await page.evaluate(() => (globalThis as unknown as { keysKept?: { key: string; kept: boolean }[] }).keysKept ?? [])).find((press) => press.key === "f");
+    const findKept = (await page.evaluate(() => (globalThis as unknown as { keysKept?: { key: string; control: boolean; kept: boolean }[] }).keysKept ?? [])).find(
+      (press) => press.control && press.key.toLowerCase() === "f",
+    );
     expect(findKept?.kept === true, "Control+F, the browser's find, was cancelled by the live page");
     expect(!sockets.keysSince(beforeFind).some((key) => key.control && key.key.toLowerCase() === "f"), "Control+F, the browser's find, was sent to the product");
     const post = await onScreen(page, centerOf(spots.post).x, centerOf(spots.post).y);
