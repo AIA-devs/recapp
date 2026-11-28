@@ -30,6 +30,7 @@ test("messages of another shape are not taken for the driver's", () => {
   assert.equal(isDriverEvent({ recapp: PROTOCOL, event: "ready", url: 3 }), false);
   assert.equal(isDriverEvent({ recapp: PROTOCOL, event: "typed", id: 2, key: "a" }), true);
   assert.equal(isDriverEvent({ recapp: PROTOCOL, event: "viewer", input: "pointer" }), true);
+  assert.equal(isDriverEvent({ recapp: PROTOCOL, event: "viewer", input: "space" }), true);
   assert.equal(isDriverEvent({ recapp: PROTOCOL, event: "viewer", input: "thought" }), false);
   assert.equal(isDriverEvent("ready"), false);
 });

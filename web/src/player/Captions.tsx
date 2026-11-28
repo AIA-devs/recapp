@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 
 export interface CaptionLine {
   text: string;
@@ -27,6 +27,22 @@ function Words({ text, words, spoken }: { text: string; words: string[] | undefi
   );
 }
 
+function follow(box: HTMLDivElement): void {
+  if (box.scrollHeight <= box.clientHeight) {
+    box.scrollTop = 0;
+    return;
+  }
+  const words = box.querySelectorAll<HTMLElement>(".caption-word:not([data-pending])");
+  const last = words[words.length - 1];
+  if (!last) {
+    box.scrollTop = box.querySelector(".caption-word") ? 0 : box.scrollHeight;
+    return;
+  }
+  const bottom = last.offsetTop + last.offsetHeight;
+  if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight;
+  else if (last.offsetTop < box.scrollTop) box.scrollTop = last.offsetTop;
+}
+
 export const Captions = memo(function Captions({
   lines,
   current,
@@ -38,30 +54,27 @@ export const Captions = memo(function Captions({
   spokenWords?: number | null;
   spoken?: SpokenLine | null;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  const line = spoken === null ? lines[current] : undefined;
+
+  useLayoutEffect(() => {
+    if (box.current) follow(box.current);
+  }, [current, spokenWords, spoken?.kind, spoken?.text, spoken?.spokenWords]);
+
   return (
-    <div className="captions" data-spoken={spoken?.kind}>
-      {spoken !== null && (
+    <div className="captions" ref={box} data-spoken={spoken?.kind}>
+      {spoken !== null ? (
         <p className="caption caption-spoken" data-current data-kind={spoken.kind} data-testid="voice-text" aria-live="polite">
           {(spoken.kind === "said" || spoken.kind === "hearing") && <span className="caption-who">You</span>}
           <span className="caption-words">{spoken.kind === "hearing" ? "…" : <Words text={spoken.text} words={spoken.words} spoken={spoken.spokenWords} />}</span>
         </p>
-      )}
-      {lines.map((line, index) => {
-        const shown = spoken === null && index === current;
-        return (
-          <p
-            key={index}
-            className="caption"
-            data-current={shown || undefined}
-            data-acting={line.acting || undefined}
-            data-testid={shown ? "caption" : undefined}
-            data-words={shown && spokenWords !== null && line.words ? spokenWords : undefined}
-            aria-hidden={shown ? undefined : true}
-          >
-            {shown ? <Words text={line.text} words={line.words} spoken={spokenWords} /> : line.text}
+      ) : (
+        line && (
+          <p className="caption" data-current data-acting={line.acting || undefined} data-testid="caption" data-words={spokenWords !== null && line.words ? spokenWords : undefined}>
+            <Words text={line.text} words={line.words} spoken={spokenWords} />
           </p>
-        );
-      })}
+        )
+      )}
     </div>
   );
 });

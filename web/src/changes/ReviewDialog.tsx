@@ -112,11 +112,16 @@ export function ReviewDialog({ open, onClose }: { open: boolean; onClose: () => 
         </p>
         {settings !== null && (
           <div className="changes-mode" data-testid="review-mode" data-mode={settings.mode}>
-            <p className="changes-label">Permission mode: {settings.mode}</p>
-            <p>{settings.summary}</p>
+            <p className="label changes-label">Permission mode: {settings.mode}</p>
+            <p className="changes-mode-text">{settings.summary}</p>
           </div>
         )}
-        {loading !== null && <p className="ask-state">{loading}</p>}
+        {loading !== null && (
+          <p className="ask-state">
+            <span className="spinner" aria-hidden="true" />
+            {loading}
+          </p>
+        )}
         {stale && (
           <div className="ask-notice changes-stale" data-tone="bad" role="alert" data-testid="review-stale">
             <p className="strong">{refusal?.error ?? "The list changed after you opened this. Read it again before you send it."}</p>
@@ -128,11 +133,22 @@ export function ReviewDialog({ open, onClose }: { open: boolean; onClose: () => 
         )}
         {snapshot.length > 0 && (
           <fieldset className="changes-choice">
-            <legend className="changes-label">Send</legend>
+            <legend className="label changes-label">Send</legend>
             {snapshot.map((change) => (
               <label key={change.id} className="changes-option">
-                <input type="checkbox" checked={!left.has(change.id)} onChange={(event) => toggle(change, event.target.checked)} data-testid="review-option" data-id={change.id} />
-                <span className="ask-moment-time">{clock(change.at.time)}</span>
+                <input
+                  type="checkbox"
+                  checked={!left.has(change.id)}
+                  onChange={(event) => toggle(change, event.target.checked)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter") return;
+                    event.preventDefault();
+                    toggle(change, left.has(change.id));
+                  }}
+                  data-testid="review-option"
+                  data-id={change.id}
+                />
+                <span className="changes-option-time">{clock(change.at.time)}</span>
                 <span className="changes-option-text">{firstLine(change.text)}</span>
                 {change.uncertain && <span className="changes-option-note">may be done already</span>}
               </label>
@@ -146,7 +162,7 @@ export function ReviewDialog({ open, onClose }: { open: boolean; onClose: () => 
         )}
         {frozen !== null && count > 0 && (
           <>
-            <h3 className="changes-label">Exactly what the copy receives</h3>
+            <h3 className="label changes-label">Exactly what the copy receives</h3>
             <pre className="changes-prompt" data-testid="review-prompt" tabIndex={0}>
               {frozen.prompt}
             </pre>
@@ -159,10 +175,10 @@ export function ReviewDialog({ open, onClose }: { open: boolean; onClose: () => 
         )}
       </div>
       <div className="changes-dialog-actions">
-        <button type="button" className="control" data-testid="review-cancel" onClick={onClose} disabled={sending}>
+        <button type="button" className="button" data-testid="review-cancel" onClick={onClose} disabled={sending}>
           Cancel
         </button>
-        <button type="button" className="control control-continue" data-testid="review-send" onClick={send} disabled={sending || count === 0 || frozen === null || stale}>
+        <button type="button" className="button button-primary" data-testid="review-send" onClick={send} disabled={sending || count === 0 || frozen === null || stale}>
           {sending ? "Sending…" : count === 0 ? "Send" : `Send ${count === 1 ? "1 change" : `${count} changes`}`}
         </button>
       </div>
