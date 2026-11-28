@@ -17,6 +17,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&display=swap">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="birds.css">
+<script>
+  if (new URLSearchParams(location.search).get("flight") === "smooth") {
+    document.documentElement.classList.add("smooth-flight");
+  }
+</script>
 </head>
 <body>
 <header class="bar">

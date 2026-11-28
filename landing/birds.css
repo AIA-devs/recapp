@@ -2,6 +2,10 @@
   background: url("assets/birds-in-flight.svg") center top / auto 71% no-repeat;
 }
 
+.smooth-flight .hero {
+  background-image: url("assets/birds-in-flight-smooth.svg");
+}
+
 .cta {
   position: relative;
   isolation: isolate;
