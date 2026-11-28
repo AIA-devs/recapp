@@ -36,13 +36,13 @@ async function handle(req, res) {
     return send(res, 200, page[1], await readFile(join(root, "public", page[0])));
   }
 
-  sendJson(res, 404, { error: "Не найдено" });
+  sendJson(res, 404, { error: "Not found" });
 }
 
 const server = createServer((req, res) => {
   handle(req, res).catch((error) => {
     console.error(error);
-    if (!res.headersSent) sendJson(res, 500, { error: "Что-то пошло не так" });
+    if (!res.headersSent) sendJson(res, 500, { error: "Something went wrong" });
     else res.end();
   });
 });

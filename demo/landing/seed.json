@@ -1,20 +1,20 @@
 [
   {
     "id": "r1",
-    "author": "Марина, Сокольники",
+    "author": "Maria, Park Slope",
     "rating": 5,
-    "text": "Заказывала генеральную уборку перед приездом родителей. Приехали вдвоём, за пять часов отмыли всё, даже духовку и окна. Буду звать ещё."
+    "text": "Booked a deep cleaning before my parents came to stay. Two cleaners, five hours, and even the oven and the windows were spotless. I'll book again."
   },
   {
     "id": "r2",
-    "author": "Алексей, Митино",
+    "author": "Alex, Astoria",
     "rating": 5,
-    "text": "После ремонта в квартире была строительная пыль везде. Ребята привезли свой пылесос и химию, к вечеру можно было заселяться."
+    "text": "After the renovation there was dust on everything. They brought their own vacuum and supplies, and by the evening we could move back in."
   },
   {
     "id": "r3",
-    "author": "Ольга, Таганка",
+    "author": "Olivia, Harlem",
     "rating": 4,
-    "text": "Беру поддерживающую уборку раз в две недели. Всегда вовремя и аккуратно. Один раз перепутали время, но сразу извинились и сделали скидку."
+    "text": "I have a standard cleaning every other week. Always on time and careful. Once they mixed up the time, but they apologised right away and gave me a discount."
   }
 ]

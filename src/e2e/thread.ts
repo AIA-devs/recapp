@@ -430,7 +430,7 @@ export async function ensureDemoThread(options: EnsureOptions): Promise<ThreadSt
   if (found !== state.messages.length) {
     throw new Error(`The thread transcript holds ${found ?? "no"} messages from the person, expected ${state.messages.length}`);
   }
-  if (demo.repliesInEnglish && state.turns.some((turn) => CYRILLIC.test(turn.reply))) {
+  if (state.turns.some((turn) => CYRILLIC.test(turn.reply))) {
     log("Warning: the thread replied in Russian at least once. Run with --fresh to make it again.");
   }
   const root = (await git(state.cwd, ["rev-list", "--max-parents=0", "HEAD"])).trim().split("\n")[0] ?? "HEAD";
