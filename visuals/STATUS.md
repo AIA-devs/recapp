@@ -27,7 +27,7 @@ This line becomes **ready to embed** when V1 and V2 are accepted.
 | V4 Templates: sequence, pipeline, states, timeline | contracts accepted, not built | | 2026-11-28 02:56 | Building starts when V1 is accepted, at most three code tasks at once |
 | V5 Templates: table, schema, chart | contracts accepted, not built | | 2026-11-28 02:56 | After V4 |
 | V6 Templates: code, tree, buckets, layout, checklist | contracts accepted, not built | | 2026-11-28 02:56 | After V5 |
-| V7 Composition | todo | | | |
+| V7 Composition | contract being written | | 2026-11-28 05:01 | `visuals/spec/composition.md`: two templates side by side, and another template inside a node. A document task beside the code tasks; building waits for the templates |
 | V8 Kit and polish | todo | | | |
 
 ## Template contracts
