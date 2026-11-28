@@ -4,7 +4,8 @@ import type { Recap } from "../recap.js";
 import { BRIDGE_LINES, bridgeKept, bridgeSpoken } from "./bridge.js";
 import { spoken } from "./cache.js";
 import { guideTargetOf, guideTextOf } from "./guide.js";
-import { guideTexts, keptOwnLines, recordBridgeLines, recordOwnLines } from "./own.js";
+import { libraryDescribe } from "../ask/visual.js";
+import { guideTexts, keptOwnLines, pickedTexts, recordBridgeLines, recordOwnLines } from "./own.js";
 import { voiceProvider } from "./config.js";
 import { debugging, keepHeard } from "./heard.js";
 import { recapLanguage } from "./language.js";
@@ -162,12 +163,19 @@ export function voiceRoutes(options: VoiceRoutesOptions): VoiceRoutes {
       if (!recap) throw new Refusal(404, "No such recap");
       if (method !== "GET") throw new Refusal(405, "Use GET");
       if (!address.searchParams.has("point")) {
-        sendJson(res, 200, { lines: await ownLines(recap, guideTexts(recap.presentation), "The lines about the visuals") });
+        sendJson(res, 200, { lines: await ownLines(recap, guideTexts(recap.presentation, await libraryDescribe()), "The lines about the visuals") });
         return true;
       }
       const asked = guideTargetOf(address.searchParams);
       if (!asked) throw new Refusal(400, 'Name a "point" and either the "open" nodes or the "pick"ed element');
-      const text = guideTextOf(recap.presentation?.points[asked.pointIndex]?.scene?.visual.data, asked.target);
+      const visual = recap.presentation?.points[asked.pointIndex]?.scene?.visual;
+      const describe = visual && visual.template !== "flow" && asked.target.kind === "picked" ? await libraryDescribe() : null;
+      const picked = describe && visual && asked.target.kind === "picked" ? pickedTexts(visual, asked.target.id, describe) : [];
+      const text = guideTextOf(visual?.data, asked.target) ?? (picked.length === 1 ? (picked[0] ?? null) : null);
+      if (text === null && picked.length > 1) {
+        sendJson(res, 200, { line: null });
+        return true;
+      }
       if (text === null) throw new Refusal(400, "That is not in the visual of that point");
       sendJson(res, 200, { line: await ownLines(recap, [text], "A line about the visual").then((lines) => lines[0] ?? null) });
       return true;
