@@ -48,14 +48,14 @@ All nine contracts are accepted, each with a size estimate for the size budget o
 
 ## Generation guidance for the nine templates
 
-What a model reads to choose and write a scene of `states`, `timeline`, `chart`, `code`, `checklist`, `schema`, `tree`, `buckets` and `layout`. Written by the authors of the contracts. **Accepted 2026-11-28 03:11 after three review rounds**, commits `02f2479` and `cb58f0d`. The files are in `visuals/spec/guidance/` today and move to `visuals/gen/guidance/`, where the kit reads them, with the next commit of the kit.
+What a model reads to choose and write a scene of `states`, `timeline`, `chart`, `code`, `checklist`, `schema`, `tree`, `buckets` and `layout`. Written by the authors of the contracts. **Accepted 2026-11-28 03:11 after three review rounds**, commits `02f2479` and `cb58f0d`. The files are in `visuals/gen/guidance/`, where the kit reads them, since commit `9628361`.
 
 | What | State | Updated |
 | --- | --- | --- |
 | Review round 1, `visuals/reviews/G1-guidance-round-1.md` | 4 blocking, all fixed | 2026-11-28 02:28 |
 | Review round 2, `visuals/reviews/G1-guidance-round-2.md` | 1 blocking in `buckets`, fixed; 7 of 30 descriptions of work led to a wrong or split choice of template, all 7 fixed | 2026-11-28 03:05 |
 | Review round 3, `visuals/reviews/G1-guidance-round-3.md` | eight accepted; `buckets` sent back with nothing blocking, corrected and accepted by the orchestrator on the reviewer's checker (0 errors and 0 warnings on all fifteen trial scenes) | 2026-11-28 03:11 |
-| The kit in `visuals/gen/` made ready for the nine | in work by the V3 builder; the kit will offer a template only when the library draws and validates it | 2026-11-28 02:56 |
+| The kit in `visuals/gen/` made ready for the nine | built, in review since 03:57; commit `9628361`, not accepted yet. The guidance of all thirteen templates is now in `visuals/gen/guidance/`. The kit offers a template only when the catalog in use lists it, so with the library catalog it still offers `flow` alone | 2026-11-28 03:57 |
 
 ## For the core
 
