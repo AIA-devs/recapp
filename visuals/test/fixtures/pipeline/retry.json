@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "email-retry",
+  "template": "pipeline",
+  "title": "A confirmation email that needs a second attempt",
+  "item": "Order 1182 email",
+  "stages": [
+    { "id": "render", "label": "Render template", "sublabel": "emails/confirm.tsx" },
+    { "id": "send", "label": "Send via SMTP", "sublabel": "mailer.ts", "change": "changed", "note": "The work added a retry with backoff to this stage." },
+    { "id": "record", "label": "Record delivery", "sublabel": "deliveries table" }
+  ],
+  "steps": [
+    { "say": "A confirmation email passes three stages." },
+    { "say": "The template is rendered.", "at": "render" },
+    { "say": "The first send times out.", "at": "send", "set": { "send": { "status": "error", "badge": "attempt 1" } } },
+    { "say": "The stage retries after a backoff of two seconds.", "set": { "send": { "status": "busy", "badge": "attempt 2" } }, "pulse": ["send"], "callout": [{ "at": "send", "text": "The same stage runs again: a retry is a status and a badge, not a new stage." }] },
+    { "say": "The second attempt succeeds and the item moves on.", "at": "record", "set": { "send": { "status": null } } },
+    { "say": "The delivery is recorded.", "at": "end" }
+  ]
+}

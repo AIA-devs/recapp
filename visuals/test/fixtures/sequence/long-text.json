@@ -1,0 +1,164 @@
+{
+ "version": 1,
+ "id": "long-text",
+ "template": "sequence",
+ "title": "A title that is long on purpose, so that it wraps onto a second line of the step caption area",
+ "participants": [
+  {
+   "id": "spa",
+   "kind": "client",
+   "label": "Single-page app in the user's browser tab"
+  },
+  {
+   "id": "bff",
+   "kind": "service",
+   "label": "Backend for frontend (session cookie holder)"
+  },
+  {
+   "id": "idp",
+   "kind": "external",
+   "label": "Authorization server of the identity provider (OIDC)"
+  },
+  {
+   "id": "store",
+   "kind": "cache",
+   "label": "Session store"
+  }
+ ],
+ "messages": [
+  {
+   "id": "login",
+   "from": "spa",
+   "to": "bff",
+   "label": "GET /login?returnTo=/orders/42"
+  },
+  {
+   "id": "redirect",
+   "from": "bff",
+   "to": "spa",
+   "label": "302 to /authorize with code_challenge and state",
+   "style": "reply",
+   "change": "added"
+  },
+  {
+   "id": "authorize",
+   "from": "spa",
+   "to": "idp",
+   "label": "GET /authorize?client_id=web&code_challenge=S256",
+   "change": "changed"
+  },
+  {
+   "id": "code",
+   "from": "idp",
+   "to": "spa",
+   "label": "302 back to /callback with the authorization code",
+   "style": "reply"
+  },
+  {
+   "id": "callback",
+   "from": "spa",
+   "to": "bff",
+   "label": "GET /callback?code&state"
+  },
+  {
+   "id": "verify",
+   "from": "bff",
+   "to": "bff",
+   "label": "check state against the signed cookie value",
+   "change": "added"
+  },
+  {
+   "id": "token",
+   "from": "bff",
+   "to": "idp",
+   "label": "POST /token with code and code_verifier (PKCE)",
+   "change": "added"
+  },
+  {
+   "id": "tokens",
+   "from": "idp",
+   "to": "bff",
+   "label": "id token, access token and refresh token",
+   "style": "reply"
+  },
+  {
+   "id": "save",
+   "from": "bff",
+   "to": "store",
+   "label": "store tokens under a new random session id",
+   "style": "async"
+  },
+  {
+   "id": "done",
+   "from": "bff",
+   "to": "spa",
+   "label": "302 to /orders/42 with an HttpOnly session cookie",
+   "style": "reply",
+   "change": "removed"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Four parties.",
+   "title": "Login with PKCE through a backend for frontend that keeps the tokens away from the browser"
+  },
+  {
+   "say": "Redirects.",
+   "at": "code",
+   "set": {
+    "idp": {
+     "badge": "tenant: example-eu-west",
+     "label": "Identity provider (renamed for this step only)"
+    }
+   },
+   "callout": [
+    {
+     "at": "authorize",
+     "text": "The challenge is the SHA-256 of a random verifier that only the backend for frontend knows; it proves that the same party finishes the flow later on."
+    }
+   ]
+  },
+  {
+   "say": "The backend for frontend checks and exchanges.",
+   "at": "tokens",
+   "set": {
+    "verify": {
+     "status": "active",
+     "label": "compare state with the value kept in the signed cookie"
+    },
+    "idp": {
+     "badge": null,
+     "label": null
+    }
+   },
+   "focus": [
+    "verify",
+    "token",
+    "tokens"
+   ]
+  },
+  {
+   "say": "Stored and redirected.",
+   "at": "end",
+   "set": {
+    "verify": {
+     "status": "idle"
+    },
+    "store": {
+     "status": "busy",
+     "badge": "writing\u2026"
+    }
+   },
+   "callout": [
+    {
+     "at": "save",
+     "text": "Fire and forget: the redirect does not wait for the store."
+    },
+    {
+     "at": "done",
+     "text": "The old flow put the tokens into local storage, where any script on the page could read them."
+    }
+   ]
+  }
+ ]
+}
