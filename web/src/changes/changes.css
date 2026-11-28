@@ -8,15 +8,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 18px;
-  padding: var(--line-width) var(--space-2);
+  height: 19px;
+  padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--color-accent-soft);
   color: var(--color-accent);
   font-size: var(--text-xs);
   font-weight: var(--weight-normal);
   line-height: var(--leading-label);
-  font-variant-numeric: tabular-nums;
 }
 
 .changes-tab-label .spinner.changes-busy {

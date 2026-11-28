@@ -11,7 +11,7 @@ import { builtProblems, visualProblems } from "./checks.js";
 import { knowledgePrompt, plainText, sessionArgs } from "./session.js";
 import { beatOf, loadTour, parseTour, TourError, type Tour } from "./show.js";
 
-const SHOW = fileURLToPath(new URL("../../landing/tour/show.json", import.meta.url));
+const SHOW = fileURLToPath(new URL("../../landing/demos/wip-board/show.json", import.meta.url));
 
 function recapWith(stageNames: string[]): Recap {
   return {
@@ -68,12 +68,12 @@ test("the shorthand of a beat becomes the beat the pipeline plays", () => {
   assert.throws(() => parseTour({ ...JSON.parse(JSON.stringify(small())), points: [{ title: "x", beats: [{ show: 0, text: "x" }] }] }), /shows steps of a visual but has none/);
 });
 
-test("the tour's show definition loads and its visuals pass the library's check", async () => {
+test("the landing demo's show definition loads and its visuals pass the library's check", async () => {
   const tour = await loadTour(SHOW);
-  assert.equal(tour.points.length, 5);
+  assert.equal(tour.points.length, 8);
   assert.deepEqual(
     tour.points.map((point) => point.visual?.template ?? null),
-    [null, "flow", "sequence", null, null],
+    [null, "table", null, "table", null, null, null, null],
   );
   const library = await openLibrary();
   assert.ok(library, "the visuals library is built");

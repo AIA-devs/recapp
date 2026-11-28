@@ -160,6 +160,8 @@ function refuse(res: ServerResponse, status: number, message: string): void {
   res.end(message);
 }
 
+export const EMBED_PORT_SPAN = 10;
+
 export async function startEmbedProxy(options: EmbedProxyOptions): Promise<EmbedProxy> {
   let target = new URL(options.target);
   const sockets = new Set<Socket | Duplex>();
@@ -370,8 +372,16 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
         resolve();
       });
     });
-  if (options.port) await listenOn(options.port).catch(() => listenOn(0));
-  else await listenOn(0);
+  let listening = false;
+  if (options.port) {
+    for (let offset = 0; offset < EMBED_PORT_SPAN && !listening; offset++) {
+      listening = await listenOn(options.port + offset).then(
+        () => true,
+        () => false,
+      );
+    }
+  }
+  if (!listening) await listenOn(0);
   const port = (server.address() as AddressInfo).port;
 
   return {

@@ -26,7 +26,7 @@ export function endSummary(points: number, brief: Brief | null): string {
 export function EndCard({ duration, points, brief, onReplay, onAsk }: { duration: number; points: number; brief: Brief | null; onReplay: () => void; onAsk: () => void }) {
   return (
     <div className="end-card" data-testid="end-card" role="status">
-      <Sphere size={96} pitch={6} dot={2.5} mood="idle" />
+      <Sphere size={96} span={92} pitch={6} dot={2.5} mood="idle" />
       <p className="end-title">The show has ended · {clock(duration)}</p>
       <p className="end-summary">{endSummary(points, brief)}</p>
       <div className="end-actions">

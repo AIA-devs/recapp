@@ -8,7 +8,6 @@ import { ChangesTab, ChangesTabLabel } from "../changes/ChangesTab";
 import { Chip } from "../Chip";
 import { projectName, RECAP_STATUS, type Label } from "../format";
 import { LiveProvider } from "../live/LiveProvider";
-import { BriefTab } from "../panel/BriefTab";
 import { SidePanel } from "../panel/SidePanel";
 import { Player } from "../player/Player";
 import { ReturnProvider } from "../player/ReturnToShow";
@@ -48,23 +47,24 @@ function RecapLayout({ recap, status, playable, embed }: { recap: RecapView; sta
           <PanelToggle />
         </header>
       )}
-      <main className="recap-main">
-        {playable ? (
-          <>
-            {recap.status !== "ready" && <Preparation recap={recap} compact />}
-            <Player recap={recap} embed={embed} />
-          </>
-        ) : (
-          <Preparation recap={recap} />
-        )}
-      </main>
-      <SidePanel
-        tabs={[
-          { id: "brief", label: "Brief", content: <BriefTab recap={recap} /> },
-          { id: "ask", label: "Ask", content: <AskTab /> },
-          { id: "changes", label: <ChangesTabLabel />, content: <ChangesTab /> },
-        ]}
-      />
+      <div className="recap-split">
+        <main className="recap-main">
+          {playable ? (
+            <>
+              {recap.status !== "ready" && <Preparation recap={recap} compact />}
+              <Player recap={recap} embed={embed} />
+            </>
+          ) : (
+            <Preparation recap={recap} />
+          )}
+        </main>
+        <SidePanel
+          tabs={[
+            { id: "ask", label: "Ask", content: <AskTab /> },
+            { id: "changes", label: <ChangesTabLabel />, content: <ChangesTab /> },
+          ]}
+        />
+      </div>
     </div>
   );
 }

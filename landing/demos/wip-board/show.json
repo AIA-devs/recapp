@@ -1,0 +1,626 @@
+{
+  "language": "English",
+  "requests": [
+    "Make a simple board for my team: To do, Doing, Done, and we drag cards between columns. A card is a task plus whoever's on it, and we need to be able to add new ones. There are six of us, so put in realistic cards, I don't want it to look empty when I show it around. It's a demo for now: no backend, no accounts, just static files I can drop on Vercel. Half the team lives on their phones, so moving a card has to work there too. Make it look like a real product, not a tutorial.",
+    "Nobody should have more than 3 things in Doing at once.",
+    "If someone tries to drag a fourth card into Doing, stop it and tell them why. And make the column look full, so it's obvious before they even try. And yes, give someone three in Doing so I can actually see it.",
+    "One thing: it should always open on the demo board. Don't keep changes after a reload. I'll be showing this to a lot of people and everyone should start from the same cards."
+  ],
+  "knowledge": [
+    "landing/demos/wip-board/knowledge.md"
+  ],
+  "product": {
+    "start": "node /home/orchestrator/.t3/worktrees/talkable/design-player-landing/landing/demos/wip-board/serve.js",
+    "url": "http://127.0.0.1:4000/",
+    "portEnv": "PORT"
+  },
+  "brief": {
+    "title": "Team task board demo (To do / Doing / Done) with a 3-card Doing limit",
+    "summary": "There is now a static board made of three files (index.html, styles.css, app.js) that can go straight onto Vercel. It has 15 realistic cards for six people, drag and drop with mouse and touch, a way to add and edit cards, and a 3-per-person limit on Doing that is shown before anyone tries to break it. Every reload starts from the same demo cards. None of it has been run or tested: the session was not allowed to run any command, so all checking was done by reading the code.",
+    "items": [
+      {
+        "request": "A simple board with To do, Doing and Done columns where cards are dragged between columns.",
+        "status": "not_verified",
+        "result": "There are three columns. With a mouse a card starts moving as soon as you drag it. While dragging, a dashed slot shows where the card will land, and a short message confirms the move (for example 'PRD-118 moved to Doing').",
+        "evidence": "Not run in a browser. Only the code was read."
+      },
+      {
+        "request": "Each card is a task plus the person working on it, and new cards can be added.",
+        "status": "not_verified",
+        "result": "Each card shows its task text, a number such as PRD-118, and the assignee's initials and first name. You add cards with 'New card' at the top or with '+' / 'Add card' in any column. The form has the task text, an assignee (or 'Nobody') and a status. Clicking a card opens the same form to edit it, and cards can also be deleted with Undo.",
+        "evidence": "Not run. Only the code was read."
+      },
+      {
+        "request": "Realistic cards for a team of six so the board doesn't look empty.",
+        "status": "not_verified",
+        "result": "Six people: Maya Chen, Daniel Okafor, Sofia Rossi, Liam Novak, Priya Raman and Jonas Weber, each with a role. There are 15 product-team cards: 5 in To do, 6 in Doing and 4 in Done. The board is titled 'Sprint 24' under a made-up product name, 'Lanes'.",
+        "evidence": "Seed data was read in app.js. How it looks on screen has not been seen."
+      },
+      {
+        "request": "Static files only, with no backend and no accounts, ready to drop on Vercel.",
+        "status": "done",
+        "result": "Three plain files with no build step and no dependencies.",
+        "evidence": "The project folder was read. Nothing was deployed to Vercel."
+      },
+      {
+        "request": "Moving a card must work on phones.",
+        "status": "not_verified",
+        "result": "On touch screens you press and hold a card for about 0.2 seconds, then drag it. A quick swipe scrolls instead. On narrow screens the columns sit side by side and you swipe between them. Dragging near the screen edge scrolls to the next column. The edit form opens from the bottom, and changing Status there is another way to move a card.",
+        "evidence": "Not tested on any phone or emulator. This is the riskiest part."
+      },
+      {
+        "request": "Make it look like a real product, not a tutorial.",
+        "status": "not_verified",
+        "result": "It has a product-style top bar with a logo, a team avatar row, coloured status dots, card numbers, toasts, a bottom-sheet editor on mobile and subtle animations.",
+        "evidence": "Nobody has looked at it in a browser. No screenshots exist."
+      },
+      {
+        "request": "Nobody can have more than 3 cards in Doing.",
+        "status": "not_verified",
+        "result": "Dragging a card into Doing is blocked when its assignee already has 3 there. The edit/create form also refuses to save that combination and explains why. The Doing header says 'Max 3 per person'.",
+        "evidence": "Not run. Only the code was read."
+      },
+      {
+        "request": "If someone drags a fourth card into Doing, stop it and tell them why.",
+        "status": "not_verified",
+        "result": "As soon as you pick up such a card, a red banner with a lock appears at the top of Doing ('Jonas already has 3 cards in Doing. Finish one first.') and the column turns red. If you drop it there anyway, the card goes back to where it was and the same message pops up at the bottom.",
+        "evidence": "Not run. Only the code was read."
+      },
+      {
+        "request": "Make the Doing column look full, so it's obvious before anyone tries.",
+        "status": "not_verified",
+        "result": "Under the Doing header there is a row of chips, one for each person with cards in Doing. Each shows that person's count (for example 1/3). Someone at the limit gets a red 'Jonas · Full' chip.",
+        "evidence": "Not run. Only the code was read."
+      },
+      {
+        "request": "Give someone three cards in Doing in the demo data.",
+        "status": "done",
+        "result": "Jonas Weber has PRD-112, PRD-110 and PRD-113 in Doing. His PRD-125 ('Set up alerts for failed payment webhooks') sits in To do, ready to show the block.",
+        "evidence": "Seed data was read in app.js."
+      },
+      {
+        "request": "Always open on the demo board and keep no changes after a reload.",
+        "status": "done",
+        "result": "All browser saving was removed. Every page load starts from the same 15 cards. Changes last only until you reload.",
+        "evidence": "A code search confirmed nothing touching localStorage or saving remains. Not run in a browser."
+      }
+    ],
+    "decisions": [
+      {
+        "decision": "The product is branded 'Lanes', the board is 'Sprint 24 · Product team · Nov 23 – Dec 4', and cards are numbered PRD-xxx.",
+        "reason": "To make it look like a real product, as asked."
+      },
+      {
+        "decision": "On touch screens a drag starts only after a short press-and-hold (about 0.2 s).",
+        "reason": "Without it, scrolling a column on a phone would keep picking up cards by accident."
+      },
+      {
+        "decision": "Cards assigned to 'Nobody' are not counted toward the Doing limit.",
+        "reason": "The limit is per person, and an unassigned card belongs to nobody."
+      },
+      {
+        "decision": "Someone already at 3 can still reorder their cards within Doing.",
+        "reason": "Reordering doesn't add work in progress."
+      },
+      {
+        "decision": "The limit is enforced in the create/edit form too, not only when dragging.",
+        "reason": "Otherwise the form would be an easy way around it."
+      },
+      {
+        "decision": "Jonas Weber is the one with three cards in Doing.",
+        "reason": "It needed to be someone, and his platform tasks read naturally as parallel work."
+      },
+      {
+        "decision": "Cards can be deleted, with Undo.",
+        "reason": "Not asked for. It was added to make the board feel complete."
+      },
+      {
+        "decision": "A 'Reset demo data' link was kept at the bottom, even though every reload already resets.",
+        "reason": "It lets you reset between viewers without reloading. It asks for confirmation first, and it can be removed if not wanted."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Does dragging actually work on iPhone and Android?",
+        "answer": "It was written for touch (press and hold, then drag) but has not been tried on any phone. Test it on both before showing it."
+      },
+      {
+        "question": "Can several people see the same board?",
+        "answer": "No. There is no backend, and each browser has its own temporary copy that resets on reload."
+      },
+      {
+        "question": "Can I change the limit or the team?",
+        "answer": "Yes. DOING_LIMIT, PEOPLE and the seed cards are at the top of app.js."
+      },
+      {
+        "question": "Why can I still put an unassigned card into a crowded Doing column?",
+        "answer": "The limit counts cards per person, and 'Nobody' cards are exempt. That can be changed."
+      }
+    ],
+    "risks": [
+      "Nothing was ever run. There were no browser, phone or syntax checks, so there may be bugs that reading the code doesn't catch.",
+      "Touch dragging on real iOS and Android is the least certain part.",
+      "The styling uses modern CSS (:has, color-mix). Older browsers may show plain or broken styling.",
+      "Nothing is committed to git, and nothing was deployed to Vercel.",
+      "Any changes made during a show disappear on reload. That is by design, but it may surprise people."
+    ],
+    "install": "Nothing to install. Python 3 is only used here as a simple local file server.",
+    "notes": "These are plain static files. On Vercel, deploy the folder as is with no framework or build settings. There is no saved data, so reloading the page is the reset. Nothing has been committed to git yet."
+  },
+  "points": [
+    {
+      "title": "Hi, I'm recapp",
+      "beats": [
+        {
+          "goto": "/",
+          "text": "Open the board the agent built"
+        },
+        {
+          "say": "Hi, I'm recapp. When your coding agent is done, I show you what it built, instead of making you read about it."
+        },
+        {
+          "say": "Here's a real project."
+        }
+      ]
+    },
+    {
+      "title": "Last night",
+      "visual": {
+        "template": "table",
+        "data": {
+          "id": "three-requests",
+          "title": "You asked for three things, then one fix",
+          "summary": "The four messages sent to the agent, what it built for each, and the status the brief gives it.",
+          "tables": [
+            {
+              "id": "requests",
+              "label": "Your requests",
+              "columns": [
+                {
+                  "id": "asked",
+                  "label": "You asked"
+                },
+                {
+                  "id": "got",
+                  "label": "What you got"
+                },
+                {
+                  "id": "status",
+                  "label": "Status"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "board",
+                  "cells": {
+                    "asked": "To do, Doing, Done, drag",
+                    "got": "Lanes: 15 cards, 6 people"
+                  },
+                  "note": "Message 1. Six brief items: five not verified (the page was never opened), one done (static files only)."
+                },
+                {
+                  "id": "limit",
+                  "cells": {
+                    "asked": "Nobody over 3 in Doing",
+                    "got": "Max 3 per person"
+                  },
+                  "note": "Message 2. Enforced when dragging and in the card window. Not verified: code read only."
+                },
+                {
+                  "id": "stop",
+                  "cells": {
+                    "asked": "Stop a 4th, say why",
+                    "got": "Refused with a reason"
+                  },
+                  "note": "Message 3. A lock banner while dragging, an error in the card window, a Full chip under Doing. Two items not verified, one done (Jonas has three in the demo data)."
+                },
+                {
+                  "id": "fresh",
+                  "cells": {
+                    "asked": "Same board on every reload",
+                    "got": "Nothing saved, ever"
+                  },
+                  "note": "Message 4, the fix. localStorage saving was removed. Done: a code search found nothing that saves. Not run in a browser."
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "apply": [
+              {
+                "table": "requests",
+                "update": "board",
+                "cells": {
+                  "status": "Not verified"
+                }
+              },
+              {
+                "table": "requests",
+                "update": "limit",
+                "cells": {
+                  "status": "Not verified"
+                }
+              },
+              {
+                "table": "requests",
+                "update": "stop",
+                "cells": {
+                  "status": "Not verified"
+                }
+              }
+            ],
+            "focus": [
+              "requests#board",
+              "requests#limit",
+              "requests#stop"
+            ]
+          },
+          {
+            "apply": [
+              {
+                "table": "requests",
+                "update": "fresh",
+                "cells": {
+                  "status": "Done"
+                }
+              }
+            ],
+            "focus": [
+              "requests#fresh"
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "hover": {
+            "role": "heading",
+            "name": "Sprint 24"
+          },
+          "text": "Point at the board's name"
+        },
+        {
+          "say": "Last night an agent built Lanes, a task board for a team of six."
+        },
+        {
+          "say": "You asked for three things, then one fix. Here's what you got."
+        },
+        {
+          "show": 0,
+          "text": "Three requests, not verified"
+        },
+        {
+          "say": "The three are built, but not verified: the agent never opened the page."
+        },
+        {
+          "show": 1,
+          "text": "The fix, done"
+        },
+        {
+          "say": "The fix is done. Let's open it."
+        }
+      ]
+    },
+    {
+      "title": "Here it is, running",
+      "beats": [
+        {
+          "say": "A new card takes a task and a person."
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "New card"
+          },
+          "text": "Click New card"
+        },
+        {
+          "fill": {
+            "placeholder": "What needs to get done?"
+          },
+          "value": "Fix the invoice PDF for EU customers",
+          "text": "Type the task"
+        },
+        {
+          "click": {
+            "css": "#field-assignee label:has(input[value=\"daniel\"])"
+          },
+          "text": "Give it to Daniel"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Create card"
+          },
+          "text": "Create the card"
+        },
+        {
+          "say": "Maya picks up the contrast audit: open the card, choose Doing."
+        },
+        {
+          "click": {
+            "css": ".card[data-id=\"c124\"]"
+          },
+          "text": "Open Maya's contrast audit"
+        },
+        {
+          "click": {
+            "css": "#field-column label.seg-doing"
+          },
+          "text": "Choose Doing"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Save"
+          },
+          "text": "Save"
+        },
+        {
+          "say": "Maya's at two of three. Jonas is full, and the column says so."
+        },
+        {
+          "hover": {
+            "css": ".cap-chip.is-full"
+          },
+          "text": "Point at Jonas's Full chip"
+        },
+        {
+          "say": "So his webhook card is stopped, and you're told why."
+        },
+        {
+          "click": {
+            "css": ".card[data-id=\"c125\"]"
+          },
+          "text": "Open Jonas's webhook alerts card"
+        },
+        {
+          "click": {
+            "css": "#field-column label.seg-doing"
+          },
+          "text": "Choose Doing"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Save"
+          },
+          "text": "Try to save"
+        }
+      ]
+    },
+    {
+      "title": "One rule, every move",
+      "visual": {
+        "template": "table",
+        "data": {
+          "id": "doing-limit",
+          "title": "Doing, person by person",
+          "summary": "Every move into Doing counts the cards that person already has there. Three is the limit.",
+          "tables": [
+            {
+              "id": "doing",
+              "label": "Doing",
+              "note": "The Doing column of the demo board, counted per person. Unassigned cards are not counted.",
+              "ref": [
+                {
+                  "file": "app.js",
+                  "symbol": "overDoingLimit"
+                }
+              ],
+              "columns": [
+                {
+                  "id": "person",
+                  "label": "Person"
+                },
+                {
+                  "id": "cards",
+                  "label": "Cards in Doing"
+                },
+                {
+                  "id": "count",
+                  "label": "Count",
+                  "sublabel": "limit 3",
+                  "align": "right"
+                },
+                {
+                  "id": "move",
+                  "label": "This move"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "maya",
+                  "cells": {
+                    "person": "Maya Chen",
+                    "cards": "PRD-109",
+                    "count": "1 of 3"
+                  }
+                },
+                {
+                  "id": "liam",
+                  "cells": {
+                    "person": "Liam Novak",
+                    "cards": "PRD-115",
+                    "count": "1 of 3"
+                  }
+                },
+                {
+                  "id": "priya",
+                  "cells": {
+                    "person": "Priya Raman",
+                    "cards": "PRD-116",
+                    "count": "1 of 3"
+                  }
+                },
+                {
+                  "id": "jonas",
+                  "cells": {
+                    "person": "Jonas Weber",
+                    "cards": "PRD-112, PRD-110, PRD-113",
+                    "count": "3 of 3"
+                  }
+                },
+                {
+                  "id": "daniel",
+                  "cells": {
+                    "person": "Daniel Okafor",
+                    "count": "0 of 3"
+                  }
+                },
+                {
+                  "id": "sofia",
+                  "cells": {
+                    "person": "Sofia Rossi",
+                    "count": "0 of 3"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "focus": [
+              "doing#jonas"
+            ]
+          },
+          {
+            "apply": [
+              {
+                "table": "doing",
+                "update": "maya",
+                "cells": {
+                  "cards": "PRD-109, PRD-124",
+                  "count": "2 of 3",
+                  "move": "PRD-124 in: allowed"
+                }
+              }
+            ],
+            "focus": [
+              "doing#maya"
+            ]
+          },
+          {
+            "apply": [
+              {
+                "table": "doing",
+                "update": "jonas",
+                "cells": {
+                  "move": "PRD-125 refused"
+                }
+              }
+            ],
+            "focus": [
+              "doing#jonas"
+            ],
+            "callout": [
+              {
+                "at": "doing#jonas",
+                "text": "Already 3 of 3: the card goes back, with the reason"
+              }
+            ]
+          },
+          {
+            "camera": "all",
+            "callout": [
+              {
+                "at": "doing",
+                "text": "The same check runs when you drag and when you save a card"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "say": "The rule, with the real team."
+        },
+        {
+          "show": 0,
+          "text": "Jonas is full"
+        },
+        {
+          "say": "Every move into Doing counts the cards that person already has there."
+        },
+        {
+          "show": 1,
+          "text": "Maya's card goes in"
+        },
+        {
+          "say": "Maya had one, so hers goes in."
+        },
+        {
+          "show": 2,
+          "text": "Jonas's fourth is refused"
+        },
+        {
+          "say": "Jonas has three, so his fourth is refused."
+        },
+        {
+          "show": 3,
+          "text": "Dragging or saving, one check"
+        },
+        {
+          "say": "Dragging it or saving the card, it's the same check."
+        }
+      ]
+    },
+    {
+      "title": "Decided without you",
+      "beats": [
+        {
+          "press": "Escape",
+          "text": "Close the card"
+        },
+        {
+          "hover": {
+            "css": ".column-hint"
+          },
+          "text": "Point at Max 3 per person"
+        },
+        {
+          "say": "Two calls it made on its own: cards with nobody on them don't count, and someone who's full can still reorder their cards in Doing."
+        },
+        {
+          "say": "Not verified: it couldn't run anything, and nobody has tried it on a phone."
+        }
+      ]
+    },
+    {
+      "title": "Your turn",
+      "beats": [
+        {
+          "hover": {
+            "css": ".card[data-id=\"c125\"]"
+          },
+          "text": "Point at Jonas's webhook alerts card"
+        },
+        {
+          "say": "Your turn. It's real, try it: drag Jonas's webhook card into Doing."
+        },
+        {
+          "say": "Or ask me: what happens if Jonas moves a card back to To do?"
+        }
+      ]
+    },
+    {
+      "title": "Anything to change?",
+      "beats": [
+        {
+          "say": "Anything you'd change? Say it. I'll write it down, and nothing changes until you send it."
+        }
+      ]
+    },
+    {
+      "title": "That's recapp",
+      "beats": [
+        {
+          "say": "That's recapp. When your agent is done, type /recapp in its thread."
+        }
+      ]
+    }
+  ]
+}

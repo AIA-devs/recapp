@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { PlayerController, PlayerState } from "../../../src/player/controller.js";
+import { loadingView } from "../../../src/player/loading.js";
 import { Icon } from "../Icon";
 import { keepFocus } from "./focus";
 import type { Recordings } from "./useRecordings";
@@ -19,6 +20,7 @@ export function Transport({
   last,
   images,
   recordings,
+  onToggle,
   lead,
 }: {
   player: PlayerController;
@@ -26,6 +28,7 @@ export function Transport({
   last: boolean;
   images: SnapshotImages;
   recordings: Recordings;
+  onToggle: () => void;
   lead?: ReactNode;
 }) {
   const { status } = state;
@@ -37,16 +40,16 @@ export function Transport({
       <ControlButton label="Previous point (Shift+Left)" testId="previous-point" onClick={() => player.previousPoint()}>
         <Icon name="skip-back" />
       </ControlButton>
-      <ControlButton label={playLabel} testId="play" className="transport-play" state={status} disabled={status === "loading"} onClick={() => player.toggle()}>
+      <ControlButton label={playLabel} testId="play" className="transport-play" state={status} disabled={status === "loading"} onClick={onToggle}>
         <Icon name={playing ? "pause" : status === "ended" ? "replay" : "play"} />
       </ControlButton>
-      <ControlButton label="Next point (Shift+Right)" testId="next-point" disabled={last} onClick={() => player.nextPoint()}>
+      <ControlButton label="Next point (Shift+Right)" testId="next-point" disabled={last || status === "ended"} onClick={() => player.nextPoint()}>
         <Icon name="skip-forward" />
       </ControlButton>
       {lead}
       {status === "loading" && (
         <span className="controls-note" data-testid="loading-note">
-          {images.ready && recordings.total > 0 ? `Loading the narration ${recordings.settled} of ${recordings.total}` : `Loading snapshots ${images.settled} of ${images.total}`}
+          {loadingView(images, recordings).text}
         </span>
       )}
     </div>

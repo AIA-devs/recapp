@@ -9,9 +9,7 @@ export const TOO_SHORT = "That was too short to be a question.";
 export interface VoiceState {
   mic: MicState;
   service: ServiceState;
-  handsFree: boolean;
   muted: boolean;
-  holding: boolean;
   phase: Phase;
   turn: number;
   said: string;
@@ -22,10 +20,7 @@ export interface VoiceState {
 export type VoiceEvent =
   | { type: "mic"; mic: MicState }
   | { type: "service"; service: ServiceState }
-  | { type: "handsFree"; on: boolean }
   | { type: "mute"; on: boolean }
-  | { type: "hold" }
-  | { type: "release" }
   | { type: "speechStart" }
   | { type: "speechDropped" }
   | { type: "speechEnd" }
@@ -39,7 +34,7 @@ export type VoiceEvent =
   | { type: "resume" };
 
 export type VoiceEffect =
-  | { type: "listen"; open: boolean; held: boolean }
+  | { type: "listen"; open: boolean }
   | { type: "leaveShow"; turn: number }
   | { type: "stopAnswer" }
   | { type: "transcribe"; turn: number }
@@ -53,13 +48,11 @@ export interface Step {
   effects: VoiceEffect[];
 }
 
-export function initialVoice(preferences: { handsFree?: boolean; muted?: boolean } = {}): VoiceState {
+export function initialVoice(preferences: { muted?: boolean } = {}): VoiceState {
   return {
     mic: "starting",
     service: "unknown",
-    handsFree: preferences.handsFree ?? true,
     muted: preferences.muted ?? false,
-    holding: false,
     phase: "idle",
     turn: 0,
     said: "",
@@ -68,41 +61,37 @@ export function initialVoice(preferences: { handsFree?: boolean; muted?: boolean
   };
 }
 
+export function storedVoice(raw: string | null): { muted: boolean } {
+  try {
+    const parsed = JSON.parse(raw ?? "{}") as { muted?: unknown } | null;
+    return { muted: parsed?.muted === true };
+  } catch {
+    return { muted: false };
+  }
+}
+
 export function usable(state: VoiceState): boolean {
   return state.mic === "ready" && state.service === "ready";
 }
 
 export function listening(state: VoiceState): boolean {
-  return usable(state) && !state.muted && state.handsFree;
+  return usable(state) && !state.muted;
 }
 
-function listen(state: VoiceState): VoiceEffect {
-  return { type: "listen", open: listening(state), held: usable(state) && !state.muted && state.holding };
-}
-
-function settle(before: VoiceState, state: VoiceState, effects: VoiceEffect[] = []): Step {
-  const was = listen(before);
-  const now = listen(state);
-  if (was.type === "listen" && now.type === "listen" && (was.open !== now.open || was.held !== now.held)) return { state, effects: [now, ...effects] };
-  return { state, effects };
+function settle(before: VoiceState, state: VoiceState): Step {
+  const open = listening(state);
+  if (listening(before) !== open) return { state, effects: [{ type: "listen", open }] };
+  return { state, effects: [] };
 }
 
 export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
   switch (event.type) {
     case "mic":
-      return settle(state, { ...state, mic: event.mic, holding: event.mic === "ready" ? state.holding : false });
+      return settle(state, { ...state, mic: event.mic });
     case "service":
       return settle(state, { ...state, service: event.service });
-    case "handsFree":
-      return settle(state, { ...state, handsFree: event.on, holding: false });
     case "mute":
-      return settle(state, { ...state, muted: event.on, holding: false });
-    case "hold":
-      if (!usable(state) || state.muted || state.handsFree || state.holding) return { state, effects: [] };
-      return settle(state, { ...state, holding: true });
-    case "release":
-      if (!state.holding) return { state, effects: [] };
-      return settle(state, { ...state, holding: false });
+      return settle(state, { ...state, muted: event.on });
     case "speechStart": {
       const turn = state.turn + 1;
       return {
@@ -152,8 +141,6 @@ export interface StatusLine {
   text: string;
   tone: "idle" | "live" | "busy" | "bad";
 }
-
-export const HOLD_KEY_LABEL = "V";
 
 export function micProblem(mic: MicState): { title: string; advice: string } | null {
   switch (mic) {
@@ -211,11 +198,10 @@ export function statusLine(state: VoiceState, answerVisible = false): StatusLine
   }
   if (state.note) return { text: state.note, tone: "bad" };
   if (state.muted) return { text: "The microphone is muted.", tone: "idle" };
-  if (!state.handsFree) return { text: `Hold the microphone or the ${HOLD_KEY_LABEL} key and speak.`, tone: "idle" };
   return { text: state.phase === "answered" ? "Listening. Ask more, or the show goes on." : "Listening. Just ask.", tone: "live" };
 }
 
-export type MicLook = "off" | "muted" | "listening" | "hearing" | "busy" | "hold";
+export type MicLook = "off" | "muted" | "listening" | "hearing" | "busy";
 
 export interface MicBadge {
   text: string;
@@ -254,8 +240,7 @@ export function micBadge(state: VoiceState, ready = true, activity: ActivityKind
   if (micProblem(state.mic)) return { text: "No microphone", look: "off", problem: true };
   if (state.mic === "starting") return { text: "Opening…", look: "off", problem: false };
   if (state.mic === "blocked") return { text: "Tap to listen", look: "off", problem: false };
-  if (hint !== null && state.phase === "idle") return { text: hint, look: state.handsFree ? "listening" : "hold", problem: false };
-  if (!state.handsFree) return { text: `Hold to speak (${HOLD_KEY_LABEL})`, look: "hold", problem: false };
+  if (hint !== null && state.phase === "idle") return { text: hint, look: "listening", problem: false };
   return { text: "Listening", look: "listening", problem: false };
 }
 

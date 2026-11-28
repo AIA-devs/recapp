@@ -36,35 +36,6 @@
     return Math.abs(player.getBoundingClientRect().top) < 2;
   }
 
-  var steering = false;
-  var settling = null;
-
-  function steer(top) {
-    if (Math.abs(top - window.scrollY) < 2) return;
-    steering = true;
-    window.scrollTo({ top: top, behavior: "smooth" });
-  }
-
-  function snap() {
-    if (steering) {
-      steering = false;
-      return;
-    }
-    var height = window.innerHeight;
-    var top = player.getBoundingClientRect().top;
-    if (Math.abs(top) < 2 || top >= height || top <= -height) return;
-    var at = window.scrollY + top;
-    var end = document.documentElement.scrollHeight - height;
-    if (Math.abs(top) <= height * 0.35) steer(at);
-    else if (top > 0) steer(0);
-    else steer(end);
-  }
-
-  window.addEventListener("scroll", function () {
-    clearTimeout(settling);
-    settling = setTimeout(snap, 140);
-  }, { passive: true });
-
   function scrollToPlayer(done) {
     if (atPlayer()) {
       done();
@@ -89,7 +60,6 @@
     var cap = setTimeout(finish, 3000);
     window.addEventListener("scrollend", finish);
     window.addEventListener("scroll", settle);
-    steering = true;
     player.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -113,6 +83,8 @@
   }
 
   holdScrollWhileLoading();
+  var picked = new URLSearchParams(location.search).get("demo");
+  if (picked && /^[0-9a-f]{8}$/.test(picked)) config.tourRecapId = picked;
   show(config.tourRecapId, { embed: "landing" });
 
   function postPlay() {
@@ -131,14 +103,6 @@
     button.addEventListener("click", function (event) {
       event.preventDefault();
       play();
-    });
-  });
-
-  document.querySelectorAll('[data-action="example"]').forEach(function (button) {
-    button.addEventListener("click", function () {
-      scrollToPlayer(function () {
-        show(config.exampleRecapId, {});
-      });
     });
   });
 
@@ -162,7 +126,6 @@
     if (origin && event.origin !== origin) return;
     var data = event.data;
     if (data && data.type === "recapp:ended") {
-      steering = true;
       cta.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   });

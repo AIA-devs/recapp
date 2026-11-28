@@ -3,16 +3,20 @@ import { createServer } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("./pages/", import.meta.url));
+const root = fileURLToPath(new URL("./app/", import.meta.url));
 const port = Number(process.env.PORT || 4000);
 const host = process.env.HOST || "127.0.0.1";
 const types = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
   ".woff2": "font/woff2",
 };
 
@@ -25,11 +29,10 @@ createServer(async (req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "Use GET");
   let path;
   try {
-    path = decodeURIComponent(new URL(req.url ?? "/", "http://tour.local").pathname);
+    path = decodeURIComponent(new URL(req.url ?? "/", "http://board.local").pathname);
   } catch {
     return send(res, 400, "Bad address");
   }
-  if (path === "/") return send(res, 302, "", undefined, { location: "/report/" });
   const file = normalize(join(root, path));
   if (!file.startsWith(root) || file.split(sep).includes("..")) return send(res, 404, "Not found");
   const info = await stat(file).catch(() => null);
@@ -41,4 +44,4 @@ createServer(async (req, res) => {
   const body = info?.isFile() ? await readFile(file).catch(() => null) : null;
   if (!body) return send(res, 404, "Not found");
   send(res, 200, body, types[extname(file).toLowerCase()] ?? "application/octet-stream");
-}).listen(port, host, () => console.log(`The tour's pages are at http://${host}:${port}/`));
+}).listen(port, host, () => console.log(`The board is at http://${host}:${port}/`));

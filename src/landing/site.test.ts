@@ -118,7 +118,7 @@ test("the build lays out the landing with only the files the show uses", async (
     functions: { "api/ask.mjs": { maxDuration: 120 }, "api/transcribe.mjs": { maxDuration: 30 } },
   });
   assert.equal(await readFile(join(landing, "config.js"), "utf8"), landingConfig("abcd1234"));
-  assert.equal(landingConfig("abcd1234"), 'window.RECAPP_LANDING = {\n  recappOrigin: "",\n  tourRecapId: "abcd1234",\n  exampleRecapId: "abcd1234",\n  viewerKey: ""\n};\n');
+  assert.equal(landingConfig("abcd1234"), 'window.RECAPP_LANDING = {\n  recappOrigin: window.location.origin,\n  tourRecapId: "abcd1234",\n  viewerKey: ""\n};\n');
   assert.deepEqual(calls, [{ home, recapId: "abcd1234", repoRoot: repo, outDir: join(landing, "api") }]);
 });
 
