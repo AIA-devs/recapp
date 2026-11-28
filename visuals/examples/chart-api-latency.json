@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "orders-api-latency",
+  "template": "chart",
+  "title": "The orders API answers four times faster",
+  "summary": "An index on orders and a cache for search brought every endpoint under the 300 ms target.",
+  "tiles": [
+    {"id": "p95", "label": "p95, all endpoints", "value": 210, "unit": "ms", "before": 820, "better": "lower", "hidden": true, "note": "The 95th percentile of response time over one day of traffic."},
+    {"id": "timeouts", "label": "Timeouts per day", "value": 3, "before": 41, "better": "lower", "hidden": true},
+    {"id": "cpu", "label": "Database CPU", "sublabel": "busiest hour", "value": 35, "unit": "%", "before": 78, "better": "lower", "hidden": true}
+  ],
+  "plot": {
+    "id": "latency",
+    "label": "p95 by endpoint",
+    "kind": "bar",
+    "horizontal": true,
+    "delta": true,
+    "unit": "ms",
+    "note": "Measured in production, one day before and one day after the deploy.",
+    "categories": [
+      {"id": "list", "label": "GET /orders", "ref": [{"file": "api/src/routes/orders.ts", "symbol": "listOrders"}]},
+      {"id": "item", "label": "GET /orders/:id"},
+      {"id": "search", "label": "GET /orders/search", "change": "changed", "note": "Now answered from a cache for repeated queries.", "ref": [{"file": "api/src/routes/search.ts", "symbol": "searchOrders"}]},
+      {"id": "create", "label": "POST /orders"}
+    ],
+    "series": [
+      {"id": "old", "label": "Before", "role": "before", "values": {"list": 820, "item": 340, "search": 1450, "create": 290}},
+      {"id": "new", "label": "After", "role": "after", "hidden": true, "change": "added", "values": {"list": 140, "item": 120, "search": 180, "create": 270}}
+    ],
+    "thresholds": [
+      {"id": "slo", "label": "target 300 ms", "value": 300, "note": "The response time the team promised for 95 % of requests."}
+    ]
+  },
+  "steps": [
+    {"part": "Before", "say": "These are the response times of the orders API over one day before the change, for its four busiest endpoints.", "focus": ["old"], "camera": ["latency"]},
+    {"say": "Two endpoints are far over the target of 300 milliseconds: the order list and the search.", "set": {"old.list": {"status": "error"}, "old.search": {"status": "error"}}, "callout": [{"at": "old.search", "text": "Scans every order of the shop"}], "pulse": ["slo"]},
+    {"part": "After", "title": "Every endpoint under the target", "say": "After the change, every endpoint is under the target. The order list gained the most, from 820 down to 140 milliseconds.", "show": ["new"], "set": {"old.list": {"status": null}, "old.search": {"status": null}}, "focus": ["new", "list"]},
+    {"say": "Over the whole API, the slowest five percent of requests now take 210 milliseconds instead of 820, timeouts almost vanished, and the database works far less.", "show": ["p95", "timeouts", "cpu"], "focus": ["p95", "timeouts", "cpu"], "camera": "all"},
+    {"part": "A day later", "say": "One day later the search was measured again with an empty cache, right after a deploy. It took 260 milliseconds, still under the target.", "values": {"new.search": 260, "p95": 230}, "callout": [{"at": "new.search", "text": "Cold cache after a deploy"}], "camera": ["search", "slo"]},
+    {"say": "Once the cache warmed up, the search was back at 180 milliseconds.", "values": {"new.search": null, "p95": null}, "set": {"new.search": {"status": "ok"}}, "camera": "all"}
+  ]
+}
