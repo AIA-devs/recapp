@@ -2,7 +2,7 @@
 
 Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`. Contract: `visuals/SPEC.md`.
 
-**Preview pushed, 2026-11-28 02:10 UTC.** The core can start embedding against it: `visuals/dist/visuals.js` (`mount`, `goTo`, `destroy`, `validateVisual`, and the wider API as `mounted.viz`), `visuals/catalog.json` with `visuals/catalog/flow.json`, and `visuals/INTEGRATION.md`, which has a complete example. What the preview is and is not:
+**Preview pushed, 2026-11-28 02:04 UTC, commit `efcc000`.** The core can start embedding against it: `visuals/dist/visuals.js` (`mount`, `goTo`, `destroy`, `validateVisual`, and the wider API as `mounted.viz`), `visuals/catalog.json` with `visuals/catalog/flow.json`, and `visuals/INTEGRATION.md`, which has a complete example. What the preview is and is not:
 
 - It draws the `flow` template only. `validateVisual` reports any other template as an error and names what the build draws.
 - It has passed one review round by two reviewers and the fixes for all their findings; the second round is running. The builder's own check: build clean, lint clean, 466 of 468 tests pass, and the two that fail plus one test file that does not load were written by a reviewer against an older version of the contract and are being re-judged.
@@ -14,7 +14,7 @@ This line becomes **ready to embed** when V1 and V2 are accepted.
 | Stage | State | Commit | Updated | Notes |
 | --- | --- | --- | --- | --- |
 | V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Accepted at spec 0.5 after four review rounds. The spec is now 0.18: later versions record the core's answers, what the reviews of the template contracts added to section 3.10, and what the reviews of the built engine changed in sections 3.7, 5 and 13 |
-| V1 Engine and the flow template | in review, round 2; preview pushed | this commit | 2026-11-28 02:10 | All findings of round 1 fixed by the builder's account (logic 3 blocking, picture 9 blocking), the thin delivery layer added. Long chains now fold into rows and stay readable; an open node is drawn alone with stubs for its edges |
+| V1 Engine and the flow template | in review, round 2; preview pushed | efcc000 | 2026-11-28 02:04 | All findings of round 1 fixed by the builder's account (logic 3 blocking, picture 9 blocking), the thin delivery layer added. Long chains now fold into rows and stay readable; an open node is drawn alone with stubs for its edges |
 | V2 The viewer, the agent, first delivery | todo | | | The stage the core's S7 waits for |
 | V3 Generation kit and simulator | in review, round 2 | | 2026-11-28 01:40 | In `visuals/gen/`. All findings of round 1 are fixed by the builder's account. Eight cases on real repositories: 16 visuals, all valid, every code reference found. A mode for a model that already knows the work was added and measured |
 | V4 Templates: sequence, pipeline, states, timeline | contracts in review | | 2026-11-27 23:22 | `visuals/spec/states.md`, `timeline.md`: review round 2 running. Building starts after V1 |
