@@ -184,7 +184,7 @@ export class LiveSession {
     this.idle = new IdleTimer(options.idleMs ?? IDLE_MS, () => void this.sleep());
     this.stepLimitMs = options.stepLimitMs ?? STEP_LIMIT_MS;
     this.quickLimitMs = options.quickLimitMs ?? QUICK_LIMIT_MS;
-    this.embed = options.embed ?? null;
+    this.embed = process.env.RECAPP_EMBED === "off" ? null : (options.embed ?? null);
   }
 
   status(): LiveStatus {
