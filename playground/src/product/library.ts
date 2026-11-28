@@ -46,6 +46,14 @@ export interface LibrarySelection {
   payload?: { openPath: string[] };
 }
 
+export interface LibraryPlace {
+  sceneId: string | null;
+  step: number;
+  openPath: { id: string; label: string }[];
+  byViewer: boolean;
+  text: string;
+}
+
 export interface Viz {
   readonly ready: Promise<void>;
   readonly step: number;
@@ -58,7 +66,9 @@ export interface Viz {
   setRate(rate: number): void;
   setTheme(theme: Scheme): void;
   setMotion(motion: Motion | "auto"): void;
+  on(event: "place", handler: (place: LibraryPlace | null) => void): () => void;
   on(event: string, handler: (payload: unknown) => void): () => void;
+  getPlace(): LibraryPlace | null;
   clearSelection(): void;
   destroy(): void;
   clock?(): number;

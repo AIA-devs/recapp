@@ -33,6 +33,7 @@ function fake(runs: number[]): Fake {
       },
       steps: runs.map((run, index) => stepOf(index, run)),
       setStep: () => Promise.resolve({ completed: true }),
+      getPlace: () => null,
       pause() {
         calls.push("pause");
         state.paused = true;

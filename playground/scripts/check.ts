@@ -120,6 +120,33 @@ async function clicks(page: Page): Promise<void> {
   expect("Space on an object the picture's keyboard focus is on selects it and does not play", !(await playing(page)) && (await attr(page, '[data-testid="player"]', "data-step")) === step && (await page.locator('[data-testid="ask"]').count()) === 1);
 }
 
+async function place(page: Page): Promise<void> {
+  await page.goto("about:blank");
+  await open(page, "#/s/flow/playground/clickable-nodes?step=1&theme=light&layout=diagram&size=fit");
+  const line = async () => ((await page.locator('[data-testid="place"]').count()) === 0 ? null : await text(page, '[data-testid="place"]'));
+  expect("with no node open there is no place line", (await line()) === null);
+  const mailer = await centre(page, "mailer");
+  await page.mouse.click(mailer.x, mailer.y);
+  await page.waitForTimeout(700);
+  const inside = await line();
+  expect("entering a node shows where the viewer is", inside?.startsWith('The viewer is looking inside "Mailer" in the picture') === true && inside.endsWith("The viewer opened it."), inside ?? "no line");
+  const render = await centre(page, "render");
+  await page.mouse.click(render.x, render.y);
+  await page.waitForTimeout(200);
+  expect("an inner node selected inside keeps the line", (await line())?.includes('inside "Mailer"') === true && (await page.locator('[data-testid="ask"]').count()) === 1);
+  const root = await page.locator(".rv-root").first().boundingBox();
+  if (root) await page.mouse.click(root.x + 8, root.y + root.height - 8);
+  await page.waitForTimeout(500);
+  expect("a click on empty space inside clears the selection and the line still names the node", (await page.locator('[data-testid="ask"]').count()) === 0 && (await line())?.includes('inside "Mailer"') === true, (await line()) ?? "no line");
+  const back = await page.evaluate(() => {
+    const rect = document.querySelector(".rv-back circle")?.getBoundingClientRect();
+    return rect ? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } : null;
+  });
+  if (back) await page.mouse.click(back.x, back.y);
+  await page.waitForTimeout(700);
+  expect("going back out removes the line", back !== null && (await line()) === null && (await drawn(page, "db")));
+}
+
 async function main(): Promise<void> {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -149,6 +176,7 @@ async function main(): Promise<void> {
   expect("left arrow goes one step back", Number(await attr(page, '[data-testid="player"]', "data-step")) === playedStep - 1);
 
   await clicks(page);
+  await place(page);
 
   await open(page, "#/s/flow/order-emails?step=4&t=1500");
   expect("a link opens the step and the moment", (await text(page, '[data-testid="ref"]')).includes("flow/order-emails step 4") && (await text(page, '[data-testid="clock"]')).startsWith("1.50s"));
