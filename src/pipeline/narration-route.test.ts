@@ -100,30 +100,30 @@ function serve(handler: ReturnType<typeof narrationRoutes>): Promise<string> {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${(server.address() as { port: number }).port}`)));
 }
 
-test("the route narrates a recap from this machine only, and not while it is prepared", async () => {
+test("the route narrates a recap one run at a time, and not while it is prepared", async () => {
   const dir = await home();
   const recap = oldRecap();
   const store = { get: (id: string) => (id === recap.id ? recap : null), save: async () => {} } as unknown as RecapStore;
-  let local = false;
   let preparing = false;
   const base = await serve(
     narrationRoutes({
       store,
-      access: { localOnly: () => (local ? { allowed: true } : { allowed: false, status: 403, message: "This action is only available on the machine RECAPP runs on" }) },
       preparing: () => preparing,
-      provider: async () => counting(),
+      provider: async () => {
+        await new Promise((done) => setTimeout(done, 200));
+        return counting();
+      },
       home: dir,
     }),
   );
-  const post = (id: string) => fetch(`${base}/api/recaps/${id}/narration`, { method: "POST" });
-  assert.equal((await post(recap.id)).status, 403);
-  local = true;
+  const post = (id: string) => fetch(`${base}/api/recaps/${id}/narration`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  assert.equal((await fetch(`${base}/api/recaps/${recap.id}/narration`, { method: "POST", body: "x" })).status, 415);
   assert.equal((await post("ffffffff")).status, 404);
   preparing = true;
   assert.equal((await post(recap.id)).status, 409);
   preparing = false;
-  const response = await post(recap.id);
-  assert.equal(response.status, 200);
+  const [response, second] = await Promise.all([post(recap.id), post(recap.id)]);
+  assert.deepEqual([response.status, second.status].sort(), [200, 409], "a second run while one runs is refused");
   const body = (await response.json()) as { clips: number; duration: number };
   assert.equal(body.clips, 2);
   assert.equal(body.duration, recap.timeline?.duration);

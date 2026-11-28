@@ -1,4 +1,5 @@
 import type { VoiceProvider } from "./types.js";
+import { DEFAULT_VOICE_ID, VOICES } from "./voices.js";
 
 const SAMPLE_RATE = 8000;
 const TONE_HZ = 220;
@@ -7,11 +8,12 @@ const BASE_MS = 350;
 const MS_PER_CHARACTER = 55;
 export const FAKE_TRANSCRIPT = "What does this step change?";
 
-export function fakeDurationMs(text: string): number {
-  return BASE_MS + text.trim().length * MS_PER_CHARACTER;
+export function fakeDurationMs(text: string, voiceId: string = DEFAULT_VOICE_ID): number {
+  const place = Math.max(0, VOICES.findIndex((voice) => voice.id === voiceId));
+  return BASE_MS + text.trim().length * (MS_PER_CHARACTER + place * 5);
 }
 
-export function toneWav(durationMs: number): Buffer {
+export function toneWav(durationMs: number, hz = TONE_HZ): Buffer {
   const samples = Math.max(1, Math.round((durationMs / 1000) * SAMPLE_RATE));
   const audio = Buffer.alloc(44 + samples * 2);
   audio.write("RIFF", 0, "latin1");
@@ -27,7 +29,7 @@ export function toneWav(durationMs: number): Buffer {
   audio.write("data", 36, "latin1");
   audio.writeUInt32LE(samples * 2, 40);
   for (let index = 0; index < samples; index += 1) {
-    audio.writeInt16LE(Math.round(Math.sin((2 * Math.PI * TONE_HZ * index) / SAMPLE_RATE) * AMPLITUDE), 44 + index * 2);
+    audio.writeInt16LE(Math.round(Math.sin((2 * Math.PI * hz * index) / SAMPLE_RATE) * AMPLITUDE), 44 + index * 2);
   }
   return audio;
 }
@@ -38,14 +40,15 @@ export function wavDurationMs(audio: Buffer): number {
   return byteRate === 0 ? 0 : Math.round(((audio.length - 44) / byteRate) * 1000);
 }
 
-export function fakeVoice(env: NodeJS.ProcessEnv = process.env): VoiceProvider {
+export function fakeVoice(env: NodeJS.ProcessEnv = process.env, voiceId: string = DEFAULT_VOICE_ID): VoiceProvider {
+  const place = Math.max(0, VOICES.findIndex((voice) => voice.id === voiceId));
   return {
     name: "fake",
     model: "tone",
-    voiceId: "tone",
+    voiceId,
     async speak(text) {
-      const durationMs = fakeDurationMs(text);
-      const audio = toneWav(durationMs);
+      const durationMs = fakeDurationMs(text, voiceId);
+      const audio = toneWav(durationMs, TONE_HZ + place * 55);
       return { audio, format: "wav", durationMs: wavDurationMs(audio) };
     },
     async transcribe() {
