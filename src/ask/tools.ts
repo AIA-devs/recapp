@@ -1,3 +1,4 @@
+import { RECORD_CHANGE_TOOL } from "../changes/tool.js";
 import type { ActionName, Beat, FindBy } from "../presentation.js";
 import { clock, parseClock } from "./context.js";
 import type { LivePage } from "./live.js";
@@ -55,6 +56,7 @@ export const TOOLS: ToolDefinition[] = [
       properties: { moment: { type: "string", pattern: "^\\d{1,3}:[0-5]\\d$" } },
     },
   },
+  RECORD_CHANGE_TOOL,
 ];
 
 export function allowedToolNames(): string[] {
@@ -78,6 +80,7 @@ export interface ToolContext {
   productUrl: string | null;
   onAction(action: TakenAction): void | Promise<void>;
   onSeek(ms: number): void;
+  onRecordChange?(args: Record<string, unknown>): Promise<ToolResult>;
 }
 
 function message(error: unknown): string {
@@ -146,6 +149,7 @@ export class AnswerTools {
       if (name === "look_at_page") return await this.look();
       if (name === "act_on_page") return await this.act(args);
       if (name === "point_at_moment") return this.point(args);
+      if (name === RECORD_CHANGE_TOOL.name) return await (this.context.onRecordChange?.(args) ?? { text: "Change requests cannot be noted right now.", isError: true });
       return { text: `There is no tool named ${name}.`, isError: true };
     } catch (error) {
       return { text: message(error), isError: true };

@@ -69,3 +69,22 @@ test("treats a thread whose agent process has exited as idle", async () => {
   await transcript([user("Do it"), assistant("tool_use")]);
   assert.equal(await claudeCode.waitUntilIdle({ ...session, agentPid: 2 ** 22 + 12345 }, 6000), true);
 });
+
+test("leaves out every prompt RECAPP sent to the copy", async () => {
+  const { markPrompt } = await import("./mark.js");
+  await transcript([
+    user("Build the idea board"),
+    assistant("end_turn"),
+    user(markPrompt("RECAPP is preparing a recap of this thread")),
+    assistant("tool_use"),
+    user([{ type: "text", text: markPrompt("The person is watching the recap") }]),
+    assistant("end_turn"),
+    user("Make the button green"),
+    assistant("end_turn"),
+  ]);
+  const requests = await claudeCode.userRequests(session);
+  assert.deepEqual(
+    requests.map((request) => request.text),
+    ["Build the idea board", "Make the button green"],
+  );
+});

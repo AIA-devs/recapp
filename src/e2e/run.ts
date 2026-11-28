@@ -8,6 +8,7 @@ import type { Recap } from "../recap.js";
 import { checkAccess } from "./access.js";
 import { checkAsk } from "./ask.js";
 import { checkAskUi } from "./ask-ui.js";
+import { checkChanges } from "./changes.js";
 import { recapProblems, recapWarnings } from "./checks.js";
 import { checkLive } from "./live.js";
 import { checkLiveAsk, checkLiveUi } from "./live-ui.js";
@@ -48,6 +49,7 @@ const { values } = parseArgs({
     "fresh-thread": { type: "boolean", default: false },
     timeout: { type: "string", default: "15" },
     language: { type: "string" },
+    "new-recap": { type: "boolean", default: false },
   },
 });
 
@@ -353,6 +355,7 @@ async function main(summary: Summary): Promise<void> {
     warnings.push(...drawn.warnings);
     log(drawn.problems.length === 0 ? "The visual is drawn, plays its step, and seeking puts it at the right step" : "The visual check found problems");
     problems.push(...(await checkAccess(recapp.port, home, id, log)));
+    problems.push(...(await checkChanges({ base: recapp.url(""), home, recap, cwd: thread.cwd, screensDir, screenshots: summary.screenshots, newRecap: values["new-recap"] === true, log })));
   } catch (error) {
     const signal = stoppingSignal();
     if (signal) problems.push(`Stopped by ${signal}`);

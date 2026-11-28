@@ -211,7 +211,7 @@ test("answers a question as a stream and keeps it with the recap", async () => {
   assert.equal(call.options.copyId, "copy-session");
   assert.equal(call.options.model, "sonnet");
   assert.deepEqual(call.options.toolServers, { recapp: { command: process.execPath, args: ["/opt/recapp/cli.js", "mcp"] } });
-  assert.deepEqual(call.options.allowedTools, ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment"]);
+  assert.deepEqual(call.options.allowedTools, ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__record_change"]);
   assert.match(call.options.env?.[TOKEN_VARIABLE] ?? "", /^[a-f0-9]{64}$/);
   assert.equal(call.options.env?.[ENDPOINT_VARIABLE], `http://127.0.0.1:${(servers[servers.length - 1]?.address() as AddressInfo).port}/internal/recaps/abcd1234/questions/${id}/tools`);
   stream.close();
