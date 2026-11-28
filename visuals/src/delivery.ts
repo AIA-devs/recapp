@@ -1,7 +1,8 @@
 import { formatPath, VizValidationError, type Issue } from "./core/issues.js";
-import { validateScene, type ValidationResult } from "./scenes.js";
+import { describeAt, type SelectedElement } from "./core/selection.js";
+import { programOf, validateScene, type ValidationResult } from "./scenes.js";
 import { didYouMean, quote, quoteList } from "./core/words.js";
-import { browserHost, createVizFromValue, goToWithin, type Host, type Theme, type Viz } from "./runtime/viz.js";
+import { browserHost, createVizFromValue, goToWithin, setSelectHandler, type Host, type Theme, type Viz } from "./runtime/viz.js";
 import { SPEC_TEMPLATES, TEMPLATES } from "./templates/index.js";
 
 export interface Visual {
@@ -10,13 +11,7 @@ export interface Visual {
   steps: unknown[];
 }
 
-export interface SelectedElement {
-  id: string;
-  label: string;
-  type: string;
-  text: string;
-  payload: object;
-}
+export type { SelectedElement } from "./core/selection.js";
 
 export interface MountOptions {
   theme: "light" | "dark";
@@ -106,6 +101,8 @@ export function mountWithHost(host: Host, container: HTMLElement, visual: Visual
   if (!result.ok) throw new VizValidationError(result.issues, result.warnings);
   const theme: Theme = options.theme;
   const viz = createVizFromValue(host, container, result.value, { theme, step: -1 });
+  const onSelect = options.onSelect;
+  if (typeof onSelect === "function") setSelectHandler(viz, (element) => onSelect(element));
   const within = options.fullLength === true ? null : GO_TO_WITHIN_MS;
   return {
     viz,
@@ -116,6 +113,22 @@ export function mountWithHost(host: Host, container: HTMLElement, visual: Visual
       viz.destroy();
     },
   };
+}
+
+export function describeElement(visual: Visual, id: string, step?: number): SelectedElement | null {
+  const result = validateVisual(visual);
+  if (!result.ok) throw new VizValidationError(result.issues, result.warnings);
+  const program = programOf(result.value);
+  const n = step ?? program.length - 1;
+  if (typeof n !== "number" || !Number.isInteger(n) || n < -1 || n >= program.length) {
+    throw new RangeError(`Step must be an integer from -1 to ${String(program.length - 1)}; got ${String(n)}.`);
+  }
+  if (typeof id !== "string") return null;
+  const entry = program.sceneOf(n);
+  const source = entry.engine.selection;
+  if (!source) return null;
+  const local = n >= 0 ? program.at(n).step : -1;
+  return describeAt(entry.scene, source, { index: n, step: local, sceneNumber: entry.index + 1, sceneCount: program.scenes.length }, id);
 }
 
 export function mount(container: HTMLElement, visual: Visual, options: MountOptions): Mounted {
