@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import type { Timeline } from "../../../src/presentation.js";
 import { FrameClock } from "../../../src/player/clock.js";
 import { PlayerController, type PlayerState } from "../../../src/player/controller.js";
-import { frameAt, showOf, type Frame, type Show } from "../../../src/player/frame.js";
+import { frameAt, showOf, StageChoices, type Frame, type Show } from "../../../src/player/frame.js";
 import { actionForKey, runAction, type KeyTarget } from "../../../src/player/keys.js";
 import { queryWithTime, timeFromQuery } from "../../../src/player/timeline.js";
 import { VisualPlace, VisualPointer, VisualSelection } from "../../../src/player/visual.js";
@@ -26,6 +26,7 @@ export interface ShowControls {
   selection: VisualSelection;
   place: VisualPlace;
   pointer: VisualPointer;
+  stage: StageChoices;
   suspendKeys(): () => void;
 }
 
@@ -169,6 +170,7 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
   const show = useMemo(() => (recap ? showOf(recap) : null), [recap]);
   const selection = useMemo(() => new VisualSelection(), [show]);
   const place = useMemo(() => new VisualPlace(), [show]);
+  const stage = useMemo(() => new StageChoices(), [show]);
   const images = useSnapshots(recap?.id ?? "", recap?.snapshots ?? NO_SNAPSHOTS);
   const recordings = useRecordings(recap?.id ?? "", show?.timeline ?? null);
   const player = useController(recap?.id ?? "", show?.timeline ?? null, images.ready && recordings.ready);
@@ -205,6 +207,7 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
         selection,
         place,
         pointer,
+        stage,
         suspendKeys: () => {
           holds.current++;
           let released = false;
@@ -215,7 +218,7 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
           };
         },
       },
-    [recap, live, show, images, recordings, selection, place, pointer],
+    [recap, live, show, images, recordings, selection, place, pointer, stage],
   );
   const moment = useMemo<Moment | null>(() => (live && frame ? { state, frame } : null), [live, state, frame]);
 

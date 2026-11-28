@@ -133,13 +133,31 @@ export type Answer<K extends CommandType = CommandType> = Done<K> | Failed;
 
 export type ViewerInput = "pointer" | "key" | "wheel";
 
+export interface ViewerPress {
+  key: string;
+  shiftKey: boolean;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  repeat: boolean;
+}
+
+export function viewerPressOf(raw: unknown): ViewerPress | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const value = raw as Record<string, unknown>;
+  if (typeof value.key !== "string" || value.key === "" || value.key.length > 40) return null;
+  const flags = ["shiftKey", "altKey", "ctrlKey", "metaKey", "repeat"] as const;
+  if (flags.some((flag) => typeof value[flag] !== "boolean")) return null;
+  return { key: value.key, shiftKey: value.shiftKey === true, altKey: value.altKey === true, ctrlKey: value.ctrlKey === true, metaKey: value.metaKey === true, repeat: value.repeat === true };
+}
+
 export type DriverEvent =
   | ({ recapp: typeof PROTOCOL; event: "ready" } & Place)
   | ({ recapp: typeof PROTOCOL; event: "moved" } & Place)
   | { recapp: typeof PROTOCOL; event: "leaving" }
   | { recapp: typeof PROTOCOL; event: "stalled"; url: string; reason: string }
   | { recapp: typeof PROTOCOL; event: "typed"; id: number; key: string }
-  | { recapp: typeof PROTOCOL; event: "viewer"; input: ViewerInput };
+  | { recapp: typeof PROTOCOL; event: "viewer"; input: ViewerInput; press?: ViewerPress };
 
 export type DriverEventName = DriverEvent["event"];
 export type DriverMessage = Answer | DriverEvent;

@@ -1,4 +1,4 @@
-import type { Acted, Pace, Step } from "../../../src/embed/protocol.js";
+import type { Acted, Pace, Step, ViewerPress } from "../../../src/embed/protocol.js";
 import type { PageCommand } from "../../../src/live/frames.js";
 import type { LiveStatus } from "../../../src/live/status.js";
 import type { Position } from "../../../src/player/frame.js";
@@ -8,6 +8,8 @@ import {
   COPY_PRESS_MS,
   copyMoveMs,
   EMBED_OFF,
+  frameKeepsFocus,
+  passesKeyOn,
   inStep,
   onFrameFailure,
   listPlace,
@@ -16,10 +18,10 @@ import {
   placeIn,
   planFrame,
   reviveDelay,
-  shownLive,
   stepMismatch,
   targetIndex,
   typedTail,
+  viewerTakesPage,
   withinLimit,
   type Aim,
   type CopyCursor,
@@ -48,6 +50,7 @@ export interface EmbedHost {
   wake(): void;
   putBack(): Promise<string | null>;
   otherWay(): void;
+  key(press: ViewerPress): void;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -79,6 +82,7 @@ export class EmbeddedFrame {
   private dirty = false;
   private broken: number | null = null;
   private doing: number | null = null;
+  private stepFocus: Element | null = null;
   private playing = false;
   private timing: StepTiming | null = null;
   private typing = "";
@@ -105,6 +109,7 @@ export class EmbeddedFrame {
   constructor(private readonly host: EmbedHost) {
     this.driver = new FrameDriver();
     this.stopEvents = this.driver.on(this.onEvent);
+    window.addEventListener("blur", this.onBlur);
   }
 
   readonly getState = (): EmbedState => this.state;
@@ -280,6 +285,7 @@ export class EmbeddedFrame {
     this.loads++;
     for (const timer of [this.typedTimer, this.retryTimer, this.waitTimer, this.reviveTimer, this.listTimer]) if (timer) clearTimeout(timer);
     this.stopEvents();
+    window.removeEventListener("blur", this.onBlur);
     this.driver.destroy();
     this.listeners.clear();
     this.frame = null;
@@ -438,6 +444,7 @@ export class EmbeddedFrame {
     this.typing = "";
     this.set(this.state);
     const focused = document.activeElement;
+    this.stepFocus = focused;
     try {
       let done;
       try {
@@ -543,6 +550,18 @@ export class EmbeddedFrame {
     this.set(this.state);
   }
 
+  private readonly onBlur = (): void => {
+    setTimeout(this.keepFocusOutside, 0);
+  };
+
+  private readonly keepFocusOutside = (): void => {
+    const frame = this.frame;
+    if (!frame || document.activeElement !== frame || frameKeepsFocus(this.state)) return;
+    const back = this.doing !== null ? this.stepFocus : null;
+    if (back instanceof HTMLElement && back !== frame && back !== document.body && back.isConnected) back.focus({ preventScroll: true });
+    else frame.blur();
+  };
+
   private giveFocusBack(focused: Element | null, evenInControl = false): void {
     const frame = this.frame;
     if (!frame || document.activeElement !== frame || focused === frame || (this.state.control && !evenInControl)) return;
@@ -603,10 +622,16 @@ export class EmbeddedFrame {
     }
     if (event.kind === "viewer" && event.input !== "wheel") {
       this.closeList();
-      if (!this.state.control && shownLive(this.state, "show")) {
+      if (viewerTakesPage(this.state, "show", event.input)) {
         this.dirty = true;
         this.set({ ...this.state, control: true, ended: null });
+        if (this.frame && document.activeElement !== this.frame) this.frame.focus({ preventScroll: true });
         this.host.leave();
+        return;
+      }
+      if (!frameKeepsFocus(this.state)) {
+        this.keepFocusOutside();
+        if (event.press && passesKeyOn(event.press)) this.host.key(event.press);
         return;
       }
       if (this.state.control) {
