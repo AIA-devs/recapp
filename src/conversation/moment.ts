@@ -23,3 +23,11 @@ export function placeOf(show: Show, pointIndex: number): MomentPlace {
   const position = playablePoints(show.timeline).indexOf(pointIndex);
   return { number: position === -1 ? null : position + 1, title: show.points[pointIndex]?.title ?? "" };
 }
+
+export function aboutOf(selected: SelectedElement | null, place: DiagramPlace | null): string | null {
+  const open = place?.openPath ?? [];
+  const inner = open[open.length - 1];
+  const where = open.length > 0 ? `inside ${open.map((node) => node.label).join(" › ")}` : null;
+  if (selected && selected.id !== inner?.id) return where ? `${selected.label}, ${where}` : selected.label;
+  return where;
+}
