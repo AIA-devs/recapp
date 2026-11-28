@@ -3,10 +3,12 @@ import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
 import { accessProblem, type Gate } from "./access.js";
 import { Budget, parseMessage, requestOf, type Input } from "./input.js";
+import { readPageAnswer, type FrameHost, type FrameRoom } from "./frames.js";
 import type { LiveStatus } from "./status.js";
 
-const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|stream|follow|keep|reset))?$/;
+const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|stream|follow|keep|reset|paged))?$/;
 const MAX_MESSAGE_BYTES = 64 * 1024;
+const MAX_PAGED_BYTES = 8 * 1024 * 1024;
 const MAX_BYTES_PER_SECOND = 256 * 1024;
 const MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
 const RESEND_MS = 100;
@@ -27,6 +29,7 @@ export interface Watched {
   follow(snapshotId: number): LiveStatus;
   keep(): LiveStatus;
   putBack(): Promise<string | null>;
+  readonly frames?: FrameRoom;
   input(input: Input): string | null;
 }
 
@@ -52,8 +55,27 @@ function refuse(socket: Duplex, status: number, message: string): void {
   );
 }
 
+function bodyOf(req: IncomingMessage, limit: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > limit) {
+        resolve(null);
+        req.resume();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(size > limit ? null : Buffer.concat(chunks).toString("utf8")));
+    req.on("error", () => resolve(null));
+  });
+}
+
 async function answer(req: IncomingMessage, res: ServerResponse, sessions: SessionSource, gate: Gate, recapId: string, action: string | undefined): Promise<void> {
-  req.resume();
+  const body = action === "paged" && req.method === "POST" ? bodyOf(req, MAX_PAGED_BYTES) : null;
+  if (!body) req.resume();
   const problem = accessProblem(req, gate, action === "sleep" ? "this machine" : "key");
   if (problem) return sendJson(res, 403, { error: problem });
   const session = sessions.find(recapId);
@@ -71,6 +93,17 @@ async function answer(req: IncomingMessage, res: ServerResponse, sessions: Sessi
     return sendJson(res, 200, session.follow(snapshotId));
   }
   if (action === "keep") return sendJson(res, 200, session.keep());
+  if (action === "paged") {
+    const raw = await body;
+    if (raw === null) return sendJson(res, 413, { error: "The answer of the page is too large" });
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {}
+    const paged = readPageAnswer(parsed);
+    if (!paged) return sendJson(res, 400, { error: "This is not an answer of the page" });
+    return sendJson(res, 200, { taken: session.frames?.answer(paged) ?? false });
+  }
   if (action === "reset") {
     const note = await session.putBack().catch((error: unknown) => {
       sendJson(res, 409, { error: error instanceof Error ? error.message : String(error) });
@@ -125,6 +158,34 @@ export class FrameSender {
     this.timer = null;
     this.waiting = null;
   }
+}
+
+function connectFrame(socket: WebSocket, room: FrameRoom): void {
+  const host: FrameHost = {
+    send: (command) => {
+      if (socket.readyState !== WebSocket.OPEN) throw new Error("The viewer's page is not connected");
+      socket.send(JSON.stringify(command));
+    },
+  };
+  const leave = room.join(host);
+  socket.on("message", (data, isBinary) => {
+    if (isBinary) return;
+    let message: unknown = null;
+    try {
+      message = JSON.parse(data.toString());
+    } catch {
+      return;
+    }
+    if (typeof message !== "object" || message === null) return;
+    const said = message as { type?: unknown; ready?: unknown };
+    if (said.type === "frame") room.setReady(host, said.ready === true);
+    else if (said.type === "paged") {
+      const paged = readPageAnswer(message);
+      if (paged) room.answer(paged);
+    }
+  });
+  socket.on("error", () => socket.terminate());
+  socket.on("close", leave);
 }
 
 function connect(socket: WebSocket, session: Watched): void {
@@ -200,10 +261,12 @@ export function attachLive(server: Server, sessions: SessionSource, gate: Gate):
     if (problem) return refuse(socket, 403, problem);
     const session = sessions.find(match[1] ?? "");
     if (!session) return refuse(socket, 404, "No such recap");
+    const frames = new URL(req.url ?? "/", "http://recapp.local").searchParams.get("role") === "frame" ? (session.frames ?? null) : null;
     sockets.handleUpgrade(req, socket, head, (client) => {
       alive.add(client);
       client.on("pong", () => alive.add(client));
-      connect(client, session);
+      if (frames) connectFrame(client, frames);
+      else connect(client, session);
     });
   });
 
