@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-import { validateScene } from "../src/core/validate.js";
+import { validateScene } from "../src/scenes.js";
 import { clone, example, expectClean, expectError, expectValid, expectWarning, type Json } from "./helpers.js";
 import { tableBase, tableFixture, withSteps } from "./table-fixtures.js";
 
@@ -345,5 +347,48 @@ describe("apply: delete, addColumn and removeColumn", () => {
     if (result.ok) return;
     expect(result.issues.length).toBeGreaterThanOrEqual(5);
     for (const issue of result.issues) expect(issue.hint, issue.message).toBeTruthy();
+  });
+});
+
+describe("the catalog entry of the table template", () => {
+  const ROOT = new URL("../", import.meta.url);
+  const entry = JSON.parse(readFileSync(new URL("catalog/table.json", ROOT), "utf8")) as { name: string; summary: string; dataSchema: Json; stepSchema: Json; example: { data: Json; steps: Json[] } };
+  const Ajv = createRequire(import.meta.url)("ajv") as new (options: object) => { compile(schema: object): ((data: unknown) => boolean) & { errors?: unknown }; addSchema(schema: object, key: string): void; getSchema(key: string): (((data: unknown) => boolean) & { errors?: unknown }) | undefined };
+  const draft7 = (schema: Json): Json => {
+    const { $schema: _schema, ...rest } = clone(schema);
+    return rest;
+  };
+  const ajv = new Ajv({ allErrors: true, unknownFormats: "ignore" });
+  ajv.addSchema(draft7(entry.stepSchema), "step");
+  const data = ajv.compile(draft7(entry.dataSchema));
+  const step = ajv.getSchema("step");
+  const steps = ajv.getSchema("step#/$defs/steps");
+
+  it("has the summary of the guidance, word for word", () => {
+    const guidance = readFileSync(new URL("gen/guidance/table.md", ROOT), "utf8");
+    const summary = /## Summary\s+([\s\S]*?)\n## /.exec(guidance)?.[1] ?? "";
+    const one = (text: string) => text.replace(/\s+/g, " ").trim();
+    expect(one(entry.summary)).toBe(one(summary));
+    expect(entry.summary.split(/(?<=\.)\s/).length).toBeLessThanOrEqual(2);
+  });
+
+  it("its example is the contract's example and passes both schemas", () => {
+    const { template: _template, steps: exampleSteps, version: _version, ...rest } = example("table-order-status");
+    expect(entry.example).toEqual({ data: rest, steps: exampleSteps });
+    expect(data(entry.example.data), JSON.stringify(data.errors)).toBe(true);
+    expect(steps?.(entry.example.steps)).toBe(true);
+  });
+
+  it.each(["table-limits", "table-marks", "table-three", "table-narrow", "table-long-values"])("the stress scene %s passes both schemas", (name) => {
+    const { template: _template, steps: sceneSteps, version: _version, id: _id, ...rest } = tableFixture(name);
+    expect(data(rest), JSON.stringify(data.errors)).toBe(true);
+    for (const s of sceneSteps as Json[]) expect(step?.(s), JSON.stringify(step?.errors)).toBe(true);
+  });
+
+  it("the schemas refuse what the structure forbids: a change on an inserted row, an unknown operation, a fourth table", () => {
+    expect(step?.({ apply: [{ table: "orders", insert: { id: "r9", cells: {}, change: "added" } }] })).toBe(false);
+    expect(step?.({ apply: [{ table: "orders", upsert: "r1" }] })).toBe(false);
+    const four = { title: "T", tables: Array.from({ length: 4 }, (_, i) => ({ id: `t${String(i)}`, label: "t", columns: [{ id: "a", label: "a" }], rows: [] })) };
+    expect(data(four)).toBe(false);
   });
 });

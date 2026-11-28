@@ -64,7 +64,7 @@ export interface EdgeLabelBox {
 }
 
 export const EDGE = {
-  maxText: 120,
+  maxText: 84,
   labelGap: 5,
   statusRoom: 12,
   markRoom: 17,

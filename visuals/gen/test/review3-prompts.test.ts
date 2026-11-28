@@ -129,9 +129,9 @@ describe("review 3: the prompts carry what each of the nine needs", () => {
     const outline = (await promptsFor(all, "tree")).get("outline") ?? "";
     for (const name of KIT_TEMPLATES) expect(outline, name).toContain(`: \`${name}\``);
     expect(outline).not.toContain("not available here");
-    expect([...library.templates.keys()]).toEqual(["flow"]);
+    expect([...library.templates.keys()]).toEqual(["flow", "table"]);
     const flowOnly = (await promptsFor(library, "flow")).get("outline") ?? "";
-    expect(templateNames(flowOnly.slice(flowOnly.indexOf("## How to cut work into visuals")), library.known.filter((name) => name !== "flow"))).toEqual([]);
+    expect(templateNames(flowOnly.slice(flowOnly.indexOf("## How to cut work into visuals")), library.known.filter((name) => !library.templates.has(name)))).toEqual([]);
   });
 });
 

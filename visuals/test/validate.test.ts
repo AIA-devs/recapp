@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateScene } from "../src/core/validate.js";
+import { validateScene } from "../src/index.js";
 import { formatPath } from "../src/core/issues.js";
 import { TEMPLATES } from "../src/templates/index.js";
 import { baseScene, clone, example, exampleNames, expectClean, expectError, expectValid, expectWarning, withStep, type Json } from "./helpers.js";

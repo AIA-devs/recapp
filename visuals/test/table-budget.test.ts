@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateScene } from "../src/core/validate.js";
+import { validateScene } from "../src/scenes.js";
 import { createVizWithHost } from "../src/runtime/viz.js";
 import { titleInset } from "../src/render/hud-layout.js";
 import { estimateMeasure } from "../src/render/measure.js";

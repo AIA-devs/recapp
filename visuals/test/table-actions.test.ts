@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listSteps, type StepInfo } from "../src/core/program.js";
+import { listSteps, type StepInfo } from "../src/scenes.js";
 import { schedule, type Action } from "../src/core/timeline.js";
 import { example, type Json } from "./helpers.js";
 import { tableEngine, withSteps } from "./table-fixtures.js";

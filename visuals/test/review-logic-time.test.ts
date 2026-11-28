@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listSteps, programFrom, type StepInfo } from "../src/core/program.js";
+import { listSteps, programFrom, type StepInfo } from "../src/scenes.js";
 import { motionCurve } from "../src/core/curve.js";
 import { createVizWithHost } from "../src/runtime/viz.js";
 import type { Action } from "../src/core/timeline.js";
