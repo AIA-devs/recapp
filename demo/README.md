@@ -1,6 +1,9 @@
 # Demo
 
-The product RECAPP is tested and shown on, and the thread that builds a feature in it.
+The products RECAPP is tested and shown on, and the threads that build a feature in them. There are two:
+
+- the idea board (`app/` and `thread.json`), which the end-to-end run and the showcase use;
+- the landing page of Clean Home, an invented flat-cleaning service (`landing/` and `landing-thread.json`), a plain project for showing RECAPP to people.
 
 - `app/` is the idea board before the feature: a plain Node server with no dependencies, a page, and ideas kept in `data/ideas.json`. Run it with `npm start` inside `app/` (port 4870, or `PORT`), and put the seed back with `npm run reset`.
 - `thread.json` is what the person asks for in the thread: voting with three votes per visitor, a "Top idea" badge, taking a vote back, new ideas that can win the badge, a reset that clears votes, and a limit of three new ideas per visitor per minute, answered with 429, which happens on the server only and so is explained with an animated visual.
@@ -14,6 +17,31 @@ npm run demo:thread
 ```
 
 copies `app/` to `.recapp/demo/<id>/idea-board`, makes it a git repository with one commit, and sends the messages of `thread.json` to a headless Claude Code session there. The thread gets a free port of its own in `PORT` and may only read, edit files inside its folder, start the demo server, call that port with curl and stop its own background tasks. It runs without user or project settings (`--setting-sources ""`), so only these rules apply. After every message the harness checks the commands that ran and fails if one reached another port or host, or gave curl a path outside the folder. The session id and the folder are kept in `.recapp/demo-thread.json`, so later runs reuse the thread. `--fresh` makes a new one, `--model` picks the model (default `sonnet`). It takes about three minutes.
+
+## The landing page and its thread
+
+- `landing/` is the site before the feature: a hero block, three services with prices, reviews kept in `data/reviews.json`, and a block "Request a cleaning" that holds only a phone number. Same shape as `app/`: no dependencies, `npm start` on `PORT` (default 4880), `npm run reset` puts the reviews back.
+- `landing-thread.json` is the thread, written the way a customer of a coding agent writes: a request form with name, phone, kind of cleaning and comment, checked in the browser and on the server, with a thank-you message after sending; then a page `/requests` that lists the requests, and `npm run reset` clearing them; then, on the server only, no more than two requests from one phone number in ten minutes, with a clear message to the visitor. That last one happens on the server, so the recap explains it with an animated visual beside the page. The instructions and the sandbox rules are the idea board's.
+
+Make it:
+
+```sh
+npm run demo:thread -- --demo landing
+```
+
+The thread is kept apart from the idea board's: its state is in `.recapp/landing-thread.json` and its folder is `.recapp/landing/<id>/clean-home`. `--fresh` and `--model` work as for the idea board. It takes about three minutes and prints the session and the folder.
+
+Recap it on a RECAPP process of its own, with its own home and a free port, so the one on port 4821 is left alone:
+
+```sh
+export RECAPP_HOME=$PWD/.recapp/landing-home RECAPP_PORT=4831
+node dist/cli.js start --session <session> --cwd <folder> --model sonnet --reset
+node dist/cli.js stop
+```
+
+`start` brings up the process for that home and port if it is not running yet, and `stop` with the same two variables stops only that one.
+
+Without `--demo` the command makes the idea board thread, as before.
 
 ## Run the whole pipeline
 

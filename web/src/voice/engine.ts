@@ -1,0 +1,342 @@
+import type { Moment, Question, SpokenPart } from "../../../src/ask/types.js";
+import { SpeechQueue } from "../../../src/voice/keys.js";
+import type { ListenerEvent } from "../../../src/voice/listener.js";
+import { initialVoice, voiceStep, type ServiceState, type VoiceEffect, type VoiceEvent, type VoiceState } from "../../../src/voice/view.js";
+import { uploadWav } from "../../../src/voice/wav.js";
+import { recordingUrl, transcribeUrl, voiceUrl } from "../api";
+import { MicError, Microphone } from "./capture";
+import { getSound, loudness } from "./sound";
+
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+const SOUND_TAIL_MS = 350;
+const UNBLOCK_WAIT_MS = 400;
+const UNREACHABLE = "RECAPP could not be reached. Check that it is still running, then speak again.";
+
+export interface VoiceDeps {
+  recapId: string;
+  narrated: boolean;
+  mark(): Moment | null;
+  leave(at: Moment | null): Moment | null;
+  ask(text: string, at: Moment | null): Promise<{ ok: true; id: string } | { ok: false; error: string }>;
+  find(id: string): Question | null;
+  showPlaying(): boolean;
+  back(): void;
+  acted(question: Question): boolean;
+}
+
+export interface VoicePreferences {
+  handsFree: boolean;
+  muted: boolean;
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function errorIn(body: unknown): string | null {
+  const error = (body as { error?: unknown } | null)?.error;
+  return typeof error === "string" && error.trim() !== "" ? error : null;
+}
+
+export class VoiceEngine {
+  private state: VoiceState;
+  private readonly listeners = new Set<() => void>();
+  private readonly levelListeners = new Set<(level: number) => void>();
+  private readonly queue = new SpeechQueue<SpokenPart>();
+  private readonly moments = new Map<number, Moment | null>();
+  private readonly recordings = new Map<number, { samples: Float32Array; sampleRate: number }>();
+  private mic: Microphone | null = null;
+  private opening = false;
+  private audio: HTMLAudioElement | null = null;
+  private current: string | null = null;
+  private pending: Moment | null = null;
+  private resumeTimer: ReturnType<typeof setTimeout> | null = null;
+  private raisedUntil = 0;
+  private wasPlaying = false;
+  private destroyed = false;
+  private spoken: readonly string[] = [];
+
+  constructor(
+    public deps: VoiceDeps,
+    preferences: VoicePreferences,
+  ) {
+    this.state = initialVoice(preferences);
+  }
+
+  readonly getState = (): VoiceState => this.state;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  onLevel(listener: (level: number) => void): () => void {
+    this.levelListeners.add(listener);
+    return () => {
+      this.levelListeners.delete(listener);
+    };
+  }
+
+  readonly raised = (): boolean => {
+    if (loudness(getSound()) <= 0) return false;
+    return this.audio !== null || performance.now() < this.raisedUntil || (this.deps.narrated && this.deps.showPlaying());
+  };
+
+  async start(): Promise<void> {
+    let service: ServiceState = "unreachable";
+    try {
+      const response = await fetch(voiceUrl(this.deps.recapId), { cache: "no-store" });
+      if (response.ok) service = ((await response.json()) as { transcribe?: unknown }).transcribe === true ? "ready" : "off";
+    } catch {
+      service = "unreachable";
+    }
+    this.dispatch({ type: "service", service });
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    if (this.resumeTimer) clearTimeout(this.resumeTimer);
+    this.stopAudio();
+    this.mic?.close();
+    this.mic = null;
+    this.listeners.clear();
+    this.levelListeners.clear();
+  }
+
+  dispatch(event: VoiceEvent): void {
+    if (this.destroyed) return;
+    const step = voiceStep(this.state, event);
+    const changed = step.state !== this.state;
+    this.state = step.state;
+    if (changed) for (const listener of [...this.listeners]) listener();
+    for (const effect of step.effects) this.run(effect);
+    this.syncMic();
+  }
+
+  retry(): void {
+    this.mic?.close();
+    this.mic = null;
+    this.dispatch({ type: "mic", mic: "starting" });
+  }
+
+  async unblock(): Promise<void> {
+    if (!this.mic) return;
+    const running = await this.mic.resume();
+    this.dispatch({ type: "mic", mic: running ? "ready" : "blocked" });
+  }
+
+  onPlayer(playing: boolean): void {
+    if (this.wasPlaying && !playing && this.deps.narrated) this.raisedUntil = performance.now() + SOUND_TAIL_MS;
+    const started = playing && !this.wasPlaying;
+    this.wasPlaying = playing;
+    if (started) this.dispatch({ type: "showPlaying" });
+    else this.pump();
+  }
+
+  onSpeech(id: string, index: number, part: SpokenPart): void {
+    this.queue.add(id, index, part);
+    this.follow();
+  }
+
+  onQuestions(questions: readonly Question[]): void {
+    for (const question of questions) if (question.speech && question.speech.length > 0) this.queue.fill(question.id, question.speech);
+    this.follow();
+  }
+
+  onVolume(): void {
+    if (this.audio) this.audio.volume = loudness(getSound());
+  }
+
+  private syncMic(): void {
+    const wanted = this.state.service === "ready" && !this.state.muted;
+    if (!wanted) {
+      if (this.mic) {
+        this.mic.close();
+        this.mic = null;
+        this.setLevel(0);
+        this.dispatch({ type: "mic", mic: "starting" });
+      }
+      return;
+    }
+    if (this.mic || this.opening || this.state.mic !== "starting") return;
+    this.opening = true;
+    void this.openMic().finally(() => {
+      this.opening = false;
+      if (!this.destroyed) this.syncMic();
+    });
+  }
+
+  private async openMic(): Promise<void> {
+    let mic: Microphone;
+    try {
+      mic = await Microphone.open(
+        (event) => this.onListener(event),
+        this.raised,
+        () => {
+          if (this.mic !== mic) return;
+          this.mic = null;
+          this.dispatch({ type: "mic", mic: "failed" });
+        },
+      );
+    } catch (error) {
+      this.dispatch({ type: "mic", mic: error instanceof MicError ? error.kind : "failed" });
+      return;
+    }
+    const wanted = this.state.service === "ready" && !this.state.muted;
+    if (this.destroyed || !wanted) {
+      mic.close();
+      return;
+    }
+    this.mic = mic;
+    await Promise.race([mic.resume(), wait(UNBLOCK_WAIT_MS)]);
+    if (this.mic !== mic) return;
+    mic.onStateChange(() => {
+      if (this.mic === mic) this.dispatch({ type: "mic", mic: mic.blocked ? "blocked" : "ready" });
+    });
+    this.dispatch({ type: "mic", mic: mic.blocked ? "blocked" : "ready" });
+  }
+
+  private setLevel(level: number): void {
+    for (const listener of [...this.levelListeners]) listener(level);
+  }
+
+  private onListener(event: ListenerEvent): void {
+    if (this.destroyed) return;
+    switch (event.type) {
+      case "level":
+        return this.setLevel(event.level);
+      case "maybe":
+        this.pending = this.deps.mark();
+        return;
+      case "start":
+        return this.dispatch({ type: "speechStart" });
+      case "dropped":
+        this.pending = null;
+        return this.dispatch({ type: "speechDropped" });
+      case "end": {
+        const turn = this.state.turn;
+        this.recordings.set(turn, { samples: event.samples, sampleRate: event.sampleRate });
+        this.dispatch({ type: "speechEnd" });
+        if (this.state.turn === turn && this.state.phase !== "transcribing") this.recordings.delete(turn);
+        return;
+      }
+    }
+  }
+
+  private run(effect: VoiceEffect): void {
+    switch (effect.type) {
+      case "listen":
+        if (!this.mic) return;
+        this.mic.listener.setOpen(effect.open);
+        if (effect.held) this.mic.listener.hold();
+        else this.mic.listener.release();
+        return;
+      case "leaveShow":
+        this.moments.set(effect.turn, this.deps.leave(this.pending));
+        this.pending = null;
+        return;
+      case "stopAnswer":
+        return this.stopAudio();
+      case "transcribe":
+        return void this.transcribe(effect.turn);
+      case "ask":
+        return void this.ask(effect.turn, effect.text);
+      case "resumeIn":
+        if (this.resumeTimer) clearTimeout(this.resumeTimer);
+        this.resumeTimer = setTimeout(() => {
+          this.resumeTimer = null;
+          this.dispatch({ type: "resume" });
+        }, effect.ms);
+        return;
+      case "cancelResume":
+        if (this.resumeTimer) clearTimeout(this.resumeTimer);
+        this.resumeTimer = null;
+        return;
+      case "backToShow":
+        return this.deps.back();
+    }
+  }
+
+  private stopAudio(): void {
+    if (this.current) this.queue.skip(this.current);
+    this.current = null;
+    const audio = this.audio;
+    this.audio = null;
+    if (audio) {
+      audio.pause();
+      this.raisedUntil = performance.now() + SOUND_TAIL_MS;
+    }
+  }
+
+  private async transcribe(turn: number): Promise<void> {
+    const recording = this.recordings.get(turn);
+    this.recordings.delete(turn);
+    if (!recording) return this.dispatch({ type: "transcribeFailed", turn, reason: "The recording was lost. Speak again." });
+    const bytes = uploadWav(recording.samples, recording.sampleRate, MAX_UPLOAD_BYTES);
+    let response: Response;
+    try {
+      response = await fetch(transcribeUrl(this.deps.recapId), { method: "POST", headers: { "content-type": "audio/wav" }, body: new Blob([bytes.buffer as ArrayBuffer], { type: "audio/wav" }) });
+    } catch {
+      return this.dispatch({ type: "transcribeFailed", turn, reason: UNREACHABLE });
+    }
+    const body = (await response.json().catch(() => null)) as { text?: unknown } | null;
+    if (response.ok && typeof body?.text === "string") return this.dispatch({ type: "transcript", turn, text: body.text });
+    this.dispatch({ type: "transcribeFailed", turn, reason: errorIn(body) ?? `RECAPP could not write down what you said (${response.status}).` });
+  }
+
+  private async ask(turn: number, text: string): Promise<void> {
+    const at = this.moments.get(turn) ?? null;
+    this.moments.delete(turn);
+    const outcome = await this.deps.ask(text, at).catch(() => ({ ok: false as const, error: UNREACHABLE }));
+    if (!outcome.ok) return this.dispatch({ type: "askFailed", turn, reason: outcome.error });
+    this.dispatch({ type: "asked", turn, id: outcome.id });
+    if (this.state.questionId === outcome.id) this.current = outcome.id;
+    this.follow();
+  }
+
+  private follow(): void {
+    const id = this.state.questionId;
+    if (!id) return;
+    const question = this.deps.find(id);
+    if (question && this.state.phase === "thinking" && question.answer !== "") this.dispatch({ type: "answerStarted", id });
+    this.pump();
+  }
+
+  private pump(): void {
+    const id = this.current;
+    if (!id || this.audio || this.destroyed) return;
+    if (this.state.phase !== "thinking" && this.state.phase !== "answering") return;
+    if (this.deps.showPlaying()) return;
+    const part = this.queue.next(id);
+    if (part) return this.play(id, part);
+    const question = this.deps.find(id);
+    if (!question || (question.status !== "done" && question.status !== "failed")) return;
+    this.current = null;
+    this.dispatch({ type: "answerFinished", id, failed: question.status === "failed", acted: this.deps.acted(question) });
+  }
+
+  private play(id: string, part: SpokenPart): void {
+    const audio = new Audio(recordingUrl(this.deps.recapId, part.file));
+    audio.volume = loudness(getSound());
+    this.audio = audio;
+    const done = (event?: unknown) => {
+      if (this.audio !== audio) return;
+      this.audio = null;
+      if (event instanceof Event && event.type === "ended") {
+        this.spoken = [...this.spoken, part.file];
+        for (const listener of [...this.listeners]) listener();
+      }
+      this.raisedUntil = performance.now() + SOUND_TAIL_MS;
+      this.queue.advance(id);
+      this.pump();
+    };
+    audio.addEventListener("ended", done);
+    audio.addEventListener("error", done);
+    void audio.play().catch(done);
+    if (this.state.phase === "thinking") this.dispatch({ type: "answerStarted", id });
+  }
+
+  readonly getSpoken = (): readonly string[] => this.spoken;
+}

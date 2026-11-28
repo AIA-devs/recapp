@@ -39,6 +39,11 @@ export interface AnswerDelta {
   delta: string;
 }
 
+export interface SpeechEvent extends SpokenPart {
+  id: string;
+  index: number;
+}
+
 export interface PlayerSeek {
   seek: number;
 }
@@ -51,4 +56,5 @@ export type AskEvent =
   | { event: "question"; data: Question }
   | { event: "answer"; data: AnswerDelta }
   | { event: "player"; data: PlayerSeek }
+  | { event: "speech"; data: SpeechEvent }
   | { event: "closed"; data: StreamClosed };

@@ -29,6 +29,18 @@ export function answerPictureUrl(recapId: string, file: string): string {
   return `/api/recaps/${encodeURIComponent(recapId)}/answers/${encodeURIComponent(file)}`;
 }
 
+export function voiceUrl(recapId: string): string {
+  return `/api/recaps/${encodeURIComponent(recapId)}/voice`;
+}
+
+export function transcribeUrl(recapId: string): string {
+  return `${voiceUrl(recapId)}/transcribe`;
+}
+
+export function recordingUrl(recapId: string, file: string): string {
+  return `${voiceUrl(recapId)}/${encodeURIComponent(file)}`;
+}
+
 export function usePolled<T>(url: string, everyMs: number, until?: (data: T) => boolean): Loaded<T> {
   const [loaded, setLoaded] = useState<Loaded<T>>({ state: "loading" });
   const untilRef = useRef(until);
@@ -73,8 +85,4 @@ export function usePolled<T>(url: string, everyMs: number, until?: (data: T) => 
   }, [url, everyMs]);
 
   return loaded;
-}
-
-export function recordingUrl(recapId: string, file: string): string {
-  return `/api/recaps/${encodeURIComponent(recapId)}/voice/${encodeURIComponent(file)}`;
 }
