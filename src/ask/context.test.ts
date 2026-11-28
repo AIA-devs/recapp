@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clock, momentText, outline, parseClock, questionPrompt, quoted, visualsText } from "./context.js";
+import { clock, momentText, outline, parseClock, questionPrompt, quoted, stageNotes, visualsText } from "./context.js";
 import { buildTimeline } from "../presentation.js";
 import { sampleRecap, visualRecap } from "./testing.js";
 import { libraryDescribe, showVisuals, type ShowVisual } from "./visual.js";
@@ -84,6 +84,35 @@ test("tells the copy to let the show go on, with a word or two, when the viewer 
   const prompt = questionPrompt(sampleRecap(), "That's enough about this, carry on with the story.", at, null, { outline: false });
   assert.match(prompt, /call continue_show and say at most a word or two/);
   assert.match(prompt, /do not retell the story/);
+});
+
+test("tells the copy to open what can be entered instead of seeking, to seek only when asked, to check before going on, and never to go on by itself", async () => {
+  const recap = visualRecap();
+  const visuals = showVisuals(recap.presentation, await libraryDescribe());
+  const prompt = questionPrompt(recap, "Tell me about the Votes API", { time: 9000, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null }, null, { outline: false, visuals });
+  assert.match(prompt, /one that can be entered is opened on the picture they are looking at, so they see inside it, and you tell about what is inside\. Do not move the player for it/);
+  assert.match(prompt, /Call point_at_moment only when they explicitly ask to go to a part or moment of the show, or when what they ask about is not on the screen now\./);
+  assert.match(prompt, /end with a few words asking whether that is all they wanted to know about it/);
+  assert.match(prompt, /Never let the show go on by yourself\. Only when[^\n]*"yes, that's all"\), call continue_show/);
+  assert.match(prompt, /- api: service node "Votes API" \(can be entered\)\n/);
+  assert.match(prompt, /- board: client node "Idea board"\n/);
+  assert.match(prompt, /- limit: function node "Rate limit" \(not drawn at the moment they asked\)\n/);
+  const inside = questionPrompt(recap, "And this?", { time: 9000, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null, openPath: ["api"] }, null, { outline: false, visuals });
+  assert.match(inside, /- limit: function node "Rate limit"\n/);
+});
+
+test("an element is drawn at the moment only when the picture has built it by that step and it is at the level on the screen", () => {
+  const recap = visualRecap();
+  const at: Moment = { time: 9000, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null };
+  const notes = stageNotes(recap, at);
+  assert.ok(notes);
+  const element = (id: string, steps: number[]) => ({ id, type: "node", kind: null, label: id, steps, dimmed: [] });
+  assert.equal(notes.drawn(element("board", [0, 1, 2])), true);
+  assert.equal(notes.drawn(element("board", [1, 2])), false);
+  assert.equal(notes.drawn(element("limit", [0, 1, 2])), false);
+  assert.equal(stageNotes(recap, { ...at, openPath: ["api"] })?.drawn(element("limit", [0, 1, 2])), true);
+  assert.deepEqual([...notes.enterable], ["api"]);
+  assert.equal(stageNotes(recap, { ...at, pointIndex: 0 }), null);
 });
 
 test("keeps what the viewer typed inside the question tags", () => {

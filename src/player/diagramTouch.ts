@@ -16,6 +16,8 @@ export class DiagramTouch {
   private byViewer = false;
   private branched = false;
   private said: string | null = null;
+  private agentActing = false;
+  private agentTargets: readonly string[] = [];
   private readonly openable = new Set<string>();
   private readonly labels = new Map<string, string>();
 
@@ -36,7 +38,13 @@ export class DiagramTouch {
     const before = this.path;
     const byViewer = place?.byViewer === true;
     this.moveTo(path, byViewer);
-    return byViewer && path.length > 0 && !within(path, before) ? this.entered(path) : [];
+    if (!byViewer || path.length === 0 || within(path, before)) return [];
+    if (this.agentActing || this.agentTargets.includes(path[path.length - 1]?.id ?? "")) {
+      this.agentTargets = [];
+      this.branched = true;
+      return [];
+    }
+    return this.entered(path);
   }
 
   onSelection(report: SelectionReport | null): TouchEffect[] {
@@ -52,7 +60,7 @@ export class DiagramTouch {
     this.labels.set(element.id, element.label);
     for (const id of openPath) this.openable.add(id);
     this.selection.set(this.pointIndex, element);
-    if (openPath.includes(element.id) || this.openable.has(element.id)) return [];
+    if (this.agentActing || openPath.includes(element.id) || this.openable.has(element.id)) return [];
     return this.say(`picked:${element.id}`, pickedLine(element.label), { kind: "picked", id: element.id });
   }
 
@@ -63,6 +71,18 @@ export class DiagramTouch {
     if (path.length === 0) return [];
     this.moveTo(path, true);
     return this.entered(path);
+  }
+
+  agentShows(targets: readonly string[], act: () => void): TouchEffect[] {
+    this.agentActing = true;
+    this.agentTargets = targets;
+    try {
+      act();
+    } finally {
+      this.agentActing = false;
+      this.branched = true;
+    }
+    return [];
   }
 
   onStep(): void {
@@ -114,6 +134,7 @@ export class DiagramTouch {
   }
 
   private forget(): void {
+    this.agentTargets = [];
     this.path = [];
     this.byViewer = false;
     this.branched = false;

@@ -73,3 +73,30 @@ export function shownIn(part: OpenedPart, id: string): boolean {
   const { inner } = part;
   return entries(inner.nodes).some((node) => node.id === id) || entries(inner.edges).some((edge) => edgeIdOf(edge) === id) || entries(inner.groups).some((group) => group.id === id);
 }
+
+export function holds(level: Entry, id: string): boolean {
+  return entries(level.nodes).some((node) => node.id === id) || entries(level.edges).some((edge) => edgeIdOf(edge) === id) || entries(level.groups).some((group) => group.id === id);
+}
+
+export function containerOf(data: Entry, id: string): string | null {
+  const search = (level: Entry, depth: number): string | null => {
+    if (depth > MAX_OPEN_LEVELS) return null;
+    for (const node of entries(level.nodes)) {
+      const inner = innerOf(node);
+      if (!inner || typeof node.id !== "string") continue;
+      if (holds(inner, id)) return node.id;
+      const deeper = search(inner, depth + 1);
+      if (deeper !== null) return deeper;
+    }
+    return null;
+  };
+  return holds(data, id) ? null : search(data, 0);
+}
+
+export function enterableIds(data: Entry): Set<string> {
+  return new Set(
+    levelsOf(data)
+      .flatMap((level) => entries(level.nodes))
+      .flatMap((node) => (typeof node.id === "string" && innerOf(node) !== null && entries(innerOf(node)?.nodes).length > 0 ? [node.id] : [])),
+  );
+}
