@@ -137,6 +137,7 @@ Without a microphone, or without a voice key, everything else works: the show, t
 | `GET /api/recaps/:id/voice/thinking` | `{ lines }`: the lines said while the copy thinks, each `{ file, durationMs, text, words }`, made once in the narration's voice; empty without a narration or a voice service. |
 | `POST /api/recaps/:id/voice/transcribe` | The body is one recording (`audio/wav`, `audio/webm`, `audio/mp4` or `audio/ogg`, at most 2 MB); the answer is `{ text, language }`. 409 without a voice service, 413, 415, and 429 beyond twelve a minute per recap. |
 | `POST /api/recaps/:id/questions` with `"spoken": true` | The answer is also spoken: the event stream carries `speech` (`{ id, index, file, durationMs, text, words }`) for each sentence and `activity` (`{ id, kind }`) when the copy starts a tool call, and the question keeps its `speech`. |
+| `POST /api/recaps/:id/questions/:qid/silence` | The page has dropped that answer (the show went on, a new question, the page closed): no more of it is recorded, an answer still waiting gets no speech when it starts, and its text still arrives in full. `{ stopped }` says whether there was speech to stop; a finished, typed or unknown answer is left as it is. |
 
 ## Access from other machines
 

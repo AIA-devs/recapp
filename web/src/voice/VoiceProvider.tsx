@@ -14,6 +14,7 @@ import { BridgeController, type BridgeView } from "./bridge";
 import { GuideController, type GuideView } from "./guide";
 import { VoiceEngine, type VoiceDeps } from "./engine";
 import { useSound } from "./sound";
+import { silenceUrl } from "../api";
 
 interface Stored {
   muted: boolean;
@@ -207,6 +208,7 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
       },
       acted: (question: Question) => question.actions.length > 0 || taking(),
       goOn: () => conversationRef.current?.goOn(),
+      dropAnswer: (id) => void fetch(silenceUrl(recapId, id), { method: "POST", keepalive: true }).catch(() => {}),
       stopBridge: () => {
         bridgeRef.current?.cancel();
         guideRef.current?.cancel();
@@ -215,7 +217,12 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
     const created = new VoiceEngine(deps, preferencesRef.current);
     setEngine(created);
     void created.start();
-    return () => created.destroy();
+    const leaving = () => created.leaving();
+    window.addEventListener("pagehide", leaving);
+    return () => {
+      window.removeEventListener("pagehide", leaving);
+      created.destroy();
+    };
   }, [recapId, narrated, ready]);
 
   engineRef.current = engine;
