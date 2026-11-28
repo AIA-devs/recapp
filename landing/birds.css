@@ -1,9 +1,10 @@
 .hero {
-  background: url("assets/birds-in-flight-smooth.svg") center top / 100% auto no-repeat;
+  --flight-art: url("assets/birds-in-flight-smooth.svg");
+  background: var(--flight-art) center top / 100% auto no-repeat;
 }
 
 .classic-flight .hero {
-  background-image: url("assets/birds-in-flight.svg");
+  --flight-art: url("assets/birds-in-flight.svg");
 }
 
 .cta {
@@ -74,6 +75,17 @@
 }
 
 @media (max-width: 640px) {
+  .hero {
+    background-image: none;
+  }
+
+  .hero::before {
+    content: "";
+    align-self: stretch;
+    flex: 0 1 62vw;
+    background: var(--flight-art) center top / contain no-repeat;
+  }
+
   .cta::before {
     background-position: center top;
   }
