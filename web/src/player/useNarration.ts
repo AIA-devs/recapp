@@ -18,6 +18,7 @@ function refused(error: unknown): boolean {
 let lead = FIRST_LEAD_MS;
 const SETTLED_WITHIN_MS = 60;
 const SEEK_SHARE = 0.5;
+const MAX_NUDGES = 2;
 
 export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Timeline, recordings: Recordings, state: PlayerState, away: boolean): NarrationSound {
   const sound = useSound();
@@ -26,6 +27,7 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Ti
   const current = useRef<HTMLAudioElement | null>(null);
   const changedAt = useRef(0);
   const measure = useRef(false);
+  const nudges = useRef(0);
   const [blocked, setBlocked] = useState(false);
   const latest = useRef({ state, clips });
   latest.current = { state, clips };
@@ -69,6 +71,7 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Ti
     current.current = audio;
     changedAt.current = performance.now();
     measure.current = true;
+    nudges.current = 0;
     audio.play().then(
       () => setBlocked(false),
       (error: unknown) => {
@@ -87,9 +90,11 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Ti
     if (measure.current && playing && wanted.audible && since >= SETTLE_MS && now && heard.file === now.clip.file) {
       measure.current = false;
       const behind = now.offset - heard.position;
-      lead = learnedLead(lead, behind);
+      if (nudges.current === 0) lead = learnedLead(lead, behind);
       if (box.current) box.current.dataset.lead = String(lead);
-      if (Math.abs(behind) > SETTLED_WITHIN_MS && playing) {
+      if (Math.abs(behind) > SETTLED_WITHIN_MS && nudges.current < MAX_NUDGES) {
+        nudges.current++;
+        measure.current = true;
         playing.currentTime = Math.min(now.offset + behind * SEEK_SHARE, now.clip.durationMs) / 1000;
         changedAt.current = performance.now();
         return;
