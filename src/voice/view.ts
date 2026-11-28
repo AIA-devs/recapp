@@ -36,6 +36,7 @@ export type VoiceEvent =
   | { type: "answerStarted"; id: string }
   | { type: "answerFinished"; id: string; failed: boolean; moved: boolean }
   | { type: "showPlaying" }
+  | { type: "stay" }
   | { type: "resume" };
 
 export type VoiceEffect =
@@ -142,6 +143,9 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
     case "showPlaying":
       if (state.phase === "hearing" || state.phase === "transcribing") return { state, effects: [{ type: "cancelResume" }] };
       return { state: { ...state, phase: "idle", said: "", questionId: null, note: null }, effects: [{ type: "cancelResume" }, { type: "stopAnswer" }] };
+    case "stay":
+      if (state.phase !== "answered") return { state, effects: [] };
+      return { state: { ...state, phase: "idle" }, effects: [{ type: "cancelResume" }] };
     case "resume":
       if (state.phase !== "idle" && state.phase !== "answered") return { state, effects: [] };
       return { state: { ...state, phase: "idle" }, effects: [{ type: "backToShow", exact: false }] };
