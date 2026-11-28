@@ -28,6 +28,14 @@ test("asks for the product on screen first only for a web product", () => {
   assert.doesNotMatch(prompt(null, run("api")), /on screen from the start/);
 });
 
+test("speaks as the one who built the product and says what was unchecked in its place", () => {
+  for (const kind of ["web_app", "api", "library"] as const) {
+    const text = prompt(null, run(kind));
+    assert.match(text, /speak as the one who built the product and knows it, never as if you were seeing it for the first time/);
+    assert.match(text, /unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it/);
+  }
+});
+
 test("leaves out browser steps when there is nothing to open", () => {
   const presentation: Presentation = {
     points: [

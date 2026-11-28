@@ -101,9 +101,10 @@ ${screen(mode, run, templates)}
 Set "step" to 0 on every beat and leave "visuals" as an empty list: both are for a later step.
 
 How to tell it:
+- You did this work and you are showing it to them: speak as the one who built the product and knows it, never as if you were seeing it for the first time or only now finding out how it looks.
 - ${opening}
 - Then show each thing they asked for, as it behaves now. In "relatesTo", give the numbers of their messages that the point answers.
-- Show what was decided without them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it.
+- Show what was decided without them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".
 - Keep it short: three to seven points, and no beat that does not earn its place.
 
 ${languageRule(language)}`;
