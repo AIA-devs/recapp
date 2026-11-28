@@ -16,6 +16,9 @@ const FORM = `<!doctype html><html><head><title>Request</title></head><body>
 </form>
 <p id="result" role="status"></p>
 <a href="/about">About us</a>
+<button onmouseenter="this.dataset.over = 'yes'" onmouseover="this.dataset.passed = 'yes'">Hover here</button>
+<button onclick="history.pushState({}, '', '/inside?tab=2')">Go inside</button>
+<button onclick="window.busy_ = setInterval(() => { document.body.dataset.tick = String(Date.now()); }, 20)">Keep busy</button>
 <div id="cover" hidden style="position:fixed;inset:0;background:#fff"></div>
 <script>
   const heard = [];
@@ -123,6 +126,41 @@ test("what cannot be found or reached is refused with a reason", { skip: noBrows
   await assert.rejects(stage.link.send("act", { step: step("Clicks under a cover", "click", { find: "role", role: "button", query: "Send request" }), pace: "fast" }), (error: unknown) => error instanceof DriverFailure && error.code === "covered");
   await stage.frame().evaluate(() => document.getElementById("cover")?.setAttribute("hidden", ""));
   await assert.rejects(stage.link.send("act", { step: step("Leaves the product", "goto", { value: "https://example.test/" }), pace: "fast" }), (error: unknown) => error instanceof DriverFailure && error.code === "outside-product");
+});
+
+test("hovering tells the page's own listeners, and a move inside the page is reported", { skip: noBrowser }, async () => {
+  const hovered = await stage.link.send("act", { step: step("Points at the button", "hover", { find: "role", role: "button", query: "Hover here" }), pace: "show" });
+  assert.ok(hovered.box && hovered.box.width > 0);
+  assert.deepEqual(await stage.frame().getByRole("button", { name: "Hover here" }).evaluate((el) => [(el as HTMLElement).dataset.over, (el as HTMLElement).dataset.passed]), ["yes", "yes"]);
+  const moved = stage.next("moved");
+  const inside = await stage.link.send("act", { step: step("Goes inside", "click", { find: "role", role: "button", query: "Go inside" }), pace: "fast" });
+  assert.equal(inside.navigating, false);
+  assert.equal(inside.url, "/inside?tab=2");
+  assert.deepEqual(await moved, { recapp: 1, event: "moved", url: "/inside?tab=2", title: "Request" });
+});
+
+test("a page that keeps changing is reported as not quiet, and as quiet once it stops", { skip: noBrowser }, async () => {
+  assert.deepEqual(await stage.link.send("quiet", { limitMs: 1000 }), { quiet: true });
+  const busy = await stage.link.send("act", { step: step("Starts the ticking", "click", { find: "role", role: "button", query: "Keep busy" }), pace: "fast" });
+  assert.equal(busy.quiet, false);
+  assert.deepEqual(await stage.link.send("quiet", { limitMs: 300 }), { quiet: false });
+  await stage.frame().evaluate(() => clearInterval((window as unknown as { busy_: number }).busy_));
+  assert.deepEqual(await stage.link.send("quiet", { limitMs: 1000 }), { quiet: true });
+});
+
+test("Tab moves to the next field and typed keys go where the focus is", { skip: noBrowser }, async () => {
+  await stage.link.send("act", { step: step("Clicks the name", "click", { find: "label", query: "Your name" }), pace: "fast" });
+  assert.equal(await stage.frame().evaluate(() => document.activeElement?.id), "n");
+  await stage.link.send("act", { step: step("Presses Tab", "press", { value: "Tab" }), pace: "fast" });
+  assert.equal(await stage.frame().evaluate(() => document.activeElement?.id), "s");
+  await stage.link.send("act", { step: step("Presses the arrow up", "press", { value: "ArrowUp" }), pace: "fast" });
+  assert.equal(await stage.frame().locator("#s").inputValue(), "standard");
+  await stage.link.send("act", { step: step("Presses Shift and Tab", "press", { value: "Shift+Tab" }), pace: "fast" });
+  await stage.link.send("act", { step: step("Presses a letter", "press", { value: "a" }), pace: "fast" });
+  await stage.link.send("act", { step: step("Presses Backspace", "press", { value: "Backspace" }), pace: "fast" });
+  await stage.link.send("act", { step: step("Presses a sign", "press", { value: "!" }), pace: "fast" });
+  assert.equal(await stage.frame().locator("#n").inputValue(), "Nastya!");
+  await stage.link.send("act", { step: step("Presses Backspace", "press", { value: "Backspace" }), pace: "fast" });
 });
 
 test("the viewer's own input goes straight to the page and is reported", { skip: noBrowser }, async () => {

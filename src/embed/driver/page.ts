@@ -186,11 +186,11 @@ export function driver(config: DriverConfig): void {
     const texts: string[] = [];
     const labelledBy = el.getAttribute("aria-labelledby");
     if (labelledBy) {
-      const joined = labelledBy
+      const named = labelledBy
         .split(/\s+/)
-        .map((id) => contentOf(document.getElementById(id)))
-        .join(" ");
-      if (norm(joined)) return [norm(joined)];
+        .map((id) => norm(contentOf(document.getElementById(id))))
+        .filter((one) => one !== "");
+      if (named.length > 0) return named;
     }
     const aria = norm(el.getAttribute("aria-label"));
     if (aria) return [aria];
@@ -650,6 +650,7 @@ export function driver(config: DriverConfig): void {
       else if (step.action === "hover") hoverOver(topAt(el), middle(el));
       else throw fail("failed", `The step "${step.text}" has no action`);
     }
+    changed();
     const settled = await quiet(config.settleLimitMs);
     return { box, quiet: settled, navigating: false, chosen, ...place() };
   }
