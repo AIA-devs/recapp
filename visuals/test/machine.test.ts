@@ -9,9 +9,9 @@ import { kindOrder, schedule, TIMING, type ActionSeed } from "../src/core/timeli
 import { flowEngine } from "./flow-fixtures.js";
 
 const TYPES: ObjectType[] = [
-  { name: "box", line: false, hideable: true, label: "required", patch: { status: STATUSES, badge: true, label: true, sublabel: false } },
-  { name: "link", line: true, hideable: true, label: "optional", patch: { status: null, badge: false, label: true, sublabel: false } },
-  { name: "marker", line: false, hideable: false, label: "absent", patch: { status: null, badge: false, label: false, sublabel: false } },
+  { name: "box", line: false, hideable: true, patch: { status: STATUSES, badge: true, label: true, sublabel: false } },
+  { name: "link", line: true, hideable: true, patch: { status: null, badge: false, label: true, sublabel: false } },
+  { name: "marker", line: false, hideable: false, patch: { status: null, badge: false, label: false, sublabel: false } },
 ];
 
 function object(id: string, type: string, order: number, extra: Partial<SceneObject> = {}): SceneObject {
