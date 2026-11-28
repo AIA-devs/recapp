@@ -81,11 +81,11 @@ test("streams a tool round then text, runs the tools itself and sends their resu
     assert.match(String(request?.headers["anthropic-beta"]), new RegExp(FALLBACK_BETA));
     const first = sent(api, 0);
     assert.equal(first.model, "claude-sonnet-5-5");
-    assert.equal(first.max_tokens, 4000);
+    assert.equal(first.max_tokens, 16000);
     assert.equal(first.stream, true);
     assert.equal(first.thinking, undefined);
     assert.equal(first.tool_choice, undefined);
-    assert.deepEqual(first.output_config, { effort: "low" });
+    assert.deepEqual(first.output_config, { effort: "high" });
     assert.equal(first.fallbacks, "default");
     assert.deepEqual(first.system?.map((block) => block.cache_control), [{ type: "ephemeral" }]);
     assert.deepEqual(
