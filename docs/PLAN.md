@@ -212,6 +212,7 @@ interface Question {
   - `question`: the whole `Question`, when it is created and whenever its status or actions change.
   - `answer`: `{ "id": "...", "delta": "..." }`, text to append to the answer.
   - `player`: `{ "seek": 63500 }`, when the copy points the viewer at a moment of the show. A page obeys it only while its show is not playing and only if it asked the question being answered.
+  - `visual`: `{ "id": "...", "call": 1, "pointIndex": 2, "ids": ["api"], "text": "...", "time": 63500 }`, when the copy points at elements of an animated visual with `point_at_visual`. `id` is the question, `time` a moment of the show where that visual draws the elements. The page that asked the question obeys it while its show is not playing: when that visual is not on the screen, or does not draw the elements at the step it shows, it brings the player to `time`; then it calls `viz.point(ids, { text, zoom: true })` and reports what the library answered with `POST /api/recaps/:id/questions/:questionId/pointed` and `{ "call": 1, "state": "pointed" | "playing" | "failed", "applied": [...], "skipped": [{ "id", "reason" }] }`. The tool waits up to 4 s for that report and tells the copy what was really pointed at, or that the page did not confirm. The page removes the pointing with `viz.clearPoint()` when the show plays again, when the viewer seeks and when a new question begins; a second pointing replaces the first.
   - `closed`: `{ "reason": "replaced" }`, right before the server closes a stream on purpose. The page does not reconnect by itself after it.
 - At most 8 questions wait per recap and at most 12 event streams are open per recap; beyond that the server answers 429 or replaces the oldest stream.
 - The pictures of an answer's actions are served at `GET /api/recaps/:id/answers/<file>`, where `<file>` is the action's `snapshotFile`.
@@ -223,7 +224,8 @@ interface Question {
 - When a client connects to the event stream, every stored question is sent as a `question` event first, so a client updates questions by `id` and loses nothing on reconnect.
 - `POST` answers 201 on success, 409 when the recap is not ready for questions, and 400, 413 or 415 for bad input.
 - Questions and answers go into the copy's own session, so the copy remembers the conversation when it later carries out change requests.
-- While answering, the copy has read-only tools for the project and three tools from RECAPP: look at the live page, act on it (the same action fields as a `do` beat), and point the viewer at a moment. S6 adds a tool that records a change request.
+- While answering, the copy has read-only tools for the project and four tools from RECAPP: look at the live page, act on it (the same action fields as a `do` beat), point the viewer at a moment, and point at elements of an animated visual (`point_at_visual` with `ids`, an optional short `text` and an optional `point` number). S6 adds a tool that records a change request.
+- For `point_at_visual` the prompt lists the elements of the visual of the question's point (id, kind and label) and, shorter, of every other point that has one. The server takes them from the stored visual through the library's `describeElement`, so an id it lists is one the library knows; an unknown id is an error of the tool that lists the ids that exist. Known limit: the library describes and points at elements of the `flow` template only, so a visual of another template has no elements to point at.
 
 ### Changes interface (S6)
 
