@@ -155,17 +155,10 @@
   text-align: center;
 }
 
-.visual[data-skin="product"] .rv-root[data-theme="light"] {
+.visual[data-skin="product"] .rv-root[data-theme] {
   --rv-paper: var(--color-surface);
   --rv-middle: var(--color-muted);
   --rv-ink: var(--color-ink);
-  --rv-accent: var(--color-accent);
-}
-
-.visual[data-skin="product"] .rv-root[data-theme="dark"] {
-  --rv-paper: var(--color-ink);
-  --rv-middle: var(--color-muted);
-  --rv-ink: var(--color-surface);
   --rv-accent: var(--color-accent);
 }
 

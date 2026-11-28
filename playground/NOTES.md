@@ -249,6 +249,31 @@ What the product's page would call (no change to the library's API): when the sh
 
 Not done: the library's frame callback while a diagram is shown (0.76 s per 17 s in the product's profile) was not looked at; the sequence's layout still runs once per candidate style, each with its own text batches.
 
+### The palette of the Figma design (2026-11-28)
+
+Ivan: take the colour palette from the product's new design in Figma (file `recapp`, page "03 Diagrams", section "Diagram language", node `86:1355`), violet and black for the accent, and draw every diagram in it. Built on the branch `visuals-figma-palette` in `visuals/src/render/theme.ts`, `visuals/src/templates/flow/style.ts` and `view.ts`. Figma defines both themes, from its variables `diagram/*`, `bg/*`, `ink/on-accent`:
+
+| Token | Figma variable | Light | Dark | Used for |
+| --- | --- | --- | --- | --- |
+| `--rv-paper` | `diagram/paper` | `#ffffff` | `#111111` | node bodies, chips, the hover note, callout text |
+| `--rv-middle` | `diagram/mid` | `#666666` | `#a1a1a1` | sublabels, labels of lines and groups, removed, hover ring |
+| `--rv-ink` | `diagram/ink` | `#171717` | `#ededed` | labels, lines, kind glyphs, callouts, focus ring, pulse |
+| `--rv-accent` | `diagram/accent` | `#2b16ff` | `#7f73ff` | added and changed, active, packets, token, selection, pointing |
+| `--rv-canvas` | `bg/canvas` | `#fafafa` | `#0a0a0a` | the picture's background |
+| `--rv-raised` | `bg/raised` | `#f2f2f2` | `#1a1a1a` | group frames, the table's title bar, an open node |
+| `--rv-rule` | `diagram/line` | `#d4d4d4` | `#333333` | node outlines, group frames, lifelines, table rules |
+| `--rv-accent-soft` | `diagram/accent-soft` | `#ebe9ff` | `#1b1742` | the wash of a packet's passage, halos along a line, the marquee |
+| `--rv-on-accent` | `ink/on-accent` | `#ffffff` | `#0a0a0a` | text and glyphs on an accent or ink fill |
+
+Against `visuals/SPEC.md` 0.31 these sentences would have to change:
+
+- **Section 13, "Four colours"**: "Three neutral tones, from the paper to the ink, and one accent hue. Nothing else: no second hue for success, warning or error. Lighter and darker steps come from mixing these four, not from new colours. The default accent is a vivid pink." becomes "Three neutral tones, paper, mid and ink, and one accent hue, given for each theme. Nothing else: no second hue for success, warning or error. Around them stand five fixed tones of the same design: the canvas behind the picture, the raised fill of a frame, the rule of outlines and frames, the soft accent, and the colour drawn on an accent or ink fill. The default accent is violet: `#2b16ff` in the light theme and `#7f73ff` in the dark."
+- **Section 13, "One place for each fact"**: "the body outline carries the mark: ink when there is none" becomes "the body outline carries the mark: the rule tone when there is none". Lines stay ink.
+- **Section 13, "Themes"**: "light and dark, both designed from the same four colours, neither an inversion of the other" becomes "light and dark, each with its own paper, mid, ink and accent: the paper is the body of a node in that theme and the ink its text, so in the dark theme the paper is the dark tone". The sentence on the `--rv-*` variables gains: "The host sets `--rv-paper`, `--rv-middle`, `--rv-ink`, `--rv-accent`, `--rv-canvas`, `--rv-raised`, `--rv-rule`, `--rv-accent-soft` and `--rv-on-accent`; a host that changes the accent sets `--rv-accent-soft` and `--rv-on-accent` with it."
+- **The light of a passage** (above, "A packet passes softly through the nodes of its path"): "washes the body's fill towards the accent" becomes "fills the body with the soft accent", and "The person … washes its head and shoulders more strongly" becomes "The person washes its head and shoulders the same way".
+
+What changes for a host: the meaning of `--rv-paper` and `--rv-ink` in the dark theme is now the product's. `main` sets `.visual .rv-root[data-theme] { --rv-paper: var(--color-surface); --rv-middle: var(--color-muted); --rv-ink: var(--color-ink); --rv-accent: var(--color-accent) }` in `web/src/app.css`, with `#111111`, `#a1a1a1`, `#ededed` and `#7f73ff`: with this library that is exactly Figma's dark theme. With the library before this change the same rule drew the dark theme with a light background (`--rv-bg` was mixed from `--rv-ink`). The playground's `stage.css` now passes the same four as `main` does, in both themes.
+
 ## Found while building the playground
 
 None yet.
