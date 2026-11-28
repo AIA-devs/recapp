@@ -28,7 +28,7 @@ interface PlayerState {
   frameBefore: boolean;
   frameShown: boolean;
   frameLoaded: boolean;
-  target: boolean;
+  overScreen: string[];
   address: string;
   shownAddress: string;
   says: string;
@@ -60,7 +60,7 @@ async function readState(page: Page): Promise<PlayerState> {
       frameBefore: frame?.dataset.before !== undefined,
       frameShown: frame ? !frame.hidden : false,
       frameLoaded: frame ? frame.complete && frame.naturalWidth > 0 : false,
-      target: byTest("target") !== null,
+      overScreen: Array.from(document.querySelectorAll<HTMLElement>('[data-testid="screen"] > :not([data-testid="snapshot"])'), (element) => element.dataset.testid ?? element.className),
       address: byTest("address")?.dataset.url ?? "",
       shownAddress: byTest("address")?.textContent ?? "",
       says: byTest("caption")?.textContent ?? "",
@@ -250,7 +250,7 @@ export async function checkPlayer(url: string, recap: Recap, screensDir: string)
       const where = `${seconds(seen.time)}, while the cursor moves to its target,`;
       expect(seen.frameBefore && (seen.frame ?? "").endsWith(`/snapshots/${before}`), `At ${where} the page shows ${seen.frame ?? "no snapshot"} instead of ${before}`);
       expect(seen.frameLoaded, `At ${where} the frame before the action did not load`);
-      expect(seen.target, `At ${where} the target is not outlined`);
+      expect(seen.overScreen.join(", ") === "cursor", `At ${where} the screen draws ${seen.overScreen.join(", ") || "nothing"} over the page instead of only the cursor`);
       await shoot("05-before-an-action.png");
     } else {
       warnings.push("The show has no action with a target, so the frame before an action was not checked");

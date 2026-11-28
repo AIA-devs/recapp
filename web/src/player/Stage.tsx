@@ -1,6 +1,5 @@
 import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { Box } from "../../../src/presentation.js";
 import { shownAddress } from "../../../src/player/address.js";
 import type { Frame, Position, StageLayout } from "../../../src/player/frame.js";
 import { percent } from "../format";
@@ -75,15 +74,6 @@ function at(position: Position, viewport: Viewport): CSSProperties {
   return { left: percent(position.x / viewport.width), top: percent(position.y / viewport.height) };
 }
 
-function around(box: Box, viewport: Viewport): CSSProperties {
-  return {
-    left: percent(box.x / viewport.width),
-    top: percent(box.y / viewport.height),
-    width: percent(box.width / viewport.width),
-    height: percent(box.height / viewport.height),
-  };
-}
-
 export function SnapshotScreen({ frame, viewport, images }: { frame: Frame; viewport: Viewport; images: SnapshotImages }) {
   const { picture } = frame;
   const src = picture ? images.urls.get(picture.file) : undefined;
@@ -100,7 +90,6 @@ export function SnapshotScreen({ frame, viewport, images }: { frame: Frame; view
         draggable={false}
       />
       {!picture && <div className="title-card">{frame.title}</div>}
-      {frame.target && <div className="target" data-testid="target" style={around(frame.target, viewport)} />}
       {frame.ring && <div className="ring" data-testid="ring" style={{ ...at(frame.ring, viewport), transform: `scale(${frame.ring.scale})`, opacity: frame.ring.opacity }} />}
       {frame.cursor && (
         <div className="cursor" data-testid="cursor" style={at(frame.cursor, viewport)}>
