@@ -17,6 +17,18 @@ export function snapshotUrl(recapId: string, file: string): string {
   return `/api/recaps/${encodeURIComponent(recapId)}/snapshots/${encodeURIComponent(file)}`;
 }
 
+export function questionsUrl(recapId: string): string {
+  return `/api/recaps/${encodeURIComponent(recapId)}/questions`;
+}
+
+export function eventsUrl(recapId: string): string {
+  return `/api/recaps/${encodeURIComponent(recapId)}/events`;
+}
+
+export function answerPictureUrl(recapId: string, file: string): string {
+  return `/api/recaps/${encodeURIComponent(recapId)}/answers/${encodeURIComponent(file)}`;
+}
+
 export function usePolled<T>(url: string, everyMs: number, until?: (data: T) => boolean): Loaded<T> {
   const [loaded, setLoaded] = useState<Loaded<T>>({ state: "loading" });
   const untilRef = useRef(until);

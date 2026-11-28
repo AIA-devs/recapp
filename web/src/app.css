@@ -938,6 +938,303 @@ pre {
   white-space: nowrap;
 }
 
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-height: 100%;
+}
+
+.ask-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+}
+
+.ask-empty-title {
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-snug);
+}
+
+.ask-list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.ask-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ask-question {
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-sunken);
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-xl);
+}
+
+.ask-item[data-status="waiting"] .ask-question {
+  border-style: dashed;
+  border-color: var(--color-line-strong);
+}
+
+.ask-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ask-moment {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  transition: color var(--motion-fast);
+}
+
+.ask-moment:hover {
+  color: var(--color-ink);
+}
+
+.ask-moment-time {
+  flex: none;
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.ask-moment-point {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-text {
+  margin-top: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-snug);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ask-answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-1);
+  font-size: var(--text-md);
+}
+
+.ask-answer-text {
+  line-height: var(--leading-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ask-answer-text[data-streaming]::after {
+  content: "\258D";
+  margin-left: var(--space-0);
+  color: var(--color-accent);
+  animation: pulse var(--motion-pulse) ease-in-out infinite;
+}
+
+.ask-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-muted);
+}
+
+.ask-failure {
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid currentColor;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-bad);
+  overflow-wrap: anywhere;
+}
+
+.moment-link {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--motion-fast), color var(--motion-fast);
+}
+
+.moment-link:hover {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.ask-actions {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ask-action {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+  border-left: var(--size-quote-border) solid var(--color-line);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.ask-picture {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.ask-picture img {
+  display: block;
+  max-width: 100%;
+  max-height: var(--size-ask-picture);
+  height: auto;
+}
+
+.ask-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding: var(--space-4) 0 var(--space-1);
+  background: var(--color-surface);
+  border-top: var(--line-width) solid var(--color-line);
+}
+
+.ask-notice {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.ask-notice[data-tone="warn"] {
+  color: var(--color-warn);
+}
+
+.ask-resume {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.ask-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ask-field-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.ask-field {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--size-control);
+  max-height: var(--size-ask-field);
+  padding: var(--space-2) var(--space-4);
+  border: var(--line-width) solid var(--color-line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-base);
+  line-height: var(--leading-snug);
+  resize: none;
+  overflow-y: auto;
+}
+
+.ask-field::placeholder {
+  color: var(--color-muted);
+}
+
+.ask-field:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+
+.ask-send {
+  flex: none;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.ask-send:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-ink);
+}
+
+.ask-error {
+  color: var(--color-bad);
+  font-size: var(--text-sm);
+}
+
+.ask-hint {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.ask-context {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-keys {
+  flex: none;
+}
+
+@media (pointer: coarse) {
+  .ask-keys {
+    display: none;
+  }
+}
+
+.ask-end {
+  height: 0;
+}
+
 @media (max-width: 1180px) {
   .recap-page {
     grid-template-columns: minmax(0, 1fr) var(--size-panel-narrow);
@@ -1013,5 +1310,9 @@ pre {
   .tab-panel {
     overflow: visible;
     padding: var(--space-5);
+  }
+
+  .ask-dock {
+    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
   }
 }

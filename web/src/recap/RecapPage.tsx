@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from "react";
 import type { RecapView } from "../../../src/recap.js";
 import { usePolled } from "../api";
+import { AskTab } from "../ask/AskTab";
+import { ConversationProvider } from "../ask/ConversationProvider";
 import { Chip } from "../Chip";
 import { RECAP_STATUS } from "../format";
 import { BriefTab } from "../panel/BriefTab";
@@ -80,7 +82,14 @@ export function RecapPage({ id }: { id: string }) {
             <Preparation recap={recap} />
           )}
         </main>
-        <SidePanel tabs={[{ id: "brief", label: "Brief", content: <BriefTab recap={recap} /> }]} />
+        <ConversationProvider recap={recap}>
+          <SidePanel
+            tabs={[
+              { id: "brief", label: "Brief", content: <BriefTab recap={recap} /> },
+              { id: "ask", label: "Ask", content: <AskTab /> },
+            ]}
+          />
+        </ConversationProvider>
       </div>
     </ShowProvider>
   );

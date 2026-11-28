@@ -6,6 +6,7 @@ import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import type { Recap } from "../recap.js";
 import { checkAsk } from "./ask.js";
+import { checkAskUi } from "./ask-ui.js";
 import { recapProblems, recapWarnings } from "./checks.js";
 import { acquireLock, HarnessBusy } from "./lock.js";
 import { CLI, DEMO_APP, E2E_RUNS, LOCK, ROOT } from "./paths.js";
@@ -341,6 +342,7 @@ async function main(summary: Summary): Promise<void> {
     problems.push(...player.problems);
     warnings.push(...player.warnings);
     log(player.problems.length === 0 ? "The player plays, stops between points and seeks back" : "The player check found problems");
+    problems.push(...(await checkAskUi(recapp.url(`/r/${id}`), recap, screensDir, summary.screenshots, log)));
     problems.push(...(await checkAsk(recapp.url(""), recap, log)));
   } catch (error) {
     const signal = stoppingSignal();
