@@ -12,8 +12,9 @@ import type { LivePage, LiveStatus } from "./live.js";
 import { ENDPOINT_VARIABLE, TOKEN_VARIABLE } from "./mcp.js";
 import { SerialQueues } from "./queue.js";
 import { stopSurvivor } from "./survivor.js";
-import { allowedToolNames, AnswerTools, TOOL_SERVER, type TakenAction, type ToolResult } from "./tools.js";
-import type { Moment, Question, SpokenPart } from "./types.js";
+import { allowedToolNames, AnswerTools, TOOL_SERVER, type PointedVisual, type PointingOutcome, type TakenAction, type ToolResult } from "./tools.js";
+import type { Moment, PointingReport, Question, SpokenPart } from "./types.js";
+import { libraryDescribe, showVisuals, type Describe } from "./visual.js";
 import { AnswerSpeech } from "../voice/answer.js";
 import { voiceProvider } from "../voice/config.js";
 import { spokenLimit } from "../voice/speech.js";
@@ -21,6 +22,7 @@ import type { VoiceProvider } from "../voice/types.js";
 
 const ANSWER_TIMEOUT_MS = 15 * 60 * 1000;
 const SPEECH_TAIL_MS = 20_000;
+export const POINTED_WAIT_MS = 4000;
 export const MAX_WAITING = 8;
 export const PICTURES = "answers";
 export const PICTURE_FILE = /^[a-f0-9]{12}-\d{2}\.png$/;
@@ -45,6 +47,8 @@ export interface AskServiceOptions {
   maxStreams?: number;
   voice?: () => Promise<VoiceProvider | null>;
   voiceHome?: string;
+  describe?: () => Promise<Describe | null>;
+  pointedWaitMs?: number;
 }
 
 export interface AskOptions {
@@ -65,6 +69,8 @@ interface Active {
   tools: AnswerTools;
   abort: AbortController;
   speech: AbortController | null;
+  calls: number;
+  pointing: { call: number; ids: string[]; settle(outcome: PointingOutcome): void } | null;
 }
 
 function message(error: unknown): string {
@@ -175,6 +181,38 @@ export class AskService {
     return active.tools.call(name, args);
   }
 
+  pointed(recapId: string, questionId: string, report: PointingReport): boolean {
+    const active = this.active.get(questionId);
+    const waiting = active?.pointing;
+    if (!active || active.recapId !== recapId || !waiting || waiting.call !== report.call) return false;
+    const known = (id: string) => waiting.ids.includes(id);
+    waiting.settle({ call: report.call, state: report.state, applied: report.applied.filter(known), skipped: report.skipped.filter((entry) => known(entry.id)) });
+    return true;
+  }
+
+  private pointVisual(recapId: string, question: Question, pointing: PointedVisual): Promise<PointingOutcome> {
+    const active = this.active.get(question.id);
+    if (!active || question.status !== "answering") return Promise.resolve("no answer");
+    active.pointing?.settle("unconfirmed");
+    if (this.hub.count(recapId) === 0) return Promise.resolve("no page");
+    const call = ++active.calls;
+    return new Promise<PointingOutcome>((resolve) => {
+      const done = (outcome: PointingOutcome) => {
+        if (active.pointing?.call !== call) return;
+        active.pointing = null;
+        clearTimeout(timer);
+        active.abort.signal.removeEventListener("abort", stopped);
+        resolve(outcome);
+      };
+      const stopped = () => done("no answer");
+      const timer = setTimeout(() => done("unconfirmed"), this.options.pointedWaitMs ?? POINTED_WAIT_MS);
+      timer.unref();
+      active.abort.signal.addEventListener("abort", stopped, { once: true });
+      active.pointing = { call, ids: pointing.ids, settle: done };
+      this.hub.publish(recapId, { event: "visual", data: { id: question.id, call, ...pointing } });
+    });
+  }
+
   async picture(recapId: string, file: string): Promise<Buffer | null> {
     if (!PICTURE_FILE.test(file)) return null;
     return readFile(join(this.options.recaps.dirFor(recapId), PICTURES, file)).catch(() => null);
@@ -276,6 +314,7 @@ export class AskService {
       await this.persist(recapId, book);
 
       const live = this.liveFor(recapId);
+      const visuals = showVisuals(recap.presentation, await (this.options.describe ?? libraryDescribe)().catch(() => null));
       const tools = new AnswerTools({
         live,
         at: question.at,
@@ -285,17 +324,20 @@ export class AskService {
         onSeek: (ms) => {
           if (question.status === "answering") this.hub.publish(recapId, { event: "player", data: { seek: ms } });
         },
+        visuals,
+        timeline: recap.timeline,
+        onPointVisual: (pointing) => this.pointVisual(recapId, question, pointing),
         onRecordChange: this.extension ? (args) => (this.extension as AskExtension).recordChange(recapId, question, live, args) : undefined,
       });
       const token = randomBytes(32).toString("hex");
       const abort = new AbortController();
       const speechStop = question.speech ? new AbortController() : null;
       const speech = speechStop ? await this.speechFor(recapId, question, recap.timeline?.duration ?? 0, AbortSignal.any([abort.signal, speechStop.signal])) : null;
-      this.active.set(questionId, { recapId, token, tools, abort, speech: speechStop });
+      this.active.set(questionId, { recapId, token, tools, abort, speech: speechStop, calls: 0, pointing: null });
       const outline = !book.session.outlined;
       let streamed = false;
       try {
-        const result = await adapter.stream(recap.session, questionPrompt(recap, question.text, question.at, live ? statusOf(live) : null, { outline }), {
+        const result = await adapter.stream(recap.session, questionPrompt(recap, question.text, question.at, live ? statusOf(live) : null, { outline, visuals }), {
           copyId,
           model: recap.options.model ?? undefined,
           toolServers: { [TOOL_SERVER]: this.options.toolServer },
@@ -326,6 +368,7 @@ export class AskService {
         }
       } finally {
         if (!streamed) speechStop?.abort();
+        this.active.get(questionId)?.pointing?.settle("no answer");
         this.active.delete(questionId);
         book.session.running = null;
       }

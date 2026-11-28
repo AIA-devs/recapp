@@ -1,5 +1,6 @@
 import type { Timeline } from "../presentation.js";
-import type { SceneFrame } from "./frame.js";
+import type { PlayerState } from "./controller.js";
+import { sceneFrameAt, type SceneFrame, type Show } from "./frame.js";
 import { segmentIndexAt } from "./timeline.js";
 
 export const PLAY_WINDOW_MS = 400;
@@ -72,4 +73,100 @@ export function selectedElementOf(raw: unknown): SelectedElement | null {
     element[key] = field.slice(0, LIMITS[key]);
   }
   return element.id === "" ? null : (element as SelectedElement);
+}
+
+export function visualOnScreen(show: Show, time: number, pointIndex: number): boolean {
+  return sceneFrameAt(show, segmentIndexAt(show.timeline, time))?.pointIndex === pointIndex;
+}
+
+export interface Pointing {
+  serial: number;
+  pointIndex: number;
+  ids: string[];
+  text: string;
+}
+
+export interface PointingResult {
+  drawn: boolean;
+  applied: string[];
+  skipped: { id: string; reason: string }[];
+}
+
+export interface PointedPlayer {
+  getState(): PlayerState;
+  subscribe(listener: () => void): () => void;
+}
+
+export class VisualPointer {
+  private current: Pointing | null = null;
+  private shownAt = 0;
+  private serial = 0;
+  private onResult: ((result: PointingResult) => void) | null = null;
+  private readonly listeners = new Set<() => void>();
+  private readonly unsubscribe: () => void;
+
+  constructor(private readonly player: PointedPlayer) {
+    this.unsubscribe = player.subscribe(() => this.onPlayer());
+  }
+
+  readonly get = (): Pointing | null => this.current;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  show(target: { pointIndex: number; ids: readonly string[]; text: string }, onResult: ((result: PointingResult) => void) | null = null): boolean {
+    const { time, status } = this.player.getState();
+    if (status === "playing" || target.ids.length === 0) return false;
+    this.shownAt = time;
+    this.onResult = onResult;
+    this.current = { serial: ++this.serial, pointIndex: target.pointIndex, ids: [...target.ids], text: target.text };
+    this.changed();
+    return true;
+  }
+
+  report(serial: number, result: PointingResult): void {
+    if (!this.current || this.current.serial !== serial) return;
+    const tell = this.onResult;
+    this.onResult = null;
+    tell?.(result);
+  }
+
+  clear(): void {
+    if (!this.current) return;
+    this.current = null;
+    this.onResult = null;
+    this.changed();
+  }
+
+  destroy(): void {
+    this.unsubscribe();
+    this.current = null;
+    this.onResult = null;
+    this.listeners.clear();
+  }
+
+  private onPlayer(): void {
+    if (!this.current) return;
+    const { time, status } = this.player.getState();
+    if (status === "playing" || time !== this.shownAt) this.clear();
+  }
+
+  private changed(): void {
+    for (const listener of [...this.listeners]) listener();
+  }
+}
+
+export function pointWith(viz: { readonly step: number; setStep(step: number): unknown; point(ids: readonly string[], options: { text?: string; zoom?: boolean }): Omit<PointingResult, "drawn">; clearPoint(): void }, pointing: Pointing, replaces: boolean): PointingResult {
+  if (replaces) viz.clearPoint();
+  const options = pointing.text === "" ? { zoom: true } : { text: pointing.text, zoom: true };
+  let result = viz.point(pointing.ids, options);
+  if (result.skipped.some((entry) => entry.reason === "hidden")) {
+    viz.setStep(viz.step);
+    result = viz.point(pointing.ids, options);
+  }
+  return { drawn: true, applied: [...result.applied], skipped: result.skipped.map((entry) => ({ id: entry.id, reason: entry.reason })) };
 }
