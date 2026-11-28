@@ -33700,7 +33700,7 @@ var SpokenAnswer = class {
 // dist/landing/functions/ask.js
 init_sdk();
 var MODEL = "claude-sonnet-5-5";
-var MAX_TOKENS = 4e3;
+var MAX_TOKENS = 16e3;
 var FALLBACK_BETA = "server-side-fallback-2026-07-01";
 var MAX_BODY_BYTES = 65536;
 var MAX_TEXT_CHARS = 2e3;
@@ -33943,7 +33943,7 @@ async function answer(request, data, env) {
 		max_tokens: MAX_TOKENS,
 		betas: [FALLBACK_BETA],
 		fallbacks: "default",
-		output_config: { effort: "low" },
+		output_config: { effort: "high" },
 		system: [{
 			type: "text",
 			text: system,
