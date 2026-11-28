@@ -813,14 +813,6 @@ pre {
   text-wrap: balance;
 }
 
-.target {
-  position: absolute;
-  border: var(--size-target-border) solid var(--color-accent);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-target);
-  pointer-events: none;
-}
-
 .ring {
   position: absolute;
   width: var(--size-ring);

@@ -17,7 +17,6 @@ test("before the first page opens there is a title card and nothing to point at"
   assert.equal(frame.title, "Open the board");
   assert.equal(frame.address, "");
   assert.equal(frame.cursor, null);
-  assert.equal(frame.target, null);
   assert.equal(frame.ring, null);
   assert.equal(frame.caption, "Open the board");
   assert.equal(frame.acting, true);
@@ -36,12 +35,11 @@ test("an action with a target shows the frame taken just before it while the cur
   const moving = frameAt(show, at(click, 0.3));
   assert.deepEqual(moving.picture, { snapshotId: 1, file: "0001-before.png", url: "http://localhost:4000/#ideas", before: true });
   assert.equal(moving.address, "http://localhost:4000/#ideas");
-  assert.deepEqual(moving.target, VOTE_BOX);
+  assert.ok(moving.cursor);
   const pressed = frameAt(show, at(click, SWAP_AT - 0.01));
   assert.equal(pressed.picture?.file, "0001-before.png");
   const after = frameAt(show, at(click, SWAP_AT));
   assert.deepEqual(after.picture, { snapshotId: 1, file: "0001.png", url: "http://localhost:4000/", before: false });
-  assert.equal(after.target, null);
 });
 
 test("an action recorded without a before-frame shows the previous page while the cursor moves", () => {
@@ -92,11 +90,13 @@ test("the cursor travels from the middle of the page to the first target and eas
   assert.deepEqual(frameAt(show, at(click, 0.6)).cursor, voteCenter);
 });
 
-test("the target is outlined until the page changes", () => {
+test("nothing is drawn around the target before or after the page changes; only the cursor points at it", () => {
   const click = segmentOf(show, 1, 1);
-  assert.deepEqual(frameAt(show, at(click, 0.1)).target, VOTE_BOX);
-  assert.deepEqual(frameAt(show, at(click, SWAP_AT - 0.01)).target, VOTE_BOX);
-  assert.equal(frameAt(show, at(click, SWAP_AT)).target, null);
+  for (const progress of [0.1, SWAP_AT - 0.01, SWAP_AT]) {
+    const frame = frameAt(show, at(click, progress));
+    assert.ok(frame.cursor);
+    assert.equal("target" in frame, false);
+  }
 });
 
 test("a click shows a ring that grows and fades while the cursor stays on the target", () => {
@@ -127,7 +127,6 @@ test("a step that could not be shown says so and keeps the last page", () => {
   const frame = frameAt(failed, at(fill, 0.8));
   assert.equal(frame.failure, "No textbox named Type a name");
   assert.equal(frame.picture?.snapshotId, 1);
-  assert.equal(frame.target, null);
   assert.deepEqual(frame.cursor, voteCenter);
   assert.equal(frameAt(failed, segmentOf(failed, 1, 4).start).failure, null);
 });

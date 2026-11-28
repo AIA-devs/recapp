@@ -16,7 +16,7 @@
   cursor: default;
 }
 
-.live-surface[data-mode="live"] :is(.cursor, .target, .ring, .screen-notice) {
+.live-surface[data-mode="live"] :is(.cursor, .ring, .screen-notice) {
   display: none;
 }
 
@@ -63,7 +63,7 @@
   visibility: hidden;
 }
 
-.live-surface[data-shown="frame"] .screen :is(.cursor, .ring, .target) {
+.live-surface[data-shown="frame"] .screen :is(.cursor, .ring) {
   display: none;
 }
 
