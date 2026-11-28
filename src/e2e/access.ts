@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { request, type IncomingHttpHeaders } from "node:http";
 import { join } from "node:path";
+import { WebSocket } from "ws";
 
 interface Reply {
   status: number;
@@ -16,6 +17,19 @@ function send(port: number, method: string, path: string, headers: Record<string
     outgoing.on("error", reject);
     outgoing.setTimeout(10_000, () => outgoing.destroy(new Error(`${method} ${path} did not answer`)));
     outgoing.end(body);
+  });
+}
+
+function upgrade(port: number, path: string, headers: Record<string, string>): Promise<number> {
+  return new Promise((resolve) => {
+    const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`, { headers });
+    const done = (status: number) => {
+      socket.terminate();
+      resolve(status);
+    };
+    socket.once("unexpected-response", (_request, response) => done(response.statusCode ?? 0));
+    socket.once("open", () => done(101));
+    socket.once("error", () => done(0));
   });
 }
 
@@ -47,6 +61,19 @@ export async function checkAccess(port: number, home: string, recapId: string, l
   await expect("Starting a recap from another machine with the key", 403, "POST", "/api/recaps", { ...remote, cookie }, "{}");
   await expect("Stopping RECAPP from another machine with the key", 403, "POST", "/api/shutdown", { ...remote, cookie }, "{}");
   await expect("Stopping RECAPP through a proxy that says Via", 403, "POST", "/api/shutdown", { host, via: "1.1 proxy", cookie }, "{}");
-  log(problems.length === 0 ? "access: forwarded requests need the key, the key link sets the cookie, starting and stopping stay on this machine" : "access: problems found");
+  const live = `/api/recaps/${recapId}/live`;
+  await expect("A forwarded request to the live page without the key", 403, "GET", live, remote);
+  await expect("A forwarded wake of the live page without the key", 403, "POST", `${live}/wake`, remote);
+  const refused = await upgrade(port, `${live}/stream`, remote);
+  if (refused !== 403) problems.push(`A forwarded connection to the live stream without the key was answered ${refused} instead of 403`);
+  await expect("A forwarded request to the live page with the cookie", 200, "GET", live, { ...remote, cookie });
+  const opened = await upgrade(port, `${live}/stream`, { ...remote, cookie });
+  if (opened !== 101) problems.push(`A forwarded connection to the live stream with the cookie was answered ${opened} instead of opening`);
+  await expect("Putting the live page to sleep from another machine with the key", 403, "POST", `${live}/sleep`, { ...remote, cookie });
+  log(
+    problems.length === 0
+      ? "access: forwarded requests need the key, also on the live page and its stream, the key link sets the cookie, starting, stopping and putting the live page to sleep stay on this machine"
+      : "access: problems found",
+  );
   return problems;
 }

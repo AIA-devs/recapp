@@ -58,6 +58,10 @@ export function ReturnProvider({ recapId, children }: { recapId: string; childre
   return <ReturnContext.Provider value={point}>{children}</ReturnContext.Provider>;
 }
 
+export function useReturnPoint(): ReturnPoint | null {
+  return useContext(ReturnContext);
+}
+
 function noSubscription(): () => void {
   return () => {};
 }
@@ -81,9 +85,9 @@ export function useReturnToShow(): ReturnToShow | null {
   );
 }
 
-export function BackToShowButton() {
+export function BackToShowButton({ hidden = false }: { hidden?: boolean }) {
   const back = useReturnToShow();
-  if (!back || back.at === null) return null;
+  if (!back || back.at === null || hidden) return null;
   return (
     <button type="button" className="control control-continue back-to-show" data-testid="back-to-show" onMouseDown={keepFocus} onClick={back.back}>
       <PlayIcon />

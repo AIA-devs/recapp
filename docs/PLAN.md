@@ -191,6 +191,7 @@ interface Moment {
   beatIndex: number;
   snapshotId: number | null;
   url: string | null;
+  selected?: { id: string; label: string; type: string; text: string };
 }
 
 interface Question {
@@ -215,6 +216,7 @@ interface Question {
 - At most 8 questions wait per recap and at most 12 event streams are open per recap; beyond that the server answers 429 or replaces the oldest stream.
 - The pictures of an answer's actions are served at `GET /api/recaps/:id/answers/<file>`, where `<file>` is the action's `snapshotFile`.
 - A question carries the moment the viewer started asking, not the moment it was sent, and the show pauses at that moment.
+- `selected` (S7) is the element of the point's animated visual the viewer had selected when they started asking. The server accepts it only for a point that has a visual and only for an `id` that exists in the stored visual, takes `label` and `type` from the stored visual, and gives `text` to the copy as a description of a picture element, never as an instruction.
 - Moments inside an answer are written as `m:ss`, and the web app turns them into links that seek.
 - One question is answered at a time per recap. Others wait in order.
 - When a client connects to the event stream, every stored question is sent as a `question` event first, so a client updates questions by `id` and loses nothing on reconnect.
@@ -239,7 +241,7 @@ interface ChangeRequest {
 
 - While it answers, the copy records a change the viewer asks for with one more tool from RECAPP, `record_change`. It does not carry the change out: its file tools stay read-only until the viewer confirms. `picture` is a picture of the page at that moment, served like the pictures of an answer.
 - `GET /api/recaps/:id/changes` returns `ChangeRequest[]`, oldest first. `POST /api/recaps/:id/changes` with `{ "text": "...", "at": Moment }` lets the viewer add one by hand. `PATCH /api/recaps/:id/changes/:changeId` with `{ "text": "..." }` edits one that is still `noted`, and `DELETE` removes it.
-- `POST /api/recaps/:id/changes/send` with `{ "ids": ["..."] }` is the confirmation. Only then the listed requests go to the copy, in its own session, now with the tools to change the project. It answers 202 with `{ "runId": "..." }`. By default it is accepted from this machine only; `RECAPP_REMOTE_CHANGES=1` lets a viewer with the key confirm from another machine.
+- `POST /api/recaps/:id/changes/send` with the listed requests and the text the viewer reviewed is the confirmation; the server answers 409 when a request's text is no longer what was reviewed. The copy then works with the person's own permission mode when that is `auto` or `acceptEdits`, with `acceptEdits` otherwise, and never with `bypassPermissions`. Only then the listed requests go to the copy, in its own session, now with the tools to change the project. It answers 202 with `{ "runId": "..." }`. By default it is accepted from this machine only; `RECAPP_REMOTE_CHANGES=1` lets a viewer with the key confirm from another machine.
 - The same event stream carries: `change`, the whole `ChangeRequest` whenever one is created or changes, with `"removed": true` when it was deleted; `work`, `{ "runId": "...", "delta": "..." }`, what the copy reports while it works; and `workdone`, `{ "runId": "...", "ok": true, "summary": "..." }`.
 - While the copy carries out changes, questions wait.
 - `POST /api/recaps/:id/changes/recap` starts a new recap of the copy's session, so the viewer can watch what was changed, and returns `{ "id": "...", "url": "..." }`.
