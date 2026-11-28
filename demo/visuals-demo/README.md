@@ -34,6 +34,17 @@ node --experimental-strip-types demo/visuals-demo/demo.ts link      # print the 
 
 The script always uses the home `/home/ivan_zhukau_work/.recapp-visuals-demo` and port 4830, listens on all addresses, and sets `RECAPP_PUBLIC_URL=http://100.70.248.69:4830` so the Tailscale address is accepted (with the viewer key). Set `RECAPP_HOME`, `RECAPP_PORT` or `RECAPP_PUBLIC_URL` to change them. It needs `npm run build` done once.
 
+## Running it outside agent scopes
+
+Every agent thread on this machine runs in its own systemd scope, and when the thread ends everything it started is killed, detached or not. Start the demo for keeps under a systemd user unit, through the keeper in the home (`keeper.sh`), which starts it and starts it again whenever it stops answering:
+
+```sh
+systemd-run --user --unit=recapp-visuals-keeper --collect /bin/bash ~/.recapp-visuals-demo/keeper.sh
+systemctl --user stop recapp-visuals-keeper     # stops the keeper and the demo with it
+```
+
+A unit has neither your shell's PATH nor its environment, so `keeper.sh` puts `~/.local/bin` (for `claude`) on the PATH and sets `CLAUDE_CONFIG_DIR` to the Claude profile the copy of the thread was made in; without them every question fails (`spawn claude ENOENT`, then `Claude Code reported an error`). It writes the links into `keeper.log` with the viewer key replaced by `<key>`. Do not stop it with `pkill -f`.
+
 ## The microphone
 
 A browser opens the microphone only on a secure address, and `http://100.70.248.69:4830` is not one. `tailscale serve` needs root on this machine. Two ways:
