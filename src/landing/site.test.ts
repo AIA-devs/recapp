@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { after, test } from "node:test";
@@ -56,10 +56,12 @@ async function fixture(recap: Recap = fixtureRecap()) {
   await writeFile(join(repo, "landing", "demo", "data", "ffff0000", "recap.json"), "{}");
   await writeFile(join(repo, "landing", "api", "stale.mjs"), "old");
   const calls: FunctionsOptions[] = [];
+  const webEnv: Record<string, string>[] = [];
   const options = {
     home,
     repoRoot: repo,
-    web: async (repoRoot: string) => {
+    web: async (repoRoot: string, env: Record<string, string>) => {
+      webEnv.push(env);
       await mkdir(join(repoRoot, "landing", "demo", "assets"), { recursive: true });
       await writeFile(join(repoRoot, "landing", "demo", "index.html"), "<!doctype html>");
     },
@@ -70,7 +72,7 @@ async function fixture(recap: Recap = fixtureRecap()) {
       return ["api/ask.mjs"];
     },
   };
-  return { root, home, repo, recap, bridge, calls, options };
+  return { root, home, repo, recap, bridge, calls, webEnv, options };
 }
 
 async function tree(dir: string): Promise<Record<string, string>> {
@@ -86,7 +88,7 @@ async function tree(dir: string): Promise<Record<string, string>> {
 test("the build lays out the landing with only the files the show uses", async () => {
   const { home, repo, recap, bridge, calls, options } = await fixture();
   const built = await buildSite(options);
-  assert.deepEqual(built, { recapId: "abcd1234", snapshots: 3, recordings: 2, bridge: 4, functions: ["api/ask.mjs"] });
+  assert.deepEqual(built, { recapId: "abcd1234", snapshots: 3, recordings: 2, bridge: 4, functions: ["api/ask.mjs"], pages: 0 });
   const landing = join(repo, "landing");
   const files = Object.keys(await tree(landing)).sort();
   assert.deepEqual(
@@ -120,6 +122,47 @@ test("the build lays out the landing with only the files the show uses", async (
   assert.equal(await readFile(join(landing, "config.js"), "utf8"), landingConfig("abcd1234"));
   assert.equal(landingConfig("abcd1234"), 'window.RECAPP_LANDING = {\n  recappOrigin: window.location.origin,\n  tourRecapId: "abcd1234",\n  viewerKey: ""\n};\n');
   assert.deepEqual(calls, [{ home, recapId: "abcd1234", repoRoot: repo, outDir: join(landing, "api") }]);
+});
+
+test("the product's own folder is served under /product with the driver in every page, its rewrites and a player that knows it", async () => {
+  const { root, repo, webEnv, options } = await fixture();
+  const folder = join(root, "product");
+  await mkdir(join(folder, "assets"), { recursive: true });
+  await writeFile(join(folder, "index.html"), '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Inbox</title>\n</head><body><script type="module" src="/product/app.js"></script></body></html>');
+  await writeFile(join(folder, "ticket.html"), "<!doctype html><title>Ticket</title>");
+  await writeFile(join(folder, "app.js"), "export {};");
+  await writeFile(join(folder, "assets", "icon.svg"), "<svg/>");
+  await mkdir(join(repo, "landing", "product"), { recursive: true });
+  await writeFile(join(repo, "landing", "product", "stale.html"), "old");
+
+  const built = await buildSite({ ...options, product: { folder, storage: "hollow-oak:", rewrites: [{ source: "/tickets/:id", destination: "/ticket.html" }] } });
+  assert.equal(built.pages, 2);
+  const product = join(repo, "landing", "product");
+  assert.deepEqual(Object.keys(await tree(product)).sort(), ["__recapp/driver.js", "app.js", "assets/icon.svg", "index.html", "ticket.html"]);
+  const page = await readFile(join(product, "index.html"), "utf8");
+  assert.ok(page.startsWith('<!doctype html>\n<html lang="en">\n<head><script src="/product/__recapp/driver.js"></script>\n<meta charset="utf-8">'));
+  assert.match(await readFile(join(product, "ticket.html"), "utf8"), /^<!doctype html><script src="\/product\/__recapp\/driver\.js"><\/script><title>Ticket<\/title>/);
+  const driver = await readFile(join(product, "__recapp", "driver.js"), "utf8");
+  assert.match(driver, /"stageOrigin":null/);
+  assert.match(driver, /"freshPrefixes":\["hollow-oak:"\]/);
+  const config = JSON.parse(await readFile(join(repo, "landing", "vercel.json"), "utf8")) as typeof VERCEL_CONFIG;
+  assert.deepEqual(config.rewrites, [
+    { source: "/r/:id", destination: "/demo/index.html" },
+    { source: "/product/tickets/:id", destination: "/product/ticket.html" },
+  ]);
+  assert.deepEqual(config.functions, VERCEL_CONFIG.functions);
+  assert.deepEqual(webEnv.at(-1), { VITE_RECAPP_PRODUCT: "/product" });
+
+  const plain = await buildSite({ ...options, product: { folder } });
+  assert.equal(plain.pages, 2);
+  assert.match(await readFile(join(product, "__recapp", "driver.js"), "utf8"), /"freshPrefixes":\[\]/);
+
+  await buildSite(options);
+  await assert.rejects(stat(product));
+  assert.deepEqual(webEnv.at(-1), { VITE_RECAPP_PRODUCT: "" });
+  assert.deepEqual(JSON.parse(await readFile(join(repo, "landing", "vercel.json"), "utf8")), VERCEL_CONFIG);
+
+  await assert.rejects(buildSite({ ...options, product: { folder: join(root, "nowhere") } }), (error: unknown) => error instanceof SiteError && /index\.html/.test(error.message));
 });
 
 test("building twice gives the same files", async () => {

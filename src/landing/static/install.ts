@@ -12,10 +12,11 @@ function addressOf(input: string | URL | Request): string {
   return input.url;
 }
 
-export function installStaticBackend(page: StaticPage, base: string): StaticBackend {
+export function installStaticBackend(page: StaticPage, base: string, product: string | null = null): StaticBackend {
   const pageFetch = page.fetch.bind(page);
   const backend = new StaticBackend({
     base,
+    product,
     fetch: (input, init) => pageFetch(input, init),
     objectUrl: (bytes, type) => URL.createObjectURL(new Blob([bytes.slice().buffer], { type })),
   });

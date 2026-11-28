@@ -6,7 +6,7 @@ import type { FrameStep } from "../../../src/live-stage/embed.js";
 import type { RecapStatus, RecapView } from "../../../src/recap.js";
 import { useReturnPoint } from "../player/ReturnToShow";
 import { useShowControls } from "../player/ShowProvider";
-import { STATIC_BASE } from "../static/mode";
+import { STATIC_BASE, STATIC_PRODUCT } from "../static/mode";
 import { LiveEngine } from "./engine";
 
 export type LiveView = "show" | "live";
@@ -100,7 +100,7 @@ interface LiveProviderProps {
 }
 
 export const LiveProvider = memo(function LiveProvider({ recap, children }: LiveProviderProps) {
-  const withPage = STATIC_BASE === null && recap !== null && recap.snapshots.length > 0 ? recap.id : null;
+  const withPage = (STATIC_BASE === null || STATIC_PRODUCT !== null) && recap !== null && recap.snapshots.length > 0 ? recap.id : null;
   const ready = useRecapStatus(withPage) === "ready";
   const engine = useEngine(ready ? withPage : null);
   const status = useLiveStatus(engine);

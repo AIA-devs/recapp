@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
-import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { copyFile, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, extname, join } from "node:path";
 import type { SpokenPart } from "../ask/types.js";
+import { driverSource } from "../embed/driver/source.js";
+import { withDriver } from "../embed/proxy.js";
 import type { Timeline } from "../presentation.js";
 import { imageFiles } from "../player/frame.js";
 import { recordingFiles } from "../player/narration.js";
@@ -10,11 +12,15 @@ import { BRIDGE_LINES, bridgeKept, bridgeSpoken } from "../voice/bridge.js";
 import { CACHE_FOLDER, speechHash } from "../voice/cache.js";
 import type { SpokenWord } from "../voice/types.js";
 import { BRIDGE_FILE, DATA_FOLDER, DEMO_FOLDER, LIBRARY_PATH, RECAP_FILE, SNAPSHOTS_FOLDER, VOICE_FOLDER } from "./static/paths.js";
+import type { Rewrite } from "./serve.js";
 
 export const TOUR_STATE = "tour.json";
 export const LANDING_FOLDER = "landing";
 export const FUNCTIONS_FOLDER = "api";
 export const BRIDGE_LANGUAGE = "en";
+export const PRODUCT_FOLDER = "product";
+export const PRODUCT_PATH = `/${PRODUCT_FOLDER}`;
+export const PRODUCT_DRIVER = "__recapp/driver.js";
 const SAFE_FILE = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 const RECAP_ID = /^[a-f0-9]{8}$/;
 
@@ -29,13 +35,20 @@ export interface FunctionsOptions {
 
 export type BuildFunctions = (options: FunctionsOptions) => Promise<string[]>;
 
+export interface ProductOptions {
+  folder: string;
+  storage?: string | null;
+  rewrites?: Rewrite[];
+}
+
 export interface SiteOptions {
   home: string;
   recapId?: string | null;
   repoRoot: string;
-  web?: (repoRoot: string) => Promise<void>;
+  web?: (repoRoot: string, env: Record<string, string>) => Promise<void>;
   functions?: BuildFunctions | null;
   project?: string | null;
+  product?: ProductOptions | null;
 }
 
 export interface Built {
@@ -44,6 +57,7 @@ export interface Built {
   recordings: number;
   bridge: number;
   functions: string[];
+  pages: number;
 }
 
 interface Copied {
@@ -58,6 +72,11 @@ export const VERCEL_CONFIG = {
     "api/transcribe.mjs": { maxDuration: 30 },
   },
 };
+
+export function vercelConfig(rewrites: readonly Rewrite[] = []): typeof VERCEL_CONFIG {
+  const product = rewrites.map((rewrite) => ({ source: PRODUCT_PATH + rewrite.source, destination: PRODUCT_PATH + rewrite.destination }));
+  return { ...VERCEL_CONFIG, rewrites: [...VERCEL_CONFIG.rewrites, ...product] };
+}
 
 export function landingConfig(recapId: string): string {
   return `window.RECAPP_LANDING = {\n  recappOrigin: window.location.origin,\n  tourRecapId: ${JSON.stringify(recapId)},\n  viewerKey: ""\n};\n`;
@@ -139,10 +158,10 @@ async function bridgeLines(home: string, recap: Recap): Promise<SpokenPart[]> {
   return lines;
 }
 
-function viteBuild(repoRoot: string): Promise<void> {
+function viteBuild(repoRoot: string, env: Record<string, string>): Promise<void> {
   const vite = join(repoRoot, "node_modules", "vite", "bin", "vite.js");
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [vite, "build", "web", "--logLevel", "warn"], { cwd: repoRoot, env: { ...process.env, VITE_RECAPP_STATIC: "1" }, stdio: "inherit" });
+    const child = spawn(process.execPath, [vite, "build", "web", "--logLevel", "warn"], { cwd: repoRoot, env: { ...process.env, ...env, VITE_RECAPP_STATIC: "1" }, stdio: "inherit" });
     child.once("error", reject);
     child.once("exit", (code, signal) => (code === 0 ? resolve() : reject(new SiteError(`The static build of the player failed (${signal ?? `exit code ${code}`})`))));
   });
@@ -153,6 +172,20 @@ async function copyAll(copies: Copied[]): Promise<void> {
     await mkdir(dirname(to), { recursive: true });
     await copyFile(from, to);
   }
+}
+
+async function placeProduct(product: ProductOptions, to: string): Promise<number> {
+  await cp(product.folder, to, { recursive: true, dereference: true });
+  let pages = 0;
+  for (const entry of await readdir(to, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || extname(entry.name).toLowerCase() !== ".html") continue;
+    const file = join(entry.parentPath, entry.name);
+    await writeFile(file, withDriver(await readFile(file, "utf8"), null, `${PRODUCT_PATH}/${PRODUCT_DRIVER}`));
+    pages++;
+  }
+  await mkdir(dirname(join(to, PRODUCT_DRIVER)), { recursive: true });
+  await writeFile(join(to, PRODUCT_DRIVER), driverSource(null, { freshPrefixes: product.storage ? [product.storage] : [] }));
+  return pages;
 }
 
 export async function buildSite(options: SiteOptions): Promise<Built> {
@@ -178,17 +211,24 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
   const missing: string[] = [];
   for (const { from } of copies) if (!(await present(from))) missing.push(from);
   if (missing.length > 0) throw new SiteError(`Files the show uses are missing:\n${missing.map((path) => `  ${path}`).join("\n")}`);
+  const product = options.product ?? null;
+  if (product && !(await present(join(product.folder, "index.html")))) throw new SiteError(`The product folder ${product.folder} has no index.html`);
+  for (const rewrite of product?.rewrites ?? []) {
+    if (!rewrite.source.startsWith("/") || !rewrite.destination.startsWith("/")) throw new SiteError(`A rewrite of the product must go from one path to another: ${rewrite.source} to ${rewrite.destination}`);
+  }
 
   await rm(demo, { recursive: true, force: true });
+  await rm(join(landing, PRODUCT_FOLDER), { recursive: true, force: true });
   if (options.functions) await rm(join(landing, FUNCTIONS_FOLDER), { recursive: true, force: true });
-  await (options.web ?? viteBuild)(repoRoot);
+  await (options.web ?? viteBuild)(repoRoot, { VITE_RECAPP_PRODUCT: product ? PRODUCT_PATH : "" });
   await copyAll(copies);
+  const pages = product ? await placeProduct(product, join(landing, PRODUCT_FOLDER)) : 0;
   const project = options.project?.trim() || basename(recap.session.cwd);
   const view: RecapView = { ...recap, session: { ...recap.session, sessionId: "", cwd: project }, status: "ready" };
   await writeFile(join(data, RECAP_FILE), `${JSON.stringify(view, null, 2)}\n`);
   await writeFile(join(data, BRIDGE_FILE), `${JSON.stringify({ lines: bridge }, null, 2)}\n`);
   const functions = options.functions ? await options.functions({ home, recapId, repoRoot, outDir: join(landing, FUNCTIONS_FOLDER) }) : [];
-  await writeFile(join(landing, "vercel.json"), `${JSON.stringify(VERCEL_CONFIG, null, 2)}\n`);
+  await writeFile(join(landing, "vercel.json"), `${JSON.stringify(vercelConfig(product?.rewrites), null, 2)}\n`);
   await writeFile(join(landing, "config.js"), landingConfig(recapId));
-  return { recapId, snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, functions };
+  return { recapId, snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, functions, pages };
 }

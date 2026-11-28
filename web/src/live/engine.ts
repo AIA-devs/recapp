@@ -4,6 +4,7 @@ import type { PlayerController } from "../../../src/player/controller.js";
 import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
 import { ACT_AT, actingTarget, type FrameStep } from "../../../src/live-stage/embed.js";
+import { STATIC_BASE } from "../static/mode";
 import { FrameChannel } from "./channel";
 import { EmbeddedFrame } from "./embedded";
 
@@ -132,7 +133,7 @@ export class LiveEngine {
   }
 
   private syncChannel(): void {
-    const wanted = this.started && !this.destroyed && !this.hidden && this.embed.usable;
+    const wanted = STATIC_BASE === null && this.started && !this.destroyed && !this.hidden && this.embed.usable;
     if (wanted && !this.channel) this.channel = new FrameChannel(socketUrl(this.url("/frame")), this.url("/paged"), (command) => this.embed.runCopy(command));
     else if (!wanted && this.channel) {
       this.channel.close();

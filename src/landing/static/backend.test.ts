@@ -49,7 +49,7 @@ async function until(check: () => boolean, ms = 3000): Promise<void> {
   }
 }
 
-function setup(reply: AskReply, recap: Recap = sampleRecap("abcd1234")) {
+function setup(reply: AskReply, recap: Recap = sampleRecap("abcd1234"), product: string | null = null) {
   const asked: AskRequest[] = [];
   const transcribed: { url: string; type: string | null; bytes: number[] }[] = [];
   const blobs: { url: string; bytes: number[]; type: string }[] = [];
@@ -70,6 +70,7 @@ function setup(reply: AskReply, recap: Recap = sampleRecap("abcd1234")) {
   };
   const backend = new StaticBackend({
     base: "/demo/",
+    product,
     fetch,
     objectUrl: (bytes, type) => {
       const url = `blob:${ORIGIN}/${blobs.length + 1}`;
@@ -378,6 +379,23 @@ test("the rest of the player's calls are answered from the static files", async 
   };
   await until(() => failed);
   assert.equal(missing.readyState, 2);
+});
+
+test("the live page of a landing with its product is always awake in a frame on the landing's own origin", async () => {
+  const { call } = setup(() => jsonResponse(503, {}), sampleRecap("abcd1234"), "/product");
+  const status = { state: "ready", error: null, embed: { path: "/product" } };
+  assert.deepEqual(await call("GET", "/api/recaps/abcd1234/live"), { status: 200, body: status });
+  for (const action of ["wake", "keep", "sleep"]) assert.deepEqual(await call("POST", `/api/recaps/abcd1234/live/${action}`), { status: 200, body: status });
+  assert.deepEqual(await call("POST", "/api/recaps/abcd1234/live/reset"), { status: 200, body: { note: null, status } });
+  assert.equal((await call("GET", "/api/recaps/abcd1234/live/wake")).status, 405);
+  assert.equal((await call("POST", "/api/recaps/abcd1234/live/frame")).status, 404);
+  assert.equal((await call("GET", "/api/recaps/ffff0000/live")).status, 404);
+});
+
+test("a landing without its product has no live page", async () => {
+  const { call } = setup(() => jsonResponse(503, {}));
+  assert.equal((await call("GET", "/api/recaps/abcd1234/live")).status, 404);
+  assert.equal((await call("POST", "/api/recaps/abcd1234/live/wake")).status, 404);
 });
 
 test("the installed fetch answers the player's API and passes everything else to the page's own fetch", async () => {
