@@ -29,6 +29,11 @@ export type Target = Pick<Beat, "find" | "role" | "query">;
 export type Step = Pick<Beat, "text" | "action" | "find" | "role" | "query" | "value">;
 export type Pace = "show" | "fast";
 
+export interface ResultScroll {
+  afterMs: number;
+  durationMs: number;
+}
+
 export interface Size {
   width: number;
   height: number;
@@ -91,8 +96,8 @@ export interface SerializedPage extends Place {
 }
 
 export interface Commands {
-  find: { body: { target: Target }; result: Found };
-  act: { body: { step: Step; pace: Pace }; result: Acted };
+  find: { body: { target: Target; centreMs?: number }; result: Found };
+  act: { body: { step: Step; pace: Pace; keyGapMs?: number; result?: ResultScroll }; result: Acted };
   look: { body: object; result: Seen };
   quiet: { body: { limitMs: number }; result: { quiet: boolean } };
   reload: { body: { url: string | null }; result: { navigating: true } };
@@ -128,13 +133,31 @@ export type Answer<K extends CommandType = CommandType> = Done<K> | Failed;
 
 export type ViewerInput = "pointer" | "key" | "wheel" | "space";
 
+export interface ViewerPress {
+  key: string;
+  shiftKey: boolean;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  repeat: boolean;
+}
+
+export function viewerPressOf(raw: unknown): ViewerPress | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const value = raw as Record<string, unknown>;
+  if (typeof value.key !== "string" || value.key === "" || value.key.length > 40) return null;
+  const flags = ["shiftKey", "altKey", "ctrlKey", "metaKey", "repeat"] as const;
+  if (flags.some((flag) => typeof value[flag] !== "boolean")) return null;
+  return { key: value.key, shiftKey: value.shiftKey === true, altKey: value.altKey === true, ctrlKey: value.ctrlKey === true, metaKey: value.metaKey === true, repeat: value.repeat === true };
+}
+
 export type DriverEvent =
   | ({ recapp: typeof PROTOCOL; event: "ready" } & Place)
   | ({ recapp: typeof PROTOCOL; event: "moved" } & Place)
   | { recapp: typeof PROTOCOL; event: "leaving" }
   | { recapp: typeof PROTOCOL; event: "stalled"; url: string; reason: string }
   | { recapp: typeof PROTOCOL; event: "typed"; id: number; key: string }
-  | { recapp: typeof PROTOCOL; event: "viewer"; input: ViewerInput };
+  | { recapp: typeof PROTOCOL; event: "viewer"; input: ViewerInput; press?: ViewerPress };
 
 export type DriverEventName = DriverEvent["event"];
 export type DriverMessage = Answer | DriverEvent;

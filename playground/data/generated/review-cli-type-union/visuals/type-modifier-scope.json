@@ -1,0 +1,635 @@
+{
+  "template": "flow",
+  "data": {
+    "title": "Why -tx -tl dropped symlinks, and how it filters now",
+    "summary": "How --type values become FileTypes flags, and how should_ignore now scopes the executable and empty checks so requested symlinks are no longer dropped.",
+    "direction": "right",
+    "nodes": [
+      {
+        "id": "type-values",
+        "kind": "client",
+        "label": "--type values",
+        "sublabel": "FileType enum",
+        "group": "setup",
+        "note": "The values given with --type/-t, parsed by clap into Opts.filetype. Here: Executable (-tx) and Symlink (-tl).",
+        "ref": [
+          {
+            "file": "src/cli.rs",
+            "line": 824,
+            "symbol": "FileType"
+          },
+          {
+            "file": "src/cli.rs",
+            "line": 396,
+            "symbol": "filetype"
+          }
+        ],
+        "data": {
+          "-tx": "FileType::Executable",
+          "-tl": "FileType::Symlink"
+        }
+      },
+      {
+        "id": "from-types",
+        "kind": "function",
+        "label": "FileTypes::from_types",
+        "sublabel": "filetypes.rs",
+        "group": "setup",
+        "note": "Turns the --type list into flags. Executable sets executables_only and also files; Symlink sets symlinks. Called once by construct_config.",
+        "ref": [
+          {
+            "file": "src/filetypes.rs",
+            "line": 22,
+            "symbol": "FileTypes::from_types"
+          },
+          {
+            "file": "src/main.rs",
+            "line": 329,
+            "symbol": "construct_config"
+          }
+        ],
+        "data": {
+          "Executable": "executables_only, files",
+          "Symlink": "symlinks",
+          "Empty": "empty_only",
+          "Empty alone": "also files, directories"
+        }
+      },
+      {
+        "id": "file-types",
+        "kind": "generic",
+        "label": "FileTypes flags",
+        "sublabel": "Config.file_types",
+        "group": "setup",
+        "note": "The flags stored in Config.file_types. For -tx -tl: files, symlinks and executables_only are true, all other flags false.",
+        "ref": [
+          {
+            "file": "src/filetypes.rs",
+            "line": 9,
+            "symbol": "FileTypes"
+          },
+          {
+            "file": "src/config.rs",
+            "line": 80,
+            "symbol": "file_types"
+          }
+        ],
+        "data": {
+          "files": true,
+          "symlinks": true,
+          "executables_only": true,
+          "empty_only": false,
+          "directories": false
+        }
+      },
+      {
+        "id": "spawn-senders",
+        "kind": "worker",
+        "label": "spawn_senders",
+        "sublabel": "WorkerState (walk.rs)",
+        "group": "walk",
+        "note": "Its closure runs for every walked entry. After the pattern and extension checks it calls should_ignore; on true it returns WalkState::Continue and the entry is skipped.",
+        "ref": [
+          {
+            "file": "src/walk.rs",
+            "line": 441,
+            "symbol": "WorkerState::spawn_senders"
+          },
+          {
+            "file": "src/walk.rs",
+            "line": 524,
+            "symbol": "WorkerState::spawn_senders"
+          }
+        ]
+      },
+      {
+        "id": "should-ignore",
+        "kind": "function",
+        "label": "FileTypes::should_ignore",
+        "sublabel": "filetypes.rs",
+        "group": "walk",
+        "change": "changed",
+        "note": "Returns true if the entry must be left out. Its clauses are joined by ||; this work scoped the executable and empty clauses to the entry types they refine.",
+        "ref": [
+          {
+            "file": "src/filetypes.rs",
+            "line": 50,
+            "symbol": "FileTypes::should_ignore"
+          }
+        ],
+        "data": {
+          "returns true": "entry is skipped",
+          "returns false": "entry is kept"
+        },
+        "inside": {
+          "direction": "right",
+          "nodes": [
+            {
+              "id": "symlink-clause",
+              "kind": "generic",
+              "label": "symlinks clause",
+              "sublabel": "!self.symlinks && is_symlink()",
+              "note": "One of the per-type clauses (lines 52-58). With --type symlink, self.symlinks is true, so a symlink, broken or not, is not ignored here.",
+              "ref": [
+                {
+                  "file": "src/filetypes.rs",
+                  "line": 54,
+                  "symbol": "FileTypes::should_ignore"
+                }
+              ]
+            },
+            {
+              "id": "exec-clause",
+              "kind": "generic",
+              "label": "executable clause",
+              "sublabel": "executables_only && is_file()",
+              "change": "changed",
+              "note": "Before: executables_only && !executable() ran on every entry, so non-executable symlinks were dropped. Now it also requires entry_type.is_file(), so only regular files are checked.",
+              "ref": [
+                {
+                  "file": "src/filetypes.rs",
+                  "line": 62,
+                  "symbol": "FileTypes::should_ignore"
+                }
+              ],
+              "data": {
+                "before: applies to": "every entry type",
+                "now: applies to": "regular files only"
+              }
+            },
+            {
+              "id": "empty-clause",
+              "kind": "generic",
+              "label": "empty clause",
+              "sublabel": "empty_only && (file || dir)",
+              "change": "changed",
+              "note": "Before: empty_only && !is_empty() ran on every entry, and is_empty is false for symlinks. Now it only applies to files and directories, so requested symlinks stay.",
+              "ref": [
+                {
+                  "file": "src/filetypes.rs",
+                  "line": 65,
+                  "symbol": "FileTypes::should_ignore"
+                }
+              ],
+              "data": {
+                "before: applies to": "every entry type",
+                "now: applies to": "files and directories"
+              }
+            },
+            {
+              "id": "executable-check",
+              "kind": "external",
+              "label": "executable()",
+              "sublabel": "faccess::PathExt",
+              "note": "Permission check from the faccess crate: whether the current user may execute the path. A broken symlink is not executable."
+            },
+            {
+              "id": "is-empty",
+              "kind": "function",
+              "label": "filesystem::is_empty",
+              "sublabel": "filesystem.rs",
+              "note": "True only for a zero-byte regular file or a directory with no entries. For a symlink or any other type it returns false.",
+              "ref": [
+                {
+                  "file": "src/filesystem.rs",
+                  "line": 103,
+                  "symbol": "is_empty"
+                }
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "from": "symlink-clause",
+              "to": "exec-clause",
+              "label": "false: next",
+              "note": "Clauses are joined by ||: the next one is checked only if the previous one did not ignore the entry."
+            },
+            {
+              "from": "exec-clause",
+              "to": "executable-check",
+              "label": "executable()",
+              "change": "changed",
+              "note": "entry.path().executable(). Now reached only for regular files.",
+              "ref": [
+                {
+                  "file": "src/filetypes.rs",
+                  "line": 64,
+                  "symbol": "FileTypes::should_ignore"
+                }
+              ]
+            },
+            {
+              "from": "exec-clause",
+              "to": "empty-clause",
+              "label": "false: next",
+              "note": "If the executable clause did not ignore the entry, the empty clause is checked next."
+            },
+            {
+              "from": "empty-clause",
+              "to": "is-empty",
+              "label": "is_empty(entry)",
+              "change": "changed",
+              "note": "Now reached only for files and directories.",
+              "ref": [
+                {
+                  "file": "src/filetypes.rs",
+                  "line": 67,
+                  "symbol": "FileTypes::should_ignore"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "print",
+        "kind": "function",
+        "label": "ReceiverBuffer::print",
+        "sublabel": "walk.rs",
+        "group": "walk",
+        "note": "Receiver side: writes each entry sent by the walker threads to stdout. An entry that reaches it is part of the results.",
+        "ref": [
+          {
+            "file": "src/walk.rs",
+            "line": 250,
+            "symbol": "ReceiverBuffer::print"
+          }
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "type-values",
+        "to": "from-types",
+        "label": "&[FileType]",
+        "note": "construct_config passes opts.filetype to from_types and stores the result in Config.file_types.",
+        "ref": [
+          {
+            "file": "src/main.rs",
+            "line": 329,
+            "symbol": "construct_config"
+          }
+        ]
+      },
+      {
+        "from": "from-types",
+        "to": "file-types",
+        "label": "returns",
+        "style": "data"
+      },
+      {
+        "from": "file-types",
+        "to": "should-ignore",
+        "label": "&self",
+        "style": "data",
+        "note": "should_ignore is a method on these flags and reads them for each entry."
+      },
+      {
+        "from": "spawn-senders",
+        "to": "should-ignore",
+        "label": "should_ignore",
+        "note": "Called for each entry that passed the pattern and extension filters. A true result skips the entry.",
+        "ref": [
+          {
+            "file": "src/walk.rs",
+            "line": 524,
+            "symbol": "WorkerState::spawn_senders"
+          }
+        ]
+      },
+      {
+        "from": "spawn-senders",
+        "to": "print",
+        "label": "tx.send(Entry)",
+        "style": "async",
+        "note": "Entries that pass every filter are sent as WorkerResult::Entry over a channel to the receiver, which prints them.",
+        "ref": [
+          {
+            "file": "src/walk.rs",
+            "line": 585,
+            "symbol": "WorkerState::spawn_senders"
+          }
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "setup",
+        "label": "Startup: building Config"
+      },
+      {
+        "id": "walk",
+        "label": "Search walk"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "Overview",
+      "say": "At startup, fd turns the type values into a set of flags. During the search walk, each entry that matches the pattern is checked against those flags, and entries that pass are sent on to be printed."
+    },
+    {
+      "part": "Building the flags",
+      "say": "Type executable plus type symlink arrive as two values. From-types sets the symlinks flag, and because executable implies regular files, it sets both executables-only and files.",
+      "focus": [
+        "type-values",
+        "from-types",
+        "file-types"
+      ],
+      "send": [
+        {
+          "path": [
+            "type-values",
+            "from-types"
+          ],
+          "label": "2 FileType values"
+        },
+        {
+          "path": [
+            "from-types",
+            "file-types"
+          ],
+          "label": "flags",
+          "tone": "data"
+        }
+      ],
+      "callout": [
+        {
+          "at": "file-types",
+          "text": "files, symlinks, executables_only: true"
+        }
+      ]
+    },
+    {
+      "part": "The walk",
+      "say": "Spawn-senders runs for every walked entry. Once an entry, here a broken symlink, has matched the pattern and extension, it asks should-ignore whether to skip it.",
+      "focus": [
+        "spawn-senders",
+        "should-ignore"
+      ],
+      "send": [
+        {
+          "path": [
+            "spawn-senders",
+            "should-ignore"
+          ],
+          "label": "broken_symlink"
+        }
+      ],
+      "set": {
+        "spawn-senders": {
+          "status": "active"
+        },
+        "should-ignore": {
+          "status": "active"
+        }
+      },
+      "callout": [
+        {
+          "at": "spawn-senders",
+          "text": "true from should_ignore: entry is skipped"
+        }
+      ]
+    },
+    {
+      "part": "Before the fix",
+      "say": "Inside should-ignore, the clauses are joined by or. The broken symlink passes the type clauses, because symlinks were requested.",
+      "open": "should-ignore",
+      "set": {
+        "exec-clause": {
+          "sublabel": "executables_only && !executable"
+        },
+        "empty-clause": {
+          "sublabel": "empty_only && !is_empty()"
+        },
+        "symlink-clause": {
+          "status": "ok"
+        }
+      },
+      "mark": {
+        "exec-clause": "none",
+        "empty-clause": "none",
+        "exec-clause->executable-check": "none",
+        "empty-clause->is-empty": "none"
+      },
+      "focus": [
+        "symlink-clause",
+        "symlink-clause->exec-clause"
+      ],
+      "send": [
+        {
+          "path": [
+            "symlink-clause",
+            "exec-clause"
+          ],
+          "label": "broken_symlink"
+        }
+      ],
+      "callout": [
+        {
+          "at": "symlink-clause",
+          "text": "self.symlinks is true, so a symlink is not ignored here"
+        }
+      ]
+    },
+    {
+      "title": "The reported bug",
+      "say": "Before the fix, the executable clause checked every entry type. The broken symlink fails the executable check, so should-ignore returns true and the symlink is skipped.",
+      "focus": [
+        "exec-clause",
+        "executable-check"
+      ],
+      "send": [
+        {
+          "path": [
+            "exec-clause",
+            "executable-check"
+          ],
+          "label": "executable()?"
+        },
+        {
+          "path": [
+            "executable-check",
+            "exec-clause"
+          ],
+          "label": "false",
+          "tone": "error"
+        }
+      ],
+      "set": {
+        "exec-clause": {
+          "status": "error"
+        },
+        "should-ignore": {
+          "badge": "true: skip"
+        }
+      },
+      "callout": [
+        {
+          "at": "exec-clause",
+          "text": "Old clause had no entry-type check: symlinks were tested too"
+        }
+      ]
+    },
+    {
+      "part": "After the fix",
+      "say": "Now the executable clause also requires a regular file. The broken symlink isn't one, so it never reaches the executable check, and should-ignore returns false.",
+      "set": {
+        "exec-clause": {
+          "sublabel": null,
+          "status": "off"
+        },
+        "should-ignore": {
+          "badge": "false: keep"
+        }
+      },
+      "mark": {
+        "exec-clause": "changed",
+        "exec-clause->executable-check": "changed"
+      },
+      "focus": [
+        "symlink-clause",
+        "exec-clause"
+      ],
+      "send": [
+        {
+          "path": [
+            "symlink-clause",
+            "exec-clause"
+          ],
+          "label": "broken_symlink"
+        }
+      ],
+      "callout": [
+        {
+          "at": "exec-clause",
+          "text": "Now: only regular files reach executable()"
+        }
+      ]
+    },
+    {
+      "say": "Back in the walker, false means keep. With no other filters in the command, the broken symlink is sent to the receiver and printed alongside the executables.",
+      "open": null,
+      "focus": [
+        "spawn-senders",
+        "should-ignore",
+        "print"
+      ],
+      "send": [
+        {
+          "path": [
+            "should-ignore",
+            "spawn-senders"
+          ],
+          "label": "false",
+          "tone": "response"
+        },
+        {
+          "path": [
+            "spawn-senders",
+            "print"
+          ],
+          "label": "broken_symlink",
+          "tone": "data"
+        }
+      ],
+      "set": {
+        "should-ignore": {
+          "status": null,
+          "badge": null
+        },
+        "print": {
+          "status": "ok",
+          "badge": "printed"
+        }
+      }
+    },
+    {
+      "title": "Regular files: unchanged",
+      "say": "A regular file that isn't executable still goes through the executable check, fails it, and is dropped. So type executable on its own lists the same files as before.",
+      "open": "should-ignore",
+      "set": {
+        "spawn-senders": {
+          "status": null
+        },
+        "print": {
+          "status": null,
+          "badge": null
+        },
+        "symlink-clause": {
+          "status": null
+        },
+        "exec-clause": {
+          "status": "error"
+        },
+        "should-ignore": {
+          "badge": "true: skip"
+        }
+      },
+      "focus": [
+        "exec-clause",
+        "executable-check"
+      ],
+      "send": [
+        {
+          "path": [
+            "exec-clause",
+            "executable-check"
+          ],
+          "label": "executable()?"
+        },
+        {
+          "path": [
+            "executable-check",
+            "exec-clause"
+          ],
+          "label": "false",
+          "tone": "error"
+        }
+      ],
+      "callout": [
+        {
+          "at": "exec-clause",
+          "text": "Non-executable regular files are still dropped"
+        }
+      ]
+    },
+    {
+      "part": "The empty modifier",
+      "say": "The empty clause gets the same scoping: it now only judges files and directories. The emptiness check is always false for a symlink, so before, type empty plus type symlink dropped every symlink; now they are kept.",
+      "set": {
+        "exec-clause": {
+          "status": null
+        },
+        "empty-clause": {
+          "sublabel": null
+        },
+        "should-ignore": {
+          "badge": null
+        }
+      },
+      "mark": {
+        "empty-clause": "changed",
+        "empty-clause->is-empty": "changed"
+      },
+      "focus": [
+        "empty-clause",
+        "is-empty"
+      ],
+      "pulse": [
+        "empty-clause"
+      ],
+      "callout": [
+        {
+          "at": "empty-clause",
+          "text": "Before: ran on every entry, so --type empty --type symlink lost every symlink"
+        },
+        {
+          "at": "is-empty",
+          "text": "False for anything but a zero-byte file or an empty directory"
+        }
+      ]
+    }
+  ]
+}

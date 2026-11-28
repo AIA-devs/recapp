@@ -11,6 +11,7 @@ import { BRIDGE_LINES } from "./bridge.js";
 import { fakeVoice } from "./fake.js";
 import { refersTo } from "./route.js";
 import { HEARD_KEPT, heardFolder } from "./heard.js";
+import { THINKING_LINES } from "./thinking.js";
 import { MAX_RECORDING_BYTES, recordingType, voiceRoutes } from "./routes.js";
 import type { VoiceProvider } from "./types.js";
 
@@ -215,4 +216,103 @@ test("a recap without a narration, or in another language, gets no line and noth
   assert.deepEqual(await (await fetch(`${other.base}/abcd1234/voice/bridge`)).json(), { lines: [] });
   assert.equal(asked, 0);
   assert.equal((await fetch(`${other.base}/00000000/voice/bridge`)).status, 404);
+});
+
+function visualRecap(narrated: boolean): Recap {
+  const recap = sampleRecap();
+  const point = recap.presentation?.points[1];
+  if (!point) throw new Error("The sample has no second point");
+  point.scene = {
+    visual: { template: "flow", data: { nodes: [{ id: "mailer", label: "Mailer" }, { id: "api", label: "Orders API", inside: { nodes: [{ id: "queue", label: "Queue" }] } }], edges: [{ from: "api", to: "mailer" }] }, steps: [{}] },
+    stepMs: [800],
+  };
+  if (narrated) recap.narration = { provider: "fake", model: "tone", voiceId: "river", characters: 10, clips: [{ pointIndex: 0, beatIndex: 1, file: `${"a".repeat(64)}.wav`, durationMs: 900 }] };
+  return recap;
+}
+
+test("the line on where the viewer went in the visual is made from the stored visual, spoken once in the narration's voice and kept", async () => {
+  const home = await mkdtemp(join(tmpdir(), "recapp-guide-"));
+  try {
+    const recap = visualRecap(true);
+    const said: string[] = [];
+    const saved: Recap[] = [];
+    const voiceFor = async (voiceId: string): Promise<VoiceProvider> => {
+      const voice = fakeVoice({}, voiceId);
+      return {
+        ...voice,
+        async speak(text, options) {
+          said.push(text);
+          return voice.speak(text, options);
+        },
+      };
+    };
+    const { base } = await setup(async () => null, undefined, { home }, recap, { voiceFor, store: { get: (id) => (id === "abcd1234" ? recap : null), save: async (changed) => void saved.push(structuredClone(changed)) } });
+    const ask = async (query: string) => (await (await fetch(`${base}/abcd1234/voice/guide?${query}`)).json()) as { line: { file: string; text: string; words?: unknown[] } | null };
+    const inside = await ask("point=1&open=api");
+    assert.equal(inside.line?.text, "We are inside Orders API. Ask what you want to know.");
+    assert.ok(inside.line && /^[a-f0-9]{64}\.wav$/.test(inside.line.file) && (inside.line.words?.length ?? 0) > 0);
+    assert.ok(refersTo(recap, [], inside.line.file));
+    assert.equal((await ask("point=1&pick=queue")).line?.text, "You picked Queue. What do you want to know about it?");
+    assert.equal((await ask("point=1&pick=api->mailer")).line?.text, "You picked Orders API to Mailer. What do you want to know about it?");
+    assert.deepEqual(await ask("point=1&open=api"), inside);
+    assert.equal(said.length, 3);
+    assert.equal(saved.length, 3);
+    assert.equal(saved[2]?.guide?.lines.length, 3);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("the line is refused for what is not in the visual, and not spoken without a narration", async () => {
+  let asked = 0;
+  const voiceFor = async () => {
+    asked++;
+    return fakeVoice({});
+  };
+  const { base } = await setup(async () => null, undefined, undefined, visualRecap(true), { voiceFor });
+  for (const query of ["point=1&open=queue", "point=1&open=mailer", "point=1&pick=nowhere", "point=0&pick=mailer", "point=1", "point=1&open=api&pick=queue"]) {
+    assert.equal((await fetch(`${base}/abcd1234/voice/guide?${query}`)).status, 400, query);
+  }
+  assert.equal((await fetch(`${base}/abcd1234/voice/guide?point=1&pick=mailer`, { method: "POST" })).status, 405);
+  assert.equal((await fetch(`${base}/00000000/voice/guide?point=1&pick=mailer`)).status, 404);
+  const silent = await setup(async () => null, undefined, undefined, visualRecap(false), { voiceFor });
+  assert.deepEqual(await (await fetch(`${silent.base}/abcd1234/voice/guide?point=1&pick=mailer`)).json(), { line: null });
+  assert.equal(asked, 0);
+});
+
+test("the lines said while the copy thinks are spoken once in the narration's voice, kept with the recap, and not without a narration", async () => {
+  const home = await mkdtemp(join(tmpdir(), "recapp-thinking-"));
+  try {
+    const recap = visualRecap(true);
+    const said: string[] = [];
+    const saved: Recap[] = [];
+    const voiceFor = async (voiceId: string): Promise<VoiceProvider> => {
+      const voice = fakeVoice({}, voiceId);
+      return {
+        ...voice,
+        async speak(text, options) {
+          said.push(text);
+          return voice.speak(text, options);
+        },
+      };
+    };
+    const { base } = await setup(async () => null, undefined, { home }, recap, { voiceFor, store: { get: (id) => (id === "abcd1234" ? recap : null), save: async (changed) => void saved.push(structuredClone(changed)) } });
+    const lines = async () => (await (await fetch(`${base}/abcd1234/voice/thinking`)).json()) as { lines: { file: string; text: string; words?: unknown[] }[] };
+    const first = await lines();
+    assert.deepEqual(
+      first.lines.map((line) => line.text),
+      [...THINKING_LINES],
+    );
+    assert.ok(first.lines.every((line) => /^[a-f0-9]{64}\.wav$/.test(line.file) && (line.words?.length ?? 0) > 0 && refersTo(recap, [], line.file)));
+    assert.deepEqual(await lines(), first);
+    assert.equal(said.length, THINKING_LINES.length);
+    assert.equal(saved.length, 1);
+    assert.equal((await fetch(`${base}/abcd1234/voice/thinking`, { method: "POST" })).status, 405);
+    assert.equal((await fetch(`${base}/00000000/voice/thinking`)).status, 404);
+    const silent = await setup(async () => null, undefined, undefined, visualRecap(false), { voiceFor });
+    assert.deepEqual(await (await fetch(`${silent.base}/abcd1234/voice/thinking`)).json(), { lines: [] });
+    assert.equal(said.length, THINKING_LINES.length);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
 });

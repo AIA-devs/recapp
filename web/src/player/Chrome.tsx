@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Logo } from "../Icon";
 import { PanelToggle } from "../voice/MicButton";
 
@@ -18,7 +17,7 @@ export function Crumbs({ project, title }: { project: string; title: string }) {
   );
 }
 
-export function Chrome({ project, title, slot, swap = null }: { project: string; title: string; slot: (element: HTMLElement | null) => void; swap?: ReactNode }) {
+export function Chrome({ project, title, slot }: { project: string; title: string; slot: (element: HTMLElement | null) => void }) {
   return (
     <div className="chrome">
       <a className="brand" href="/" title="All recapps">
@@ -26,7 +25,6 @@ export function Chrome({ project, title, slot, swap = null }: { project: string;
       </a>
       <span className="chrome-divider" aria-hidden="true" />
       <Crumbs project={project} title={title} />
-      {swap}
       <div className="chrome-address" ref={slot} />
       <PanelToggle />
     </div>

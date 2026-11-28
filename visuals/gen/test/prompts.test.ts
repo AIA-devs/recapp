@@ -36,6 +36,8 @@ describe("prompts", () => {
     expect(steps?.prompt).toContain("- edge `api->db`: SELECT");
     const objects = model.requests.find((request) => request.key === "objects/main");
     expect(objects?.prompt).toContain('"$defs"');
+    expect(objects?.prompt).toContain("Which nodes the viewer can enter.");
+    expect(objects?.prompt).toContain("a changed node with nothing to show inside gets no `inside` either");
     expect(objects?.schema).toMatchObject({ required: ["title", "nodes"] });
     expect(steps?.schema).toMatchObject({ required: ["steps"] });
     const check = model.requests.find((request) => request.key === "check/main");

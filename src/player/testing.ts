@@ -1,6 +1,7 @@
 import { buildTimeline, type ActionName, type Beat, type Box, type Failure, type Presentation, type Segment, type Snapshot, type Timeline } from "../presentation.js";
-import type { Clock, FrameScheduler } from "./clock.js";
+import type { Clock, FrameScheduler, Leader } from "./clock.js";
 import { showOf, type Show, type ShowSource } from "./frame.js";
+import { segmentPace, type ActionPace } from "./pace.js";
 
 export class TestFrames implements FrameScheduler {
   private current = 1000;
@@ -109,6 +110,12 @@ export function segmentOf(show: Show, pointIndex: number, beatIndex: number): Se
   return segment;
 }
 
+export function paceOf(show: Show, segment: Segment): ActionPace {
+  const beat = show.points[segment.pointIndex]?.beats[segment.beatIndex];
+  if (!beat) throw new Error(`No beat for ${segment.pointIndex}.${segment.beatIndex}`);
+  return segmentPace(beat, segment);
+}
+
 export function at(segment: Segment, progress: number): number {
   return segment.start + (segment.end - segment.start) * progress;
 }
@@ -125,6 +132,7 @@ export class ManualClock implements Clock {
   private time = 0;
   private running = false;
   refuse = false;
+  leader: Leader | null = null;
   private readonly ticks = new Set<(time: number) => void>();
   private readonly stops = new Set<() => void>();
 
@@ -164,6 +172,10 @@ export class ManualClock implements Clock {
     if (!this.running) return;
     this.time += ms;
     if (ticking) for (const listener of [...this.ticks]) listener(this.time);
+  }
+
+  follow(leader: Leader | null): void {
+    this.leader = leader;
   }
 
   stopByItself(): void {

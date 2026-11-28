@@ -1,5 +1,5 @@
-import type { Acted, Command, DriverEvent, FailureCode, Found, Limit, NativeList, Pace, Seen, SerializedPage, Step, Target } from "../protocol.js";
-import type { pageScroll, ScrollPace, scrollMoves } from "./scroll.js";
+import type { Acted, Command, DriverEvent, FailureCode, Found, Limit, NativeList, Pace, ResultScroll, Seen, SerializedPage, Step, Target } from "../protocol.js";
+import type { aimScroll, changedSpan, eased, resultScroll, watchChanges } from "../../player/scroll.js";
 
 export interface DriverConfig {
   protocol: number;
@@ -13,7 +13,14 @@ export interface DriverConfig {
   alivePath: string;
   aliveGapMs: number;
   leavingLimitMs: number;
-  scroll: ScrollPace;
+}
+
+export interface DriverView {
+  aimScroll: typeof aimScroll;
+  resultScroll: typeof resultScroll;
+  watchChanges: typeof watchChanges;
+  changedSpan: typeof changedSpan;
+  eased: typeof eased;
 }
 
 export interface DriverHandle {
@@ -22,7 +29,7 @@ export interface DriverHandle {
   outline(): string;
 }
 
-export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scrollOf: typeof pageScroll): void {
+export function driver(config: DriverConfig, view: DriverView): void {
   const scope = window as unknown as { __recappDriver?: DriverHandle; __recappEvent?: (event: DriverEvent) => void };
   if (scope.__recappDriver) return;
   const framed = window.parent !== window;
@@ -339,18 +346,85 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
     return matches(target)[0] ?? null;
   }
 
-  let scrolling: Promise<void> = Promise.resolve();
-
-  function reveal(el: Element, smooth: boolean): Promise<void> {
-    const run = scrolling.then(async () => {
-      const page = scrollOf(el);
-      for (const move of planScroll(page.view(), config.scroll, smooth)) await page.move(move);
-    });
-    scrolling = run.catch(() => {});
-    return run;
+  function shift(start: number, size: number, shownStart: number, shownSize: number): number {
+    const end = start + size;
+    const shownEnd = shownStart + shownSize;
+    const seen = Math.min(end, shownEnd) - Math.max(start, shownStart);
+    if (seen >= size - 0.5 || seen >= shownSize - 0.5) return 0;
+    if (seen <= 0) return start + size / 2 - (shownStart + shownSize / 2);
+    const farEdge = (end > shownEnd && size < shownSize) || (end < shownEnd && size > shownSize);
+    return farEdge ? end - shownEnd : start - shownStart;
   }
 
-  async function waitFor(target: Target, what: string, smooth: boolean): Promise<Element> {
+  function reveal(el: Element): void {
+    const native = (el as Element & { scrollIntoViewIfNeeded?: (center?: boolean) => void }).scrollIntoViewIfNeeded;
+    if (typeof native === "function") {
+      native.call(el, true);
+      return;
+    }
+    let pinned = styleOf(el).position === "fixed";
+    for (let box = el.parentElement; box && box !== document.documentElement && box !== document.body; box = box.parentElement) {
+      const style = styleOf(box);
+      if (/^(auto|scroll|hidden)$/.test(style.overflowX) || /^(auto|scroll|hidden)$/.test(style.overflowY)) {
+        const rect = el.getBoundingClientRect();
+        const around = box.getBoundingClientRect();
+        box.scrollBy({
+          left: shift(rect.left, rect.width, around.left + box.clientLeft, box.clientWidth),
+          top: shift(rect.top, rect.height, around.top + box.clientTop, box.clientHeight),
+          behavior: "instant",
+        });
+      }
+      if (style.position === "fixed") pinned = true;
+    }
+    if (pinned) return;
+    const rect = el.getBoundingClientRect();
+    window.scrollBy({
+      left: shift(rect.left, rect.width, 0, document.documentElement.clientWidth),
+      top: shift(rect.top, rect.height, 0, document.documentElement.clientHeight),
+      behavior: "instant",
+    });
+  }
+
+  const FALLBACK_SCROLL_MS = 700;
+  let gliding = 0;
+
+  function pageView(): { scroll: number; height: number; page: number } {
+    return { scroll: window.scrollY, height: window.innerHeight, page: Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0) };
+  }
+
+  function glide(to: number, durationMs: number): Promise<void> {
+    const ticket = ++gliding;
+    const from = window.scrollY;
+    if (Math.abs(to - from) < 1) return Promise.resolve();
+    const length = durationMs > 0 ? durationMs : FALLBACK_SCROLL_MS;
+    const started = performance.now();
+    return new Promise((resolve) => {
+      const frame = () => {
+        if (ticket !== gliding) return resolve();
+        const share = Math.min(1, (performance.now() - started) / length);
+        window.scrollTo({ top: view.eased(from, to, share), left: window.scrollX, behavior: "instant" });
+        if (share >= 1) resolve();
+        else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+  }
+
+  async function centre(el: Element, durationMs: number): Promise<void> {
+    const rect = el.getBoundingClientRect();
+    const now = pageView();
+    await glide(view.aimScroll({ top: rect.top + now.scroll, height: rect.height }, now), durationMs);
+  }
+
+  function followResult(plan: ResultScroll, startedAt: number, near: { top: number; height: number } | null): void {
+    const span = view.changedSpan(near);
+    const now = pageView();
+    const wanted = view.resultScroll(span, now);
+    if (Math.abs(wanted - now.scroll) < 1) return;
+    setTimeout(() => void glide(wanted, plan.durationMs), Math.max(0, startedAt + plan.afterMs - performance.now()));
+  }
+
+  async function waitFor(target: Target, what: string, reveals = true): Promise<Element> {
     if (target.query === "") throw fail("failed", `The step "${what}" does not say what to act on`);
     const started = performance.now();
     for (;;) {
@@ -362,8 +436,8 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
         throw fail("failed", `"${target.query}" is not something the page can be searched for: ${error instanceof Error ? error.message : String(error)}`);
       }
       if (el && visible(el)) {
-        await reveal(el, smooth);
-        if (el.isConnected) return el;
+        if (reveals) reveal(el);
+        return el;
       }
       if (performance.now() - started > config.targetTimeoutMs) {
         const how = target.find === "role" ? `${target.role} "${target.query}"` : `${target.find} "${target.query}"`;
@@ -632,7 +706,7 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
     return text.length > 80 ? `${text.slice(0, 80)}…` : text;
   }
 
-  async function fill(el: Element, value: string, id: number, pace: Pace): Promise<void> {
+  async function fill(el: Element, value: string, id: number, gap: number): Promise<void> {
     const field = controlOf(el);
     if (field instanceof HTMLSelectElement) throw fail("unsupported", "A list is chosen from, not typed into: the step should select");
     const picker = field instanceof HTMLInputElement && !TYPED.test(field.type) ? field : null;
@@ -650,8 +724,8 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
     if (erase(field, true)) {
       if (textIn(field) !== "") throw fail("failed", `The field could not be emptied before typing: it still holds "${shortly(textIn(field))}"`);
       tell({ event: "typed", id, key: "Backspace" });
-      if (pace === "show") await sleep(config.keyGapMs * 3);
     }
+    if (gap > 0) await sleep(gap * 3);
     for (const char of value) {
       const chord = plain(char === "\n" ? "Enter" : char);
       if (key(field, "keydown", chord)) {
@@ -660,7 +734,7 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
       }
       key(field, "keyup", chord);
       tell({ event: "typed", id, key: char });
-      if (pace === "show") await sleep(config.keyGapMs);
+      if (gap > 0) await sleep(gap);
     }
     if (typable(field)) {
       const wanted = field instanceof HTMLInputElement ? value.replace(/[\r\n]/g, "") : value.replace(/\r\n?/g, "\n");
@@ -903,12 +977,16 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
     return out.length > config.outlineLimit ? `${out.slice(0, config.outlineLimit)}\n… (the page goes on)` : out;
   }
 
-  async function act(step: Step, pace: Pace, id: number): Promise<Acted | { navigating: true }> {
+  async function act(step: Step, pace: Pace, id: number, keyGapMs: unknown, result: ResultScroll | undefined): Promise<Acted | { navigating: true }> {
+    const startedAt = performance.now();
+    if (result) view.watchChanges();
+    const gap = pace !== "show" ? 0 : typeof keyGapMs === "number" && Number.isFinite(keyGapMs) && keyGapMs >= 0 ? Math.min(keyGapMs, 1000) : config.keyGapMs;
     if (step.action === "goto") {
       go(insideProduct(step.value));
       return { box: null, quiet: false, navigating: true, chosen: null, ...place() };
     }
     let box: Acted["box"] = null;
+    let near: { top: number; height: number } | null = null;
     let chosen: string | null = null;
     let limit: Limit | null = null;
     let list: NativeList | null = null;
@@ -921,14 +999,15 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
       press(step.value);
       if (at instanceof HTMLSelectElement && at.isConnected) list = listOf(at);
     } else {
-      const el = await waitFor(step, step.text, pace === "show");
+      const el = await waitFor(step, step.text);
       box = boxOf(el);
+      near = { top: box.y + window.scrollY, height: box.height };
       const control = controlOf(el);
       if (step.action === "click") {
         const hit = topAt(el);
         click(el);
         limit = limitOf(hit.closest("select, input")) ?? (control instanceof HTMLInputElement && control.type === "file" ? limitOf(control) : null);
-      } else if (step.action === "fill") await fill(el, step.value, id, pace);
+      } else if (step.action === "fill") await fill(el, step.value, id, gap);
       else if (step.action === "select") chosen = choose(el, step.value);
       else if (step.action === "hover") {
         hoverOver(topAt(el), middle(el));
@@ -940,6 +1019,7 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
     lastLimit = limit;
     changed();
     const settled = await quiet(config.settleLimitMs);
+    if (result) followResult(result, startedAt, near);
     return { box, quiet: settled, navigating: leavingSoon(), chosen, list: list ?? limit?.list ?? null, limit, ...place() };
   }
 
@@ -949,13 +1029,14 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
     }
     switch (command.type) {
       case "find": {
-        const el = await waitFor(command.target, command.target.query, true);
+        const el = await waitFor(command.target, command.target.query, command.centreMs === undefined);
+        if (command.centreMs !== undefined) await centre(el, command.centreMs);
         const control = controlOf(el);
         const found: Found = { box: boxOf(el), options: control instanceof HTMLSelectElement ? optionsOf(control) : null, list: control instanceof HTMLSelectElement ? listOf(control) : null };
         return found;
       }
       case "act":
-        return act(command.step, command.pace, command.id);
+        return act(command.step, command.pace, command.id, command.keyGapMs, command.result);
       case "look": {
         const seen: Seen = { ...place(), viewport: { width: innerWidth, height: innerHeight }, scroll: { x: scrollX, y: scrollY }, aria: outline(), limit: lastLimit };
         lastLimit = null;
@@ -1088,7 +1169,9 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
     window.addEventListener(
       type,
       (event) => {
-        if (event.isTrusted) tell({ event: "viewer", input: VIEWER_INPUTS[type] });
+        if (!event.isTrusted) return;
+        const press = event instanceof KeyboardEvent ? { key: event.key, shiftKey: event.shiftKey, altKey: event.altKey, ctrlKey: event.ctrlKey, metaKey: event.metaKey, repeat: event.repeat } : undefined;
+        tell({ event: "viewer", input: VIEWER_INPUTS[type], ...(press ? { press } : {}) });
       },
       { capture: true, passive: true },
     );

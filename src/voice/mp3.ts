@@ -12,9 +12,30 @@ function tagLength(audio: Buffer): number {
   return 10 + size;
 }
 
+const INFO_TAGS = ["Xing", "Info"];
+const INFO_SEARCH_BYTES = 40;
+const ENCODER = /^[A-Za-z][A-Za-z0-9.]{3}/;
+
+function gaplessSamples(frame: Buffer): number | null {
+  const at = INFO_TAGS.map((tag) => frame.indexOf(tag, 4, "latin1")).find((index) => index !== -1 && index < INFO_SEARCH_BYTES);
+  if (at === undefined || at + 8 > frame.length) return null;
+  const flags = frame.readUInt32BE(at + 4);
+  let encoder = at + 8;
+  if (flags & 0x1) encoder += 4;
+  if (flags & 0x2) encoder += 4;
+  if (flags & 0x4) encoder += 100;
+  if (flags & 0x8) encoder += 4;
+  if (encoder + 24 > frame.length || !ENCODER.test(frame.toString("latin1", encoder, encoder + 4))) return 0;
+  const first = frame[encoder + 21] ?? 0;
+  const middle = frame[encoder + 22] ?? 0;
+  const last = frame[encoder + 23] ?? 0;
+  return ((first << 4) | (middle >> 4)) + (((middle & 0x0f) << 8) | last);
+}
+
 export function mp3DurationMs(audio: Buffer): number {
   let offset = tagLength(audio);
   let seconds = 0;
+  let leading = true;
   while (offset + 4 <= audio.length) {
     const first = audio[offset] ?? 0;
     const second = audio[offset + 1] ?? 0;
@@ -39,8 +60,11 @@ export function mp3DurationMs(audio: Buffer): number {
       offset += 1;
       continue;
     }
-    seconds += samples / sampleRate;
+    const trimmed = leading ? gaplessSamples(audio.subarray(offset, offset + size)) : null;
+    leading = false;
+    if (trimmed === null) seconds += samples / sampleRate;
+    else seconds -= trimmed / sampleRate;
     offset += size;
   }
-  return Math.round(seconds * 1000);
+  return Math.max(0, Math.round(seconds * 1000));
 }

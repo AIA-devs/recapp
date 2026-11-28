@@ -1,20 +1,24 @@
 import type { Motion } from "../../core/frame.js";
 import { StepMachine } from "../../core/machine.js";
+import type { SelectionSource } from "../../core/selection.js";
 import type { SceneEngine, ViewEnv } from "../../core/template.js";
 import type { ActionSeed, StepTimeline } from "../../core/timeline.js";
 import { computePipelineFrame, settledPipelineFrame, type PipelineFrame, type PipelineMachine } from "./frame.js";
 import { PipelineModel } from "./model.js";
 import { pipelineHooks, type PipelineState } from "./state.js";
+import { pipelineSelection } from "./select.js";
 import type { PipelineScene } from "./types.js";
 import { PipelineView } from "./view.js";
 
 export class PipelineEngine implements SceneEngine<PipelineFrame> {
   readonly model: PipelineModel;
   readonly machine: PipelineMachine;
+  readonly selection: SelectionSource<PipelineFrame>;
 
   constructor(readonly scene: PipelineScene) {
     this.model = new PipelineModel(scene);
     this.machine = new StepMachine(this.model.index, scene.steps, pipelineHooks(this.model));
+    this.selection = pipelineSelection(this);
   }
 
   get stepCount(): number {

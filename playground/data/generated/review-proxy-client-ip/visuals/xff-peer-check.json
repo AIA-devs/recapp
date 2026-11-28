@@ -1,0 +1,677 @@
+{
+  "template": "flow",
+  "data": {
+    "title": "Why a direct client could choose its own IP, and the fix",
+    "summary": "ClientIPFromXFF now checks the TCP peer in r.RemoteAddr against the trusted prefixes first, and reads X-Forwarded-For only when the request came through a trusted proxy.",
+    "direction": "right",
+    "nodes": [
+      {
+        "id": "direct-client",
+        "kind": "client",
+        "label": "Direct client",
+        "sublabel": "RemoteAddr 127.0.0.1",
+        "note": "Connects to the origin directly, bypassing the proxy, and forges X-Forwarded-For. This is the PoC in TestAdvisory_GHSA_j6qf_3m9c_vwj3.",
+        "data": {
+          "RemoteAddr": "127.0.0.1:54417",
+          "X-Forwarded-For": "10.0.0.7, 198.51.100.42"
+        }
+      },
+      {
+        "id": "proxy",
+        "kind": "service",
+        "label": "Trusted proxy",
+        "sublabel": "198.51.100.0/24",
+        "hidden": true,
+        "note": "A reverse proxy inside the configured trusted prefix. Its address is r.RemoteAddr, and it appends the real client's IP to X-Forwarded-For.",
+        "data": {
+          "trusted prefix": "198.51.100.0/24"
+        }
+      },
+      {
+        "id": "client-ip-from-xff",
+        "kind": "function",
+        "label": "ClientIPFromXFF",
+        "sublabel": "middleware",
+        "group": "origin",
+        "change": "changed",
+        "note": "Now asks untrustedPeer about r.RemoteAddr first and walks X-Forwarded-For only for a trusted peer. Panics at startup when given no prefixes.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 121,
+            "symbol": "ClientIPFromXFF"
+          },
+          {
+            "file": "middleware/client_ip.go",
+            "line": 129,
+            "symbol": "ClientIPFromXFF"
+          }
+        ],
+        "data": {
+          "trusted prefixes": "198.51.100.0/24",
+          "no prefixes": "panic at startup"
+        }
+      },
+      {
+        "id": "untrusted-peer",
+        "kind": "function",
+        "label": "untrustedPeer",
+        "sublabel": "checks r.RemoteAddr",
+        "group": "origin",
+        "change": "added",
+        "hidden": true,
+        "note": "Reports whether the TCP peer is outside the trusted prefixes. If so, the peer is the client IP. If RemoteAddr does not parse, it returns untrusted with no address.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 289,
+            "symbol": "untrustedPeer"
+          }
+        ],
+        "data": {
+          "peer outside prefixes": "untrusted, peer = IP",
+          "unparseable": "untrusted, no address",
+          "no prefixes": "every peer trusted"
+        }
+      },
+      {
+        "id": "parse-remote-addr",
+        "kind": "function",
+        "label": "parseRemoteAddr",
+        "group": "origin",
+        "change": "added",
+        "hidden": true,
+        "note": "Splits the host off r.RemoteAddr and parses it. Folds v4-mapped IPv6 to v4 and keeps the IPv6 zone. Returns false if it is not an IP.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 304,
+            "symbol": "parseRemoteAddr"
+          }
+        ],
+        "data": {
+          "v4-mapped IPv6": "folded to v4",
+          "IPv6 zone": "kept",
+          "bare IP": "accepted"
+        }
+      },
+      {
+        "id": "in-any-prefix",
+        "kind": "function",
+        "label": "inAnyPrefix",
+        "group": "origin",
+        "note": "Reports whether an IP falls within any trusted prefix. Used for each X-Forwarded-For entry, and now also for the TCP peer.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 317,
+            "symbol": "inAnyPrefix"
+          }
+        ]
+      },
+      {
+        "id": "walk-xff",
+        "kind": "function",
+        "label": "walkXFF",
+        "sublabel": "right to left",
+        "group": "origin",
+        "note": "Walks the merged X-Forwarded-For entries right to left and calls visit on each one until visit returns true. Unchanged by this work.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 257,
+            "symbol": "walkXFF"
+          }
+        ]
+      },
+      {
+        "id": "client-ip-ctx-key",
+        "kind": "generic",
+        "label": "clientIPCtxKey",
+        "sublabel": "request context",
+        "group": "origin",
+        "note": "The context key under which the ClientIPFrom* middlewares store the chosen client IP as a netip.Addr.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 13,
+            "symbol": "clientIPCtxKey"
+          }
+        ],
+        "data": {
+          "type": "netip.Addr"
+        }
+      },
+      {
+        "id": "get-client-ip",
+        "kind": "function",
+        "label": "GetClientIP",
+        "sublabel": "rate-limit key",
+        "group": "origin",
+        "note": "Returns the stored client IP as a string, or an empty string if none was set. The rate limiter keys on this value.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 232,
+            "symbol": "GetClientIP"
+          },
+          {
+            "file": "middleware/client_ip.go",
+            "line": 244,
+            "symbol": "GetClientIPAddr"
+          }
+        ],
+        "data": {
+          "unset": "\"\""
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "direct-client",
+        "to": "client-ip-from-xff",
+        "label": "HTTP request",
+        "note": "Arrives straight from 127.0.0.1:54417 with a forged X-Forwarded-For \"10.0.0.7, 198.51.100.42\"."
+      },
+      {
+        "from": "proxy",
+        "to": "client-ip-from-xff",
+        "label": "HTTP request",
+        "hidden": true,
+        "note": "Arrives with r.RemoteAddr inside 198.51.100.0/24, so the X-Forwarded-For the proxy appended to can be trusted."
+      },
+      {
+        "from": "client-ip-from-xff",
+        "to": "untrusted-peer",
+        "label": "untrustedPeer(r)",
+        "change": "added",
+        "hidden": true,
+        "note": "New first step: if the peer is untrusted, found = peer and X-Forwarded-For is not read.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 129,
+            "symbol": "ClientIPFromXFF"
+          }
+        ]
+      },
+      {
+        "from": "untrusted-peer",
+        "to": "parse-remote-addr",
+        "label": "r.RemoteAddr",
+        "change": "added",
+        "hidden": true,
+        "note": "Parses the TCP peer. If it fails, untrustedPeer returns an invalid address and untrusted = true.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 293,
+            "symbol": "untrustedPeer"
+          }
+        ]
+      },
+      {
+        "from": "untrusted-peer",
+        "to": "in-any-prefix",
+        "label": "peer trusted?",
+        "change": "added",
+        "hidden": true,
+        "note": "Checks the peer with its zone removed, since zoned addresses never match a prefix.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 298,
+            "symbol": "untrustedPeer"
+          }
+        ]
+      },
+      {
+        "from": "client-ip-from-xff",
+        "to": "walk-xff",
+        "label": "X-Forwarded-For",
+        "change": "changed",
+        "note": "Before the fix this ran on every request. Now it runs only in the else branch, when the TCP peer is inside a trusted prefix.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 132,
+            "symbol": "ClientIPFromXFF"
+          }
+        ]
+      },
+      {
+        "from": "walk-xff",
+        "to": "in-any-prefix",
+        "label": "visit(entry)",
+        "note": "The visit callback from ClientIPFromXFF skips entries in a trusted prefix and stops at the first untrusted one. An unparseable entry stops the walk with no IP.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 270,
+            "symbol": "walkXFF"
+          },
+          {
+            "file": "middleware/client_ip.go",
+            "line": 137,
+            "symbol": "ClientIPFromXFF"
+          }
+        ]
+      },
+      {
+        "from": "client-ip-from-xff",
+        "to": "client-ip-ctx-key",
+        "label": "WithValue",
+        "style": "data",
+        "note": "Stores found only if it is a valid address. An unparseable RemoteAddr leaves nothing stored (fail-closed).",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 145,
+            "symbol": "ClientIPFromXFF"
+          }
+        ]
+      },
+      {
+        "from": "client-ip-ctx-key",
+        "to": "get-client-ip",
+        "label": "ctx.Value",
+        "style": "data",
+        "note": "GetClientIP reads the value through GetClientIPAddr and returns its string form.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 245,
+            "symbol": "GetClientIPAddr"
+          }
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "origin",
+        "label": "Origin: chi middleware",
+        "note": "The ClientIPFrom* code in middleware/client_ip.go that runs on the origin server for every request."
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "Before",
+      "title": "Before the fix",
+      "say": "This is ClientIPFromXFF before the fix. A client reaches the origin directly from 127.0.0.1 with a forged X-Forwarded-For, and ClientIPFromXFF passes the header straight to walkXFF without checking who opened the connection.",
+      "mark": {
+        "client-ip-from-xff": "none",
+        "client-ip-from-xff->walk-xff": "none"
+      },
+      "focus": [
+        "direct-client",
+        "client-ip-from-xff",
+        "walk-xff"
+      ],
+      "send": [
+        {
+          "path": [
+            "direct-client",
+            "client-ip-from-xff",
+            "walk-xff"
+          ],
+          "label": "forged XFF"
+        }
+      ],
+      "callout": [
+        {
+          "at": "direct-client",
+          "text": "X-Forwarded-For: 10.0.0.7, 198.51.100.42"
+        }
+      ]
+    },
+    {
+      "say": "walkXFF reads the header from the right. inAnyPrefix finds 198.51.100.42 inside the trusted range 198.51.100.0/24, so the walk skips it and stops at 10.0.0.7, the first entry outside it.",
+      "focus": [
+        "walk-xff",
+        "in-any-prefix"
+      ],
+      "set": {
+        "walk-xff": {
+          "status": "active"
+        }
+      },
+      "send": [
+        {
+          "path": [
+            "walk-xff",
+            "in-any-prefix"
+          ],
+          "label": "198.51.100.42"
+        },
+        {
+          "path": [
+            "in-any-prefix",
+            "walk-xff"
+          ],
+          "label": "trusted, skip",
+          "tone": "response"
+        },
+        {
+          "path": [
+            "walk-xff",
+            "in-any-prefix"
+          ],
+          "label": "10.0.0.7"
+        },
+        {
+          "path": [
+            "in-any-prefix",
+            "walk-xff"
+          ],
+          "label": "not trusted",
+          "tone": "response"
+        }
+      ],
+      "callout": [
+        {
+          "at": "in-any-prefix",
+          "text": "Trusted prefix 198.51.100.0/24"
+        }
+      ]
+    },
+    {
+      "say": "ClientIPFromXFF stores 10.0.0.7 in the request context, and GetClientIP returns it as the rate-limit key. The client can write a different address into the header on every request and get a fresh key each time.",
+      "focus": [
+        "walk-xff",
+        "client-ip-from-xff",
+        "client-ip-ctx-key",
+        "get-client-ip"
+      ],
+      "set": {
+        "walk-xff": {
+          "status": null
+        },
+        "client-ip-ctx-key": {
+          "badge": "10.0.0.7"
+        },
+        "get-client-ip": {
+          "status": "error"
+        }
+      },
+      "send": [
+        {
+          "path": [
+            "walk-xff",
+            "client-ip-from-xff"
+          ],
+          "label": "10.0.0.7",
+          "tone": "response"
+        },
+        {
+          "path": [
+            "client-ip-from-xff",
+            "client-ip-ctx-key",
+            "get-client-ip"
+          ],
+          "label": "10.0.0.7",
+          "tone": "data"
+        }
+      ],
+      "callout": [
+        {
+          "at": "get-client-ip",
+          "text": "Rate-limit key chosen by the client"
+        }
+      ]
+    },
+    {
+      "part": "After",
+      "title": "After the fix",
+      "say": "After the fix, the same request arrives, but ClientIPFromXFF first calls the new untrustedPeer. It parses the TCP peer address with parseRemoteAddr and gets 127.0.0.1.",
+      "show": [
+        "untrusted-peer",
+        "parse-remote-addr",
+        "client-ip-from-xff->untrusted-peer",
+        "untrusted-peer->parse-remote-addr",
+        "untrusted-peer->in-any-prefix"
+      ],
+      "mark": {
+        "client-ip-from-xff": "changed",
+        "client-ip-from-xff->walk-xff": "changed"
+      },
+      "set": {
+        "client-ip-ctx-key": {
+          "badge": null
+        },
+        "get-client-ip": {
+          "status": null
+        }
+      },
+      "focus": [
+        "direct-client",
+        "client-ip-from-xff",
+        "untrusted-peer",
+        "parse-remote-addr"
+      ],
+      "send": [
+        {
+          "path": [
+            "direct-client",
+            "client-ip-from-xff"
+          ],
+          "label": "forged XFF"
+        },
+        {
+          "path": [
+            "client-ip-from-xff",
+            "untrusted-peer"
+          ],
+          "label": "r"
+        },
+        {
+          "path": [
+            "untrusted-peer",
+            "parse-remote-addr"
+          ],
+          "label": "127.0.0.1:54417"
+        },
+        {
+          "path": [
+            "parse-remote-addr",
+            "untrusted-peer"
+          ],
+          "label": "127.0.0.1",
+          "tone": "response"
+        }
+      ],
+      "callout": [
+        {
+          "at": "untrusted-peer",
+          "text": "New: checks the TCP peer before any header"
+        }
+      ]
+    },
+    {
+      "say": "inAnyPrefix finds 127.0.0.1 outside 198.51.100.0/24, so untrustedPeer reports the peer as untrusted. ClientIPFromXFF stores 127.0.0.1 as the client IP and does not call walkXFF, so the forged header is not read.",
+      "focus": [
+        "untrusted-peer",
+        "in-any-prefix",
+        "client-ip-from-xff",
+        "client-ip-ctx-key",
+        "walk-xff"
+      ],
+      "set": {
+        "walk-xff": {
+          "status": "off"
+        },
+        "client-ip-from-xff->walk-xff": {
+          "status": "off"
+        },
+        "client-ip-ctx-key": {
+          "badge": "127.0.0.1"
+        }
+      },
+      "send": [
+        {
+          "path": [
+            "untrusted-peer",
+            "in-any-prefix"
+          ],
+          "label": "127.0.0.1"
+        },
+        {
+          "path": [
+            "in-any-prefix",
+            "untrusted-peer"
+          ],
+          "label": "outside",
+          "tone": "response"
+        },
+        {
+          "path": [
+            "untrusted-peer",
+            "client-ip-from-xff"
+          ],
+          "label": "untrusted",
+          "tone": "response"
+        },
+        {
+          "path": [
+            "client-ip-from-xff",
+            "client-ip-ctx-key"
+          ],
+          "label": "127.0.0.1",
+          "tone": "data"
+        }
+      ],
+      "callout": [
+        {
+          "at": "walk-xff",
+          "text": "Skipped: the peer is not a trusted proxy"
+        },
+        {
+          "at": "client-ip-ctx-key",
+          "text": "The real TCP peer, not the header"
+        }
+      ]
+    },
+    {
+      "part": "Through the proxy",
+      "say": "A request from the trusted proxy has its TCP peer inside 198.51.100.0/24, so untrustedPeer reports it as trusted. Only then does walkXFF walk the header right to left as before, skipping trusted hops to reach the real client.",
+      "show": [
+        "proxy",
+        "proxy->client-ip-from-xff"
+      ],
+      "set": {
+        "walk-xff": {
+          "status": "active"
+        },
+        "client-ip-from-xff->walk-xff": {
+          "status": null
+        },
+        "client-ip-ctx-key": {
+          "badge": null
+        }
+      },
+      "focus": [
+        "proxy",
+        "client-ip-from-xff",
+        "untrusted-peer",
+        "in-any-prefix",
+        "walk-xff"
+      ],
+      "send": [
+        {
+          "path": [
+            "proxy",
+            "client-ip-from-xff"
+          ],
+          "label": "request"
+        },
+        {
+          "path": [
+            "client-ip-from-xff",
+            "untrusted-peer",
+            "in-any-prefix"
+          ],
+          "label": "peer"
+        },
+        {
+          "path": [
+            "in-any-prefix",
+            "untrusted-peer",
+            "client-ip-from-xff"
+          ],
+          "label": "trusted",
+          "tone": "response"
+        },
+        {
+          "path": [
+            "client-ip-from-xff",
+            "walk-xff",
+            "in-any-prefix"
+          ],
+          "label": "XFF entries"
+        }
+      ],
+      "callout": [
+        {
+          "at": "proxy",
+          "text": "RemoteAddr inside 198.51.100.0/24"
+        }
+      ]
+    },
+    {
+      "part": "Fail-closed",
+      "say": "If the remote address does not parse as an IP, parseRemoteAddr fails and untrustedPeer reports untrusted with no address. Nothing is stored under clientIPCtxKey, so GetClientIP returns an empty string.",
+      "set": {
+        "walk-xff": {
+          "status": null
+        },
+        "client-ip-ctx-key": {
+          "status": "off"
+        },
+        "client-ip-from-xff->client-ip-ctx-key": {
+          "status": "off"
+        },
+        "get-client-ip": {
+          "badge": "empty"
+        }
+      },
+      "focus": [
+        "client-ip-from-xff",
+        "untrusted-peer",
+        "parse-remote-addr",
+        "client-ip-ctx-key",
+        "get-client-ip"
+      ],
+      "send": [
+        {
+          "path": [
+            "untrusted-peer",
+            "parse-remote-addr"
+          ],
+          "label": "bad RemoteAddr"
+        },
+        {
+          "path": [
+            "parse-remote-addr",
+            "untrusted-peer"
+          ],
+          "label": "not an IP",
+          "tone": "error"
+        },
+        {
+          "path": [
+            "untrusted-peer",
+            "client-ip-from-xff"
+          ],
+          "label": "untrusted, no IP",
+          "tone": "error"
+        }
+      ],
+      "callout": [
+        {
+          "at": "client-ip-ctx-key",
+          "text": "No valid address, so nothing is stored"
+        }
+      ]
+    }
+  ]
+}

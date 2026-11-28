@@ -213,7 +213,7 @@ test("answers a question as a stream and keeps it with the recap", async () => {
   assert.equal(call.options.copyId, "copy-session");
   assert.equal(call.options.model, "sonnet");
   assert.deepEqual(call.options.toolServers, { recapp: { command: process.execPath, args: ["/opt/recapp/cli.js", "mcp"] } });
-  assert.deepEqual(call.options.allowedTools, ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__record_change"]);
+  assert.deepEqual(call.options.allowedTools, ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__continue_show", "mcp__recapp__record_change"]);
   assert.match(call.options.env?.[TOKEN_VARIABLE] ?? "", /^[a-f0-9]{64}$/);
   assert.equal(call.options.env?.[ENDPOINT_VARIABLE], `http://127.0.0.1:${(servers[servers.length - 1]?.address() as AddressInfo).port}/internal/recaps/abcd1234/questions/${id}/tools`);
   stream.close();
@@ -411,6 +411,23 @@ test("marks a question failed when the copy cannot answer, and goes on with the 
       ["done", null],
     ],
   );
+  stream.close();
+});
+
+test("a wish to go on with the show is marked on the question, which may then have no words", async () => {
+  const { adapter, ask, events, list } = await setup();
+  adapter.script = async (_prompt, options) => {
+    const endpoint = options.env?.[ENDPOINT_VARIABLE] ?? "";
+    const token = options.env?.[TOKEN_VARIABLE] ?? "";
+    await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ name: "continue_show", arguments: {} }) });
+  };
+  const stream = await events();
+  const id = await ask("That's enough about this, carry on with the story.");
+  await stream.until(() => stream.finished(id));
+  const [question] = await list();
+  assert.equal(question?.status, "done");
+  assert.equal(question?.error, null);
+  assert.equal(question?.goOn, true);
   stream.close();
 });
 
@@ -773,6 +790,61 @@ test("takes the label and type of the selected element from the stored visual, n
   assert.deepEqual(pick("server"), { id: "server", label: "Server", type: "group", text: "x".repeat(4000) });
 });
 
+function withDeepFlow(): ReturnType<typeof sampleRecap> {
+  const recap = withFlow();
+  const data = recap.presentation?.points[1]?.scene?.visual.data as typeof flowData;
+  const store = data.nodes[1]?.inside?.nodes[1] as Record<string, unknown>;
+  store.inside = { nodes: [{ id: "file", kind: "file", label: "The file" }, { id: "lock", kind: "function", label: "Lock" }], edges: [{ from: "lock", to: "file" }] };
+  return recap;
+}
+
+test("carries the nodes the viewer had open, checked level by level against the stored visual", () => {
+  const flow = withDeepFlow();
+  assert.deepEqual(parseQuestion({ text: "Why?", at: { ...at, openPath: ["api"] } }, flow).at, { ...at, openPath: ["api"] });
+  assert.deepEqual(parseQuestion({ text: "Why?", at: { ...at, openPath: ["api", "store"] } }, flow).at.openPath, ["api", "store"]);
+  assert.equal("openPath" in parseQuestion({ text: "Why?", at: { ...at, openPath: [] } }, flow).at, false);
+  assert.equal("openPath" in parseQuestion({ text: "Why?", at: { ...at, openPath: null } }, flow).at, false);
+  const refused = (openPath: unknown, recap = flow) =>
+    assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, openPath } }, recap), (error: unknown) => {
+      assert.ok(error instanceof RequestError);
+      assert.equal(error.status, 400);
+      assert.match(error.message, /"at.openPath"/);
+      return true;
+    });
+  refused(["nowhere"]);
+  refused(["api", "nowhere"]);
+  refused(["board"]);
+  refused(["store"]);
+  refused(["store", "api"]);
+  refused(["api", "limit"]);
+  refused(["api", "store", "file"]);
+  refused("api");
+  refused([7]);
+  refused([""]);
+  refused(Array.from({ length: 17 }, () => "api"));
+  refused(["api"], sampleRecap());
+});
+
+test("refuses a selected element that is not inside the innermost open node, and takes one that is", () => {
+  const flow = withDeepFlow();
+  const ask = (openPath: string[], id: string) => parseQuestion({ text: "Why?", at: { ...at, openPath, selected: { id, label: "", type: "", text: "" } } }, flow).at;
+  assert.equal(ask(["api"], "limit").selected?.label, "Rate limit");
+  assert.equal(ask(["api"], "limit->store").selected?.type, "edge");
+  assert.equal(ask(["api"], "api").selected?.label, "Votes API");
+  assert.equal(ask(["api", "store"], "file").selected?.label, "The file");
+  assert.equal(ask(["api", "store"], "lock->file").selected?.type, "edge");
+  assert.equal(ask(["api", "store"], "store").selected?.label, "votes.json");
+  for (const [openPath, id] of [
+    [["api"], "board"],
+    [["api"], "file"],
+    [["api"], "board->api"],
+    [["api", "store"], "limit"],
+    [["api", "store"], "api"],
+  ] as const) {
+    assert.throws(() => ask([...openPath], id), /"at.selected" is not inside the innermost node of "at.openPath"/);
+  }
+});
+
 test("sends a pointing of the copy to the page, waits for what the page really pointed at, and tells the copy", async () => {
   const root = await mkdtemp(join(tmpdir(), "recapp-ask-"));
   const { adapter, ask, events, base } = await setup({ root, recaps: [visualRecap("abcd1234", root)], pointedWaitMs: 150 });
@@ -859,4 +931,45 @@ test("reads the report of a page and refuses one that is not a report", () => {
   for (const bad of [null, {}, { call: "1", state: "pointed" }, { call: -1, state: "pointed" }, { call: 1 }, { call: 1, state: "done" }]) {
     assert.throws(() => parsePointed(bad), (error: unknown) => error instanceof RequestError && error.status === 400);
   }
+});
+
+test("a pointing at an element inside a node carries that node, and the page's report that it opened it reaches the copy", async () => {
+  const root = await mkdtemp(join(tmpdir(), "recapp-ask-"));
+  const { adapter, ask, events, base } = await setup({ root, recaps: [visualRecap("abcd1234", root)], pointedWaitMs: 2000 });
+  const inVisual: Moment = { time: 9000, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null };
+  const results: { text: string; isError: boolean }[] = [];
+  const stream = await events();
+  adapter.script = async (prompt, options) => {
+    assert.match(prompt, /- api: service node "Votes API" \(can be entered\)/);
+    assert.match(prompt, /- limit: function node "Rate limit" \(not drawn at the moment they asked\)/);
+    for (const [ids, opened] of [[["limit"], "api"], [["api"], "api"], [["board"], "nowhere"]] as const) {
+      const calls = stream.frames.filter((frame) => frame.event === "visual").length;
+      const call = fetch(options.env?.[ENDPOINT_VARIABLE] ?? "", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${options.env?.[TOKEN_VARIABLE] ?? ""}` },
+        body: JSON.stringify({ name: "point_at_visual", arguments: { ids } }),
+      });
+      await stream.until(() => stream.frames.filter((frame) => frame.event === "visual").length > calls);
+      const sent = stream.frames.filter((frame) => frame.event === "visual").at(-1)?.data as { id: string; call: number };
+      await fetch(`${base}/questions/${sent.id}/pointed`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: sent.call, state: "pointed", applied: ids, skipped: [], opened }) });
+      results.push((await (await call).json()) as { text: string; isError: boolean });
+    }
+    options.onText("It limits the votes. Is that all you wanted to know about it?");
+  };
+  const id = await ask("What is inside the Votes API?", inVisual);
+  await stream.until(() => stream.finished(id));
+  const sent = stream.frames.filter((frame) => frame.event === "visual").map((frame) => frame.data as { ids: string[]; within?: string });
+  assert.deepEqual(
+    sent.map((frame) => [frame.ids, frame.within]),
+    [
+      [["limit"], "api"],
+      [["api"], undefined],
+      [["board"], undefined],
+    ],
+  );
+  assert.match(results[0]?.text ?? "", /with "Votes API" \(api\) opened, zoomed in on "Rate limit" \(limit\)/);
+  assert.match(results[1]?.text ?? "", /^The viewer now sees the inside of "Votes API" \(api\)/);
+  assert.match(results[2]?.text ?? "", /^The viewer now sees the visual of point 2 zoomed in on "Idea board" \(board\)/);
+  assert.deepEqual(stream.frames.filter((frame) => frame.event === "player"), []);
+  stream.close();
 });

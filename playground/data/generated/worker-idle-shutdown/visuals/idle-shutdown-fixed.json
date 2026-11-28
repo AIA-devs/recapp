@@ -1,0 +1,531 @@
+{
+  "template": "sequence",
+  "data": {
+    "title": "How an idle worker shuts down now",
+    "summary": "After the fix, an idle worker's SIGTERM handler raises StopRequested at once. The blocked dequeue unwinds, then teardown in work()'s finally block stops the scheduler. The busy path is unchanged.",
+    "participants": [
+      {
+        "id": "deploy",
+        "kind": "external",
+        "label": "Process manager",
+        "note": "The deploy tooling. It stops the worker process by sending SIGTERM."
+      },
+      {
+        "id": "worker",
+        "kind": "worker",
+        "label": "BaseWorker.work",
+        "note": "The worker's main loop. While idle it blocks in dequeue_job_and_maintain_ttl, which calls Queue.dequeue_any and Queue.lpop (BLPOP).",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "line": 593,
+            "symbol": "BaseWorker.work"
+          },
+          {
+            "file": "rq/worker/base.py",
+            "line": 1127,
+            "symbol": "BaseWorker.dequeue_job_and_maintain_ttl"
+          },
+          {
+            "file": "rq/queue.py",
+            "line": 1656,
+            "symbol": "Queue.lpop"
+          }
+        ],
+        "data": {
+          "dequeue_timeout": "worker_ttl - 15",
+          "DEFAULT_WORKER_TTL": 420
+        }
+      },
+      {
+        "id": "handler",
+        "kind": "function",
+        "label": "request_stop / _shutdown",
+        "change": "changed",
+        "note": "The SIGTERM handler. When idle, _shutdown now raises StopRequested at once. The busy branch is unchanged: it sets _stop_requested, stops the scheduler and lets the job finish.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "line": 523,
+            "symbol": "BaseWorker.request_stop"
+          },
+          {
+            "file": "rq/worker/base.py",
+            "line": 540,
+            "symbol": "BaseWorker._shutdown"
+          },
+          {
+            "file": "rq/worker/base.py",
+            "line": 584,
+            "symbol": "BaseWorker._install_signal_handlers"
+          }
+        ],
+        "data": {
+          "idle branch": "raise StopRequested",
+          "removed from idle": "stop_scheduler()",
+          "busy branch": "unchanged",
+          "busy sets": "_stop_requested = True",
+          "lines removed": 2
+        }
+      },
+      {
+        "id": "teardown",
+        "kind": "function",
+        "label": "BaseWorker.teardown",
+        "note": "Runs in work()'s finally block. It stops the scheduler, registers the worker's death and unsubscribes from pubsub. On an idle shutdown, this is now where the scheduler is stopped.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "line": 1259,
+            "symbol": "BaseWorker.teardown"
+          },
+          {
+            "file": "rq/worker/base.py",
+            "line": 1266,
+            "symbol": "BaseWorker.stop_scheduler"
+          }
+        ]
+      },
+      {
+        "id": "scheduler",
+        "kind": "worker",
+        "label": "RQScheduler.work",
+        "note": "The scheduler loop, running in its own process when the worker is started with --with-scheduler. On SIGTERM it sets _stop_requested, finishes its sleep, then calls stop().",
+        "ref": [
+          {
+            "file": "rq/scheduler.py",
+            "line": 341,
+            "symbol": "RQScheduler.work"
+          },
+          {
+            "file": "rq/scheduler.py",
+            "line": 287,
+            "symbol": "RQScheduler.request_stop"
+          },
+          {
+            "file": "rq/scheduler.py",
+            "line": 320,
+            "symbol": "RQScheduler.stop"
+          }
+        ],
+        "data": {
+          "interval (s)": 1,
+          "process": "ForkProcess"
+        }
+      },
+      {
+        "id": "redis",
+        "kind": "database",
+        "label": "Redis server",
+        "note": "Holds the queue lists the worker runs BLPOP on, plus the worker and scheduler keys and the scheduler locks."
+      }
+    ],
+    "messages": [
+      {
+        "id": "blpop",
+        "from": "worker",
+        "to": "redis",
+        "label": "BLPOP queue keys",
+        "note": "The idle worker blocks on a single BLPOP across all of its queue keys. With one queue on Redis 6.2+, it uses BLMOVE instead.",
+        "ref": [
+          {
+            "file": "rq/queue.py",
+            "line": 1687,
+            "symbol": "Queue.lpop"
+          },
+          {
+            "file": "rq/worker/base.py",
+            "line": 1157,
+            "symbol": "BaseWorker.dequeue_job_and_maintain_ttl"
+          }
+        ],
+        "data": {
+          "timeout": "dequeue_timeout"
+        }
+      },
+      {
+        "id": "sigterm",
+        "from": "deploy",
+        "to": "handler",
+        "label": "SIGTERM",
+        "style": "async",
+        "note": "request_stop records the shutdown date, rebinds SIGINT and SIGTERM to request_force_stop, then calls _shutdown.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "line": 587,
+            "symbol": "BaseWorker._install_signal_handlers"
+          },
+          {
+            "file": "rq/worker/base.py",
+            "line": 538,
+            "symbol": "BaseWorker.request_stop"
+          }
+        ]
+      },
+      {
+        "id": "old-stop",
+        "from": "handler",
+        "to": "scheduler",
+        "label": "stop_scheduler()",
+        "change": "removed",
+        "note": "Removed. Before the fix, the idle branch sent SIGTERM to the scheduler and joined it here, while the worker's BLPOP was still open on Redis.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "line": 554,
+            "symbol": "BaseWorker._shutdown"
+          }
+        ]
+      },
+      {
+        "id": "raise-stop",
+        "from": "handler",
+        "to": "worker",
+        "label": "raise StopRequested",
+        "style": "async",
+        "change": "changed",
+        "note": "The state is IDLE, so _shutdown raises StopRequested at once. The exception propagates out of the blocked read in Queue.lpop. dequeue_job_and_maintain_ttl does not catch it.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "line": 555,
+            "symbol": "BaseWorker._shutdown"
+          },
+          {
+            "file": "rq/worker/base.py",
+            "line": 545,
+            "symbol": "BaseWorker._shutdown"
+          }
+        ],
+        "data": {
+          "state": "idle"
+        }
+      },
+      {
+        "id": "break",
+        "from": "worker",
+        "to": "worker",
+        "label": "except StopRequested: break",
+        "note": "work() catches StopRequested and leaves its loop. The dequeue has unwound before the scheduler shutdown begins.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "line": 670,
+            "symbol": "BaseWorker.work"
+          }
+        ]
+      },
+      {
+        "id": "call-teardown",
+        "from": "worker",
+        "to": "teardown",
+        "label": "finally: teardown()",
+        "note": "The finally block of work() runs teardown whenever the loop exits, including on this exit.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "line": 681,
+            "symbol": "BaseWorker.work"
+          }
+        ]
+      },
+      {
+        "id": "kill",
+        "from": "teardown",
+        "to": "scheduler",
+        "label": "SIGTERM",
+        "style": "async",
+        "note": "stop_scheduler sends SIGTERM to the scheduler process with os.kill. An OSError is ignored.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "line": 1262,
+            "symbol": "BaseWorker.teardown"
+          },
+          {
+            "file": "rq/worker/base.py",
+            "line": 1274,
+            "symbol": "BaseWorker.stop_scheduler"
+          }
+        ]
+      },
+      {
+        "id": "join",
+        "from": "teardown",
+        "to": "scheduler",
+        "label": "_process.join()",
+        "note": "teardown waits for the scheduler process to exit. Before the fix, this wait ran inside the signal handler while the BLPOP was still open.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "line": 1277,
+            "symbol": "BaseWorker.stop_scheduler"
+          }
+        ]
+      },
+      {
+        "id": "sched-stop",
+        "from": "scheduler",
+        "to": "redis",
+        "label": "stop(): release locks",
+        "note": "After its sleep, the scheduler sees _stop_requested and calls stop(). It releases its locks and deletes its scheduler hash (register_death).",
+        "ref": [
+          {
+            "file": "rq/scheduler.py",
+            "line": 347,
+            "symbol": "RQScheduler.work"
+          },
+          {
+            "file": "rq/scheduler.py",
+            "line": 320,
+            "symbol": "RQScheduler.stop"
+          }
+        ]
+      },
+      {
+        "id": "sched-exit",
+        "from": "scheduler",
+        "to": "teardown",
+        "label": "process exits",
+        "style": "reply",
+        "note": "run() returns and the scheduler process ends, so join() in teardown returns.",
+        "ref": [
+          {
+            "file": "rq/scheduler.py",
+            "line": 358,
+            "symbol": "run"
+          }
+        ]
+      },
+      {
+        "id": "register-death",
+        "from": "teardown",
+        "to": "redis",
+        "label": "register_death()",
+        "note": "Removes the worker from the worker registries, sets its death time, makes its key expire in 60 seconds and deletes its executions key.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "line": 1263,
+            "symbol": "BaseWorker.teardown"
+          },
+          {
+            "file": "rq/worker/base.py",
+            "line": 954,
+            "symbol": "BaseWorker.register_death"
+          }
+        ],
+        "data": {
+          "key expiry (s)": 60
+        }
+      },
+      {
+        "id": "unsubscribe",
+        "from": "teardown",
+        "to": "redis",
+        "label": "unsubscribe()",
+        "note": "If a pubsub thread is running, unsubscribes from the worker's rq:pubsub channel, stops the thread and closes the pubsub connection.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "line": 1264,
+            "symbol": "BaseWorker.teardown"
+          },
+          {
+            "file": "rq/worker/base.py",
+            "line": 1118,
+            "symbol": "BaseWorker.unsubscribe"
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "Idle worker",
+      "title": "Idle worker with --with-scheduler",
+      "at": "start",
+      "say": "An idle worker started with the scheduler gets stopped by a deploy. Taking part: the process manager, the worker loop, its SIGTERM handler, its teardown, the scheduler process and Redis."
+    },
+    {
+      "at": "blpop",
+      "say": "The idle worker blocks on one BLPOP across all of its queue keys, waiting on Redis for the next job. Its scheduler runs in a separate process.",
+      "set": {
+        "worker": {
+          "status": "active",
+          "badge": "idle: BLPOP"
+        }
+      },
+      "focus": [
+        "blpop",
+        "scheduler"
+      ],
+      "pulse": [
+        "blpop"
+      ]
+    },
+    {
+      "part": "The fix",
+      "at": "raise-stop",
+      "say": "SIGTERM arrives and the handler calls _shutdown. The worker is idle, so it now raises StopRequested right away. The scheduler stop that used to run first, while the read was still open, is removed.",
+      "set": {
+        "handler": {
+          "status": "active"
+        }
+      },
+      "focus": [
+        "sigterm",
+        "old-stop",
+        "raise-stop"
+      ],
+      "pulse": [
+        "raise-stop"
+      ],
+      "callout": [
+        {
+          "at": "old-stop",
+          "text": "Removed: SIGTERM and join of the scheduler while BLPOP was still open"
+        }
+      ]
+    },
+    {
+      "at": "break",
+      "say": "The exception unwinds the blocked read in the dequeue. The worker loop catches StopRequested and breaks out, so no read is left waiting on Redis while the scheduler shuts down.",
+      "set": {
+        "handler": {
+          "status": null
+        },
+        "worker": {
+          "status": "active",
+          "badge": null
+        },
+        "blpop": {
+          "status": "off"
+        }
+      },
+      "focus": [
+        "break",
+        "blpop"
+      ],
+      "pulse": [
+        "break"
+      ]
+    },
+    {
+      "part": "Teardown",
+      "at": "join",
+      "say": "The loop's finally block runs teardown, which stops the scheduler: it sends the scheduler process SIGTERM, then joins it and waits for it to exit.",
+      "set": {
+        "worker": {
+          "status": null
+        },
+        "teardown": {
+          "status": "busy",
+          "badge": "join()"
+        },
+        "scheduler": {
+          "status": "busy",
+          "badge": "stopping"
+        }
+      },
+      "focus": [
+        "call-teardown",
+        "kill",
+        "join"
+      ],
+      "pulse": [
+        "join"
+      ]
+    },
+    {
+      "at": "join",
+      "say": "While teardown waits, a job enqueued now stays in its queue, because the worker is no longer reading. The reported reproduction kept 5 of 5 such jobs; before the fix it lost 5 of 5.",
+      "set": {
+        "redis": {
+          "badge": "job queued"
+        }
+      },
+      "focus": [
+        "redis"
+      ],
+      "callout": [
+        {
+          "at": "redis",
+          "text": "Repro: 5 of 5 jobs lost before the fix, 5 of 5 kept after (macOS, Python 3.11)"
+        }
+      ]
+    },
+    {
+      "at": "sched-exit",
+      "say": "On SIGTERM the scheduler only sets its stop flag. After its current sleep it sees the flag, releases its locks and registers its death. Its process exits and the join returns.",
+      "set": {
+        "scheduler": {
+          "status": "off",
+          "badge": null
+        },
+        "teardown": {
+          "status": "active",
+          "badge": null
+        }
+      },
+      "focus": [
+        "sched-stop",
+        "sched-exit"
+      ],
+      "pulse": [
+        "sched-exit"
+      ]
+    },
+    {
+      "at": "end",
+      "say": "Teardown then registers the worker's death and unsubscribes from its pubsub channel. The worker exits, and the job enqueued during shutdown still waits in its queue.",
+      "set": {
+        "teardown": {
+          "status": "ok"
+        },
+        "worker": {
+          "status": "off"
+        }
+      },
+      "focus": [
+        "register-death",
+        "unsubscribe",
+        "redis"
+      ],
+      "pulse": [
+        "register-death",
+        "unsubscribe"
+      ]
+    },
+    {
+      "part": "Busy worker",
+      "at": "end",
+      "say": "A busy worker shuts down as before: _shutdown sets the stop flag, stops the scheduler right there, and lets the running job finish before the loop exits.",
+      "focus": [
+        "handler"
+      ],
+      "pulse": [
+        "handler"
+      ],
+      "callout": [
+        {
+          "at": "handler",
+          "text": "Busy branch unchanged: _stop_requested = True, stop_scheduler(), job finishes"
+        }
+      ]
+    },
+    {
+      "part": "Validation",
+      "at": "end",
+      "camera": "all",
+      "say": "One caveat: the fix was checked with a real worker on macOS with Python 3.11. Linux signal behaviour and the full test suite were not tested.",
+      "callout": [
+        {
+          "at": "redis",
+          "text": "Tested on macOS, Python 3.11 only. Linux and full suite not run"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "id": "frontend-time-format",
+  "run": "20261128-043308000Z-tf6z",
+  "asked": "The clock format follows the UI language: in English I always get 1:05 PM, in German always 13:05. Let me pick 12-hour or 24-hour separately in the preferences.",
+  "done": "Umami picks the clock format from the UI language: `formatDate` in `src/lib/date.ts` and `formatTimezoneDate` in `src/components/hooks/useTimezone.ts` pass the date-fns locale to `format`, so an `en-US` user always gets `1:05 PM` and a `de-DE` user always gets `13:05`, with no way to choose separately.\n\nThis adds a Time format preference (Language default / 12-hour / 24-hour) to Settings, Preferences and to the dashboard preferences popover, stored client-side under `umami.timeFormat` exactly like the existing timezone preference (`TIME_FORMAT_CONFIG`, store state in `src/store/app.ts`, no schema change). `setHour12` in `src/lib/lang.ts` overrides `formatLong.time` on the date-fns locale, so every localized time token (`p`, `pp`, `PPpp`, `PPPpp`) honors the choice through one choke point: chart axis labels and tooltips (`renderDateLabels`, `BarChart`), annotations, realtime log, session activity, error pages, and date tooltips. The hour axis of the weekly traffic heatmap (`WeeklyTraffic`), which was hardcoded to `haaa`, switches to `H` when 24-hour is forced. \"Language default\" keeps today's behavior byte for byte, so existing users see no change.\n\nOne tradeoff: already-rendered chart axis labels refresh on their next data render rather than instantly on toggle; tooltips and any newly mounted views pick the format up immediately. Keeping the diff this small seemed worth it; wiring reactivity through every chart component is easy to do later if you want it.\n\nVerification: the new date and lang tests pass (88 tests); the full suite has one failing file that fails the same way on the unchanged upstream. The full app was not booted: `next dev` requires a configured Postgres, so the Preferences UI was not screen-verified. Labels are en-US only; other locales fall back per the existing missing-key mechanism.",
+  "repository": "https://github.com/umami-software/umami",
+  "change": "Add 12/24-hour clock format preference (https://github.com/umami-software/umami/pull/4592)",
+  "files": [
+    {
+      "path": "public/intl/messages/en-US.json",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 0
+    },
+    {
+      "path": "src/app/(main)/settings/preferences/PreferenceSettings.tsx",
+      "status": "modified",
+      "additions": 5,
+      "deletions": 0
+    },
+    {
+      "path": "src/app/(main)/settings/preferences/TimeFormatSetting.tsx",
+      "status": "added",
+      "additions": 32,
+      "deletions": 0
+    },
+    {
+      "path": "src/components/hooks/useLocale.test.ts",
+      "status": "added",
+      "additions": 25,
+      "deletions": 0
+    },
+    {
+      "path": "src/components/hooks/useLocale.ts",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 1
+    },
+    {
+      "path": "src/components/input/PreferencesButton.tsx",
+      "status": "modified",
+      "additions": 5,
+      "deletions": 0
+    },
+    {
+      "path": "src/components/messages.ts",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 0
+    },
+    {
+      "path": "src/components/metrics/WeeklyTraffic.tsx",
+      "status": "modified",
+      "additions": 7,
+      "deletions": 4
+    },
+    {
+      "path": "src/lib/constants.ts",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 0
+    },
+    {
+      "path": "src/lib/date.test.ts",
+      "status": "modified",
+      "additions": 38,
+      "deletions": 0
+    },
+    {
+      "path": "src/lib/lang.ts",
+      "status": "modified",
+      "additions": 52,
+      "deletions": 1
+    },
+    {
+      "path": "src/store/app.ts",
+      "status": "modified",
+      "additions": 20,
+      "deletions": 0
+    }
+  ],
+  "commits": [
+    "Merge pull request #4592 from rubenmarcus/feat/hour-format-preference\n\nAdd 12/24-hour clock format preference",
+    "Refresh mounted displays when the clock format changes",
+    "Add 12/24-hour clock format preference",
+    "swap commerce/error tracking migrations"
+  ]
+}

@@ -97,6 +97,29 @@ export function inflate(rect: Rect, by: number): Rect {
   return { x: rect.x - by, y: rect.y - by, width: rect.width + 2 * by, height: rect.height + 2 * by };
 }
 
+export function subtractRect(rect: Rect, cuts: readonly Rect[]): Rect[] {
+  let pieces: Rect[] = [rect];
+  for (const cut of cuts) {
+    const next: Rect[] = [];
+    for (const p of pieces) {
+      const x0 = Math.max(p.x, cut.x);
+      const y0 = Math.max(p.y, cut.y);
+      const x1 = Math.min(p.x + p.width, cut.x + cut.width);
+      const y1 = Math.min(p.y + p.height, cut.y + cut.height);
+      if (x1 <= x0 || y1 <= y0) {
+        next.push(p);
+        continue;
+      }
+      if (y0 > p.y) next.push({ x: p.x, y: p.y, width: p.width, height: y0 - p.y });
+      if (y1 < p.y + p.height) next.push({ x: p.x, y: y1, width: p.width, height: p.y + p.height - y1 });
+      if (x0 > p.x) next.push({ x: p.x, y: y0, width: x0 - p.x, height: y1 - y0 });
+      if (x1 < p.x + p.width) next.push({ x: x1, y: y0, width: p.x + p.width - x1, height: y1 - y0 });
+    }
+    pieces = next;
+  }
+  return pieces;
+}
+
 export function overlapArea(a: Rect, b: Rect): number {
   const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
   const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);

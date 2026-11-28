@@ -3,8 +3,9 @@ import { clamp01, type Motion } from "../../core/frame.js";
 import type { StepMachine } from "../../core/machine.js";
 import { loopPhase, type ObjectFrame } from "../../core/object-frames.js";
 import type { TemplateFrame } from "../../core/template.js";
-import { actionProgress, packetProgress, TIMING, type StepTimeline } from "../../core/timeline.js";
+import { actionProgress, packetClock, TIMING, type StepTimeline } from "../../core/timeline.js";
 import type { FlowModel, FlowObject } from "./model.js";
+import { PASSAGE } from "./passage.js";
 import type { Tone } from "./schema.js";
 import { innermostOpen, isStub, type FlowLasting, type FlowMoment, type FlowState, type Hop } from "./state.js";
 import type { FlowStep } from "./types.js";
@@ -20,6 +21,8 @@ export interface PacketFrame {
   fraction: number;
   opacity: number;
   still: boolean;
+  lead: number;
+  tail: number;
 }
 
 export interface EdgeForm {
@@ -36,6 +39,7 @@ export interface FlowFrame extends TemplateFrame {
   forms: Map<string, EdgeForm>;
   highlight: Map<string, number>;
   packets: PacketFrame[];
+  landings: PacketFrame[];
   busyPhase: number;
   viewState?: FlowState;
 }
@@ -99,6 +103,7 @@ export function computeFlowFrame(model: FlowModel, machine: FlowMachine, step: n
 
   const highlight = new Map<string, number>();
   const packets: PacketFrame[] = [];
+  const landings: PacketFrame[] = [];
   for (const packet of cur.moment.packets) {
     const action = timeline.byId.get(`packet:${String(packet.index)}`);
     if (!action) continue;
@@ -107,12 +112,14 @@ export function computeFlowFrame(model: FlowModel, machine: FlowMachine, step: n
     if (motion === "reduced") {
       if (t < action.start) continue;
       const opacity = clamp01((t - action.start) / TIMING.reduced);
-      packets.push({ ...base, fraction: 1, opacity, still: true });
+      packets.push({ ...base, fraction: 1, opacity, still: true, lead: 1, tail: 1 });
       for (const hop of packet.hops) if (hop.edge !== null) highlight.set(hop.edge, Math.max(highlight.get(hop.edge) ?? 0, opacity));
       continue;
     }
-    const u = packetProgress(timeline, action, t);
-    if (u !== null) packets.push({ ...base, fraction: motionCurve(u), opacity: 1, still: false });
+    const clock = packetClock(timeline, action, t);
+    if (clock === null) continue;
+    if (clock < action.duration) packets.push({ ...base, fraction: motionCurve(clock / action.duration), opacity: 1, still: false, lead: clamp01(clock / PASSAGE.lead), tail: 1 });
+    else if (clock < action.duration + PASSAGE.tail) landings.push({ ...base, fraction: 1, opacity: 0, still: false, lead: 1, tail: 1 - (clock - action.duration) / PASSAGE.tail });
   }
 
   let loops = motion === "full" && (packets.length > 0 || timeline.packetSpan !== null || cur.pulse.length > 0);
@@ -135,6 +142,7 @@ export function computeFlowFrame(model: FlowModel, machine: FlowMachine, step: n
     forms,
     highlight,
     packets,
+    landings,
     busyPhase: loopPhase(t, motion),
   };
 }
@@ -144,5 +152,5 @@ export function settledFlowFrame(model: FlowModel, machine: FlowMachine, step: n
   const settled = machine.settled(step, t, motion, momentary);
   const open = new Map<string, number>();
   for (const object of model.objects.values()) if (object.hasInside) open.set(object.id, state.lasting.openNodes.has(object.id) ? 1 : 0);
-  return { common: settled.common, step, t: 0, motion, objects: settled.objects, open, forms: edgeForms(model, state.lasting, state.lasting, 0, 1), highlight: new Map(), packets: [], busyPhase: 0 };
+  return { common: settled.common, step, t: 0, motion, objects: settled.objects, open, forms: edgeForms(model, state.lasting, state.lasting, 0, 1), highlight: new Map(), packets: [], landings: [], busyPhase: 0 };
 }

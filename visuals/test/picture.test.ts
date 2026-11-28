@@ -44,8 +44,8 @@ describe("section 13 under 0.20: callouts lie wholly inside the picture", () => 
   });
 });
 
-describe("section 13 under 0.20: a packet is plainly visible for its whole flight", () => {
-  it("every packet of the main example is drawn at full opacity at every moment of its flight", { timeout: 60000 }, () => {
+describe("section 13 under 0.20, with the soft passage of the playground NOTES: a packet is plainly visible for its flight", () => {
+  it("every packet of the main example is drawn at full opacity through the middle of its flight, and fades only in and out at its ends", { timeout: 60000 }, () => {
     const host = new FakeHost(1280, 720);
     const container = host.container();
     const viz = createVizWithHost(host, container, example("flow-order-emails"), { step: -1, motion: "full" });
@@ -54,14 +54,21 @@ describe("section 13 under 0.20: a packet is plainly visible for its whole fligh
     for (let n = 0; n < viz.steps.length; n++) {
       for (const action of viz.steps[n]?.actions ?? []) {
         if (action.kind !== "packet") continue;
+        const opacities: number[] = [];
         for (let ms = action.start; ms < action.start + action.duration; ms += 50) {
           viz.seek(n, ms);
-          for (const packet of container.querySelectorAll(".rv-packet")) {
-            if (packet.getAttribute("visibility") === "hidden") continue;
+          const shown = [...container.querySelectorAll(".rv-packet")].filter((packet) => packet.getAttribute("visibility") !== "hidden");
+          const u = (ms - action.start) / action.duration;
+          for (const packet of shown) {
             seen++;
-            expect(packet.getAttribute("opacity")).toBeNull();
+            const opacity = packet.getAttribute("opacity");
+            if (u >= 0.25 && u <= 0.75) expect(opacity).toBeNull();
           }
+          if (shown.length === 1) opacities.push(Number(shown[0]?.getAttribute("opacity") ?? 1));
         }
+        const middle = opacities.indexOf(1);
+        for (let i = 1; i <= middle; i++) expect(opacities[i]!).toBeGreaterThanOrEqual(opacities[i - 1]!);
+        for (let i = opacities.lastIndexOf(1) + 1; i < opacities.length; i++) expect(opacities[i]!).toBeLessThanOrEqual(opacities[i - 1]!);
       }
     }
     expect(seen).toBeGreaterThan(50);

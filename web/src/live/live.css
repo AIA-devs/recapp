@@ -54,7 +54,7 @@
   visibility: hidden;
 }
 
-.live-surface[data-shown="frame"] .screen :is(.cursor, .ring) {
+.live-surface[data-shown="frame"] .screen :is(.cursor, .ring, .typed) {
   display: none;
 }
 
@@ -101,7 +101,8 @@
   pointer-events: none;
 }
 
-.live-typed {
+.live-typed,
+.typed {
   position: absolute;
   left: 50%;
   bottom: var(--space-5);
@@ -118,7 +119,8 @@
   pointer-events: none;
 }
 
-.live-typed[style] {
+.live-typed[style],
+.typed {
   bottom: auto;
 }
 
@@ -158,6 +160,30 @@
 .live-pill,
 .live-marker {
   display: none;
+}
+
+.live-pill[data-tone="busy"],
+.live-pill[data-tone="warn"] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  color: var(--color-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-label);
+  white-space: nowrap;
+}
+
+.live-pill[data-tone="warn"] {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
 }
 
 .live-actions {

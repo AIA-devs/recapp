@@ -3,7 +3,7 @@ import { restoreTarget, type ShowStep } from "../../../src/live-stage/target.js"
 import type { PlayerController } from "../../../src/player/controller.js";
 import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
-import { ACT_AT, actingTarget, type FrameStep } from "../../../src/live-stage/embed.js";
+import { actingTarget, aimingAt, centreMs, stepTiming, type FrameStep } from "../../../src/live-stage/embed.js";
 import { FrameChannel } from "./channel";
 import { EmbeddedFrame } from "./embedded";
 
@@ -50,6 +50,7 @@ export class LiveEngine {
       back: () => this.back(),
       wake: () => this.wake(),
       putBack: () => this.putBack(),
+      key: (press) => document.dispatchEvent(new KeyboardEvent("keydown", { ...press, bubbles: true, cancelable: true })),
     });
     this.embed.subscribe(() => {
       this.syncKeep();
@@ -186,9 +187,11 @@ export class LiveEngine {
     const segment = attached.show.timeline.segments[frame.segmentIndex];
     const own = segment?.kind === "do" ? (segment.snapshotId ?? null) : null;
     const action = attached.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "";
-    const target = actingTarget({ acting: frame.acting, progress: frame.progress, own, action }, restoreTarget(frame.picture, attached.steps));
-    this.embed.follow(target, state.status === "playing");
-    if (frame.acting && own !== null && frame.progress < ACT_AT) this.embed.aimAt(own, frame.progress);
+    const moment = { pace: frame.pace, elapsed: frame.elapsed, own, action };
+    const target = actingTarget(moment, restoreTarget(frame.picture, attached.steps));
+    this.embed.follow(target, state.status === "playing", frame.pace ? stepTiming(frame.pace) : null);
+    const aiming = aimingAt(moment);
+    if (aiming !== null) this.embed.aimAt(aiming, frame.pace ? centreMs(frame.pace, frame.elapsed) : 0);
   }
 
   private setStatus(status: LiveStatus): void {

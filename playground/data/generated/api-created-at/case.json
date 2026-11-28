@@ -1,0 +1,49 @@
+{
+  "id": "api-created-at",
+  "run": "20261128-043251192Z-483p",
+  "asked": "Users and items should remember when they were created, and the API should give that back. Add a created_at to both and make the list endpoints show the newest first.",
+  "done": "Added a created_at field to the User and Item models and updated the endpoints. (The pull request has no other description.)",
+  "repository": "https://github.com/fastapi/full-stack-fastapi-template",
+  "change": "Add created_at field to User and Item models and update endpoints (https://github.com/fastapi/full-stack-fastapi-template/pull/2144)",
+  "files": [
+    {
+      "path": "backend/app/alembic/versions/fe56fa70289e_add_created_at_to_user_and_item.py",
+      "status": "added",
+      "additions": 31,
+      "deletions": 0
+    },
+    {
+      "path": "backend/app/api/routes/items.py",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 1
+    },
+    {
+      "path": "backend/app/api/routes/users.py",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "path": "backend/app/models.py",
+      "status": "modified",
+      "additions": 16,
+      "deletions": 0
+    },
+    {
+      "path": "frontend/src/client/schemas.gen.ts",
+      "status": "modified",
+      "additions": 24,
+      "deletions": 0
+    },
+    {
+      "path": "frontend/src/client/types.gen.ts",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 0
+    }
+  ],
+  "commits": [
+    "✨ Add created_at field to User and Item models and update endpoints (#2144)"
+  ]
+}

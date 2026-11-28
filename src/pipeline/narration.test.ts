@@ -3,7 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { buildTimeline, POINT_GAP_MS, SPOKEN_PAD_MS, type Beat, type Presentation } from "../presentation.js";
+import { ACTION_REST_MS, actionLength } from "../player/pace.js";
+import { buildTimeline, POINT_GAP_MS, showLength, SPOKEN_PAD_MS, type Beat, type Presentation } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { fakeVoice } from "../voice/fake.js";
 import type { SpeakOptions, VoiceProvider } from "../voice/types.js";
@@ -82,21 +83,34 @@ test("a language is passed on only as a two-letter code", () => {
   assert.equal(languageCode("Klingon"), null);
 });
 
-test("only say beats are spoken, and nothing beyond the limit", () => {
+test("say, do and show beats are spoken in their order, an action of an earlier recap with the label it has, and nothing beyond the limit", () => {
   const all = linesToSay(presentation);
   assert.deepEqual(
     all.lines.map((line) => [line.pointIndex, line.beatIndex, line.text]),
     [
       [0, 0, "Here is the board."],
+      [0, 1, "Vote"],
       [0, 2, "It moved up."],
+      [1, 0, "Save"],
       [1, 1, "Saved in ideas json."],
     ],
   );
-  assert.equal(all.characters, "Here is the board.It moved up.Saved in ideas json.".length);
+  assert.equal(all.characters, "Here is the board.VoteIt moved up.SaveSaved in ideas json.".length);
   assert.equal(all.beyond, 0);
   const limited = linesToSay(presentation, 31);
   assert.equal(limited.lines.length, 2);
-  assert.equal(limited.beyond, 1);
+  assert.equal(limited.beyond, 3);
+  const shown: Presentation = {
+    points: [{ title: "Shown", relatesTo: [], beats: [say("Look."), { ...say("I send the vote to the server."), kind: "show", step: 0 }, { ...say(""), kind: "show", step: 1 }], visual: none }],
+  };
+  assert.deepEqual(
+    linesToSay(shown).lines.map((line) => [line.beatIndex, line.text]),
+    [
+      [0, "Look."],
+      [1, "I send the vote to the server."],
+    ],
+    "a step of a visual is said while it plays, and a step without text stays silent",
+  );
   assert.equal(MAX_NARRATION_CHARACTERS, 12_000);
   const long: Presentation = { points: [{ title: "Long", relatesTo: [], beats: [say("x".repeat(7000)), say("y".repeat(7000)), say("z")], visual: none }] };
   const cut = linesToSay(long);
@@ -104,17 +118,19 @@ test("only say beats are spoken, and nothing beyond the limit", () => {
   assert.equal(cut.beyond, 2, "what comes after the limit plays without voice, even when it would fit");
 });
 
-test("every say beat gets a recording, and a second time they all come from the cache", async () => {
+test("every say and do beat gets a recording, and a second time they all come from the cache", async () => {
   const dir = await home();
   const voice = counting();
   const first = await narrate(presentation, "Russian", voice, { home: dir });
-  assert.equal(voice.calls.length, 3);
+  assert.equal(voice.calls.length, 5);
   assert.ok(voice.calls.every((call) => call.language === "ru"));
   assert.deepEqual(
     first.narration.clips.map((clip) => [clip.pointIndex, clip.beatIndex]),
     [
       [0, 0],
+      [0, 1],
       [0, 2],
+      [1, 0],
       [1, 1],
     ],
   );
@@ -122,30 +138,62 @@ test("every say beat gets a recording, and a second time they all come from the 
   assert.equal(first.cached, 0);
   assert.equal(first.narration.provider, "fake");
   const second = await narrate(presentation, "Russian", voice, { home: dir });
-  assert.equal(voice.calls.length, 3, "the same show prepared again makes no new recording");
-  assert.equal(second.cached, 3);
+  assert.equal(voice.calls.length, 5, "the same show prepared again makes no new recording");
+  assert.equal(second.cached, 5);
   assert.deepEqual(second.narration.clips, first.narration.clips);
-  assert.equal(narrationNote(second), `3 recordings, 3 from the cache, ${first.narration.characters} characters spoken`);
+  assert.equal(narrationNote(second), `5 recordings, 5 from the cache, ${first.narration.characters} characters spoken`);
 });
 
 test("the timeline of a narrated recap follows the real lengths", async () => {
   const dir = await home();
   const recap = recapOf("en");
   const note = await addNarration(recap, { provider: counting(), home: dir });
-  assert.match(note, /^3 recordings, 0 from the cache, \d+ characters spoken$/);
+  assert.match(note, /^5 recordings, 0 from the cache, \d+ characters spoken$/);
   const clips = recap.narration?.clips ?? [];
-  assert.equal(clips.length, 3);
+  assert.equal(clips.length, 5);
   const segments = recap.timeline?.segments ?? [];
-  const spokenSegments = segments.filter((segment) => segment.kind === "say");
-  spokenSegments.forEach((segment, index) => {
+  segments.forEach((segment, index) => {
     const clip = clips[index];
-    assert.ok(clip);
+    const beat = presentation.points[segment.pointIndex]?.beats[segment.beatIndex];
+    assert.ok(clip && beat);
     assert.deepEqual(segment.clip, { file: clip.file, durationMs: clip.durationMs, words: clip.words });
     assert.ok((clip.words?.length ?? 0) > 0, "every recording carries its words");
-    assert.equal(segment.end - segment.start, Math.ceil(clip.durationMs) + SPOKEN_PAD_MS);
+    if (segment.kind === "say") assert.equal(segment.end - segment.start, Math.ceil(clip.durationMs) + SPOKEN_PAD_MS);
+    else assert.equal(segment.end - segment.start, Math.max(actionLength(beat), Math.ceil(clip.durationMs) + ACTION_REST_MS));
   });
   const total = segments.reduce((sum, segment) => sum + segment.end - segment.start, 0) + POINT_GAP_MS;
   assert.equal(recap.timeline?.duration, total);
+});
+
+test("narrating a recap made before speaks the captions its steps already have and rebuilds the timeline", async () => {
+  const dir = await home();
+  const step = (index: number, text: string): Beat => ({ kind: "show", text, action: "", find: "", role: "", query: "", value: "", step: index });
+  const scene = { visual: { template: "flow", data: { title: "T", nodes: [] }, steps: [{}, {}, {}] }, stepMs: [4700, 800, 900] };
+  const drawn: Presentation = {
+    points: [{ title: "Drawn", relatesTo: [], beats: [say("The sender delivers it."), step(0, "The sender delivers"), step(1, ""), step(2, "What this work added, from the outbox file to the sender and the gateway")], visual: none, scene }],
+  };
+  const recap = { ...recapOf(), presentation: structuredClone(drawn), timeline: buildTimeline(drawn, [], []) };
+  await addNarration(recap, { provider: counting(), home: dir });
+  const clips = recap.narration?.clips ?? [];
+  assert.deepEqual(
+    clips.map((clip) => clip.beatIndex),
+    [0, 1, 3],
+  );
+  const segments = recap.timeline?.segments ?? [];
+  const point = drawn.points[0];
+  assert.ok(point);
+  segments.slice(1).forEach((segment) => {
+    const beat = point.beats[segment.beatIndex];
+    assert.ok(beat);
+    const clip = clips.find((candidate) => candidate.beatIndex === segment.beatIndex) ?? null;
+    assert.equal(segment.end - segment.start, showLength(point, beat, clip));
+    assert.equal(segment.clip?.file, clip?.file);
+  });
+  const [, first, silent, long] = segments;
+  assert.ok(first && silent && long);
+  assert.equal(first.end - first.start, 4700, "a short caption leaves the animation its length");
+  assert.equal(silent.clip, undefined, "a step without text stays silent");
+  assert.ok(long.end - long.start > 900, "a long caption holds the picture until it is said");
 });
 
 test("without a voice, or when it fails, the show keeps its timing and the note says why", async () => {

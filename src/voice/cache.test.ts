@@ -131,3 +131,22 @@ test("a voice that gives no words gets them spread over its recording", async ()
     { text: "two", startMs: Math.round(made.durationMs / 2), endMs: made.durationMs },
   ]);
 });
+
+test("a recording kept with the length its frames add up to is given the length that is heard", async () => {
+  const dir = await home();
+  const size = Math.floor((144 * 128000) / 44100);
+  const audio = Buffer.alloc(75 * size);
+  for (let index = 0; index < 75; index += 1) audio.set([0xff, 0xfb, 0x90, 0x00], index * size);
+  audio.write("Info", 36, "latin1");
+  audio.writeUInt32BE(0x0f, 40);
+  audio.write("Lavf", 156, "latin1");
+  audio.set([0x24, 0x02, 0xc0], 156 + 21);
+  const voice: VoiceProvider = {
+    ...fakeVoice({}),
+    async speak() {
+      return { audio, format: "mp3", durationMs: 1959, words: [{ text: "Hello", startMs: 0, endMs: 1904 }] };
+    },
+  };
+  assert.equal((await spoken(voice, "Hello", { home: dir })).durationMs, 1959);
+  assert.equal((await spoken(voice, "Hello", { home: dir })).durationMs, 1904);
+});

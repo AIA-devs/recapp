@@ -1,0 +1,767 @@
+{
+  "template": "flow",
+  "data": {
+    "title": "How the API handles UUID ids now",
+    "summary": "One login and one item request show where the user and item UUIDs travel: the token's sub, the path parameter, the database lookup, the owner check and the JSON. Two loose ends are also shown.",
+    "direction": "right",
+    "nodes": [
+      {
+        "id": "client",
+        "kind": "client",
+        "label": "Client",
+        "sublabel": "browser or API client",
+        "note": "Sends the login form, then calls the item and user routes with the bearer token."
+      },
+      {
+        "id": "login-access-token",
+        "kind": "function",
+        "label": "login_access_token",
+        "sublabel": "POST /login/access-token",
+        "group": "auth",
+        "note": "Authenticates the user and passes user.id, now a UUID, to create_access_token. The code is unchanged, but the value it passes is now a UUID.",
+        "ref": [
+          {
+            "file": "backend/app/api/routes/login.py",
+            "line": 25,
+            "symbol": "login_access_token"
+          }
+        ]
+      },
+      {
+        "id": "create-access-token",
+        "kind": "function",
+        "label": "create_access_token",
+        "sublabel": "core/security.py",
+        "group": "auth",
+        "note": "Writes str(subject) into the JWT's sub claim, so sub now holds the user's UUID as a string.",
+        "ref": [
+          {
+            "file": "backend/app/core/security.py",
+            "line": 15,
+            "symbol": "create_access_token"
+          }
+        ],
+        "data": {
+          "claim": "sub",
+          "sub value": "str(user.id)"
+        }
+      },
+      {
+        "id": "get-current-user",
+        "kind": "function",
+        "label": "get_current_user",
+        "sublabel": "CurrentUser dependency",
+        "group": "auth",
+        "note": "Decodes the token into TokenPayload and loads the user with session.get(User, token_data.sub). An old token's integer sub no longer matches any user id.",
+        "ref": [
+          {
+            "file": "backend/app/api/deps.py",
+            "line": 30,
+            "symbol": "get_current_user"
+          },
+          {
+            "file": "backend/app/api/deps.py",
+            "line": 41,
+            "symbol": "get_current_user"
+          }
+        ],
+        "data": {
+          "sub type": "str",
+          "lookup": "session.get(User, sub)"
+        }
+      },
+      {
+        "id": "token-payload",
+        "kind": "generic",
+        "label": "TokenPayload",
+        "sublabel": "sub: str | None",
+        "group": "auth",
+        "change": "changed",
+        "note": "The decoded JWT contents. sub changed from int to str, so the UUID string from the token passes validation.",
+        "ref": [
+          {
+            "file": "backend/app/models.py",
+            "line": 106,
+            "symbol": "TokenPayload"
+          }
+        ],
+        "data": {
+          "before": "sub: int | None",
+          "after": "sub: str | None"
+        }
+      },
+      {
+        "id": "read-item",
+        "kind": "function",
+        "label": "read_item",
+        "sublabel": "GET /items/{id}",
+        "group": "routes",
+        "change": "changed",
+        "note": "Takes id as uuid.UUID, so /items/999 fails validation before the handler runs. Loads the item and checks item.owner_id against current_user.id. update_item and delete_item match.",
+        "ref": [
+          {
+            "file": "backend/app/api/routes/items.py",
+            "line": 45,
+            "symbol": "read_item"
+          },
+          {
+            "file": "backend/app/api/routes/items.py",
+            "line": 72,
+            "symbol": "update_item"
+          },
+          {
+            "file": "backend/app/api/routes/items.py",
+            "line": 96,
+            "symbol": "delete_item"
+          }
+        ],
+        "data": {
+          "id type": "uuid.UUID",
+          "non-UUID id": "422, handler not run",
+          "not found": "404 Item not found",
+          "owner check": "400 if not owner"
+        }
+      },
+      {
+        "id": "create-item",
+        "kind": "function",
+        "label": "create_item",
+        "sublabel": "POST /items/",
+        "group": "routes",
+        "hidden": true,
+        "note": "Sets owner_id from current_user.id, which is now a UUID. Item.id is filled in the app by uuid.uuid4 when the model is built.",
+        "ref": [
+          {
+            "file": "backend/app/api/routes/items.py",
+            "line": 58,
+            "symbol": "create_item"
+          },
+          {
+            "file": "backend/app/api/routes/items.py",
+            "line": 64,
+            "symbol": "create_item"
+          },
+          {
+            "file": "backend/app/models.py",
+            "line": 77,
+            "symbol": "Item"
+          }
+        ],
+        "data": {
+          "owner_id": "current_user.id",
+          "Item.id default": "uuid.uuid4"
+        }
+      },
+      {
+        "id": "read-user-by-id",
+        "kind": "function",
+        "label": "read_user_by_id",
+        "sublabel": "GET /users/{user_id}",
+        "group": "routes",
+        "change": "changed",
+        "hidden": true,
+        "note": "Takes user_id as uuid.UUID, as update_user and delete_user do, so a non-UUID path fails validation before the handler runs.",
+        "ref": [
+          {
+            "file": "backend/app/api/routes/users.py",
+            "line": 166,
+            "symbol": "read_user_by_id"
+          },
+          {
+            "file": "backend/app/api/routes/users.py",
+            "line": 188,
+            "symbol": "update_user"
+          },
+          {
+            "file": "backend/app/api/routes/users.py",
+            "line": 216,
+            "symbol": "delete_user"
+          }
+        ],
+        "data": {
+          "user_id type": "uuid.UUID"
+        }
+      },
+      {
+        "id": "item-public",
+        "kind": "generic",
+        "label": "ItemPublic",
+        "sublabel": "response_model",
+        "group": "routes",
+        "change": "changed",
+        "note": "Declares id and owner_id as uuid.UUID, so the JSON carries them as UUID strings. UserPublic.id changed the same way.",
+        "ref": [
+          {
+            "file": "backend/app/models.py",
+            "line": 84,
+            "symbol": "ItemPublic"
+          },
+          {
+            "file": "backend/app/models.py",
+            "line": 50,
+            "symbol": "UserPublic"
+          }
+        ],
+        "data": {
+          "id": "uuid.UUID",
+          "owner_id": "uuid.UUID",
+          "in JSON": "UUID string"
+        }
+      },
+      {
+        "id": "postgres",
+        "kind": "database",
+        "label": "PostgreSQL",
+        "sublabel": "user and item tables",
+        "change": "changed",
+        "note": "The id and owner_id columns are UUIDs after migration d98dd8ec85a3. The User and Item models now declare id as uuid.UUID.",
+        "ref": [
+          {
+            "file": "backend/app/models.py",
+            "line": 43,
+            "symbol": "User"
+          },
+          {
+            "file": "backend/app/models.py",
+            "line": 76,
+            "symbol": "Item"
+          },
+          {
+            "file": "backend/app/alembic/versions/d98dd8ec85a3_edit_replace_id_integers_in_all_models_.py",
+            "line": 21,
+            "symbol": "upgrade"
+          }
+        ],
+        "data": {
+          "user.id": "UUID",
+          "item.id": "UUID",
+          "item.owner_id": "UUID, FK user.id"
+        }
+      },
+      {
+        "id": "frontend-models",
+        "kind": "file",
+        "label": "models.ts",
+        "sublabel": "frontend/src/client",
+        "hidden": true,
+        "note": "Types that openapi-ts generates from openapi.json. They still type ItemPublic.id, owner_id and UserPublic.id as number, because this change did not regenerate them.",
+        "ref": [
+          {
+            "file": "frontend/src/client/models.ts",
+            "line": 19,
+            "symbol": "ItemPublic"
+          },
+          {
+            "file": "frontend/src/client/models.ts",
+            "line": 63,
+            "symbol": "UserPublic"
+          },
+          {
+            "file": "frontend/package.json",
+            "line": 11,
+            "symbol": "generate-client"
+          }
+        ],
+        "data": {
+          "ItemPublic.id": "number",
+          "ItemPublic.owner_id": "number",
+          "UserPublic.id": "number",
+          "generated by": "openapi-ts"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "client",
+        "to": "login-access-token",
+        "label": "POST access-token",
+        "note": "The login form with username and password."
+      },
+      {
+        "from": "login-access-token",
+        "to": "create-access-token",
+        "label": "user.id",
+        "note": "Passes the user's UUID as the subject, along with the token expiry.",
+        "ref": [
+          {
+            "file": "backend/app/api/routes/login.py",
+            "line": 40,
+            "symbol": "login_access_token"
+          }
+        ]
+      },
+      {
+        "from": "login-access-token",
+        "to": "client",
+        "label": "Token",
+        "style": "data",
+        "note": "The access_token, whose sub claim holds the user's UUID as a string.",
+        "ref": [
+          {
+            "file": "backend/app/api/routes/login.py",
+            "line": 39,
+            "symbol": "login_access_token"
+          }
+        ]
+      },
+      {
+        "from": "client",
+        "to": "read-item",
+        "label": "GET /items/{id}",
+        "note": "The bearer token goes in the header and the item's UUID goes in the path."
+      },
+      {
+        "from": "read-item",
+        "to": "get-current-user",
+        "label": "CurrentUser",
+        "note": "FastAPI resolves this dependency before read_item runs.",
+        "ref": [
+          {
+            "file": "backend/app/api/routes/items.py",
+            "line": 45,
+            "symbol": "read_item"
+          }
+        ]
+      },
+      {
+        "from": "get-current-user",
+        "to": "token-payload",
+        "label": "TokenPayload(...)",
+        "note": "The decoded JWT payload is validated into TokenPayload, where sub is now a str.",
+        "ref": [
+          {
+            "file": "backend/app/api/deps.py",
+            "line": 35,
+            "symbol": "get_current_user"
+          }
+        ]
+      },
+      {
+        "from": "get-current-user",
+        "to": "postgres",
+        "label": "get(User, sub)",
+        "note": "Loads the user by the UUID string from sub.",
+        "ref": [
+          {
+            "file": "backend/app/api/deps.py",
+            "line": 41,
+            "symbol": "get_current_user"
+          }
+        ]
+      },
+      {
+        "from": "read-item",
+        "to": "postgres",
+        "label": "get(Item, id)",
+        "note": "Loads the item by its UUID primary key.",
+        "ref": [
+          {
+            "file": "backend/app/api/routes/items.py",
+            "line": 49,
+            "symbol": "read_item"
+          }
+        ]
+      },
+      {
+        "from": "read-item",
+        "to": "item-public",
+        "label": "response_model",
+        "note": "The returned Item is serialized through ItemPublic.",
+        "ref": [
+          {
+            "file": "backend/app/api/routes/items.py",
+            "line": 44,
+            "symbol": "read_item"
+          }
+        ]
+      },
+      {
+        "from": "item-public",
+        "to": "client",
+        "label": "JSON",
+        "style": "data",
+        "note": "id and owner_id arrive as UUID strings. The tests now compare them with str(item.id).",
+        "ref": [
+          {
+            "file": "backend/app/tests/api/routes/test_items.py",
+            "line": 39,
+            "symbol": "test_read_item"
+          }
+        ]
+      },
+      {
+        "from": "client",
+        "to": "create-item",
+        "label": "POST /items/",
+        "hidden": true,
+        "note": "Creates an item for the logged-in user."
+      },
+      {
+        "from": "create-item",
+        "to": "postgres",
+        "label": "INSERT item",
+        "hidden": true,
+        "note": "Stores the item with its app-generated UUID id and owner_id = current_user.id.",
+        "ref": [
+          {
+            "file": "backend/app/api/routes/items.py",
+            "line": 65,
+            "symbol": "create_item"
+          }
+        ]
+      },
+      {
+        "from": "client",
+        "to": "read-user-by-id",
+        "label": "GET /users/{id}",
+        "hidden": true,
+        "note": "The user's UUID goes in the path."
+      }
+    ],
+    "groups": [
+      {
+        "id": "auth",
+        "label": "Login and auth"
+      },
+      {
+        "id": "routes",
+        "label": "Routes"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "Overview",
+      "title": "Users and items now have UUID ids",
+      "say": "This is one login and one item read, now that users and items have UUID ids instead of integers. The user's UUID travels in the token, the item's UUID travels in the path, and both come back in the JSON."
+    },
+    {
+      "part": "Login",
+      "say": "At login, the login route checks the password and passes the user's id, now a UUID, to create access token. That function writes the id into the token's sub claim as a string, and the token goes back to the client.",
+      "focus": [
+        "client",
+        "login-access-token",
+        "create-access-token"
+      ],
+      "send": [
+        {
+          "path": [
+            "client",
+            "login-access-token"
+          ],
+          "label": "username, password"
+        },
+        {
+          "path": [
+            "login-access-token",
+            "create-access-token"
+          ],
+          "label": "user.id (UUID)"
+        },
+        {
+          "path": [
+            "create-access-token",
+            "login-access-token",
+            "client"
+          ],
+          "label": "token",
+          "tone": "response"
+        }
+      ],
+      "set": {
+        "create-access-token": {
+          "badge": "sub = UUID"
+        }
+      },
+      "callout": [
+        {
+          "at": "create-access-token",
+          "text": "Writes str(user.id) into sub, so sub is the UUID as text"
+        }
+      ]
+    },
+    {
+      "part": "Reading an item",
+      "say": "The client calls the item route with that token. The current-user dependency decodes it into TokenPayload, whose sub changed from int to str, and loads the user from PostgreSQL by that UUID string.",
+      "focus": [
+        "client",
+        "read-item",
+        "get-current-user",
+        "token-payload",
+        "postgres"
+      ],
+      "send": [
+        {
+          "path": [
+            "client",
+            "read-item"
+          ],
+          "label": "token + item UUID"
+        },
+        {
+          "path": [
+            "read-item",
+            "get-current-user"
+          ],
+          "label": "token"
+        },
+        {
+          "path": [
+            "get-current-user",
+            "token-payload"
+          ],
+          "label": "sub: UUID string"
+        },
+        {
+          "path": [
+            "get-current-user",
+            "postgres"
+          ],
+          "label": "get(User, sub)"
+        }
+      ],
+      "callout": [
+        {
+          "at": "token-payload",
+          "text": "sub changed from int to str, so the UUID string validates"
+        }
+      ]
+    },
+    {
+      "say": "The item routes now declare the path id as a UUID. An id like 999 fails validation before the handler runs, where before it reached the handler and came back as a 404. The user routes take the user id the same way.",
+      "show": [
+        "read-user-by-id",
+        "client->read-user-by-id"
+      ],
+      "focus": [
+        "client",
+        "read-item",
+        "read-user-by-id"
+      ],
+      "send": [
+        {
+          "path": [
+            "client",
+            "read-item"
+          ],
+          "label": "/items/999",
+          "tone": "error"
+        },
+        {
+          "path": [
+            "read-item",
+            "client"
+          ],
+          "label": "422",
+          "tone": "error"
+        },
+        {
+          "path": [
+            "client",
+            "read-user-by-id"
+          ],
+          "label": "user UUID"
+        }
+      ],
+      "set": {
+        "read-item": {
+          "badge": "id: UUID"
+        }
+      },
+      "callout": [
+        {
+          "at": "read-item",
+          "text": "An id like 999 fails validation; read_item never runs"
+        },
+        {
+          "at": "read-user-by-id",
+          "text": "update_user and delete_user take user_id as a UUID too"
+        }
+      ]
+    },
+    {
+      "say": "With a valid UUID, read item loads the item by its primary key. The owner check then compares the item's owner id with the current user's id, and both are UUIDs now.",
+      "focus": [
+        "read-item",
+        "postgres",
+        "get-current-user"
+      ],
+      "send": [
+        {
+          "path": [
+            "read-item",
+            "postgres"
+          ],
+          "label": "get(Item, id)"
+        },
+        {
+          "path": [
+            "postgres",
+            "read-item"
+          ],
+          "label": "Item",
+          "tone": "response"
+        }
+      ],
+      "callout": [
+        {
+          "at": "read-item",
+          "text": "item.owner_id != current_user.id compares two UUIDs"
+        }
+      ]
+    },
+    {
+      "say": "The item goes out through ItemPublic, which now declares id and owner id as UUIDs, so the JSON carries them as UUID strings. UserPublic does the same for the user id.",
+      "focus": [
+        "read-item",
+        "item-public",
+        "client"
+      ],
+      "send": [
+        {
+          "path": [
+            "read-item",
+            "item-public"
+          ],
+          "label": "Item"
+        },
+        {
+          "path": [
+            "item-public",
+            "client"
+          ],
+          "label": "UUID strings",
+          "tone": "response"
+        }
+      ],
+      "callout": [
+        {
+          "at": "item-public",
+          "text": "id and owner_id are uuid.UUID; UserPublic.id is too"
+        }
+      ]
+    },
+    {
+      "part": "Creating an item",
+      "say": "Creating an item takes the owner id from the current user, so the link to the owner is a UUID. The item's own id is now generated in the app by UUID four when the model is built, instead of by a database counter.",
+      "show": [
+        "create-item",
+        "client->create-item",
+        "create-item->postgres"
+      ],
+      "focus": [
+        "client",
+        "create-item",
+        "postgres"
+      ],
+      "send": [
+        {
+          "path": [
+            "client",
+            "create-item"
+          ],
+          "label": "title, description"
+        },
+        {
+          "path": [
+            "create-item",
+            "postgres"
+          ],
+          "label": "id + owner_id"
+        }
+      ],
+      "set": {
+        "postgres": {
+          "badge": "+1 item"
+        }
+      },
+      "callout": [
+        {
+          "at": "create-item",
+          "text": "owner_id = current_user.id; Item.id from uuid.uuid4"
+        }
+      ]
+    },
+    {
+      "part": "Loose ends",
+      "say": "Tokens issued before the migration still carry the old integer user id in sub. The current-user lookup can no longer match it to a user, so those requests fail until the user logs in again and gets a token with the UUID.",
+      "focus": [
+        "client",
+        "read-item",
+        "get-current-user",
+        "postgres",
+        "login-access-token"
+      ],
+      "send": [
+        {
+          "path": [
+            "client",
+            "read-item",
+            "get-current-user"
+          ],
+          "label": "old token"
+        },
+        {
+          "path": [
+            "get-current-user",
+            "postgres"
+          ],
+          "label": "integer sub",
+          "tone": "error"
+        }
+      ],
+      "set": {
+        "postgres": {
+          "badge": null
+        },
+        "get-current-user": {
+          "status": "error"
+        }
+      },
+      "callout": [
+        {
+          "at": "get-current-user",
+          "text": "An integer sub from before the migration matches no user"
+        }
+      ]
+    },
+    {
+      "say": "The other loose end is the generated frontend client. The API sends UUID strings, but models.ts, which openapi-ts generates from openapi.json, still types the item id, owner id and user id as numbers, because this change did not regenerate it.",
+      "show": [
+        "frontend-models"
+      ],
+      "focus": [
+        "item-public",
+        "client",
+        "frontend-models"
+      ],
+      "send": [
+        {
+          "path": [
+            "item-public",
+            "client"
+          ],
+          "label": "UUID strings",
+          "tone": "response"
+        }
+      ],
+      "set": {
+        "get-current-user": {
+          "status": null
+        },
+        "frontend-models": {
+          "badge": "ids: number"
+        }
+      },
+      "pulse": [
+        "frontend-models"
+      ],
+      "callout": [
+        {
+          "at": "frontend-models",
+          "text": "ItemPublic.id, owner_id and UserPublic.id are still number"
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,10 @@
 import { Component, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { SceneFrame } from "../../../src/player/frame.js";
-import { pointWith, visualMove, type PointingResult } from "../../../src/player/visual.js";
+import { DiagramTouch, type TouchEffect } from "../../../src/player/diagramTouch.js";
+import { placeReportOf, pointWith, selectionReportOf, visualMove, type PointingResult } from "../../../src/player/visual.js";
+import { useVoice } from "../voice/VoiceProvider";
 import { loadLibrary, type MountedVisual } from "./library";
+import { useReturnPoint } from "./ReturnToShow";
 import { useShowControls } from "./ShowProvider";
 import { useScheme } from "./useScheme";
 
@@ -46,6 +49,8 @@ export class VisualBoundary extends Component<{ children: ReactNode }, { failed:
 
 export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: number; playing: boolean }) {
   const controls = useShowControls();
+  const point = useReturnPoint();
+  const voice = useVoice();
   const scheme = useScheme();
   const container = useRef<HTMLDivElement>(null);
   const mounted = useRef<MountedVisual | null>(null);
@@ -54,6 +59,13 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
   const wasPlaying = useRef(false);
   const controlsRef = useRef(controls);
   controlsRef.current = controls;
+  const pointRef = useRef(point);
+  pointRef.current = point;
+  const guideRef = useRef(voice?.guide ?? null);
+  guideRef.current = voice?.guide ?? null;
+  const engineRef = useRef(voice?.engine ?? null);
+  engineRef.current = voice?.engine ?? null;
+  const touch = useRef<DiagramTouch | null>(null);
   const schemeRef = useRef(scheme);
   schemeRef.current = scheme;
   const [state, setState] = useState<DrawState>("loading");
@@ -72,29 +84,70 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
     setState("failed");
   };
 
+  const run = (effects: TouchEffect[]) => {
+    for (const effect of effects) {
+      if (effect.type === "leave") {
+        const player = controlsRef.current?.player;
+        if (!player) continue;
+        if (pointRef.current) pointRef.current.leave(player.getState().time);
+        else player.pause();
+      } else if (effect.type === "say") {
+        guideRef.current?.say(effect.text, effect.pointIndex, effect.target);
+      } else {
+        const drawn = mounted.current;
+        const back = () => {
+          if (!drawn) return;
+          drawn.viz.open?.(null);
+          drawn.viz.clearSelection?.();
+          drawn.viz.clearPoint();
+          drawn.goTo(shown.current, { animate: false });
+        };
+        if (drawn && !guarded(back)) fail();
+      }
+    }
+  };
+  const runRef = useRef(run);
+  runRef.current = run;
+
   useEffect(() => {
     let current = true;
     const stops: (() => void)[] = [];
     const element = container.current;
+    const shared = controlsRef.current;
     loadLibrary().then(
       (library) => {
-        if (!current || !element) return;
+        if (!current || !element || !shared) return;
         try {
+          let watched: DiagramTouch | null = null;
+          const act = (effects: () => TouchEffect[]) => {
+            if (watched) runRef.current(effects());
+          };
           const created = library.mount(element, visual, {
             theme: schemeRef.current,
             fullLength: true,
-            onSelect: (selected) => controlsRef.current?.selection.set(pointIndex, { id: selected.id, label: selected.label, type: selected.type, text: selected.text }),
+            onSelect: (selected) =>
+              act(() => watched?.onPicked({ id: selected.id, label: selected.label, type: selected.type, text: selected.text }, selectionReportOf(selected.payload)?.openPath ?? []) ?? []),
           });
+          const viz = created.viz;
+          watched = new DiagramTouch(pointIndex, shared.selection, shared.place, typeof viz.getPlace === "function");
+          touch.current = watched;
           mounted.current = created;
           pointedSerial.current = null;
           shown.current = -1;
           lastTime.current = null;
           stops.push(
-            created.viz.on("select", (payload) => {
-              if (payload === null) controlsRef.current?.selection.clear(pointIndex);
+            viz.on("select", (payload) => act(() => watched?.onSelection(selectionReportOf(payload)) ?? [])),
+            viz.on("interact", (payload) => {
+              controlsRef.current?.player.pause();
+              engineRef.current?.dispatch({ type: "stay" });
+              const kind = (payload as { kind?: unknown } | null)?.kind;
+              act(() => watched?.onInteract(typeof kind === "string" ? kind : "", selectionReportOf(viz.getSelection?.() ?? null)) ?? []);
             }),
-            created.viz.on("interact", () => controlsRef.current?.player.pause()),
           );
+          if (watched.placeKnown) {
+            stops.push(viz.on("place", (payload) => act(() => watched?.onPlace(placeReportOf(payload)) ?? [])));
+            act(() => watched?.onPlace(placeReportOf(viz.getPlace?.() ?? null)) ?? []);
+          }
           setStep(-1);
           setState("drawn");
         } catch {
@@ -111,9 +164,38 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
       const drawn = mounted.current;
       mounted.current = null;
       if (drawn) guarded(() => drawn.destroy());
-      controlsRef.current?.selection.clear(pointIndex);
+      touch.current?.dispose();
+      touch.current = null;
+      shared?.selection.clear(pointIndex);
+      shared?.place.clear(pointIndex);
     };
   }, [visual, pointIndex]);
+
+  const player = controls?.player ?? null;
+  useEffect(() => {
+    if (!player) return;
+    let away = point?.get() ?? null;
+    const goneOn = (back: boolean) => {
+      if (touch.current) runRef.current(touch.current.onShowOn(back));
+    };
+    const stops = [
+      player.subscribe(() => {
+        if (player.getState().status === "playing") goneOn(false);
+      }),
+    ];
+    if (point) {
+      stops.push(
+        point.subscribe(() => {
+          const now = point.get();
+          if (away !== null && now === null) goneOn(true);
+          away = now;
+        }),
+      );
+    }
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [player, point]);
 
   useEffect(() => {
     const drawn = mounted.current;
@@ -130,7 +212,7 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
     const move = visualMove(shown.current, scene, time, playing, sought, resumed);
     const worked = guarded(() => {
       if (move) {
-        if (move.step !== shown.current) controlsRef.current?.selection.clear(pointIndex);
+        if (move.step !== shown.current) touch.current?.onStep();
         if (move.animate || playing) drawn.goTo(move.step, { animate: move.animate });
         else drawn.viz.seek(move.step, move.step < 0 ? 0 : (scene.scene.stepMs[move.step] ?? 0));
         shown.current = move.step;
@@ -159,7 +241,10 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
     const replaces = pointedSerial.current !== null;
     pointedSerial.current = pointed.serial;
     let result: PointingResult | null = null;
-    if (!guarded(() => (result = pointWith(drawn.viz, pointed, replaces)))) return fail();
+    const act = () => (result = pointWith(drawn.viz, pointed, replaces));
+    const watched = touch.current;
+    const agent = [pointed.ids.length === 1 ? pointed.ids[0] : undefined, pointed.within ?? undefined].filter((id): id is string => id !== undefined);
+    if (!guarded(() => (watched ? runRef.current(watched.agentShows(agent, act)) : act()))) return fail();
     if (result) pointer?.report(pointed.serial, result);
   }, [pointed, pointer, state]);
 

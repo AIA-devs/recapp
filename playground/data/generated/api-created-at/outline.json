@@ -1,0 +1,66 @@
+{
+  "visuals": [
+    {
+      "id": "created-at-path",
+      "template": "flow",
+      "title": "How created_at is set and returned newest first",
+      "question": "How do users and items get a created_at now, and how do the list endpoints return the newest first?",
+      "purpose": "The viewer sees that created_at is stamped in Python when a User or Item object is built, stored in PostgreSQL, used by read_items and read_users to sort newest first, and returned in ItemPublic and UserPublic.",
+      "mustShow": [
+        "Item.created_at and User.created_at use default_factory=get_datetime_utc, so the app sets the UTC time when it builds the object, not the database",
+        "The column type is DateTime(timezone=True), so it is stored as a timestamp with time zone",
+        "read_items adds order_by(Item.created_at.desc()) before offset/limit, in both the superuser branch and the owner-only branch",
+        "read_users (superuser only) adds order_by(User.created_at.desc()) before offset/limit",
+        "ItemPublic and UserPublic now have created_at: datetime | None, and the generated frontend types have created_at?: string | null"
+      ],
+      "objects": [
+        "Browser: frontend/src/client/types.gen.ts",
+        "create_item: backend/app/api/routes/items.py",
+        "crud.create_user: backend/app/crud.py",
+        "get_datetime_utc: backend/app/models.py",
+        "Item: backend/app/models.py",
+        "User: backend/app/models.py",
+        "PostgreSQL: backend/app/core/config.py SQLALCHEMY_DATABASE_URI",
+        "read_items: backend/app/api/routes/items.py",
+        "read_users: backend/app/api/routes/users.py",
+        "ItemPublic: backend/app/models.py",
+        "UserPublic: backend/app/models.py"
+      ],
+      "beats": [
+        "The browser sends POST /items/ and create_item builds a new Item with Item.model_validate.",
+        "While the Item is built, its new created_at field calls get_datetime_utc and gets the current UTC time from the app server.",
+        "create_item commits the row to the item table in PostgreSQL, where created_at is a timestamp with time zone.",
+        "The browser asks GET /items/ and read_items now sorts by Item.created_at descending before applying skip and limit. This applies to the superuser query and to the owner-only query.",
+        "The page of items goes back as ItemPublic, which now includes created_at. The generated frontend type has it as an optional string.",
+        "Users follow the same path: crud.create_user builds a User whose created_at comes from get_datetime_utc, read_users sorts by User.created_at descending, and UserPublic returns the field."
+      ]
+    },
+    {
+      "id": "existing-rows",
+      "template": "table",
+      "title": "Existing rows get NULL and come first in the lists",
+      "question": "What happens to users and items that already exist when the migration runs?",
+      "purpose": "The viewer sees that the migration adds a nullable created_at column with no default and no backfill, so old rows keep NULL. On PostgreSQL a plain DESC sort puts NULLs first, so old rows appear above the newest ones.",
+      "mustShow": [
+        "Migration fe56fa70289e adds created_at to item and user as nullable DateTime(timezone=True), with no server default and no backfill",
+        "Rows that existed before the migration keep created_at = NULL, and the API returns created_at: null for them",
+        "Only rows created through the models after the change get a timestamp, from get_datetime_utc in the app",
+        "order_by(created_at.desc()) does not set NULLS LAST, and PostgreSQL sorts NULLs first for DESC, so old rows are listed before the newest ones",
+        "downgrade() drops created_at from user and item"
+      ],
+      "objects": [
+        "item table: backend/app/alembic/versions/fe56fa70289e_add_created_at_to_user_and_item.py upgrade",
+        "GET /items/ result order: backend/app/api/routes/items.py read_items"
+      ],
+      "beats": [
+        "Before the migration, the item table has two rows with id, title and owner_id and no created_at.",
+        "upgrade() adds a created_at column to item, and the same column to user. It is nullable and has no default, so both old rows get NULL.",
+        "A new item created through POST /items/ gets a real created_at from get_datetime_utc.",
+        "read_items sorts by created_at descending. PostgreSQL puts NULLs first in a descending sort, so the two old items come before the newest one.",
+        "The old items go out with created_at: null, which ItemPublic allows. read_users and the user table behave the same way.",
+        "downgrade() drops the created_at columns from user and item again."
+      ]
+    }
+  ],
+  "skipped": "The regenerated frontend client files (schemas.gen.ts, types.gen.ts) only appear as the endpoint of the first visual: no frontend component reads or shows created_at yet, so the UI looks the same. The count queries did not change. The change adds or updates no tests, and the agent's report lists no caveats. The NULL-first ordering of old rows comes from reading the code and PostgreSQL's default ordering, not from the report, so the second visual shows it."
+}

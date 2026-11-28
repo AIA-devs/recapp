@@ -12,6 +12,7 @@ import type { LivePage, LiveStatus } from "./live.js";
 import { ENDPOINT_VARIABLE, TOKEN_VARIABLE } from "./mcp.js";
 import { SerialQueues } from "./queue.js";
 import { stopSurvivor } from "./survivor.js";
+import { containerOf, type Entry } from "./scene.js";
 import { allowedToolNames, AnswerTools, TOOL_SERVER, type PointedVisual, type PointingOutcome, type TakenAction, type ToolResult } from "./tools.js";
 import type { Moment, PointingReport, Question, SpokenPart } from "./types.js";
 import { libraryDescribe, showVisuals, type Describe } from "./visual.js";
@@ -70,7 +71,14 @@ interface Active {
   abort: AbortController;
   speech: AbortController | null;
   calls: number;
-  pointing: { call: number; ids: string[]; settle(outcome: PointingOutcome): void } | null;
+  pointing: { call: number; ids: string[]; within?: string; settle(outcome: PointingOutcome): void } | null;
+}
+
+function withContainer(recap: Recap, pointing: PointedVisual): PointedVisual {
+  const data = recap.presentation?.points[pointing.pointIndex]?.scene?.visual.data;
+  const only = pointing.ids.length === 1 ? pointing.ids[0] : undefined;
+  const within = only !== undefined && typeof data === "object" && data !== null ? containerOf(data as Entry, only) : null;
+  return within ? { ...pointing, within } : pointing;
 }
 
 function message(error: unknown): string {
@@ -186,7 +194,8 @@ export class AskService {
     const waiting = active?.pointing;
     if (!active || active.recapId !== recapId || !waiting || waiting.call !== report.call) return false;
     const known = (id: string) => waiting.ids.includes(id);
-    waiting.settle({ call: report.call, state: report.state, applied: report.applied.filter(known), skipped: report.skipped.filter((entry) => known(entry.id)) });
+    const opened = report.opened !== undefined && (known(report.opened) || report.opened === waiting.within) ? { opened: report.opened } : {};
+    waiting.settle({ call: report.call, state: report.state, applied: report.applied.filter(known), skipped: report.skipped.filter((entry) => known(entry.id)), ...opened });
     return true;
   }
 
@@ -208,7 +217,7 @@ export class AskService {
       const timer = setTimeout(() => done("unconfirmed"), this.options.pointedWaitMs ?? POINTED_WAIT_MS);
       timer.unref();
       active.abort.signal.addEventListener("abort", stopped, { once: true });
-      active.pointing = { call, ids: pointing.ids, settle: done };
+      active.pointing = { call, ids: pointing.ids, within: pointing.within, settle: done };
       this.hub.publish(recapId, { event: "visual", data: { id: question.id, call, ...pointing } });
     });
   }
@@ -326,7 +335,10 @@ export class AskService {
         },
         visuals,
         timeline: recap.timeline,
-        onPointVisual: (pointing) => this.pointVisual(recapId, question, pointing),
+        onPointVisual: (pointing) => this.pointVisual(recapId, question, withContainer(recap, pointing)),
+        onGoOn: () => {
+          if (question.status === "answering") question.goOn = true;
+        },
         onRecordChange: this.extension ? (args) => (this.extension as AskExtension).recordChange(recapId, question, live, args) : undefined,
       });
       const token = randomBytes(32).toString("hex");
@@ -372,7 +384,7 @@ export class AskService {
         this.active.delete(questionId);
         book.session.running = null;
       }
-      if (question.answer.trim() === "") error = "The copy of the thread gave no answer";
+      if (question.answer.trim() === "" && question.goOn !== true) error = "The copy of the thread gave no answer";
     } catch (failure) {
       error = message(failure);
     }
