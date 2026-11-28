@@ -47,6 +47,7 @@ export interface CalloutFrame {
   at: string;
   text: string;
   opacity: number;
+  view?: { key: string; frame: unknown };
 }
 
 export interface CameraFrame {

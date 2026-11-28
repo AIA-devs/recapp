@@ -98,7 +98,7 @@ describe("review: the picture on the library's clock is the picture of seek", ()
       host.run(16 * frames);
       const t = 16 * (frames - 1) * rate;
       expect(svg(container)).toBe(freshAt(3, t));
-      const end = Math.ceil(4700 / (16 * rate)) + 1;
+      const end = Math.ceil(8300 / (16 * rate)) + 1;
       host.run(16 * (end - frames - 1));
       await flush();
       expect(box.result).toBeNull();

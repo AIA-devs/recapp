@@ -202,7 +202,6 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
   const duration = timeline.duration;
   const after = (segment: Segment): Segment => timeline.segments[timeline.segments.indexOf(segment) + 1]?.pointIndex === pointIndex ? (timeline.segments[timeline.segments.indexOf(segment) + 1] as Segment) : segment;
   const stepOf = (segment: Segment): number => points[pointIndex]?.beats[segment.beatIndex]?.step ?? -1;
-  const clicks = points[pointIndex]?.beats.some((beat) => beat.kind === "do") ?? false;
   await mkdir(screensDir, { recursive: true });
 
   const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
@@ -237,8 +236,9 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
     const before = await settleAt(desktop, beforeTime);
     expectStep(before, `At ${seconds(before.time)}, before the first show beat,`);
     if (before.time >= first.start) warnings.push(`Seeking to just before the first show beat landed at ${seconds(before.time)}, after it starts at ${seconds(first.start)}`);
-    const expectedLayout = clicks ? "split" : "diagram";
-    expect(before.layout === expectedLayout, `Point ${pointIndex + 1} ${clicks ? "has" : "has no"} browser actions, but the stage is laid out as ${before.layout} instead of ${expectedLayout}`);
+    const actedBefore = own.some((segment) => segment.kind === "do" && segment.start < first.start);
+    const expectedLayout = actedBefore ? "browser" : "diagram";
+    expect(before.layout === expectedLayout, `Point ${pointIndex + 1} ${actedBefore ? "acts in the browser" : "does not act in the browser"} before its first show beat, but the stage is laid out as ${before.layout} instead of ${expectedLayout}`);
 
     await desktop.click(PLAY_PAUSE);
     await waitForTime(desktop, first.start + INTO_SHOW_MS);
@@ -331,11 +331,11 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
     await shoot(dark, "visual-02-dark-desktop.png");
     await dark.context().close();
 
-    const variants: [string, Recap | null, string][] = [
-      ["alone", aloneVariant(recap, pointIndex), "diagram"],
-      ["beside-the-page", besideVariant(recap, pointIndex), "split"],
+    const variants: [string, Recap | null][] = [
+      ["alone", aloneVariant(recap, pointIndex)],
+      ["after-the-page", besideVariant(recap, pointIndex)],
     ];
-    for (const [name, variant, layout] of variants) {
+    for (const [name, variant] of variants) {
       const variantTimeline = variant?.timeline;
       const target = variantTimeline?.segments.filter((segment) => segment.kind === "show").pop();
       if (!expect(Boolean(variant && variantTimeline && target), `No show could be made with the visual ${name}`) || !variant || !variantTimeline || !target) continue;
@@ -346,19 +346,11 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
         const page = await open(browser, url, viewport, variant, problems);
         const seen = await settleAt(page, middle(target), variantTimeline.duration);
         const where = `With the visual ${name} at ${viewport.width}x${viewport.height}`;
-        expect(seen.layout === layout, `${where} the stage is laid out as ${seen.layout} instead of ${layout}`);
+        expect(seen.layout === "diagram", `${where} the stage is laid out as ${seen.layout} instead of diagram`);
         expect(seen.state === "drawn" && seen.signature !== "", `${where} the visual is ${seen.state ?? "missing"}`);
         const share = seen.stageWidth > 0 ? seen.visualWidth / seen.stageWidth : 0;
-        if (layout === "diagram") {
-          expect(share >= 0.95, `${where} the visual takes ${Math.round(share * 100)}% of the stage width instead of all of it`);
-          expect(!seen.screenShown, `${where} the page is still shown`);
-        } else if (size === "desktop") {
-          expect(share >= 0.43, `${where} the visual takes ${Math.round(share * 100)}% of the stage width, less than 45%`);
-          expect(seen.screenShown, `${where} the page is not shown`);
-        } else {
-          expect(share >= 0.95, `${where} the visual takes ${Math.round(share * 100)}% of the width instead of all of it`);
-          expect(seen.screenShown && seen.visualTop < seen.screenTop, `${where} the visual is not above the page`);
-        }
+        expect(share >= 0.95, `${where} the visual takes ${Math.round(share * 100)}% of the stage width instead of all of it`);
+        expect(!seen.screenShown, `${where} the page is still shown`);
         await shoot(page, `visual-03-${name}-${size}.png`);
         await page.context().close();
       }

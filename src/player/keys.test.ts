@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FrameClock } from "./clock.js";
 import { PlayerController } from "./controller.js";
-import { actionForKey, runAction, togglesOnSpace, typedInto, type KeyPress } from "./keys.js";
+import { actionForKey, runAction, SEEK_STEP_MS, togglesOnSpace, typedInto, type KeyPress } from "./keys.js";
 import { sampleShow, TestFrames } from "./testing.js";
 
 function press(key: string, extra: Partial<KeyPress> = {}): KeyPress {
@@ -19,25 +19,67 @@ test("Enter on a focused control is left to the control, Space still plays and p
   assert.equal(actionForKey(press(" "), "control"), "toggle");
   assert.equal(actionForKey(press("Enter"), "control"), null);
   assert.equal(actionForKey(press("k"), "control"), "toggle");
-  assert.equal(actionForKey(press("ArrowRight"), "control"), "nextBeat");
+  assert.equal(actionForKey(press("ArrowRight"), "control"), "seekForward");
 });
 
 test("Enter plays, and there is nothing to continue at the end of a point", () => {
   assert.equal(actionForKey(press("Enter"), "page"), "play");
 });
 
-test("arrows step between beats, and between points with Shift", () => {
-  assert.equal(actionForKey(press("ArrowRight"), "page"), "nextBeat");
-  assert.equal(actionForKey(press("ArrowLeft"), "page"), "previousBeat");
+test("arrows seek five seconds, Shift with them steps between points, comma and period between beats", () => {
+  assert.equal(actionForKey(press("ArrowRight"), "page"), "seekForward");
+  assert.equal(actionForKey(press("ArrowLeft"), "page"), "seekBack");
   assert.equal(actionForKey(press("ArrowRight", { shiftKey: true }), "page"), "nextPoint");
   assert.equal(actionForKey(press("ArrowLeft", { shiftKey: true }), "page"), "previousPoint");
+  assert.equal(actionForKey(press("."), "page"), "nextBeat");
+  assert.equal(actionForKey(press(","), "page"), "previousBeat");
+});
+
+test("a held arrow repeats, other held keys do not", () => {
+  assert.equal(actionForKey(press("ArrowRight", { repeat: true }), "page"), "seekForward");
+  assert.equal(actionForKey(press("ArrowLeft", { repeat: true }), "page"), "seekBack");
+  assert.equal(actionForKey(press("ArrowRight", { repeat: true, shiftKey: true }), "page"), null);
+  assert.equal(actionForKey(press("."), "page"), "nextBeat");
+  assert.equal(actionForKey(press(".", { repeat: true }), "page"), null);
+});
+
+test("arrow seeks move five seconds, clamp, and keep playing or paused", () => {
+  const { timeline } = sampleShow();
+  const mid = Math.floor(timeline.duration / 2);
+  const player = new PlayerController(timeline, new FrameClock(new TestFrames()), { time: mid });
+  runAction(player, "seekForward");
+  assert.equal(player.getState().time, Math.min(timeline.duration, mid + SEEK_STEP_MS));
+  runAction(player, "seekBack");
+  assert.equal(player.getState().time, mid);
+  assert.equal(player.getState().status, "paused");
+  runAction(player, "seekBack");
+  runAction(player, "seekBack");
+  runAction(player, "seekBack");
+  runAction(player, "seekBack");
+  assert.equal(player.getState().time, 0);
+  player.seek(timeline.duration - 1000);
+  runAction(player, "seekForward");
+  assert.equal(player.getState().time, timeline.duration);
+  const playing = new PlayerController(timeline, new FrameClock(new TestFrames()), { time: mid });
+  playing.play();
+  runAction(playing, "seekBack");
+  assert.equal(playing.getState().status, "playing");
+  assert.equal(playing.getState().time, Math.max(0, mid - SEEK_STEP_MS));
+});
+
+test("arrows do nothing while typing or with a modifier", () => {
+  assert.equal(actionForKey(press("ArrowRight"), "text"), null);
+  assert.equal(actionForKey(press("ArrowLeft"), "text"), null);
+  for (const modifier of ["ctrlKey", "altKey", "metaKey"] as const) {
+    assert.equal(actionForKey(press("ArrowRight", { [modifier]: true }), "page"), null);
+    assert.equal(actionForKey(press("ArrowLeft", { [modifier]: true }), "page"), null);
+  }
 });
 
 test("typing, held keys, shortcuts with modifiers and other keys do nothing", () => {
   assert.equal(actionForKey(press(" "), "text"), null);
   assert.equal(actionForKey(press("ArrowLeft"), "text"), null);
   assert.equal(actionForKey(press(" ", { repeat: true }), "page"), null);
-  assert.equal(actionForKey(press("ArrowRight", { repeat: true }), "page"), null);
   assert.equal(actionForKey(press("ArrowLeft", { metaKey: true }), "page"), null);
   assert.equal(actionForKey(press("k", { ctrlKey: true }), "page"), null);
   assert.equal(actionForKey(press("ArrowRight", { altKey: true }), "page"), null);

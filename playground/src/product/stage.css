@@ -1,0 +1,286 @@
+.player-top {
+  flex: 1 1 0;
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-5);
+  min-width: 0;
+  min-height: var(--size-stage-min);
+  container-type: size;
+}
+
+.player-top[data-rail] .stage {
+  flex: none;
+  width: min(100cqw, calc((100cqh - var(--size-address)) * var(--frame-ratio)));
+}
+
+.rail {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.rail-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+}
+
+.stage {
+  --screen-width: min(100cqw, calc((100cqh - var(--size-address)) * var(--frame-ratio)));
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  min-height: var(--size-stage-min);
+  container-type: size;
+}
+
+.stage[data-layout="split"] {
+  --screen-width: min(calc((100cqw - var(--space-5)) * var(--stage-split)), calc((100cqh - var(--size-address)) * var(--frame-ratio)));
+}
+
+.stage-cell {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+}
+
+.stage-screen {
+  width: var(--screen-width);
+}
+
+.stage-side {
+  width: var(--screen-width);
+  height: calc(var(--screen-width) / var(--frame-ratio) + var(--size-address));
+}
+
+.stage[data-layout="split"] .stage-side {
+  flex: 1 1 0;
+  width: auto;
+}
+
+.stage[data-layout="diagram"] .stage-side {
+  width: 100cqw;
+  height: 100cqh;
+}
+
+.browser {
+  width: 100%;
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-stage);
+  box-shadow: var(--shadow-frame);
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.address {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--size-address);
+  padding: 0 var(--space-5);
+  border-bottom: var(--line-width) solid var(--color-line);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.address-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lights {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.lights i {
+  display: block;
+  width: var(--size-light);
+  height: var(--size-light);
+  border-radius: var(--radius-round);
+  background: var(--color-line);
+}
+
+.screen {
+  position: relative;
+  aspect-ratio: var(--frame-ratio);
+  background: var(--color-screen);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.visual {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: var(--color-surface);
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-frame);
+  overflow: hidden;
+}
+
+.visual-canvas {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.visual-note {
+  position: absolute;
+  inset: auto var(--space-5) var(--space-5);
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-md);
+  text-align: center;
+}
+
+.visual[data-skin="product"] .rv-root[data-theme] {
+  --rv-paper: var(--color-surface);
+  --rv-middle: var(--color-muted);
+  --rv-ink: var(--color-ink);
+  --rv-accent: var(--color-accent);
+}
+
+.stage[data-phone] {
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  container-type: normal;
+}
+
+.stage[data-phone] .stage-screen,
+.stage[data-phone] .stage-side,
+.stage[data-phone][data-layout="split"] .stage-side,
+.stage[data-phone][data-layout="diagram"] .stage-side {
+  flex: none;
+  width: 100%;
+  height: auto;
+}
+
+.stage[data-phone][data-layout="split"] .stage-side {
+  order: -1;
+}
+
+.stage[data-phone] .visual {
+  height: auto;
+  aspect-ratio: var(--frame-ratio);
+}
+
+.stage[data-phone][data-layout="diagram"] .visual {
+  height: calc(var(--phone-height) * 0.6);
+  aspect-ratio: auto;
+}
+
+.captions {
+  display: grid;
+  flex: none;
+}
+
+.caption {
+  grid-area: 1 / 1;
+  align-self: center;
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.controls {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  height: var(--size-control);
+  min-width: var(--size-control);
+  padding: 0 var(--space-3);
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: transparent;
+  transition: background-color var(--motion-fast), border-color var(--motion-fast);
+}
+
+.control:hover:not(:disabled) {
+  background: var(--color-surface);
+  border-color: var(--color-line-strong);
+}
+
+.control-play {
+  background: var(--color-surface);
+}
+
+.player-top[data-phone] {
+  flex: none;
+  display: block;
+  min-height: 0;
+  container-type: normal;
+}
+
+@media (max-width: 860px) {
+  .player-top:not([data-fixed]) {
+    flex: none;
+    display: block;
+    min-height: 0;
+    container-type: normal;
+  }
+
+  .player-top:not([data-fixed]) .stage {
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    container-type: normal;
+  }
+
+  .player-top:not([data-fixed]) .stage-screen,
+  .player-top:not([data-fixed]) .stage-side,
+  .player-top:not([data-fixed]) .stage[data-layout="split"] .stage-side,
+  .player-top:not([data-fixed]) .stage[data-layout="diagram"] .stage-side {
+    flex: none;
+    width: 100%;
+    height: auto;
+  }
+
+  .player-top:not([data-fixed]) .stage[data-layout="split"] .stage-side {
+    order: -1;
+  }
+
+  .player-top:not([data-fixed]) .visual {
+    height: auto;
+    aspect-ratio: var(--frame-ratio);
+  }
+
+  .player-top:not([data-fixed]) .stage[data-layout="diagram"] .visual {
+    height: var(--size-diagram-phone);
+    aspect-ratio: auto;
+  }
+}

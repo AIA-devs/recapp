@@ -1,0 +1,538 @@
+{
+  "template": "table",
+  "data": {
+    "title": "How existing users and items get UUIDs",
+    "summary": "Alembic migration d98dd8ec85a3 gives every existing user and item a random UUID and re-links items to owners via the old integer ids. Its downgrade cannot restore those integers.",
+    "tables": [
+      {
+        "id": "user",
+        "label": "user",
+        "change": "changed",
+        "note": "Users table. The migration replaces its auto-increment integer id with a random UUID. After that, User.id gets new values from uuid.uuid4 in the app.",
+        "ref": [
+          {
+            "file": "backend/app/models.py",
+            "line": 43,
+            "symbol": "User"
+          },
+          {
+            "file": "backend/app/alembic/versions/d98dd8ec85a3_edit_replace_id_integers_in_all_models_.py",
+            "line": 21,
+            "symbol": "upgrade"
+          },
+          {
+            "file": "backend/app/alembic/versions/d98dd8ec85a3_edit_replace_id_integers_in_all_models_.py",
+            "line": 57,
+            "symbol": "downgrade"
+          }
+        ],
+        "data": {
+          "migration": "d98dd8ec85a3",
+          "primary key": "user_pkey",
+          "existing rows get": "uuid_generate_v4()",
+          "new rows get": "uuid.uuid4 (app)",
+          "downgrade ids": "user_id_seq from 1"
+        },
+        "columns": [
+          {
+            "id": "id",
+            "label": "id",
+            "sublabel": "integer PRIMARY KEY",
+            "align": "right",
+            "note": "The old auto-increment id. upgrade() uses it to match items to owners, then drops it and renames the new UUID column to id.",
+            "ref": [
+              {
+                "file": "backend/app/alembic/versions/e2412789c190_initialize_models.py",
+                "line": 27,
+                "symbol": "upgrade"
+              },
+              {
+                "file": "backend/app/alembic/versions/d98dd8ec85a3_edit_replace_id_integers_in_all_models_.py",
+                "line": 44,
+                "symbol": "upgrade"
+              }
+            ]
+          },
+          {
+            "id": "email",
+            "label": "email",
+            "sublabel": "varchar(255) UNIQUE",
+            "note": "Not touched by the migration. It is shown so each user row is easy to recognise.",
+            "ref": [
+              {
+                "file": "backend/app/models.py",
+                "line": 9,
+                "symbol": "UserBase"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "id": "r1",
+            "cells": {
+              "id": 1,
+              "email": "admin@example.com"
+            }
+          },
+          {
+            "id": "r2",
+            "cells": {
+              "id": 4,
+              "email": "anna@example.com"
+            }
+          }
+        ]
+      },
+      {
+        "id": "item",
+        "label": "item",
+        "change": "changed",
+        "note": "Items table. Each item gets a random UUID id, and owner_id gets its owner's new UUID, so the links survive. owner_id stays nullable in the database.",
+        "ref": [
+          {
+            "file": "backend/app/models.py",
+            "line": 76,
+            "symbol": "Item"
+          },
+          {
+            "file": "backend/app/alembic/versions/d98dd8ec85a3_edit_replace_id_integers_in_all_models_.py",
+            "line": 21,
+            "symbol": "upgrade"
+          },
+          {
+            "file": "backend/app/alembic/versions/d98dd8ec85a3_edit_replace_id_integers_in_all_models_.py",
+            "line": 57,
+            "symbol": "downgrade"
+          }
+        ],
+        "data": {
+          "migration": "d98dd8ec85a3",
+          "primary key": "item_pkey",
+          "foreign key": "item_owner_id_fkey",
+          "owner_id in DB": "nullable",
+          "owner_id in model": "nullable=False",
+          "downgrade ids": "item_id_seq from 1"
+        },
+        "columns": [
+          {
+            "id": "id",
+            "label": "id",
+            "sublabel": "integer PRIMARY KEY",
+            "align": "right",
+            "note": "The old auto-increment item id. upgrade() drops it and renames the new UUID column to id.",
+            "ref": [
+              {
+                "file": "backend/app/alembic/versions/e2412789c190_initialize_models.py",
+                "line": 37,
+                "symbol": "upgrade"
+              },
+              {
+                "file": "backend/app/alembic/versions/d98dd8ec85a3_edit_replace_id_integers_in_all_models_.py",
+                "line": 47,
+                "symbol": "upgrade"
+              }
+            ]
+          },
+          {
+            "id": "title",
+            "label": "title",
+            "sublabel": "varchar(255) NOT NULL",
+            "note": "Not touched by the migration. It is shown so each item row is easy to recognise.",
+            "ref": [
+              {
+                "file": "backend/app/models.py",
+                "line": 78,
+                "symbol": "Item"
+              }
+            ]
+          },
+          {
+            "id": "owner-id",
+            "label": "owner_id",
+            "sublabel": "integer NOT NULL → user.id",
+            "align": "right",
+            "note": "The old integer link to user.id through item_owner_id_fkey. upgrade() matches on it to copy the owner's new UUID, then drops it.",
+            "ref": [
+              {
+                "file": "backend/app/alembic/versions/e2412789c190_initialize_models.py",
+                "line": 39,
+                "symbol": "upgrade"
+              },
+              {
+                "file": "backend/app/alembic/versions/d98dd8ec85a3_edit_replace_id_integers_in_all_models_.py",
+                "line": 33,
+                "symbol": "upgrade"
+              },
+              {
+                "file": "backend/app/alembic/versions/d98dd8ec85a3_edit_replace_id_integers_in_all_models_.py",
+                "line": 41,
+                "symbol": "upgrade"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "id": "r1",
+            "cells": {
+              "id": 2,
+              "title": "Groceries",
+              "owner-id": 1
+            }
+          },
+          {
+            "id": "r2",
+            "cells": {
+              "id": 5,
+              "title": "Trip plan",
+              "owner-id": 4
+            }
+          },
+          {
+            "id": "r3",
+            "cells": {
+              "id": 6,
+              "title": "Book list",
+              "owner-id": 4
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "Before",
+      "title": "Before migration d98dd8ec85a3",
+      "say": "These are the user and item tables before the migration, with a few example rows. Both use auto-increment integer keys, and each item's owner_id points at its owner's user id through a foreign key.",
+      "focus": [
+        "user.id",
+        "item.id",
+        "item.owner-id"
+      ]
+    },
+    {
+      "part": "Fill new columns",
+      "say": "The upgrade first makes sure the uuid-ossp extension is there. Then it adds three empty columns: new_id on user and on item, and new_owner_id on item.",
+      "apply": [
+        {
+          "table": "user",
+          "addColumn": {
+            "id": "new-id",
+            "label": "new_id",
+            "sublabel": "uuid NULL",
+            "note": "Each value is a full 36-character UUID; the picture shows only its first 8 hex digits."
+          },
+          "fill": null
+        },
+        {
+          "table": "item",
+          "addColumn": {
+            "id": "new-id",
+            "label": "new_id",
+            "sublabel": "uuid NULL",
+            "note": "Each value is a full 36-character UUID; the picture shows only its first 8 hex digits."
+          },
+          "fill": null
+        },
+        {
+          "table": "item",
+          "addColumn": {
+            "id": "new-owner-id",
+            "label": "new_owner_id",
+            "sublabel": "uuid NULL",
+            "note": "Holds the owner's full 36-character UUID; the picture shows only its first 8 hex digits."
+          },
+          "fill": null
+        }
+      ],
+      "focus": [
+        "user.new-id",
+        "item.new-id",
+        "item.new-owner-id"
+      ],
+      "callout": [
+        {
+          "at": "user",
+          "text": "CREATE EXTENSION IF NOT EXISTS uuid-ossp runs first"
+        }
+      ]
+    },
+    {
+      "title": "uuid_generate_v4() for every row",
+      "say": "Every existing user and item gets a random UUID in new_id from uuid_generate_v4. The values are random, not derived from the old integers. Then new_id is made NOT NULL on both tables.",
+      "apply": [
+        {
+          "table": "user",
+          "update": "r1",
+          "cells": {
+            "new-id": "a3f1c2d4-…"
+          }
+        },
+        {
+          "table": "user",
+          "update": "r2",
+          "cells": {
+            "new-id": "7c9e6679-…"
+          }
+        },
+        {
+          "table": "item",
+          "update": "r1",
+          "cells": {
+            "new-id": "1b4e28ba-…"
+          }
+        },
+        {
+          "table": "item",
+          "update": "r2",
+          "cells": {
+            "new-id": "e4d2c1b0-…"
+          }
+        },
+        {
+          "table": "item",
+          "update": "r3",
+          "cells": {
+            "new-id": "5f0c3e7a-…"
+          }
+        }
+      ],
+      "set": {
+        "user.new-id": {
+          "sublabel": "uuid NOT NULL"
+        },
+        "item.new-id": {
+          "sublabel": "uuid NOT NULL"
+        }
+      },
+      "mark": {
+        "user.new-id": "none",
+        "item.new-id": "none",
+        "item.new-owner-id": "none"
+      },
+      "focus": [
+        "user.new-id",
+        "item.new-id"
+      ]
+    },
+    {
+      "title": "Matched on user.id = item.owner_id",
+      "say": "Each item's new_owner_id is copied from its owner's new_id, matched on the old integers: an item with owner 4 gets the UUID of user 4. This is the step that keeps items linked to their owners.",
+      "apply": [
+        {
+          "table": "item",
+          "update": "r1",
+          "cells": {
+            "new-owner-id": "a3f1c2d4-…"
+          }
+        },
+        {
+          "table": "item",
+          "update": "r2",
+          "cells": {
+            "new-owner-id": "7c9e6679-…"
+          }
+        },
+        {
+          "table": "item",
+          "update": "r3",
+          "cells": {
+            "new-owner-id": "7c9e6679-…"
+          }
+        }
+      ],
+      "mark": {
+        "user#r1.new-id": "none",
+        "user#r2.new-id": "none",
+        "item#r1.new-id": "none",
+        "item#r2.new-id": "none",
+        "item#r3.new-id": "none"
+      },
+      "focus": [
+        "user.id",
+        "user.new-id",
+        "item.owner-id",
+        "item.new-owner-id"
+      ],
+      "pulse": [
+        "user#r2.id",
+        "item#r2.owner-id"
+      ],
+      "callout": [
+        {
+          "at": "item#r2.new-owner-id",
+          "text": "owner_id 4 matches user.id 4, so it gets that user's new UUID"
+        }
+      ]
+    },
+    {
+      "part": "Swap the columns",
+      "say": "Next the foreign key from item to user is dropped. With it gone, the integer columns go too: owner_id on item, then id on user and on item.",
+      "apply": [
+        {
+          "table": "item",
+          "removeColumn": "owner-id"
+        },
+        {
+          "table": "user",
+          "removeColumn": "id"
+        },
+        {
+          "table": "item",
+          "removeColumn": "id"
+        }
+      ],
+      "mark": {
+        "item#r1.new-owner-id": "none",
+        "item#r2.new-owner-id": "none",
+        "item#r3.new-owner-id": "none"
+      },
+      "focus": [
+        "item.owner-id",
+        "user.id",
+        "item.id"
+      ],
+      "callout": [
+        {
+          "at": "item.owner-id",
+          "text": "item_owner_id_fkey is dropped first"
+        }
+      ]
+    },
+    {
+      "say": "The UUID columns then take over the old names: new_id becomes id on both tables, and new_owner_id becomes owner_id.",
+      "set": {
+        "user.new-id": {
+          "label": "id"
+        },
+        "item.new-id": {
+          "label": "id"
+        },
+        "item.new-owner-id": {
+          "label": "owner_id"
+        }
+      },
+      "mark": {
+        "user.new-id": "changed",
+        "item.new-id": "changed",
+        "item.new-owner-id": "changed"
+      },
+      "focus": [
+        "user.new-id",
+        "item.new-id",
+        "item.new-owner-id"
+      ]
+    },
+    {
+      "say": "Finally the primary keys of both tables and the item-to-user foreign key are created again, now on the UUID columns. Items point at their owners by UUID.",
+      "set": {
+        "user.new-id": {
+          "sublabel": "uuid PRIMARY KEY"
+        },
+        "item.new-id": {
+          "sublabel": "uuid PRIMARY KEY"
+        },
+        "item.new-owner-id": {
+          "sublabel": "uuid NULL → user.id"
+        }
+      },
+      "mark": {
+        "user.new-id": "none",
+        "item.new-id": "none",
+        "item.new-owner-id": "none"
+      },
+      "focus": [
+        "user.new-id",
+        "item.new-id",
+        "item.new-owner-id"
+      ],
+      "pulse": [
+        "user.new-id",
+        "item.new-id",
+        "item.new-owner-id"
+      ]
+    },
+    {
+      "part": "After the upgrade",
+      "title": "Database and model disagree",
+      "say": "One thing did not carry over. owner_id was added as nullable and is never set to NOT NULL, so the database accepts an item with no owner, while the Item model says the field may not be empty.",
+      "camera": [
+        "item"
+      ],
+      "focus": [
+        "item.new-owner-id"
+      ],
+      "pulse": [
+        "item.new-owner-id"
+      ],
+      "callout": [
+        {
+          "at": "item.new-owner-id",
+          "text": "Database: NULL allowed. Item model: nullable=False"
+        }
+      ]
+    },
+    {
+      "say": "New rows get their ids in the app: the User and Item models default id to a fresh uuid4. A new item takes the UUID of the user who creates it as its owner_id.",
+      "camera": "all",
+      "apply": [
+        {
+          "table": "user",
+          "insert": {
+            "id": "r3",
+            "cells": {
+              "new-id": "2d9a7b14-…",
+              "email": "bob@example.com"
+            }
+          }
+        },
+        {
+          "table": "item",
+          "insert": {
+            "id": "r4",
+            "cells": {
+              "new-id": "8e1f4a2b-…",
+              "title": "Gift ideas",
+              "new-owner-id": "2d9a7b14-…"
+            }
+          }
+        }
+      ],
+      "focus": [
+        "user#r3",
+        "item#r4"
+      ],
+      "callout": [
+        {
+          "at": "user#r3.new-id",
+          "text": "default_factory=uuid.uuid4"
+        }
+      ]
+    },
+    {
+      "part": "Downgrade",
+      "title": "Original integers are lost",
+      "say": "Running downgrade would add integer columns back and number the rows 1, 2, 3 from sequences starting at 1. Nothing kept the old numbers, so Anna's old id 4 does not come back.",
+      "mark": {
+        "user#r3": "none",
+        "item#r4": "none"
+      },
+      "focus": [
+        "user.id",
+        "item.id"
+      ],
+      "callout": [
+        {
+          "at": "user",
+          "text": "downgrade numbers rows from user_id_seq, starting at 1"
+        },
+        {
+          "at": "user#r2.id",
+          "text": "Not stored anywhere after upgrade"
+        }
+      ]
+    }
+  ]
+}

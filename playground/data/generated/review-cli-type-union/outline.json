@@ -1,0 +1,67 @@
+{
+  "visuals": [
+    {
+      "id": "type-modifier-scope",
+      "template": "flow",
+      "title": "Why -tx -tl dropped symlinks, and how it filters now",
+      "question": "Why does fd --type executable --type symlink drop my symlinks, and what makes it a union now?",
+      "purpose": "The viewer sees how the --type values become FileTypes flags and follows one entry through should_ignore. Before the fix the executable check ran on every entry, so it removed the symlinks. Now it checks only regular files, and the empty check only files and directories.",
+      "mustShow": [
+        "FileTypes::from_types turns Executable into executables_only plus files = true, and Symlink into symlinks = true.",
+        "WorkerState::spawn_senders calls FileTypes::should_ignore once for each entry that matched the pattern and extension. A true result skips the entry.",
+        "Before, the executables_only clause ran on every entry type. A symlink whose target isn't executable, such as a broken symlink, was ignored even though --type symlink was given.",
+        "Now the executables_only clause applies only when entry_type.is_file(), so symlinks pass and are sent on to be printed. Non-executable regular files are still dropped.",
+        "The empty_only clause now applies only to files and directories. Before, filesystem::is_empty returned false for any symlink, so --type empty --type symlink showed no symlinks."
+      ],
+      "objects": [
+        "--type values: FileType in src/cli.rs",
+        "FileTypes::from_types: src/filetypes.rs",
+        "FileTypes flags: FileTypes in src/filetypes.rs",
+        "Walker filter step: WorkerState::spawn_senders in src/walk.rs",
+        "FileTypes::should_ignore: src/filetypes.rs",
+        "symlink type clause: FileTypes::should_ignore in src/filetypes.rs",
+        "executable clause: FileTypes::should_ignore in src/filetypes.rs",
+        "empty clause: FileTypes::should_ignore in src/filetypes.rs",
+        "executable() permission check: faccess::PathExt (external crate)",
+        "filesystem::is_empty: src/filesystem.rs",
+        "Result printing: ReceiverBuffer::print in src/walk.rs"
+      ],
+      "beats": [
+        "`--type executable --type symlink` arrives as two FileType values. from_types sets symlinks, executables_only and files, because executable implies regular files.",
+        "For each entry that matched the pattern, the walker in spawn_senders asks should_ignore whether to skip it.",
+        "Before: a broken symlink passes the per-type clauses, because symlinks were requested.",
+        "Before: next comes the executable clause, which checked every entry. The symlink fails faccess's executable() check, so should_ignore returns true and the symlink disappears. This is the reported bug.",
+        "After: the executable clause also requires entry_type.is_file(). The symlink skips the clause, gets sent as a result and reaches ReceiverBuffer::print.",
+        "After: a regular file that isn't executable still fails the executable clause and is dropped, so `-tx` alone behaves as before.",
+        "The empty clause gets the same scoping, limited to files and directories. filesystem::is_empty, which is always false for symlinks, no longer decides whether symlinks are kept."
+      ]
+    },
+    {
+      "id": "type-combination-results",
+      "template": "table",
+      "title": "What each --type combination returns, before and now",
+      "question": "Which --type combinations give different results now, and which stay the same?",
+      "purpose": "The viewer compares the outputs of the combinations the new tests cover, plus the ones whose behaviour follows from the code. Only combinations of a modifier with another type changed. The single modifiers and executable plus empty behave as before.",
+      "mustShow": [
+        "`--type executable` alone still lists only executable regular files (executable-file.sh in the test).",
+        "`--type executable --type symlink` now lists executable-file.sh plus every symlink, including the non-executable broken_symlink.",
+        "`--type empty` alone still lists 0_bytes.foo and dir_empty/. With `--type symlink` added, it now also lists broken_symlink and symlink, because from_types still enables files and directories when only empty and symlink are given.",
+        "`--type executable --type directory` now lists all directories. Before, a directory that failed the executable() permission check was dropped. No test covers this change.",
+        "`--type executable --type empty` is unchanged: both modifiers still apply to regular files, so only empty executable files are listed."
+      ],
+      "objects": [
+        "--type combination outcomes: FileTypes::should_ignore in src/filetypes.rs",
+        "Test cases: test_type_executable_combined_with_symlink and test_type_empty_combined_with_symlink in tests/tests.rs"
+      ],
+      "beats": [
+        "The table lists --type combinations as rows, with what fd printed before and what it prints now.",
+        "The single-modifier rows, `-tx` and `-te`, get the same result in both columns: scoping changes nothing when no other type is requested.",
+        "The `-tx -tl` row now adds every symlink, including broken_symlink, which the executable check used to remove.",
+        "The `-te -tl` row now adds broken_symlink and symlink, where it used to show no symlinks.",
+        "The `-tx -td` row changes too: directories are no longer checked for the executable permission. The new tests don't cover this row.",
+        "The `-tx -te` row stays the same: both modifiers still narrow regular files, so you get empty executables only."
+      ]
+    }
+  ],
+  "skipped": "The two new integration tests (Unix-only, skipped when run as root) and the CHANGELOG entry get no visual of their own; the tests' fixtures and expected outputs supply the rows of the second table. The visuals also leave out --follow, where a followed symlink counts as its target's type and so still gets the executable/empty checks. The new tests don't cover that case or modifiers combined with sockets, pipes or devices."
+}

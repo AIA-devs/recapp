@@ -7,7 +7,9 @@ export interface Moment {
   beatIndex: number;
   snapshotId: number | null;
   url: string | null;
+  openPath?: string[];
   selected?: SelectedElement;
+  onPage?: true;
 }
 
 export type QuestionStatus = "waiting" | "answering" | "done" | "failed";
@@ -34,6 +36,7 @@ export interface Question {
   actions: QuestionAction[];
   error: string | null;
   speech?: SpokenPart[];
+  goOn?: boolean;
 }
 
 export interface AnswerDelta {
@@ -65,6 +68,7 @@ export interface VisualPointing {
   ids: string[];
   text: string;
   time: number | null;
+  within?: string;
 }
 
 export interface SkippedElement {
@@ -79,6 +83,7 @@ export interface PointingReport {
   state: PointingState;
   applied: string[];
   skipped: SkippedElement[];
+  opened?: string;
 }
 
 export interface StreamClosed {

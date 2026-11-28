@@ -6,7 +6,7 @@ import { at, DIAGRAM, say, segmentOf } from "./testing.js";
 import { FrameClock } from "./clock.js";
 import { PlayerController } from "./controller.js";
 import { TestFrames } from "./testing.js";
-import { PLAY_WINDOW_MS, pointWith, selectedElementOf, visualOnScreen, VisualPointer, VisualSelection, visualMove, visualStepAt, type Pointing, type PointingResult } from "./visual.js";
+import { placeReportOf, PLAY_WINDOW_MS, pointWith, selectedElementOf, selectionAfter, selectionReportOf, visualOnScreen, VisualPlace, VisualPointer, VisualSelection, visualMove, visualStepAt, type Pointing, type PointingResult } from "./visual.js";
 
 const show = (step: number): Beat => ({ kind: "show", text: `Step ${step + 1}`, action: "", find: "", role: "", query: "", value: "", step });
 const open: Beat = { kind: "do", text: "Open the board", action: "goto", find: "", role: "", query: "", value: "/" };
@@ -57,21 +57,68 @@ test("a show beat is captioned like an action and its point shows the visual ins
   assert.ok(diagramOf({ ...drawnPoint(), scene: null }, 0));
 });
 
-test("a point with a picture and nothing to click shows the picture alone, and one with actions shows it beside the page, for visuals and diagrams alike", () => {
+test("a point with a picture and nothing to click shows the picture alone, for visuals and diagrams alike", () => {
   const alone = showWith([drawnPoint()]);
   assert.equal(frameAt(alone, 100).layout, "diagram");
-  const beside = showWith([drawnPoint([open])], [page]);
-  const frame = frameAt(beside, at(segmentOf(beside, 0, 2), 0.5));
-  assert.equal(frame.layout, "split");
-  assert.equal(frame.scene?.step, 0);
-  assert.equal(frame.picture?.snapshotId, 0);
+  assert.equal(frameAt(alone, 100).mixed, false);
   const later = showWith([{ title: "Page", relatesTo: [1], beats: [open], visual: none }, drawnPoint()], [page]);
   assert.equal(frameAt(later, at(segmentOf(later, 1, 0), 0.5)).layout, "diagram");
   assert.equal(frameAt(later, at(segmentOf(later, 0, 0), 0.9)).layout, "browser");
+  assert.equal(frameAt(later, at(segmentOf(later, 0, 0), 0.9)).mixed, false);
   const diagramAfterPage = showWith([{ title: "Page", relatesTo: [1], beats: [open], visual: none }, { ...drawnPoint(), scene: null }], [page]);
   assert.equal(frameAt(diagramAfterPage, at(segmentOf(diagramAfterPage, 1, 0), 0.5)).layout, "diagram");
-  const diagramWithPage = showWith([{ ...drawnPoint([open]), scene: null }], [page]);
-  assert.equal(frameAt(diagramWithPage, at(segmentOf(diagramWithPage, 0, 2), 0.5)).layout, "split");
+});
+
+test("in a point with actions and a visual, the stage has the page from an action and the visual from a show beat, never both", () => {
+  const point: Point = {
+    title: "Limit",
+    relatesTo: [1],
+    beats: [say("Here is the board."), open, say("It opened."), show(0), say("One goes through."), open, say("Back on the page."), show(1), say("Done.")],
+    visual: { kind: "mermaid", source: DIAGRAM, caption: "Fallback" },
+    template: "flow",
+    scene,
+  };
+  const snapshots: Snapshot[] = [{ ...page, beatIndex: 1 }, { ...page, id: 1, beatIndex: 5 }];
+  const played = showWith([point], snapshots);
+  const layoutAt = (beatIndex: number, progress = 0.5) => frameAt(played, at(segmentOf(played, 0, beatIndex), progress));
+  assert.equal(layoutAt(0).layout, "browser");
+  assert.equal(layoutAt(0).mixed, true);
+  assert.equal(layoutAt(1).layout, "browser");
+  assert.equal(layoutAt(2).layout, "browser");
+  assert.equal(layoutAt(3, 0).layout, "diagram");
+  assert.equal(layoutAt(3).scene?.step, 0);
+  assert.equal(layoutAt(4).layout, "diagram");
+  assert.equal(layoutAt(5, 0).layout, "browser");
+  assert.equal(layoutAt(5).scene?.step, 0);
+  assert.equal(layoutAt(6).layout, "browser");
+  assert.equal(layoutAt(7).layout, "diagram");
+  assert.equal(layoutAt(8, 0.99).layout, "diagram");
+  assert.equal(frameAt(played, played.timeline.duration).layout, "diagram");
+  assert.equal(frameAt(played, at(segmentOf(played, 0, 4), 0.5)).picture?.snapshotId, 0);
+});
+
+test("a point that opens with a show beat or says something before it starts on the visual", () => {
+  const first = showWith([drawnPoint([open])], [{ ...page, beatIndex: 0 }]);
+  assert.equal(frameAt(first, 0).layout, "browser");
+  const opening: Point = { ...drawnPoint(), beats: [say("Look at this."), show(0), open, say("On the page.")] };
+  const played = showWith([opening], [{ ...page, beatIndex: 2 }]);
+  assert.equal(frameAt(played, 0).layout, "diagram");
+  assert.equal(frameAt(played, at(segmentOf(played, 0, 1), 0.5)).layout, "diagram");
+  assert.equal(frameAt(played, at(segmentOf(played, 0, 3), 0.5)).layout, "browser");
+});
+
+test("a diagram with actions and no show beat is on the stage until the first action", () => {
+  const point: Point = { ...drawnPoint(), scene: null, beats: [say("How it works."), open, say("On the page.")] };
+  const played = showWith([point], [{ ...page, beatIndex: 1 }]);
+  assert.equal(frameAt(played, 0).layout, "diagram");
+  assert.equal(frameAt(played, at(segmentOf(played, 0, 1), 0.5)).layout, "browser");
+  assert.equal(frameAt(played, at(segmentOf(played, 0, 2), 0.5)).layout, "browser");
+});
+
+test("a point that follows one on the visual starts on its own opening", () => {
+  const played = showWith([drawnPoint(), { ...drawnPoint([open]), beats: [say("Next."), open, show(0)] }], [{ ...page, pointIndex: 1, beatIndex: 1 }]);
+  assert.equal(frameAt(played, at(segmentOf(played, 0, 5), 0.5)).layout, "diagram");
+  assert.equal(frameAt(played, at(segmentOf(played, 1, 0), 0.5)).layout, "browser");
 });
 
 test("seeking anywhere names the step of that moment, forwards and backwards", () => {
@@ -149,6 +196,59 @@ test("a selected element from the page is kept only with all its fields, cut to 
   assert.equal(selectedElementOf({ id: "db", label: "Store", type: "node" }), null);
   assert.equal(selectedElementOf({ id: "", label: "", type: "", text: "" }), null);
   assert.equal(selectedElementOf("db"), null);
+});
+
+test("every report of the selection replaces what is kept with what the picture shows now", () => {
+  const opened = { id: "api", label: "Orders API", type: "node", text: "The picture is opened to show what is inside \"Orders API\"." };
+  const outside = selectionReportOf({ openPath: [], items: [{ id: "api", label: "Orders API", type: "node", relations: [] }], text: "The viewer selected 1 object." });
+  assert.deepEqual(selectionAfter(opened, outside), { id: "api", label: "Orders API", type: "node", text: "The viewer selected 1 object." });
+  const two = selectionReportOf({ openPath: ["api"], items: [{ id: "queue", label: "Queue", type: "node" }, { id: "api", label: "Orders API", type: "node" }], text: "Two objects." });
+  assert.equal(selectionAfter(opened, two)?.id, "api");
+  assert.equal(selectionAfter(null, two)?.id, "queue");
+  const shrunk = selectionReportOf({ openPath: [], items: [{ id: "mailer", label: "Mailer", type: "node" }], text: "Mailer." });
+  assert.deepEqual(selectionAfter(opened, shrunk), { id: "mailer", label: "Mailer", type: "node", text: "Mailer." });
+  assert.equal(selectionAfter(opened, null), null);
+  assert.equal(selectionAfter(opened, selectionReportOf({ items: [], openPath: [], text: "" })), null);
+});
+
+test("a report of the selection from the library is read field by field", () => {
+  assert.equal(selectionReportOf(null), null);
+  assert.deepEqual(selectionReportOf({ items: [{ id: "a", label: "A", type: "node" }, { id: 3 }, null], openPath: ["x", 4, ""], text: "y".repeat(5000) }), {
+    items: [{ id: "a", label: "A", type: "node" }],
+    openPath: ["x"],
+    text: "y".repeat(4000),
+  });
+  assert.deepEqual(selectionReportOf({}), { items: [], openPath: [], text: "" });
+});
+
+test("the place in the visual belongs to its point, like the selection", () => {
+  const place = new VisualPlace();
+  let changes = 0;
+  place.subscribe(() => changes++);
+  const inside = { openPath: [{ id: "api", label: "Orders API" }], byViewer: true };
+  place.set(1, inside);
+  assert.deepEqual(place.at(1), inside);
+  assert.equal(place.at(0), null);
+  place.clear(0);
+  assert.deepEqual(place.at(1), inside);
+  place.clear();
+  assert.equal(place.at(1), null);
+  assert.equal(changes, 2);
+});
+
+test("a place from the library is read field by field, and no open node is no place", () => {
+  assert.deepEqual(placeReportOf({ sceneId: "s", step: 2, openPath: [{ id: "api", label: "Orders API" }, { id: "queue" }, { label: "x" }, "db"], byViewer: true, text: "Inside." }), {
+    openPath: [
+      { id: "api", label: "Orders API" },
+      { id: "queue", label: "queue" },
+      { id: "db", label: "db" },
+    ],
+    byViewer: true,
+  });
+  assert.deepEqual(placeReportOf({ openPath: [{ id: "api", label: "Orders API" }] }), { openPath: [{ id: "api", label: "Orders API" }], byViewer: false });
+  assert.equal(placeReportOf({ openPath: [], byViewer: true }), null);
+  assert.equal(placeReportOf(null), null);
+  assert.equal(placeReportOf("api"), null);
 });
 
 function pointed(time = 3000) {
@@ -277,4 +377,47 @@ test("returns the picture to its step when the viewer's own view hides what is p
   assert.deepEqual(opened.calls, ['point mail {"zoom":true}', "setStep 2", 'point mail {"zoom":true}']);
   const never = fakeViz(["limit"]);
   assert.deepEqual(pointWith(never.viz, { serial: 1, pointIndex: 1, ids: ["mail", "limit"], text: "" }, false), { drawn: true, applied: ["limit"], skipped: [{ id: "mail", reason: "hidden" }] });
+});
+
+function openingViz(drawn: string[], enterable: string[], inside: Record<string, string[]> = {}) {
+  const base = fakeViz(drawn);
+  const shown = [...drawn];
+  const viz = {
+    ...base.viz,
+    point(ids: readonly string[], options: { text?: string; zoom?: boolean }) {
+      base.calls.push(`point ${ids.join(",")} ${JSON.stringify(options)}`);
+      return { applied: ids.filter((id) => shown.includes(id)), skipped: ids.filter((id) => !shown.includes(id)).map((id) => ({ id, reason: "hidden" })) };
+    },
+    open(id: string | null) {
+      base.calls.push(`open ${id}`);
+      if (id === null || !enterable.includes(id)) return { applied: [], skipped: id === null ? [] : [{ id, reason: "no-inside" }] };
+      shown.push(...(inside[id] ?? []));
+      return { applied: [id], skipped: [] };
+    },
+  };
+  return { calls: base.calls, viz };
+}
+
+test("one element that can be entered is opened as the viewer's click opens it, and nothing is pointed at", () => {
+  const library = openingViz(["api", "mail"], ["api"], { api: ["limit"] });
+  assert.deepEqual(pointWith(library.viz, { serial: 1, pointIndex: 1, ids: ["api"], text: "Here" }, false), { drawn: true, applied: ["api"], skipped: [], opened: "api" });
+  assert.deepEqual(library.calls, ["open api"]);
+});
+
+test("an element that cannot be entered is pointed at, and one inside a closed node is pointed at once its node is opened", () => {
+  const plain = openingViz(["api", "mail"], ["api"]);
+  assert.deepEqual(pointWith(plain.viz, { serial: 1, pointIndex: 1, ids: ["mail"], text: "" }, false), { drawn: true, applied: ["mail"], skipped: [] });
+  assert.deepEqual(plain.calls, ["open mail", 'point mail {"zoom":true}']);
+  const nested = openingViz(["api", "mail"], ["api"], { api: ["limit"] });
+  assert.deepEqual(pointWith(nested.viz, { serial: 1, pointIndex: 1, ids: ["limit"], text: "", within: "api" }, false), { drawn: true, applied: ["limit"], skipped: [], opened: "api" });
+  assert.deepEqual(nested.calls, ["open limit", 'point limit {"zoom":true}', "setStep 2", 'point limit {"zoom":true}', "open api", 'point limit {"zoom":true}']);
+  const many = openingViz(["api", "mail"], ["api"]);
+  pointWith(many.viz, { serial: 1, pointIndex: 1, ids: ["api", "mail"], text: "" }, false);
+  assert.deepEqual(many.calls, ['point api,mail {"zoom":true}']);
+});
+
+test("a library without open points as before", () => {
+  const old = fakeViz(["api"]);
+  assert.deepEqual(pointWith(old.viz, { serial: 1, pointIndex: 1, ids: ["limit"], text: "", within: "api" }, false), { drawn: true, applied: [], skipped: [{ id: "limit", reason: "hidden" }] });
+  assert.deepEqual(old.calls, ['point limit {"zoom":true}', "setStep 2", 'point limit {"zoom":true}']);
 });

@@ -28,6 +28,28 @@ test("asks for the product on screen first only for a web product", () => {
   assert.doesNotMatch(prompt(null, run("api")), /on screen from the start/);
 });
 
+test("speaks as the one who built the product and says what was unchecked in its place", () => {
+  for (const kind of ["web_app", "api", "library"] as const) {
+    const text = prompt(null, run(kind));
+    assert.match(text, /speak as the one who built the product and knows it, never as if you were seeing it for the first time/);
+    assert.match(text, /unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it/);
+  }
+});
+
+test("asks for every action to be told in one short spoken sentence in the first person, within the spoken limit", () => {
+  for (const kind of ["web_app", "api"] as const) {
+    const text = prompt(null, run(kind));
+    assert.match(text, /A "do" beat is one action in the browser\. Its "text" is said aloud while the action happens/);
+    assert.match(text, /one short sentence in the first person saying what you do and, where it helps, why, such as "I type a second phone number, to show what happens when two people share a locker"/);
+    assert.match(text, /Never a bare label such as "Type another phone"/);
+    assert.match(text, /keep it under fifteen words/);
+    assert.doesNotMatch(text, /a few words in "text" describing it for the caption/);
+    assert.match(text, /Keep it short: three to seven points/);
+    assert.match(text, /Everything in say and do beats is spoken, at most 12,000 characters for the whole show/);
+  }
+  assert.doesNotMatch(prompt(null, run("library", "")), /Its "text" is said aloud while the action happens/);
+});
+
 test("leaves out browser steps when there is nothing to open", () => {
   const presentation: Presentation = {
     points: [
@@ -57,6 +79,7 @@ test("offers the catalog's templates for work with nothing to click, and keeps d
   assert.match(offered, /<templates>\n- flow: Use for a system of services and what travels between them\.\n<\/templates>/);
   assert.match(offered, /put the name of a template from this list in "template"/);
   assert.match(offered, /at most 3 in the show/);
+  assert.match(offered, /place its steps between the beats, each with a short sentence said while it plays/);
   assert.match(offered, /Set "step" to 0 on every beat and leave "visuals" as an empty list/);
   const plain = prompt(null, run("web_app"));
   assert.doesNotMatch(plain, /<templates>/);

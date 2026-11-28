@@ -99,3 +99,33 @@ test("reports whether it runs and tells listeners when it stops", () => {
   clock.pause();
   assert.equal(stops, 1);
 });
+
+test("takes its time from a leader while it has one, and tells it when it stops", () => {
+  const frames = new TestFrames();
+  const clock = new FrameClock(frames);
+  const asked: [number, number][] = [];
+  let stops = 0;
+  clock.follow({
+    next: (time, step) => {
+      asked.push([time, step]);
+      return time + step * 2;
+    },
+    stop: () => stops++,
+  });
+  clock.play();
+  frames.advance(32);
+  assert.deepEqual(asked, [
+    [0, 16],
+    [32, 16],
+  ]);
+  assert.equal(clock.now(), 64);
+  frames.advance(1000, 1000);
+  assert.equal(asked.at(-1)?.[1], 250, "a leader is given the same limited step");
+  clock.pause();
+  assert.equal(stops, 1);
+  clock.follow(null);
+  clock.play();
+  const before = clock.now();
+  frames.advance(16);
+  assert.equal(clock.now(), before + 16);
+});

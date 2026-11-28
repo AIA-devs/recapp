@@ -4,6 +4,7 @@ import { MAX_VISUALS, normalBeat, templateList } from "../visuals/fill.js";
 import { openLibrary, type CatalogEntry } from "../visuals/library.js";
 import type { Stage } from "./index.js";
 import { languageRule } from "./language.js";
+import { MAX_NARRATION_CHARACTERS } from "./narration.js";
 
 type Run = Brief["run"];
 
@@ -18,7 +19,7 @@ export function showMode(run: Run | null | undefined): ShowMode {
 
 const SAY = `- A "say" beat is what you say aloud, in "text". It will be spoken, so write the way a person talks to a colleague: short sentences, no code, no file names, nothing that has to be read out symbol by symbol.`;
 
-const DO = `- A "do" beat is one action in the browser, with a few words in "text" describing it for the caption.
+const DO = `- A "do" beat is one action in the browser. Its "text" is said aloud while the action happens, slowly enough to follow, and is its caption: one short sentence in the first person saying what you do and, where it helps, why, such as "I type a second phone number, to show what happens when two people share a locker". Never a bare label such as "Type another phone". The action waits until the sentence is said, so keep it under fifteen words and say anything longer in a say beat.
   - action "goto": "value" is the path to open, such as /signup.
   - action "click", "fill", "select" or "hover": say how to find the element with "find". Prefer "role" (with "role" such as button, link, textbox or checkbox, and "query" as its visible name), then "label" or "placeholder" (with "query" as that text), then "text", and "css" only when nothing else identifies it. "value" is what to type or which option to pick.
   - action "press": "value" is the key, such as Enter.
@@ -33,7 +34,7 @@ function animated(templates: CatalogEntry[]): string {
 ${templateList(templates)}
 </templates>
 
-You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on every other point. For other work that has nothing to click and no template fits, also set "visual" to a mermaid diagram; otherwise set the visual kind to "none" with empty strings.`;
+You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats, each with a short sentence said while it plays. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on every other point. For other work that has nothing to click and no template fits, also set "visual" to a mermaid diagram; otherwise set the visual kind to "none" with empty strings.`;
 }
 
 function screen(mode: ShowMode, run: Run | null | undefined, templates: CatalogEntry[]): string {
@@ -101,10 +102,11 @@ ${screen(mode, run, templates)}
 Set "step" to 0 on every beat and leave "visuals" as an empty list: both are for a later step.
 
 How to tell it:
+- You did this work and you are showing it to them: speak as the one who built the product and knows it, never as if you were seeing it for the first time or only now finding out how it looks.
 - ${opening}
 - Then show each thing they asked for, as it behaves now. In "relatesTo", give the numbers of their messages that the point answers.
-- Show what was decided without them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it.
-- Keep it short: three to seven points, and no beat that does not earn its place.
+- Show what was decided without them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".
+- Keep it short: three to seven points, and no beat that does not earn its place. Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
 
 ${languageRule(language)}`;
 }

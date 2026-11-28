@@ -1,0 +1,72 @@
+{
+  "visuals": [
+    {
+      "id": "uuid-migration-rows",
+      "template": "table",
+      "title": "How existing users and items get UUIDs",
+      "question": "What happens to the users and items we already have, and do items still point to their owners?",
+      "purpose": "The viewer sees step by step how the Alembic migration d98dd8ec85a3 gives every existing user and item a new random UUID and moves each item's owner link over, and what this leaves behind (a nullable owner_id, and a downgrade that cannot bring back the original integers).",
+      "mustShow": [
+        "upgrade() turns on the uuid-ossp extension and fills new_id on every existing user and item with uuid_generate_v4(), so the old integer ids are not kept anywhere.",
+        "item.new_owner_id is filled with the owner's new UUID by matching the old integer user.id = item.owner_id, which is what keeps each item linked to its owner.",
+        "The foreign key item_owner_id_fkey is dropped, the integer columns are dropped, the new columns are renamed to id and owner_id, and then user_pkey, item_pkey and item_owner_id_fkey are created again on the UUID columns.",
+        "The migrated item.owner_id column stays nullable in the database: it is added with nullable=True and never set to NOT NULL, while the Item model declares nullable=False.",
+        "downgrade() gives the rows new sequential integers from user_id_seq and item_id_seq. It does not bring back the original integer ids."
+      ],
+      "objects": [
+        "user table: backend/app/models.py User",
+        "item table: backend/app/models.py Item",
+        "upgrade: backend/app/alembic/versions/d98dd8ec85a3_edit_replace_id_integers_in_all_models_.py",
+        "downgrade: backend/app/alembic/versions/d98dd8ec85a3_edit_replace_id_integers_in_all_models_.py"
+      ],
+      "beats": [
+        "Before: user has integer ids such as 1 and 2, and item has integer ids with owner_id pointing at user.id through item_owner_id_fkey.",
+        "upgrade() turns on uuid-ossp and adds empty columns: new_id on user and item, and new_owner_id on item.",
+        "Every existing user and item gets a random UUID in new_id from uuid_generate_v4(), and new_id is then set to NOT NULL on both tables.",
+        "Each item's new_owner_id is copied from its owner's new_id, matched on the old integer user.id = item.owner_id. This step keeps the links between items and owners.",
+        "The foreign key is dropped, the integer id and owner_id columns are removed, and new_id and new_owner_id are renamed to id and owner_id.",
+        "user_pkey, item_pkey and item_owner_id_fkey are created again on the UUID columns. owner_id is still nullable in the database, even though the model says it may not be empty.",
+        "From now on new rows get their id from the app through default_factory=uuid.uuid4 on User.id and Item.id.",
+        "downgrade() would number the rows 1, 2, 3… again from new sequences, so the original integers are lost once upgrade has run."
+      ]
+    },
+    {
+      "id": "uuid-api-request",
+      "template": "flow",
+      "title": "How the API handles UUID ids now",
+      "question": "How does the API work with UUIDs now, from login to reading an item?",
+      "purpose": "The viewer follows one login and one item request and sees where the UUID travels: in the token, in the path parameter, in the database lookup and the owner check, and in the JSON response. The viewer also sees two places the change does not cover: tokens issued earlier and the frontend client types.",
+      "mustShow": [
+        "login_access_token passes user.id to create_access_token, which writes it as a string into sub. TokenPayload.sub changed from int to str, so get_current_user loads the user with session.get(User, token_data.sub).",
+        "read_item, update_item and delete_item (and read_user_by_id, update_user, delete_user) now declare the id path parameter as uuid.UUID, so a path like /items/999 fails FastAPI validation before the handler runs.",
+        "The owner check item.owner_id != current_user.id and create_item's owner_id = current_user.id now compare and store UUIDs.",
+        "ItemPublic and UserPublic declare id and owner_id as uuid.UUID, so they come back as UUID strings in JSON.",
+        "A token issued before the migration has an old integer in sub, which no longer matches any user id.",
+        "The generated frontend client in frontend/src/client/models.ts still types ItemPublic.id, owner_id and UserPublic.id as number. This change did not regenerate it."
+      ],
+      "objects": [
+        "Client: browser or API client",
+        "login_access_token: backend/app/api/routes/login.py",
+        "create_access_token: backend/app/core/security.py",
+        "get_current_user: backend/app/api/deps.py",
+        "TokenPayload: backend/app/models.py",
+        "read_item: backend/app/api/routes/items.py",
+        "create_item route: backend/app/api/routes/items.py",
+        "read_user_by_id: backend/app/api/routes/users.py",
+        "ItemPublic: backend/app/models.py",
+        "PostgreSQL user and item tables",
+        "frontend client models: frontend/src/client/models.ts"
+      ],
+      "beats": [
+        "Login: login_access_token authenticates the user and calls create_access_token with user.id. The token's sub now holds the UUID as a string.",
+        "The client calls GET /items/{id} with that token. get_current_user decodes it into TokenPayload, where sub is now a str, and loads the user from PostgreSQL with session.get(User, sub).",
+        "read_item takes id as uuid.UUID. A UUID goes through, and a non-UUID such as 999 fails validation before the handler runs. The user routes take user_id the same way.",
+        "session.get(Item, id) loads the item, and the owner check compares item.owner_id with current_user.id. Both are UUIDs now.",
+        "The response goes out as ItemPublic, with id and owner_id as UUID strings in the JSON.",
+        "Creating an item: the create_item route sets owner_id from current_user.id, and Item.id is generated in the app by uuid.uuid4.",
+        "Two loose ends: tokens issued before the migration still have an integer in sub that no longer matches any user, and the frontend client models still type the ids as number."
+      ]
+    }
+  ],
+  "skipped": "The test changes are left out: they compare against str(item.id) and use uuid.uuid4() instead of 999 for not-found cases. So are the sqlmodel bump from ^0.0.19 to ^0.0.20 with its poetry.lock churn, and crud.create_item's owner_id type change, which only follows the same pattern. The user routes appear only as a mention in the API visual, because they repeat the item-route change. The agent's report says nothing about running the tests or running the migration against a real database, so neither is shown as verified."
+}

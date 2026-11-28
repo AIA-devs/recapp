@@ -3,21 +3,25 @@ import { restoreTarget, stepsOf } from "../../../src/live-stage/target.js";
 import type { Show } from "../../../src/player/frame.js";
 
 async function lookOf(url: string): Promise<Uint8ClampedArray | null> {
-  const image = new Image();
-  image.decoding = "async";
-  image.src = url;
+  let picture: ImageBitmap;
   try {
-    await image.decode();
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    picture = await createImageBitmap(await response.blob(), { resizeWidth: LOOK_WIDTH, resizeHeight: LOOK_HEIGHT, resizeQuality: "medium" });
   } catch {
     return null;
   }
-  const canvas = document.createElement("canvas");
-  canvas.width = LOOK_WIDTH;
-  canvas.height = LOOK_HEIGHT;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return null;
-  context.drawImage(image, 0, 0, LOOK_WIDTH, LOOK_HEIGHT);
-  return context.getImageData(0, 0, LOOK_WIDTH, LOOK_HEIGHT).data;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = LOOK_WIDTH;
+    canvas.height = LOOK_HEIGHT;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return null;
+    context.drawImage(picture, 0, 0);
+    return context.getImageData(0, 0, LOOK_WIDTH, LOOK_HEIGHT).data;
+  } finally {
+    picture.close();
+  }
 }
 
 export async function beforeLooks(show: Show, urls: Map<string, string>): Promise<Map<number, boolean>> {

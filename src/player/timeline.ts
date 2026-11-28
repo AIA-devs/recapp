@@ -1,6 +1,6 @@
-import type { Segment, Timeline } from "../presentation.js";
+import type { Point, Segment, Timeline } from "../presentation.js";
+import { segmentPace } from "./pace.js";
 
-export const SWAP_AT = 0.72;
 export const BEAT_RESTART_MS = 600;
 export const POINT_RESTART_MS = 1500;
 
@@ -89,12 +89,17 @@ export interface Marks {
   snapshots: SnapshotMark[];
 }
 
-export function marksOf(timeline: Timeline): Marks {
+export function swapTime(points: readonly Point[], segment: Segment): number {
+  const beat = points[segment.pointIndex]?.beats[segment.beatIndex];
+  return beat ? segment.start + segmentPace(beat, segment).swapAt : segment.start;
+}
+
+export function marksOf(timeline: Timeline, points: readonly Point[]): Marks {
   return {
     chapters: playablePoints(timeline).map((pointIndex) => ({ pointIndex, start: pointRange(timeline, pointIndex).start, end: pointRange(timeline, pointIndex).end })),
     snapshots: timeline.segments
       .filter((segment) => segment.kind === "do")
-      .map((segment) => ({ time: segment.start + (segment.end - segment.start) * SWAP_AT, failed: segment.failed })),
+      .map((segment) => ({ time: swapTime(points, segment), failed: segment.failed })),
   };
 }
 

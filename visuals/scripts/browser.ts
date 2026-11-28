@@ -214,10 +214,10 @@ async function interaction(page: Page): Promise<void> {
   check("keyboard gestures fire interact select", JSON.stringify(await events(page)) === '["select","select"]', JSON.stringify(await events(page)));
 
   const api = await centre(page, '[data-id="api"]');
-  await page.mouse.dblclick(api.x, api.y);
+  await page.mouse.click(api.x, api.y);
   await page.waitForTimeout(600);
-  check("double-click opens a node in the view", JSON.stringify(await openPath(page)) === '["api"]', JSON.stringify(await openPath(page)));
-  check("double-click fires interact open once", JSON.stringify(await events(page)) === '["open"]', JSON.stringify(await events(page)));
+  check("a click enters a node with an inside", JSON.stringify(await openPath(page)) === '["api"]', JSON.stringify(await openPath(page)));
+  check("entering fires interact open once", JSON.stringify(await events(page)) === '["open"]', JSON.stringify(await events(page)));
   const handler = await centre(page, '[data-id="handler"]');
   await page.mouse.click(handler.x, handler.y);
   check("an inner object of a node opened by the viewer can be selected", JSON.stringify(await selection(page)) === '["handler"]', JSON.stringify(await selection(page)));
@@ -227,19 +227,21 @@ async function interaction(page: Page): Promise<void> {
   const back = await centre(page, ".rv-back circle");
   await page.mouse.click(back.x, back.y);
   await page.waitForTimeout(600);
-  const drawnHandler = await page.evaluate(() => {
-    const el = document.querySelector('#stage [data-id="handler"]');
-    return el ? getComputedStyle(el).visibility !== "hidden" && el.closest('[visibility="hidden"]') === null : false;
-  });
-  check("the back control closes the node", !drawnHandler);
+  const handlerDrawn = () =>
+    page.evaluate(() => {
+      const el = document.querySelector('#stage [data-id="handler"]');
+      return el ? getComputedStyle(el).visibility !== "hidden" && el.closest('[visibility="hidden"]') === null : false;
+    });
+  check("the back control closes the node", !(await handlerDrawn()));
   check("the back control fires interact open", JSON.stringify(await events(page)) === '["select","open"]', "");
   await page.mouse.dblclick(api.x, api.y);
   await page.waitForTimeout(600);
-  await events(page);
+  check("a double-click on a node with an inside enters it, one gesture", JSON.stringify(await events(page)) === '["open"]', "");
+  check("the second click of that double-click selects nothing inside", JSON.stringify(await selection(page)) === '["api"]', JSON.stringify(await selection(page)));
   await page.mouse.dblclick(empty.x + 1200, 40);
   await page.waitForTimeout(600);
-  check("double-click on empty space goes back", JSON.stringify(await openPath(page)) === "[]", JSON.stringify(await openPath(page)));
-  check("going back fires interact open once", JSON.stringify(await events(page)) === '["open"]', "");
+  check("double-click on empty space goes back", !(await handlerDrawn()) && (await selection(page)).length === 0, JSON.stringify(await selection(page)));
+  check("its first click clears at once, the second goes back", JSON.stringify(await events(page)) === '["select","open"]', "");
 
   await page.evaluate(() => (window as unknown as { viz: { setStep(n: number): Promise<unknown> } }).viz.setStep(2));
   await page.waitForTimeout(1200);

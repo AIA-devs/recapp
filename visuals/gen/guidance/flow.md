@@ -13,6 +13,11 @@ A flow is a picture of things that send work or data to each other. Its content 
 - **Edges** say who calls or sends to whom: `from` and `to` are node ids of the same level. `style`: `"sync"` (a call that waits for an answer, the default), `"async"` (fire and forget: an event, a queued job), `"data"` (data moving, such as replication or a file written). The label is short, at most about 18 characters: a method, a route, a verb (`INSERT`, `publish`, `GET /items`). Arguments and options go into the edge's `note` or `data`. An edge without `id` gets the id `"<from>-><to>"`; give an explicit `id` when two edges join the same two nodes. No edge from a node to itself.
 - **Groups** are labelled frames: a node joins one with `"group": "<group id>"`. Use them for a process, a host or a layer ("Backend", "Worker process"). Groups do not nest; at most four.
 - **Drill-down**: a node may hold a smaller flow in `inside` (`nodes`, `edges`, `groups`, `direction`). Use it when the story needs to go into one component, such as the functions of a handler. Inner objects share the id space of the visual. Edges never cross between levels. One level of depth is the norm. While the node is open, only it is drawn: its frame with the inner flow, and a short stub for each of its edges. Nothing outside it is drawn.
+- **Which nodes the viewer can enter.** In the show every node answers a click. A click on a node with `inside` enters it and shows its inner flow. A click on any other node pauses the show, and the agent asks the viewer what they want to know about it. Decide this for every node:
+  - a node the work added or changed, and that has parts worth showing, gets `inside` with those parts, even when no step opens it. The parts are the functions, handlers or steps the work added or changed in it, with the calls between them, two to six nodes, each with its `ref`;
+  - a node with nothing new gets no `inside`, even when it has parts: the agent answers about it from its `note`, `ref` and `data`;
+  - a changed node with nothing to show inside gets no `inside` either: an outside service, a store, a queue or a file whose change is one setting or one line. Say what changed in its `note` and `data`.
+  Keep within the limits: one level of `inside`, a second only for an inner node that has changed parts of its own, and at most 30 nodes on all levels together. When that is too many, enter only the nodes the story is about.
 - Draw the paths the story uses and the ones the work added or removed. An edge that no step uses and that the work did not touch is noise.
 - Up to twelve nodes and sixteen edges on one level. When the story needs more, move the inside of one component into `inside`, merge routine helpers into the node that calls them, or split the story into two visuals.
 - Keep it readable. The picture must be readable at `"camera": "all"` in a frame of 1280 by 720: labels at 11 px or more. What keeps it so is in your hands:
@@ -55,6 +60,8 @@ How to cut a flow into steps:
 - A status set to `active` and never reset, so every node ends up active.
 - Packets that say something different from `say`: the narration talks about the cache while the packet goes to the database.
 - Drawing every class of a module. Draw what the story moves through.
+- An `inside` on a node the work did not change, or on an outside service: the viewer enters it and finds nothing new.
+- A component in which the work added or changed several functions, drawn without `inside`: the viewer cannot go into it.
 
 ## Good and bad
 

@@ -1,6 +1,7 @@
 import { motionCurve } from "../core/curve.js";
 import type { CameraRegion, Motion } from "../core/frame.js";
 import { PICTURE } from "../core/picture.js";
+import { placeAt, placeKey, type Place } from "../core/place.js";
 import type { Program, ProgramScene } from "../core/program.js";
 import {
   atFor,
@@ -26,6 +27,7 @@ import { fitView, interpolateView, toScreen, viewTransform, type CameraView, typ
 export type InteractKind = "select" | "pan" | "zoom" | "open";
 
 export const VIEW_MS = 400;
+export const OPEN_MS = 800;
 export const HOVER_MS = 400;
 const ZOOM_OUT = 0.5;
 const KEEP_VISIBLE = 80;
@@ -45,8 +47,9 @@ export interface NotePlace {
 }
 
 export interface ViewerHooks {
-  placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport): NotePlace;
+  placeNote(text: string, anchor: Rect, view: SceneView, at: ViewAt, camera: CameraView, viewport: Viewport, size?: { width: number; height: number }): NotePlace;
   emitSelect(payload: SelectionPayload | null): void;
+  emitPlace(place: Place | null): void;
   emitInteract(kind: InteractKind): void;
   emitError(error: Error): void;
   invalidate(): void;
@@ -57,7 +60,14 @@ type CameraTarget = { kind: "step" } | { kind: "view"; view: CameraView } | { ki
 interface CameraMove {
   from: CameraView;
   to: CameraTarget;
-  start: number;
+  start: number | null;
+  duration: number;
+}
+
+interface OpenMove {
+  from: string | null;
+  start: number | null;
+  offset: number;
   duration: number;
 }
 
@@ -103,6 +113,8 @@ function encloses(outer: Rect, inner: Rect): boolean {
 export class Viewer {
   private selection: string[] = [];
   private emitted = "null";
+  private placed = "null";
+  private pathMoved = false;
   private hover: { id: string; since: number } | null = null;
   private backHot = false;
   private focus: string | null = null;
@@ -110,7 +122,7 @@ export class Viewer {
   private pointing: { ids: string[]; text: string | null } | null = null;
   private pointOpened: { before: string | null | undefined } | null = null;
   private open: string | null | undefined = undefined;
-  private openMove: { from: string | null; start: number } | null = null;
+  private openMove: OpenMove | null = null;
   private move: CameraMove | null = null;
   private last: Drawn | null = null;
   private signs: SignLayer | null = null;
@@ -120,6 +132,7 @@ export class Viewer {
   private readonly pointTip: Tip;
   private marqueeRect: Rect | null = null;
   private pointPlace: { key: string; place: NotePlace } | null = null;
+  private notePlace: { key: string; place: NotePlace } | null = null;
   onSelect: ((element: SelectedElement) => void) | null = null;
 
   constructor(
@@ -133,10 +146,12 @@ export class Viewer {
     private readonly signParent: Element,
     tipParent: Element,
     measure: Measure,
+    private readonly idPrefix = "rv",
   ) {
     this.marquee = new Marquee(doc, tipParent);
     this.noteTip = new Tip(doc, tipParent, measure, "note");
     this.pointTip = new Tip(doc, tipParent, measure, "point");
+    this.placed = placeKey(this.openPlace());
   }
 
   private where(): { entry: ProgramScene; local: number } {
@@ -179,12 +194,28 @@ export class Viewer {
     return this.selection;
   }
 
+  openPlace(): Place | null {
+    const { entry, local } = this.where();
+    const open = this.pointOpened ? this.pointOpened.before : this.open;
+    return placeAt(entry.scene, entry.engine.selection, { index: this.step(), step: local, sceneNumber: entry.index + 1, sceneCount: this.program.scenes.length }, open);
+  }
+
   private sync(): void {
     const payload = this.payload();
     const key = payloadKey(payload);
-    if (key === this.emitted) return;
-    this.emitted = key;
-    this.hooks.emitSelect(payload);
+    if (key !== this.emitted) {
+      this.emitted = key;
+      this.hooks.emitSelect(payload);
+    }
+    const place = this.openPlace();
+    const where = placeKey(place);
+    if (where === this.placed) return;
+    this.placed = where;
+    this.hooks.emitPlace(place);
+  }
+
+  private openKey(): string {
+    return JSON.stringify(this.scope()?.openPath ?? []);
   }
 
   private prune(): void {
@@ -212,6 +243,7 @@ export class Viewer {
   }
 
   discard(): void {
+    this.pathMoved = false;
     this.pointing = null;
     this.pointOpened = null;
     this.open = undefined;
@@ -220,23 +252,40 @@ export class Viewer {
     this.marqueeRect = null;
   }
 
+  private endHover(): void {
+    if (!this.hover) return;
+    this.hover = null;
+    this.hooks.invalidate();
+  }
+
+  hovered(): string | null {
+    return this.hover?.id ?? null;
+  }
+
   afterStep(sceneChanged: boolean): void {
+    this.endHover();
     if (sceneChanged) {
       this.selection = [];
-      this.hover = null;
       this.focus = null;
     }
     this.prune();
     this.sync();
   }
 
+  relayout(): void {
+    if (this.move?.to.kind === "view") this.move = null;
+    this.pointPlace = null;
+    this.notePlace = null;
+    if (this.last) this.last.shapes = null;
+  }
+
   returnToStep(): void {
-    const now = this.now();
     this.pointing = null;
     this.pointOpened = null;
     if (this.open !== undefined) {
-      this.openMove = { from: this.effectiveOpen(), start: now };
+      const from = this.effectiveOpen();
       this.open = undefined;
+      this.beginOpening(from, this.effectiveOpen(), VIEW_MS);
       this.prune();
       this.sync();
     }
@@ -244,23 +293,36 @@ export class Viewer {
     this.hooks.invalidate();
   }
 
+  private progress(move: OpenMove): number {
+    if (this.motion() === "reduced") return 1;
+    return move.start === null ? move.offset : Math.min(1, move.offset + (this.now() - move.start) / move.duration);
+  }
+
+  private beginOpening(from: string | null, to: string | null, duration = OPEN_MS): number {
+    const running = this.openMove;
+    const offset = running && from !== to && running.from === to ? Math.max(0, 1 - this.progress(running)) : 0;
+    this.openMove = { from, start: null, offset, duration };
+    this.endHover();
+    return (1 - offset) * duration;
+  }
+
   private setOpen(open: string | null, camera: CameraTarget): void {
     const from = this.effectiveOpen();
     this.open = open;
-    if (from !== open) this.openMove = { from, start: this.now() };
+    const duration = from !== open ? this.beginOpening(from, open) : VIEW_MS;
     this.prune();
     this.sync();
-    this.moveCamera(camera);
+    this.moveCamera(camera, duration);
   }
 
-  private moveCamera(to: CameraTarget): void {
+  private moveCamera(to: CameraTarget, duration = VIEW_MS): void {
     const from = this.last?.camera ?? null;
     if (!from) {
-      this.move = to.kind === "step" ? null : { from: { cx: 0, cy: 0, zoom: 1 }, to, start: this.now(), duration: 0 };
+      this.move = to.kind === "step" ? null : { from: { cx: 0, cy: 0, zoom: 1 }, to, start: null, duration: 0 };
       this.hooks.invalidate();
       return;
     }
-    this.move = { from, to, start: this.now(), duration: this.motion() === "reduced" ? 0 : VIEW_MS };
+    this.move = { from, to, start: null, duration: this.motion() === "reduced" ? 0 : duration };
     this.hooks.invalidate();
   }
 
@@ -275,7 +337,8 @@ export class Viewer {
     let p = 1;
     let from = to;
     if (this.openMove) {
-      p = this.motion() === "reduced" ? 1 : Math.min(1, (this.now() - this.openMove.start) / VIEW_MS);
+      if (this.openMove.start === null) this.openMove.start = this.now();
+      p = this.progress(this.openMove);
       from = this.openMove.from;
       if (p >= 1) this.openMove = null;
     }
@@ -292,6 +355,7 @@ export class Viewer {
   camera(stepCamera: CameraView, view: SceneView, at: ViewAt, viewport: Viewport): CameraView {
     const move = this.move;
     if (!move) return stepCamera;
+    if (move.start === null) move.start = this.now();
     const target = move.to.kind === "view" ? move.to.view : move.to.kind === "region" ? fitView(view.bounds(move.to.region, at), viewport) : stepCamera;
     const p = move.duration > 0 ? Math.min(1, (this.now() - move.start) / move.duration) : 1;
     if (p >= 1) {
@@ -403,13 +467,16 @@ export class Viewer {
   }
 
   begin(): string[] {
+    this.pathMoved = false;
     return [...this.selection];
   }
 
   finish(before: readonly string[], kind: InteractKind): void {
     this.hooks.emitInteract(kind);
+    const moved = this.pathMoved;
+    this.pathMoved = false;
     const after = this.selection;
-    if (sameSet(before, after) || after.length === 0 || !this.onSelect) return;
+    if ((sameSet(before, after) && !moved) || after.length === 0 || !this.onSelect) return;
     const payload = this.payload();
     const id = elementOf(before, after, this.tabOrder());
     const element = payload && id !== null ? selectedElement(payload, id) : null;
@@ -442,8 +509,10 @@ export class Viewer {
   }
 
   openInView(id: string): void {
+    const path = this.openKey();
     this.pointOpened = null;
     this.setOpen(id, { kind: "region", region: { kind: "open", id } });
+    if (this.openKey() !== path) this.pathMoved = true;
   }
 
   goBack(): boolean {
@@ -452,8 +521,10 @@ export class Viewer {
     if (current === null || !drill) return false;
     const holders = drill.holders(current);
     const parent = holders[holders.length - 1] ?? null;
+    const path = this.openKey();
     this.pointOpened = null;
     this.setOpen(parent, parent !== null ? { kind: "region", region: { kind: "open", id: parent } } : { kind: "step" });
+    if (this.openKey() !== path) this.pathMoved = true;
     return true;
   }
 
@@ -584,19 +655,47 @@ export class Viewer {
     return result;
   }
 
+  openFromCode(id: unknown): Resolved {
+    if (id === null) {
+      const had = this.open !== undefined || this.pointOpened !== null || this.pointing !== null;
+      const from = this.effectiveOpen();
+      this.pointing = null;
+      this.pointOpened = null;
+      this.pointPlace = null;
+      this.open = undefined;
+      const duration = from !== this.effectiveOpen() ? this.beginOpening(from, this.effectiveOpen()) : VIEW_MS;
+      this.prune();
+      this.sync();
+      if (had || this.move) this.moveCamera({ kind: "step" }, duration);
+      return { applied: [], skipped: [] };
+    }
+    if (!this.known(id)) return { applied: [], skipped: [{ id: String(id), reason: "unknown" }] };
+    const source = this.source();
+    const drill = source?.drill;
+    if (!source || !drill?.openable(id)) return { applied: [], skipped: [{ id, reason: "no-inside" }] };
+    if (reachableOpen(source, this.where().local, id) === undefined) return { applied: [], skipped: [{ id, reason: "hidden" }] };
+    this.pointing = null;
+    this.pointOpened = null;
+    this.pointPlace = null;
+    this.selection = [id];
+    this.setOpen(id, { kind: "region", region: { kind: "open", id } });
+    return { applied: [id], skipped: [] };
+  }
+
   clearPoint(): void {
     if (!this.pointing && !this.pointOpened) return;
     this.pointing = null;
     const opened = this.pointOpened;
     this.pointOpened = null;
+    let duration = VIEW_MS;
     if (opened) {
       const from = this.effectiveOpen();
       this.open = opened.before;
-      if (from !== this.effectiveOpen()) this.openMove = { from, start: this.now() };
+      if (from !== this.effectiveOpen()) duration = this.beginOpening(from, this.effectiveOpen());
       this.prune();
       this.sync();
     }
-    this.moveCamera({ kind: "step" });
+    this.moveCamera({ kind: "step" }, duration);
   }
 
   fit(ids: readonly unknown[] | undefined): Resolved {
@@ -621,7 +720,7 @@ export class Viewer {
     this.last = { view, at, camera, viewport, shapes: null };
     if (this.signsView !== view) {
       this.signs?.root.remove();
-      this.signs = new SignLayer(this.doc, this.signParent);
+      this.signs = new SignLayer(this.doc, this.signParent, `${this.idPrefix}s-sign`);
       this.signsView = view;
     }
     const project = (p: Spot) => toScreen(camera, viewport, p.x, p.y);
@@ -640,7 +739,7 @@ export class Viewer {
       pointed: this.pointing?.ids.includes(id) === true,
       opacity: objects?.get(id)?.visible ?? 1,
     }));
-    this.signs?.draw(entries, project);
+    this.signs?.draw(entries, project, entries.length > 0 ? (view.covers?.() ?? []) : []);
     this.signs?.drawBack(this.backCentre(), this.backHot);
     this.marquee.draw(this.marqueeRect);
     const bounds = { x: 8, y: 8, width: viewport.width - 16, height: viewport.height - 16 };
@@ -655,7 +754,20 @@ export class Viewer {
     const hover = this.hover;
     const note = hover && this.now() - hover.since >= HOVER_MS ? this.noteOf(hover.id) : null;
     const hoverBox = hover && note ? boxOf(hover.id) : null;
-    this.noteTip.draw(note?.title ?? null, hoverBox ? (note?.text ?? null) : null, hoverBox && note ? this.noteTip.place(hoverBox, this.noteTip.measureText(note.title, note.text), bounds) : null);
+    if (!hover || !note || !hoverBox) {
+      this.notePlace = null;
+      this.noteTip.draw(null, null, null);
+    } else {
+      const size = this.noteTip.measureText(note.title, note.text);
+      const noteKey = [hover.id, note.title, note.text, viewport.width, viewport.height, at.step, Math.round(camera.cx), Math.round(camera.cy), Math.round(camera.zoom * 200)].join("|");
+      if (!this.notePlace || (this.notePlace.key !== noteKey && settled)) this.notePlace = { key: noteKey, place: this.hooks.placeNote(`${note.title}\n${note.text}`, hoverBox, view, at, camera, viewport, size) };
+      const place = this.notePlace.place;
+      const cx = hoverBox.x + hoverBox.width / 2;
+      const cy = hoverBox.y + hoverBox.height / 2;
+      const x = Math.max(bounds.x, Math.min(bounds.x + bounds.width - size.width, cx + place.dx));
+      const y = Math.max(bounds.y, Math.min(bounds.y + bounds.height - size.height, cy + place.dy));
+      this.noteTip.draw(note.title, note.text, { x, y });
+    }
     const first = this.pointing?.ids[0];
     const pointText = this.pointing?.text ?? null;
     const pointBox = first !== undefined && pointText !== null ? boxOf(first) : null;
@@ -665,7 +777,7 @@ export class Viewer {
       return;
     }
     const key = [first, pointText, viewport.width, viewport.height, at.step, Math.round(camera.cx), Math.round(camera.cy), Math.round(camera.zoom * 200)].join("|");
-    if (!this.pointPlace || (this.pointPlace.key !== key && settled)) this.pointPlace = { key, place: this.hooks.placeNote(pointText, pointBox, view, at.step, camera, viewport) };
+    if (!this.pointPlace || (this.pointPlace.key !== key && settled)) this.pointPlace = { key, place: this.hooks.placeNote(pointText, pointBox, view, at, camera, viewport) };
     const place = this.pointPlace.place;
     const cx = pointBox.x + pointBox.width / 2;
     const cy = pointBox.y + pointBox.height / 2;

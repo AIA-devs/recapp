@@ -196,7 +196,7 @@ describe("review 3: mount, goTo and destroy as the core calls them (section 12)"
     m.goTo(1, { animate: true });
     host.run(928);
     const minMs = m.viz.steps[1]!.minMs;
-    expect(minMs).toBe(3600);
+    expect(minMs).toBe(7200);
     const live = picture(container.querySelector("svg")!);
     close();
     const reference = new FakeHost(1280, 720);
@@ -220,8 +220,8 @@ describe("review 3: mount, goTo and destroy as the core calls them (section 12)"
       return { t: Math.round(t), minMs };
     });
     expect(clocks).toEqual([
-      { t: 800, minMs: 1200 },
-      { t: Math.round((800 * 1200) / 900), minMs: 1200 },
+      { t: 800, minMs: 2400 },
+      { t: Math.round((800 * 2400) / 900), minMs: 2400 },
     ]);
   });
 

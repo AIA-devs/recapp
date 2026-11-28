@@ -1,3 +1,5 @@
+import { isGoOn } from "../conversation/goOn.js";
+
 export type MicState = "starting" | "ready" | "blocked" | "insecure" | "unsupported" | "denied" | "missing" | "failed";
 export type ServiceState = "unknown" | "ready" | "off" | "unreachable";
 export type Phase = "idle" | "hearing" | "transcribing" | "thinking" | "answering" | "answered";
@@ -29,8 +31,9 @@ export type VoiceEvent =
   | { type: "asked"; turn: number; id: string }
   | { type: "askFailed"; turn: number; reason: string }
   | { type: "answerStarted"; id: string }
-  | { type: "answerFinished"; id: string; failed: boolean; moved: boolean }
+  | { type: "answerFinished"; id: string; failed: boolean; moved: boolean; goOn?: boolean }
   | { type: "showPlaying" }
+  | { type: "stay" }
   | { type: "resume" };
 
 export type VoiceEffect =
@@ -41,7 +44,8 @@ export type VoiceEffect =
   | { type: "ask"; turn: number; text: string }
   | { type: "resumeIn"; ms: number }
   | { type: "cancelResume" }
-  | { type: "backToShow"; exact: boolean };
+  | { type: "backToShow"; exact: boolean }
+  | { type: "goOn" };
 
 export interface Step {
   state: VoiceState;
@@ -107,9 +111,10 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
       return { state: { ...state, phase: "transcribing" }, effects: [{ type: "transcribe", turn: state.turn }] };
     case "transcript": {
       const text = event.text.trim();
-      if (event.turn !== state.turn) return { state, effects: text === "" ? [] : [{ type: "ask", turn: event.turn, text }] };
+      if (event.turn !== state.turn) return { state, effects: text === "" || isGoOn(text) ? [] : [{ type: "ask", turn: event.turn, text }] };
       if (state.phase !== "transcribing") return { state, effects: [] };
       if (text === "") return { state: { ...state, phase: "idle", note: NOTHING_HEARD }, effects: [{ type: "backToShow", exact: true }] };
+      if (isGoOn(text)) return { state: { ...state, phase: "idle", said: text }, effects: [{ type: "goOn" }] };
       return { state: { ...state, phase: "thinking", said: text }, effects: [{ type: "ask", turn: event.turn, text }] };
     }
     case "transcribeFailed":
@@ -126,11 +131,15 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
       return { state: { ...state, phase: "answering" }, effects: [] };
     case "answerFinished":
       if (event.id !== state.questionId || (state.phase !== "thinking" && state.phase !== "answering")) return { state, effects: [] };
+      if (event.goOn && !event.failed) return { state: { ...state, phase: "idle" }, effects: [{ type: "goOn" }] };
       if (event.failed || event.moved) return { state: { ...state, phase: "idle" }, effects: [] };
       return { state: { ...state, phase: "answered" }, effects: [{ type: "resumeIn", ms: RESUME_AFTER_MS }] };
     case "showPlaying":
       if (state.phase === "hearing" || state.phase === "transcribing") return { state, effects: [{ type: "cancelResume" }] };
       return { state: { ...state, phase: "idle", said: "", questionId: null, note: null }, effects: [{ type: "cancelResume" }, { type: "stopAnswer" }] };
+    case "stay":
+      if (state.phase !== "answered") return { state, effects: [] };
+      return { state: { ...state, phase: "idle" }, effects: [{ type: "cancelResume" }] };
     case "resume":
       if (state.phase !== "idle" && state.phase !== "answered") return { state, effects: [] };
       return { state: { ...state, phase: "idle" }, effects: [{ type: "backToShow", exact: false }] };
@@ -267,9 +276,9 @@ export function notedLine(text: string): string {
 export function conversationCaption({ state, saying, noted, question }: CaptionSource): ConversationCaption | null {
   if (state.phase === "hearing" || state.phase === "transcribing") return { kind: "hearing", text: "" };
   if (noted) return { kind: "note", text: notedLine(noted) };
+  if (state.questionId !== null && question?.status === "failed") return { kind: "note", text: `The answer failed. ${question.error ?? "No reason was given."}` };
+  if (saying !== null && saying !== "") return { kind: "answer", text: saying };
   if (state.questionId !== null && question) {
-    if (question.status === "failed") return { kind: "note", text: `The answer failed. ${question.error ?? "No reason was given."}` };
-    if (saying !== null && saying !== "") return { kind: "answer", text: saying };
     if (question.status === "done" && (question.speech?.length ?? 0) === 0 && question.answer.trim() !== "") return { kind: "answer", text: question.answer.trim() };
   }
   if (state.said !== "") return { kind: "said", text: state.said };

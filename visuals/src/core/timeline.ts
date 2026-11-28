@@ -36,7 +36,7 @@ export const TIMING = {
   main: 800,
   short: 300,
   message: 500,
-  packetPerEdge: 1200,
+  packetPerEdge: 2400,
   wait: 300,
   pause: 1500,
   reduced: 200,
@@ -199,22 +199,25 @@ export function actionProgress(action: Action | undefined, t: number): number {
   return clamp01((t - action.start) / action.duration);
 }
 
-export function packetProgress(timeline: StepTimeline, action: Action, t: number): number | null {
+export function packetClock(timeline: StepTimeline, action: Action, t: number): number | null {
+  if (t < action.start) return null;
   const runEnd = timeline.runEnd;
-  const end = action.start + action.duration;
-  if (t < runEnd || timeline.packetSpan === null) {
-    if (t >= action.start && t < end) return (t - action.start) / action.duration;
-    return null;
-  }
+  if (t < runEnd || timeline.packetSpan === null) return t - action.start;
   const { p0, p1 } = timeline.packetSpan;
   const first = runEnd + TIMING.pause;
-  if (t < first) return null;
+  if (t < first) return t - action.start;
   const period = p1 - p0 + TIMING.pause;
   const k = Math.floor((t - first) / period);
-  const local = t - (first + k * period);
   const offset = action.start - p0;
-  if (local >= offset && local < offset + action.duration) return (local - offset) / action.duration;
-  return null;
+  const local = t - (first + k * period) - offset;
+  if (local >= 0) return local;
+  return k > 0 ? local + period : t - action.start;
+}
+
+export function packetProgress(timeline: StepTimeline, action: Action, t: number): number | null {
+  const clock = packetClock(timeline, action, t);
+  if (clock === null || clock >= action.duration) return null;
+  return clock / action.duration;
 }
 
 /** When the momentary fields of step N−1 have left (3.8, What leaves). */

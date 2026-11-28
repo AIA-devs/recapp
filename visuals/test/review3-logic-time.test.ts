@@ -124,15 +124,15 @@ describe("review 3: an open node at depth 2, schedules by hand (3.8, section 5)"
 
   it("opening two levels at once: camera on the innermost, open outermost first, packets inside wait for the open, waiting changes follow their packets", () => {
     expect(table(input, 1)).toEqual({
-      rows: ["camera [h] 0+800", "open [api,h] 0+800", "focus [] 800+800", "packet:0 [p,q] 800+1200", "packet:1 [q,p] 800+1200", "set:q [q] 2000+300", "pulse:p [p] 2000+300"],
-      minMs: 2300,
+      rows: ["camera [h] 0+800", "open [api,h] 0+800", "focus [] 800+800", "packet:0 [p,q] 800+2400", "packet:1 [q,p] 800+2400", "set:q [q] 3200+300", "pulse:p [p] 3200+300"],
+      minMs: 3500,
     });
   });
 
   it("closing from depth 2 to the top: innermost first, camera back to all, an object shown at that step has no appear and makes nothing wait", () => {
     expect(table(input, 2)).toEqual({
-      rows: ["camera [] 0+800", "open [h,api] 0+800", "packet:0 [web,api,db] 800+2400", "set:db [db] 3200+300"],
-      minMs: 3500,
+      rows: ["camera [] 0+800", "open [h,api] 0+800", "packet:0 [web,api,db] 800+4800", "set:db [db] 5600+300"],
+      minMs: 5900,
     });
   });
 
@@ -144,7 +144,7 @@ describe("review 3: an open node at depth 2, schedules by hand (3.8, section 5)"
     const steps = clone(input);
     (steps["steps"] as Json[])[2] = { open: "api", send: [{ path: ["h", "v"] }] };
     (steps["steps"] as Json[])[3] = { open: null };
-    expect(table(steps, 2)).toEqual({ rows: ["camera [api] 0+800", "open [h] 0+800", "packet:0 [h,v] 800+1200"], minMs: 2000 });
+    expect(table(steps, 2)).toEqual({ rows: ["camera [api] 0+800", "open [h] 0+800", "packet:0 [h,v] 800+2400"], minMs: 3200 });
   });
 
   it("with reduced motion every action is a 200 ms fade at its start, waiting changes at T0", () => {
@@ -174,21 +174,21 @@ describe("review 3: the frame of the depth-2 open (3.8, section 5)", () => {
   });
 
   it("packets inside fly from T0, vanish on arrival, and repeat after the run", () => {
-    const mid = frameOf(input, 1, 1400);
+    const mid = frameOf(input, 1, 2000);
     expect(mid.packets.map((p) => [p.key, Number(p.fraction.toFixed(6))])).toEqual([
       ["packet:0", 0.5],
       ["packet:1", 0.5],
     ]);
-    expect(frameOf(input, 1, 2100).packets).toEqual([]);
-    expect(frameOf(input, 1, 3000).packets).toEqual([]);
-    expect(frameOf(input, 1, 4400).packets.map((p) => Number(p.fraction.toFixed(6)))).toEqual([0.5, 0.5]);
-    expect(frameOf(input, 1, 6500 + 600).packets.map((p) => Number(p.fraction.toFixed(6)))).toEqual([0.5, 0.5]);
+    expect(frameOf(input, 1, 3300).packets).toEqual([]);
+    expect(frameOf(input, 1, 4000).packets).toEqual([]);
+    expect(frameOf(input, 1, 6200).packets.map((p) => Number(p.fraction.toFixed(6)))).toEqual([0.5, 0.5]);
+    expect(frameOf(input, 1, 8900 + 1200).packets.map((p) => Number(p.fraction.toFixed(6)))).toEqual([0.5, 0.5]);
   });
 
   it("loops inside: the busy dots from 0 of the step, the pulse ring from the start of its waiting action", () => {
     const f = frameOf(input, 1, 5000);
     expect(f.busyPhase).toBeCloseTo(200 / 1200, 6);
-    expect(f.objects.get("p")?.pulses[0]?.phase).toBeCloseTo(0.5, 6);
+    expect(f.objects.get("p")?.pulses[0]?.phase).toBeCloseTo(600 / 1200, 6);
     expect(f.loops).toBe(true);
     expect(frameOf(input, 1, 5000, "reduced").busyPhase).toBe(0);
   });
@@ -206,8 +206,8 @@ describe("review 3: the frame of the depth-2 open (3.8, section 5)", () => {
     expect(late.objects.get("web->x")?.visible).toBeCloseTo(0.5, 6);
     expect(late.open.get("h")).toBeCloseTo(0.5, 6);
     expect(late.open.get("api")).toBeCloseTo(0.5, 6);
-    expect(frameOf(input, 2, 6200).packets.map((p) => Number(p.fraction.toFixed(6)))).toEqual([0.5]);
-    expect(frameOf(input, 2, 4000).packets).toEqual([]);
+    expect(frameOf(input, 2, 9800).packets.map((p) => Number(p.fraction.toFixed(6)))).toEqual([0.5]);
+    expect(frameOf(input, 2, 6600).packets).toEqual([]);
   });
 
   it("with reduced motion the open is a 200 ms cross-fade and the packets stand still at the end of their paths from their fade on", () => {
@@ -240,12 +240,12 @@ describe("review 3: retime and seek during an open (section 11, 3.8)", () => {
 
   it("a later open keeps the other starts, and its waiting changes keep their packets", () => {
     expect(table(input, 1, { open: 1000 })).toEqual({
-      rows: ["camera [h] 0+800", "focus [] 800+800", "packet:0 [p,q] 800+1200", "packet:1 [q,p] 800+1200", "open [api,h] 1000+800", "set:q [q] 2000+300", "pulse:p [p] 2000+300"],
-      minMs: 2300,
+      rows: ["camera [h] 0+800", "focus [] 800+800", "packet:0 [p,q] 800+2400", "packet:1 [q,p] 800+2400", "open [api,h] 1000+800", "set:q [q] 3200+300", "pulse:p [p] 3200+300"],
+      minMs: 3500,
     });
     expect(table(input, 1, { "packet:0": 0 })).toEqual({
-      rows: ["camera [h] 0+800", "open [api,h] 0+800", "packet:0 [p,q] 0+1200", "focus [] 800+800", "packet:1 [q,p] 800+1200", "set:q [q] 1200+300", "pulse:p [p] 2000+300"],
-      minMs: 2300,
+      rows: ["camera [h] 0+800", "open [api,h] 0+800", "packet:0 [p,q] 0+2400", "focus [] 800+800", "packet:1 [q,p] 800+2400", "set:q [q] 2400+300", "pulse:p [p] 3200+300"],
+      minMs: 3500,
     });
   });
 

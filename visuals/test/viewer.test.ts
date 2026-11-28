@@ -213,6 +213,23 @@ describe("pan and zoom", () => {
     expect(hit).toEqual({ kind: "object", id: "db" });
   });
 
+  it("a relayout after a zoom shows the step's camera, not empty space", () => {
+    const r = rig(shopScene(), 1);
+    const db = spot(r, "db");
+    for (let i = 0; i < 3; i++) {
+      wheel(r, db, -200);
+      r.host.frame(16);
+    }
+    r.host.resize(390, 700);
+    r.host.run(100);
+    const zoomed = worldTransform(r);
+    const fresh = rig(shopScene(), 1);
+    fresh.host.resize(390, 700);
+    fresh.host.run(100);
+    expect(zoomed).toBe(worldTransform(fresh));
+    expect(viewerOf(r.viz).spotOf("db")).not.toBeNull();
+  });
+
   it("the step's camera action no longer moves a panned camera, and the next step discards the pan", () => {
     const scene = shopScene();
     (scene["steps"] as Record<string, unknown>[])[1]!["camera"] = ["db"];
@@ -260,64 +277,129 @@ describe("pan and zoom", () => {
 });
 
 describe("opening and closing by the viewer", () => {
-  it("a double-click on a node with an inside selects it, opens it and fires interact once", () => {
+  it("a click on a node with an inside selects it, enters it, fires interact open once and calls onSelect at once", () => {
     const r = rig(shopScene(), 1);
-    const api = spot(r, "api");
-    click(r, api);
-    r.host.frame(60);
-    click(r, api);
+    click(r, spot(r, "api"));
     expect(r.interacts).toEqual(["open"]);
     expect(r.elements.map((e) => e.id)).toEqual(["api"]);
+    expect(r.elements[0]?.payload.openPath).toEqual(["api"]);
     expect(r.viz.getSelection()?.openPath).toEqual(["api"]);
     settle(r);
     expect(r.interacts).toEqual(["open"]);
     expect(r.viz.getSelection()?.items[0]?.relations.map((x) => x.role)).toEqual(["contains", "contains", "contains"]);
     click(r, spot(r, "handler"));
     expect(selected(r)).toEqual(["handler"]);
+    expect(r.interacts).toEqual(["open", "select"]);
     expect(r.elements[r.elements.length - 1]?.payload.openPath).toEqual(["api"]);
     expect(r.elements[r.elements.length - 1]).toEqual(describeElement(visualOf(shopScene()), "handler", 1));
   });
 
-  it("a single click on a node with an inside is a click, reported once the double-click time is over", () => {
+  it("a click on a node without an inside selects it and enters nothing", () => {
     const r = rig(shopScene(), 1);
-    click(r, spot(r, "api"));
-    expect(selected(r)).toEqual(["api"]);
-    expect(r.interacts).toEqual([]);
+    click(r, spot(r, "db"));
+    expect(r.interacts).toEqual(["select"]);
+    expect(r.elements.map((e) => e.id)).toEqual(["db"]);
+    expect(r.viz.getSelection()?.openPath).toEqual([]);
     settle(r);
     expect(r.interacts).toEqual(["select"]);
-    expect(r.elements.map((e) => e.id)).toEqual(["api"]);
+    expect(viewerOf(r.viz).canGoBack()).toBe(false);
   });
 
-  it("a double-click on empty space goes back and keeps what is still drawn", () => {
-    const r = rig(shopScene(), 2);
+  it("a double-click on a node with an inside is one gesture: the second click is swallowed", () => {
+    const r = rig(shopScene(), 1);
+    const api = spot(r, "api");
+    click(r, api);
+    r.host.frame(60);
+    click(r, api);
+    settle(r);
+    expect(r.interacts).toEqual(["open"]);
+    expect(r.elements.map((e) => e.id)).toEqual(["api"]);
+    expect(selected(r)).toEqual(["api"]);
+    expect(r.viz.getSelection()?.openPath).toEqual(["api"]);
+  });
+
+  it("a later click at the same place, after the double-click time, is a click of its own", () => {
+    const r = rig(shopScene(), 1);
+    const api = spot(r, "api");
+    click(r, api);
+    settle(r);
+    click(r, api);
+    expect(r.interacts).toEqual(["open", "select"]);
+  });
+
+  it("nothing waits: select from code right after a click is not reported to onSelect", () => {
+    const r = rig(shopScene(), 1);
+    click(r, spot(r, "api"));
+    r.viz.select(["web"]);
+    settle(r);
+    expect(r.elements.map((e) => e.id)).toEqual(["api"]);
+    expect(r.interacts).toEqual(["open"]);
+  });
+
+  it("shift-click on a node with an inside only adds it to the selection", () => {
+    const r = rig(shopScene(), 1);
+    click(r, spot(r, "db"));
+    click(r, spot(r, "api"), true);
+    settle(r);
+    expect(selected(r)).toEqual(["api", "db"]);
+    expect(r.viz.getSelection()?.openPath).toEqual([]);
+    expect(r.interacts).toEqual(["select", "select"]);
+  });
+
+  it("a click on empty space inside clears, and a double-click there goes back with the selection the first click left", () => {
+    const r = rig(shopScene(), 1);
     click(r, spot(r, "api"));
     settle(r);
-    click(r, spot(r, "api->db"), true);
+    click(r, spot(r, "handler"));
+    const at = empty(r);
+    click(r, at);
+    expect(r.viz.getSelection()).toBeNull();
+    expect(r.viz.getSelection()?.openPath ?? viewerOf(r.viz).canGoBack()).toBe(true);
+    r.host.frame(50);
+    click(r, at);
+    expect(r.interacts).toEqual(["open", "select", "select", "open"]);
     settle(r);
-    expect(selected(r)).toEqual(["api", "api->db"]);
+    expect(viewerOf(r.viz).canGoBack()).toBe(false);
+    expect(viewerOf(r.viz).drawnIds().has("db")).toBe(true);
+    expect(r.viz.getSelection()).toBeNull();
+  });
+
+  it("with no node open, a double-click on empty space is two clicks", () => {
+    const r = rig(shopScene(), 1);
+    click(r, spot(r, "db"));
     const at = empty(r);
     click(r, at);
     r.host.frame(50);
     click(r, at);
-    expect(r.interacts.slice(-1)).toEqual(["open"]);
-    settle(r);
-    expect(r.viz.getSelection()?.openPath).toEqual([]);
-    expect(selected(r)).toEqual(["api", "api->db"]);
-    expect(viewerOf(r.viz).drawnIds().has("db")).toBe(true);
-    expect(r.interacts.filter((k) => k === "open").length).toBe(1);
+    expect(r.interacts).toEqual(["select", "select", "select"]);
+    expect(r.viz.getSelection()).toBeNull();
   });
 
   it("opening drops the ids that stop being drawn and fires select", () => {
     const r = rig(shopScene(), 1);
     r.viz.select(["db", "web"]);
     const count = r.selects.length;
-    const api = spot(r, "api");
-    click(r, api, true);
-    r.host.frame(30);
-    click(r, api, true);
+    click(r, spot(r, "api"));
     settle(r);
     expect(selected(r)).toEqual(["api"]);
     expect(r.selects.length).toBeGreaterThan(count);
+  });
+
+  it("the cursor shows what a click does: zoom-in on a node it enters, pointer on any other object, none on empty space", () => {
+    const r = rig(shopScene(), 1);
+    const move = (at: { x: number; y: number }) => {
+      pointer(r, "pointermove", at.x, at.y);
+      return r.root.style.cursor;
+    };
+    expect(move(spot(r, "api"))).toBe("zoom-in");
+    expect(move(spot(r, "db"))).toBe("pointer");
+    expect(move(spot(r, "api->db"))).toBe("pointer");
+    expect(move(empty(r))).toBe("");
+    click(r, spot(r, "api"));
+    settle(r);
+    expect(move(spot(r, "handler"))).toBe("pointer");
+    const back = viewerOf(r.viz).backSpot() as { x: number; y: number };
+    expect(move(back)).toBe("pointer");
   });
 
   it("the back control in the frame title goes back one level", () => {
@@ -336,10 +418,7 @@ describe("opening and closing by the viewer", () => {
 
   it("the next step discards what the viewer opened", () => {
     const r = rig(shopScene(), 0);
-    const api = spot(r, "api");
-    click(r, api);
-    r.host.frame(30);
-    click(r, api);
+    click(r, spot(r, "api"));
     settle(r);
     expect(viewerOf(r.viz).drawnIds().has("handler")).toBe(true);
     r.mounted.goTo(1, { animate: true });
@@ -378,15 +457,17 @@ describe("keyboard", () => {
     expect(viewerOf(r.viz).focused()).toBeNull();
   });
 
-  it("Enter twice opens a node, Backspace goes back", () => {
+  it("Enter on a node with an inside enters it at once, a second Enter only keeps it selected, Backspace goes back", () => {
     const r = rig(shopScene(), 1);
     key(r, "Tab");
     key(r, "Tab");
     key(r, "Tab");
     expect(viewerOf(r.viz).focused()).toBe("api");
     key(r, "Enter");
-    key(r, "Enter");
     expect(r.interacts).toEqual(["open"]);
+    key(r, "Enter");
+    expect(r.interacts).toEqual(["open", "select"]);
+    r.interacts.splice(1);
     expect(r.viz.getSelection()?.openPath).toEqual(["api"]);
     settle(r);
     key(r, "Backspace");
@@ -524,7 +605,7 @@ describe("select, point and the rules of onSelect", () => {
 });
 
 describe("describeElement and onSelect agree", () => {
-  it("for every object type of flow, inner objects included", () => {
+  it("for every object type of flow, inner objects included, selected without entering", () => {
     for (const step of [1, 2]) {
       const r = rig(shopScene(), step);
       const order = viewerOf(r.viz).tabOrder();
@@ -534,7 +615,7 @@ describe("describeElement and onSelect agree", () => {
         const id = viewerOf(r.viz).focused();
         expect(id).toBe(order[i]);
         key(r, "Escape");
-        key(r, "Enter");
+        key(r, "Enter", true);
         r.host.run(450, 50);
         const element = r.elements[r.elements.length - 1];
         expect(element?.id).toBe(id);
@@ -544,4 +625,13 @@ describe("describeElement and onSelect agree", () => {
       expect([...types].sort()).toEqual(["edge", "group", "node"]);
     }
   }, 30000);
+
+  it("a node a click entered is described open, with itself in openPath", () => {
+    const r = rig(shopScene(), 1);
+    click(r, spot(r, "api"));
+    const element = r.elements[0];
+    expect(element?.payload.openPath).toEqual(["api"]);
+    expect(element?.text).toContain("It is open");
+    expect(describeElement(visualOf(shopScene()), "api", 1)?.payload.openPath).toEqual([]);
+  });
 });

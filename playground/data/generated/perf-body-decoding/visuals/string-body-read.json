@@ -1,0 +1,767 @@
+{
+  "template": "flow",
+  "data": {
+    "title": "Reading a JSON body: decode once, not per chunk",
+    "summary": "How rawBody now reads string bodies as raw Buffers, counts them by length and decodes them once in onEnd, where before it decoded, rescanned and concatenated every chunk.",
+    "direction": "right",
+    "nodes": [
+      {
+        "id": "run",
+        "kind": "function",
+        "label": "ContentTypeParser.run",
+        "sublabel": "picks the parser",
+        "note": "Looks up the parser for the Content-Type. String and buffer parsers (asString or asBuffer) are handed to rawBody, which reads the payload stream.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "ContentTypeParser.prototype.run",
+            "line": 192
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "ContentTypeParser.prototype.run",
+            "line": 214
+          }
+        ],
+        "data": {
+          "rawBody if": "asString or asBuffer"
+        }
+      },
+      {
+        "id": "json-parser",
+        "kind": "generic",
+        "label": "application/json Parser",
+        "sublabel": "asString: true",
+        "note": "The built-in entry new Parser(true, false, bodyLimit, defaultJsonParser). asString is true, as it is for text/plain, so every JSON POST is read by rawBody.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "ContentTypeParser",
+            "line": 37
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "Parser",
+            "line": 349
+          }
+        ],
+        "data": {
+          "asString": true,
+          "asBuffer": false,
+          "fn": "defaultJsonParser",
+          "text/plain": "also asString: true"
+        }
+      },
+      {
+        "id": "payload",
+        "kind": "generic",
+        "label": "payload stream",
+        "sublabel": "kRequestPayloadStream or raw",
+        "note": "The request body stream: the stream a preParsing hook returned, or request.raw. rawBody listens for 'data', 'end' and 'error' and calls resume().",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "rawBody",
+            "line": 257
+          },
+          {
+            "file": "lib/hooks.js",
+            "symbol": "preParsingHookRunner",
+            "line": 329
+          }
+        ],
+        "data": {
+          "set by": "preParsing hook or raw"
+        }
+      },
+      {
+        "id": "set-encoding",
+        "kind": "function",
+        "label": "setEncoding('utf8')",
+        "sublabel": "StringDecoder per request",
+        "group": "raw-body",
+        "change": "removed",
+        "note": "Removed. For string parsers, rawBody called payload.setEncoding('utf8'), so each request got a StringDecoder and every chunk reached onData already decoded.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "rawBody",
+            "line": 245
+          }
+        ],
+        "data": {
+          "old line": 260,
+          "per request": "new StringDecoder"
+        }
+      },
+      {
+        "id": "on-data",
+        "kind": "function",
+        "label": "onData",
+        "sublabel": "per chunk",
+        "group": "raw-body",
+        "change": "changed",
+        "note": "Before, it counted each decoded chunk with Buffer.byteLength. Now it counts Buffer bytes with chunk.length, checks bodyLimit and pushes the chunk into chunks.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onData",
+            "line": 268
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onData",
+            "line": 273
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onData",
+            "line": 278
+          }
+        ],
+        "data": {
+          "before": "Buffer.byteLength(chunk)",
+          "after": "chunk.length",
+          "old line": 269,
+          "limit": "bodyLimit"
+        }
+      },
+      {
+        "id": "buffer-from",
+        "kind": "function",
+        "label": "Buffer.from(chunk)",
+        "sublabel": "string chunks only",
+        "group": "raw-body",
+        "change": "added",
+        "hidden": true,
+        "note": "Added. A custom preParsing stream may still emit strings, so onData turns each one into a Buffer first. It is then counted and stored like any other chunk.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onData",
+            "line": 271
+          }
+        ]
+      },
+      {
+        "id": "body-string",
+        "kind": "generic",
+        "label": "body += chunk",
+        "sublabel": "string concat",
+        "group": "raw-body",
+        "change": "removed",
+        "note": "Removed. For string parsers, the body was built by appending each decoded chunk to a string, and onEnd passed that string to the parser.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onData",
+            "line": 268
+          }
+        ],
+        "data": {
+          "old line": 283,
+          "old init": "let body = ''"
+        }
+      },
+      {
+        "id": "chunks",
+        "kind": "generic",
+        "label": "chunks",
+        "sublabel": "Buffer[]",
+        "group": "raw-body",
+        "change": "added",
+        "hidden": true,
+        "note": "Added: const chunks = []. Holds the raw Buffer chunks for both string and buffer parsers until onEnd.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "rawBody",
+            "line": 256
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onData",
+            "line": 286
+          }
+        ],
+        "data": {
+          "type": "Buffer[]"
+        }
+      },
+      {
+        "id": "on-end",
+        "kind": "function",
+        "label": "onEnd",
+        "sublabel": "on 'end'",
+        "group": "raw-body",
+        "change": "changed",
+        "note": "Runs on 'end'. Checks Content-Length against the bytes received, builds the body once as a string or a Buffer, and calls parser.fn(request, body, done).",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onEnd",
+            "line": 289
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onEnd",
+            "line": 302
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onEnd",
+            "line": 307
+          }
+        ],
+        "data": {
+          "checks": "Content-Length"
+        }
+      },
+      {
+        "id": "decode",
+        "kind": "function",
+        "label": "toString('utf8')",
+        "sublabel": "decode once",
+        "group": "raw-body",
+        "change": "added",
+        "hidden": true,
+        "note": "Added. One decode per body: a single chunk is decoded with chunks[0].toString('utf8') and not copied. Several are joined with Buffer.concat first, so split characters stay whole.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onEnd",
+            "line": 311
+          }
+        ],
+        "data": {
+          "1 chunk": "no copy",
+          "several chunks": "concat, then decode"
+        }
+      },
+      {
+        "id": "buffer-concat",
+        "kind": "function",
+        "label": "Buffer.concat copy",
+        "sublabel": "buffer parsers",
+        "group": "raw-body",
+        "change": "changed",
+        "hidden": true,
+        "note": "Buffer parsers still get Buffer.concat(chunks, receivedLength). It is always a copy, so they never get a view over the shared socket read buffer.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onEnd",
+            "line": 317
+          }
+        ],
+        "data": {
+          "length": "receivedLength",
+          "why copy": "no socket buffer view"
+        }
+      },
+      {
+        "id": "default-json-parser",
+        "kind": "function",
+        "label": "defaultJsonParser",
+        "sublabel": "secureJsonParse(body)",
+        "note": "The fn of the application/json parser. It gets the same string as before and parses it with secureJsonParse.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "defaultJsonParser",
+            "line": 332
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "getDefaultJsonParser",
+            "line": 327
+          }
+        ],
+        "data": {
+          "gets": "string",
+          "parses with": "secureJsonParse"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "run",
+        "to": "json-parser",
+        "label": "getParser",
+        "note": "run looks up the Parser for the request's Content-Type and checks asString and asBuffer.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "ContentTypeParser.prototype.run",
+            "line": 193
+          }
+        ]
+      },
+      {
+        "from": "run",
+        "to": "payload",
+        "label": "rawBody()",
+        "note": "For a string or buffer parser, run calls rawBody. rawBody attaches onData and onEnd to the payload stream and calls payload.resume().",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "ContentTypeParser.prototype.run",
+            "line": 215
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "rawBody",
+            "line": 263
+          }
+        ]
+      },
+      {
+        "from": "payload",
+        "to": "set-encoding",
+        "label": "Buffer chunk",
+        "style": "data",
+        "change": "removed",
+        "note": "Before: with setEncoding('utf8'), each raw chunk went through the stream's StringDecoder."
+      },
+      {
+        "from": "set-encoding",
+        "to": "on-data",
+        "label": "string chunk",
+        "style": "data",
+        "change": "removed",
+        "note": "Before: onData got decoded strings, so it had to rescan each one with Buffer.byteLength to count bytes."
+      },
+      {
+        "from": "payload",
+        "to": "on-data",
+        "label": "Buffer chunk",
+        "style": "data",
+        "change": "added",
+        "hidden": true,
+        "note": "Now: no setEncoding, so the stream's raw Buffer chunks go straight to onData.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "rawBody",
+            "line": 263
+          }
+        ]
+      },
+      {
+        "from": "on-data",
+        "to": "buffer-from",
+        "label": "if string",
+        "change": "added",
+        "hidden": true,
+        "note": "Only when a custom preParsing stream emits a string chunk.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onData",
+            "line": 270
+          }
+        ]
+      },
+      {
+        "from": "on-data",
+        "to": "body-string",
+        "label": "body += chunk",
+        "style": "data",
+        "change": "removed",
+        "note": "Before: each decoded chunk was appended to the body string."
+      },
+      {
+        "from": "on-data",
+        "to": "chunks",
+        "label": "chunks.push",
+        "style": "data",
+        "change": "added",
+        "hidden": true,
+        "note": "Now: after the byte count and the bodyLimit check, the Buffer is pushed into chunks.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onData",
+            "line": 286
+          }
+        ]
+      },
+      {
+        "from": "body-string",
+        "to": "on-end",
+        "label": "body",
+        "style": "data",
+        "change": "removed",
+        "note": "Before: onEnd passed the concatenated string straight to the parser."
+      },
+      {
+        "from": "chunks",
+        "to": "on-end",
+        "label": "chunks",
+        "style": "data",
+        "change": "added",
+        "hidden": true,
+        "note": "Now: onEnd builds the body from the collected Buffers."
+      },
+      {
+        "from": "on-end",
+        "to": "decode",
+        "label": "string parser",
+        "change": "added",
+        "hidden": true,
+        "note": "asString: decode the whole body once.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onEnd",
+            "line": 308
+          }
+        ]
+      },
+      {
+        "from": "on-end",
+        "to": "buffer-concat",
+        "label": "buffer parser",
+        "hidden": true,
+        "note": "asBuffer: join the chunks into a new Buffer.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onEnd",
+            "line": 317
+          }
+        ]
+      },
+      {
+        "from": "on-end",
+        "to": "default-json-parser",
+        "label": "parser.fn(body)",
+        "note": "onEnd calls the parser's fn with the finished body. For JSON that is the decoded string, as before.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "onEnd",
+            "line": 320
+          }
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "raw-body",
+        "label": "rawBody",
+        "change": "changed",
+        "note": "Reads the body for string and buffer parsers. On a JSON POST profile, the report measured about 6% of busy CPU here before this change.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "symbol": "rawBody",
+            "line": 245
+          }
+        ],
+        "data": {
+          "busy CPU before": "~6% (profile)",
+          "18 B JSON": "+4.3% req/s",
+          "888 B JSON": "+3.4% req/s",
+          "157 KB multi-byte": "+22.9% req/s"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "A JSON POST",
+      "say": "A JSON POST reaches ContentTypeParser.run. The built-in JSON parser is a string parser, so run hands the request to rawBody, which reads the payload stream.",
+      "focus": [
+        "run",
+        "json-parser",
+        "payload",
+        "raw-body"
+      ],
+      "send": [
+        {
+          "path": [
+            "run",
+            "json-parser"
+          ],
+          "label": "application/json",
+          "tone": "request"
+        },
+        {
+          "path": [
+            "run",
+            "payload"
+          ],
+          "label": "read body",
+          "tone": "request"
+        }
+      ],
+      "callout": [
+        {
+          "at": "json-parser",
+          "text": "asString: true, the same as text/plain"
+        }
+      ]
+    },
+    {
+      "part": "Before",
+      "title": "Before: decode every chunk",
+      "say": "Before this change, rawBody called setEncoding with UTF-8 on the payload stream for string parsers. So each request got its own string decoder, and every chunk was decoded into a string as it arrived.",
+      "focus": [
+        "payload",
+        "set-encoding",
+        "on-data"
+      ],
+      "send": [
+        {
+          "path": [
+            "payload",
+            "set-encoding"
+          ],
+          "label": "Buffer chunk",
+          "tone": "data"
+        },
+        {
+          "path": [
+            "set-encoding",
+            "on-data"
+          ],
+          "label": "string chunk",
+          "tone": "data"
+        }
+      ],
+      "pulse": [
+        "set-encoding"
+      ],
+      "callout": [
+        {
+          "at": "set-encoding",
+          "text": "New StringDecoder per request"
+        }
+      ]
+    },
+    {
+      "say": "onData then rescanned each decoded chunk with Buffer.byteLength, only to count bytes for the body limit, and appended it to the body string. The report puts this body reading at about 6% of busy CPU.",
+      "focus": [
+        "on-data",
+        "body-string"
+      ],
+      "send": [
+        {
+          "path": [
+            "on-data",
+            "body-string"
+          ],
+          "label": "string chunk",
+          "tone": "data"
+        }
+      ],
+      "set": {
+        "on-data": {
+          "status": "busy"
+        }
+      },
+      "callout": [
+        {
+          "at": "on-data",
+          "text": "Buffer.byteLength(chunk) on every chunk, for bodyLimit"
+        },
+        {
+          "at": "raw-body",
+          "text": "~6% of busy CPU in a JSON POST profile"
+        }
+      ]
+    },
+    {
+      "part": "After",
+      "title": "After: count raw bytes",
+      "say": "Now setEncoding is gone, so raw Buffer chunks go straight into onData. It adds chunk.length to the byte count, checks the body limit, and pushes the Buffer into chunks.",
+      "hide": [
+        "set-encoding",
+        "body-string",
+        "payload->set-encoding",
+        "set-encoding->on-data",
+        "on-data->body-string",
+        "body-string->on-end"
+      ],
+      "show": [
+        "payload->on-data",
+        "chunks",
+        "on-data->chunks",
+        "chunks->on-end"
+      ],
+      "set": {
+        "on-data": {
+          "status": null
+        }
+      },
+      "focus": [
+        "payload",
+        "on-data",
+        "chunks"
+      ],
+      "send": [
+        {
+          "path": [
+            "payload",
+            "on-data"
+          ],
+          "label": "Buffer chunk",
+          "tone": "data"
+        },
+        {
+          "path": [
+            "on-data",
+            "chunks"
+          ],
+          "label": "Buffer",
+          "tone": "data"
+        }
+      ],
+      "callout": [
+        {
+          "at": "on-data",
+          "text": "receivedLength += chunk.length"
+        }
+      ]
+    },
+    {
+      "say": "A custom preParsing stream may still emit strings. onData turns each one into a Buffer with Buffer.from, so it is counted and stored like any other chunk.",
+      "show": [
+        "buffer-from",
+        "on-data->buffer-from"
+      ],
+      "focus": [
+        "payload",
+        "on-data",
+        "buffer-from"
+      ],
+      "send": [
+        {
+          "path": [
+            "payload",
+            "on-data"
+          ],
+          "label": "string chunk",
+          "tone": "data"
+        },
+        {
+          "path": [
+            "on-data",
+            "buffer-from",
+            "on-data"
+          ],
+          "label": "Buffer.from",
+          "tone": "data"
+        }
+      ],
+      "pulse": [
+        "buffer-from"
+      ]
+    },
+    {
+      "say": "When the stream ends, onEnd decodes the whole body once. A single chunk is decoded with no copy; several are joined with Buffer.concat first, so a character split across chunks stays whole.",
+      "show": [
+        "decode",
+        "on-end->decode"
+      ],
+      "focus": [
+        "chunks",
+        "on-end",
+        "decode"
+      ],
+      "send": [
+        {
+          "path": [
+            "chunks",
+            "on-end"
+          ],
+          "label": "Buffer[]",
+          "tone": "data"
+        },
+        {
+          "path": [
+            "on-end",
+            "decode"
+          ],
+          "label": "whole body",
+          "tone": "data"
+        }
+      ],
+      "pulse": [
+        "decode"
+      ],
+      "callout": [
+        {
+          "at": "decode",
+          "text": "1 chunk: no copy. Several: Buffer.concat, then decode"
+        }
+      ]
+    },
+    {
+      "say": "Buffer parsers take the other branch. They still get a copy made by Buffer.concat, so they never receive a view over the shared socket read buffer.",
+      "show": [
+        "buffer-concat",
+        "on-end->buffer-concat"
+      ],
+      "focus": [
+        "on-end",
+        "buffer-concat"
+      ],
+      "send": [
+        {
+          "path": [
+            "on-end",
+            "buffer-concat"
+          ],
+          "label": "Buffer copy",
+          "tone": "data"
+        }
+      ],
+      "callout": [
+        {
+          "at": "buffer-concat",
+          "text": "Always a copy, never a view over the socket buffer"
+        }
+      ]
+    },
+    {
+      "say": "For JSON, onEnd passes the decoded string to defaultJsonParser. It gets the same string as before and parses it with secureJsonParse.",
+      "focus": [
+        "decode",
+        "on-end",
+        "default-json-parser"
+      ],
+      "send": [
+        {
+          "path": [
+            "decode",
+            "on-end",
+            "default-json-parser"
+          ],
+          "label": "string",
+          "tone": "data"
+        }
+      ],
+      "set": {
+        "default-json-parser": {
+          "status": "ok"
+        }
+      }
+    },
+    {
+      "part": "Result",
+      "say": "In the report's benchmarks, median requests per second went up 4.3% for an 18 byte JSON body, 3.4% for 888 bytes, and 22.9% for a 157 kilobyte body with multi-byte characters.",
+      "camera": "all",
+      "pulse": [
+        "raw-body"
+      ],
+      "callout": [
+        {
+          "at": "raw-body",
+          "text": "+4.3% (18 B), +3.4% (888 B), +22.9% (157 KB multi-byte) req/s"
+        }
+      ]
+    }
+  ]
+}

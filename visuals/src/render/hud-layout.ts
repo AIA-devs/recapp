@@ -14,6 +14,8 @@ export const HUD = {
   notePadX: 11,
   notePadY: 8,
   noteGap: 16,
+  noteDot: 3.2,
+  textAnchorRoom: 4,
 } as const;
 
 export function titleWidth(viewportWidth: number): number {

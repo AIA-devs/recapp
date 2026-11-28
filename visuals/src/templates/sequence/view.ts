@@ -1,9 +1,10 @@
+import { HUD } from "../../render/hud-layout.js";
 import type { CameraRegion } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
-import type { CameraState, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
+import type { CameraState, Cover, Framing, Obstacles, Outline, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, union, type Point } from "../../layout/geometry.js";
 import { TEXT } from "../../render/fonts.js";
-import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, RingSet, weight, type RingShape } from "../../render/facts.js";
+import { badgeWidthFor, BadgeSlot, dimOpacity, GLYPH_HALF, GlyphSlot, pair, RingSet, weight, type RingShape } from "../../render/facts.js";
 import { kindGlyph, markGlyph, statusGlyph } from "../../render/glyphs.js";
 import { ARROW, LineView } from "../../render/line.js";
 import { wrap } from "../../render/measure.js";
@@ -13,8 +14,9 @@ import type { SequenceEngine } from "./engine.js";
 import type { ObjectFrame, SequenceFrame } from "./frame.js";
 import { computeSequenceLayout, layoutAspect, type PlacedHead, type PlacedMessage, type SequenceLayout } from "./layout.js";
 import type { SequenceModel } from "./model.js";
-import { HEAD, shapePaths, type ShapePaths } from "./shapes.js";
+import { HEAD, headTextTop, shapePaths, type ShapePaths } from "./shapes.js";
 import type { SequenceState } from "./state.js";
+import { sequenceShapes } from "./select.js";
 
 const GLYPH_R = 9;
 const OBSTACLE = { head: 6, label: 3, glyph: GLYPH_R } as const;
@@ -97,8 +99,24 @@ class HeadView {
     return count;
   }
 
+  private shown = 0;
+
+  covers(): Cover[] {
+    if (this.shown <= 0) return [];
+    const { x, y } = this.placed.rect;
+    return [this.status.cover((key) => (key === "idle" ? null : GLYPH_HALF.status(key)), x, y), this.mark.cover(GLYPH_HALF.mark, x, y), this.badge.cover(x, y)].filter((cover): cover is Cover => cover !== null);
+  }
+
+  outline(): Outline | null {
+    if (this.placed.box.shape === "box") return null;
+    const { x, y } = this.placed.rect;
+    const ring = this.paths.ring;
+    return { d: this.paths.body, x, y, box: { x: x + ring.x, y: y + ring.y, width: ring.width, height: ring.height } };
+  }
+
   draw(f: ObjectFrame, busyPhase: number): void {
     const opacity = f.visible * dimOpacity(f);
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     setOpacity(this.lifeline, opacity);
     if (opacity <= 0) return;
@@ -118,7 +136,7 @@ class HeadView {
       setOpacity(outline.el, share);
     });
     const textHeight = Math.max(1, this.lines(f.label.to)) * TEXT.label.line;
-    const top = box.textTop + (box.textBottom - box.textTop - textHeight) / 2;
+    const top = headTextTop(box, textHeight);
     const anchor = box.centred ? "middle" : "start";
     pair(f.label).forEach(([value, share], i) => {
       const block = this.labels[i];
@@ -318,8 +336,7 @@ export class SequenceView implements SceneView<SequenceFrame> {
     const state = this.state(at.step);
     const label = view.labelRect(state.objects.get(id)?.status);
     const mid = view.line.geometry.mid;
-    const markRoom = view.placed.label.markRoom;
-    return label ? { ...label, x: label.x + markRoom, width: Math.max(1, label.width - markRoom) } : { x: mid.x - 5, y: mid.y - 5, width: 10, height: 10 };
+    return label ? inflate(label, HUD.textAnchorRoom) : { x: mid.x - 5, y: mid.y - 5, width: 10, height: 10 };
   }
 
   obstacles(step: number): Obstacles {
@@ -360,6 +377,33 @@ export class SequenceView implements SceneView<SequenceFrame> {
       const f = frame.objects.get(id);
       if (f) view.draw(f, frame.drawing.get(id));
     }
+  }
+
+  covers(): readonly Cover[] {
+    const out: Cover[] = [];
+    for (const view of this.heads.values()) out.push(...view.covers());
+    for (const view of this.messages.values()) out.push(...view.line.covers());
+    return out;
+  }
+
+  shapes(at: ViewAt<SequenceFrame>): Shape[] {
+    const shapes = sequenceShapes(
+      this.engine,
+      (id) => {
+        const head = this.heads.get(id);
+        return head ? { rect: head.placed.rect, radius: HEAD.radius } : undefined;
+      },
+      (id) => {
+        const view = this.messages.get(id);
+        return view ? { points: view.line.geometry.samples, label: (status) => view.labelRect(status) } : undefined;
+      },
+      at,
+    );
+    return shapes.map((shape) => {
+      if (shape.form !== "body") return shape;
+      const outline = this.heads.get(shape.id)?.outline();
+      return outline ? { ...shape, outline } : shape;
+    });
   }
 
   destroy(): void {
