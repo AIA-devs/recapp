@@ -1,0 +1,129 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "Combinations",
+ "direction": "right",
+ "nodes": [
+  {
+   "id": "x",
+   "kind": "service",
+   "label": "Dimmed one",
+   "change": "changed",
+   "group": "grp"
+  },
+  {
+   "id": "y",
+   "kind": "external",
+   "label": "Stripe",
+   "change": "added"
+  },
+  {
+   "id": "z",
+   "kind": "service",
+   "label": "Opens",
+   "change": "removed",
+   "inside": {
+    "nodes": [
+     {
+      "id": "z1",
+      "kind": "function",
+      "label": "first"
+     },
+     {
+      "id": "z2",
+      "kind": "function",
+      "label": "second"
+     }
+    ],
+    "edges": [
+     {
+      "from": "z1",
+      "to": "z2"
+     }
+    ]
+   },
+   "group": "grp"
+  },
+  {
+   "id": "w",
+   "kind": "user",
+   "label": "Customer",
+   "change": "added"
+  },
+  {
+   "id": "v",
+   "kind": "database",
+   "label": "Ledger",
+   "change": "removed"
+  }
+ ],
+ "edges": [
+  {
+   "from": "w",
+   "to": "x",
+   "label": "pay"
+  },
+  {
+   "from": "x",
+   "to": "y",
+   "label": "charge"
+  },
+  {
+   "from": "x",
+   "to": "z"
+  },
+  {
+   "from": "z",
+   "to": "v",
+   "label": "write",
+   "change": "removed"
+  }
+ ],
+ "groups": [
+  {
+   "id": "grp",
+   "label": "Billing",
+   "change": "changed"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Combos.",
+   "set": {
+    "x": {
+     "status": "error",
+     "badge": "3 errors"
+    },
+    "w": {
+     "status": "active",
+     "badge": "VIP"
+    },
+    "y": {
+     "status": "busy",
+     "badge": "slow"
+    },
+    "v": {
+     "status": "off",
+     "badge": "old"
+    },
+    "grp": {
+     "badge": "team B"
+    }
+   },
+   "focus": [
+    "y",
+    "w"
+   ]
+  },
+  {
+   "say": "Open with status.",
+   "open": "z",
+   "set": {
+    "z": {
+     "status": "ok",
+     "badge": "v2"
+    }
+   }
+  }
+ ]
+}

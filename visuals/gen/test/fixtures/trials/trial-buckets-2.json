@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "search-rate-limit",
+  "template": "buckets",
+  "title": "The search API refuses the 101st request",
+  "summary": "Each API key may now make 100 search requests a minute; the next one is refused with 429 until the minute has passed.",
+  "buckets": [
+    {"id": "incoming", "kind": "queue", "label": "Incoming", "sublabel": "one API key", "holds": ["r1", "r2", "r3", "r4"]},
+    {"id": "limiter", "kind": "window", "label": "Last minute", "sublabel": "100 a minute", "change": "added", "ref": [{"file": "api/middleware/rate_limit.py", "line": 18, "symbol": "SlidingWindow"}], "data": {"limit": 100, "window": "60 s"}},
+    {"id": "served", "kind": "list", "label": "Served"},
+    {"id": "refused", "kind": "list", "label": "Refused", "sublabel": "429", "hidden": true, "change": "added"}
+  ],
+  "items": [
+    {"id": "r1", "label": "Request 98"},
+    {"id": "r2", "label": "Request 99"},
+    {"id": "r3", "label": "Request 100"},
+    {"id": "r4", "label": "Request 101"},
+    {"id": "r5", "label": "Request 102"}
+  ],
+  "steps": [
+    {"part": "The limit", "say": "One API key has already made ninety-seven search requests this minute, and four more are waiting.", "set": {"limiter": {"badge": "97 used"}}},
+    {"say": "The next two pass the limiter and are served.", "holds": {"served": ["r1", "r2"]}, "via": {"r1": ["limiter"], "r2": ["limiter"]}, "set": {"limiter": {"badge": "99 used"}}, "focus": ["limiter", "served"]},
+    {"say": "The hundredth request is still allowed, and now the minute is used up.", "holds": {"served": ["r1", "r2", "r3"]}, "via": {"r3": ["limiter"]}, "set": {"limiter": {"status": "error", "badge": "full"}}, "focus": ["limiter"]},
+    {"part": "Over the limit", "title": "The 101st request is refused", "say": "The next request is refused and answered with a status that tells the client when to try again.", "show": ["refused"], "holds": {"refused": ["r4"]}, "focus": ["refused"], "callout": [{"at": "refused", "text": "Answered 429 with Retry-After"}]},
+    {"say": "Its request is marked as failed, and nothing reached the search index.", "set": {"r4": {"status": "error"}}, "focus": ["refused"]},
+    {"say": "A minute later the window has room again, and a new request arrives.", "holds": {"incoming": ["r5"]}, "set": {"limiter": {"status": null, "badge": "3 used"}}, "focus": ["incoming", "limiter"]},
+    {"title": "One key cannot flood the search", "say": "The new request passes again, so a key that keeps to the limit never notices it.", "holds": {"served": ["r1", "r2", "r3", "r5"]}, "via": {"r5": ["limiter"]}, "pulse": ["served"]}
+  ]
+}

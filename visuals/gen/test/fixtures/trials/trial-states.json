@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "signing-request-life",
+  "template": "states",
+  "title": "A signing request now reminds and can be declined",
+  "summary": "A request that waits for a signature now sends two reminders before it expires, and the signer can decline it.",
+  "direction": "right",
+  "item": "Contract 318",
+  "start": "draft",
+  "states": [
+    {"id": "draft", "label": "Draft", "sublabel": "draft", "note": "The sender is still adding the document and the signer.", "ref": [{"file": "app/signing/status.ts", "line": 4, "symbol": "SignatureStatus"}]},
+    {"id": "sent", "label": "Sent", "sublabel": "awaiting_signature", "note": "The signer has the link, and the request waits for a signature.", "ref": [{"file": "app/signing/status.ts", "line": 5}]},
+    {"id": "signed", "label": "Signed", "sublabel": "signed", "final": true, "ref": [{"file": "app/signing/status.ts", "line": 6}]},
+    {"id": "expired", "label": "Expired", "sublabel": "expired", "final": true, "note": "Fourteen days passed without a signature. The sender has to start again.", "ref": [{"file": "app/signing/status.ts", "line": 7}]},
+    {"id": "declined", "label": "Declined", "sublabel": "declined", "final": true, "change": "added", "hidden": true, "note": "New: the signer refused, and the sender is told by email at once.", "ref": [{"file": "app/signing/status.ts", "line": 8}]}
+  ],
+  "transitions": [
+    {"from": "draft", "to": "sent", "label": "send", "ref": [{"file": "app/signing/send.ts", "line": 12, "symbol": "sendForSignature"}]},
+    {"from": "sent", "to": "signed", "label": "signer signs", "ref": [{"file": "app/signing/sign.ts", "line": 20, "symbol": "completeSignature"}]},
+    {"id": "remind", "from": "sent", "to": "sent", "label": "reminder", "change": "added", "hidden": true, "note": "A scheduled job emails the signer again after 3 and after 7 days.", "ref": [{"file": "app/signing/reminders.ts", "line": 9, "symbol": "sendReminder"}], "data": {"reminders": 2, "after days": "3, 7"}},
+    {"from": "sent", "to": "expired", "label": "14 days pass", "ref": [{"file": "app/signing/expire.ts", "line": 15, "symbol": "expireStale"}]},
+    {"id": "decline", "from": "sent", "to": "declined", "label": "signer declines", "change": "added", "hidden": true, "ref": [{"file": "app/signing/decline.ts", "line": 11, "symbol": "declineRequest"}]}
+  ],
+  "steps": [
+    {"part": "Before", "say": "This is the life of a signing request. It starts as a draft, is sent to the signer, and is then signed or left to expire."},
+    {"say": "A request starts as a draft while the sender adds the document and the signer.", "at": "draft"},
+    {"say": "Sending it emails the signer a link, and the request waits for a signature.", "at": "sent"},
+    {"say": "Before this work, a signer who forgot the email let the request expire after fourteen days, and the sender had to start again.", "at": "expired", "set": {"expired": {"status": "error"}}},
+    {"part": "After", "title": "Reminders and a way to decline", "say": "This work adds reminders, and lets the signer decline. Take a new request that has just been sent.", "show": ["remind", "declined", "decline"], "at": "sent", "set": {"expired": {"status": null}}, "focus": ["sent", "remind", "decline", "declined"]},
+    {"say": "Three days pass without a signature, so the signer gets a first reminder.", "via": ["remind"], "tag": "reminder 1", "callout": [{"at": "remind", "text": "Sent after 3 and after 7 days"}]},
+    {"say": "Four days later a second reminder goes out. There is no third one.", "via": ["remind"], "tag": "reminder 2"},
+    {"say": "This time the signer signs, and the request is done.", "at": "signed", "tag": null, "set": {"signed": {"status": "ok"}}},
+    {"part": "Declining", "say": "Now take another request, sent to a signer who does not agree with the contract.", "at": "sent", "set": {"signed": {"status": null}}},
+    {"say": "The signer declines. The request ends at once, and the sender is told by email instead of waiting fourteen days.", "at": "declined", "pulse": ["declined"]}
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "order-refunds-schema",
+  "template": "schema",
+  "title": "Refunds get a table of their own",
+  "summary": "A yes-or-no refund flag on orders is replaced by a refunds table with a foreign key, a running total on the order, and an enum for the order status.",
+  "entities": [
+    {"id": "customers", "label": "customers", "sublabel": "Postgres", "note": "One row per customer account.", "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "email", "label": "email", "type": "text", "key": "unique"}
+    ]},
+    {"id": "orders", "label": "orders", "sublabel": "Postgres", "ref": [{"file": "db/schema/orders.sql", "line": 1}], "data": {"rows": "12 million"}, "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "customer-id", "label": "customer_id", "type": "uuid"},
+      {"id": "total", "label": "total", "type": "numeric(10,2)"},
+      {"id": "status", "label": "status", "type": "text", "note": "Was free text, so a typo such as \"refundd\" could be stored."},
+      {"id": "refunded", "label": "refunded", "type": "boolean", "note": "Said whether money went back, but not how much or why."},
+      {"id": "refunded-total", "label": "refunded_total", "type": "numeric(10,2)", "hidden": true, "change": "added", "note": "Sum of the refunds of this order, kept up to date by the refund service.", "data": {"default": 0}}
+    ]},
+    {"id": "refunds", "label": "refunds", "sublabel": "Postgres", "hidden": true, "change": "added", "note": "One row for each refund, full or partial.", "ref": [{"file": "db/migrations/0042_refunds.sql", "line": 3}], "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "order-id", "label": "order_id", "type": "uuid"},
+      {"id": "amount", "label": "amount", "type": "numeric(10,2)"},
+      {"id": "reason", "label": "reason", "type": "text", "nullable": true},
+      {"id": "created-at", "label": "created_at", "type": "timestamptz"}
+    ]},
+    {"id": "order-status", "kind": "type", "label": "order_status", "sublabel": "Postgres enum", "hidden": true, "change": "added", "note": "The values an order status may take.", "fields": [
+      {"id": "pending", "label": "pending"},
+      {"id": "paid", "label": "paid"},
+      {"id": "shipped", "label": "shipped"},
+      {"id": "refunded", "label": "refunded", "note": "New: an order whose money went back in full."}
+    ]}
+  ],
+  "relations": [
+    {"from": "orders.customer-id", "to": "customers.id", "cardinality": "many-to-one", "label": "placed by"},
+    {"id": "refunds-order", "from": "refunds.order-id", "to": "orders.id", "cardinality": "many-to-one", "label": "refunds", "hidden": true, "change": "added", "ref": [{"file": "db/migrations/0042_refunds.sql", "line": 5}]},
+    {"id": "status-type", "from": "orders.status", "to": "order-status", "cardinality": "many-to-one", "hidden": true, "change": "added"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "Before this work, an order had a single yes-or-no field called refunded. It said that money went back, but not how much, when, or why.", "focus": ["orders.refunded"], "callout": [{"at": "orders.refunded", "text": "True or false, nothing more"}]},
+    {"part": "The new table", "title": "A table for refunds", "say": "Refunds now get a table of their own. Each row is one refund, with its amount, an optional reason and the time it was made.", "show": ["refunds", "refunds-order"], "focus": ["refunds", "refunds-order"]},
+    {"say": "Each refund points at the order it pays back. One order can have several partial refunds, so many refund rows point at one order.", "focus": ["refunds-order"], "callout": [{"at": "refunds-order", "text": "Many refunds can belong to one order"}]},
+    {"say": "The order keeps a running total of what was refunded, and the old flag is removed.", "show": ["orders.refunded-total"], "mark": {"orders.refunded": "removed"}, "set": {"orders.refunded-total": {"badge": "default 0"}}, "focus": ["orders.refunded-total", "orders.refunded"]},
+    {"part": "Status", "say": "The status column changes its type from free text to an enum. The migration rewrites the table, which locks it for about two seconds.", "camera": ["orders"], "alter": {"orders.status": {"type": "order_status"}}, "set": {"orders": {"status": "busy", "badge": "locked 2 s"}}, "mark": {"orders.status": "changed"}, "focus": ["orders.status"], "callout": [{"at": "orders.status", "text": "Only the four allowed values are accepted now"}]},
+    {"say": "The enum lists those values. Refunded is the new one, so an order that was paid back can say so in its status.", "camera": "all", "show": ["order-status", "status-type"], "focus": ["order-status", "status-type"], "pulse": ["order-status.refunded"]},
+    {"title": "Migration done", "say": "The migration has finished and the orders table is unlocked. The schema now records every refund and the total refunded for each order.", "set": {"orders": {"status": "ok", "badge": null}}, "pulse": ["refunds"]}
+  ]
+}

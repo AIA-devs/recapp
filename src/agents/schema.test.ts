@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BEATS_SCHEMA, PRESENTATION_SCHEMA } from "../presentation.js";
+import { BEATS_SCHEMA, SHOW_SCHEMA } from "../presentation.js";
 import { BRIEF_ANSWER_SCHEMA } from "../pipeline/brief.js";
 import { isAutomatic } from "./automatic.js";
 import { OUTCOME_SCHEMA } from "../changes/prompt.js";
@@ -62,7 +62,7 @@ test("checks the keywords the other schemas use", () => {
 });
 
 test("keeps one schema for every call and puts the asked one in the prompt", () => {
-  for (const schema of [BRIEF_ANSWER_SCHEMA, PRESENTATION_SCHEMA, BEATS_SCHEMA]) assert.equal(enveloped(schema), true);
+  for (const schema of [BRIEF_ANSWER_SCHEMA, SHOW_SCHEMA, BEATS_SCHEMA]) assert.equal(enveloped(schema), true);
   assert.equal(enveloped({ type: "array" }), false);
   assert.deepEqual(ENVELOPE_SCHEMA.required, ["answer"]);
   const prompt = withShape("Now prepare the show.", BEATS_SCHEMA);
@@ -79,7 +79,7 @@ test("does not let an inherited name pass as a field", () => {
 });
 
 test("every schema RECAPP sends to the copy uses only keywords the check understands", () => {
-  const sent = { ENVELOPE_SCHEMA, BRIEF_SCHEMA, BRIEF_ANSWER_SCHEMA, PRESENTATION_SCHEMA, BEATS_SCHEMA, OUTCOME_SCHEMA };
+  const sent = { ENVELOPE_SCHEMA, BRIEF_SCHEMA, BRIEF_ANSWER_SCHEMA, BEATS_SCHEMA, OUTCOME_SCHEMA, SHOW_SCHEMA };
   for (const [name, schema] of Object.entries(sent)) assert.deepEqual(unsupported(schema, name), []);
   assert.deepEqual(unsupported({ type: "object", allOf: [], properties: { a: { $ref: "#/x" }, b: { type: "date" }, c: { items: { uniqueItems: true } } } }), [
     "schema.allOf",
@@ -87,4 +87,21 @@ test("every schema RECAPP sends to the copy uses only keywords the check underst
     'schema.properties.b.type "date"',
     "schema.properties.c.items.uniqueItems",
   ]);
+});
+
+const beat = { kind: "say", text: "Hello", action: "", find: "", role: "", query: "", value: "", step: 0 };
+const shownBeat = { kind: "show", text: "A post arrives", action: "", find: "", role: "", query: "", value: "", step: 0 };
+const writtenPoint = { title: "Limit", relatesTo: [4], beats: [beat], visual: { kind: "none", source: "", caption: "" }, template: "flow" };
+const visualEntry = { point: 1, template: "flow", data: { title: "Limit", nodes: [{ id: "api", kind: "service", label: "API" }] }, steps: [{ focus: ["api"] }], beats: [beat, shownBeat] };
+
+test("the show, its visuals and their repairs fit the checker, and a wrong answer to each is named", () => {
+  assert.deepEqual(schemaProblems({ points: [writtenPoint], visuals: [] }, SHOW_SCHEMA), []);
+  assert.deepEqual(schemaProblems({ points: [], visuals: [visualEntry] }, SHOW_SCHEMA), []);
+  assert.deepEqual(schemaProblems({ beats: [{ kind: "do", text: "Open", action: "goto", find: "", role: "", query: "", value: "/" }] }, BEATS_SCHEMA), []);
+  assert.ok(schemaProblems({ points: [{ ...writtenPoint, template: 3 }], visuals: [] }, SHOW_SCHEMA).length > 0);
+  assert.ok(schemaProblems({ points: [writtenPoint] }, SHOW_SCHEMA).length > 0);
+  assert.ok(schemaProblems({ points: [], visuals: [{ ...visualEntry, data: "nodes" }] }, SHOW_SCHEMA).length > 0);
+  assert.ok(schemaProblems({ points: [], visuals: [{ ...visualEntry, beats: [{ ...shownBeat, kind: "pause" }] }] }, SHOW_SCHEMA).length > 0);
+  assert.ok(schemaProblems({ points: [], visuals: [{ ...visualEntry, steps: ["focus"] }] }, SHOW_SCHEMA).length > 0);
+  assert.ok(schemaProblems({ beats: [{ ...shownBeat }] }, BEATS_SCHEMA).length > 0);
 });

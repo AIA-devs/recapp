@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "product-cache-lru",
+  "template": "buckets",
+  "title": "An LRU cache of three products in front of the API",
+  "summary": "Two hits reorder the cache, a miss loads a product from the API and evicts the oldest entry, and an invalidation empties the cache.",
+  "buckets": [
+    {"id": "api", "kind": "worker", "label": "Product API", "sublabel": "GET /products/:id", "capacity": 1, "note": "Loads a product from the database when the cache does not have it.", "ref": [{"file": "catalog/src/products.ts", "symbol": "getProduct"}]},
+    {"id": "cache", "kind": "cache", "label": "Product cache", "sublabel": "LRU, 3 entries", "capacity": 3, "holds": ["kettle", "toaster", "blender"], "note": "Keeps the three most recently used products. The one used longest ago is evicted first.", "ref": [{"file": "catalog/src/product-cache.ts", "line": 8}]},
+    {"id": "evicted", "kind": "list", "label": "Evicted", "sublabel": "dropped from memory"}
+  ],
+  "items": [
+    {"id": "kettle", "label": "Kettle"},
+    {"id": "toaster", "label": "Toaster"},
+    {"id": "blender", "label": "Blender"},
+    {"id": "mixer", "label": "Mixer"}
+  ],
+  "steps": [
+    {"part": "Hits", "say": "The product API keeps the last three products it served in an LRU cache. The most recently used is at the top, and the bottom one is evicted first."},
+    {"say": "A request for the toaster is a hit. The cache answers at once, and the toaster moves to the top.", "holds": {"cache": ["toaster", "kettle", "blender"]}, "set": {"toaster": {"badge": "hit"}}, "focus": ["cache"]},
+    {"say": "Then the blender, another hit. It moves to the top, and the kettle is now the entry used longest ago.", "holds": {"cache": ["blender", "toaster", "kettle"]}, "set": {"toaster": {"badge": null}, "blender": {"badge": "hit"}}, "focus": ["cache"]},
+    {"part": "A miss", "title": "A miss goes to the API", "say": "The mixer is not in the cache. The API loads it from the database.", "holds": {"api": ["mixer"]}, "set": {"blender": {"badge": null}, "api": {"status": "busy"}}, "focus": ["api"]},
+    {"say": "The mixer goes to the top of the cache. The cache is full, so the kettle, used longest ago, is evicted.", "holds": {"cache": ["mixer", "blender", "toaster"], "evicted": ["kettle"]}, "set": {"api": {"status": null}}, "focus": ["cache", "evicted"], "pulse": ["evicted"], "callout": [{"at": "evicted", "text": "Used longest ago, so it goes first"}]},
+    {"part": "Invalidation", "title": "A price update empties the cache", "say": "A price update invalidates the cache. Every entry is dropped, so the next request for any product goes to the API again.", "holds": {"cache": [], "evicted": []}, "set": {"cache": {"badge": "invalidated"}}, "focus": ["cache"], "callout": [{"at": "cache", "text": "Emptied when any price changes"}]}
+  ]
+}

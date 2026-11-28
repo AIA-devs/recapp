@@ -72,6 +72,7 @@ export function toolRules(port: number): ToolRules {
   };
 }
 
+const DISCARD = "/dev/null";
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]", "::1"]);
 const HOST_PORT = /(?:^|[^\w.-])(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1?\])\s*:\s*(\d{1,5})\b/g;
 const URL_HOST = /\b(?:https?|ftp|file):\/\/(\[[^\]]*\]|[^\s/:'"]+)(?::(\d+))?/g;
@@ -92,6 +93,7 @@ export function auditCommands(commands: string[], port: number): string[] {
     if (!/(^|[\s;&|(])curl\s/.test(command)) continue;
     for (const raw of command.split(/\s+/)) {
       const token = raw.replace(/^['"]|['"]$/g, "");
+      if (token === DISCARD) continue;
       const outside =
         token.startsWith("/") || token.startsWith("~") || token.includes("../") || /^-[A-Za-z]+\//.test(token) || /^--[\w-]+=[/~]/.test(token);
       if (outside) findings.push(`It gave curl a path outside the project (${token}): ${command}`);

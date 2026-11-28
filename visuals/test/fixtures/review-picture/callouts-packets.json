@@ -1,0 +1,200 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "Busy step",
+ "direction": "right",
+ "nodes": [
+  {
+   "id": "m0",
+   "kind": "user",
+   "label": "Node 0"
+  },
+  {
+   "id": "m1",
+   "kind": "client",
+   "label": "Node 1"
+  },
+  {
+   "id": "m2",
+   "kind": "service",
+   "label": "Node 2"
+  },
+  {
+   "id": "m3",
+   "kind": "function",
+   "label": "Node 3"
+  },
+  {
+   "id": "m4",
+   "kind": "worker",
+   "label": "Node 4"
+  },
+  {
+   "id": "m5",
+   "kind": "agent",
+   "label": "Node 5"
+  },
+  {
+   "id": "m6",
+   "kind": "database",
+   "label": "Node 6"
+  },
+  {
+   "id": "m7",
+   "kind": "cache",
+   "label": "Node 7"
+  }
+ ],
+ "edges": [
+  {
+   "from": "m0",
+   "to": "m1",
+   "label": "to 1"
+  },
+  {
+   "from": "m0",
+   "to": "m2",
+   "label": "to 2"
+  },
+  {
+   "from": "m0",
+   "to": "m3",
+   "label": "to 3"
+  },
+  {
+   "from": "m0",
+   "to": "m4",
+   "label": "to 4"
+  },
+  {
+   "from": "m0",
+   "to": "m5",
+   "label": "to 5"
+  },
+  {
+   "from": "m0",
+   "to": "m6",
+   "label": "to 6"
+  },
+  {
+   "from": "m0",
+   "to": "m7",
+   "label": "to 7"
+  },
+  {
+   "from": "m1",
+   "to": "m2",
+   "label": "side"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Plain."
+  },
+  {
+   "say": "Busy.",
+   "send": [
+    {
+     "path": [
+      "m0",
+      "m1"
+     ],
+     "label": "pkt 1",
+     "tone": "response"
+    },
+    {
+     "path": [
+      "m0",
+      "m2"
+     ],
+     "label": "pkt 2",
+     "tone": "event",
+     "with": "previous"
+    },
+    {
+     "path": [
+      "m0",
+      "m3"
+     ],
+     "label": "pkt 3",
+     "tone": "data",
+     "with": "previous"
+    },
+    {
+     "path": [
+      "m0",
+      "m4"
+     ],
+     "label": "pkt 4",
+     "tone": "error",
+     "with": "previous"
+    },
+    {
+     "path": [
+      "m0",
+      "m5"
+     ],
+     "label": "pkt 5",
+     "tone": "request",
+     "with": "previous"
+    },
+    {
+     "path": [
+      "m0",
+      "m6"
+     ],
+     "label": "pkt 6",
+     "tone": "response",
+     "with": "previous"
+    },
+    {
+     "path": [
+      "m0",
+      "m7"
+     ],
+     "label": "pkt 7",
+     "tone": "event",
+     "with": "previous"
+    },
+    {
+     "path": [
+      "m1",
+      "m2"
+     ],
+     "label": "side",
+     "with": "previous"
+    }
+   ],
+   "callout": [
+    {
+     "at": "m0",
+     "text": "Callout number 0, with a few words."
+    },
+    {
+     "at": "m1",
+     "text": "Callout number 1, with a few words."
+    },
+    {
+     "at": "m2",
+     "text": "Callout number 2, with a few words."
+    },
+    {
+     "at": "m3",
+     "text": "Callout number 3, with a few words."
+    },
+    {
+     "at": "m4",
+     "text": "Callout number 4, with a few words."
+    },
+    {
+     "at": "m5",
+     "text": "Callout number 5, with a few words."
+    }
+   ],
+   "pulse": [
+    "m0"
+   ],
+   "title": "Six callouts and eight packets in one step"
+  }
+ ]
+}

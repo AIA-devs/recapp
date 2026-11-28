@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "price-cache-code",
+  "template": "code",
+  "title": "Prices are cached for a minute",
+  "summary": "getPrice used to query the database on every call. It now keeps each price in memory for sixty seconds.",
+  "panes": [
+    {
+      "id": "before",
+      "label": "catalog/src/prices.ts",
+      "sublabel": "before",
+      "start": 12,
+      "ref": [{"file": "catalog/src/prices.ts", "line": 12, "symbol": "getPrice"}],
+      "lines": [
+        "export async function getPrice(sku: string) {",
+        {"id": "b-query", "text": "  const row = await db.one(PRICE_SQL, [sku])", "note": "Runs on every call, even for the same product a second later."},
+        "  return row.price",
+        "}"
+      ]
+    },
+    {
+      "id": "after",
+      "label": "catalog/src/prices.ts",
+      "sublabel": "after",
+      "start": 12,
+      "change": "changed",
+      "ref": [{"file": "catalog/src/prices.ts", "line": 12, "symbol": "getPrice"}],
+      "lines": [
+        {"id": "a-map", "text": "const cache = new Map<string, { price: number; at: number }>()", "change": "added", "hidden": true},
+        {"id": "a-ttl", "text": "const TTL_MS = 60_000", "change": "added", "hidden": true, "note": "Sixty seconds. A changed price reaches the shop within a minute."},
+        {"id": "a-gap", "text": "", "hidden": true},
+        "export async function getPrice(sku: string) {",
+        {"id": "lookup", "label": "cache lookup", "change": "added", "hidden": true, "lines": [
+          "  const hit = cache.get(sku)",
+          {"id": "a-fresh", "text": "  if (hit && Date.now() - hit.at < TTL_MS) return hit.price"}
+        ]},
+        {"id": "a-query", "text": "  const row = await db.one(PRICE_SQL, [sku])"},
+        {"id": "a-store", "text": "  cache.set(sku, { price: row.price, at: Date.now() })", "change": "added", "hidden": true},
+        "  return row.price",
+        "}"
+      ]
+    }
+  ],
+  "steps": [
+    {"part": "Before", "say": "Before the change, every call to getPrice asked the database, even for the same product a second later.", "focus": ["b-query"], "camera": ["before"]},
+    {"part": "After", "say": "The new version keeps prices in memory. It adds a map for them and a lifetime of one minute.", "show": ["a-map", "a-ttl", "a-gap"], "focus": ["a-map", "a-ttl"], "camera": "all"},
+    {"say": "First it looks in the cache. A price younger than a minute is returned at once.", "show": ["lookup"], "focus": ["lookup"], "callout": [{"at": "a-fresh", "text": "Most calls end here"}]},
+    {"say": "Only when the price is missing or too old does it reach the database, with the same query as before.", "focus": ["a-query", "b-query"]},
+    {"say": "Then it stores the answer for the next call.", "show": ["a-store"], "focus": ["a-store"], "pulse": ["a-store"]},
+    {"title": "94 of 100 calls never reach the database", "say": "In production, ninety-four calls out of a hundred are now answered from the cache.", "set": {"lookup": {"status": "ok", "badge": "94%"}, "after": {"sublabel": "after, in production"}}, "pulse": ["lookup"]}
+  ]
+}

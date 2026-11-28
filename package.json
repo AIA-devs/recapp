@@ -10,7 +10,10 @@
     "dist",
     "!dist/**/*.test.*",
     "!dist/**/testing.*",
-    "skills"
+    "skills",
+    "visuals/catalog.json",
+    "visuals/catalog",
+    "visuals/dist"
   ],
   "engines": {
     "node": ">=20"

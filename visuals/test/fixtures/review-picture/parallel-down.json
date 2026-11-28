@@ -1,0 +1,105 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "Both ways and three parallel, down",
+ "direction": "down",
+ "nodes": [
+  {
+   "id": "a",
+   "kind": "service",
+   "label": "Service A"
+  },
+  {
+   "id": "b",
+   "kind": "service",
+   "label": "Service B"
+  },
+  {
+   "id": "c",
+   "kind": "database",
+   "label": "Store C"
+  }
+ ],
+ "edges": [
+  {
+   "from": "a",
+   "to": "b",
+   "label": "request"
+  },
+  {
+   "from": "b",
+   "to": "a",
+   "label": "callback"
+  },
+  {
+   "id": "p1",
+   "from": "b",
+   "to": "c",
+   "label": "write",
+   "style": "sync"
+  },
+  {
+   "id": "p2",
+   "from": "b",
+   "to": "c",
+   "label": "replicate",
+   "style": "data"
+  },
+  {
+   "id": "p3",
+   "from": "b",
+   "to": "c",
+   "label": "notify",
+   "style": "async"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Parallel."
+  },
+  {
+   "say": "Both ways.",
+   "send": [
+    {
+     "path": [
+      "a",
+      "b"
+     ],
+     "label": "req"
+    },
+    {
+     "path": [
+      "b",
+      "a"
+     ],
+     "label": "cb",
+     "tone": "response",
+     "with": "previous"
+    }
+   ]
+  },
+  {
+   "say": "Three parallel.",
+   "send": [
+    {
+     "path": [
+      "b",
+      "c"
+     ],
+     "label": "w1"
+    }
+   ],
+   "set": {
+    "p2": {
+     "status": "active"
+    },
+    "p3": {
+     "status": "error"
+    },
+    "b->a": {
+     "status": "off"
+    }
+   }
+  }
+ ]
+}

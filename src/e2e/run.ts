@@ -15,6 +15,7 @@ import { checkLive } from "./live.js";
 import { checkLiveAsk, checkLiveUi } from "./live-ui.js";
 import { acquireLock, HarnessBusy } from "./lock.js";
 import { CLI, DEMO_APP, E2E_RUNS, LOCK, ROOT } from "./paths.js";
+import { openLibrary } from "../visuals/library.js";
 import { checkPlayer } from "./player.js";
 import {
   assertRunning,
@@ -34,6 +35,7 @@ import {
   untrackGroup,
 } from "./processes.js";
 import { ensureDemoThread, type ThreadState } from "./thread.js";
+import { checkVisuals, visualProblems } from "./visuals.js";
 
 const KEEP_RUNS = 5;
 const POLL_MS = 2000;
@@ -328,6 +330,9 @@ async function main(summary: Summary): Promise<void> {
     const english = !values.language || /^english$/i.test(values.language);
     problems.push(...recapProblems(recap, { requests: thread.messages.length, english }), ...(await snapshotFileProblems(recap)));
     problems.push(...automaticProblems(recap, automatic.turns));
+    const library = await openLibrary();
+    if (!library) problems.push("The visuals library is not in visuals/");
+    else if (recap.stages.every((stage) => stage.status === "done")) problems.push(...visualProblems(recap, library));
     warnings.push(...recapWarnings(recap));
     if (problems.length > 0) {
       log(`The recap is ${recap.status}.\n${await failureReport(recap, recapp)}`);
@@ -348,6 +353,11 @@ async function main(summary: Summary): Promise<void> {
     problems.push(...(await checkAskUi(recapp.url(`/r/${id}`), recap, screensDir, summary.screenshots, log)));
     problems.push(...(await checkAsk(recapp.url(""), recap, log)));
     problems.push(...(await checkLiveAsk(recapp.url(`/r/${id}`), recapp.url(`/api/recaps/${id}/live`), recap, screensDir, summary.screenshots, log)));
+    const drawn = await checkVisuals(recapp.url(`/r/${id}`), recap, screensDir);
+    summary.screenshots.push(...drawn.screenshots);
+    problems.push(...drawn.problems);
+    warnings.push(...drawn.warnings);
+    log(drawn.problems.length === 0 ? "The visual is drawn, plays its step, and seeking puts it at the right step" : "The visual check found problems");
     problems.push(...(await checkAccess(recapp.port, home, id, log)));
     problems.push(...(await checkChanges({ base: recapp.url(""), home, recap, cwd: thread.cwd, screensDir, screenshots: summary.screenshots, newRecap: values["new-recap"] === true, log })));
   } catch (error) {

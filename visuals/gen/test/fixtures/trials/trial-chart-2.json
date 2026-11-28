@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "cold-log-storage-cost",
+  "template": "chart",
+  "title": "Old logs in cold storage cut the bill by over a quarter",
+  "summary": "Logs older than seven days now move to cold storage, which takes the monthly cloud bill from 4820 to 3510 dollars; compute costs the same, and the database ten dollars less.",
+  "tiles": [
+    {"id": "bill", "label": "Monthly cloud bill", "sublabel": "October against September", "value": 3510, "unit": "USD", "before": 4820, "better": "lower", "hidden": true, "note": "From the two invoices the agent quoted in its report."}
+  ],
+  "plot": {
+    "id": "cost",
+    "label": "Cost by service",
+    "kind": "bar",
+    "stacked": true,
+    "unit": "USD",
+    "note": "One month of the provider's invoice, before and after the change.",
+    "categories": [
+      {"id": "sep", "label": "Before"},
+      {"id": "oct", "label": "After", "hidden": true, "change": "added"}
+    ],
+    "series": [
+      {"id": "compute", "label": "Compute", "values": {"sep": 2100, "oct": 2100}},
+      {"id": "db", "label": "Database", "values": {"sep": 1300, "oct": 1290}},
+      {"id": "logs", "label": "Logs", "values": {"sep": 1420, "oct": 120}, "note": "Log storage and search. Logs older than seven days now go to cold storage.", "ref": [{"file": "infra/logging/lifecycle.tf", "line": 6, "symbol": "aws_s3_bucket_lifecycle_configuration.logs"}]}
+    ]
+  },
+  "steps": [
+    {"part": "Before", "say": "This is the monthly cloud bill before the change, split by what it pays for.", "focus": ["sep"], "camera": ["cost"]},
+    {"say": "Logs were the second largest part: 1420 dollars a month, mostly for logs that nobody read after a week.", "set": {"logs.sep": {"status": "error"}}, "focus": ["logs"]},
+    {"part": "After", "title": "Old logs in cold storage", "say": "Logs older than seven days now move to cold storage, and the bill falls to 3510 dollars a month.", "show": ["oct"], "set": {"logs.sep": {"status": null}}, "focus": ["oct"]},
+    {"say": "The logs alone went from 1420 to 120 dollars. Compute costs the same as before, and the database ten dollars less.", "focus": ["logs"]},
+    {"say": "Over a whole month that saves 1310 dollars, about a quarter of the bill.", "show": ["bill"], "focus": ["bill"], "camera": "all"},
+    {"say": "The cost is time: reading a log older than a week now waits for cold storage to restore it.", "focus": ["logs.oct"], "callout": [{"at": "logs.oct", "text": "Restoring takes up to an hour"}]}
+  ]
+}
