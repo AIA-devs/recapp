@@ -277,6 +277,7 @@ export interface DrawnList {
   options: string[];
   current: number | null;
   marked: number | null;
+  disabled?: boolean[];
 }
 
 export interface ListPlace {
