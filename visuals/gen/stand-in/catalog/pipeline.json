@@ -1,0 +1,423 @@
+{
+  "name": "pipeline",
+  "summary": "One thing moving once through stages in a fixed order, without branches and without going back to an earlier stage, optionally in lanes for who does each stage: the stages of handling a request, a rollout, a release, a chain of filters; a retry that repeats one stage is a status and a badge on that stage. Not for branching processes or several things moving at once (flow), a thing that can go back to an earlier stage or end in several ways (states), or how long each stage takes (timeline).",
+  "dataSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "title",
+      "stages"
+    ],
+    "properties": {
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "summary": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      },
+      "item": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+      },
+      "lanes": {
+        "type": "array",
+        "maxItems": 5,
+        "items": {
+          "$ref": "#/$defs/lane"
+        }
+      },
+      "stages": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 16,
+        "items": {
+          "$ref": "#/$defs/stage"
+        }
+      }
+    },
+    "$defs": {
+      "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "ref": {
+        "type": "array",
+        "maxItems": 8,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "symbol": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "data": {
+        "type": "object",
+        "maxProperties": 12,
+        "additionalProperties": {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        }
+      },
+      "change": {
+        "enum": [
+          "added",
+          "changed",
+          "removed"
+        ]
+      },
+      "lane": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "ref": {
+            "$ref": "#/$defs/ref"
+          },
+          "data": {
+            "$ref": "#/$defs/data"
+          },
+          "change": {
+            "$ref": "#/$defs/change"
+          }
+        }
+      },
+      "stage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "ref": {
+            "$ref": "#/$defs/ref"
+          },
+          "data": {
+            "$ref": "#/$defs/data"
+          },
+          "change": {
+            "$ref": "#/$defs/change"
+          },
+          "sublabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "lane": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      }
+    }
+  },
+  "stepSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "say": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 600
+      },
+      "part": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "show": {
+        "$ref": "#/$defs/ids"
+      },
+      "hide": {
+        "$ref": "#/$defs/ids"
+      },
+      "set": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/patch"
+        }
+      },
+      "mark": {
+        "type": "object",
+        "additionalProperties": {
+          "enum": [
+            "added",
+            "changed",
+            "removed",
+            "none"
+          ]
+        }
+      },
+      "camera": {
+        "anyOf": [
+          {
+            "const": "all"
+          },
+          {
+            "$ref": "#/$defs/ids"
+          }
+        ]
+      },
+      "focus": {
+        "$ref": "#/$defs/ids"
+      },
+      "pulse": {
+        "$ref": "#/$defs/ids"
+      },
+      "callout": {
+        "type": "array",
+        "maxItems": 6,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "at",
+            "text"
+          ],
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        }
+      },
+      "at": {
+        "type": "string",
+        "description": "\"start\", \"end\", or the id of a message (sequence) or stage (pipeline)"
+      }
+    },
+    "$defs": {
+      "ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "patch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "idle",
+              "active",
+              "busy",
+              "ok",
+              "error",
+              "off",
+              null
+            ]
+          },
+          "badge": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 24
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "sublabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          }
+        }
+      }
+    }
+  },
+  "example": {
+    "data": {
+      "title": "From finished work to a talk",
+      "summary": "What recapp does between the moment a coding agent finishes and the moment you ask for the report.",
+      "item": "Night task",
+      "lanes": [
+        {
+          "id": "agent",
+          "label": "Coding agent"
+        },
+        {
+          "id": "recapp",
+          "label": "recapp"
+        },
+        {
+          "id": "you",
+          "label": "You"
+        }
+      ],
+      "stages": [
+        {
+          "id": "done",
+          "label": "Work finished",
+          "sublabel": "5 am",
+          "lane": "agent",
+          "note": "The coding agent ends its task and calls recapp."
+        },
+        {
+          "id": "context",
+          "label": "Pull context",
+          "sublabel": "from the chat",
+          "lane": "recapp",
+          "note": "recapp reads what was asked and what was done from the chat where the work happened."
+        },
+        {
+          "id": "copy",
+          "label": "Copy the thread",
+          "sublabel": "fast copy",
+          "lane": "recapp",
+          "note": "A copy of the working thread leads the talk, so the original chat stays clean."
+        },
+        {
+          "id": "script",
+          "label": "Plan the story",
+          "sublabel": "steps and key points",
+          "lane": "recapp",
+          "note": "The copy decides what to say and what to show: a warm-up, then the key points."
+        },
+        {
+          "id": "record",
+          "label": "Prepare the show",
+          "sublabel": "browser and diagrams",
+          "lane": "recapp",
+          "note": "The app is opened in a browser, diagrams are generated, everything is saved so it starts instantly."
+        },
+        {
+          "id": "sleep",
+          "label": "Wait",
+          "sublabel": "nothing running",
+          "lane": "recapp",
+          "note": "Until you ask, nothing uses memory."
+        },
+        {
+          "id": "talk",
+          "label": "Give the report",
+          "sublabel": "10 am",
+          "lane": "you",
+          "note": "You say: give me the report. The show is ready in a minute or two, with voice."
+        }
+      ]
+    },
+    "steps": [
+      {
+        "say": "This is the path from a finished night task to the report you hear in the morning."
+      },
+      {
+        "part": "At night",
+        "say": "The coding agent finishes at five in the morning and hands over to recapp.",
+        "at": "done"
+      },
+      {
+        "say": "recapp pulls the context from the chat: what you asked for and what was done.",
+        "at": "context"
+      },
+      {
+        "say": "It makes a copy of the working thread. The copy knows everything the agent knows and will lead the talk.",
+        "at": "copy"
+      },
+      {
+        "say": "The copy plans the story: a short warm-up and the key points worth stopping at.",
+        "at": "script"
+      },
+      {
+        "say": "Then it prepares the show: opens the app in a browser, draws the diagrams, and saves each key moment.",
+        "at": "record",
+        "callout": [
+          {
+            "at": "record",
+            "text": "The slowest stage"
+          }
+        ]
+      },
+      {
+        "part": "In the morning",
+        "say": "Now it waits. Nothing is running, nothing eats memory.",
+        "at": "sleep",
+        "set": {
+          "sleep": {
+            "badge": "5 hours"
+          }
+        }
+      },
+      {
+        "say": "At ten you say: give me the report. In a minute or two the show starts, and you can stop it and ask at any moment.",
+        "at": "talk",
+        "set": {
+          "sleep": {
+            "badge": null
+          }
+        },
+        "pulse": [
+          "talk"
+        ]
+      }
+    ]
+  }
+}

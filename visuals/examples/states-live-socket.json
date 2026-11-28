@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "live-socket-reconnect",
+  "template": "states",
+  "title": "The live page reconnects on its own",
+  "summary": "A dropped websocket used to leave the live page frozen. Now it reconnects with growing pauses and shows an offline banner after five failures.",
+  "direction": "down",
+  "item": "Live page socket",
+  "start": "connecting",
+  "states": [
+    {"id": "connecting", "label": "Connecting", "note": "The page opens the websocket to the live server.", "ref": [{"file": "web/src/live/socket.ts", "line": 22, "symbol": "connect"}]},
+    {"id": "open", "label": "Open", "sublabel": "updates arrive", "note": "The page receives updates as they happen."},
+    {"id": "reconnecting", "label": "Reconnecting", "sublabel": "with backoff", "change": "added", "hidden": true, "note": "New state: the connection dropped and the page tries again after a pause that doubles each time.", "ref": [{"file": "web/src/live/reconnect.ts", "symbol": "ReconnectLoop"}], "data": {"first pause": "1 s", "longest pause": "30 s", "attempts": 5}},
+    {"id": "offline", "label": "Offline", "sublabel": "banner shown", "change": "added", "hidden": true, "note": "New state: the page tells the viewer it is offline and waits for the browser to report the network is back."},
+    {"id": "closed", "label": "Closed", "final": true, "note": "The socket is gone for good."}
+  ],
+  "transitions": [
+    {"from": "connecting", "to": "open", "label": "handshake ok"},
+    {"id": "tab-closed", "from": "open", "to": "closed", "label": "tab closed"},
+    {"id": "old-drop", "from": "open", "to": "closed", "label": "connection lost", "note": "Before the fix, a dropped connection ended here, and nothing told the viewer."},
+    {"from": "open", "to": "reconnecting", "label": "connection lost", "change": "added", "hidden": true},
+    {"id": "try-again", "from": "reconnecting", "to": "reconnecting", "label": "retry, wait more", "change": "added", "hidden": true},
+    {"id": "back", "from": "reconnecting", "to": "open", "label": "handshake ok", "change": "added", "hidden": true},
+    {"id": "give-up", "from": "reconnecting", "to": "offline", "label": "fifth failure", "change": "added", "hidden": true},
+    {"id": "online", "from": "offline", "to": "connecting", "label": "network back", "change": "added", "hidden": true, "ref": [{"file": "web/src/live/reconnect.ts", "symbol": "onOnline"}]}
+  ],
+  "steps": [
+    {"part": "Before", "say": "This is the websocket of the live page. When the page loads, it connects to the live server.", "at": "connecting"},
+    {"say": "Once the handshake succeeds the socket is open, and updates arrive as they happen.", "at": "open", "set": {"open": {"badge": "live"}}},
+    {"say": "Before the fix, a dropped connection closed the socket for good. The page simply stopped updating, and nothing told the viewer.", "via": ["old-drop"], "set": {"open": {"badge": null}, "closed": {"status": "error"}}, "callout": [{"at": "closed", "text": "No updates and no message"}]},
+    {"part": "After", "title": "Dropping is no longer the end", "say": "The fix adds two states, Reconnecting and Offline. Let us start again from an open socket.", "hide": ["old-drop"], "show": ["reconnecting", "offline", "open->reconnecting", "try-again", "back", "give-up", "online"], "set": {"closed": {"status": null}, "open": {"badge": "live"}}, "at": "open", "focus": ["reconnecting", "offline"]},
+    {"say": "Now a dropped connection moves the socket to Reconnecting. It fails twice more and waits a little longer each time.", "via": ["open->reconnecting", "try-again", "try-again"], "tag": "attempt 3", "set": {"open": {"badge": null}}, "pulse": ["reconnecting"], "callout": [{"at": "try-again", "text": "Waits 1, 2, 4 seconds, up to 30"}]},
+    {"say": "When the server answers again, the socket is open, and the page fetches what it missed.", "via": ["back"], "tag": null, "set": {"open": {"badge": "caught up"}}, "pulse": ["open"]},
+    {"part": "Offline", "title": "The network is gone", "say": "Now the laptop loses its network. The socket drops again and keeps failing.", "at": "reconnecting", "tag": "attempt 5", "set": {"open": {"badge": null}}, "camera": ["open", "reconnecting", "offline"]},
+    {"say": "After the fifth failure it stops trying and shows an offline banner instead of a frozen page.", "via": ["give-up"], "tag": null, "set": {"offline": {"status": "off"}}, "pulse": ["offline"]},
+    {"say": "When the browser reports that the network is back, the socket starts over and opens.", "via": ["online", "connecting->open"], "set": {"offline": {"status": null}, "open": {"badge": "live"}}, "camera": "all"}
+  ]
+}

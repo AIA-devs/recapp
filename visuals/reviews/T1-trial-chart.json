@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "search-latency-trial",
+  "template": "chart",
+  "title": "Search answers four times faster, for 110 MB more memory",
+  "summary": "An index and a cache cut the latency of the search endpoint by about three quarters; the cache costs memory.",
+  "tiles": [
+    {"id": "hit-rate", "label": "Cache hit rate", "sublabel": "search requests", "value": 82, "unit": "%", "hidden": true, "note": "Share of search requests answered from the cache."},
+    {"id": "memory", "label": "Memory use", "sublabel": "search service", "value": 420, "unit": "MB", "before": 310, "better": "lower", "hidden": true, "change": "changed"}
+  ],
+  "plot": {
+    "id": "latency",
+    "label": "Search endpoint latency",
+    "kind": "bar",
+    "unit": "ms",
+    "categories": [
+      {"id": "p50", "label": "p50", "note": "Half of the requests are answered faster than this."},
+      {"id": "p95", "label": "p95", "note": "95 of 100 requests are answered faster than this."}
+    ],
+    "series": [
+      {"id": "before", "label": "Before", "role": "before", "values": {"p50": 180, "p95": 900}},
+      {"id": "after", "label": "With index and cache", "role": "after", "hidden": true, "change": "added", "values": {"p50": 40, "p95": 210}}
+    ]
+  },
+  "steps": [
+    {"part": "Before", "say": "Before the change, half of the search requests took up to 180 milliseconds, and the slowest five percent took up to 900.", "focus": ["before"], "camera": ["latency"]},
+    {"say": "The slow tail is the problem: one search in twenty waited almost a second.", "focus": ["before.p95"], "callout": [{"at": "before.p95", "text": "Almost a second for one search in twenty"}]},
+    {"part": "After", "title": "An index and a cache", "say": "With an index on the search column and a cache in front of it, p50 fell to 40 milliseconds and p95 to 210.", "show": ["after"], "focus": ["after"]},
+    {"say": "Both numbers fell by more than three quarters.", "focus": ["p50", "p95"], "callout": [{"at": "after.p95", "text": "900 ms down to 210 ms"}]},
+    {"part": "Why, and the cost", "say": "Eighty-two percent of searches are now answered from the cache, without touching the database.", "show": ["hit-rate"], "focus": ["hit-rate"], "camera": "all"},
+    {"say": "The cache is not free: the service now uses 420 megabytes of memory instead of 310.", "show": ["memory"], "focus": ["memory"], "callout": [{"at": "memory", "text": "The cache lives in memory"}]}
+  ]
+}

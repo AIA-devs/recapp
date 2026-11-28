@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "report-csv-checklist",
+  "template": "checklist",
+  "title": "CSV export: what was asked and what was done",
+  "summary": "Reports can be exported as CSV with their filters and open in Excel. Large reports are capped, the weekly email was dropped by agreement, and progress is not shown yet.",
+  "asks": [
+    {"id": "export", "label": "Export a report as CSV", "details": ["A button on every report"]},
+    {"id": "filters", "label": "Keep the filters", "details": ["Only the rows the report shows"]},
+    {"id": "excel", "label": "Opens in Excel", "details": ["Accented names must survive"], "outcome": "UTF-8 with a byte order mark"},
+    {"id": "large", "label": "Large reports", "details": ["Up to 200 000 rows"], "outcome": "Capped at 50 000 rows for now"},
+    {"id": "weekly", "label": "Weekly export by email", "outcome": "Agreed: later, with scheduled reports"},
+    {"id": "progress", "label": "Show progress", "details": ["While a big export runs"], "outcome": "The export job reports no progress yet"}
+  ],
+  "work": [
+    {"id": "button", "label": "Export button", "answers": ["export"], "hidden": true, "ref": [{"file": "web/src/reports/ExportButton.tsx", "line": 9, "symbol": "ExportButton"}]},
+    {"id": "route", "label": "GET /reports/:id/csv", "answers": ["export", "filters"], "hidden": true, "ref": [{"file": "api/reports/routes.py", "line": 77, "symbol": "export_csv"}]},
+    {"id": "writer", "label": "CSV writer", "details": ["Streams rows, BOM first"], "answers": ["excel", "large"], "hidden": true, "ref": [{"file": "api/reports/csv_writer.py", "line": 12, "symbol": "write_rows"}]},
+    {"id": "limit", "label": "Row limit check", "answers": ["large"], "hidden": true, "ref": [{"file": "api/reports/routes.py", "line": 84, "symbol": "export_csv"}]},
+    {"id": "rate", "label": "Export rate limit", "details": ["Five exports a minute per user"], "hidden": true, "ref": [{"file": "api/reports/limits.py", "line": 5, "symbol": "export_limiter"}]}
+  ],
+  "risks": [
+    {"id": "memory", "label": "Memory near 50 000 rows", "level": "medium", "details": ["Tried only with 20 000 rows"], "about": ["writer", "large"], "hidden": true},
+    {"id": "mac", "label": "Excel for Mac not tried", "level": "low", "about": ["excel"], "hidden": true}
+  ],
+  "steps": [
+    {"part": "Asked", "say": "Six things were asked for the CSV export of reports. None of them is checked yet."},
+    {"part": "Done", "say": "Every report now has an export button, which calls a new route that sends the CSV.", "show": ["button", "route"], "check": {"export": "done"}, "focus": ["export", "button", "route"]},
+    {"say": "The route applies the report's filters, so the file holds the same rows as the screen.", "check": {"filters": "done"}, "focus": ["filters", "route"]},
+    {"say": "The file starts with a byte order mark, so Excel reads accented names correctly.", "show": ["writer"], "check": {"excel": "done"}, "focus": ["excel", "writer"]},
+    {"part": "Not quite", "say": "Large reports are partly done: an export stops at fifty thousand rows, not the two hundred thousand asked for.", "show": ["limit"], "check": {"large": "partly"}, "focus": ["large", "limit", "writer"]},
+    {"say": "The weekly email was dropped for now. You agreed to build it later, together with scheduled reports.", "check": {"weekly": "dropped"}, "focus": ["weekly"]},
+    {"say": "Progress is not shown: the export job does not report how far it is yet.", "check": {"progress": "not-done"}, "focus": ["progress"]},
+    {"part": "Not asked", "say": "One thing was not asked for. Exports are limited to five a minute per user, so a loop of clicks cannot load the database.", "show": ["rate"], "focus": ["rate"]},
+    {"part": "Open risks", "say": "Two risks remain. Exports near the cap were only tried with twenty thousand rows, and nobody opened a file in Excel for Mac.", "show": ["memory", "mac"], "focus": ["memory", "mac"]}
+  ]
+}

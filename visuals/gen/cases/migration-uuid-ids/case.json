@@ -1,0 +1,14 @@
+{
+  "name": "migration-uuid-ids",
+  "kind": "data migration",
+  "repo": "https://github.com/fastapi/full-stack-fastapi-template",
+  "change": {
+    "title": "Refactor db models to use UUIDs instead of integer IDs",
+    "url": "https://github.com/fastapi/full-stack-fastapi-template/pull/1259",
+    "base": "cc480df77620faab6c0ab1bc0541c4fe4dce3c65",
+    "head": "e65b427ab1668dad8cab0ff7c0b514e651a269ae",
+    "depth": 2
+  },
+  "asked": "Switch the ids of users and items from auto-increment integers to UUIDs, including the rows we already have, and keep the links from items to their owners working. Update the API to match.",
+  "done": "Refactored the database models to use UUIDs instead of integer ids, with an Alembic migration, and updated the routes, CRUD and tests. (The pull request has no other description.)"
+}

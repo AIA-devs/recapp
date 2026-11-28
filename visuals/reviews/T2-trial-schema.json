@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "refunds-migration",
+  "template": "schema",
+  "title": "Refunds get their own table",
+  "summary": "A refunds table with a foreign key to orders, a new order status value, payment amounts in numeric instead of integer cents, and the old refunded flag dropped.",
+  "entities": [
+    {"id": "orders", "label": "orders", "sublabel": "Postgres", "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "customer-id", "label": "customer_id", "type": "uuid"},
+      {"id": "status", "label": "status", "type": "order_status"},
+      {"id": "created-at", "label": "created_at", "type": "timestamptz"}
+    ]},
+    {"id": "order-status", "kind": "type", "label": "order_status", "sublabel": "Postgres enum", "note": "The values an order status may take.", "fields": [
+      {"id": "pending", "label": "pending"},
+      {"id": "paid", "label": "paid"},
+      {"id": "shipped", "label": "shipped"},
+      {"id": "cancelled", "label": "cancelled"},
+      {"id": "refunded", "label": "refunded", "hidden": true, "change": "added", "note": "An order whose money went back in full."}
+    ]},
+    {"id": "payments", "label": "payments", "sublabel": "Postgres", "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "order-id", "label": "order_id", "type": "uuid"},
+      {"id": "amount", "label": "amount", "type": "integer", "note": "Held whole cents before this change; now holds the amount in the currency, with two decimals."},
+      {"id": "refunded", "label": "refunded", "type": "boolean", "note": "Said only whether money went back."}
+    ]},
+    {"id": "refunds", "label": "refunds", "sublabel": "Postgres", "hidden": true, "change": "added", "note": "One row for each refund, full or partial.", "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "order-id", "label": "order_id", "type": "uuid"},
+      {"id": "amount", "label": "amount", "type": "numeric(12,2)"},
+      {"id": "reason", "label": "reason", "type": "text", "nullable": true},
+      {"id": "created-at", "label": "created_at", "type": "timestamptz"}
+    ]}
+  ],
+  "relations": [
+    {"id": "payment-order", "from": "payments.order-id", "to": "orders.id", "cardinality": "many-to-one", "label": "pays for"},
+    {"id": "status-type", "from": "orders.status", "to": "order-status", "cardinality": "many-to-one"},
+    {"id": "refund-order", "from": "refunds.order-id", "to": "orders.id", "cardinality": "many-to-one", "label": "pays back", "hidden": true, "change": "added"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "Before this change, an order had payments, and a payment said with a yes-or-no flag whether its money went back."},
+    {"part": "Refunds", "title": "A table for refunds", "say": "Refunds now get a table of their own. Each row is one refund, with its amount, an optional reason and the time it was made.", "show": ["refunds", "refund-order"], "focus": ["refunds", "refund-order"]},
+    {"say": "Each refund points at the order it pays back. An order can be refunded in several parts, so many refunds can point at one order.", "focus": ["refund-order"], "callout": [{"at": "refund-order", "text": "Many refunds, one order"}]},
+    {"part": "Order status", "say": "The order status gains one allowed value, refunded, for an order whose money went back in full.", "show": ["order-status.refunded"], "focus": ["order-status.refunded"], "callout": [{"at": "order-status.refunded", "text": "New allowed value"}]},
+    {"part": "Payments", "say": "Payment amounts used to be whole cents in an integer. They are now numeric with two decimals, so the migration divides every amount by a hundred.", "camera": ["payments"], "alter": {"payments.amount": {"type": "numeric(12,2)"}}, "mark": {"payments.amount": "changed"}, "focus": ["payments.amount"], "callout": [{"at": "payments.amount", "text": "Was 1250 cents, now 12.50"}]},
+    {"say": "The old refunded flag on payments is dropped. The refunds table says what it said, and much more.", "mark": {"payments.refunded": "removed"}, "focus": ["payments.refunded"], "callout": [{"at": "payments.refunded", "text": "Replaced by the refunds table"}]},
+    {"title": "Migration done", "say": "That is the whole migration: one new table, one new status value, one changed type and one dropped column.", "camera": "all", "pulse": ["refunds"]}
+  ]
+}

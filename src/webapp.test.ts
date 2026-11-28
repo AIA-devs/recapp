@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { ASSET_CACHE, FILE_CACHE, PAGE_CACHE, WebAppMissing, webFile } from "./webapp.js";
+import { bundlePath } from "./visuals/library.js";
+import { ASSET_CACHE, FILE_CACHE, libraryFile, PAGE_CACHE, WebAppMissing, webFile } from "./webapp.js";
 
 let parent = "";
 let root = "";
@@ -67,4 +68,12 @@ test("does not follow symbolic links out of the app, but follows ones that stay 
 
 test("says the app is not built when the page is missing", async () => {
   await assert.rejects(webFile(join(parent, "nothing"), "/r/0123abcd"), WebAppMissing);
+});
+
+test("serves the visuals library as a script the browser checks again", async () => {
+  const file = await libraryFile(bundlePath());
+  assert.equal(file?.type, "text/javascript; charset=utf-8");
+  assert.equal(file?.cache, FILE_CACHE);
+  assert.match(file?.body.toString("utf8") ?? "", /validateVisual/);
+  assert.equal(await libraryFile(join(tmpdir(), "no-such-library", "visuals.js")), null);
 });

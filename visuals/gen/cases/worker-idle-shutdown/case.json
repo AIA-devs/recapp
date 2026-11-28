@@ -1,0 +1,14 @@
+{
+  "name": "worker-idle-shutdown",
+  "kind": "queue or background worker",
+  "repo": "https://github.com/rq/rq",
+  "change": {
+    "title": "Fix job loss during idle worker shutdown",
+    "url": "https://github.com/rq/rq/pull/2535",
+    "base": "e24decbc6450f9d0c8f1bfbd0e25e6ee01276aa7",
+    "head": "dc286a49350632ec4e054f10d01db95831489391",
+    "depth": 2
+  },
+  "asked": "When we deploy, an idle worker started with --with-scheduler sometimes swallows a job on SIGTERM: the job says queued, but it is in no queue and nothing ever runs it. Find out why and fix it.",
+  "done": "Fixes #2533.\n\nAn idle worker listening on multiple queues can consume and lose a job during warm shutdown while waiting for its scheduler to stop. Raise `StopRequested` immediately so the blocked dequeue unwinds first; `work()` already stops the scheduler in its `finally` teardown. Busy-worker shutdown is unchanged.\n\nRemoved the added shutdown unit tests at maintainer request; existing tests are unchanged.\n\nValidation on macOS with Python 3.11 and an isolated Redis instance:\n- Existing shutdown-focused tests after removing the added tests: 1 passed, 10 slow tests skipped.\n- Real worker reproduction: the affected case lost 5/5 jobs before the fix and retained 5/5 afterward.\n- Scoped Ruff lint and formatting checks pass.\n\nThe full suite and Linux signal behavior were not tested."
+}

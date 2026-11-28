@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "ci-stages",
+  "template": "chart",
+  "title": "Where a pipeline run spends its time",
+  "summary": "Caching the installed dependencies cut the install stage from almost six minutes to under one; build and tests take as long as before.",
+  "tiles": [
+    {"id": "total", "label": "Median pipeline run", "sublabel": "main branch", "value": 9.2, "unit": "min", "before": 14.1, "better": "lower", "hidden": true}
+  ],
+  "plot": {
+    "id": "stages",
+    "label": "Median time per stage",
+    "kind": "bar",
+    "stacked": true,
+    "unit": "min",
+    "ref": [{"file": ".github/workflows/ci.yml"}],
+    "categories": [
+      {"id": "before", "label": "Before"},
+      {"id": "after", "label": "With dependency cache", "hidden": true, "change": "added", "note": "Runs after the change, with node_modules restored from the cache when the lock file is unchanged."}
+    ],
+    "series": [
+      {"id": "install", "label": "Install", "values": {"before": 5.8, "after": 0.9}, "note": "npm ci, or a restore from the cache."},
+      {"id": "rest", "label": "Build and tests", "hidden": true, "values": {"before": 8.3, "after": 8.3}, "note": "Compiling, then running the test suite. The change did not touch them."}
+    ]
+  },
+  "steps": [
+    {"part": "Where the time goes", "say": "Each bar is one pipeline run, split into its stages. At the bottom is the install stage, which downloads every dependency.", "focus": ["install"], "camera": ["stages"]},
+    {"say": "On top of it come the build and the tests. Before the change a run took a little over fourteen minutes, and almost six of them went into installing.", "show": ["rest"], "callout": [{"at": "install.before", "text": "5.8 min to download packages"}]},
+    {"part": "The change", "title": "Install from the cache", "say": "With the dependency cache, the install stage takes under a minute. Build and tests are the same as before.", "show": ["after"], "focus": ["after"]},
+    {"say": "So a run now takes a little over nine minutes instead of fourteen.", "show": ["total"], "focus": ["total"], "camera": "all"},
+    {"part": "A cold cache", "say": "When the lock file changes, the cache is cold, and install takes 2.4 minutes. That is still far less than before.", "values": {"install.after": 2.4, "total": 10.7}, "focus": ["after", "total"], "callout": [{"at": "install.after", "text": "Cold cache after a lock file change"}]}
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "order-payment-retry",
+  "template": "states",
+  "title": "A failed payment no longer cancels the order",
+  "summary": "Orders get a new state for a failed charge, and the charge is retried up to three times before the order is cancelled.",
+  "direction": "right",
+  "item": "Order",
+  "start": "created",
+  "states": [
+    {"id": "created", "label": "Created", "sublabel": "created", "note": "The cart became an order at checkout. Nothing is charged yet.", "ref": [{"file": "api/src/orders/status.ts", "line": 3, "symbol": "OrderStatus"}]},
+    {"id": "pending", "label": "Awaiting payment", "sublabel": "payment_pending", "note": "The order waits for the payment provider to confirm the charge."},
+    {"id": "failed", "label": "Payment failed", "sublabel": "payment_failed", "change": "added", "hidden": true, "note": "New state: the charge was declined or timed out. The order is kept and the charge is tried again later.", "ref": [{"file": "api/src/orders/status.ts", "line": 9}], "data": {"max attempts": 3, "backoff": "1, 4, 16 min"}},
+    {"id": "paid", "label": "Paid", "sublabel": "paid"},
+    {"id": "shipped", "label": "Shipped", "sublabel": "shipped", "final": true},
+    {"id": "cancelled", "label": "Cancelled", "sublabel": "cancelled", "final": true, "note": "The order ends without a charge, and the customer is told by email."}
+  ],
+  "transitions": [
+    {"from": "created", "to": "pending", "label": "checkout"},
+    {"from": "pending", "to": "paid", "label": "charge ok"},
+    {"id": "old-cancel", "from": "pending", "to": "cancelled", "label": "charge failed", "note": "Before this work, any failed charge cancelled the order at once."},
+    {"from": "pending", "to": "failed", "label": "charge failed", "change": "added", "hidden": true, "ref": [{"file": "api/src/payments/webhook.ts", "symbol": "onChargeFailed"}]},
+    {"id": "retry", "from": "failed", "to": "pending", "label": "retry later", "change": "added", "hidden": true, "note": "A worker charges the card again after a growing pause.", "ref": [{"file": "worker/src/payments/retry.ts", "symbol": "scheduleRetry"}]},
+    {"id": "give-up", "from": "failed", "to": "cancelled", "label": "third failure", "change": "added", "hidden": true},
+    {"from": "paid", "to": "shipped", "label": "label printed"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "This is the life of an order. It is created at checkout, waits for the payment, and is then paid and shipped, or cancelled."},
+    {"say": "An order is created when the customer checks out.", "at": "created", "pulse": ["created"]},
+    {"say": "It moves on and waits for the payment provider to confirm the charge.", "at": "pending", "set": {"pending": {"badge": "charging"}}},
+    {"say": "Before this work, a single failed charge cancelled the order for good, and the customer had to start again.", "via": ["old-cancel"], "set": {"pending": {"badge": null}, "cancelled": {"status": "error"}}, "callout": [{"at": "old-cancel", "text": "One declined card ended the order"}]},
+    {"part": "After", "title": "A new state for failed charges", "say": "This work adds a new state, Payment failed. Let us follow the same order again from the payment.", "show": ["failed", "pending->failed", "retry", "give-up"], "mark": {"old-cancel": "removed"}, "set": {"cancelled": {"status": null}}, "at": "pending", "focus": ["failed", "pending->failed", "retry", "give-up"]},
+    {"say": "The card is declined. The order moves to Payment failed, waits a minute, and the worker charges the card again.", "via": ["pending->failed", "retry"], "tag": "retry 1", "pulse": ["failed"], "callout": [{"at": "retry", "text": "Waits 1, then 4, then 16 minutes"}]},
+    {"say": "The second attempt goes through, and the order is paid as if nothing had happened.", "at": "paid", "tag": null, "set": {"paid": {"status": "ok"}}, "pulse": ["paid"]},
+    {"say": "Then it is shipped, and its life ends here.", "at": "shipped"},
+    {"part": "Giving up", "title": "Another order, three failures", "say": "Now take an order whose card keeps failing. After its third attempt it is still in Payment failed.", "at": "failed", "tag": "attempt 3", "set": {"paid": {"status": null}}, "camera": ["pending", "failed", "cancelled"]},
+    {"say": "The third failure cancels the order. Only then is the customer told, by email.", "via": ["give-up"], "set": {"cancelled": {"status": "error"}}, "camera": "all"}
+  ]
+}

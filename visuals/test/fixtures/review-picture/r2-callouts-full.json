@@ -1,0 +1,241 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "Callouts on a full picture",
+ "direction": "right",
+ "nodes": [
+  {
+   "id": "browser",
+   "kind": "client",
+   "label": "Customer browser checkout UI",
+   "sublabel": "React SPA, served by the CDN"
+  },
+  {
+   "id": "gateway",
+   "kind": "service",
+   "label": "Public API gateway and route",
+   "sublabel": "rate limits, auth headers"
+  },
+  {
+   "id": "auth",
+   "kind": "service",
+   "label": "Identity and session service",
+   "sublabel": "JWT issue and refresh"
+  },
+  {
+   "id": "orders",
+   "kind": "service",
+   "label": "Order placement service core",
+   "sublabel": "POST /orders, validation"
+  },
+  {
+   "id": "ordersdb",
+   "kind": "database",
+   "label": "Orders primary Postgres node",
+   "sublabel": "orders, order_items tables"
+  },
+  {
+   "id": "payments",
+   "kind": "external",
+   "label": "Card payment provider gatewa",
+   "sublabel": "third party, PCI scope"
+  },
+  {
+   "id": "events",
+   "kind": "queue",
+   "label": "Order events stream (Kafka)x",
+   "sublabel": "topic order.created v2"
+  },
+  {
+   "id": "worker",
+   "kind": "worker",
+   "label": "Fulfilment background worker",
+   "sublabel": "consumes order.created"
+  },
+  {
+   "id": "stock",
+   "kind": "service",
+   "label": "Warehouse stock level servic",
+   "sublabel": "reserve and release items"
+  },
+  {
+   "id": "cache",
+   "kind": "cache",
+   "label": "Stock level read-through cac",
+   "sublabel": "Redis, 30 second TTL"
+  },
+  {
+   "id": "mailer",
+   "kind": "function",
+   "label": "Confirmation email renderers",
+   "sublabel": "MJML templates, i18n"
+  },
+  {
+   "id": "smtp",
+   "kind": "external",
+   "label": "Transactional email provider",
+   "sublabel": "third party, webhooks"
+  }
+ ],
+ "edges": [
+  {
+   "from": "browser",
+   "to": "gateway",
+   "label": "HTTPS POST /api/v2/checkout"
+  },
+  {
+   "from": "gateway",
+   "to": "auth",
+   "label": "verify session token (gRPC)"
+  },
+  {
+   "from": "gateway",
+   "to": "orders",
+   "label": "POST /api/v2/orders/{id}/pay"
+  },
+  {
+   "from": "orders",
+   "to": "ordersdb",
+   "label": "INSERT order and order items"
+  },
+  {
+   "from": "orders",
+   "to": "payments",
+   "label": "charge card, idempotent key",
+   "style": "async"
+  },
+  {
+   "from": "payments",
+   "to": "orders",
+   "label": "payment webhook callback",
+   "style": "async"
+  },
+  {
+   "from": "orders",
+   "to": "events",
+   "label": "publish order.created event",
+   "style": "async"
+  },
+  {
+   "from": "events",
+   "to": "worker",
+   "label": "consume with retry, DLQ",
+   "style": "async"
+  },
+  {
+   "from": "worker",
+   "to": "stock",
+   "label": "reserve items per warehouse"
+  },
+  {
+   "from": "stock",
+   "to": "cache",
+   "label": "write through on reserve"
+  },
+  {
+   "from": "gateway",
+   "to": "cache",
+   "label": "read stock for product page",
+   "style": "data"
+  },
+  {
+   "from": "worker",
+   "to": "mailer",
+   "label": "render confirmation email"
+  },
+  {
+   "from": "mailer",
+   "to": "smtp",
+   "label": "send via SMTP relay pool"
+  },
+  {
+   "from": "smtp",
+   "to": "browser",
+   "label": "email reaches the customer",
+   "style": "async"
+  },
+  {
+   "from": "auth",
+   "to": "ordersdb",
+   "label": "read customer account row",
+   "style": "data"
+  },
+  {
+   "from": "worker",
+   "to": "ordersdb",
+   "label": "mark order as fulfilled"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Three callouts.",
+   "callout": [
+    {
+     "at": "gateway",
+     "text": "Every request passes the gateway first; it checks the session."
+    },
+    {
+     "at": "worker",
+     "text": "The worker retries three times, then parks the job."
+    },
+    {
+     "at": "stock",
+     "text": "Stock is reserved per warehouse."
+    }
+   ]
+  },
+  {
+   "say": "Six callouts.",
+   "callout": [
+    {
+     "at": "browser",
+     "text": "The customer sees a spinner here."
+    },
+    {
+     "at": "auth",
+     "text": "Sessions live for 30 minutes."
+    },
+    {
+     "at": "orders",
+     "text": "Validation happens before any write."
+    },
+    {
+     "at": "ordersdb",
+     "text": "One transaction per order."
+    },
+    {
+     "at": "events",
+     "text": "Retention: seven days."
+    },
+    {
+     "at": "gateway->cache",
+     "text": "Product pages read stock from the cache, never from the database."
+    }
+   ]
+  },
+  {
+   "say": "Callouts on edges and a dimmed scene.",
+   "focus": [
+    "mailer",
+    "smtp"
+   ],
+   "callout": [
+    {
+     "at": "mailer->smtp",
+     "text": "Relay pool of four connections."
+    },
+    {
+     "at": "smtp->browser",
+     "text": "The email reaches the customer minutes later."
+    },
+    {
+     "at": "worker->mailer",
+     "text": "Rendering takes about 200 ms."
+    }
+   ]
+  },
+  {
+   "say": "End."
+  }
+ ]
+}

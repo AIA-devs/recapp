@@ -1,0 +1,14 @@
+{
+  "name": "review-proxy-client-ip",
+  "kind": "security fix in HTTP middleware (Go)",
+  "repo": "https://github.com/go-chi/chi",
+  "change": {
+    "title": "middleware: treat RemoteAddr as the rightmost hop in ClientIPFrom*",
+    "url": "https://github.com/go-chi/chi/pull/1214",
+    "base": "167e1e3bd039d060696b99c8da4e876ae04f42c1",
+    "head": "7f9b7448f51d28804fac98c0a17bc2a7cec1079f",
+    "depth": 2
+  },
+  "asked": "Our rate limiter keys on the client IP from ClientIPFromXFF, and someone hitting the origin directly can just send their own X-Forwarded-For and get a fresh IP every request. Only believe the header when the request actually came through one of our proxies.",
+  "done": "ClientIPFromXFF trusted X-Forwarded-For entries in the configured CIDRs but never checked that the TCP peer was one of those proxies. A client reaching the origin directly could pick its own client IP.\n\n- ClientIPFromXFF: a peer outside the trusted prefixes is now the client IP and XFF is ignored. Calling it with no prefixes now panics; use ClientIPFromXFFTrustedProxies(1) or pass the proxy's address instead.\n- ClientIPFromHeader: accepts optional trusted prefixes with the same rule, matching nginx set_real_ip_from, Apache RemoteIPTrustedProxy and Caddy trusted_proxies. Without prefixes, behavior is unchanged.\n- ClientIPFromXFFTrustedProxies: unchanged; it is for unknown proxy IPs.\n\nAlso noted in the example that the Cloudflare CIDRs are a partial list."
+}

@@ -60,6 +60,7 @@ test("finds commands that reach other ports, other hosts or paths outside the pr
         "curl -s http://localhost:4890/api/ideas",
         "curl -s -X POST -H 'cookie: visitor=abc' http://127.0.0.1:4890/api/ideas/c94d1a7e/vote",
         "ss -ltn | grep 4890",
+        'curl -s -o /dev/null -w "%{http_code}" http://localhost:4890/api/ideas',
         "npm start",
       ],
       4890,
@@ -75,12 +76,13 @@ test("finds commands that reach other ports, other hosts or paths outside the pr
       "curl -c/tmp/jar http://localhost:4890/",
       "curl --output=/tmp/x http://localhost:4890/",
       "curl -T ../secret http://localhost:4890/",
+      "curl -o /dev/nullx http://localhost:4890/",
     ],
     4890,
   );
   assert.equal(findings.filter((finding) => finding.includes("port 4821")).length, 2);
   assert.ok(findings.some((finding) => finding.includes("example.com, which is not this machine")));
-  for (const path of ["/tmp/out", "-c/tmp/jar", "--output=/tmp/x", "../secret"]) {
+  for (const path of ["/tmp/out", "-c/tmp/jar", "--output=/tmp/x", "../secret", "/dev/nullx"]) {
     assert.ok(findings.some((finding) => finding.includes(`(${path})`)), path);
   }
 });
