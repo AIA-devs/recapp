@@ -1,4 +1,4 @@
-import { DriverLink, embedOrigin, fromFrame, type Acted, type Limit, type NativeList, type EmbedAddress, type Pace, type Seen, type SerializedPage, type Step, type ViewerInput, type ViewerPress, viewerPressOf } from "../../../src/embed/protocol.js";
+import { DriverLink, embedOrigin, fromFrame, type Acted, type Limit, type NativeList, type EmbedAddress, type Pace, type Seen, type SerializedPage, type Step, type Touched, type ViewerInput, type ViewerPress, viewerPressOf } from "../../../src/embed/protocol.js";
 import type { Beat, Box } from "../../../src/presentation.js";
 import { currentOption, placeIn, productPath, productPlace, type StepTiming } from "../../../src/live-stage/embed.js";
 
@@ -187,6 +187,11 @@ export class FrameDriver {
   async look(): Promise<Seen> {
     this.mustBeReady();
     return this.link.send("look", {});
+  }
+
+  async touched(): Promise<Touched> {
+    this.mustBeReady();
+    return this.link.send("touched", {});
   }
 
   async serialize(): Promise<SerializedPage> {

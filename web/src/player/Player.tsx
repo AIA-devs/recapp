@@ -220,7 +220,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               images={images}
               recordings={controls.recordings}
               onToggle={() => toggleShow.current()}
-              lead={<BackToShowButton hidden={(onLive && layout === "browser") || live?.reason != null} />}
+              lead={<BackToShowButton hidden={live?.reason != null} />}
             />
           }
           after={

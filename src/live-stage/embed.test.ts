@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actionPace } from "../player/pace.js";
-import { actingTarget, frameKeepsFocus, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, productPath, productPlace, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
+import { actionPace, segmentPace } from "../player/pace.js";
+import { actingTarget, frameKeepsFocus, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, frameScale, liveLook, inStep, placeIn, planFrame, productAddress, productPath, productPlace, resumeOnPage, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -36,30 +36,27 @@ test("the address bar shows the frame's place on the product's address", () => {
 });
 
 test("the frame plays the next step of the show when the show moves on by one", () => {
-  assert.deepEqual(planFrame({ at: 2, target: 3, dirty: false, broken: null }), { kind: "step", index: 3 });
-  assert.deepEqual(planFrame({ at: -1, target: 0, dirty: false, broken: null }), { kind: "step", index: 0 });
-  assert.deepEqual(planFrame({ at: 2, target: 6, dirty: false, broken: null }), { kind: "step", index: 3 }, "a jump forward is played one step at a time");
-  assert.deepEqual(planFrame({ at: 3, target: 3, dirty: false, broken: null }), { kind: "none" });
+  assert.deepEqual(planFrame({ at: 2, target: 3, dirty: false }), { kind: "step", index: 3 });
+  assert.deepEqual(planFrame({ at: -1, target: 0, dirty: false }), { kind: "step", index: 0 });
+  assert.deepEqual(planFrame({ at: 2, target: 6, dirty: false }), { kind: "step", index: 3 }, "a jump forward is played one step at a time");
+  assert.deepEqual(planFrame({ at: 3, target: 3, dirty: false }), { kind: "none" });
 });
 
 test("a seek backwards, a page the viewer changed, or a frame at no known step starts again from a clean page", () => {
-  assert.deepEqual(planFrame({ at: 5, target: 2, dirty: false, broken: null }), { kind: "fresh" });
-  assert.deepEqual(planFrame({ at: 3, target: 3, dirty: true, broken: null }), { kind: "fresh" });
-  assert.deepEqual(planFrame({ at: null, target: 0, dirty: false, broken: null }), { kind: "fresh" });
+  assert.deepEqual(planFrame({ at: 5, target: 2, dirty: false }), { kind: "fresh" });
+  assert.deepEqual(planFrame({ at: 3, target: 3, dirty: true }), { kind: "fresh" });
+  assert.deepEqual(planFrame({ at: null, target: 0, dirty: false }), { kind: "fresh" });
 });
 
-test("nothing is played before the show reaches the product, or past a step that failed", () => {
-  assert.deepEqual(planFrame({ at: null, target: null, dirty: false, broken: null }), { kind: "none" });
-  assert.deepEqual(planFrame({ at: 3, target: 6, dirty: false, broken: 4 }), { kind: "none" });
-  assert.deepEqual(planFrame({ at: 3, target: 2, dirty: false, broken: 4 }), { kind: "fresh" }, "seeking back before the failed step tries again from the start");
+test("nothing is played before the show reaches the product", () => {
+  assert.deepEqual(planFrame({ at: null, target: null, dirty: false }), { kind: "none" });
 });
 
-test("the frame is in step with the show only at the show's step, untouched and not past a failure", () => {
-  assert.equal(inStep({ at: 3, target: 3, dirty: false, broken: null }), true);
-  assert.equal(inStep({ at: 3, target: 4, dirty: false, broken: null }), false);
-  assert.equal(inStep({ at: 3, target: 3, dirty: true, broken: null }), false);
-  assert.equal(inStep({ at: 3, target: 5, dirty: false, broken: 4 }), false);
-  assert.equal(inStep({ at: null, target: null, dirty: false, broken: null }), false);
+test("the frame is in step with the show only at the show's step and untouched", () => {
+  assert.equal(inStep({ at: 3, target: 3, dirty: false }), true);
+  assert.equal(inStep({ at: 3, target: 4, dirty: false }), false);
+  assert.equal(inStep({ at: 3, target: 3, dirty: true }), false);
+  assert.equal(inStep({ at: null, target: null, dirty: false }), false);
 });
 
 test("the show's snapshot is found among the steps in their order", () => {
@@ -80,14 +77,14 @@ test("the frame does a step when the drawn cursor has rested on its element, bef
   assert.equal(aimingAt({ pace: CLICK, elapsed: CLICK.actAt, own: 7 }), null);
 });
 
-test("a step being done counts as in step, so the stage does not fall back to the picture during the action", () => {
-  assert.equal(inStep({ at: 5, target: 6, dirty: false, broken: null, doing: 6 }), true);
-  assert.equal(inStep({ at: 4, target: 6, dirty: false, broken: null, doing: 5 }), false);
+test("a step being done counts as in step, so the stage does not say it is catching up during the action", () => {
+  assert.equal(inStep({ at: 5, target: 6, dirty: false, doing: 6 }), true);
+  assert.equal(inStep({ at: 4, target: 6, dirty: false, doing: 5 }), false);
 });
 
 const READY: EmbedState = { ...EMBED_OFF, frame: "ready", inStep: true, place: "/" };
 
-test("the stage shows the real page only while it is in step with the show and nobody holds it", () => {
+test("a click goes straight into the real page only while it is in step with the show and nobody holds it", () => {
   assert.equal(shownLive(READY), true);
   assert.equal(shownLive({ ...READY, inStep: false }), false);
   assert.equal(shownLive({ ...READY, control: true }), false);
@@ -120,14 +117,16 @@ test("the frame keeps the keyboard only while the viewer or the copy uses the pa
   assert.equal(frameKeepsFocus({ ...READY, waiting: true }), true);
 });
 
-test("the small note says when a step failed or the real page is catching up, and nothing about a frame that failed", () => {
-  assert.equal(embedPill({ ...READY, inStep: false, broken: true, note: "The show's step \"Send\" failed." })?.title, "The show's step \"Send\" failed.");
-  assert.equal(embedPill(READY)?.tone, "ok");
-  assert.equal(embedPill({ ...READY, inStep: false })?.short, "Catching up");
-  assert.equal(embedPill(EMBED_OFF), null);
-  assert.equal(embedPill({ ...READY, control: true }), null);
-  assert.equal(embedPill({ ...READY, waiting: true }), null);
-  assert.equal(embedPill({ ...EMBED_OFF, frame: "failed", problem: "The product's page did not load in the frame within 10 s" }), null);
+test("the stage keeps the real page and only says whether it is loading, catching up or could not be brought to the moment", () => {
+  assert.equal(liveLook(READY), "live");
+  assert.equal(liveLook({ ...READY, control: true, inStep: false }), "live");
+  assert.equal(liveLook({ ...READY, inStep: false }), "catching-up");
+  assert.equal(liveLook({ ...READY, frame: "loading" }), "catching-up", "a frame put back to the moment stays on the stage");
+  assert.equal(liveLook({ ...READY, waiting: true }), "catching-up");
+  assert.equal(liveLook(EMBED_OFF), "loading");
+  assert.equal(liveLook({ ...EMBED_OFF, frame: "loading" }), "loading");
+  assert.equal(liveLook({ ...EMBED_OFF, frame: "failed", problem: "The product's page did not load in the frame within 10 s" }), "failed");
+  assert.equal(liveLook({ ...READY, ended: "The product stopped." }), "failed");
 });
 
 test("the typing drawn over the page shows its last keys", () => {
@@ -293,4 +292,21 @@ test("the real page is told when to glide to its target and to the result, from 
   assert.deepEqual(stepTiming(pace), { keyGapMs: 0, result: { afterMs: pace.resultFrom - pace.actAt, durationMs: pace.resultUntil - pace.resultFrom } });
   const still = actionPace({ action: "fill", value: "Ann" }, 6000);
   assert.deepEqual(stepTiming(still).result, { afterMs: still.swapAt - still.actAt, durationMs: 0 });
+});
+
+test("going back to the show on the live page never rewinds past a step the page has already done", () => {
+  const segment = (kind: "say" | "do", start: number, end: number, beatIndex: number, snapshotId: number | null) => ({ pointIndex: 0, beatIndex, kind, start, end, snapshotId, failed: false, visualStep: null });
+  const click = { kind: "do", action: "click", value: "" };
+  const select = { kind: "do", action: "select", value: "Deep cleaning" };
+  const segments = [segment("say", 0, 4000, 0, null), segment("do", 4000, 8000, 1, 3), segment("say", 8000, 12_000, 2, 3), segment("do", 12_000, 18_000, 3, 4), segment("say", 18_000, 22_000, 4, 4)];
+  const show = {
+    timeline: { duration: 22_000, viewport: { width: 1280, height: 800 }, points: [], segments },
+    points: [{ title: "Point", beats: [{ kind: "say" }, click, { kind: "say" }, select, { kind: "say" }] }],
+  } as unknown as Parameters<typeof resumeOnPage>[0];
+  const clicked = Math.ceil(4000 + segmentPace(click as never, segments[1] as never).actAt) + 1;
+  const selected = Math.ceil(12_000 + listTimes(segmentPace(select as never, segments[3] as never)).act) + 1;
+  assert.equal(resumeOnPage(show, 10_000, 8000), 8000, "a resume after the last step stays where the sentence starts");
+  assert.equal(resumeOnPage(show, 10_000, 2000), clicked, "a resume before the click starts just after the click");
+  assert.equal(resumeOnPage(show, 20_000, 2000), selected, "the latest step done before leaving wins");
+  assert.equal(resumeOnPage(show, 3000, 1000), 1000, "a resume before any step is left alone");
 });

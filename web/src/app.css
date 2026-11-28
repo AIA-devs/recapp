@@ -533,15 +533,6 @@ pre {
   opacity: var(--opacity-ended);
 }
 
-.window:has(.browser[data-live]) .stage::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  box-shadow: inset 0 0 0 var(--line-width) var(--color-accent);
-  pointer-events: none;
-}
-
 .chrome {
   flex: none;
   display: flex;
@@ -1308,10 +1299,6 @@ pre {
   margin-left: var(--space-3);
   padding: 0 var(--space-5);
   font-size: var(--text-sm);
-}
-
-.player:has(.chrome .live-back) .transport .back-to-show {
-  display: none;
 }
 
 .controls-note {

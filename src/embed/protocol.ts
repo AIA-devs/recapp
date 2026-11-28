@@ -104,10 +104,16 @@ export interface Commands {
   reload: { body: { url: string | null }; result: { navigating: true } };
   serialize: { body: object; result: SerializedPage };
   ping: { body: object; result: object };
+  touched: { body: object; result: Touched };
+}
+
+export interface Touched {
+  before: string | null;
+  now: string;
 }
 
 export type CommandType = keyof Commands;
-export const COMMAND_TYPES: readonly CommandType[] = ["find", "act", "look", "quiet", "reload", "serialize", "ping"];
+export const COMMAND_TYPES: readonly CommandType[] = ["find", "act", "look", "quiet", "reload", "serialize", "ping", "touched"];
 
 export type Command<K extends CommandType = CommandType> = {
   [T in K]: { recapp: typeof PROTOCOL; id: number; type: T } & Commands[T]["body"];
