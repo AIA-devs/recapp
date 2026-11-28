@@ -4,7 +4,7 @@ export type MicState = "starting" | "ready" | "blocked" | "insecure" | "unsuppor
 export type ServiceState = "unknown" | "ready" | "off" | "unreachable";
 export type Phase = "idle" | "hearing" | "transcribing" | "thinking" | "answering" | "answered";
 
-export const RESUME_AFTER_MS = 2000;
+export const RESUME_AFTER_MS = 1500;
 export const NOTHING_HEARD = "I did not catch any words, so nothing was asked.";
 export const TOO_SHORT = "That was too short to be a question.";
 
@@ -232,11 +232,12 @@ export interface MicBadge {
   problem: boolean;
 }
 
-export type ActivityKind = "change" | "page" | "code" | "thinking";
+export type ActivityKind = "change" | "page" | "visual" | "code" | "thinking";
 
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   change: "Writing down your change",
   page: "Trying it on the page",
+  visual: "Showing it on the diagram",
   code: "Checking the code",
   thinking: "Thinking",
 };

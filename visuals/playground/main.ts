@@ -1,7 +1,7 @@
 import { createViz, listSteps, validateScene, type Viz, type StepInfo } from "../src/index.js";
 import { clockOf } from "../src/runtime/viz.js";
 
-const modules = { ...import.meta.glob("../examples/*.json", { eager: true, import: "default" }), ...import.meta.glob("../test/fixtures/pipeline/*.json", { eager: true, import: "default" }) };
+const modules = { ...import.meta.glob("../examples/*.json", { eager: true, import: "default" }), ...import.meta.glob("../test/fixtures/pipeline/*.json", { eager: true, import: "default" }), ...import.meta.glob("../test/fixtures/table/*.json", { eager: true, import: "default" }) };
 const examples = new Map<string, unknown>();
 for (const [path, value] of Object.entries(modules)) examples.set(path.replace(/^.*\//, "").replace(/\.json$/, ""), value);
 for (const [path, value] of Object.entries(import.meta.glob("../test/fixtures/sequence/*.json", { eager: true, import: "default" }))) examples.set(`stress-sequence-${path.replace(/^.*\//, "").replace(/\.json$/, "")}`, value);
@@ -134,6 +134,12 @@ function load(name: string): void {
   viz = createViz(stage, input, { theme, motion, step: -1 });
   viz.on("step", () => describe());
   viz.on("error", (error) => console.error(error));
+  viz.on("select", (payload) => {
+    $<HTMLPreElement>("selection").textContent = payload?.text ?? "Nothing selected.";
+  });
+  viz.on("interact", (event) => {
+    $<HTMLSpanElement>("interact").textContent = `interact: ${event.kind}`;
+  });
   renderSteps(viz.steps);
   shownStep = -2;
   describe();

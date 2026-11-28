@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "id": "table-narrow",
+  "template": "table",
+  "title": "A tall table for narrow containers",
+  "tables": [
+    {
+      "id": "jobs",
+      "label": "jobs",
+      "columns": [
+        {
+          "id": "id",
+          "label": "id",
+          "align": "right"
+        },
+        {
+          "id": "state",
+          "label": "state",
+          "sublabel": "job_state"
+        }
+      ],
+      "rows": [
+        {
+          "id": "j1",
+          "cells": {
+            "id": 1,
+            "state": "running"
+          }
+        },
+        {
+          "id": "j2",
+          "cells": {
+            "id": 2,
+            "state": "done"
+          }
+        },
+        {
+          "id": "j3",
+          "cells": {
+            "id": 3,
+            "state": "failed"
+          }
+        },
+        {
+          "id": "j4",
+          "cells": {
+            "id": 4,
+            "state": "queued"
+          }
+        },
+        {
+          "id": "j5",
+          "cells": {
+            "id": 5,
+            "state": "running"
+          }
+        },
+        {
+          "id": "j6",
+          "cells": {
+            "id": 6,
+            "state": "done"
+          }
+        },
+        {
+          "id": "j7",
+          "cells": {
+            "id": 7,
+            "state": "failed"
+          }
+        },
+        {
+          "id": "j8",
+          "cells": {
+            "id": 8,
+            "state": "queued"
+          }
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "title": "Jobs before the retry sweep"
+    },
+    {
+      "title": "Failed jobs go back to the queue",
+      "apply": [
+        {
+          "table": "jobs",
+          "update": "j3",
+          "cells": {
+            "state": "queued"
+          }
+        },
+        {
+          "table": "jobs",
+          "update": "j7",
+          "cells": {
+            "state": "queued"
+          }
+        }
+      ],
+      "callout": [
+        {
+          "at": "jobs#j3.state",
+          "text": "attempts is not reset"
+        }
+      ]
+    },
+    {
+      "title": "Finished jobs are purged",
+      "apply": [
+        {
+          "table": "jobs",
+          "delete": "j2"
+        },
+        {
+          "table": "jobs",
+          "delete": "j6"
+        }
+      ],
+      "camera": [
+        "jobs#j2",
+        "jobs#j6"
+      ]
+    }
+  ]
+}

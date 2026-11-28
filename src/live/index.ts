@@ -14,7 +14,7 @@ export interface LivePage {
   status(): LiveStatus;
   restore(snapshotId: number): Promise<void>;
   act(beat: Beat): Promise<{ url: string; status: number | null }>;
-  look(): Promise<{ url: string; title: string; aria: string }>;
+  look(): Promise<{ url: string; title: string; aria: string; note?: string }>;
   screenshot(): Promise<Buffer>;
 }
 

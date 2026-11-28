@@ -39,6 +39,7 @@ export async function openHeadlessFrame(browser: Browser, embedOrigin: string, o
   let place: Place | null = null;
   let waiting: ((place: Place) => void)[] = [];
   let closed = false;
+  let stalled: string | null = null;
 
   const failed = (id: number, code: FailureCode, error: string): object => ({ recapp: PROTOCOL, id, ok: false, code, error });
   const arrived = (at: Place): void => {
@@ -65,7 +66,11 @@ export async function openHeadlessFrame(browser: Browser, embedOrigin: string, o
     const event = link.receive(data);
     if (!event) return;
     if (event.event === "leaving") place = null;
-    else if (event.event === "ready" || event.event === "moved") arrived({ url: event.url, title: event.title });
+    else if (event.event === "stalled") stalled = event.reason;
+    else if (event.event === "ready" || event.event === "moved") {
+      stalled = null;
+      arrived({ url: event.url, title: event.title });
+    }
     for (const listener of [...listeners]) listener(event);
   });
   page.on("load", () => {
@@ -90,7 +95,7 @@ export async function openHeadlessFrame(browser: Browser, embedOrigin: string, o
       };
       const timer = setTimeout(() => {
         waiting = waiting.filter((one) => one !== done);
-        reject(new Error(`The page did not finish loading in ${Math.round(limitMs / 1000)} s`));
+        reject(new Error(stalled === null ? `The page did not finish loading in ${Math.round(limitMs / 1000)} s` : `The product is not answering: ${stalled}`));
       }, limitMs);
       waiting.push(done);
     });

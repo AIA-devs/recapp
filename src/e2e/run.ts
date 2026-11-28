@@ -10,6 +10,7 @@ import { automaticProblems, withAutomaticTurns } from "./automatic.js";
 import { checkAsk } from "./ask.js";
 import { checkAskUi } from "./ask-ui.js";
 import { checkChanges } from "./changes.js";
+import { checkEmbeddedStage } from "./embedded.js";
 import { recapProblems, recapWarnings } from "./checks.js";
 import { checkLive } from "./live.js";
 import { checkLiveAsk, checkLiveUi } from "./live-ui.js";
@@ -39,6 +40,7 @@ import {
   untrackGroup,
 } from "./processes.js";
 import { ensureDemoThread, type ThreadState } from "./thread.js";
+import { checkFieldVisuals } from "./visual-fields-check.js";
 import { checkVisuals, visualProblems } from "./visuals.js";
 import { checkVoice } from "./voice.js";
 
@@ -381,7 +383,14 @@ async function main(summary: Summary): Promise<void> {
     warnings.push(...player.warnings);
     log(player.problems.length === 0 ? "The player plays through every point without stopping and seeks back" : "The player check found problems");
     problems.push(...(await checkLive(recapp.url(`/api/recaps/${id}/live`), recap, recapp.child.pid, screensDir, summary.screenshots, log)));
+    await recapp.stop();
+    recapp = await RecappProcess.start(port, join(runDir, "recapp-stream.log"), { RECAPP_EMBED: "off" });
+    log("RECAPP started again with embedding switched off, to check the live page as a stream");
     problems.push(...(await checkLiveUi(recapp.url(`/r/${id}`), recapp.url(`/api/recaps/${id}/live`), recap, screensDir, summary.screenshots, log)));
+    await recapp.stop();
+    recapp = await RecappProcess.start(port, join(runDir, "recapp.log"));
+    log("RECAPP started again with embedding on");
+    problems.push(...(await checkEmbeddedStage({ runDir, screensDir, screenshots: summary.screenshots, log })));
     problems.push(...(await checkAskUi(recapp.url(`/r/${id}`), recap, screensDir, summary.screenshots, log)));
     problems.push(...(await checkAsk(recapp.url(""), recap, log)));
     problems.push(...(await checkLiveAsk(recapp.url(`/r/${id}`), recapp.url(`/api/recaps/${id}/live`), recap, screensDir, summary.screenshots, log)));
@@ -390,6 +399,13 @@ async function main(summary: Summary): Promise<void> {
     problems.push(...drawn.problems);
     warnings.push(...drawn.warnings);
     log(drawn.problems.length === 0 ? "The visual is drawn, plays its step, and seeking puts it at the right step" : "The visual check found problems");
+    if (library) {
+      const page = recapp.url(`/r/${id}`);
+      const fields = await checkFieldVisuals({ url: () => page, id: () => id, cwd: thread.cwd, generic: false }, library, screensDir, log);
+      summary.screenshots.push(...fields.screenshots);
+      problems.push(...fields.problems);
+      warnings.push(...fields.warnings);
+    }
     const narrated = await checkNarration({ base: recapp.url(""), home, env: RecappProcess.env(recapp.port), recap, screensDir, screenshots: summary.screenshots, log });
     problems.push(...narrated);
     log(narrated.length === 0 ? "Every say beat is spoken, the sound follows the clock, and a voice switch and back makes no new recording" : "The narration check found problems");

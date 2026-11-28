@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "id": "table-marks",
+  "template": "table",
+  "title": "Every mark on rows, columns and cells",
+  "tables": [
+    {
+      "id": "t",
+      "label": "accounts",
+      "change": "changed",
+      "columns": [
+        {
+          "id": "id",
+          "label": "id",
+          "align": "right"
+        },
+        {
+          "id": "name",
+          "label": "name",
+          "change": "changed",
+          "sublabel": "text"
+        },
+        {
+          "id": "email",
+          "label": "email",
+          "change": "added"
+        },
+        {
+          "id": "legacy",
+          "label": "legacy_flag",
+          "sublabel": "boolean"
+        },
+        {
+          "id": "note",
+          "label": "note"
+        }
+      ],
+      "rows": [
+        {
+          "id": "a",
+          "cells": {
+            "id": 1,
+            "name": "Ada",
+            "email": "ada@example.com",
+            "legacy": true,
+            "note": "plain"
+          }
+        },
+        {
+          "id": "b",
+          "change": "added",
+          "cells": {
+            "id": 2,
+            "name": "Bo",
+            "email": "bo@example.com",
+            "legacy": false,
+            "note": null
+          }
+        },
+        {
+          "id": "c",
+          "change": "changed",
+          "cells": {
+            "id": 3,
+            "name": "Cy",
+            "email": null,
+            "legacy": true,
+            "note": "row changed"
+          }
+        },
+        {
+          "id": "d",
+          "cells": {
+            "id": 4,
+            "name": "Di",
+            "email": "di@example.com",
+            "legacy": false,
+            "note": "to delete"
+          }
+        },
+        {
+          "id": "e",
+          "change": "removed",
+          "cells": {
+            "id": 5,
+            "name": "Ed",
+            "legacy": true
+          }
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "say": "Marks from the definitions.",
+      "mark": {
+        "t#a.name": "added",
+        "t#c.note": "removed",
+        "t#b.email": "changed"
+      }
+    },
+    {
+      "say": "Updates mark cells; a delete and a removed column.",
+      "apply": [
+        {
+          "table": "t",
+          "update": "a",
+          "cells": {
+            "note": "updated",
+            "id": 10
+          }
+        },
+        {
+          "table": "t",
+          "delete": "d"
+        },
+        {
+          "table": "t",
+          "removeColumn": "legacy"
+        },
+        {
+          "table": "t",
+          "update": "c",
+          "cells": {
+            "email": "cy@example.com"
+          }
+        }
+      ]
+    },
+    {
+      "say": "Focus a column and a cell.",
+      "focus": [
+        "t.name",
+        "t#d.note"
+      ],
+      "pulse": [
+        "t#a.note"
+      ],
+      "set": {
+        "t": {
+          "badge": "5 rows"
+        },
+        "t.name": {
+          "sublabel": "text NOT NULL"
+        }
+      }
+    },
+    {
+      "say": "Clear some marks.",
+      "mark": {
+        "t.name": "none",
+        "t#a.name": "none",
+        "t#c": "none"
+      },
+      "apply": [
+        {
+          "table": "t",
+          "addColumn": {
+            "id": "tier",
+            "label": "tier"
+          },
+          "fill": "basic"
+        },
+        {
+          "table": "t",
+          "insert": {
+            "id": "f",
+            "cells": {
+              "id": 6,
+              "name": "Fi",
+              "tier": "pro"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

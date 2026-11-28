@@ -50,7 +50,7 @@ test("speech pauses the show at once, stops an answer and becomes a spoken quest
   const finished = voiceStep(answering.state, { type: "answerFinished", id: "q1", failed: false, moved: false });
   assert.equal(finished.state.phase, "answered");
   assert.deepEqual(finished.effects, [{ type: "resumeIn", ms: RESUME_AFTER_MS }]);
-  assert.equal(RESUME_AFTER_MS, 2000);
+  assert.equal(RESUME_AFTER_MS, 1500);
 
   const resumed = voiceStep(finished.state, { type: "resume" });
   assert.deepEqual(resumed.effects, [{ type: "backToShow", exact: false }]);
@@ -263,7 +263,8 @@ test("while the copy uses a tool the label says what it is doing, from the start
   assert.equal(micBadge(answering, true, null).text, "Answering");
   assert.equal(micBadge(ready(), true, "change").text, "Listening");
   assert.equal(micBadge(play(ready(), { type: "speechStart" }, { type: "speechEnd" }).state).text, "Transcribing");
-  assert.equal(Object.keys(ACTIVITY_LABELS).length, 4);
+  assert.equal(micBadge(thinking, true, "visual").text, "Showing it on the diagram");
+  assert.equal(Object.keys(ACTIVITY_LABELS).length, 5);
 });
 
 test("a recorded change shows in the line for a moment, before the sentence being spoken", () => {

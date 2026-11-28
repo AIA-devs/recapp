@@ -10,11 +10,12 @@ test("a tool call of the copy becomes what the viewer is told", () => {
   assert.equal(activityOf("mcp__recapp__look_at_page"), "page");
   assert.equal(activityOf("mcp__recapp__act_on_page"), "page");
   assert.equal(activityOf("mcp__recapp__point_at_moment"), "thinking");
+  assert.equal(activityOf("mcp__recapp__point_at_visual"), "visual");
   for (const tool of ["Read", "Grep", "Glob", "Bash"]) assert.equal(activityOf(tool), "code");
   assert.equal(activityOf("TodoWrite"), "thinking");
   assert.equal(activityOf("mcp__other__record_change"), "thinking");
   for (const tool of allowedToolNames()) assert.ok(activityOf(tool) in ACTIVITY_LABELS, tool);
-  assert.deepEqual(ACTIVITY_LABELS, { change: "Writing down your change", page: "Trying it on the page", code: "Checking the code", thinking: "Thinking" });
+  assert.deepEqual(ACTIVITY_LABELS, { change: "Writing down your change", page: "Trying it on the page", visual: "Showing it on the diagram", code: "Checking the code", thinking: "Thinking" });
 });
 
 test("the stream announces a tool call when it starts, before its input is written", () => {

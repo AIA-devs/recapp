@@ -9,6 +9,7 @@ export function activityOf(tool: string): ActivityKind {
     const name = tool.slice(OWN.length);
     if (name === "record_change") return "change";
     if (name === "look_at_page" || name === "act_on_page") return "page";
+    if (name === "point_at_visual") return "visual";
     return "thinking";
   }
   return READING.has(tool) ? "code" : "thinking";

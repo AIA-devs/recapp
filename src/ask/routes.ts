@@ -6,9 +6,9 @@ import type { AgentAdapter } from "../agents/types.js";
 import type { SelectedElement } from "../player/visual.js";
 import type { Recap } from "../recap.js";
 import { livePage } from "./live.js";
-import { MAX_OPEN_LEVELS, openedPart, sceneElement, shownIn, type Entry, type OpenedPart } from "./scene.js";
+import { entries, MAX_OPEN_LEVELS, openedPart, sceneElement, shownIn, type Entry, type OpenedPart } from "./scene.js";
 import { AskService, TooMany, type LivePageSource, type RecapSource } from "./service.js";
-import type { Moment } from "./types.js";
+import type { Moment, PointingReport, PointingState } from "./types.js";
 import type { VoiceProvider } from "../voice/types.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -16,6 +16,9 @@ const MAX_QUESTION_CHARS = 4000;
 const MAX_DESCRIPTION_CHARS = 4000;
 const QUESTIONS = /^\/api\/recaps\/([a-f0-9]{8})\/questions$/;
 const EVENTS = /^\/api\/recaps\/([a-f0-9]{8})\/events$/;
+const POINTED = /^\/api\/recaps\/([a-f0-9]{8})\/questions\/([a-f0-9]{12})\/pointed$/;
+const POINTING_STATES: PointingState[] = ["pointed", "playing", "failed"];
+const MAX_REPORTED = 32;
 const TOOLS = /^\/internal\/recaps\/([a-f0-9]{8})\/questions\/([a-f0-9]{12})\/tools$/;
 const PICTURE = /^\/api\/recaps\/([a-f0-9]{8})\/answers\/([a-f0-9]{12}-\d{2}\.png)$/;
 const BEARER = /^Bearer ([a-f0-9]{64})$/;
@@ -115,6 +118,18 @@ export function parseQuestion(body: unknown, recap: Recap): { text: string; at: 
   };
 }
 
+export function parsePointed(body: unknown): PointingReport {
+  const raw = (typeof body === "object" && body !== null ? body : {}) as { call?: unknown; state?: unknown; applied?: unknown; skipped?: unknown };
+  if (!isIndex(raw.call)) throw new RequestError(400, '"call" must be the number of the pointing being reported');
+  if (!POINTING_STATES.includes(raw.state as PointingState)) throw new RequestError(400, `"state" must be one of ${POINTING_STATES.join(", ")}`);
+  const applied = Array.isArray(raw.applied) ? raw.applied.filter((id): id is string => typeof id === "string").slice(0, MAX_REPORTED) : [];
+  const skipped = entries(raw.skipped)
+    .filter((entry) => typeof entry.id === "string")
+    .slice(0, MAX_REPORTED)
+    .map((entry) => ({ id: entry.id as string, reason: typeof entry.reason === "string" ? entry.reason.slice(0, 40) : "" }));
+  return { call: raw.call, state: raw.state as PointingState, applied, skipped };
+}
+
 export function loopbackHost(host: string): string {
   if (host === "0.0.0.0" || host === "") return "127.0.0.1";
   if (host === "::") return "[::1]";
@@ -141,6 +156,7 @@ export interface AskRoutesOptions {
   maxStreams?: number;
   voice?: () => Promise<VoiceProvider | null>;
   voiceHome?: string;
+  pointedWaitMs?: number;
 }
 
 export type AskRoutes = ((req: IncomingMessage, res: ServerResponse) => Promise<boolean>) & { service: AskService };
@@ -157,6 +173,7 @@ export function askRoutes(options: AskRoutesOptions): AskRoutes {
     maxStreams: options.maxStreams,
     voice: options.voice,
     voiceHome: options.voiceHome,
+    pointedWaitMs: options.pointedWaitMs,
     toolServer: { command: process.execPath, args: [cli, "mcp"] },
     toolEndpoint: (recapId, questionId) => `${base}/internal/recaps/${recapId}/questions/${questionId}/tools`,
   });
@@ -192,6 +209,16 @@ export function askRoutes(options: AskRoutesOptions): AskRoutes {
         return true;
       }
       throw new RequestError(405, "Use GET or POST");
+    }
+
+    const pointed = POINTED.exec(path);
+    if (pointed && method === "POST") {
+      requireSameOrigin(req);
+      const recap = recapFor(pointed[1] ?? "");
+      const report = parsePointed(await readJson(req));
+      if (!service.pointed(recap.id, pointed[2] ?? "", report)) throw new RequestError(409, "No pointing of that answer is waiting for a report");
+      sendJson(res, 200, { ok: true });
+      return true;
     }
 
     const events = EVENTS.exec(path);

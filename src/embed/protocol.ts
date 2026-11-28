@@ -2,6 +2,8 @@ import type { Beat, Box } from "../presentation.js";
 
 export const PROTOCOL = 1;
 export const DRIVER_PATH = "/__recapp/driver.js";
+export const ALIVE_PATH = "/__recapp/alive";
+export const STALLED_MARK = "data-recapp-stalled";
 export const DEFAULT_LIMIT_MS = 15_000;
 export const ACT_LIMIT_MS = 60_000;
 
@@ -37,9 +39,33 @@ export interface Place {
   title: string;
 }
 
+export interface ListOption {
+  value: string;
+  label: string;
+  disabled: boolean;
+  selected: boolean;
+}
+
+export interface NativeList {
+  box: Box;
+  options: ListOption[];
+  chosen: string | null;
+  multiple: boolean;
+  disabled: boolean;
+}
+
+export type LimitKind = "native-list" | "file-dialog" | "picker" | "hover";
+
+export interface Limit {
+  kind: LimitKind;
+  text: string;
+  list: NativeList | null;
+}
+
 export interface Found {
   box: Box;
   options: string[] | null;
+  list?: NativeList | null;
 }
 
 export interface Acted extends Place {
@@ -47,12 +73,15 @@ export interface Acted extends Place {
   quiet: boolean;
   navigating: boolean;
   chosen: string | null;
+  list?: NativeList | null;
+  limit?: Limit | null;
 }
 
 export interface Seen extends Place {
   viewport: Size;
   scroll: { x: number; y: number };
   aria: string;
+  limit?: Limit | null;
 }
 
 export interface SerializedPage extends Place {
@@ -103,6 +132,7 @@ export type DriverEvent =
   | ({ recapp: typeof PROTOCOL; event: "ready" } & Place)
   | ({ recapp: typeof PROTOCOL; event: "moved" } & Place)
   | { recapp: typeof PROTOCOL; event: "leaving" }
+  | { recapp: typeof PROTOCOL; event: "stalled"; url: string; reason: string }
   | { recapp: typeof PROTOCOL; event: "typed"; id: number; key: string }
   | { recapp: typeof PROTOCOL; event: "viewer"; input: ViewerInput };
 
@@ -144,6 +174,8 @@ export function isDriverEvent(value: unknown): value is DriverEvent {
       return text(value.url) && text(value.title);
     case "leaving":
       return true;
+    case "stalled":
+      return text(value.url) && text(value.reason);
     case "typed":
       return Number.isInteger(value.id) && text(value.key);
     case "viewer":

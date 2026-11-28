@@ -177,6 +177,19 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
 
   const bridgeRef = useRef<BridgeController | null>(null);
   const guideRef = useRef<GuideController | null>(null);
+  const pageUsed = useRef(false);
+  const liveView = live?.view ?? null;
+  useEffect(() => {
+    if (liveView === "live" || liveView === "going") pageUsed.current = true;
+  }, [liveView]);
+  useEffect(() => {
+    if (!point) return;
+    const forget = () => {
+      if (point.get() === null) pageUsed.current = false;
+    };
+    forget();
+    return point.subscribe(forget);
+  }, [point]);
   const engineRef = useRef<VoiceEngine | null>(null);
   const [bridge, setBridge] = useState<BridgeController | null>(null);
   const recapId = recap.id;
@@ -233,7 +246,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
     });
     bridgeRef.current = created;
     setBridge(created);
-    point.setBridge(created.back);
+    point.setBridge(created.back, () => pageUsed.current);
     const stop = playerNow.subscribe(() => created.onPlayer());
     void created.load();
     return () => {
