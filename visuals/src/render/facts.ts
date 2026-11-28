@@ -1,7 +1,7 @@
 import type { Tween } from "../core/frame.js";
 import type { PulseFrame } from "../core/object-frames.js";
 import type { ViewEnv } from "../core/template.js";
-import { TEXT } from "./fonts.js";
+import { baselineOffset, TEXT } from "./fonts.js";
 import { make, round, setAttr, setOpacity, translate } from "./svg.js";
 
 export const DIM_OPACITY = 0.35;
@@ -140,7 +140,7 @@ export class BadgeSlot {
     for (let i = 0; i < 2; i++) {
       const root = make(doc, "g", {}, this.group);
       const box = make(doc, "rect", { class: "rv-badge-box", height: BADGE.height, y: -BADGE.height / 2, rx: BADGE.height / 2 }, root);
-      const text = make(doc, "text", { class: "rv-badge-text", "dominant-baseline": "central", "text-anchor": "middle", y: 0.5 }, root);
+      const text = make(doc, "text", { class: "rv-badge-text", "text-anchor": "middle", y: baselineOffset(TEXT.badge.size) }, root);
       this.pills.push({ root, box, text, value: null, width: 0 });
     }
   }

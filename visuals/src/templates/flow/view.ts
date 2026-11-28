@@ -3,7 +3,7 @@ import { clamp01, mix } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
 import type { CameraState, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, Polyline, union, type Point } from "../../layout/geometry.js";
-import { TEXT } from "../../render/fonts.js";
+import { baselineOffset, TEXT } from "../../render/fonts.js";
 import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, rectPath, RingSet, weight, type RingShape } from "../../render/facts.js";
 import { kindGlyph, markGlyph, openSign, statusGlyph } from "../../render/glyphs.js";
 import { LineView, shiftRoute } from "../../render/line.js";
@@ -487,7 +487,7 @@ class PacketView {
     this.halo = make(doc, "path", { class: "rv-packet-halo" }, this.root);
     this.shape = make(doc, "path", { class: "rv-packet-shape" }, this.root);
     this.cross = make(doc, "path", { class: "rv-packet-cross" }, this.root);
-    this.text = make(doc, "text", { "dominant-baseline": "central", "text-anchor": "middle", y: 0.5 }, this.root);
+    this.text = make(doc, "text", { "text-anchor": "middle", y: baselineOffset(TEXT.packet.size) }, this.root);
   }
 
   setup(tone: string, label: string | null): void {

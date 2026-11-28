@@ -1,6 +1,7 @@
 import type { FontSpec, Measure } from "../core/template.js";
 import { make, setAttr, setOpacity, setText } from "./svg.js";
 import { wrap } from "./measure.js";
+import { baselineOffset } from "./fonts.js";
 
 export interface TextLayout {
   x: number;
@@ -27,7 +28,7 @@ export class TextBlock {
     private readonly measure: Measure,
   ) {
     this.group = make(doc, "g", {}, parent);
-    this.text = make(doc, "text", { class: cls, "dominant-baseline": "central" }, this.group);
+    this.text = make(doc, "text", { class: cls }, this.group);
   }
 
   lineCount(): number {
@@ -50,7 +51,7 @@ export class TextBlock {
     setAttr(this.text, "text-anchor", layout.anchor);
     this.spans.forEach((span, i) => {
       setAttr(span, "x", layout.x);
-      setAttr(span, "y", layout.y + i * layout.line + layout.line / 2);
+      setAttr(span, "y", layout.y + i * layout.line + layout.line / 2 + baselineOffset(this.font.size));
     });
     this.layout = layout;
   }
