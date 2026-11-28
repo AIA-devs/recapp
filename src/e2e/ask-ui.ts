@@ -408,7 +408,7 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
       const label = (await back.textContent()) ?? "";
       expect(label.includes(clockText(askedAt)), `The control to go back reads "${label}", not the moment ${clockText(askedAt)} the question was asked at`);
       await back.click();
-      await page.waitForTimeout(700);
+      await page.locator(`${PLAYER}[data-status="playing"]`).waitFor({ timeout: 10_000 }).catch(() => {});
       const resumed = await playerState(page);
       expect(resumed.status === "playing", `Going back to the show did not play it: it is ${resumed.status}`);
       const resumeAt = recap.presentation && recap.timeline ? resumeMoment(showOf({ presentation: recap.presentation, timeline: recap.timeline, snapshots: recap.snapshots, failures: recap.failures }), askedAt) : askedAt;

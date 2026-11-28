@@ -23,6 +23,7 @@ export interface VoiceDeps {
   find(id: string): Question | null;
   showPlaying(): boolean;
   back(exact: boolean): void;
+  stopBridge(): void;
   acted(question: Question): boolean;
 }
 
@@ -62,6 +63,7 @@ export class VoiceEngine {
   private hint: string | null = null;
   private hintTimer: ReturnType<typeof setTimeout> | null = null;
   private interrupted = false;
+  private outside = false;
   private sayingWords: readonly SpokenWord[] = NO_WORDS;
   private activity: { id: string; kind: ActivityKind; written: number } | null = null;
   private noted: string | null = null;
@@ -91,9 +93,14 @@ export class VoiceEngine {
     };
   }
 
+  setOutsideSound(on: boolean): void {
+    if (this.outside && !on) this.raisedUntil = performance.now() + SOUND_TAIL_MS;
+    this.outside = on;
+  }
+
   readonly raised = (): boolean => {
     if (loudness(getSound()) <= 0) return false;
-    return this.audio !== null || performance.now() < this.raisedUntil || (this.deps.narrated && this.deps.showPlaying());
+    return this.outside || this.audio !== null || performance.now() < this.raisedUntil || (this.deps.narrated && this.deps.showPlaying());
   };
 
   async start(): Promise<void> {
@@ -274,6 +281,7 @@ export class VoiceEngine {
         this.pending = null;
         return;
       case "stopAnswer":
+        this.deps.stopBridge();
         return this.stopAudio();
       case "transcribe":
         return void this.transcribe(effect.turn);

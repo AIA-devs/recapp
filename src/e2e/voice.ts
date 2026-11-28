@@ -6,6 +6,7 @@ import type { Question, SpeechEvent } from "../ask/types.js";
 import type { Recap } from "../recap.js";
 import { FAKE_TRANSCRIPT } from "../voice/fake.js";
 import { MAX_RECORDING_BYTES, TRANSCRIPTIONS_PER_MINUTE } from "../voice/routes.js";
+import { BRIDGE_LINES, BRIDGE_TITLE } from "../voice/bridge.js";
 import { ACTIVITY_LABELS, micProblem, NOT_CAUGHT } from "../voice/view.js";
 import { closePanel, hasRail, openPanel } from "./panel.js";
 
@@ -406,15 +407,39 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
       expect(await page.locator('.controls [data-testid="back-to-show"]').isVisible(), `(${where}) there is no control to go back to the show after the copy moved the viewer`);
       log(`voice (${where}): the copy ${pointed ? "pointed at a moment" : "acted on the live page"}, so the show rightly stayed where it was`);
     } else {
+      const veil = page.locator('[data-testid="bridge-veil"][data-shown]');
+      const covered = await veil
+        .waitFor({ state: "attached", timeout: 6000 })
+        .then(() => true)
+        .catch(() => false);
+      const waited = Date.now() - finishedAt;
+      expect(covered, `(${where}) no veil covered the stage before the show went on after the answer`);
+      expect(waited >= 1200 && waited <= 4500, `(${where}) the way back to the show began ${waited} ms after the answer, not about two seconds`);
+      const goingTo = ((await page.locator('[data-testid="bridge-point"]').innerText().catch(() => "")) || "").trim();
+      expect((recap.presentation?.points ?? []).some((point) => point.title === goingTo), `(${where}) the veil names "${goingTo}", which is no point of the show`);
+      expect(((await page.locator('[data-testid="bridge-veil"]').innerText().catch(() => "")) || "").toLowerCase().includes(BRIDGE_TITLE.toLowerCase()), `(${where}) the veil does not say "${BRIDGE_TITLE}"`);
+      let bridgeByWord = false;
+      const line = await until(
+        async () => {
+          const [state, player] = await Promise.all([viewState(page), playerState(page)]);
+          if ((BRIDGE_LINES as readonly string[]).includes(state.text) && state.words > 0 && state.pending > 0 && state.pending < state.words) bridgeByWord = true;
+          return { state, player };
+        },
+        ({ state, player }) => player.status === "playing" || ((BRIDGE_LINES as readonly string[]).includes(state.text) && bridgeByWord),
+        5000,
+        30,
+      );
+      expect(line !== null && (BRIDGE_LINES as readonly string[]).includes(line.state.text) && line.player.status !== "playing", `(${where}) the narrator's line that leads back was not in the subtitles line while the stage was covered: "${line?.state.text}", the show ${line?.player.status}`);
+      expect(bridgeByWord, `(${where}) the line that leads back did not appear word by word`);
+      await shoot(page, `voice-10-bridge${suffix}.png`);
       const resumed = await until(
         () => playerState(page),
         (player) => player.status === "playing",
-        6000,
+        8000,
         40,
       );
-      const waited = Date.now() - finishedAt;
-      expect(resumed !== null, `(${where}) the show did not go on after the answer was spoken`);
-      expect(waited >= 1200 && waited <= 4500, `(${where}) the show went on ${waited} ms after the answer, not about two seconds`);
+      expect(resumed !== null, `(${where}) the show did not go on after the line that leads back`);
+      expect((await veil.count()) === 0, `(${where}) the veil stays over the stage while the show plays`);
       expect((resumed?.time ?? -1) >= 0 && (resumed?.time ?? 0) <= at + 3000 && (resumed?.time ?? 0) >= at - 20_000, `(${where}) the show went on at ${resumed?.time} ms, not from the sentence it was left in at ${at} ms`);
       const cleared = await until(
         () => viewState(page),
@@ -699,6 +724,7 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
       25,
     );
     expect(asked === 0, "an empty transcript was asked as a question");
+    expect((await page.locator('[data-testid="bridge-veil"][data-shown]').count()) === 0 && !(BRIDGE_LINES as readonly string[]).includes((await viewState(page)).text), "after a false start the stage was covered or the narrator spoke a line, as if there had been an exchange");
     expect(resumed !== null, "after an empty transcript the show did not go on");
     expect(
       resumed !== null && resumed.time >= stoppedAt - 700 && resumed.time <= stoppedAt + 600,

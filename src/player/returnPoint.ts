@@ -6,6 +6,7 @@ export class ReturnPoint {
   private guided = 0;
   private readonly listeners = new Set<() => void>();
   private readonly unsubscribe: () => void;
+  private bridge: ((target: number) => void) | null = null;
 
   constructor(
     private readonly player: PlayerController,
@@ -35,11 +36,16 @@ export class ReturnPoint {
     this.guide(() => this.player.seek(time));
   }
 
+  setBridge(bridge: ((target: number) => void) | null): void {
+    this.bridge = bridge;
+  }
+
   back(exact = false): void {
     const at = this.at;
     if (at === null) return;
     this.set(null);
-    this.player.playFrom(exact ? at : this.resumeAt(at));
+    if (exact || !this.bridge) this.player.playFrom(exact ? at : this.resumeAt(at));
+    else this.bridge(this.resumeAt(at));
   }
 
   forget(): void {
