@@ -16,6 +16,7 @@ import { assertRunning, childEnv, runProcess, sleep } from "./processes.js";
 
 const DESKTOP = { width: 1440, height: 820 };
 const NARROW = { width: 820, height: 700 };
+const SHORT = { width: 820, height: 240 };
 const PHONE = { width: 390, height: 844 };
 const WAKE_LIMIT_MS = 120_000;
 const LIVE_LIMIT_MS = 90_000;
@@ -690,7 +691,7 @@ async function checkWith(
     await page.keyboard.press("Space");
     await page.mouse.click(header.x, header.y);
     await until(page, "the live page for the scroll-away check", LIVE_LIMIT_MS, (seen) => seen.mode === "live" && seen.keys);
-    await page.setViewportSize(NARROW);
+    await page.setViewportSize(SHORT);
     await page.evaluate(() => (globalThis as unknown as { scrollTo(x: number, y: number): void }).scrollTo(0, document.documentElement.scrollHeight));
     await sleep(600);
     const away = await look(page);

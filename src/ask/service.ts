@@ -16,6 +16,7 @@ import { allowedToolNames, AnswerTools, TOOL_SERVER, type TakenAction, type Tool
 import type { Moment, Question, SpokenPart } from "./types.js";
 import { AnswerSpeech } from "../voice/answer.js";
 import { voiceProvider } from "../voice/config.js";
+import { spokenLimit } from "../voice/speech.js";
 import type { VoiceProvider } from "../voice/types.js";
 
 const ANSWER_TIMEOUT_MS = 15 * 60 * 1000;
@@ -201,6 +202,7 @@ export class AskService {
       provider,
       signal,
       duration,
+      limit: spokenLimit(),
       home: this.options.voiceHome,
       onPart: (part: SpokenPart, index: number) => {
         parts.push(part);
