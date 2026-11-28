@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { BEATS_SCHEMA, PRESENTATION_SCHEMA } from "../presentation.js";
+import { BRIEF_ANSWER_SCHEMA } from "../pipeline/brief.js";
+import { isAutomatic } from "./automatic.js";
+import { ENVELOPE_SCHEMA, enveloped, schemaProblems, shapeRepairPrompt, withShape } from "./schema.js";
+
+const brief = {
+  notWrittenByPerson: [4],
+  title: "Voting",
+  summary: "Votes work.",
+  items: [{ request: "Add voting", sourceMessages: [1], status: "done", result: "Visitors vote.", evidence: "curl" }],
+  decisions: [{ decision: "Three votes", reason: "Asked" }],
+  run: { kind: "web_app", install: "", start: "npm start", url: "http://localhost:4870", portEnv: "PORT", reset: "npm run reset", notes: "" },
+  demo: [{ title: "Vote", shows: [1], steps: ["Click vote"] }],
+  questions: [],
+  risks: [],
+};
+
+test("accepts an answer that fits the brief's schema", () => {
+  assert.deepEqual(schemaProblems(brief, BRIEF_ANSWER_SCHEMA), []);
+});
+
+test("names every way an answer does not fit", () => {
+  const wrong: Record<string, unknown> = {
+    ...brief,
+    extra: true,
+    items: [{ ...brief.items[0], status: "finished", sourceMessages: [1.5] }],
+    run: { ...brief.run, kind: undefined },
+  };
+  delete wrong.risks;
+  assert.deepEqual(schemaProblems(JSON.parse(JSON.stringify(wrong)), BRIEF_ANSWER_SCHEMA), [
+    "answer.risks is missing",
+    "answer.items[0].sourceMessages[0] must be integer, not number",
+    'answer.items[0].status must be one of "done", "done_differently", "partly_done", "not_done", "not_verified", not "finished"',
+    "answer.run.kind is missing",
+    "answer.extra is not allowed",
+  ]);
+  assert.deepEqual(schemaProblems(undefined, BRIEF_ANSWER_SCHEMA), ["answer must be object, not undefined"]);
+});
+
+test("checks the keywords the other schemas use", () => {
+  const schema = {
+    type: "object",
+    properties: {
+      name: { type: "string", minLength: 2, maxLength: 4, pattern: "^[a-z]+$" },
+      count: { type: ["integer", "null"], minimum: 1, maximum: 3 },
+      list: { type: "array", minItems: 1, maxItems: 2, items: { const: "x" } },
+      either: { anyOf: [{ type: "string" }, { type: "integer" }] },
+    },
+  };
+  assert.deepEqual(schemaProblems({ name: "ab", count: null, list: ["x"], either: 3 }, schema), []);
+  assert.deepEqual(schemaProblems({ name: "ABCDE", count: 9, list: [], either: true }, schema), [
+    "answer.name must be at most 4 characters",
+    "answer.name must match ^[a-z]+$",
+    "answer.count must be at most 3",
+    "answer.list must have at least 1 entries",
+    "answer.either matches none of the shapes allowed for it",
+  ]);
+});
+
+test("keeps one schema for every call and puts the asked one in the prompt", () => {
+  for (const schema of [BRIEF_ANSWER_SCHEMA, PRESENTATION_SCHEMA, BEATS_SCHEMA]) assert.equal(enveloped(schema), true);
+  assert.equal(enveloped({ type: "array" }), false);
+  assert.deepEqual(ENVELOPE_SCHEMA.required, ["answer"]);
+  const prompt = withShape("Now prepare the show.", BEATS_SCHEMA);
+  assert.ok(prompt.startsWith("Now prepare the show."));
+  assert.ok(prompt.endsWith(`<answer_schema>\n${JSON.stringify(BEATS_SCHEMA)}\n</answer_schema>`));
+  const repair = shapeRepairPrompt(["answer.beats is missing"]);
+  assert.match(repair, /- answer\.beats is missing/);
+  assert.equal(isAutomatic(repair), true);
+});
