@@ -126,6 +126,21 @@ export class FrameDriver {
     return this.untilNewPage(readies, limitMs);
   }
 
+  reach(place: string, limitMs: number): Promise<FramePage | null> {
+    if (!this.page || this.page.place === place) return Promise.resolve(this.page);
+    return new Promise((resolve) => {
+      const done = (): void => {
+        stop();
+        clearTimeout(timer);
+        resolve(this.page);
+      };
+      const stop = this.on((event) => {
+        if (event.kind === "lost" || ((event.kind === "moved" || event.kind === "ready") && event.page.place === place)) done();
+      });
+      const timer = setTimeout(done, limitMs);
+    });
+  }
+
   unload(): void {
     this.forget("The frame was emptied");
     if (this.frame && this.frame.getAttribute("src") !== "about:blank") this.frame.src = "about:blank";
