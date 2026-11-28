@@ -15,15 +15,15 @@ import { COLLECT_MODE, COLLECT_SUMMARY, COLLECTED_RESULT, feedbackText } from ".
 import { projectFingerprint } from "./fingerprint.js";
 import { groupsOf, MARK_VARIABLE, markedProcesses, markOf, owner, ownerRuns, signalMarked, startTimeOf, stopMarked } from "./processes.js";
 import { OUTCOME_SCHEMA, outcomePrompt, portVariable, readOutcomes } from "./prompt.js";
+import { MAX_CHANGES, MAX_SEND } from "./request.js";
 import { differences, sentPrompt, type Reviewed, type WorkSettings } from "./review.js";
 import { isSendable } from "./shape.js";
-import { recordArguments } from "./tool.js";
+import { ALREADY_NOTED, NOTED_RESULT, recordArguments } from "./tool.js";
 import type { ChangeRequest, ChangeUpdate, RunningWork, WorkRun } from "./types.js";
 
 export const WORK_TIMEOUT_MS = 20 * 60 * 1000;
 export const OUTCOME_TIMEOUT_MS = 2 * 60 * 1000;
-export const MAX_CHANGES = 50;
-export const MAX_SEND = 20;
+export { MAX_CHANGES, MAX_SEND };
 const SCREENSHOT_TIMEOUT_MS = 10_000;
 const WATCH_MS = 2000;
 export const CUT_NOTE = "\n\n(The rest of the report is too long to keep.)";
@@ -170,16 +170,13 @@ export class ChangeService {
     }
     const book = await this.book(recapId);
     const same = book.list().find((change) => change.questionId === question.id && change.text === text);
-    if (same) return { text: `This change is already noted. Tell them you noted it.`, isError: false };
+    if (same) return { text: ALREADY_NOTED, isError: false };
     try {
       await this.note(recapId, book, text, question.at, question.id, live, question.actions.length > 0 ? "acted" : "snapshot");
     } catch (error) {
       return { text: message(error), isError: true };
     }
-    return {
-      text: "Noted in their list of changes. Nothing is changed now: it is carried out only after they review the list and send it. Tell them in your answer that you noted it.",
-      isError: false,
-    };
+    return { text: NOTED_RESULT, isError: false };
   }
 
   async add(recapId: string, text: string, at: Moment, onLive = false): Promise<ChangeRequest> {

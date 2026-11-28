@@ -165,6 +165,8 @@ The voice conversation is checked in `npm run e2e` with the fake voice and Chrom
 
 `npm run tour` builds the recap that recapp.space plays from a show written by hand, by default `landing/demos/wip-board/show.json`: the morning recap of Lanes, a small team board a real Claude Code thread built. The pipeline's own stages take the brief, the show and the visuals from that file, check every visual with the library, record the browser steps and speak the narration. `--session` and `--session-cwd` make the thread that built the app the copy that answers questions; `--home`, `--show` and `--model` choose where the recap goes, which show is built and the copy's model.
 
+The first point of a show may be an intro: `"intro": true` on a point with only `say` beats and no visual, and a show that has a point after it. The player covers the whole page with a black screen while the intro plays and types its narration in large text in step with the voice, each `say` beat on its own line (`"muted": true` on a beat greys its line) and the word recapp marked. Before the show starts the screen holds the loading count and then Play; a click on it plays or pauses, Skip intro goes to the next point, and the screen fades into the player once the next point has its page or visual on screen. `src/player/intro.ts` decides what the screen shows at a moment.
+
 The show is recorded with Playwright. If its browser is missing, run `npx playwright install chromium`.
 
 ### Web app
@@ -216,7 +218,7 @@ Colours, type sizes, spacing, radii and shadows are CSS variables in `web/src/th
 
 The recap page opened with `?embed=landing` is meant to sit in a frame on another page, such as the project's landing page:
 
-- Nothing covers the stage before the show plays. While the show's snapshots and narration load, the middle of the stage counts how many of them are in, as in the ordinary player; once they are, the stage shows the show's first moment and the player's own Play button or Space starts it. The first start turns the narration's sound on, since the click happens inside the page.
+- Nothing covers the stage before the show plays, unless the show opens with an intro, whose black screen holds the same count and Play. While the show's snapshots and narration load, the middle of the stage counts how many of them are in, as in the ordinary player; once they are, the stage shows the show's first moment and the player's own Play button or Space starts it. The first start turns the narration's sound on, since the click happens inside the page.
 - The page in the frame can also be started by the page around it: `postMessage({ type: "recapp:play" })` to the frame's window starts the show with sound when the browser allows sound there, as soon as the show has loaded. When the browser does not allow sound, the message does nothing and the show waits at its start for the viewer to press Play in the player rather than playing silently. `{ type: "recapp:toggle" }` does the same before the first start, and pauses or resumes the show after it. Both messages are accepted only from the page's own origin or an origin listed in `RECAPP_EMBED_ORIGINS`, which the page reads from `GET /api/embed`.
 - The microphone does not ask the browser for permission when the page opens; it asks only when the viewer clicks the microphone button, and what the viewer chose there is not kept for later visits. Typed questions work without it.
 - When the show ends, the page posts `{ type: "recapp:ended" }` to the page around it.

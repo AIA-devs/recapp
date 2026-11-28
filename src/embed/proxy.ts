@@ -71,8 +71,8 @@ export function framedBy(policy: string, ancestors: string): string {
   return kept.join("; ");
 }
 
-export function withDriver(html: string, nonce: string | null): string {
-  const tag = `<script src="${DRIVER_PATH}"${nonce ? ` nonce="${nonce.replace(/"/g, "&quot;")}"` : ""}></script>`;
+export function withDriver(html: string, nonce: string | null, src: string = DRIVER_PATH): string {
+  const tag = `<script src="${src}"${nonce ? ` nonce="${nonce.replace(/"/g, "&quot;")}"` : ""}></script>`;
   const head = /<head(\s[^>]*)?>/i.exec(html);
   if (head) return html.slice(0, head.index + head[0].length) + tag + html.slice(head.index + head[0].length);
   const start = /^(\s*<!doctype[^>]*>)?(\s*<html(\s[^>]*)?>)?/i.exec(html)?.[0] ?? "";

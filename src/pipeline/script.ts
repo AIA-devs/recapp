@@ -78,6 +78,7 @@ export function writtenShow(answer: ShowAnswer): Presentation {
       beats: writtenBeats(point.beats),
       visual: point.visual,
       template: (point.template ?? "").trim(),
+      ...(point.intro === true ? { intro: true as const } : {}),
     })),
   };
 }

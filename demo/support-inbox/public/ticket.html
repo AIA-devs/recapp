@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket · Hollow Oak Support</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="/"><img src="/icon.svg" alt="" width="28" height="28"> Hollow Oak <span class="brand-sub">Support</span></a>
+    <nav class="nav">
+      <a href="/">Inbox</a>
+    </nav>
+    <div class="me" id="me"></div>
+  </div>
+</header>
+
+<main class="wrap page">
+  <a class="back" href="/">&larr; Back to inbox</a>
+
+  <div id="ticket" hidden>
+    <div class="ticket-head">
+      <p class="ticket-number" id="number"></p>
+      <h1 id="subject"></h1>
+      <p class="sub" id="meta"></p>
+    </div>
+
+    <div class="ticket-layout">
+      <section class="conversation" aria-label="Conversation">
+        <ol class="messages" id="messages"></ol>
+
+        <form class="card reply" id="reply-form" novalidate>
+          <label for="reply" id="reply-label">Reply</label>
+          <textarea id="reply" name="reply" rows="4" placeholder="Write your reply to the customer..."></textarea>
+          <div class="reply-actions">
+            <p class="form-error" id="reply-error" hidden></p>
+            <button class="button" type="submit">Send reply</button>
+          </div>
+        </form>
+      </section>
+
+      <aside class="card details" aria-label="Ticket details">
+        <h2>Details</h2>
+        <dl>
+          <dt><label for="status">Status</label></dt>
+          <dd>
+            <select id="status" name="status">
+              <option value="open">Open</option>
+              <option value="pending">Pending</option>
+              <option value="solved">Solved</option>
+            </select>
+          </dd>
+          <dt>Priority</dt>
+          <dd id="priority"></dd>
+          <dt>Customer</dt>
+          <dd id="customer"></dd>
+          <dt>Created</dt>
+          <dd id="created"></dd>
+          <dt>Messages</dt>
+          <dd id="count"></dd>
+        </dl>
+        <p class="saved" id="saved" hidden>Saved</p>
+      </aside>
+    </div>
+  </div>
+
+  <p class="error" id="error" hidden></p>
+</main>
+
+<script type="module" src="/ticket.js"></script>
+</body>
+</html>

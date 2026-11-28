@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="/product/">
+<title>Inbox · Hollow Oak Support</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"> Hollow Oak <span class="brand-sub">Support</span></a>
+    <nav class="nav">
+      <a href="./" aria-current="page">Inbox</a>
+    </nav>
+    <div class="me" id="me"></div>
+  </div>
+</header>
+
+<main class="wrap page">
+  <div class="page-head">
+    <div>
+      <h1>Inbox</h1>
+      <p class="sub" id="summary">Loading tickets...</p>
+    </div>
+  </div>
+
+  <form class="filters" id="filters" role="search">
+    <input type="search" id="q" name="q" placeholder="Search subject, customer or conversation" aria-label="Search tickets" autocomplete="off">
+    <select id="priority" name="priority" aria-label="Priority">
+      <option value="">All priorities</option>
+      <option value="urgent">Urgent</option>
+      <option value="high">High</option>
+      <option value="normal">Normal</option>
+      <option value="low">Low</option>
+    </select>
+  </form>
+  <div class="tab-row">
+    <div class="tabs" id="views" role="group" aria-label="Assignment"></div>
+    <div class="tabs" id="flags" role="group" aria-label="Waiting"></div>
+  </div>
+  <div class="tabs" id="tabs" role="group" aria-label="Status"></div>
+
+  <section class="card">
+    <div class="list-head" aria-hidden="true">
+      <span>Ticket</span>
+      <span>Customer</span>
+      <span>Status</span>
+      <span>Priority</span>
+      <span>Owner</span>
+      <span>Updated</span>
+    </div>
+    <ol class="tickets" id="tickets"></ol>
+    <div class="empty" id="empty" hidden>
+      <p>No tickets match these filters.</p>
+      <button type="button" class="button" id="clear">Clear filters</button>
+    </div>
+  </section>
+
+  <p class="error" id="error" hidden>Couldn't load the tickets. Reload the page to try again.</p>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -8,13 +8,14 @@ import { voiceProvider } from "./config.js";
 import { debugging, keepHeard } from "./heard.js";
 import { recapLanguage } from "./language.js";
 import { SlidingLimit } from "./limit.js";
+import { MAX_RECORDING_BYTES, RECORDING_TYPES, recordingType } from "./recording.js";
 import { THINKING_LINES } from "./thinking.js";
 import type { VoiceProvider } from "./types.js";
 import { keyTerms } from "./vocabulary.js";
 
-export const MAX_RECORDING_BYTES = 2 * 1024 * 1024;
+export { MAX_RECORDING_BYTES, RECORDING_TYPES, recordingType } from "./recording.js";
+
 export const TRANSCRIPTIONS_PER_MINUTE = 12;
-export const RECORDING_TYPES = ["audio/webm", "audio/mp4", "audio/ogg", "audio/wav"] as const;
 const DRAIN_LIMIT_BYTES = 16 * 1024 * 1024;
 const TRANSCRIBE_TIMEOUT_MS = 45_000;
 const VOICE = /^\/api\/recaps\/([a-f0-9]{8})\/voice$/;
@@ -51,11 +52,6 @@ class Refusal extends Error {
 function sendJson(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers });
   res.end(JSON.stringify(body));
-}
-
-export function recordingType(header: string | undefined): string | null {
-  const type = (header ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
-  return (RECORDING_TYPES as readonly string[]).includes(type) ? type : null;
 }
 
 function requireSameOrigin(req: IncomingMessage): void {

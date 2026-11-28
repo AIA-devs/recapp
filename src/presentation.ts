@@ -14,6 +14,7 @@ export interface Beat {
   query: string;
   value: string;
   step?: number;
+  muted?: true;
 }
 
 export interface Visual {
@@ -40,6 +41,7 @@ export interface Point {
   visual: Visual;
   template?: string;
   scene?: PointScene | null;
+  intro?: true;
 }
 
 export interface Presentation {
