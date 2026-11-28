@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACT_AT, actingTarget, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
+import { ACT_AT, actingTarget, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -117,4 +117,22 @@ test("before the real element is found, and between steps, the cursor is where i
   assert.deepEqual(drawnCursor({ acting: true, action: "click", step: 7, aim: { snapshotId: 6, x: 0, y: 0, width: 10, height: 10 }, rest: null, recorded, page: PAGE_SIZE, progress: 0.7 }), recorded);
   assert.deepEqual(drawnCursor({ acting: false, action: "", step: null, aim: null, rest: { x: 50, y: 60 }, recorded, page: PAGE_SIZE, progress: 0.3 }), { cursor: { x: 50, y: 60 }, ring: null });
   assert.deepEqual(drawnCursor({ acting: false, action: "", step: null, aim: null, rest: null, recorded, page: PAGE_SIZE, progress: 0.3 }), { cursor: { x: 5, y: 6 }, ring: null });
+});
+
+test("the copy's cursor takes longer over a longer way, within limits", () => {
+  assert.equal(copyMoveMs({ x: 100, y: 100 }, { x: 110, y: 100 }), COPY_MOVE_FLOOR_MS);
+  assert.equal(copyMoveMs({ x: 0, y: 0 }, { x: 1280, y: 800 }), COPY_MOVE_CEILING_MS);
+  const middle = copyMoveMs({ x: 0, y: 0 }, { x: 600, y: 600 });
+  assert.ok(middle > COPY_MOVE_FLOOR_MS && middle <= COPY_MOVE_CEILING_MS);
+});
+
+test("the copy's cursor glides to the element, eased, and the ring of its click grows and fades there", () => {
+  const copy = { from: { x: 100, y: 100 }, to: { x: 500, y: 300 }, startedAt: 1000, moveMs: 400, ringAt: 1580 };
+  assert.deepEqual(copyCursorAt(copy, 1000), { cursor: { x: 100, y: 100 }, ring: null });
+  assert.deepEqual(copyCursorAt(copy, 1200).cursor, { x: 300, y: 200 });
+  assert.deepEqual(copyCursorAt(copy, 1400), { cursor: { x: 500, y: 300 }, ring: null });
+  const ring = copyCursorAt(copy, 1580 + COPY_RING_MS / 2).ring;
+  assert.ok(ring && ring.x === 500 && ring.y === 300 && ring.opacity === 0.5);
+  assert.equal(copyCursorAt(copy, 1580 + COPY_RING_MS).ring, null);
+  assert.equal(copyCursorAt({ ...copy, ringAt: null }, 1600).ring, null, "a fill shows no ring");
 });

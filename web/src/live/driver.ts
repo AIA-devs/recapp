@@ -24,10 +24,13 @@ export type FrameEvent =
   | { kind: "moved"; page: FramePage }
   | { kind: "leaving" }
   | { kind: "typed"; key: string }
-  | { kind: "viewer"; input: string };
+  | { kind: "viewer"; input: string }
+  | { kind: "lost" };
 
 const NAVIGATION_LIMIT_MS = 20_000;
 const BLANK_LIMIT_MS = 400;
+const DRIVER_GRACE_MS = 1500;
+export const LEFT_PRODUCT = "The page went to an address outside the product, so it was brought back";
 
 export function frameOrigin(embed: EmbedAddress | null | undefined): string | null {
   if (!embed) return null;
@@ -46,7 +49,7 @@ export class FrameDriver {
   private frame: HTMLIFrameElement | null = null;
   private current: string | null = null;
   private page: FramePage | null = null;
-  private readyWaiters: { after: number; done: (page: FramePage) => void }[] = [];
+  private readyWaiters: { after: number; done: (page: FramePage) => void; fail: (error: Error) => void }[] = [];
   private readonly listeners = new Set<(event: FrameEvent) => void>();
   private readonly link: DriverLink;
   private readies = 0;
@@ -76,7 +79,9 @@ export class FrameDriver {
   }
 
   attach(frame: HTMLIFrameElement | null): void {
+    this.frame?.removeEventListener("load", this.onFrameLoad);
     this.frame = frame;
+    frame?.addEventListener("load", this.onFrameLoad);
     if (!frame) this.forget("The frame was removed");
   }
 
@@ -136,6 +141,7 @@ export class FrameDriver {
 
   destroy(): void {
     window.removeEventListener("message", this.onMessage);
+    this.frame?.removeEventListener("load", this.onFrameLoad);
     this.forget("The stage was closed");
     this.listeners.clear();
     this.frame = null;
@@ -173,6 +179,10 @@ export class FrameDriver {
           clearTimeout(timer);
           resolve(page);
         },
+        fail: (error: Error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
       };
       this.readyWaiters.push(entry);
     });
@@ -186,6 +196,23 @@ export class FrameDriver {
   private emit(event: FrameEvent): void {
     for (const listener of [...this.listeners]) listener(event);
   }
+
+  private readonly onFrameLoad = (): void => {
+    const frame = this.frame;
+    if (!frame) return;
+    try {
+      if (frame.contentWindow?.location.href === "about:blank") return;
+    } catch {}
+    const readies = this.readies;
+    setTimeout(() => {
+      if (this.frame !== frame || this.readies !== readies || this.page) return;
+      const waiting = this.readyWaiters;
+      this.readyWaiters = [];
+      this.link.drop(LEFT_PRODUCT);
+      for (const waiter of waiting) waiter.fail(new Error(LEFT_PRODUCT));
+      this.emit({ kind: "lost" });
+    }, DRIVER_GRACE_MS);
+  };
 
   private readonly onMessage = (event: MessageEvent): void => {
     if (this.current === null || !fromFrame(event, this.current, this.frame?.contentWindow)) return;

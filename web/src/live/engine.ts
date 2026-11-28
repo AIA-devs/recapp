@@ -9,6 +9,7 @@ import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
 import type { ReplayStep } from "../../../src/live/replay.js";
 import { ACT_AT, actingTarget } from "../../../src/live-stage/embed.js";
+import { FrameChannel } from "./channel";
 import { EmbeddedFrame } from "./embedded";
 import { LiveStream, streamUrl } from "./stream";
 
@@ -55,6 +56,7 @@ export class LiveEngine {
   private readonly follower = new Follower();
   readonly embed: EmbeddedFrame;
   private keeping: ReturnType<typeof setInterval> | null = null;
+  private channel: FrameChannel | null = null;
 
   constructor(readonly recapId: string) {
     this.embed = new EmbeddedFrame({
@@ -66,7 +68,10 @@ export class LiveEngine {
       wake: () => void fetch(this.url("/wake"), { method: "POST", cache: "no-store" }).catch(() => null),
       putBack: () => this.putBack(),
     });
-    this.embed.subscribe(() => this.syncKeep());
+    this.embed.subscribe(() => {
+      this.syncKeep();
+      this.syncChannel();
+    });
     document.addEventListener("visibilitychange", this.sync);
     window.addEventListener("pagehide", this.hide);
     window.addEventListener("pageshow", this.sync);
@@ -127,6 +132,24 @@ export class LiveEngine {
 
   private embedded(): boolean {
     return this.embed.usable;
+  }
+
+  private syncChannel(): void {
+    const wanted = this.started && !this.destroyed && !this.hidden && this.embed.usable;
+    if (wanted && !this.channel) this.channel = new FrameChannel(`${streamUrl(this.recapId)}?role=frame`, this.url("/paged"), (command) => this.embed.runCopy(command));
+    else if (!wanted && this.channel) {
+      this.channel.close();
+      this.channel = null;
+    }
+    this.channel?.setReady(this.embed.getState().frame === "ready");
+  }
+
+  showLive(): void {
+    if (this.embed.usable && this.embed.getState().frame !== "off") {
+      this.embed.takeControl();
+      return;
+    }
+    this.dispatch({ type: "showLive" });
   }
 
   private async putBack(): Promise<string | null> {
@@ -226,6 +249,8 @@ export class LiveEngine {
     this.listeners.clear();
     this.frameListeners.clear();
     this.embed.destroy();
+    this.channel?.close();
+    this.channel = null;
     if (this.keeping !== null) clearInterval(this.keeping);
     this.keeping = null;
     this.attached = null;
@@ -239,6 +264,7 @@ export class LiveEngine {
     this.hidden = true;
     this.closeStream();
     this.stopPolling();
+    this.syncChannel();
   };
 
   private readonly sync = (event?: Event): void => {
@@ -252,6 +278,7 @@ export class LiveEngine {
     if (this.started && !onStage && visible()) this.startPolling();
     else this.stopPolling();
     this.armDeadline();
+    this.syncChannel();
   };
 
   private openStream(): void {

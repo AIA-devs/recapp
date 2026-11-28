@@ -72,11 +72,11 @@ export function findLivePage(recapId: string): LivePage | null {
   const session = sessions.find(recapId);
   if (!session) return null;
   return {
-    status: () => session.status(),
-    restore: (snapshotId) => session.restore(snapshotId),
-    act: (beat) => session.act(beat),
-    look: () => session.look(),
-    screenshot: () => session.screenshot(),
+    status: () => session.copyStatus(),
+    restore: (snapshotId) => session.copyRestore(snapshotId),
+    act: (beat) => session.copyAct(beat),
+    look: () => session.copyLook(),
+    screenshot: () => session.copyPicture(),
   };
 }
 

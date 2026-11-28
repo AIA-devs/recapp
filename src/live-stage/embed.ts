@@ -14,6 +14,15 @@ export interface EmbedState {
   typed: string | null;
   aim: Aim | null;
   rest: Position | null;
+  copy: CopyCursor | null;
+}
+
+export interface CopyCursor {
+  from: Position;
+  to: Position;
+  startedAt: number;
+  moveMs: number;
+  ringAt: number | null;
 }
 
 export interface Aim {
@@ -24,7 +33,7 @@ export interface Aim {
   height: number;
 }
 
-export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, broken: false, typed: null, aim: null, rest: null });
+export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, broken: false, typed: null, aim: null, rest: null, copy: null });
 
 export const ACT_AT = MOVE_UNTIL;
 export const TYPED_SHOWN = 18;
@@ -148,4 +157,23 @@ export function drawnCursor(moment: CursorMoment): DrawnCursor {
   const clicking = moment.action === "click" && moment.progress >= MOVE_UNTIL && moment.progress < RING_UNTIL;
   const grown = (moment.progress - MOVE_UNTIL) / (RING_UNTIL - MOVE_UNTIL);
   return { cursor, ring: clicking ? { ...goal, scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } : null };
+}
+
+export const COPY_MOVE_FLOOR_MS = 260;
+export const COPY_MOVE_CEILING_MS = 560;
+export const COPY_RING_MS = 450;
+export const COPY_PRESS_MS = 180;
+const COPY_MS_PER_PX = 0.45;
+
+export function copyMoveMs(from: Position, to: Position): number {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  return Math.round(Math.min(COPY_MOVE_CEILING_MS, Math.max(COPY_MOVE_FLOOR_MS, distance * COPY_MS_PER_PX)));
+}
+
+export function copyCursorAt(copy: CopyCursor, now: number): DrawnCursor {
+  const moved = copy.moveMs > 0 ? ease(Math.min(1, Math.max(0, (now - copy.startedAt) / copy.moveMs))) : 1;
+  const cursor = { x: copy.from.x + (copy.to.x - copy.from.x) * moved, y: copy.from.y + (copy.to.y - copy.from.y) * moved };
+  if (copy.ringAt === null || now < copy.ringAt || now - copy.ringAt >= COPY_RING_MS) return { cursor, ring: null };
+  const grown = (now - copy.ringAt) / COPY_RING_MS;
+  return { cursor, ring: { ...copy.to, scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } };
 }

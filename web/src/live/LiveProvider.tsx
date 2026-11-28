@@ -97,6 +97,7 @@ export const LiveProvider = memo(function LiveProvider({ recap, children }: Live
   const ready = useRecapStatus(withPage) === "ready";
   const engine = useEngine(ready ? withPage : null);
   const stage = useStage(engine);
+  const framed = useSyncExternalStore(engine?.embed.subscribe ?? noSubscription, () => engine?.embed.getState().control ?? false);
   const controls = useShowControls();
   const player = controls?.player ?? null;
   const show = controls?.show ?? null;
@@ -120,11 +121,14 @@ export const LiveProvider = memo(function LiveProvider({ recap, children }: Live
       engine && {
         status: stage.status,
         connected: stage.connected,
-        view: stage.mode,
-        showLive: () => engine.dispatch({ type: "showLive" }),
-        showSnapshots: () => engine.dispatch({ type: "showSnapshots" }),
+        view: framed ? "live" : stage.mode,
+        showLive: () => engine.showLive(),
+        showSnapshots: () => {
+          engine.embed.release();
+          engine.dispatch({ type: "showSnapshots" });
+        },
       },
-    [engine, stage.status, stage.connected, stage.mode],
+    [engine, stage.status, stage.connected, stage.mode, framed],
   );
 
   return (

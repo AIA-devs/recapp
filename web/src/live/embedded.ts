@@ -1,7 +1,10 @@
+import type { Acted, Pace, Step } from "../../../src/embed/protocol.js";
+import type { PageCommand } from "../../../src/live/frames.js";
 import type { ReplayStep } from "../../../src/live/replay.js";
+import { VIEWPORT } from "../../../src/presentation.js";
 import type { LiveStatus } from "../../../src/live/status.js";
 import type { Position } from "../../../src/player/frame.js";
-import { centerOf, EMBED_OFF, inStep, placeIn, planFrame, shownLive, targetIndex, typedTail, type Aim, type EmbedState, type FrameAt } from "../../../src/live-stage/embed.js";
+import { centerOf, COPY_PRESS_MS, copyMoveMs, EMBED_OFF, inStep, placeIn, planFrame, shownLive, targetIndex, typedTail, type Aim, type CopyCursor, type EmbedState, type FrameAt } from "../../../src/live-stage/embed.js";
 import { FrameDriver, frameOrigin, type FrameEvent } from "./driver";
 
 const LOAD_LIMIT_MS = 10_000;
@@ -42,6 +45,8 @@ export class EmbeddedFrame {
   private rest: Position | null = null;
   private working = false;
   private unembeddable = false;
+  private copying = false;
+  private copy: CopyCursor | null = null;
   private readonly stopEvents: () => void;
 
   constructor(private readonly host: EmbedHost) {
@@ -159,6 +164,44 @@ export class EmbeddedFrame {
       });
   }
 
+  async runCopy(command: PageCommand): Promise<object> {
+    if (this.state.frame !== "ready" || !this.driver.ready) throw new Error("The viewer's page is not ready");
+    if (command.command === "look") return this.driver.look();
+    if (command.command === "serialize") return this.driver.serialize();
+    return this.copyAct(command.step, command.pace);
+  }
+
+  private async copyAct(step: Step, pace: Pace): Promise<Acted> {
+    this.dirty = true;
+    if (!this.state.control) {
+      this.set({ ...this.state, control: true, waiting: false });
+      this.host.leave();
+    }
+    this.copying = true;
+    this.typing = "";
+    try {
+      if (step.action !== "goto" && step.action !== "press") {
+        const found = await this.driver.locate(step);
+        const to = centerOf(found.box);
+        const from = this.rest ?? { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
+        const moveMs = copyMoveMs(from, to);
+        const startedAt = performance.now();
+        const ringAt = step.action === "click" || step.action === "select" ? startedAt + moveMs : null;
+        this.copy = { from, to, startedAt, moveMs, ringAt };
+        this.rest = to;
+        this.set(this.state);
+        await new Promise((resolve) => setTimeout(resolve, moveMs + (ringAt === null ? 0 : COPY_PRESS_MS)));
+      }
+      const done = await this.driver.perform(step, pace === "fast");
+      if (done.box) this.rest = centerOf(done.box);
+      this.set({ ...this.state, place: done.page.place });
+      return { box: done.box, quiet: done.settled, navigating: false, chosen: done.chosen, url: done.page.place, title: done.page.title };
+    } finally {
+      this.copying = false;
+      this.fadeTyped();
+    }
+  }
+
   takeControl(): boolean {
     if (!this.usable || this.state.control || this.state.waiting) return this.state.control || this.state.waiting;
     if (!this.up) this.host.wake();
@@ -222,6 +265,7 @@ export class EmbeddedFrame {
     this.broken = null;
     this.aim = null;
     this.rest = null;
+    this.copy = null;
     this.set({ ...this.state, frame: "loading", problem: null, note: null });
     let note: string | null;
     try {
@@ -288,7 +332,21 @@ export class EmbeddedFrame {
   }
 
   private readonly onEvent = (event: FrameEvent): void => {
-    if (event.kind === "typed" && this.doing !== null) {
+    if (event.kind === "lost") {
+      this.dirty = true;
+      const place = this.state.place ?? START_PLACE;
+      const ticket = ++this.loads;
+      void this.driver.load(place, LOAD_LIMIT_MS).then(
+        (page) => {
+          if (ticket === this.loads) this.set({ ...this.state, place: page.place, note: "The page went to an address outside the product, so it was brought back." });
+        },
+        (error: unknown) => {
+          if (ticket === this.loads) this.set({ ...this.state, frame: "failed", control: false, waiting: false, problem: messageOf(error) });
+        },
+      );
+      return;
+    }
+    if (event.kind === "typed" && (this.doing !== null || this.copying)) {
       if (event.key === "Backspace") this.typing = [...this.typing].slice(0, -1).join("");
       else if ([...event.key].length === 1) this.typing += event.key;
       this.set(this.state);
@@ -315,7 +373,7 @@ export class EmbeddedFrame {
   };
 
   private set(next: EmbedState): void {
-    const state = { ...next, inStep: next.frame === "ready" && inStep(this.seen()), broken: this.broken !== null, typed: this.typing === "" ? null : typedTail(this.typing), aim: this.aim, rest: this.rest };
+    const state = { ...next, inStep: next.frame === "ready" && inStep(this.seen()), broken: this.broken !== null, typed: this.typing === "" ? null : typedTail(this.typing), aim: this.aim, rest: this.rest, copy: this.copy };
     const before = this.state;
     if (
       state.frame === before.frame &&
@@ -328,7 +386,8 @@ export class EmbeddedFrame {
       state.broken === before.broken &&
       state.typed === before.typed &&
       state.aim === before.aim &&
-      state.rest === before.rest
+      state.rest === before.rest &&
+      state.copy === before.copy
     ) {
       return;
     }

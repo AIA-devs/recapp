@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent, type CompositionEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { isEscapeTwice, planPress, planTyped, pointerMessage, textMessages, TouchGesture, wheelMessage, type KeyMessage, type KeyPressLike } from "../../../src/live-stage/messages.js";
-import { drawnCursor, EMBED_OFF, embedPill, frameScale, productAddress, shownLive, type DrawnCursor, type EmbedState } from "../../../src/live-stage/embed.js";
+import { COPY_RING_MS, copyCursorAt, drawnCursor, EMBED_OFF, embedPill, frameScale, productAddress, shownLive, type CopyCursor, type DrawnCursor, type EmbedState } from "../../../src/live-stage/embed.js";
 import { scaleOf, toPage, type PagePoint } from "../../../src/live-stage/point.js";
 import { stageView, type Cover, type Pill, type Toast } from "../../../src/live-stage/view.js";
 import type { Frame } from "../../../src/player/frame.js";
@@ -403,6 +403,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
           <div className="live-embed-box" data-testid="live-embed-box">
             <iframe
               ref={embed.attach}
+              sandbox="allow-scripts allow-same-origin allow-forms allow-modals"
               className="live-embed"
               data-testid="live-embed"
               title="The product, live"
@@ -435,6 +436,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         />
         <SnapshotScreen frame={frame} viewport={viewport} images={images} />
         {streamed && <LiveCanvas engine={engine} />}
+        {framed && embedState.copy && <CopyLayer copy={embedState.copy} typed={embedState.typed} />}
         {drawn && (
           <div className="live-drawn" data-testid="live-drawn" aria-hidden="true">
             {aimed && <div className="target" data-testid="live-drawn-target" style={{ left: percent(aimed.x / VIEWPORT.width), top: percent(aimed.y / VIEWPORT.height), width: percent(aimed.width / VIEWPORT.width), height: percent(aimed.height / VIEWPORT.height) }} />}
@@ -566,6 +568,50 @@ function LiveCover({ cover, onRetry, onBack }: { cover: Cover; onRetry: () => vo
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+const COPY_LINGER_MS = 3000;
+
+function onPage(x: number, y: number): { left: string; top: string } {
+  return { left: percent(x / VIEWPORT.width), top: percent(y / VIEWPORT.height) };
+}
+
+function CopyLayer({ copy, typed }: { copy: CopyCursor; typed: string | null }) {
+  const [now, setNow] = useState(() => performance.now());
+  const settled = copy.ringAt === null ? copy.startedAt + copy.moveMs : copy.ringAt + COPY_RING_MS;
+
+  useEffect(() => {
+    let request = 0;
+    const tick = () => {
+      const at = performance.now();
+      setNow(at);
+      request = at < settled ? requestAnimationFrame(tick) : 0;
+    };
+    request = requestAnimationFrame(tick);
+    const hide = setTimeout(() => setNow(performance.now()), Math.max(0, settled + COPY_LINGER_MS - performance.now()) + 20);
+    return () => {
+      if (request !== 0) cancelAnimationFrame(request);
+      clearTimeout(hide);
+    };
+  }, [copy, settled]);
+
+  if (now > settled + COPY_LINGER_MS && typed === null) return null;
+  const drawn = copyCursorAt(copy, now);
+  return (
+    <div className="live-drawn" data-testid="live-copy" aria-hidden="true">
+      {drawn.ring && <div className="ring" data-testid="live-copy-ring" style={{ ...onPage(drawn.ring.x, drawn.ring.y), transform: `scale(${drawn.ring.scale})`, opacity: drawn.ring.opacity }} />}
+      {drawn.cursor && (
+        <div className="cursor" data-testid="live-copy-cursor" data-x={Math.round(drawn.cursor.x)} data-y={Math.round(drawn.cursor.y)} style={onPage(drawn.cursor.x, drawn.cursor.y)}>
+          <CursorIcon />
+        </div>
+      )}
+      {typed !== null && drawn.cursor && (
+        <div className="live-typed" data-testid="live-copy-typed" style={onPage(drawn.cursor.x, drawn.cursor.y)}>
+          {typed}
+        </div>
+      )}
     </div>
   );
 }
