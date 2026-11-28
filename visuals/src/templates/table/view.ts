@@ -4,6 +4,7 @@ import { MARKS, type Mark } from "../../core/schema.js";
 import type { CameraState, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, union, type Point } from "../../layout/geometry.js";
 import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
+import { baselineOffset } from "../../render/fonts.js";
 import { markGlyph } from "../../render/glyphs.js";
 import { make, round, setAttr, setOpacity } from "../../render/svg.js";
 import { TextBlock } from "../../render/text.js";
@@ -45,7 +46,7 @@ class ValueText {
     private readonly env: ViewEnv,
   ) {
     this.root = make(doc, "g", {}, parent);
-    this.text = make(doc, "text", { class: "rv-table-value rv-mono", "dominant-baseline": "central" }, this.root);
+    this.text = make(doc, "text", { class: "rv-table-value rv-mono" }, this.root);
     this.strike = make(doc, "line", { class: "rv-strike" }, this.root);
   }
 
@@ -62,14 +63,14 @@ class ValueText {
       this.width = this.shown === "" ? 0 : this.env.measure.width(this.shown, valueStyle(value));
     }
     setAttr(this.text, "x", x);
-    setAttr(this.text, "y", y + 0.5);
+    setAttr(this.text, "y", y + baselineOffset(valueStyle(value).size));
     setAttr(this.text, "text-anchor", anchor);
     setAttr(this.text, "style", value === null ? null : midFill(struck) === null ? null : `fill: ${midFill(struck) ?? ""}`);
     const x0 = anchor === "start" ? x : x - this.width;
     setAttr(this.strike, "x1", x0 - 1);
     setAttr(this.strike, "x2", x0 + this.width + 1);
-    setAttr(this.strike, "y1", y + 1);
-    setAttr(this.strike, "y2", y + 1);
+    setAttr(this.strike, "y1", y + 0.5);
+    setAttr(this.strike, "y2", y + 0.5);
     setOpacity(this.strike, this.width > 0 ? struck : 0);
     setOpacity(this.root, opacity);
   }

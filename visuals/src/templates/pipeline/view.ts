@@ -2,7 +2,7 @@ import type { CameraRegion } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
 import type { CameraState, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, union, type Point } from "../../layout/geometry.js";
-import { TEXT } from "../../render/fonts.js";
+import { baselineOffset, TEXT } from "../../render/fonts.js";
 import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
 import { markGlyph, statusGlyph } from "../../render/glyphs.js";
 import { ARROW } from "../../render/line.js";
@@ -277,7 +277,7 @@ class TokenView {
     make(doc, "path", { class: "rv-token-halo", d }, this.root);
     make(doc, "path", { class: "rv-token-shape", d }, this.root);
     token.lines.forEach((line, i) => {
-      const text = make(doc, "text", { class: "rv-token-text", "dominant-baseline": "central", "text-anchor": "middle", x: 0, y: -h / 2 + TOKEN.padY + i * TEXT.packet.line + TEXT.packet.line / 2 + 0.5 }, this.root);
+      const text = make(doc, "text", { class: "rv-token-text", "text-anchor": "middle", x: 0, y: -h / 2 + TOKEN.padY + i * TEXT.packet.line + TEXT.packet.line / 2 + baselineOffset(TEXT.packet.size) }, this.root);
       text.textContent = line;
     });
     setOpacity(this.root, 0);

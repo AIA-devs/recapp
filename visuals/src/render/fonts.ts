@@ -22,6 +22,12 @@ export const TEXT = {
   stubName: { size: 13, weight: 600, family: "sans", line: 17 },
 } as const satisfies Record<string, TextStyle>;
 
+export const BASELINE_SHIFT = 0.31;
+
+export function baselineOffset(size: number): number {
+  return BASELINE_SHIFT * size;
+}
+
 export function fontString(font: FontSpec & { italic?: boolean }): string {
   return `${font.italic ? "italic " : ""}${String(font.weight)} ${String(font.size)}px ${font.family === "mono" ? MONO : SANS}`;
 }
