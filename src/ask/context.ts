@@ -99,5 +99,6 @@ ${CHANGE_RULE}
 - If the question is not about this work, this product or this recap, say so in one short sentence, and say nothing else.`,
   ];
   if (outlined) parts.push(`The show, with the time each point and beat starts. Keep it for later questions too:\n${show}`);
+  parts.push("Now answer the question between the question tags: one or two short sentences, the answer itself first, and stop there.");
   return parts.join("\n\n");
 }
