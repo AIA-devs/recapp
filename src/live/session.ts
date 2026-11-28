@@ -13,7 +13,6 @@ import type { Recap } from "../recap.js";
 import { PageHung, STEP_LIMIT_MS, within } from "../recorder.js";
 import { IdleTimer } from "./idle.js";
 import { placeOf, replaySteps } from "./replay.js";
-import { glide } from "./scroll.js";
 import { advance, ASLEEP, type LiveEvent, type LiveStatus } from "./status.js";
 import { FrameRoom } from "./frames.js";
 
