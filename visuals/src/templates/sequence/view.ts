@@ -1,9 +1,9 @@
 import type { CameraRegion } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
-import type { CameraState, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
+import type { CameraState, Cover, Framing, Obstacles, Outline, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, union, type Point } from "../../layout/geometry.js";
 import { TEXT } from "../../render/fonts.js";
-import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, RingSet, weight, type RingShape } from "../../render/facts.js";
+import { badgeWidthFor, BadgeSlot, dimOpacity, GLYPH_HALF, GlyphSlot, pair, RingSet, weight, type RingShape } from "../../render/facts.js";
 import { kindGlyph, markGlyph, statusGlyph } from "../../render/glyphs.js";
 import { ARROW, LineView } from "../../render/line.js";
 import { wrap } from "../../render/measure.js";
@@ -97,8 +97,24 @@ class HeadView {
     return count;
   }
 
+  private shown = 0;
+
+  covers(): Cover[] {
+    if (this.shown <= 0) return [];
+    const { x, y } = this.placed.rect;
+    return [this.status.cover((key) => (key === "idle" ? null : GLYPH_HALF.status(key)), x, y), this.mark.cover(GLYPH_HALF.mark, x, y), this.badge.cover(x, y)].filter((cover): cover is Cover => cover !== null);
+  }
+
+  outline(): Outline | null {
+    if (this.placed.box.shape === "box") return null;
+    const { x, y } = this.placed.rect;
+    const ring = this.paths.ring;
+    return { d: this.paths.body, x, y, box: { x: x + ring.x, y: y + ring.y, width: ring.width, height: ring.height } };
+  }
+
   draw(f: ObjectFrame, busyPhase: number): void {
     const opacity = f.visible * dimOpacity(f);
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     setOpacity(this.lifeline, opacity);
     if (opacity <= 0) return;
@@ -360,6 +376,13 @@ export class SequenceView implements SceneView<SequenceFrame> {
       const f = frame.objects.get(id);
       if (f) view.draw(f, frame.drawing.get(id));
     }
+  }
+
+  covers(): readonly Cover[] {
+    const out: Cover[] = [];
+    for (const view of this.heads.values()) out.push(...view.covers());
+    for (const view of this.messages.values()) out.push(...view.line.covers());
+    return out;
   }
 
   destroy(): void {
