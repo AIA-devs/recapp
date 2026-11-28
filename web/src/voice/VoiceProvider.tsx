@@ -170,7 +170,7 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
   const pageUsed = useRef(false);
   const liveView = live?.view ?? null;
   useEffect(() => {
-    if (liveView === "live" || liveView === "going") pageUsed.current = true;
+    if (liveView === "live") pageUsed.current = true;
   }, [liveView]);
   useEffect(() => {
     if (!point) return;
@@ -192,7 +192,7 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
       setEngine(null);
       return;
     }
-    const taking = () => liveRef.current?.view === "live" || liveRef.current?.view === "going";
+    const taking = () => liveRef.current?.view === "live";
     const deps: VoiceDeps = {
       recapId,
       narrated,

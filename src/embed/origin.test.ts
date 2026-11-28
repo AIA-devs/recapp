@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { chromium, type Browser, type Page } from "playwright";
 import { Access } from "../access.js";
+import { FrameRoom } from "../live/frames.js";
 import { attachLive, type Watched } from "../live/routes.js";
 import { ASLEEP } from "../live/status.js";
 import { embedProxies } from "./index.js";
@@ -30,27 +31,27 @@ let access: Access;
 let recappOrigin = "";
 let detach: () => void = () => {};
 const arrivals: Arrival[] = [];
-const watched: string[] = [];
+const joined: string[] = [];
 
 function fromAnotherMachine(req: IncomingMessage): IncomingMessage {
   req.headers["x-forwarded-for"] = "100.90.1.2";
   return req;
 }
 
+const frames = new FrameRoom();
+const join = frames.join.bind(frames);
+frames.join = (host) => {
+  joined.push("join");
+  return join(host);
+};
+
 const session: Watched = {
   status: () => ({ ...ASLEEP }),
   wake: () => ({ ...ASLEEP }),
   sleep: async () => ({ ...ASLEEP }),
-  watch: (watcher) => {
-    watched.push("watch");
-    watcher.status({ ...ASLEEP });
-    return () => {};
-  },
-  restore: async () => {},
-  follow: () => ({ ...ASLEEP }),
   keep: () => ({ ...ASLEEP }),
   putBack: async () => null,
-  input: () => null,
+  frames,
 };
 
 before(async () => {
@@ -123,7 +124,7 @@ test("RECAPP's own page reads its API with the viewer's key", { skip: noBrowser 
 
 test("the product's page behind the proxy has the viewer's cookie sent along and is refused all the same", { skip: noBrowser }, async () => {
   arrivals.length = 0;
-  watched.length = 0;
+  joined.length = 0;
   const frame = page.frames().find((one) => one !== page.mainFrame());
   assert.ok(frame);
   const tried = await frame.evaluate(async (recappAt) => {
@@ -145,9 +146,9 @@ test("the product's page behind the proxy has the viewer's cookie sent along and
       }),
     );
     await attempt(
-      "live stream",
+      "frame channel",
       new Promise<string>((resolve) => {
-        const socket = new WebSocket(`${recappAt.replace("http", "ws")}/api/recaps/0a1b2c3d/live/stream`);
+        const socket = new WebSocket(`${recappAt.replace("http", "ws")}/api/recaps/0a1b2c3d/live/frame`);
         socket.onopen = () => resolve("opened");
         socket.onerror = () => resolve("refused");
       }),
@@ -160,8 +161,8 @@ test("the product's page behind the proxy has the viewer's cookie sent along and
   assert.equal(tried["blind read"], "opaque 0");
   assert.equal(tried["blind write"], "opaque 0");
   assert.equal(tried.events, "refused");
-  assert.equal(tried["live stream"], "refused");
-  assert.deepEqual(watched, []);
+  assert.equal(tried["frame channel"], "refused");
+  assert.deepEqual(joined, []);
   assert.ok(arrivals.length >= 5, JSON.stringify(arrivals));
   assert.ok(arrivals.some((one) => one.withKey), "the browser sends the key's cookie to another port of the host");
   assert.deepEqual(
