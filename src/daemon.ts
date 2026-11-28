@@ -7,6 +7,7 @@ import { keepProductRegistry, killAllAppsNow, stopAllApps, stopLeftProducts } fr
 import { askRoutes } from "./ask/index.js";
 import { cachedSpeech } from "./voice/cache.js";
 import { CONTENT_TYPES, RECORDING_PATH, refersTo } from "./voice/route.js";
+import { voiceRoutes } from "./voice/routes.js";
 import { changeRoutes } from "./changes/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
@@ -148,6 +149,7 @@ export async function serve(): Promise<void> {
   await store.load();
   const access = await Access.open(recappHome(), host, port);
   const ask = askRoutes({ store, host, port });
+  const voice = voiceRoutes({ store });
 
   async function begin(session: SessionRef, options: RecapOptions, scope: RecapScope | null = null): Promise<Recap> {
     const adapter = adapterFor(session.agent);
@@ -228,6 +230,7 @@ export async function serve(): Promise<void> {
       return sendJson(res, 200, view);
     }
 
+    if (await voice(req, res)) return;
     if (await ask(req, res)) return;
     if (await changes(req, res)) return;
 

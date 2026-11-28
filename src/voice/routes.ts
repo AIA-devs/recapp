@@ -1,0 +1,141 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { voiceProvider } from "./config.js";
+import { SlidingLimit } from "./limit.js";
+import type { VoiceProvider } from "./types.js";
+
+export const MAX_RECORDING_BYTES = 2 * 1024 * 1024;
+export const TRANSCRIPTIONS_PER_MINUTE = 12;
+export const RECORDING_TYPES = ["audio/webm", "audio/mp4", "audio/ogg", "audio/wav"] as const;
+const DRAIN_LIMIT_BYTES = 16 * 1024 * 1024;
+const TRANSCRIBE_TIMEOUT_MS = 45_000;
+const VOICE = /^\/api\/recaps\/([a-f0-9]{8})\/voice$/;
+const TRANSCRIBE = /^\/api\/recaps\/([a-f0-9]{8})\/voice\/transcribe$/;
+
+export interface Availability {
+  provider: string | null;
+  speak: boolean;
+  transcribe: boolean;
+}
+
+export interface VoiceRoutesOptions {
+  store: { get(id: string): unknown };
+  voice?: () => Promise<VoiceProvider | null>;
+  perMinute?: number;
+  now?: () => number;
+}
+
+class Refusal extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers });
+  res.end(JSON.stringify(body));
+}
+
+export function recordingType(header: string | undefined): string | null {
+  const type = (header ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+  return (RECORDING_TYPES as readonly string[]).includes(type) ? type : null;
+}
+
+function requireSameOrigin(req: IncomingMessage): void {
+  const origin = req.headers.origin;
+  if (origin === undefined) return;
+  const sameHost = URL.canParse(origin) && new URL(origin).host === req.headers.host;
+  if (!sameHost) throw new Refusal(403, "Cross-site requests are not accepted");
+}
+
+async function recordingOf(req: IncomingMessage): Promise<Buffer> {
+  const declared = Number(req.headers["content-length"] ?? "0");
+  const tooLarge = new Refusal(413, `The recording is larger than ${MAX_RECORDING_BYTES / 1024 / 1024} MB`);
+  if (Number.isFinite(declared) && declared > MAX_RECORDING_BYTES) {
+    req.resume();
+    throw tooLarge;
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buffer = chunk as Buffer;
+    size += buffer.length;
+    if (size > DRAIN_LIMIT_BYTES) {
+      req.destroy();
+      throw tooLarge;
+    }
+    if (size <= MAX_RECORDING_BYTES) chunks.push(buffer);
+  }
+  if (size > MAX_RECORDING_BYTES) throw tooLarge;
+  if (size === 0) throw new Refusal(400, "The recording is empty");
+  return Buffer.concat(chunks);
+}
+
+export type VoiceRoutes = (req: IncomingMessage, res: ServerResponse) => Promise<boolean>;
+
+export function voiceRoutes(options: VoiceRoutesOptions): VoiceRoutes {
+  const provider = options.voice ?? (() => voiceProvider());
+  const limit = new SlidingLimit(options.perMinute ?? TRANSCRIPTIONS_PER_MINUTE, 60_000);
+  const now = options.now ?? Date.now;
+
+  async function route(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+    const path = new URL(req.url ?? "/", "http://recapp.local").pathname;
+    const method = req.method ?? "GET";
+
+    const availability = VOICE.exec(path);
+    if (availability) {
+      if (!options.store.get(availability[1] ?? "")) throw new Refusal(404, "No such recap");
+      if (method !== "GET") throw new Refusal(405, "Use GET");
+      const voice = await provider().catch(() => null);
+      const body: Availability = { provider: voice?.name ?? null, speak: voice !== null, transcribe: voice !== null };
+      sendJson(res, 200, body);
+      return true;
+    }
+
+    const transcribe = TRANSCRIBE.exec(path);
+    if (transcribe) {
+      const recapId = transcribe[1] ?? "";
+      if (!options.store.get(recapId)) throw new Refusal(404, "No such recap");
+      if (method !== "POST") throw new Refusal(405, "Use POST");
+      requireSameOrigin(req);
+      const mimeType = recordingType(req.headers["content-type"]);
+      if (!mimeType) {
+        req.resume();
+        throw new Refusal(415, `Send the recording as one of: ${RECORDING_TYPES.join(", ")}`);
+      }
+      const audio = await recordingOf(req);
+      const voice = await provider().catch(() => null);
+      if (!voice) throw new Refusal(409, "RECAPP has no voice service set up, so it cannot transcribe speech");
+      if (!limit.take(recapId, now())) {
+        const wait = Math.ceil(limit.waitMs(recapId, now()) / 1000);
+        res.setHeader("retry-after", String(Math.max(1, wait)));
+        throw new Refusal(429, `More than ${limit.limit} recordings in a minute. Wait ${Math.max(1, wait)} s and speak again.`);
+      }
+      let transcript;
+      try {
+        transcript = await voice.transcribe(audio, { mimeType, language: null, signal: AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS) });
+      } catch (error) {
+        console.error(`Transcribing a recording of recap ${recapId} failed:`, error instanceof Error ? error.message : error);
+        throw new Refusal(502, "The voice service could not transcribe the recording");
+      }
+      sendJson(res, 200, { text: transcript.text.trim(), language: transcript.language });
+      return true;
+    }
+
+    return false;
+  }
+
+  return async (req, res) => {
+    try {
+      return await route(req, res);
+    } catch (error) {
+      const status = error instanceof Refusal ? error.status : 500;
+      if (status === 500) console.error(error);
+      if (res.headersSent) res.end();
+      else sendJson(res, status, { error: error instanceof Error ? error.message : String(error) });
+      return true;
+    }
+  };
+}
