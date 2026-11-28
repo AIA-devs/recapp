@@ -10,7 +10,9 @@ import { useLive, type LiveControls } from "../live/LiveProvider";
 import { useReturnPoint } from "../player/ReturnToShow";
 import { useShowControls } from "../player/ShowProvider";
 import { pointIndexAt } from "../../../src/player/timeline.js";
+import { guideAllowed } from "../../../src/voice/guide.js";
 import { BridgeController, type BridgeView } from "./bridge";
+import { GuideController, type GuideView } from "./guide";
 import { VoiceEngine, type VoiceDeps } from "./engine";
 import { useSound } from "./sound";
 
@@ -29,6 +31,8 @@ export interface VoiceValue {
   hint: string | null;
   bridge: BridgeController | null;
   bridgeView: BridgeView;
+  guide: GuideController | null;
+  guideView: GuideView;
   panelOpen: boolean;
   panelTab: string | null;
   railSlot: HTMLElement | null;
@@ -47,6 +51,7 @@ const TEXT_FIELDS = /^(INPUT|TEXTAREA|SELECT)$/;
 const NOTHING_SPOKEN: readonly string[] = [];
 const NO_WORDS: readonly SpokenWord[] = [];
 const NO_BRIDGE_VIEW: BridgeView = { shown: false, title: "", line: null };
+const NO_GUIDE_VIEW: GuideView = { line: null };
 const VoiceContext = createContext<VoiceValue | null>(null);
 
 export function useVoice(): VoiceValue | null {
@@ -62,12 +67,13 @@ export interface SaidWords {
 export function useSaidWords(): SaidWords | null {
   const voice = useVoice();
   const engine = voice?.engine ?? null;
-  const bridge = voice?.bridge ?? null;
-  const line = voice?.bridgeView.line ?? null;
+  const bridged = voice?.bridgeView.line ?? null;
+  const guided = voice?.guideView.line ?? null;
+  const line = bridged ?? guided;
   const answered = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSayingWords ?? (() => NO_WORDS));
   const text = line ? line.text : (voice?.saying ?? null);
   const timed = line ? (line.words ?? NO_WORDS) : answered;
-  const source = line ? bridge : engine;
+  const source = bridged ? (voice?.bridge ?? null) : guided ? (voice?.guide ?? null) : engine;
   const tokens = useMemo(() => (text === null || timed.length === 0 ? null : tokensOf(text)), [text, timed]);
   const [spoken, setSpoken] = useState<number | null>(null);
 
@@ -170,6 +176,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   playerRef.current = controls?.player ?? null;
 
   const bridgeRef = useRef<BridgeController | null>(null);
+  const guideRef = useRef<GuideController | null>(null);
   const engineRef = useRef<VoiceEngine | null>(null);
   const [bridge, setBridge] = useState<BridgeController | null>(null);
   const recapId = recap.id;
@@ -200,7 +207,10 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
         back.back(exact);
       },
       acted: (question: Question) => question.actions.length > 0 || taking(),
-      stopBridge: () => bridgeRef.current?.cancel(),
+      stopBridge: () => {
+        bridgeRef.current?.cancel();
+        guideRef.current?.cancel();
+      },
     };
     const created = new VoiceEngine(deps, { handsFree: stored().handsFree, muted: stored().muted });
     setEngine(created);
@@ -234,6 +244,36 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
     };
   }, [recapId, playerNow, point, showNow, narrationVoice]);
   const bridgeView = useSyncExternalStore(bridge?.subscribe ?? noSubscription, bridge?.getView ?? (() => NO_BRIDGE_VIEW));
+
+  const [guide, setGuide] = useState<GuideController | null>(null);
+  useEffect(() => {
+    const created = new GuideController({
+      recapId,
+      allowed: () => {
+        const engine = engineRef.current;
+        return guideAllowed(engine?.getState().phase ?? null, (engine?.getSaying() ?? null) !== null, bridgeRef.current?.getView().shown === true);
+      },
+      voiced: () => narrated && engineRef.current?.getState().service === "ready",
+      sounding: (on) => engineRef.current?.setOutsideSound(on),
+    });
+    guideRef.current = created;
+    setGuide(created);
+    return () => {
+      created.destroy();
+      if (guideRef.current === created) guideRef.current = null;
+      setGuide(null);
+    };
+  }, [recapId, narrated]);
+  const guideView = useSyncExternalStore(guide?.subscribe ?? noSubscription, guide?.getView ?? (() => NO_GUIDE_VIEW));
+  useEffect(() => {
+    if (bridgeView.shown) guide?.cancel();
+  }, [guide, bridgeView.shown]);
+  useEffect(() => {
+    if (!guide || !playerNow) return;
+    return playerNow.subscribe(() => {
+      if (playerNow.getState().status === "playing") guide.cancel();
+    });
+  }, [guide, playerNow]);
 
   const state = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getState ?? (() => idle));
   const spoken = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSpoken ?? (() => NOTHING_SPOKEN));
@@ -285,7 +325,8 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   useEffect(() => {
     engine?.onVolume();
     bridge?.onVolume();
-  }, [engine, bridge, sound.muted, sound.volume]);
+    guide?.onVolume();
+  }, [engine, bridge, guide, sound.muted, sound.volume]);
 
   useEffect(() => {
     store({ handsFree: state.handsFree, muted: state.muted });
@@ -325,6 +366,8 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       hint,
       bridge,
       bridgeView,
+      guide,
+      guideView,
       panelOpen,
       panelTab,
       railSlot,
@@ -340,7 +383,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       hold: () => engine?.dispatch({ type: "hold" }),
       release: () => engine?.dispatch({ type: "release" }),
     }),
-    [engine, state, spoken, saying, activity, noted, hint, bridge, bridgeView, panelOpen, panelTab, railSlot],
+    [engine, state, spoken, saying, activity, noted, hint, bridge, bridgeView, guide, guideView, panelOpen, panelTab, railSlot],
   );
 
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;

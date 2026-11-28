@@ -268,3 +268,22 @@ test("when nothing was caught the microphone says so for a moment, also after th
   const thinking = voiceStep(transcribing, { type: "transcript", turn: 1, text: "Why?" }).state;
   assert.equal(hintFor(thinking, voiceStep(thinking, { type: "askFailed", turn: 1, reason: "Too many questions are waiting." }).state), null);
 });
+
+test("touching the visual after an answer keeps the show where it is, and only then", () => {
+  const { state, effects } = play(
+    ready(),
+    { type: "speechStart" },
+    { type: "speechEnd" },
+    { type: "transcript", turn: 1, text: "First" },
+    { type: "asked", turn: 1, id: "q1" },
+    { type: "answerFinished", id: "q1", failed: false, moved: false },
+  );
+  assert.ok(effects.some((effect) => effect.type === "resumeIn"));
+  const stayed = voiceStep(state, { type: "stay" });
+  assert.deepEqual(stayed.effects, [{ type: "cancelResume" }]);
+  assert.equal(stayed.state.phase, "idle");
+  assert.equal(stayed.state.questionId, "q1");
+  const thinking = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "First" }).state;
+  assert.deepEqual(voiceStep(thinking, { type: "stay" }), { state: thinking, effects: [] });
+  assert.deepEqual(voiceStep(ready(), { type: "stay" }).effects, []);
+});

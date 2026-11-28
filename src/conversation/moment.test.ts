@@ -4,7 +4,7 @@ import { buildTimeline, type Presentation } from "../presentation.js";
 import { frameAt, showOf } from "../player/frame.js";
 import { at, sampleShow, say, segmentOf } from "../player/testing.js";
 import { SWAP_AT } from "../player/timeline.js";
-import { momentOf, placeOf } from "./moment.js";
+import { aboutOf, momentOf, placeOf } from "./moment.js";
 
 test("a moment on a line of narration carries the snapshot on screen", () => {
   const show = sampleShow();
@@ -77,4 +77,23 @@ test("a moment carries the element selected in the visual on screen, and only th
   assert.equal("selected" in momentOf(drawn, frame), false);
   const plain = sampleShow();
   assert.equal("selected" in momentOf(plain, frameAt(plain, 100), selected), false);
+  const inside = { openPath: [{ id: "api", label: "Orders API" }, { id: "queue", label: "Queue" }], byViewer: true };
+  assert.deepEqual(momentOf(drawn, frame, selected, inside), { time: 2000, pointIndex: 0, beatIndex: 1, snapshotId: null, url: null, openPath: ["api", "queue"], selected });
+  assert.deepEqual(momentOf(drawn, frame, null, inside).openPath, ["api", "queue"]);
+  assert.equal("selected" in momentOf(drawn, frame, null, inside), false);
+  assert.equal("openPath" in momentOf(drawn, frame, selected, { openPath: [], byViewer: false }), false);
+  assert.equal("openPath" in momentOf(plain, frameAt(plain, 100), null, inside), false);
+});
+
+test("names in a few words what a question is about in the visual", () => {
+  const mailer = { id: "mailer", label: "Mailer", type: "node", text: "" };
+  const api = { id: "api", label: "Orders API", type: "node", text: "" };
+  const inApi = { openPath: [{ id: "api", label: "Orders API" }], byViewer: true };
+  assert.equal(aboutOf(null, null), null);
+  assert.equal(aboutOf(mailer, null), "Mailer");
+  assert.equal(aboutOf(null, inApi), "inside Orders API");
+  assert.equal(aboutOf(api, inApi), "inside Orders API");
+  assert.equal(aboutOf(mailer, inApi), "Mailer, inside Orders API");
+  assert.equal(aboutOf(null, { openPath: [...inApi.openPath, { id: "queue", label: "Queue" }], byViewer: false }), "inside Orders API › Queue");
+  assert.equal(aboutOf(null, { openPath: [], byViewer: false }), null);
 });
