@@ -24,6 +24,10 @@ export function questionsUrl(recapId: string): string {
   return `/api/recaps/${encodeURIComponent(recapId)}/questions`;
 }
 
+export function silenceUrl(recapId: string, questionId: string): string {
+  return `${questionsUrl(recapId)}/${encodeURIComponent(questionId)}/silence`;
+}
+
 export function pointedUrl(recapId: string, questionId: string): string {
   return `${questionsUrl(recapId)}/${encodeURIComponent(questionId)}/pointed`;
 }
