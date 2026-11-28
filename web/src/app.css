@@ -797,6 +797,14 @@ pre {
   visibility: visible;
 }
 
+.caption-word {
+  transition: opacity var(--motion-fast);
+}
+
+.caption-word[data-pending] {
+  opacity: 0;
+}
+
 .caption[data-acting] {
   color: var(--color-accent);
   font-weight: var(--weight-strong);
