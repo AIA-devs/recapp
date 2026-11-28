@@ -13,5 +13,5 @@ Edited only by the core orchestrator. Times are UTC.
 | S5a Questions and answers on the server | accepted 00:35, merged 01:25 | S5a · Questions and answers on the server | f35477e | Built in 25 min, three review rounds (4 must-fix on access and on what the copy may read, all fixed). Answers in 3 to 9 s. Brings the access rule for the whole process |
 | S5b Ask tab in the web app | accepted 01:25, merged | S5b · Ask tab in the web app | f35477e | Built in 45 min, two review rounds (no must-fix, 5 should-fix, all fixed). The question keeps the moment of its first character, moment links seek, one return point. 265 unit tests on core, e2e about 3 min |
 | S6 Change requests | building since 01:12 | S6 · Change requests | | Opus 5.5 xhigh, own worktree on top of the ask branch |
-| S7 Visuals plugged in | waiting for `visuals/` on main | | | |
+| S7 Visuals plugged in | building since 02:10 against the preview | S7 · Visuals plugged in | | Opus 5.5 xhigh, own worktree. Embeds `origin/visuals` at the preview commit efcc000 (flow template only) |
 | S8 Install flow and the recap of the night | todo | | | |
