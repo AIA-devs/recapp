@@ -3,11 +3,14 @@ import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, afterEach, before, mock, test } from "node:test";
 import { WebSocket } from "ws";
+import { Access } from "../access.js";
 import type { Input } from "./input.js";
 import { attachLive, FrameSender, type Watched, type Watcher } from "./routes.js";
 import { ASLEEP, type LiveStatus } from "./status.js";
 
 const RECAP = "0a1b2c3d";
+const KEY = "c".repeat(64);
+const COOKIE = `recapp_key_4821=${KEY}`;
 const READY: LiveStatus = { ...ASLEEP, state: "ready", snapshotId: 3, url: "http://localhost:4000/" };
 
 class FakeSession implements Watched {
@@ -70,7 +73,7 @@ before(async () => {
     res.writeHead(418, { "content-type": "text/plain" });
     res.end(`other handler saw ${req.url}`);
   });
-  detach = attachLive(server, { find: (id) => (id === RECAP ? session : null) });
+  detach = attachLive(server, { find: (id) => (id === RECAP ? session : null) }, new Access({ key: KEY, listenHost: "127.0.0.1", port: 4821, machineName: "claude-box" }));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   port = (server.address() as AddressInfo).port;
 });
@@ -164,7 +167,7 @@ test("a Host that RECAPP does not know is refused on every live route", async ()
   ] as const) {
     const answer = await call(method, path, headers);
     assert.equal(answer.code, 403, path);
-    assert.match(answer.body, /does not answer to this address/);
+    assert.match(answer.body, /does not answer for the address/);
   }
   await assert.rejects(connect({ host: `attacker.example:${port}` }), /refused with 403/);
   assert.deepEqual(session.calls, [], "nothing reached the session");
@@ -183,6 +186,33 @@ test("a page from another site is refused on every live route", async () => {
   }
   await assert.rejects(connect(headers), /refused with 403/);
   assert.deepEqual(session.calls, []);
+});
+
+test("a forwarded request without the viewer key is refused on the status, the wake and the stream", async () => {
+  const forwarded = { "x-forwarded-for": "203.0.113.9" };
+  for (const [method, path] of [
+    ["GET", live],
+    ["POST", `${live}/wake`],
+  ] as const) {
+    const answer = await call(method, path, forwarded);
+    assert.equal(answer.code, 403, path);
+    assert.match(answer.body, /needs its viewer key/);
+  }
+  await assert.rejects(connect(forwarded), /refused with 403/);
+  assert.deepEqual(session.calls, []);
+});
+
+test("with the viewer key a forwarded request uses the live page, but cannot put it to sleep", async () => {
+  const keyed = { "x-forwarded-for": "203.0.113.9", cookie: COOKIE };
+  assert.equal((await call("GET", live, keyed)).code, 200);
+  assert.equal((await call("POST", `${live}/wake`, keyed)).code, 200);
+  const client = await connect(keyed);
+  await until("the first status", () => client.texts.length > 0);
+  const sleep = await call("POST", `${live}/sleep`, keyed);
+  assert.equal(sleep.code, 403);
+  assert.match(sleep.body, /only available on the machine/);
+  assert.ok(!session.calls.includes("sleep"));
+  assert.equal((await call("POST", `${live}/sleep`)).code, 200);
 });
 
 test("a page served by RECAPP itself may use the routes and the stream", async () => {

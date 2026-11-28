@@ -454,10 +454,13 @@ export async function checkLive(
     const stream = await open();
     expect(stream.status !== null || (await stream.until("the first status", FRAME_LIMIT_MS, () => true)) !== null, "The stream sent no status on connect");
     let began = Date.now();
+    stream.send({ type: "restore", snapshotId: earlier.id });
+    let status = await stream.until(`the restore to snapshot ${earlier.id}`, RESTORE_LIMIT_MS, (seen) => seen.state === "ready" && seen.snapshotId === earlier.id);
+    const votesAtEarlier = await votes(new URL(status.url ?? "").origin);
     stream.send({ type: "restore", snapshotId: before.id });
-    let status = await stream.until(`the restore to snapshot ${before.id}`, RESTORE_LIMIT_MS, (seen) => seen.state === "ready" && seen.snapshotId === before.id);
+    status = await stream.until(`the restore to snapshot ${before.id}`, RESTORE_LIMIT_MS, (seen) => seen.state === "ready" && seen.snapshotId === before.id);
     times[`restore to snapshot ${before.id} from a clean start`] = Date.now() - began;
-    log(`live: restored to snapshot ${before.id} in ${Date.now() - began} ms by resetting the data with "${reset}" and replaying ${before.id + 1} actions`);
+    log(`live: restored to snapshot ${before.id} in ${Date.now() - began} ms by resetting the data with "${reset}" and replaying ${before.id + 1} actions, by way of snapshot ${earlier.id} with ${votesAtEarlier.total} votes`);
     expect(stream.statuses.some((seen) => seen.state === "restoring"), "The stream never reported the restoring state");
     exact(status, before, `After the restore to snapshot ${before.id}, on data the preparation had changed`);
     await sleep(SETTLE_MS);
@@ -509,7 +512,10 @@ export async function checkLive(
     log(`live: restored to the earlier snapshot ${earlier.id} in ${Date.now() - began} ms`);
     exact(status, earlier, `After the restore to the earlier snapshot ${earlier.id}, with the viewer's vote put back by the reset`);
     const votesBack = await votes(origin);
-    expect(votesBack.total === null || votesBefore.total === null || votesBack.total <= votesBefore.total, `The viewer's vote is still in the product after the restore: ${votesBack.total} votes, ${votesBefore.total} before the click`);
+    expect(
+      votesBack.total === null || votesAtEarlier.total === null || votesBack.total === votesAtEarlier.total,
+      `The viewer's vote is still in the product after the restore: ${votesBack.total} votes at snapshot ${earlier.id}, which had ${votesAtEarlier.total} when it was restored from a clean start`,
+    );
     await sleep(SETTLE_MS);
     const back = stream.frame ?? afterVote;
     await save(`09-live-restored-to-${earlier.id}.jpg`, back);

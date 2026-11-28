@@ -82,10 +82,6 @@ function step(state: StageState, extra: Partial<Omit<StageStep, "state">> = {}):
   return { state, send: extra.send ?? [], player: extra.player ?? null, wake: extra.wake ?? false };
 }
 
-function awake(status: LiveStatus | null): boolean {
-  return status?.state === "waking" || status?.state === "ready" || status?.state === "restoring";
-}
-
 function stopped(status: LiveStatus | null): boolean {
   return status?.state === "asleep" || status?.state === "failed";
 }
@@ -206,10 +202,7 @@ export function stepStage(state: StageState, event: StageEvent, now: ShowMoment)
       return state.mode === "show" || state.mode === "returning" ? go(state, [], now, "viewer", false) : step(state);
     case "showLive":
       if (state.mode !== "show" && state.mode !== "returning") return step(state);
-      if (awake(state.status) && now.target !== null) {
-        return step({ ...onShow(state), mode: "live", cause: "app", left: now, target: now.target }, { player: { type: "leave", time: now.time } });
-      }
-      return go(state, [], now, "app", false);
+      return step({ ...onShow(state), mode: "live", cause: "app", left: now, target: now.target }, { player: { type: "leave", time: now.time } });
     case "showSnapshots":
       return state.mode === "going" || state.mode === "live" ? step(onShow(state)) : step(state);
     case "back":

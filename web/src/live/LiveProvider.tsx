@@ -2,11 +2,10 @@ import { createContext, memo, useContext, useEffect, useMemo, useState, useSyncE
 import type { LiveStatus } from "../../../src/live/status.js";
 import { INITIAL_STAGE, type StageMode, type StageState } from "../../../src/live-stage/machine.js";
 import { stepsOf } from "../../../src/live-stage/target.js";
-import type { PlayerController } from "../../../src/player/controller.js";
-import type { Show } from "../../../src/player/frame.js";
 import type { RecapStatus, RecapView } from "../../../src/recap.js";
+import { useReturnPoint } from "../player/ReturnToShow";
+import { useShowControls } from "../player/ShowProvider";
 import { LiveEngine } from "./engine";
-import { playerReturnPoint, type ReturnPoint } from "./returnPoint";
 
 export interface LiveControls {
   status: LiveStatus | null;
@@ -89,24 +88,24 @@ function useEngine(recapId: string | null): LiveEngine | null {
 
 interface LiveProviderProps {
   recap: Pick<RecapView, "id" | "snapshots" | "presentation"> | null;
-  player: PlayerController | null;
-  show: Show | null;
-  returnPoint?: ReturnPoint;
   children: ReactNode;
 }
 
-export const LiveProvider = memo(function LiveProvider({ recap, player, show, returnPoint, children }: LiveProviderProps) {
+export const LiveProvider = memo(function LiveProvider({ recap, children }: LiveProviderProps) {
   const withPage = recap !== null && recap.snapshots.length > 0 ? recap.id : null;
   const ready = useRecapStatus(withPage) === "ready";
   const engine = useEngine(ready ? withPage : null);
   const stage = useStage(engine);
+  const controls = useShowControls();
+  const player = controls?.player ?? null;
+  const show = controls?.show ?? null;
+  const point = useReturnPoint();
   const steps = useMemo(() => (recap?.presentation ? stepsOf(recap.snapshots, recap.presentation) : []), [recap]);
-  const back = useMemo(() => returnPoint ?? (player ? playerReturnPoint(player) : null), [returnPoint, player]);
 
   useEffect(() => {
-    if (!engine || !player || !show || !back) return;
-    return engine.attach(player, show, steps, back);
-  }, [engine, player, show, steps, back]);
+    if (!engine || !player || !show || !point) return;
+    return engine.attach(player, show, steps, point);
+  }, [engine, player, show, steps, point]);
 
   const live = useMemo<LiveControls | null>(
     () =>

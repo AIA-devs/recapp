@@ -5,7 +5,7 @@ import { Pacer } from "../../../src/live-stage/pacer.js";
 import { restoreTarget, type ShowStep } from "../../../src/live-stage/target.js";
 import type { PlayerController } from "../../../src/player/controller.js";
 import { frameAt, type Show } from "../../../src/player/frame.js";
-import type { ReturnPoint } from "./returnPoint";
+import type { ReturnPoint } from "../../../src/player/returnPoint.js";
 import { LiveStream, streamUrl } from "./stream";
 
 const NOWHERE: ShowMoment = { time: 0, playing: false, target: null, exact: false };
@@ -273,9 +273,10 @@ export class LiveEngine {
   }
 
   private command(command: PlayerCommand): void {
-    const returnPoint = this.attached?.returnPoint;
-    if (!returnPoint) return;
-    if (command.type === "leave") returnPoint.leave(command.time);
-    else returnPoint.back();
+    const attached = this.attached;
+    if (!attached) return;
+    if (command.type === "leave") attached.returnPoint.leave(command.time);
+    else if (attached.returnPoint.get() !== null) attached.returnPoint.back();
+    else attached.player.play();
   }
 }

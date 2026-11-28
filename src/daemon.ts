@@ -220,7 +220,7 @@ export async function serve(): Promise<void> {
     });
   });
 
-  registerLiveRoutes(server, store);
+  registerLiveRoutes(server, store, access);
   keepProductRegistry(join(recappHome(), "running"));
   const left = await stopLeftProducts();
   for (const product of left.stopped) {

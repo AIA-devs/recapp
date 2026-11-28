@@ -366,12 +366,17 @@ test("the app can show an awake live page as it is and go back to the snapshots"
   assert.equal(back.player, null);
 });
 
-test("the app asking for a sleeping live page brings it to the moment on screen first", () => {
+test("the app asking for the live page never restores it, even when the last status said it was asleep", () => {
   const stage = watching(PLAYING, status("asleep"));
-  stage.on({ type: "showLive" });
-  assert.equal(stage.state.mode, "going");
+  const step = stage.on({ type: "showLive" });
+  assert.equal(stage.state.mode, "live");
   assert.equal(stage.state.cause, "app");
+  assert.deepEqual(step.player, { type: "leave", time: 12_000 });
   stage.on({ type: "connected" });
+  stage.status("ready", { snapshotId: 4, offScript: true });
+  assert.deepEqual(stage.take(), []);
+  stage.status("asleep");
+  stage.on({ type: "retry" });
   assert.deepEqual(stage.take(), [RESTORE_2]);
 });
 
@@ -381,12 +386,14 @@ test("a failed session can be woken from the show", () => {
   assert.equal(watching().on({ type: "retry" }).wake, false);
 });
 
-test("a moment with nothing to restore to never leaves the show", () => {
+test("a moment with nothing to restore to never goes live by a click, but the app can still show the page as it is", () => {
   const stage = watching({ time: 0, playing: true, target: null, exact: false });
   stage.input(...CLICK);
   stage.on({ type: "open" });
-  stage.on({ type: "showLive" });
   assert.equal(stage.state.mode, "show");
+  assert.deepEqual(stage.take(), []);
+  stage.on({ type: "showLive" });
+  assert.equal(stage.state.mode, "live");
   assert.deepEqual(stage.take(), []);
 });
 

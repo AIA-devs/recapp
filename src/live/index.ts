@@ -1,11 +1,13 @@
 import type { Server } from "node:http";
 import type { Beat } from "../presentation.js";
 import type { RecapStore } from "../store.js";
+import type { Gate } from "./access.js";
 import { attachLive } from "./routes.js";
 import { IDLE_MS, LiveSession } from "./session.js";
 import type { LiveStatus } from "./status.js";
 
 export type { LiveStatus } from "./status.js";
+export { Replaced } from "./session.js";
 
 export interface LivePage {
   status(): LiveStatus;
@@ -44,9 +46,9 @@ class LiveSessions {
 let sessions: LiveSessions | null = null;
 let detach: (() => void) | null = null;
 
-export function registerLiveRoutes(server: Server, store: RecapStore): void {
+export function registerLiveRoutes(server: Server, store: RecapStore, gate: Gate): void {
   sessions = new LiveSessions(store);
-  detach = attachLive(server, sessions);
+  detach = attachLive(server, sessions, gate);
 }
 
 export async function closeAllLive(): Promise<void> {

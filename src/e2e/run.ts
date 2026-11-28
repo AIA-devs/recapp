@@ -10,7 +10,7 @@ import { checkAsk } from "./ask.js";
 import { checkAskUi } from "./ask-ui.js";
 import { recapProblems, recapWarnings } from "./checks.js";
 import { checkLive } from "./live.js";
-import { checkLiveUi } from "./live-ui.js";
+import { checkLiveAsk, checkLiveUi } from "./live-ui.js";
 import { acquireLock, HarnessBusy } from "./lock.js";
 import { CLI, DEMO_APP, E2E_RUNS, LOCK, ROOT } from "./paths.js";
 import { checkPlayer } from "./player.js";
@@ -341,6 +341,7 @@ async function main(summary: Summary): Promise<void> {
     problems.push(...(await checkLiveUi(recapp.url(`/r/${id}`), recapp.url(`/api/recaps/${id}/live`), recap, screensDir, summary.screenshots, log)));
     problems.push(...(await checkAskUi(recapp.url(`/r/${id}`), recap, screensDir, summary.screenshots, log)));
     problems.push(...(await checkAsk(recapp.url(""), recap, log)));
+    problems.push(...(await checkLiveAsk(recapp.url(`/r/${id}`), recapp.url(`/api/recaps/${id}/live`), recap, screensDir, summary.screenshots, log)));
     problems.push(...(await checkAccess(recapp.port, home, id, log)));
   } catch (error) {
     const signal = stoppingSignal();

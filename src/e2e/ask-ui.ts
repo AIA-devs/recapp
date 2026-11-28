@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import type { Question } from "../ask/types.js";
+import { ASLEEP } from "../live/status.js";
 import { momentOf } from "../conversation/moment.js";
 import { frameAt, showOf } from "../player/frame.js";
 import type { Recap } from "../recap.js";
@@ -172,6 +173,10 @@ class FixtureServer {
         return;
       }
       if (path === `${prefix}/questions`) return json(res, 200, self.questions);
+      if (path === `${prefix}/live/wake` && req.method === "POST") {
+        req.resume();
+        return json(res, 200, ASLEEP);
+      }
       const source = path.startsWith(`${prefix}/answers/`) ? (picture ? `${prefix}/snapshots/${picture}` : null) : `${path}${address.search}`;
       if (source === null || req.method !== "GET") return json(res, 404, { error: "Not in the fixture" });
       void fetch(`${target}${source}`)

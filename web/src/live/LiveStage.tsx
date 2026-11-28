@@ -4,8 +4,9 @@ import { scaleOf, toPage, type PagePoint } from "../../../src/live-stage/point.j
 import { stageView, type Cover, type Pill, type Toast } from "../../../src/live-stage/view.js";
 import type { Frame } from "../../../src/player/frame.js";
 import { VIEWPORT } from "../../../src/presentation.js";
-import { percent } from "../format";
+import { clock, percent } from "../format";
 import { keepFocus } from "../player/focus";
+import { useReturnToShow } from "../player/ReturnToShow";
 import { useShowControls } from "../player/ShowProvider";
 import { BrowserFrame, SnapshotScreen, type Viewport } from "../player/Stage";
 import type { SnapshotImages } from "../player/useSnapshots";
@@ -63,6 +64,7 @@ function byTouch(event: MouseEvent): boolean {
 function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine: LiveEngine }) {
   const stage = useStage(engine);
   const controls = useShowControls();
+  const returnToShow = useReturnToShow();
   const surface = useRef<HTMLDivElement>(null);
   const keyboard = useRef<HTMLTextAreaElement>(null);
   const gesture = useRef<{ id: number; gesture: TouchGesture } | null>(null);
@@ -289,6 +291,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   };
 
   const address = onLive ? (stage.status?.url ?? "") : frame.address;
+  const returnAt = returnToShow?.at ?? null;
 
   return (
     <BrowserFrame
@@ -301,7 +304,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
             <KeysChip captured={captured} onTake={take} onGiveBack={giveBack} />
             <button type="button" className="live-back" data-testid="back-to-show" title="Back to the show, from the moment you left it" onMouseDown={keepFocus} onClick={back}>
               <BackIcon />
-              <span className="live-wide">Back to the show</span>
+              <span className="live-wide">Back to the show{returnAt === null ? "" : ` at ${clock(returnAt)}`}</span>
               <span className="live-narrow">Show</span>
             </button>
           </span>

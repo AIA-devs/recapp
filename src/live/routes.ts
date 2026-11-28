@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
-import { accessProblem } from "./access.js";
+import { accessProblem, type Gate } from "./access.js";
 import { Budget, parseMessage, requestOf, type Input } from "./input.js";
 import type { LiveStatus } from "./status.js";
 
@@ -49,9 +49,9 @@ function refuse(socket: Duplex, status: number, message: string): void {
   );
 }
 
-async function answer(req: IncomingMessage, res: ServerResponse, sessions: SessionSource, recapId: string, action: string | undefined): Promise<void> {
+async function answer(req: IncomingMessage, res: ServerResponse, sessions: SessionSource, gate: Gate, recapId: string, action: string | undefined): Promise<void> {
   req.resume();
-  const problem = accessProblem(req);
+  const problem = accessProblem(req, gate, action === "sleep" ? "this machine" : "key");
   if (problem) return sendJson(res, 403, { error: problem });
   const session = sessions.find(recapId);
   if (!session) return sendJson(res, 404, { error: "No such recap" });
@@ -149,7 +149,7 @@ function connect(socket: WebSocket, session: Watched): void {
   });
 }
 
-export function attachLive(server: Server, sessions: SessionSource): () => void {
+export function attachLive(server: Server, sessions: SessionSource, gate: Gate): () => void {
   const others = server.listeners("request") as Listener[];
   server.removeAllListeners("request");
   server.on("request", (req: IncomingMessage, res: ServerResponse) => {
@@ -158,7 +158,7 @@ export function attachLive(server: Server, sessions: SessionSource): () => void 
       for (const listener of others) listener.call(server, req, res);
       return;
     }
-    answer(req, res, sessions, match[1] ?? "", match[2]).catch((error: unknown) => {
+    answer(req, res, sessions, gate, match[1] ?? "", match[2]).catch((error: unknown) => {
       console.error(error);
       if (res.headersSent) res.end();
       else sendJson(res, 500, { error: error instanceof Error ? error.message : String(error) });
@@ -173,7 +173,7 @@ export function attachLive(server: Server, sessions: SessionSource): () => void 
       if (server.listenerCount("upgrade") === 1) refuse(socket, 404, "Not found");
       return;
     }
-    const problem = accessProblem(req);
+    const problem = accessProblem(req, gate);
     if (problem) return refuse(socket, 403, problem);
     const session = sessions.find(match[1] ?? "");
     if (!session) return refuse(socket, 404, "No such recap");
