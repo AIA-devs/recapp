@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { loadLibrary, type LibrarySelection, type MountedVisual, type Scheme, type Visual, type VisualsLibrary } from "./library";
+import { loadLibrary, type LibraryPlace, type LibrarySelection, type MountedVisual, type Scheme, type Visual, type VisualsLibrary } from "./library";
 
 type DrawState = "loading" | "drawn" | "failed";
 
@@ -41,6 +41,7 @@ export function VisualView({
   onMounted,
   onSelect,
   onInteract,
+  onPlace,
 }: {
   source: VisualSource;
   scheme: Scheme;
@@ -48,6 +49,7 @@ export function VisualView({
   onMounted: (mounted: MountedVisual | null) => void;
   onSelect?: (element: LibrarySelection | null) => void;
   onInteract?: () => void;
+  onPlace?: (place: LibraryPlace | null) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const mounted = useRef<MountedVisual | null>(null);
@@ -59,6 +61,8 @@ export function VisualView({
   onSelectRef.current = onSelect;
   const onInteractRef = useRef(onInteract);
   onInteractRef.current = onInteract;
+  const onPlaceRef = useRef(onPlace);
+  onPlaceRef.current = onPlace;
   const [state, setState] = useState<DrawState>("loading");
   const [reason, setReason] = useState("");
   const [step, setStep] = useState(-1);
@@ -79,6 +83,7 @@ export function VisualView({
               if (payload === null) onSelectRef.current?.(null);
             }),
             created.viz.on("interact", () => onInteractRef.current?.()),
+            created.viz.on("place", (place) => onPlaceRef.current?.(place)),
             created.viz.on("step", () => setStep(created.viz.step)),
             created.viz.on("error", (error) => setReason(reasonOf(error))),
           );
@@ -86,6 +91,7 @@ export function VisualView({
           setReason("");
           setState("drawn");
           onMountedRef.current(created);
+          onPlaceRef.current?.(created.viz.getPlace());
         } catch (error) {
           setReason(reasonOf(error));
           setState("failed");
@@ -103,6 +109,7 @@ export function VisualView({
       const drawn = mounted.current;
       mounted.current = null;
       onMountedRef.current(null);
+      onPlaceRef.current?.(null);
       if (drawn) guarded(() => drawn.destroy());
     };
   }, [source]);
