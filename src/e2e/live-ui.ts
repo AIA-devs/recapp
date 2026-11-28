@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page, type WebSocket as PageSocket, type WebSocketRoute } from "playwright";
 import { WebSocket } from "ws";
@@ -24,6 +24,7 @@ const PLAY_LEAD_MS = 1500;
 const SURFACE = '[data-testid="live-surface"]';
 const READY = '[data-testid="player"]:not([data-status="loading"])';
 const BACK = '[data-testid="back-to-show"]';
+const ANY_BACK = '[data-testid="back-to-show"], [data-testid="live-cancel"]';
 const WARNING = '[data-testid="live-warning"]';
 const PILL = '[data-testid="live-pill"]';
 const HEADER_SPOT = { x: 1000, y: 24 };
@@ -150,6 +151,7 @@ async function liveStatus(liveUrl: string): Promise<LiveStatus> {
 
 interface Ideas {
   text: string;
+  votes: number | null;
   titles: string[];
   of(title: string): number | null;
 }
@@ -161,7 +163,7 @@ async function ideas(origin: string): Promise<Ideas> {
   const list = (Array.isArray(data) ? data : ((data as { ideas?: unknown[] }).ideas ?? [])).filter(
     (idea): idea is { title: string } => typeof idea === "object" && idea !== null && typeof (idea as { title?: unknown }).title === "string",
   );
-  return { text, titles: list.map((idea) => idea.title), of: (title) => countVotes(list.filter((idea) => idea.title === title)) };
+  return { text, votes: countVotes(data), titles: list.map((idea) => idea.title), of: (title) => countVotes(list.filter((idea) => idea.title === title)) };
 }
 
 async function postIdea(origin: string, title: string): Promise<void> {
@@ -180,38 +182,44 @@ function namedIn(words: string, titles: string[]): string | null {
 }
 
 class VoteWatch {
-  title: string | null = null;
-  first: number | null = null;
-  last: number | null = null;
+  readonly title: string | null;
+  lastTotal: number | null = null;
+  lastNamed: number | null = null;
   addedAt: number | null = null;
   private running = true;
   private readonly done: Promise<void>;
 
   constructor(
     private readonly origin: string,
-    private readonly words: string,
+    words: string,
+    private readonly baseline: Ideas,
   ) {
+    this.title = namedIn(words, baseline.titles);
     this.done = this.poll();
+  }
+
+  private get baseTotal(): number | null {
+    return this.baseline.votes;
   }
 
   private async poll(): Promise<void> {
     while (this.running) {
       const now = await ideas(this.origin).catch(() => null);
       if (now) {
-        this.title ??= namedIn(this.words, now.titles);
-        const votes = this.title === null ? null : now.of(this.title);
-        if (votes !== null) {
-          this.first ??= votes;
-          this.last = votes;
-          if (this.addedAt === null && this.first !== null && votes === this.first + 1) this.addedAt = Date.now();
-        }
+        this.lastTotal = now.votes;
+        this.lastNamed = this.title === null ? null : now.of(this.title);
+        if (this.addedAt === null && this.baseTotal !== null && now.votes === this.baseTotal + 1) this.addedAt = Date.now();
       }
       await sleep(25);
     }
   }
 
   get exactlyOne(): boolean {
-    return this.first !== null && this.last === this.first + 1;
+    const base = this.baseTotal;
+    if (base === null || this.lastTotal !== base + 1) return false;
+    if (this.title === null) return true;
+    const before = this.baseline.of(this.title);
+    return before !== null && this.lastNamed === before + 1;
   }
 
   async settle(limitMs: number): Promise<void> {
@@ -223,7 +231,9 @@ class VoteWatch {
   }
 
   describe(): string {
-    return `"${this.title}" went from ${this.first} to ${this.last} votes`;
+    const total = `the votes over all ideas went from ${this.baseTotal} to ${this.lastTotal}`;
+    if (this.title === null) return `${total}; the step names no idea, so only the total was watched`;
+    return `${total}, and "${this.title}" went from ${this.baseline.of(this.title)} to ${this.lastNamed}`;
   }
 }
 
@@ -477,7 +487,15 @@ async function checkWith(
   const timeline = show.timeline;
   const origin = new URL(pageUrl).origin;
   const candidates = await lookedAt(browser, origin, recap, voteCandidates(recap));
-  const plan = candidates.find((candidate) => candidate.alike) ?? null;
+  const seeded = await readFile(join(recap.session.cwd, "seed.json"), "utf8").then(
+    (text) => (JSON.parse(text) as { title?: unknown }[]).flatMap((idea) => (typeof idea.title === "string" ? [idea.title] : [])),
+    () => [] as string[],
+  );
+  const wordsOf = (snapshot: Snapshot) => {
+    const beat = recap.presentation?.points[snapshot.pointIndex]?.beats[snapshot.beatIndex];
+    return `${beat?.query ?? ""} ${beat?.text ?? ""}`;
+  };
+  const plan = candidates.find((candidate) => candidate.alike && namedIn(wordsOf(candidate.click), seeded) !== null) ?? candidates.find((candidate) => candidate.alike) ?? null;
   const scrolled = (await lookedAt(browser, origin, recap, beforeFrames(recap))).find((candidate) => !candidate.alike) ?? null;
   if (!plan?.click.box) return ["The show has no click on a vote button, with the page not scrolled for it, that the live page check could repeat through the frame"];
   const { before, click } = plan;
@@ -527,6 +545,9 @@ async function checkWith(
   };
 
   try {
+    await outsideRestore(before.id);
+    const baseline = await ideas(await productOrigin());
+    log(`live page: from a clean start, snapshot ${before.id} has ${baseline.votes} votes; every vote below is counted against that`);
     await fetch(`${liveUrl}/sleep`, { method: "POST", signal: AbortSignal.timeout(30_000) });
     await resetData();
     expect((await liveStatus(liveUrl)).state === "asleep", "The live session did not go to sleep before the page was opened");
@@ -574,7 +595,7 @@ async function checkWith(
     expect(playing.player === "playing", `The show is ${playing.player} instead of playing before the click`);
     expect(shownFiles.has(fileOf(playing.picture)), `Before the click the frame shows ${fileOf(playing.picture)}, not snapshot ${before.id} or the picture taken just before the vote`);
 
-    const watch = new VoteWatch(await productOrigin(), words);
+    const watch = new VoteWatch(await productOrigin(), words, baseline);
     await sleep(200);
     const at = await onScreen(page, vote.x, vote.y);
     const clicked = Date.now();
@@ -737,7 +758,7 @@ async function checkWith(
       await resetData();
       await seek(page, window.start + 100, timeline.duration);
       await sleep(300);
-      const replacedWatch = new VoteWatch(await productOrigin(), words);
+      const replacedWatch = new VoteWatch(await productOrigin(), words, baseline);
       await sleep(200);
       const asked = sockets.restores();
       const spot = await onScreen(page, vote.x, vote.y);
@@ -787,7 +808,7 @@ async function checkWith(
     await sleep(300);
     await small.locator(SURFACE).scrollIntoViewIfNeeded();
     await shoot(small, "phone", "01-show-playing");
-    const phoneWatch = new VoteWatch(await productOrigin(), words);
+    const phoneWatch = new VoteWatch(await productOrigin(), words, baseline);
     await sleep(200);
     const tapAt = await onScreen(small, vote.x, vote.y);
     const tapped = Date.now();
@@ -940,6 +961,8 @@ async function checkFixture(
     await touchFrame(page, where);
     const stopped = page.locator('[data-testid="live-stopped"]');
     await stopped.waitFor({ state: "visible", timeout: 5000 });
+    const ways = await page.locator(ANY_BACK).count();
+    if (ways !== 1) problems.push(`At ${size} the failed state offers ${ways} ways back to the show instead of one`);
     const text = await stopped.innerText();
     if (!text.includes(FIXTURE_ERROR)) problems.push(`At ${size} the failed state does not give its reason: it reads "${text}"`);
     if (!(await page.locator('[data-testid="live-retry"]').isVisible())) problems.push(`At ${size} the failed state offers no way to try again`);
@@ -1059,6 +1082,10 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
     const context = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
     const page = await context.newPage();
     page.on("pageerror", (error) => problems.push(`Page error while the copy acted: ${error.message}`));
+    const sent: string[] = [];
+    page.on("websocket", (socket) => {
+      if (socket.url().endsWith("/live/stream")) socket.on("framesent", (frame) => sent.push(String(frame.payload)));
+    });
     await page.goto(`${pageUrl}?t=${moment}`, { waitUntil: "load" });
     await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
     await page.click('[data-testid="tab-ask"]');
@@ -1087,7 +1114,7 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
       expect(live.player === "paused", `While the copy acted the show is ${live.player} instead of paused`);
       await until(page, "a frame of the live page while the copy acts", 10_000, (seen) => seen.frames > 0).catch(() => null);
       await sleep(800);
-      const backs = await page.locator(BACK).count();
+      const backs = await page.locator(ANY_BACK).count();
       expect(backs === 1, `With the live page up and the Ask tab open there are ${backs} "Back to the show" controls instead of one`);
       await shoot(page, "01-live-page-with-ask");
     }
@@ -1119,8 +1146,10 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
     }
 
     const seen = await look(page);
-    const backs = page.locator(BACK);
+    const backs = page.locator(ANY_BACK);
     expect((await backs.count()) === 1, `After the answer there are ${await backs.count()} "Back to the show" controls instead of one`);
+    const restores = sent.filter((payload) => payload.includes('"restore"')).length;
+    expect(restores === 0, `Showing the live page for the copy sent ${restores} restores, which would undo what the copy did`);
     if ((await backs.count()) === 1) {
       await backs.click();
       await sleep(600);

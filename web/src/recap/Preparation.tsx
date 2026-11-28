@@ -1,8 +1,20 @@
+import { useEffect, useState } from "react";
 import type { RecapView } from "../../../src/recap.js";
-import { NOT_RUN, STAGE_STATUS, stageName, took } from "../format";
+import { NOT_RUN, STAGE_STATUS, runningFor, stageName, took } from "../format";
+
+function useNow(ticking: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!ticking) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [ticking]);
+  return now;
+}
 
 export function Preparation({ recap, compact = false }: { recap: RecapView; compact?: boolean }) {
   const failed = recap.status === "failed";
+  const now = useNow(recap.stages.some((stage) => stage.status === "running"));
   return (
     <section className="preparation" data-testid="preparation" data-status={recap.status} data-compact={compact || undefined}>
       {!compact && (
@@ -15,6 +27,7 @@ export function Preparation({ recap, compact = false }: { recap: RecapView; comp
         {recap.stages.map((stage) => {
           const label = failed && stage.status === "pending" ? NOT_RUN : (STAGE_STATUS[stage.status] ?? STAGE_STATUS.pending);
           const duration = took(stage.startedAt, stage.finishedAt);
+          const running = stage.status === "running" ? runningFor(stage.startedAt, now) : null;
           return (
             <li key={stage.name} className="stage-row" data-testid="stage-row" data-status={stage.status} data-tone={label.tone}>
               <span className="dot" aria-hidden="true" />
@@ -22,6 +35,7 @@ export function Preparation({ recap, compact = false }: { recap: RecapView; comp
               <span className="stage-state">
                 {label.text}
                 {stage.status === "done" && duration ? ` in ${duration}` : ""}
+                {running ? ` for ${running}` : ""}
               </span>
               {stage.error !== null && (
                 <p className="stage-error" data-testid="stage-error">

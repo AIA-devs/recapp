@@ -36,6 +36,7 @@ export interface StageView {
   cover: Cover | null;
   banner: Banner | null;
   toasts: Toast[];
+  back: "header" | "cover" | null;
 }
 
 const STARTING = "Starting the product and a browser for it…";
@@ -112,7 +113,7 @@ function coverOf(state: StageState, steps: readonly ShowStep[]): Cover | null {
 
 function bannerOf(state: StageState): Banner | null {
   if (state.mode !== "live") return null;
-  if (!state.connected) return { kind: "offline", text: "The connection to the live page was lost. Reconnecting…" };
+  if (!state.connected) return { kind: "offline", text: state.status === null ? "Connecting to the live page…" : "The connection to the live page was lost. Reconnecting…" };
   if (state.status?.state === "waking") return { kind: "busy", text: "The live page is starting…" };
   if (state.status?.state === "restoring") return { kind: "busy", text: "The page is being brought to a moment of the show…" };
   return null;
@@ -128,5 +129,7 @@ function toastsOf(state: StageState, dismissed: string | null): Toast[] {
 }
 
 export function stageView(state: StageState, steps: readonly ShowStep[], dismissedWarning: string | null): StageView {
-  return { pill: pillOf(state), cover: coverOf(state, steps), banner: bannerOf(state), toasts: toastsOf(state, dismissedWarning) };
+  const cover = coverOf(state, steps);
+  const back = cover ? "cover" : state.mode === "live" ? "header" : null;
+  return { pill: pillOf(state), cover, banner: bannerOf(state), toasts: toastsOf(state, dismissedWarning), back };
 }

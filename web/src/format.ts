@@ -57,6 +57,14 @@ export function took(startedAt: string | null, finishedAt: string | null): strin
   return `${Math.max(0, Math.round((Date.parse(finishedAt) - Date.parse(startedAt)) / 1000))} s`;
 }
 
+export function runningFor(startedAt: string | null, now: number): string | null {
+  if (!startedAt) return null;
+  const total = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
+  if (!Number.isFinite(total)) return null;
+  if (total < 60) return `${total} s`;
+  return `${Math.floor(total / 60)} min ${total % 60 < 10 ? "0" : ""}${total % 60} s`;
+}
+
 export function percent(share: number): string {
   return `${Math.min(100, Math.max(0, share * 100))}%`;
 }
