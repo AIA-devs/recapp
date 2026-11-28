@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keyPlan, leavesScript, MAX_QUEUED_INPUTS, modifierChanges, nextPress, parseMessage, queueInput, type Input, type KeyInput, type PointerInput } from "./input.js";
+import { Budget, forPlatform, keyPlan, leavesScript, MAX_QUEUED_INPUTS, modifierChanges, nextPress, parseMessage, queueInput, requestOf, type Input, type KeyInput, type PointerInput } from "./input.js";
 
 function pointer(action: PointerInput["action"], x = 10, y = 20, extra: Partial<PointerInput> = {}): PointerInput {
   return { type: "pointer", action, x, y, button: "left", deltaX: 0, deltaY: 0, ...extra };
@@ -51,7 +51,7 @@ test("text is taken as typed, and empty or huge text is dropped", () => {
   assert.deepEqual(parseMessage('{"type":"text","text":"hello"}'), { type: "text", text: "hello" });
   assert.equal(parseMessage('{"type":"text","text":""}'), null);
   assert.equal(parseMessage('{"type":"text","text":5}'), null);
-  assert.equal(parseMessage(JSON.stringify({ type: "text", text: "x".repeat(20_001) })), null);
+  assert.equal(parseMessage(JSON.stringify({ type: "text", text: "x".repeat(10_001) })), null);
 });
 
 test("anything that is not a known message is dropped", () => {
@@ -150,5 +150,59 @@ test("a named key is pressed by its name, then by its physical key", () => {
 });
 
 test("keys that type nothing on their own are skipped", () => {
-  for (const name of ["Dead", "Unidentified", "Process"]) assert.deepEqual(keyPlan(key("down", name, { code: "KeyE" })), { names: [], text: null });
+  for (const name of ["Dead", "Unidentified", "Process", "AltGraph"]) assert.deepEqual(keyPlan(key("down", name, { code: "KeyE" })), { names: [], text: null });
+});
+
+test("a character made with AltGr is typed as text, not taken for a shortcut", () => {
+  assert.deepEqual(keyPlan(key("down", "@", { code: "KeyQ", control: true, alt: true })), { names: [], text: "@" });
+  assert.deepEqual(keyPlan(key("down", "\u20ac", { code: "KeyE", control: true, alt: true })), { names: [], text: "\u20ac" });
+});
+
+test("Control with Alt and a plain letter stays a shortcut", () => {
+  assert.deepEqual(keyPlan(key("down", "k", { code: "KeyK", control: true, alt: true })), { names: ["k", "KeyK"], text: null });
+});
+
+test("a character made with Option on a Mac is typed as text", () => {
+  assert.deepEqual(keyPlan(key("down", "\u00e5", { code: "KeyA", alt: true })), { names: ["\u00e5"], text: "\u00e5" });
+});
+
+test("a Mac's Command becomes Control where the browser runs on Linux or Windows", () => {
+  assert.deepEqual(forPlatform(key("down", "c", { code: "KeyC", meta: true }), "linux"), key("down", "c", { code: "KeyC", control: true }));
+  assert.deepEqual(forPlatform(key("down", "Meta", { code: "MetaLeft", meta: true }), "linux"), key("down", "Control", { code: "ControlLeft", control: true }));
+  assert.deepEqual(forPlatform(key("up", "Meta", { code: "MetaRight" }), "win32"), key("up", "Control", { code: "ControlRight" }));
+  assert.deepEqual(keyPlan(forPlatform(key("down", "v", { code: "KeyV", meta: true }), "linux")), { names: ["v", "KeyV"], text: null });
+});
+
+test("Command stays Command where the browser runs on a Mac, and other keys are untouched", () => {
+  const command = key("down", "c", { code: "KeyC", meta: true });
+  assert.equal(forPlatform(command, "darwin"), command);
+  const plain = key("down", "a", { code: "KeyA", shift: true });
+  assert.equal(forPlatform(plain, "linux"), plain);
+});
+
+test("a connection may send only so many bytes a second", () => {
+  let now = 10_000;
+  const budget = new Budget(1000, () => now);
+  assert.equal(budget.take(600), true);
+  assert.equal(budget.take(400), true);
+  assert.equal(budget.take(1), false);
+  now += 999;
+  assert.equal(budget.take(1), false);
+  now += 1;
+  assert.equal(budget.take(1000), true);
+  assert.equal(budget.take(1), false);
+});
+
+test("a message larger than the whole budget is never taken", () => {
+  const budget = new Budget(1000, () => 5000);
+  assert.equal(budget.take(1001), false);
+  assert.equal(budget.take(1000), true);
+});
+
+test("the kind of a request is read even when the request is not valid", () => {
+  assert.equal(requestOf('{"type":"restore","snapshotId":"x"}'), "restore");
+  assert.equal(requestOf('{"type":"pointer"}'), "pointer");
+  assert.equal(requestOf("not json"), "unknown");
+  assert.equal(requestOf('{"type":5}'), "unknown");
+  assert.equal(requestOf("null"), "unknown");
 });

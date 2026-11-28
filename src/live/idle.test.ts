@@ -16,7 +16,7 @@ function timer(): IdleTimer {
 beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
 afterEach(() => mock.timers.reset());
 
-test("it fires once after the idle time with nobody watching and nothing done", () => {
+test("it fires once after the idle time with nothing done", () => {
   const idle = timer();
   idle.start();
   mock.timers.tick(TEN_MINUTES - 1);
@@ -47,7 +47,7 @@ test("an action starts the wait again", () => {
   assert.equal(fired, 1);
 });
 
-test("it never fires while a stream client is connected", () => {
+test("it never fires while work is in progress", () => {
   const idle = timer();
   idle.start();
   idle.hold();
@@ -57,7 +57,7 @@ test("it never fires while a stream client is connected", () => {
   assert.equal(fired, 0);
 });
 
-test("the wait starts when the last client leaves", () => {
+test("the wait starts when the last piece of work ends", () => {
   const idle = timer();
   idle.start();
   idle.hold();
@@ -73,7 +73,7 @@ test("the wait starts when the last client leaves", () => {
   assert.equal(fired, 1);
 });
 
-test("a client that connected before the start still holds it", () => {
+test("work that began before the start still holds it", () => {
   const idle = timer();
   idle.hold();
   idle.start();
@@ -121,7 +121,7 @@ test("releasing more often than holding does not block later holds", () => {
   assert.equal(fired, 0);
 });
 
-test("work in progress holds it like a client, and the wait starts when the work ends", () => {
+test("work that begins late in the wait holds it, and the wait starts again when the work ends", () => {
   const idle = timer();
   idle.start();
   mock.timers.tick(TEN_MINUTES - 1);

@@ -25,7 +25,7 @@ Then type `/recapp` in a Claude Code thread, or run `recapp start` from it, and 
 2. When the thread finishes its turn, RECAPP makes a copy of it. The original thread is left untouched. The copy holds the whole context, so everything else is asked of the copy.
 3. The copy writes the brief: each request and what came of it, the decisions made along the way, how to run the result, likely questions with answers, and the risks.
 4. The copy writes the show: a few points, each a list of things to say and actions to take in the browser, with a diagram where there is nothing to click.
-5. When the show has browser steps, RECAPP starts the product, drives a real browser through the show and takes a snapshot after every action. The copy gives the command that starts the product in the foreground and the variable that sets its port; RECAPP picks a free port itself, checks that the process answering there is the one it started, and never records anything else. Products served over https are not supported yet. A step that fails goes back to the copy with what the page contains, and the corrected steps are run again. Then the whole product is stopped.
+5. When the show has browser steps, RECAPP starts the product, drives a real browser through the show and takes a snapshot after every action. The copy gives the command that starts the product in the foreground and the variable that sets its port; RECAPP picks a free port itself, checks that the process answering there is the one it started, and never records anything else. When the project already has a command that puts its data back to a known state, the copy names it, and RECAPP runs it before starting the product only if you allowed that with `--reset`. Products served over https are not supported yet. A step that fails goes back to the copy with what the page contains, and the corrected steps are run again. Then the whole product is stopped.
 6. The page plays the show like a video: captions, snapshots with a moving cursor, a timeline you can seek on, and a pause at the end of every point.
 
 Each agent is supported through an adapter in `src/agents`. An adapter finds the calling thread, reads what the user wrote in it, tells when the thread is idle and asks the copy of the thread a question.
@@ -36,7 +36,7 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 
 | Command | What it does |
 | --- | --- |
-| `recapp start` | Prepare a recap of the thread it is run from. `--session <id>` picks another thread, `--model` and `--language` set how the brief is written. |
+| `recapp start` | Prepare a recap of the thread it is run from. `--session <id>` picks another thread, `--model` and `--language` set how the brief is written. `--reset` lets RECAPP run the project's own data reset command before it shows the product. |
 | `recapp status` | List recaps and where they stand. |
 | `recapp serve` | Run the RECAPP process in the foreground. |
 | `recapp stop` | Stop the RECAPP process. |
@@ -49,6 +49,8 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 | `RECAPP_HOST` | `127.0.0.1` | Address it listens on. Starting recaps and stopping the process are accepted from the same machine only. |
 | `RECAPP_HOME` | `~/.recapp` | Where recaps and the log are kept. |
 | `RECAPP_MODEL` | the agent's default | Model the copy of the thread runs on. |
+| `RECAPP_ALLOW_RESET` | not set | Set to `1` to allow the data reset for every recap, the same as `--reset`. |
+| `RECAPP_LIVE_IDLE_MS` | `600000` | How long the live page of a recap may go unused before its product and browser are stopped. |
 
 ## Development
 

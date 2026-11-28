@@ -2,27 +2,35 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from "playwright";
-import { freePort, planLaunch, startApp, type RunningApp } from "../app.js";
+import { freePort, planLaunch, runReset, startApp, type RunningApp } from "../app.js";
+import { GUARDED_CONTEXT, guardPage, insideProduct, type Refusal } from "../guard.js";
 import { VIEWPORT, type Beat } from "../presentation.js";
 import type { Recap } from "../recap.js";
-import { ariaFileOf, ariaOf, insideProduct, runBeat } from "../recorder.js";
+import { ariaFileOf, ariaOf, runBeat } from "../recorder.js";
 import { IdleTimer } from "./idle.js";
-import { keyPlan, leavesScript, modifierChanges, nextPress, queueInput, type Button, type Input, type KeyInput, type PointerInput, type Press } from "./input.js";
+import { forPlatform, keyPlan, leavesScript, modifierChanges, nextPress, queueInput, type Button, type Input, type KeyInput, type PointerInput, type Press } from "./input.js";
 import { exactness, planReplay, replaySteps } from "./replay.js";
+import type { Watcher } from "./routes.js";
 import { advance, ASLEEP, type LiveEvent, type LiveStatus } from "./status.js";
+
+export type { Watcher } from "./routes.js";
 
 export const IDLE_MS = 10 * 60_000;
 const FRAME_QUALITY = 80;
 const FRAME_GAP_MS = 40;
+const FIRST_FRAME_MS = 300;
 const PRODUCT_CHECK_MS = 2000;
-const POPUP_LOAD_MS = 5000;
+const INPUTS_PER_TURN = 25;
+const REFUSALS_KEPT = 3;
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
-
-export interface Watcher {
-  status(status: LiveStatus): void;
-  frame(frame: Buffer): void;
-}
+const NO_INPUT: Record<LiveStatus["state"], string> = {
+  asleep: "The live page is asleep, so it takes no input",
+  waking: "The live page is still waking, so it takes no input yet",
+  restoring: "The live page is being brought to a snapshot, so it takes no input until that is done",
+  failed: "The live page is not running, so it takes no input",
+  ready: "The live page is not running, so it takes no input",
+};
 
 interface View {
   context: BrowserContext;
@@ -30,12 +38,17 @@ interface View {
   cdp: CDPSession;
   navigationStatus: number | null;
   pristine: boolean;
+  casting: boolean;
 }
 
 interface Running {
   app: RunningApp;
   browser: Browser;
   view: View;
+}
+
+interface Heard extends Refusal {
+  at: number;
 }
 
 function messageOf(error: unknown): string {
@@ -68,9 +81,15 @@ function unknownKey(error: unknown): boolean {
   return /Unknown key/.test(messageOf(error));
 }
 
+function sentences(...parts: (string | null)[]): string | null {
+  const said = parts.filter((part): part is string => part !== null && part !== "");
+  return said.length > 0 ? said.join(" ") : null;
+}
+
 export class LiveSession {
   private current: LiveStatus = ASLEEP;
   private running: Running | null = null;
+  private power: Promise<void> = Promise.resolve();
   private starting: Promise<void> = Promise.resolve();
   private wakes = 0;
   private lane: Promise<unknown> = Promise.resolve();
@@ -82,6 +101,10 @@ export class LiveSession {
   private changes = 0;
   private dataChanged = false;
   private viewerRestores = 0;
+  private replaying = false;
+  private restoreNote: string | null = null;
+  private heard: Heard[] = [];
+  private refusals = 0;
   private readonly inputs: Input[] = [];
   private draining = false;
   private readonly keys = new Map<string, string>();
@@ -106,19 +129,21 @@ export class LiveSession {
     this.idle.touch();
     if (this.current.state === "asleep" || this.current.state === "failed") {
       this.apply({ type: "wake" });
-      this.starting = this.start(++this.wakes);
+      const wake = ++this.wakes;
+      this.starting = this.power = this.power.then(() => (wake === this.wakes ? this.start(wake) : undefined));
     }
     return this.status();
   }
 
   async sleep(): Promise<LiveStatus> {
     this.wakes++;
-    const starting = this.starting;
     const run = this.running;
     this.running = null;
     this.forget();
     this.apply({ type: "slept" });
-    await Promise.allSettled([starting, run ? this.stop(run) : null]);
+    const stopped = this.power.then(() => (run ? this.stop(run) : undefined));
+    this.power = stopped;
+    await stopped;
     return this.status();
   }
 
@@ -129,16 +154,16 @@ export class LiveSession {
 
   watch(watcher: Watcher): () => void {
     this.watchers.add(watcher);
-    this.idle.hold();
     this.wake();
     watcher.status(this.status());
     if (this.frame) watcher.frame(this.frame);
+    this.syncCast();
     let watching = true;
     return () => {
       if (!watching) return;
       watching = false;
       this.watchers.delete(watcher);
-      this.idle.release();
+      this.syncCast();
       if (this.watchers.size === 0 && this.running) void this.job((run) => this.releaseInputs(run.view), false).catch(() => {});
     };
   }
@@ -153,19 +178,24 @@ export class LiveSession {
     this.wake();
     return this.job(async (run) => {
       if (superseded()) return;
-      const steps = replaySteps(recap.presentation, recap.snapshots);
-      const plan = planReplay(
-        steps.map((step) => step.snapshotId),
-        snapshotId,
-        this.position,
-      );
-      if (!plan.fresh && plan.play.length === 0) {
-        this.announce();
-        return;
-      }
-      this.apply({ type: "restoring", fresh: plan.fresh }, run);
+      this.replaying = true;
       try {
+        const steps = replaySteps(recap.presentation, recap.snapshots);
+        const plan = planReplay(
+          steps.map((step) => step.snapshotId),
+          snapshotId,
+          this.position,
+        );
+        if (!plan.fresh && plan.play.length === 0 && this.current.state === "ready") {
+          this.announce();
+          return;
+        }
+        this.restoreNote = null;
+        this.heard = [];
+        this.apply({ type: "restoring", fresh: plan.fresh }, run);
+        let aboutReset: string | null = null;
         if (plan.fresh) {
+          aboutReset = await this.resetData(recap);
           if (!run.view.pristine) await this.replaceView(run);
           this.position = null;
           this.dataChanged = this.changes > 0;
@@ -174,23 +204,29 @@ export class LiveSession {
         }
         run.view.pristine = false;
         for (const id of plan.play) {
-          if (superseded()) break;
+          if (superseded()) return;
           const step = steps.find((candidate) => candidate.snapshotId === id);
           if (!step) throw new Error(`The show has no snapshot ${id}`);
-          await runBeat(run.view.page, step.beat, run.app.url);
+          await runBeat(run.view.page, this.onProduct(step.beat, run, recap), run.app.url);
           if (this.running !== run) throw new Error("The live page was put to sleep");
           this.position = id;
           this.apply({ type: "reached", snapshotId: id }, run);
         }
-        const warning = this.position === snapshotId ? await this.compare(run, recap, snapshotId) : null;
-        this.apply({ type: "restored", warning }, run);
+        if (superseded()) return;
+        const difference = await this.compare(run, recap, snapshotId);
+        this.restoreNote = difference === null ? null : sentences(difference, aboutReset);
+        this.apply({ type: "restored", warning: this.warning() }, run);
       } catch (error) {
         const reached = this.position;
         this.position = null;
-        const where = reached === null ? "from the start of the show" : `after snapshot ${reached}`;
-        this.apply({ type: "restored", warning: `The live page could not be brought to snapshot ${snapshotId}. Replaying stopped ${where}: ${messageOf(error)}` }, run);
+        const where = reached === null ? "before the first snapshot" : `after snapshot ${reached}`;
+        const reason = messageOf(error).replace(/[.\s]+$/, "");
+        this.restoreNote = `The live page could not be brought to snapshot ${snapshotId}. Replaying stopped ${where}: ${reason}. The action that failed may have changed the page, so it is not known to be at any snapshot.`;
+        this.apply({ type: "restored", warning: this.warning(), offScript: true }, run);
         void this.checkProduct(run);
-        throw error;
+        throw new Error(this.restoreNote);
+      } finally {
+        this.replaying = false;
       }
     });
   }
@@ -198,15 +234,19 @@ export class LiveSession {
   act(beat: Beat): Promise<{ url: string; status: number | null }> {
     this.wake();
     return this.job(async (run) => {
-      if (beat.action === "goto") insideProduct(beat.value, run.app.url);
+      const step = this.onProduct(beat, run, this.recap());
       await this.releaseInputs(run.view);
       this.leaveScript(run);
+      const before = this.refusals;
+      run.view.navigationStatus = null;
       try {
-        await runBeat(run.view.page, beat, run.app.url);
+        await runBeat(run.view.page, step, run.app.url);
       } catch (error) {
         void this.checkProduct(run);
         throw error;
       }
+      const refused = this.heard.find((refusal) => refusal.breaks && refusal.at > before);
+      if (refused) throw new Error(refused.text);
       return { url: run.view.page.url(), status: run.view.navigationStatus };
     });
   }
@@ -224,15 +264,12 @@ export class LiveSession {
     return this.job((run) => run.view.page.screenshot({ type: "png", scale: "css" }));
   }
 
-  input(input: Input): void {
-    if (this.current.state !== "ready" || !this.running) return;
+  input(input: Input): string | null {
+    if (this.current.state !== "ready" || !this.running) return NO_INPUT[this.current.state];
     this.idle.touch();
-    if (!queueInput(this.inputs, input) || this.draining) return;
-    this.draining = true;
-    this.job((run) => this.drain(run), false).catch(() => {
-      this.draining = false;
-      this.inputs.length = 0;
-    });
+    if (!queueInput(this.inputs, input)) return "Too much input is waiting for the live page, so this was dropped";
+    this.pump();
+    return null;
   }
 
   private apply(event: LiveEvent, run?: Running): void {
@@ -253,12 +290,25 @@ export class LiveSession {
     for (const watcher of this.watchers) watcher.frame(frame);
   }
 
+  private warning(): string | null {
+    return sentences(this.restoreNote, ...this.heard.map((refusal) => refusal.text));
+  }
+
+  private onRefusal(view: View, refusal: Refusal): void {
+    if (this.running?.view !== view) return;
+    const at = ++this.refusals;
+    this.heard = [...this.heard.filter((known) => known.text !== refusal.text), { ...refusal, at }].slice(-REFUSALS_KEPT);
+    if (!this.replaying) this.apply({ type: "warned", warning: this.warning() });
+  }
+
   private forget(): void {
     this.idle.stop();
     this.frame = null;
     this.position = null;
     this.changes = 0;
     this.dataChanged = false;
+    this.restoreNote = null;
+    this.heard = [];
     this.inputs.length = 0;
     this.forgetInputs();
   }
@@ -280,7 +330,7 @@ export class LiveSession {
       try {
         return await work(run);
       } catch (error) {
-        if (this.running !== run) throw new Error("The live page was put to sleep");
+        if (this.running !== run) throw new Error(this.current.error ?? "The live page was put to sleep");
         throw error;
       } finally {
         this.idle.release();
@@ -319,15 +369,15 @@ export class LiveSession {
       if (startedApp.status === "rejected") throw startedApp.reason;
       if (startedBrowser.status === "rejected") throw startedBrowser.reason;
       if (!app || !browser) throw new Error("The live page could not be started");
-      const view = await this.openView(browser);
-      const first = await view.page.screenshot({ type: "jpeg", quality: FRAME_QUALITY, scale: "css" });
+      const view = await this.openView(browser, app.url);
       if (wake !== this.wakes) throw new Error("The live page was put to sleep while it was waking");
       const running: Running = { app, browser, view };
       this.running = running;
       browser.on("disconnected", () => void this.fail(running, "The browser showing the live page stopped"));
-      this.pushFrame(first);
+      void app.exited.then(() => this.fail(running, `The product stopped on its own while the live page was open. What it printed is in ${join(this.dir, "live.log")}`));
       this.idle.start();
       this.apply({ type: "woken" });
+      this.syncCast();
     } catch (error) {
       await Promise.allSettled([browser?.close(), app?.stop()]);
       if (wake === this.wakes) this.apply({ type: "failed", error: messageOf(error) });
@@ -343,7 +393,9 @@ export class LiveSession {
     this.running = null;
     this.forget();
     this.apply({ type: "failed", error: message });
-    await this.stop(run);
+    const stopped = this.power.then(() => this.stop(run));
+    this.power = stopped;
+    await stopped;
   }
 
   private async checkProduct(run: Running): Promise<void> {
@@ -354,12 +406,33 @@ export class LiveSession {
     if (!answers) await this.fail(run, `The product stopped answering at ${run.app.url}`);
   }
 
-  private async openView(browser: Browser): Promise<View> {
-    const context = await browser.newContext({ viewport: { ...VIEWPORT }, deviceScaleFactor: 2 });
+  private async resetData(recap: Recap): Promise<string | null> {
+    const command = (recap.brief?.run.reset ?? "").trim();
+    if (command === "") return null;
+    if (recap.options.reset !== true) {
+      return `The project has a command that puts its data back, "${command}", but RECAPP was not allowed to run it. Start the recap with --reset to allow that.`;
+    }
+    try {
+      await runReset(command, recap.session.cwd, join(this.dir, "live.log"));
+      this.changes = 0;
+      return null;
+    } catch (error) {
+      return `The command that puts the product's data back, "${command}", failed: ${messageOf(error).replace(/[.\s]+$/, "")}.`;
+    }
+  }
+
+  private onProduct(beat: Beat, run: Running, recap: Recap | null): Beat {
+    if (beat.action !== "goto") return beat;
+    return { ...beat, value: insideProduct(beat.value, run.app.url, [recap?.brief?.run.url ?? "", recap?.product?.url ?? ""]) };
+  }
+
+  private async openView(browser: Browser, productUrl: string): Promise<View> {
+    const context = await browser.newContext({ viewport: { ...VIEWPORT }, deviceScaleFactor: 2, ...GUARDED_CONTEXT });
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
-    const view: View = { context, page, cdp, navigationStatus: null, pristine: true };
+    const view: View = { context, page, cdp, navigationStatus: null, pristine: true, casting: false };
     const shown = () => this.running?.view === view;
+    await guardPage(context, page, productUrl, (refusal) => this.onRefusal(view, refusal));
     page.on("response", (response) => {
       if (response.request().isNavigationRequest() && response.frame() === page.mainFrame()) view.navigationStatus = response.status();
     });
@@ -373,29 +446,40 @@ export class LiveSession {
       const running = this.running;
       if (running?.view === view) void this.fail(running, "The live page crashed");
     });
-    context.on("page", (other) => {
-      if (other !== page) void this.adopt(view, other);
-    });
     cdp.on("Page.screencastFrame", (event) => {
-      if (shown()) this.pushFrame(Buffer.from(event.data, "base64"));
+      if (shown() && view.casting) this.pushFrame(Buffer.from(event.data, "base64"));
       setTimeout(() => void cdp.send("Page.screencastFrameAck", { sessionId: event.sessionId }).catch(() => {}), FRAME_GAP_MS);
     });
-    await cdp.send("Page.startScreencast", { format: "jpeg", quality: FRAME_QUALITY, maxWidth: VIEWPORT.width, maxHeight: VIEWPORT.height });
     return view;
   }
 
   private async replaceView(run: Running): Promise<void> {
     const old = run.view;
     this.forgetInputs();
-    run.view = await this.openView(run.browser);
+    run.view = await this.openView(run.browser, run.app.url);
+    this.syncCast();
     await old.context.close().catch(() => {});
   }
 
-  private async adopt(view: View, popup: Page): Promise<void> {
-    await popup.waitForLoadState("domcontentloaded", { timeout: POPUP_LOAD_MS }).catch(() => {});
-    const url = popup.url();
-    await popup.close().catch(() => {});
-    if (this.running?.view === view && shownUrl(url)) await view.page.goto(url).catch(() => {});
+  private syncCast(): void {
+    const view = this.running?.view;
+    if (view) void this.cast(view).catch(() => {});
+  }
+
+  private async cast(view: View): Promise<void> {
+    const wanted = this.watchers.size > 0;
+    if (view.casting === wanted) return;
+    view.casting = wanted;
+    if (!wanted) {
+      this.frame = null;
+      await view.cdp.send("Page.stopScreencast");
+      return;
+    }
+    await view.cdp.send("Page.startScreencast", { format: "jpeg", quality: FRAME_QUALITY, maxWidth: VIEWPORT.width, maxHeight: VIEWPORT.height });
+    await new Promise((resolve) => setTimeout(resolve, FIRST_FRAME_MS));
+    if (this.running?.view !== view || !view.casting || this.frame !== null) return;
+    const picture = await view.page.screenshot({ type: "jpeg", quality: FRAME_QUALITY, scale: "css" });
+    if (this.running?.view === view && view.casting && this.frame === null) this.pushFrame(picture);
   }
 
   private async compare(run: Running, recap: Recap, snapshotId: number): Promise<string | null> {
@@ -419,9 +503,20 @@ export class LiveSession {
     this.apply({ type: "acted" }, run);
   }
 
+  private pump(): void {
+    if (this.draining) return;
+    this.draining = true;
+    this.job((run) => this.drain(run), false).catch(() => {
+      this.draining = false;
+      this.inputs.length = 0;
+    });
+  }
+
   private async drain(run: Running): Promise<void> {
     try {
-      for (let input = this.inputs.shift(); input; input = this.inputs.shift()) {
+      for (let taken = 0; taken < INPUTS_PER_TURN; taken++) {
+        const input = this.inputs.shift();
+        if (!input) return;
         if (this.running !== run || this.current.state !== "ready") {
           this.inputs.length = 0;
           return;
@@ -431,13 +526,14 @@ export class LiveSession {
       }
     } finally {
       this.draining = false;
+      if (this.inputs.length > 0) this.pump();
     }
   }
 
   private async perform(view: View, input: Input): Promise<void> {
     if (input.type === "text") await view.page.keyboard.insertText(input.text);
     else if (input.type === "pointer") await this.point(view, input);
-    else await this.type(view, input);
+    else await this.type(view, forPlatform(input));
   }
 
   private async point(view: View, input: PointerInput): Promise<void> {
@@ -460,6 +556,12 @@ export class LiveSession {
 
   private async type(view: View, input: KeyInput): Promise<void> {
     const keyboard = view.page.keyboard;
+    const plan = keyPlan(input);
+    const id = input.code || input.key;
+    if (input.action === "down" && plan.names.length === 0) {
+      if (plan.text !== null) await keyboard.insertText(plan.text);
+      return;
+    }
     const held = new Set(this.keys.values());
     const { press, release } = modifierChanges(held, input);
     for (const modifier of press) {
@@ -467,10 +569,9 @@ export class LiveSession {
       this.keys.set(`modifier:${modifier}`, modifier);
     }
     for (const modifier of release) {
-      for (const [id, name] of this.keys) if (name === modifier) this.keys.delete(id);
+      for (const [key, name] of this.keys) if (name === modifier) this.keys.delete(key);
       await keyboard.up(modifier);
     }
-    const id = input.code || input.key;
     if (input.action === "up") {
       const name = this.keys.get(id);
       if (name === undefined) return;
@@ -478,7 +579,6 @@ export class LiveSession {
       await keyboard.up(name);
       return;
     }
-    const plan = keyPlan(input);
     for (const name of plan.names) {
       try {
         await keyboard.down(name);

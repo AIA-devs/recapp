@@ -2,9 +2,10 @@ import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { isAbsolute, join } from "node:path";
 import { adapterFor, agentNames } from "./agents/index.js";
-import { killAllAppsNow, stopAllApps } from "./app.js";
+import { killAllAppsNow, stopAllApps, stopLeftProducts } from "./app.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
+import { resetAllowed } from "./env.js";
 import { closeAllLive, registerLiveRoutes } from "./live/index.js";
 import { runPipeline, stages } from "./pipeline/index.js";
 import type { Recap, RecapOptions, RecapStatus, RecapSummary, RecapView } from "./recap.js";
@@ -70,6 +71,12 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 function optionalString(value: unknown, name: string): string | null {
   if (value === undefined || value === null || value === "") return null;
   if (typeof value !== "string" || value.length > 200) throw new HttpError(400, `"${name}" must be a short string`);
+  return value;
+}
+
+export function optionalFlag(value: unknown, name: string): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== "boolean") throw new HttpError(400, `"${name}" must be true or false`);
   return value;
 }
 
@@ -150,6 +157,7 @@ export async function serve(): Promise<void> {
       const options: RecapOptions = {
         model: optionalString((body as { model?: unknown }).model, "model"),
         language: optionalString((body as { language?: unknown }).language, "language"),
+        reset: resetAllowed(optionalFlag((body as { reset?: unknown }).reset, "reset"), process.env),
       };
       const adapter = adapterFor(session.agent);
       if (!adapter) throw new HttpError(400, "Unknown agent");
@@ -213,6 +221,9 @@ export async function serve(): Promise<void> {
   });
 
   registerLiveRoutes(server, store);
+  for (const left of await stopLeftProducts()) {
+    console.log(`${new Date().toISOString()} Stopped a product an earlier RECAPP process left running: ${left.pid} ${left.command}`);
+  }
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, host, resolve);

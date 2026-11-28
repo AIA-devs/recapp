@@ -1,19 +1,34 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
-import { mayOpenStream, sameSite } from "./access.js";
-import { parseMessage } from "./input.js";
-import type { LiveSession } from "./session.js";
+import { accessProblem } from "./access.js";
+import { Budget, parseMessage, requestOf, type Input } from "./input.js";
+import type { LiveStatus } from "./status.js";
 
 const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|stream))?$/;
-const MAX_MESSAGE_BYTES = 256 * 1024;
+const MAX_MESSAGE_BYTES = 64 * 1024;
+const MAX_BYTES_PER_SECOND = 256 * 1024;
 const MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
 const RESEND_MS = 100;
 const HEARTBEAT_MS = 30_000;
 const REASONS: Record<number, string> = { 403: "Forbidden", 404: "Not Found" };
 
+export interface Watcher {
+  status(status: LiveStatus): void;
+  frame(frame: Buffer): void;
+}
+
+export interface Watched {
+  status(): LiveStatus;
+  wake(): LiveStatus;
+  sleep(): Promise<LiveStatus>;
+  watch(watcher: Watcher): () => void;
+  restore(snapshotId: number, fromViewer: boolean): Promise<void>;
+  input(input: Input): string | null;
+}
+
 export interface SessionSource {
-  find(recapId: string): LiveSession | null;
+  find(recapId: string): Watched | null;
 }
 
 type Listener = (req: IncomingMessage, res: ServerResponse) => void;
@@ -35,6 +50,9 @@ function refuse(socket: Duplex, status: number, message: string): void {
 }
 
 async function answer(req: IncomingMessage, res: ServerResponse, sessions: SessionSource, recapId: string, action: string | undefined): Promise<void> {
+  req.resume();
+  const problem = accessProblem(req);
+  if (problem) return sendJson(res, 403, { error: problem });
   const session = sessions.find(recapId);
   if (!session) return sendJson(res, 404, { error: "No such recap" });
   const method = req.method ?? "GET";
@@ -44,45 +62,89 @@ async function answer(req: IncomingMessage, res: ServerResponse, sessions: Sessi
   }
   if (action === "stream") return sendJson(res, 426, { error: "The live stream is a WebSocket" });
   if (method !== "POST") return sendJson(res, 405, { error: `Send ${action} as a POST` });
-  if (!sameSite(req)) return sendJson(res, 403, { error: "Cross-site requests are not accepted" });
-  req.resume();
   return sendJson(res, 200, action === "wake" ? session.wake() : await session.sleep());
 }
 
-function connect(socket: WebSocket, session: LiveSession): void {
-  let waiting: Buffer | null = null;
-  let resend: NodeJS.Timeout | null = null;
-  const sendFrame = (frame: Buffer): void => {
-    if (socket.readyState !== WebSocket.OPEN) return;
-    if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {
-      waiting = frame;
-      resend ??= setTimeout(() => {
-        resend = null;
-        const latest = waiting;
-        waiting = null;
-        if (latest) sendFrame(latest);
-      }, RESEND_MS);
+export interface FrameSocket {
+  readonly open: boolean;
+  readonly bufferedAmount: number;
+  send(frame: Buffer): void;
+}
+
+export class FrameSender {
+  private waiting: Buffer | null = null;
+  private timer: NodeJS.Timeout | null = null;
+
+  constructor(
+    private readonly socket: FrameSocket,
+    private readonly maxBuffered: number = MAX_BUFFERED_BYTES,
+    private readonly resendMs: number = RESEND_MS,
+  ) {}
+
+  send(frame: Buffer): void {
+    if (!this.socket.open) return;
+    if (this.socket.bufferedAmount > this.maxBuffered) {
+      this.waiting = frame;
+      this.timer ??= setTimeout(() => {
+        this.timer = null;
+        const latest = this.waiting;
+        this.waiting = null;
+        if (latest) this.send(latest);
+      }, this.resendMs);
       return;
     }
-    waiting = null;
-    socket.send(frame, { binary: true });
-  };
-  const leave = session.watch({
-    status(status) {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "status", ...status }));
+    this.waiting = null;
+    this.socket.send(frame);
+  }
+
+  stop(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.waiting = null;
+  }
+}
+
+function connect(socket: WebSocket, session: Watched): void {
+  const frames = new FrameSender({
+    get open() {
+      return socket.readyState === WebSocket.OPEN;
     },
-    frame: sendFrame,
+    get bufferedAmount() {
+      return socket.bufferedAmount;
+    },
+    send: (frame) => socket.send(frame, { binary: true }),
+  });
+  const budget = new Budget(MAX_BYTES_PER_SECOND);
+  let floodedAt = 0;
+  const say = (body: object): void => {
+    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(body));
+  };
+  const refused = (request: string, reason: string): void => say({ type: "refused", request, reason });
+  const leave = session.watch({
+    status: (status) => say({ type: "status", ...status }),
+    frame: (frame) => frames.send(frame),
   });
   socket.on("message", (data, isBinary) => {
-    if (isBinary) return;
-    const message = parseMessage(data.toString());
-    if (!message) return;
-    if (message.type === "restore") session.restore(message.snapshotId, true).catch(() => {});
-    else session.input(message);
+    const size = Array.isArray(data) ? data.reduce((sum, part) => sum + part.length, 0) : data.byteLength;
+    if (!budget.take(size)) {
+      if (Date.now() - floodedAt >= 1000) refused("unknown", "Too much is being sent to the live page at once, so some of it was dropped");
+      floodedAt = Date.now();
+      return;
+    }
+    if (isBinary) return refused("unknown", "The live stream takes text messages only");
+    const raw = data.toString();
+    const message = parseMessage(raw);
+    if (!message) return refused(requestOf(raw), "This is not a request the live stream understands");
+    if (message.type === "restore") {
+      session.restore(message.snapshotId, true).catch((error: unknown) => refused("restore", error instanceof Error ? error.message : String(error)));
+      return;
+    }
+    const reason = session.input(message);
+    if (reason !== null && !(message.type === "pointer" && message.action === "move")) refused(message.type, reason);
   });
   socket.on("error", () => socket.terminate());
   socket.on("close", () => {
-    if (resend) clearTimeout(resend);
+    frames.stop();
     leave();
   });
 }
@@ -111,7 +173,8 @@ export function attachLive(server: Server, sessions: SessionSource): () => void 
       if (server.listenerCount("upgrade") === 1) refuse(socket, 404, "Not found");
       return;
     }
-    if (!mayOpenStream(req)) return refuse(socket, 403, "Cross-site connections are not accepted");
+    const problem = accessProblem(req);
+    if (problem) return refuse(socket, 403, problem);
     const session = sessions.find(match[1] ?? "");
     if (!session) return refuse(socket, 404, "No such recap");
     sockets.handleUpgrade(req, socket, head, (client) => {

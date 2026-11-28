@@ -11,7 +11,12 @@ const SESSION_VARS = new Set([
   "CLAUDE_PID",
   "CLAUDE_EFFORT",
   "CLAUDE_AGENT_SDK_VERSION",
+  "RECAPP_PRODUCT_OWNER",
 ]);
+
+export function resetAllowed(asked: unknown, env: NodeJS.ProcessEnv): boolean {
+  return asked === true || env.RECAPP_ALLOW_RESET === "1";
+}
 
 export function withoutSessionVars(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const clean: NodeJS.ProcessEnv = {};

@@ -97,3 +97,30 @@ test("events that do not fit the state are ignored", () => {
   const waking = advance(ASLEEP, { type: "wake" });
   assert.equal(advance(waking, { type: "restoring", fresh: true }), waking);
 });
+
+test("a restore that takes over from another keeps restoring and forgets the old place only from a clean start", () => {
+  const underway = after([{ type: "restoring", fresh: true }, { type: "reached", snapshotId: 2 }], ready);
+  assert.deepEqual(advance(underway, { type: "restoring", fresh: false }), { ...underway, warning: null });
+  assert.deepEqual(advance(underway, { type: "restoring", fresh: true }), { state: "restoring", snapshotId: null, offScript: false, url: null, warning: null, error: null });
+});
+
+test("a restore that failed part way ends ready, off the script, with the reason as a warning and no error", () => {
+  const failed = after([{ type: "restoring", fresh: true }, { type: "reached", snapshotId: 1 }, { type: "restored", warning: "Replaying stopped after snapshot 1", offScript: true }], ready);
+  assert.deepEqual([failed.state, failed.snapshotId, failed.offScript, failed.warning, failed.error], ["ready", 1, true, "Replaying stopped after snapshot 1", null]);
+});
+
+test("something the page was refused becomes a warning while the page is up, and only then", () => {
+  const warned = advance(atFour, { type: "warned", warning: "The page tried to go elsewhere" });
+  assert.deepEqual(warned, { ...atFour, warning: "The page tried to go elsewhere" });
+  assert.equal(advance(warned, { type: "warned", warning: "The page tried to go elsewhere" }), warned);
+  assert.equal(advance(warned, { type: "warned", warning: null }).warning, null);
+  assert.equal(advance(ASLEEP, { type: "warned", warning: "late" }), ASLEEP);
+  const waking = advance(ASLEEP, { type: "wake" });
+  assert.equal(advance(waking, { type: "warned", warning: "early" }), waking);
+});
+
+test("a failure or sleep clears the warning", () => {
+  const warned = advance(atFour, { type: "warned", warning: "The page tried to go elsewhere" });
+  assert.equal(advance(warned, { type: "failed", error: "The product stopped" }).warning, null);
+  assert.equal(advance(warned, { type: "slept" }).warning, null);
+});

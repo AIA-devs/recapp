@@ -13,7 +13,8 @@ export type LiveEvent =
   | { type: "failed"; error: string }
   | { type: "restoring"; fresh: boolean }
   | { type: "reached"; snapshotId: number }
-  | { type: "restored"; warning: string | null }
+  | { type: "restored"; warning: string | null; offScript?: boolean }
+  | { type: "warned"; warning: string | null }
   | { type: "acted" }
   | { type: "moved"; url: string | null }
   | { type: "slept" };
@@ -30,7 +31,7 @@ export function advance(status: LiveStatus, event: LiveEvent): LiveStatus {
     case "failed":
       return status.state === "asleep" ? status : { ...ASLEEP, state: "failed", error: event.error };
     case "restoring":
-      if (status.state !== "ready") return status;
+      if (status.state !== "ready" && status.state !== "restoring") return status;
       return {
         state: "restoring",
         snapshotId: event.fresh ? null : status.snapshotId,
@@ -42,7 +43,10 @@ export function advance(status: LiveStatus, event: LiveEvent): LiveStatus {
     case "reached":
       return status.state === "restoring" ? { ...status, snapshotId: event.snapshotId } : status;
     case "restored":
-      return status.state === "restoring" ? { ...status, state: "ready", warning: event.warning } : status;
+      return status.state === "restoring" ? { ...status, state: "ready", warning: event.warning, offScript: event.offScript ?? false } : status;
+    case "warned":
+      if (status.state !== "ready" && status.state !== "restoring") return status;
+      return status.warning === event.warning ? status : { ...status, warning: event.warning };
     case "acted":
       return status.state === "ready" && !status.offScript ? { ...status, offScript: true } : status;
     case "moved":

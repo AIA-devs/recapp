@@ -54,10 +54,11 @@ export async function closeAllLive(): Promise<void> {
   await sessions?.close();
 }
 
-export function livePage(recapId: string): LivePage {
-  if (!sessions) throw new Error("The live pages are not available: the RECAPP process has not registered them");
-  const session = sessions.find(recapId);
-  if (!session) throw new Error(`There is no recap ${recapId}`);
+export class NoLivePage extends Error {}
+
+export function findLivePage(recapId: string): LivePage | null {
+  const session = sessions?.find(recapId);
+  if (!session) return null;
   return {
     status: () => session.status(),
     restore: (snapshotId) => session.restore(snapshotId),
@@ -65,4 +66,11 @@ export function livePage(recapId: string): LivePage {
     look: () => session.look(),
     screenshot: () => session.screenshot(),
   };
+}
+
+export function livePage(recapId: string): LivePage {
+  if (!sessions) throw new NoLivePage("The live pages are not available: the RECAPP process has not registered them");
+  const page = findLivePage(recapId);
+  if (!page) throw new NoLivePage(`There is no recap ${recapId}`);
+  return page;
 }
