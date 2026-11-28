@@ -1,11 +1,6 @@
 import type { Timeline } from "../presentation.js";
 
 export const DRIFT_MS = 150;
-export const SETTLE_MS = 400;
-export const FIRST_LEAD_MS = 80;
-export const MAX_LEAD_MS = 400;
-const LEARN_RATE = 0.8;
-export const SEEK_SHARE = 0.5;
 
 export interface ClipMark {
   segmentIndex: number;
@@ -47,63 +42,174 @@ export function clipAt(clips: readonly ClipMark[], time: number): ClipMoment | n
   return offset < found.durationMs ? { clip: found, offset } : null;
 }
 
-export interface Finished {
-  file: string;
-  start: number;
-  position: number;
+export type PlaceReason = "start" | "join" | "far";
+
+export interface Voice {
+  position(): number;
+  paused(): boolean;
+  ended(): boolean;
+  play(): void;
+  pause(): void;
+  place(ms: number): void;
 }
 
-export interface Heard {
-  file: string | null;
-  position: number;
-  playing: boolean;
-  finished?: Finished | null;
+export type NarrationNote =
+  | { kind: "begin"; clip: ClipMark; offset: number; placed: boolean; why: PlaceReason }
+  | { kind: "place"; clip: ClipMark; from: number; to: number; why: PlaceReason }
+  | { kind: "resume"; clip: ClipMark; position: number }
+  | { kind: "pause"; clip: ClipMark; position: number }
+  | { kind: "end"; clip: ClipMark; position: number }
+  | { kind: "stopped"; clip: ClipMark; position: number };
+
+interface Engaged {
+  clip: ClipMark;
+  voice: Voice;
+  heard: number;
+  stuckSince: number | null;
+  following: boolean;
+  held: boolean;
 }
 
-export interface Wanted {
-  time: number;
-  audible: boolean;
-}
+export const HOLD_MS = 1000;
+export const FAR_MS = 500;
 
-export type AudioStep = { kind: "none" } | { kind: "stop" } | { kind: "start"; file: string; at: number; start: number } | { kind: "correct"; at: number };
+export class Narrator {
+  private engaged: Engaged | null = null;
+  private finished: number | null = null;
+  private last: number | null = null;
+  private allowed = true;
 
-export function audioStep(clips: readonly ClipMark[], wanted: Wanted, heard: Heard, sinceChange = Number.POSITIVE_INFINITY, lead = 0): AudioStep {
-  if (!wanted.audible) return heard.playing ? { kind: "stop" } : { kind: "none" };
-  const now = clipAt(clips, wanted.time);
-  if (now && heard.playing && heard.file === now.clip.file) {
-    if (sinceChange >= SETTLE_MS && Math.abs(heard.position - now.offset) > DRIFT_MS) return { kind: "correct", at: Math.min(now.offset + lead, now.clip.durationMs) };
-    return { kind: "none" };
+  constructor(
+    private readonly clips: readonly ClipMark[],
+    private readonly voiceFor: (file: string) => Voice | null,
+    private readonly note: (note: NarrationNote) => void = () => {},
+  ) {}
+
+  current(): ClipMark | null {
+    return this.engaged?.clip ?? null;
   }
-  const soon = clipAt(clips, wanted.time + lead) ?? now;
-  if (!soon) return heard.playing ? { kind: "stop" } : { kind: "none" };
-  if (heard.playing && heard.file === soon.clip.file) return { kind: "none" };
-  if (playedToEnd(heard.finished, soon)) return { kind: "none" };
-  return { kind: "start", file: soon.clip.file, at: soon.offset, start: soon.clip.start };
-}
 
-// A recording often ends a little before its beat does (its decoded length is shorter than the measured one). Starting it
-// again there would play its first word: an ended element seeks to 0 on play.
-function playedToEnd(finished: Finished | null | undefined, wanted: ClipMoment): boolean {
-  return !!finished && finished.file === wanted.clip.file && finished.start === Math.round(wanted.clip.start) && wanted.offset >= finished.position - DRIFT_MS;
-}
+  allow(allowed: boolean): void {
+    this.allowed = allowed;
+    if (!allowed) this.hush();
+  }
 
-// Where to put a recording that is `behind` ms behind the clock once it has settled: a little ahead when it is late, since
-// the seek takes time, and on the clock when it is early, never behind it.
-export function nudgedTo(offset: number, behind: number, durationMs: number): number {
-  return Math.min(offset + Math.max(0, behind) * SEEK_SHARE, durationMs);
-}
+  stop(): void {
+    this.hush();
+  }
 
-export function learnedLead(lead: number, behind: number): number {
-  return Math.round(Math.min(MAX_LEAD_MS, Math.max(0, lead + behind * LEARN_RATE)));
-}
+  wake(time: number, now: number): void {
+    if (this.next(time, 0, now) !== time) this.last = time;
+  }
 
-export interface Audibility {
-  playing: boolean;
-  live: boolean;
-  leftShow: boolean;
-  blocked: boolean;
-}
+  next(time: number, step: number, now: number): number {
+    if (this.last !== null && time !== this.last) this.moved();
+    const free = time + step;
+    if (!this.allowed) {
+      this.release();
+      return this.went(free);
+    }
+    const engaged = this.engaged;
+    if (engaged) {
+      const led = this.lead(engaged, time, free, now);
+      if (led !== null) return this.went(led);
+    }
+    const inside = clipAt(this.clips, time);
+    if (inside && this.finished !== inside.clip.start && this.begin(inside.clip, inside.offset, inside.offset === 0 ? "start" : "join", now)) return this.went(time);
+    const coming = this.clips.find((clip) => clip.start > time && clip.start <= free);
+    if (coming && this.begin(coming, 0, "start", now)) return this.went(coming.start);
+    return this.went(free);
+  }
 
-export function audible(state: Audibility): boolean {
-  return state.playing && !state.live && !state.leftShow && !state.blocked;
+  private lead(engaged: Engaged, time: number, free: number, now: number): number | null {
+    const { clip, voice } = engaged;
+    if (voice.ended()) {
+      this.note({ kind: "end", clip, position: voice.position() });
+      this.finished = clip.start;
+      this.engaged = null;
+      return null;
+    }
+    if (engaged.held) {
+      engaged.held = false;
+      engaged.following = false;
+      engaged.heard = voice.position();
+      engaged.stuckSince = now;
+      voice.play();
+      this.note({ kind: "resume", clip, position: engaged.heard });
+      return time;
+    }
+    if (voice.paused() && engaged.following) {
+      engaged.held = true;
+      this.note({ kind: "stopped", clip, position: voice.position() });
+      return time;
+    }
+    const position = voice.position();
+    if (position > engaged.heard) {
+      engaged.heard = position;
+      engaged.stuckSince = null;
+      const sound = clip.start + position;
+      if (sound < time - FAR_MS) {
+        const inside = clipAt(this.clips, time);
+        if (!inside || inside.clip.start !== clip.start) {
+          this.release();
+          return null;
+        }
+        this.note({ kind: "place", clip, from: position, to: inside.offset, why: "far" });
+        voice.place(inside.offset);
+        engaged.heard = inside.offset;
+        engaged.following = false;
+        engaged.stuckSince = now;
+        return time;
+      }
+      engaged.following = true;
+      return Math.min(sound, this.after(clip));
+    }
+    engaged.stuckSince ??= now;
+    return now - engaged.stuckSince < HOLD_MS ? time : free;
+  }
+
+  private begin(clip: ClipMark, offset: number, why: PlaceReason, now: number): boolean {
+    const voice = this.voiceFor(clip.file);
+    if (!voice) return false;
+    const placed = voice.ended() || Math.abs(voice.position() - offset) >= 1;
+    this.note({ kind: "begin", clip, offset, placed, why });
+    if (placed) voice.place(offset);
+    voice.play();
+    this.engaged = { clip, voice, heard: offset, stuckSince: now, following: false, held: false };
+    return true;
+  }
+
+  private after(clip: ClipMark): number {
+    return this.clips.find((other) => other.start > clip.start)?.start ?? Number.POSITIVE_INFINITY;
+  }
+
+  private moved(): void {
+    this.release();
+    this.finished = null;
+  }
+
+  private hush(): void {
+    const engaged = this.engaged;
+    if (!engaged || engaged.held) return;
+    engaged.held = true;
+    if (!engaged.voice.paused()) {
+      engaged.voice.pause();
+      this.note({ kind: "pause", clip: engaged.clip, position: engaged.voice.position() });
+    }
+  }
+
+  private release(): void {
+    const engaged = this.engaged;
+    if (!engaged) return;
+    if (!engaged.voice.paused()) {
+      engaged.voice.pause();
+      this.note({ kind: "pause", clip: engaged.clip, position: engaged.voice.position() });
+    }
+    this.engaged = null;
+  }
+
+  private went(time: number): number {
+    this.last = time;
+    return time;
+  }
 }
