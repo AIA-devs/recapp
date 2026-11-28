@@ -1,3 +1,4 @@
+import { HUD } from "../../render/hud-layout.js";
 import type { CameraRegion } from "../../core/frame.js";
 import { mix } from "../../core/frame.js";
 import { MARKS, type Mark } from "../../core/schema.js";
@@ -17,7 +18,7 @@ import type { CellValue } from "./types.js";
 
 const CELL = { inset: 2, radius: 4, glyphScale: 0.7, giveWay: 4 } as const;
 const CAMERA_ROOM = 6;
-const ANCHOR_ROOM = 4;
+const ANCHOR_ROOM = HUD.textAnchorRoom;
 const GLYPH_R = 8;
 
 function markGlyphs(doc: Document, parent: Element): GlyphSlot<Mark> {

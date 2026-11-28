@@ -189,6 +189,21 @@ Proposed sentences:
 - **Section 10, "The view"**, add: "What `point`, `clearPoint` and `open` open or close in the view moves as section 5 says for the viewer."
 - **Section 11, the table of members**, row of `viz.open` proposed above: "the camera fits it in 400 ms of real time" becomes "it opens and the camera fits it as the viewer's click does (section 5)".
 
+### Text is measured as the page draws it; a callout's dot stays off the label (2026-11-28)
+
+Ivan, in the product's player (dark), on the demo's sequence "A drop-off text goes through the outbox", last step: the callout "No pacing: in a burst its own tries hit the 2 s limit" ran about one word past the right edge of its bubble, and the dot at the end of its leader sat on the label `sendSms`.
+
+The cause of the first: the library wrapped and sized every text with widths from a canvas (`measureText` with the font `system-ui, …`), and drew it as SVG text. On macOS a canvas can resolve `system-ui` to another face than the page does (a known browser fault; Firefox bug 2020917 is one record of it), so the drawn text was about 10 % wider than measured. Not only callouts: head labels, badges, message and edge labels, the step title and the hover note all used the same widths. The playground on this Linux machine does not show it, because canvas and page both resolve the font to DejaVu Sans; it shows it when the canvas is made to resolve to another face.
+
+Built on the branch `fix-callout-text-fits`: each visual measures text in a hidden SVG `text` inside its own root, with the same font, so a width is what that page draws, whatever font the page gives. When that text cannot be measured (the root not in the page, or not rendered) the canvas measure is used and the value is not kept. The anchor of a message label (sequence) and of an edge label (flow) is now the label's box with its change mark, 4 px larger on every side, as the table already did for its labels, so the leader's dot ends outside the text.
+
+Against `visuals/SPEC.md` 0.31 these sentences would have to change:
+
+- **Section 11, Lifecycle**: "Text measurement does not depend on the container being visible." becomes "Text is measured as the page draws it, in the visual's own SVG. While the container is not rendered (for example `display: none`) the library measures with a canvas instead; a picture laid out then may be off by the difference between the two until it is laid out again."
+- **Section 13, the callouts point**: after "and their leaders cross no text" add "; the dot at the end of a leader lies on no text, and when the callout points at a label, it ends outside the label."
+
+Not done: a visual mounted into a container that is not rendered keeps the canvas widths for its node and head labels until a resize lays it out again (callouts are measured when drawn, so they are always right). The product's page needs no change for this fix.
+
 ## Found while building the playground
 
 None yet.
