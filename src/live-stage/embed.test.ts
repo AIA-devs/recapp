@@ -119,6 +119,22 @@ test("before the real element is found, and between steps, the cursor is where i
   assert.deepEqual(drawnCursor({ acting: false, action: "", step: null, aim: null, rest: null, recorded, page: PAGE_SIZE, progress: 0.3 }), { cursor: { x: 5, y: 6 }, ring: null });
 });
 
+test("while the real page still scrolls to the element, the cursor waits where it rested, then sets off from there", () => {
+  const moment = { acting: true, action: "click", step: 7, aim: null, aiming: 7, rest: { x: 100, y: 100 }, recorded: RECORDED, page: PAGE_SIZE };
+  assert.deepEqual(drawnCursor({ ...moment, progress: 0.3 }), { cursor: { x: 100, y: 100 }, ring: null });
+  assert.deepEqual(drawnCursor({ ...moment, aiming: 6, progress: 0.3 }), RECORDED, "another step's search does not hold it");
+  assert.deepEqual(drawnCursor({ ...moment, rest: null, progress: 0.3 }), { cursor: { x: 640, y: 400 }, ring: null }, "with no place it rested at, it waits in the middle, where the show starts it");
+  assert.deepEqual(drawnCursor({ ...moment, acting: false, step: null, rest: null, progress: 0 }), { cursor: { x: 640, y: 400 }, ring: null }, "the step's time is over but the page still scrolls");
+  assert.deepEqual(drawnCursor({ ...moment, acting: false, step: null, aiming: null, rest: null, progress: 0 }), { cursor: RECORDED.cursor, ring: null });
+  const aim = { snapshotId: 7, x: 300, y: 380, width: 200, height: 40, since: 0.3 };
+  const arrived = { ...moment, aim, aiming: null };
+  assert.deepEqual(drawnCursor({ ...arrived, progress: 0.3 }).cursor, { x: 100, y: 100 });
+  const halfway = drawnCursor({ ...arrived, progress: 0.3 + (ACT_AT - 0.3) / 2 }).cursor;
+  assert.ok(halfway && Math.abs(halfway.x - 250) < 0.01 && Math.abs(halfway.y - 250) < 0.01, JSON.stringify(halfway));
+  assert.deepEqual(drawnCursor({ ...arrived, progress: ACT_AT }).cursor, { x: 400, y: 400 });
+  assert.deepEqual(drawnCursor({ ...arrived, aim: { ...aim, since: 0.8 }, progress: 0.85 }).cursor, { x: 400, y: 400 }, "found after the cursor should have arrived, it is at the element at once");
+});
+
 test("the copy's cursor takes longer over a longer way, within limits", () => {
   assert.equal(copyMoveMs({ x: 100, y: 100 }, { x: 110, y: 100 }), COPY_MOVE_FLOOR_MS);
   assert.equal(copyMoveMs({ x: 0, y: 0 }, { x: 1280, y: 800 }), COPY_MOVE_CEILING_MS);
