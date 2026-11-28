@@ -246,4 +246,4 @@ function number(index: number): string {
   return `S${String(index + 1).padStart(2, "0")}`;
 }
 
-export const SIGNS: CatalogItem[] = GROUPS.flatMap(({ group, items }) => items.map((item) => ({ ...item, group, kinds: [] }))).map((item, index) => ({ number: number(index), ...item }));
+export const SIGNS: CatalogItem[] = GROUPS.flatMap(({ group, items }) => items.map((item) => ({ ...item, group, kinds: [], step: item.step ?? 0 }))).map((item, index) => ({ number: number(index), ...item }));
