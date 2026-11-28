@@ -1,0 +1,521 @@
+{
+  "capturedAt": "2026-11-28T16:00:00.000Z",
+  "me": "maya",
+  "team": [
+    {
+      "id": "maya",
+      "name": "Maya Ortiz",
+      "role": "Support lead"
+    },
+    {
+      "id": "sam",
+      "name": "Sam Patel",
+      "role": "Customer support"
+    },
+    {
+      "id": "lena",
+      "name": "Lena Fischer",
+      "role": "Billing and wholesale"
+    },
+    {
+      "id": "jordan",
+      "name": "Jordan Brooks",
+      "role": "Customer support"
+    }
+  ],
+  "tickets": [
+    {
+      "id": 1054,
+      "subject": "Charged twice for my November box",
+      "customer": {
+        "name": "Priya Raman",
+        "email": "priya.raman@fastmail.com"
+      },
+      "status": "open",
+      "priority": "urgent",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-28T15:25:00.000Z",
+          "text": "Hi, my card was charged $32.00 twice on November 27 for the same November box, order HO-88213. Both charges show as completed in my bank app. Could you refund the second one? Thanks."
+        }
+      ]
+    },
+    {
+      "id": 1053,
+      "subject": "Bag arrived torn, beans all over the box",
+      "customer": {
+        "name": "Daniel Kim",
+        "email": "dkim.design@gmail.com"
+      },
+      "status": "open",
+      "priority": "high",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-28T13:50:00.000Z",
+          "text": "The Ethiopia Guji bag in today's delivery split along the seam and about half the beans were loose in the box. The other bag is fine. Can you send a replacement? I can send a photo if that helps."
+        }
+      ]
+    },
+    {
+      "id": 1052,
+      "subject": "Pause my subscription while I travel in December",
+      "customer": {
+        "name": "Hannah Weiss",
+        "email": "hannah.weiss@outlook.com"
+      },
+      "status": "open",
+      "priority": "normal",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-28T13:00:00.000Z",
+          "text": "I'm away from December 4 to January 6. Can you pause my monthly box for that time and start again in January? I don't see a pause button in my account, only cancel."
+        }
+      ]
+    },
+    {
+      "id": 1051,
+      "subject": "Wholesale pricing for our café",
+      "customer": {
+        "name": "Marco Bellini",
+        "email": "marco@bellinicorner.com"
+      },
+      "status": "open",
+      "priority": "normal",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-28T11:00:00.000Z",
+          "text": "Hello, I run Bellini's Corner, a small café in Portland. We go through about 20 kg of espresso a week and would love to switch to your Night Owl blend. Do you have wholesale pricing and a delivery schedule for cafés?"
+        }
+      ]
+    },
+    {
+      "id": 1050,
+      "subject": "Can't log in after resetting my password",
+      "customer": {
+        "name": "Tom Alvarez",
+        "email": "tom.alvarez@proton.me"
+      },
+      "status": "open",
+      "priority": "high",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-28T10:00:00.000Z",
+          "text": "I reset my password three times now and every time the link says it has expired, even though I click it within a minute. I need to change my delivery address before Friday's box ships."
+        }
+      ]
+    },
+    {
+      "id": 1049,
+      "subject": "Grind size for an AeroPress?",
+      "customer": {
+        "name": "Aisha Bello",
+        "email": "aisha.bello@gmail.com"
+      },
+      "status": "pending",
+      "priority": "low",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-28T07:00:00.000Z",
+          "text": "Just got the Hollow Oak hand grinder. What setting would you use for an AeroPress with the Colombia Huila?"
+        },
+        {
+          "from": "sam",
+          "at": "2026-11-28T07:40:00.000Z",
+          "text": "Great choice! Start at 14 clicks from fully closed, steep for 2 minutes, and go a click finer if it tastes thin. Let us know how it comes out."
+        }
+      ]
+    },
+    {
+      "id": 1048,
+      "subject": "Delivery stuck at the depot since Monday",
+      "customer": {
+        "name": "Greg Novak",
+        "email": "gnovak@hey.com"
+      },
+      "status": "open",
+      "priority": "urgent",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-28T09:00:00.000Z",
+          "text": "My order HO-87940 has shown \"At local depot\" since Monday. It's a birthday present for Saturday. Can you check with the courier?"
+        },
+        {
+          "from": "customer",
+          "at": "2026-11-28T14:40:00.000Z",
+          "text": "Any update? Tracking still says the same thing and nobody at the courier picks up the phone."
+        }
+      ]
+    },
+    {
+      "id": 1047,
+      "subject": "Change delivery address for the next box",
+      "customer": {
+        "name": "Linda Park",
+        "email": "linda.park@icloud.com"
+      },
+      "status": "solved",
+      "priority": "normal",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-27T14:00:00.000Z",
+          "text": "We moved! Please send the December box to 418 Alder Street, Apt 3B, Seattle, WA 98104."
+        },
+        {
+          "from": "jordan",
+          "at": "2026-11-27T16:00:00.000Z",
+          "text": "Done, Linda. The December box and everything after it will go to Alder Street. Congrats on the new place!"
+        },
+        {
+          "from": "customer",
+          "at": "2026-11-27T17:00:00.000Z",
+          "text": "Thank you, that was quick!"
+        }
+      ]
+    },
+    {
+      "id": 1046,
+      "subject": "Is there a decaf option for the subscription?",
+      "customer": {
+        "name": "Ben Carter",
+        "email": "ben.carter@gmail.com"
+      },
+      "status": "pending",
+      "priority": "low",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-27T20:00:00.000Z",
+          "text": "My doctor told me to cut back on caffeine. Can I swap my monthly bag for a decaf, or do half and half?"
+        },
+        {
+          "from": "maya",
+          "at": "2026-11-27T21:00:00.000Z",
+          "text": "Hi Ben, yes! Our Swiss Water decaf from Peru can replace either bag. Do you want both bags decaf or just one?"
+        }
+      ]
+    },
+    {
+      "id": 1045,
+      "subject": "Discount code WELCOME15 doesn't work",
+      "customer": {
+        "name": "Sofia Martins",
+        "email": "sofia.martins@gmail.com"
+      },
+      "status": "open",
+      "priority": "normal",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-27T14:00:00.000Z",
+          "text": "I got WELCOME15 in your newsletter, but at checkout it says the code is not valid. I'm a new customer and haven't ordered before."
+        }
+      ]
+    },
+    {
+      "id": 1044,
+      "subject": "Gift subscription never reached my sister",
+      "customer": {
+        "name": "Ruth Okafor",
+        "email": "ruth.okafor@yahoo.com"
+      },
+      "status": "pending",
+      "priority": "high",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-27T12:00:00.000Z",
+          "text": "I bought a three-month gift subscription for my sister two weeks ago. She hasn't received an email or a box. Order HO-86512."
+        },
+        {
+          "from": "lena",
+          "at": "2026-11-27T13:00:00.000Z",
+          "text": "I'm sorry, Ruth. The gift email bounced. Could you double-check your sister's email address? Once I have it I'll resend the gift and ship her first box today."
+        }
+      ]
+    },
+    {
+      "id": 1043,
+      "subject": "Invoice with our VAT number",
+      "customer": {
+        "name": "Jens Larsen",
+        "email": "jens@nordlysdesign.dk"
+      },
+      "status": "pending",
+      "priority": "normal",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-27T09:00:00.000Z",
+          "text": "Could you reissue the invoice for order HO-86230 with our company name and VAT number DK 31 45 67 89? Our accountant needs it for the quarter."
+        },
+        {
+          "from": "lena",
+          "at": "2026-11-27T11:00:00.000Z",
+          "text": "Of course. Should the invoice go to Nordlys Design ApS at the same address as the delivery?"
+        }
+      ]
+    },
+    {
+      "id": 1042,
+      "subject": "Please cancel my subscription",
+      "customer": {
+        "name": "Oliver Grant",
+        "email": "ogrant@fastmail.com"
+      },
+      "status": "solved",
+      "priority": "normal",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-27T07:00:00.000Z",
+          "text": "I'd like to cancel my subscription after the November box. Nothing wrong, just drinking less coffee these days."
+        },
+        {
+          "from": "sam",
+          "at": "2026-11-27T08:00:00.000Z",
+          "text": "All done, Oliver. November is your last box and you won't be charged again. Thanks for being with us for two years!"
+        }
+      ]
+    },
+    {
+      "id": 1041,
+      "subject": "Wrong roast in my box",
+      "customer": {
+        "name": "Emma Davis",
+        "email": "emma.davis@gmail.com"
+      },
+      "status": "open",
+      "priority": "high",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-27T10:00:00.000Z",
+          "text": "I ordered the dark Sumatra Mandheling and got the light Kenya Nyeri instead. The label on the box says Sumatra but the bag inside is Kenya."
+        }
+      ]
+    },
+    {
+      "id": 1040,
+      "subject": "Can I switch to every two weeks?",
+      "customer": {
+        "name": "Chloe Nguyen",
+        "email": "chloe.ng@gmail.com"
+      },
+      "status": "solved",
+      "priority": "low",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-27T04:00:00.000Z",
+          "text": "We're getting through a bag faster than I thought. Can I get a box every two weeks instead of monthly?"
+        },
+        {
+          "from": "jordan",
+          "at": "2026-11-27T05:00:00.000Z",
+          "text": "Sure, Chloe. You're now on every two weeks, starting with the box on December 2."
+        }
+      ]
+    },
+    {
+      "id": 1039,
+      "subject": "Replacement burr for the hand grinder",
+      "customer": {
+        "name": "Victor Hale",
+        "email": "victor.hale@gmail.com"
+      },
+      "status": "pending",
+      "priority": "normal",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-27T02:00:00.000Z",
+          "text": "After two years the burr on my Hollow Oak grinder is getting dull. Do you sell replacement burrs, or do I need a new grinder?"
+        },
+        {
+          "from": "sam",
+          "at": "2026-11-27T03:00:00.000Z",
+          "text": "We do! The replacement burr set is $18 and fits every grinder we've sold since 2023. Want me to add one to your next box?"
+        }
+      ]
+    },
+    {
+      "id": 1038,
+      "subject": "Refund for a broken grinder",
+      "customer": {
+        "name": "Nadia Petrova",
+        "email": "nadia.petrova@mail.com"
+      },
+      "status": "open",
+      "priority": "urgent",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-26T16:00:00.000Z",
+          "text": "The handle of the hand grinder I bought last week snapped off on the second day. I'd like a refund."
+        },
+        {
+          "from": "sam",
+          "at": "2026-11-26T19:00:00.000Z",
+          "text": "I'm so sorry, Nadia. Could you send a photo of the handle and the order number? Then I'll get the refund started."
+        },
+        {
+          "from": "customer",
+          "at": "2026-11-27T00:00:00.000Z",
+          "text": "Photo attached, order HO-87102. I'd still like the refund rather than a replacement, please."
+        }
+      ]
+    },
+    {
+      "id": 1037,
+      "subject": "Do you ship to Canada?",
+      "customer": {
+        "name": "Liam O'Connor",
+        "email": "liam.oconnor@gmail.com"
+      },
+      "status": "solved",
+      "priority": "low",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-26T12:00:00.000Z",
+          "text": "I'm in Vancouver. Do you ship there, and how much is it?"
+        },
+        {
+          "from": "maya",
+          "at": "2026-11-26T13:00:00.000Z",
+          "text": "We do, Liam! Shipping to Canada is a flat $9 and takes 4 to 6 days."
+        }
+      ]
+    },
+    {
+      "id": 1036,
+      "subject": "Subscription renewed after I cancelled",
+      "customer": {
+        "name": "Grace Lee",
+        "email": "grace.lee@outlook.com"
+      },
+      "status": "solved",
+      "priority": "high",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-26T10:00:00.000Z",
+          "text": "I cancelled on November 20 but was charged again on the 25th. Please refund it."
+        },
+        {
+          "from": "lena",
+          "at": "2026-11-26T11:00:00.000Z",
+          "text": "You're right, Grace, the cancellation didn't go through on our side. I've refunded the $32 and cancelled the subscription. It should be back on your card in 3 to 5 days."
+        }
+      ]
+    },
+    {
+      "id": 1035,
+      "subject": "Beans taste stale",
+      "customer": {
+        "name": "Patrick Moore",
+        "email": "pmoore@gmail.com"
+      },
+      "status": "solved",
+      "priority": "normal",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-26T07:00:00.000Z",
+          "text": "The Brazil Cerrado in my last box tastes flat, almost papery. The roast date on the bag is October 2."
+        },
+        {
+          "from": "jordan",
+          "at": "2026-11-26T08:00:00.000Z",
+          "text": "That bag should never have left us, Patrick, sorry. A fresh bag roasted this week is on its way, no charge."
+        }
+      ]
+    },
+    {
+      "id": 1034,
+      "subject": "Add a second delivery address",
+      "customer": {
+        "name": "Yuki Tanaka",
+        "email": "yuki.tanaka@gmail.com"
+      },
+      "status": "solved",
+      "priority": "low",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-25T20:00:00.000Z",
+          "text": "Can I keep two addresses on my account, home and office, and pick one for each box?"
+        },
+        {
+          "from": "maya",
+          "at": "2026-11-25T21:00:00.000Z",
+          "text": "Yes, under Account, then Addresses, you can save several and choose one for each delivery."
+        }
+      ]
+    },
+    {
+      "id": 1033,
+      "subject": "Coffee for our office of 40 people",
+      "customer": {
+        "name": "Rachel Stein",
+        "email": "rachel.stein@brightpath.io"
+      },
+      "status": "pending",
+      "priority": "normal",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-25T16:00:00.000Z",
+          "text": "We're looking for a coffee supplier for our office, about 40 people. Do you do office plans with monthly invoicing?"
+        },
+        {
+          "from": "lena",
+          "at": "2026-11-25T18:00:00.000Z",
+          "text": "We do, Rachel. Most offices your size take 6 kg a month. I've attached our office price list. Shall we set up a call this week?"
+        }
+      ]
+    },
+    {
+      "id": 1032,
+      "subject": "Order confirmation never arrived",
+      "customer": {
+        "name": "Ahmed Hassan",
+        "email": "ahmed.hassan@gmail.com"
+      },
+      "status": "open",
+      "priority": "low",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-28T12:00:00.000Z",
+          "text": "I placed an order an hour ago and paid, but I haven't got a confirmation email. Did it go through?"
+        }
+      ]
+    },
+    {
+      "id": 1031,
+      "subject": "Missing scoop in the starter kit",
+      "customer": {
+        "name": "Isabel Rossi",
+        "email": "isabel.rossi@gmail.com"
+      },
+      "status": "open",
+      "priority": "low",
+      "messages": [
+        {
+          "from": "customer",
+          "at": "2026-11-27T10:00:00.000Z",
+          "text": "My starter kit came without the measuring scoop. Everything else was there. Not urgent, but it'd be nice to have it."
+        }
+      ]
+    }
+  ]
+}
