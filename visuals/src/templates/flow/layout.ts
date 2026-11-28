@@ -1,4 +1,6 @@
+import { PICTURE } from "../../core/picture.js";
 import type { Measure } from "../../core/template.js";
+import { BADGE, badgeWidthFor } from "../../render/facts.js";
 import { TEXT } from "../../render/fonts.js";
 import { union, type Point, type Rect } from "../../layout/geometry.js";
 import { layoutLevel, type Attach, type LayoutInput, type LevelLayout, type Reserve } from "../../layout/layered.js";
@@ -16,6 +18,8 @@ export const FRAME = {
   markGap: 14,
   badgeInset: 10,
   minWidth: 240,
+  markRoom: 14,
+  endRoom: 12,
 } as const;
 
 export const STUB = {
@@ -25,6 +29,7 @@ export const STUB = {
   pitchEnd: 26,
   nameGap: 6,
   margin: 18,
+  pitchPad: 8,
 } as const;
 
 export const PERSON = {
@@ -37,6 +42,7 @@ export const PERSON = {
   curveCtrlY: 26.5,
   curveCtrlX: 9,
   figureTop: 8,
+  portInset: 3,
   figureSize: 30,
   statusDx: -19,
   statusY: 9,
@@ -54,8 +60,13 @@ export const CLOUD = {
 } as const;
 
 export const GLYPH_ROOM = 11;
+export const PORT_CLEAR = 3;
+export const PORT_EDGE = 6;
+export const GROUP_TITLE_ROOM = { mark: 24, badgeGap: 16, end: 8 } as const;
 export const BADGE_ROOM = 13;
-export const PACKET = { height: 18, pad: 18, errorRoom: 12, dotWidth: 13, eventDot: 15, clear: 3 } as const;
+export const PACKET = { height: 21, pad: 20, errorRoom: 12, dotWidth: 13, eventDot: 15, clear: 3, halo: 3 } as const;
+export const SMALLEST_LABEL = Math.min(TEXT.label.size, TEXT.edgeLabel.size, TEXT.groupLabel.size, TEXT.packet.size, TEXT.frameTitle.size, TEXT.stubName.size);
+export const READABLE_ZOOM = PICTURE.minText / SMALLEST_LABEL;
 export const ASPECT_STEP = 1.25;
 export const REFERENCE_ASPECT = 16 / 9;
 
@@ -100,11 +111,12 @@ export interface FlowLayout {
   edgeLabels: Map<string, EdgeLabelBox>;
   rects: Map<string, Rect>;
   frames: Map<string, OpenFrame>;
+  parts: Map<string, Rect[]>;
   stubs: Map<string, Map<string, Stub>>;
   top: Rect;
 }
 
-export const STUB_NAME = { size: 12, weight: 600, family: "sans", line: 16 } as const;
+export const STUB_NAME = TEXT.stubName;
 
 export function packetWidth(label: string | null, tone: string, measure: Measure): number {
   const crossRoom = tone === "error" ? PACKET.errorRoom : 0;
@@ -181,6 +193,12 @@ function attachFor(box: NodeBox, right: boolean): Attach | undefined {
   }
 }
 
+function personSpan(box: NodeBox, right: boolean): (side: "near" | "far", size: number) => [number, number] {
+  const w = box.width;
+  if (right) return () => [PERSON.figureTop + PERSON.portInset, PERSON.shoulderBottom - PERSON.portInset];
+  return (side, size) => (side === "near" ? [size / 2 - PERSON.shoulderHalf + PERSON.portInset, size / 2 + PERSON.shoulderHalf - PERSON.portInset] : [Math.max(0, (w - box.textWidth) / 2), Math.min(w, (w + box.textWidth) / 2)]);
+}
+
 function badgeWidth(model: FlowModel, id: string, measure: Measure): number {
   let widest = 0;
   const values = new Set<string>();
@@ -188,7 +206,7 @@ function badgeWidth(model: FlowModel, id: string, measure: Measure): number {
     const badge = step.set?.[id]?.badge;
     if (typeof badge === "string") values.add(badge);
   }
-  for (const value of values) widest = Math.max(widest, Math.ceil(measure.width(value, TEXT.badge)) + 16);
+  for (const value of values) widest = Math.max(widest, badgeWidthFor(value, measure));
   return widest;
 }
 
@@ -196,8 +214,8 @@ function reserveFor(model: FlowModel, box: NodeBox, right: boolean, measure: Mea
   const badge = badgeWidth(model, box.id, measure);
   const opens = model.get(box.id)?.hasInside ?? false;
   if (box.shape === "person") return { nearStart: 4, nearEnd: 4, farStart: 4, farEnd: 4 };
-  if (right) return { nearStart: GLYPH_ROOM, nearEnd: GLYPH_ROOM, farStart: badge > 0 ? BADGE_ROOM : 6, farEnd: opens ? GLYPH_ROOM : 6 };
-  return { nearStart: GLYPH_ROOM + 3, nearEnd: badge > 0 ? Math.max(BADGE_ROOM, badge - 8 + 4) : 6, farStart: GLYPH_ROOM, farEnd: opens ? GLYPH_ROOM : 6 };
+  if (right) return { nearStart: GLYPH_ROOM, nearEnd: GLYPH_ROOM, farStart: badge > 0 ? BADGE_ROOM : PORT_EDGE, farEnd: opens ? GLYPH_ROOM : PORT_EDGE };
+  return { nearStart: GLYPH_ROOM + PORT_CLEAR, nearEnd: badge > 0 ? Math.max(BADGE_ROOM, badge - BADGE.overhang + PORT_CLEAR) : PORT_EDGE, farStart: GLYPH_ROOM, farEnd: opens ? GLYPH_ROOM : PORT_EDGE };
 }
 
 function groupTitleWidth(model: FlowModel, id: string, measure: Measure): number {
@@ -208,12 +226,12 @@ function groupTitleWidth(model: FlowModel, id: string, measure: Measure): number
   for (const step of model.scene.steps) {
     const patch = step.set?.[id];
     if (typeof patch?.label === "string") labels.add(patch.label);
-    if (typeof patch?.badge === "string") badge = Math.max(badge, measure.width(patch.badge, TEXT.badge) + 16);
+    if (typeof patch?.badge === "string") badge = Math.max(badge, badgeWidthFor(patch.badge, measure));
     if (step.mark?.[id] !== undefined && step.mark[id] !== "none") marked = true;
   }
   let label = 0;
   for (const text of labels) label = Math.max(label, measure.width(text, TEXT.groupLabel));
-  return Math.ceil(label + (marked ? 24 : 0) + (badge > 0 ? badge + 16 : 0) + 8);
+  return Math.ceil(label + (marked ? GROUP_TITLE_ROOM.mark : 0) + (badge > 0 ? badge + GROUP_TITLE_ROOM.badgeGap : 0) + GROUP_TITLE_ROOM.end);
 }
 
 function labelVariants(model: FlowModel, id: string): string[] {
@@ -273,13 +291,15 @@ export function computeFlowLayout(model: FlowModel, measure: Measure, aspect: nu
     const input: LayoutInput = {
       direction: info.direction,
       aspect,
+      readable: READABLE_ZOOM,
       nodes: info.nodes.map((id) => {
         const box = nodes.get(id);
         const group = model.get(id)?.group ?? null;
         const base = { id, width: box?.width ?? NODE.minWidth, height: box?.height ?? NODE.minHeight, group: group !== null && info.groups.includes(group) ? group : null };
         if (!box) return base;
         const attach = attachFor(box, right);
-        return { ...base, reserve: reserveFor(model, box, right, measure), ...(attach ? { attach } : {}) };
+        const span = box.shape === "person" ? personSpan(box, right) : undefined;
+        return { ...base, reserve: reserveFor(model, box, right, measure), ...(attach ? { attach } : {}), ...(span ? { span } : {}) };
       }),
       edges: info.edges
         .map((id) => model.get(id))
@@ -307,10 +327,15 @@ export function computeFlowLayout(model: FlowModel, measure: Measure, aspect: nu
   const rects = new Map<string, Rect>();
   const frames = new Map<string, OpenFrame>();
   const stubs = new Map<string, Map<string, Stub>>();
+  const parts = new Map<string, Rect[]>();
   const placeLevel = (key: string, owner: string | null, layout: LevelLayout, x: number, y: number) => {
     levels.set(key, { key, owner, layout, x, y });
     for (const [id, r] of layout.nodes) rects.set(id, { x: r.x + x, y: r.y + y, width: r.width, height: r.height });
-    for (const [id, r] of layout.groups) rects.set(id, { x: r.x + x, y: r.y + y, width: r.width, height: r.height });
+    for (const [id, list] of layout.groupParts) {
+      const moved = list.map((r) => ({ x: r.x + x, y: r.y + y, width: r.width, height: r.height }));
+      parts.set(id, moved);
+      rects.set(id, union(moved));
+    }
   };
   placeLevel(levelKey(null), null, top, 0, 0);
 
@@ -330,7 +355,7 @@ export function computeFlowLayout(model: FlowModel, measure: Measure, aspect: nu
       const titleH = FRAME.title + (titleLines - 1) * TEXT.frameTitle.line;
       const scaleTitle = TEXT.frameTitle.size / TEXT.label.size;
       const titleText = (prefix ? measure.width(prefix + PATH_JOIN, TEXT.frameTitle) : 0) + box.textWidth * scaleTitle;
-      const titleNeed = FRAME.padX + FRAME.statusGap + FRAME.textGap + titleText + FRAME.markGap + 14 + badgeWidth(model, id, measure) + FRAME.badgeInset + 12;
+      const titleNeed = FRAME.padX + FRAME.statusGap + FRAME.textGap + titleText + FRAME.markGap + FRAME.markRoom + badgeWidth(model, id, measure) + FRAME.badgeInset + FRAME.endRoom;
 
       const plans: StubPlan[] = [];
       for (const edgeId of info.edges) {
@@ -349,7 +374,7 @@ export function computeFlowLayout(model: FlowModel, measure: Measure, aspect: nu
       for (const plan of plans) bySide.set(plan.side, [...(bySide.get(plan.side) ?? []), plan]);
       for (const list of bySide.values()) list.sort((a, b) => a.order - b.order || a.edge.localeCompare(b.edge));
       const pitchOf = (plan: StubPlan, side: Side) =>
-        side === "left" || side === "right" ? Math.max(STUB.pitchSide, (plan.label?.height ?? 0) + EDGE.labelGap + STUB_NAME.line + 8) : Math.max(plan.nameWidth, 2 * ((plan.label?.width ?? 0) + EDGE.labelGap)) + STUB.pitchEnd;
+        side === "left" || side === "right" ? Math.max(STUB.pitchSide, (plan.label?.height ?? 0) + EDGE.labelGap + STUB_NAME.line + STUB.pitchPad) : Math.max(plan.nameWidth, 2 * ((plan.label?.width ?? 0) + EDGE.labelGap)) + STUB.pitchEnd;
       const need = (side: Side) => (bySide.get(side) ?? []).reduce((sum, plan) => sum + pitchOf(plan, side), 0) + 2 * STUB.margin;
       const width = Math.max(inner.width, titleNeed, FRAME.minWidth, need("top"), need("bottom"));
       const height = titleH + Math.max(inner.height, need("left"), need("right"));
@@ -433,7 +458,7 @@ export function computeFlowLayout(model: FlowModel, measure: Measure, aspect: nu
     }
   };
   place(null);
-  return { aspect, levels, nodes, edgeLabels, rects, frames, stubs, top: { x: 0, y: 0, width: top.width, height: top.height } };
+  return { aspect, levels, nodes, edgeLabels, rects, frames, parts, stubs, top: { x: 0, y: 0, width: top.width, height: top.height } };
 }
 
 export function levelRect(level: PlacedLevel, r: Rect): Rect {

@@ -26,13 +26,13 @@ export function shapeOf(kind: NodeKind): Shape {
 }
 
 export const NODE = {
-  minWidth: 136,
-  maxText: 164,
+  minWidth: 120,
+  maxText: 136,
   minHeight: 50,
-  padX: 14,
-  padY: 11,
+  padX: 12,
+  padY: 9,
   glyph: 16,
-  glyphGap: 8,
+  glyphGap: 6,
   capRy: 6,
   pipeRx: 9,
   fold: 12,
@@ -64,7 +64,7 @@ export interface EdgeLabelBox {
 }
 
 export const EDGE = {
-  maxText: 124,
+  maxText: 120,
   labelGap: 5,
   statusRoom: 12,
   markRoom: 17,

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pool-leak",
+  "template": "buckets",
+  "title": "A failed query no longer keeps its connection",
+  "summary": "A query that timed out kept its database connection, so after two timeouts every request waited. The connection is now given back on every path.",
+  "buckets": [
+    {"id": "waiting", "kind": "queue", "label": "Waiting requests", "sublabel": "in the API", "holds": ["r1", "r2", "r3", "r4"]},
+    {"id": "pool", "kind": "worker", "label": "Connections", "sublabel": "pg pool", "capacity": 2, "ref": [{"file": "api/db/pool.ts", "line": 6, "symbol": "pool"}], "data": {"max": 2, "query timeout": "5 s"}},
+    {"id": "done", "kind": "list", "label": "Answered"}
+  ],
+  "items": [
+    {"id": "r1", "label": "GET /orders"},
+    {"id": "r2", "label": "POST /cart"},
+    {"id": "r3", "label": "GET /invoices"},
+    {"id": "r4", "label": "GET /me"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "Requests wait in the API until one of the two database connections is free."},
+    {"say": "Two requests take the two connections.", "holds": {"pool": ["r1", "r2"]}, "focus": ["pool"]},
+    {"say": "The cart request finishes and gives its connection back.", "holds": {"done": ["r2"]}, "focus": ["done", "pool"]},
+    {"say": "The orders query times out. The error skipped the line that gives the connection back, so it is never freed.", "set": {"r1": {"status": "error", "badge": "timeout"}}, "pulse": ["r1"], "callout": [{"at": "pool", "text": "release() only on success"}]},
+    {"say": "The next request takes the one free connection, and its query times out as well.", "holds": {"pool": ["r1", "r3"]}, "set": {"r3": {"status": "error", "badge": "timeout"}}, "focus": ["pool"]},
+    {"say": "Now both connections belong to requests that are over, and every request after them waits until the API restarts.", "set": {"pool": {"status": "error"}, "waiting": {"badge": "stuck"}}, "focus": ["waiting", "pool"]},
+    {"part": "After", "title": "The release runs on every path", "say": "With this fix, a request gives its connection back when it fails too, and answers with its error.", "holds": {"done": ["r2", "r1", "r3"]}, "set": {"pool": {"status": null}, "waiting": {"badge": null}}, "focus": ["done", "pool"]},
+    {"say": "So the waiting request gets a connection at once.", "holds": {"pool": ["r4"]}, "focus": ["pool"]}
+  ]
+}

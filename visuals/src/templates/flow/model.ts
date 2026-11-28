@@ -6,7 +6,7 @@ import type { FlowEdge, FlowGroup, FlowLevel, FlowNode, FlowScene } from "./type
 
 export const FLOW_TYPES: readonly ObjectType[] = [
   { name: "node", line: false, hideable: true, patch: { status: STATUSES, badge: true, label: true, sublabel: true } },
-  { name: "edge", line: true, hideable: true, patch: { status: LINE_STATUSES, badge: false, label: true, sublabel: false } },
+  { name: "edge", line: true, noun: "edge", hideable: true, patch: { status: LINE_STATUSES, badge: false, label: true, sublabel: false } },
   { name: "group", line: false, hideable: true, patch: { status: null, badge: true, label: true, sublabel: false } },
 ];
 

@@ -1,7 +1,7 @@
-import { VizValidationError, type Issue } from "./core/issues.js";
+import { formatPath, VizValidationError, type Issue } from "./core/issues.js";
 import { validateScene, type ValidationResult } from "./core/validate.js";
 import { didYouMean, quote, quoteList } from "./core/words.js";
-import { browserHost, createVizWithHost, goToWithin, type Host, type Theme, type Viz } from "./runtime/viz.js";
+import { browserHost, createVizFromValue, goToWithin, type Host, type Theme, type Viz } from "./runtime/viz.js";
 import { SPEC_TEMPLATES, TEMPLATES } from "./templates/index.js";
 
 export interface Visual {
@@ -62,6 +62,13 @@ function shapeIssues(visual: unknown): Issue[] {
     }
   }
   if (!Array.isArray(visual["steps"])) issues.push({ path: "steps", message: visual["steps"] === undefined ? 'Missing required field "steps".' : '"steps" must be a list.', hint: "Give the steps as a list of objects." });
+  for (const key of Object.keys(visual)) {
+    if (VISUAL_KEYS.has(key)) continue;
+    issues.push({ path: formatPath([key]), message: `A visual has no field ${quote(key)}.`, hint: `A visual has three fields: "template", "data" and "steps". Move ${quote(key)} into "data" if it belongs to the scene, or remove it.` });
+  }
+  if (isRecord(visual["data"]) && "scenes" in visual["data"]) {
+    issues.push({ path: "data.scenes", message: 'A visual holds one scene, so "data" has no "scenes".', hint: "Make one visual for each scene." });
+  }
   return issues;
 }
 
@@ -70,6 +77,7 @@ function sceneOf(visual: Visual): Record<string, unknown> {
 }
 
 const SCENE_ONLY = new Set(["template", "steps"]);
+const VISUAL_KEYS = new Set(["template", "data", "steps"]);
 
 export function visualPath(path: string): string {
   if (path === "") return "";
@@ -97,7 +105,7 @@ export function mountWithHost(host: Host, container: HTMLElement, visual: Visual
   const result = validateVisual(visual);
   if (!result.ok) throw new VizValidationError(result.issues, result.warnings);
   const theme: Theme = options.theme;
-  const viz = createVizWithHost(host, container, sceneOf(visual), { theme, step: -1 });
+  const viz = createVizFromValue(host, container, result.value, { theme, step: -1 });
   const within = options.fullLength === true ? null : GO_TO_WITHIN_MS;
   return {
     viz,

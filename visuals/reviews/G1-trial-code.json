@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "customer-search-param",
+  "template": "code",
+  "title": "Customer search no longer pastes the name into SQL",
+  "summary": "The name typed into the customer search is now sent to the database as a parameter, so a quote in it can no longer change the query.",
+  "panes": [
+    {
+      "id": "search",
+      "label": "reports/customers.py",
+      "sublabel": "find_customers",
+      "start": 40,
+      "ref": [{"file": "reports/customers.py", "line": 40, "symbol": "find_customers"}],
+      "lines": [
+        "def find_customers(conn, name):",
+        {"id": "old-sql", "text": "    sql = \"SELECT id, name FROM customers WHERE name LIKE '%\" + name + \"%'\"", "note": "The typed name became part of the SQL text."},
+        {"id": "new-sql", "text": "    sql = \"SELECT id, name FROM customers WHERE name LIKE %s\"", "change": "added", "hidden": true},
+        {"id": "old-exec", "text": "    rows = conn.execute(sql).fetchall()"},
+        {"id": "new-exec", "text": "    rows = conn.execute(sql, (f\"%{name}%\",)).fetchall()", "change": "added", "hidden": true, "note": "The driver sends the pattern separately from the query."},
+        "    return [Customer(*row) for row in rows]"
+      ]
+    },
+    {
+      "id": "test",
+      "label": "tests/test_customers.py",
+      "sublabel": "new test",
+      "start": 88,
+      "change": "added",
+      "hidden": true,
+      "ref": [{"file": "tests/test_customers.py", "line": 88, "symbol": "test_quote_is_part_of_name"}],
+      "lines": [
+        {"id": "t-quote", "lines": [
+          "def test_quote_is_part_of_name(conn):",
+          "    add_customer(conn, \"O'Brien\")",
+          "    assert [c.name for c in find_customers(conn, \"O'Br\")] == [\"O'Brien\"]"
+        ]}
+      ]
+    }
+  ],
+  "steps": [
+    {"part": "Before", "say": "This function searches customers by name. Before this work, it pasted the name the user typed straight into the SQL text.", "focus": ["old-sql"]},
+    {"say": "So a quote in the name could change the query itself. Typing a quote followed by OR one equals one returned every customer.", "focus": ["old-sql"], "callout": [{"at": "old-sql", "text": "' OR '1'='1 returned every customer"}]},
+    {"part": "The fix", "title": "A placeholder instead of the name", "say": "The query now has a placeholder where the name was.", "show": ["new-sql"], "mark": {"old-sql": "removed"}, "focus": ["old-sql", "new-sql"]},
+    {"say": "The name travels next to the query, as a parameter of the call, so a quote is only a character of the name.", "show": ["new-exec"], "mark": {"old-exec": "removed"}, "focus": ["new-exec"], "callout": [{"at": "new-exec", "text": "The driver escapes the value"}]},
+    {"part": "Test", "say": "A new test searches for a name with an apostrophe.", "show": ["test"], "focus": ["t-quote"]},
+    {"say": "It passes in the agent's run of the suite.", "set": {"t-quote": {"status": "ok"}}, "pulse": ["t-quote"]}
+  ]
+}

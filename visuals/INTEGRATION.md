@@ -27,6 +27,8 @@ if (!result.ok) {
   // visual ("data.nodes[2].group", "steps[3].send[0].path[1]"), a message and a hint.
 }
 // result.warnings are advice, such as a picture too large to read. Hand them on too.
+// result.value, when ok, is the normalised scene the visual stands for (defaults filled in),
+// not a Visual: keep your own visual to mount it.
 ```
 
 A visual that passes `validateVisual` never makes `mount` throw. Check the `show` beats against `visual.steps.length`: `goTo` throws `RangeError` outside `-1 ≤ step < visual.steps.length`.
@@ -53,22 +55,27 @@ Playing, in the browser:
       ],
     },
     steps: [
-      { send: [{ path: ["shop", "api", "db"], label: "order" }] },
-      { set: { db: { badge: "+1 row" } }, focus: ["db"] },
+      { send: [{ path: ["shop", "api"], label: "order" }] },
+      { send: [{ path: ["api", "db"], label: "INSERT" }], set: { db: { badge: "+1 row" } } },
+      { focus: ["db"] },
+      { focus: ["api", "shop"] },
     ],
   };
 
   const container = document.getElementById("visual");
   const mounted = mount(container, visual, { theme: "dark" }); // shows step -1
 
-  // A show beat of kind "show" for step n:
-  mounted.goTo(0, { animate: true });
+  // Three different moments of the show. Do not call them one after the other at load:
+  // an animated goTo needs up to 900 ms to play, and a later goTo or destroy cuts it short.
 
-  // Seeking on the timeline:
-  mounted.goTo(1, { animate: false });
+  // 1. A beat of kind "show" for step n, when the show reaches it:
+  window.onShowBeat = (n) => mounted.goTo(n, { animate: true });
 
-  // When the player goes away:
-  mounted.destroy();
+  // 2. The viewer seeks on the timeline:
+  window.onSeek = (n) => mounted.goTo(n, { animate: false });
+
+  // 3. The player goes away:
+  window.onClose = () => mounted.destroy();
 </script>
 ```
 
@@ -79,7 +86,9 @@ What to rely on:
 - `goTo(n, { animate: true })` plays step n so that its run ends within 900 ms: it runs at the rate `max(r, minMs / 900)`, where r is the rate set with `mounted.viz.setRate` (1 by default). Repeating motion after the run (packets that repeat, a pulse, a busy status) goes on at rate r while the step is shown. A step that is not the next one first shows the step before it at once, then plays.
 - `mount(container, visual, { theme, fullLength: true })` turns the 900 ms bound off: `goTo` then plays the full schedule of the step. Place the next `show` beat no sooner than `mounted.viz.steps[n].minMs` after it, often 2 to 5 seconds.
 - `theme` is `"light"` or `"dark"`. Change it later with `mounted.viz.setTheme`.
-- `destroy` removes the picture, its style element and every listener.
+- `destroy` removes the picture, its style element and every listener. After it, `goTo` throws.
+- An invalid visual makes `mount` throw `VizValidationError` (exported), whose `issues` are those of `validateVisual`. A visual that passes `validateVisual` never makes it throw.
+- To restyle, set the `--rv-*` variables (`--rv-paper`, `--rv-middle`, `--rv-ink`, `--rv-accent`) with a selector on the library's root element, `.rv-root[data-theme="light"]` or `.rv-root[data-theme="dark"]`. The library sets nothing on the document root.
 - All text in the picture comes from `data` and `steps`.
 
 ## `mounted.viz`, for more control

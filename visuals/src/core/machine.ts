@@ -38,7 +38,8 @@ export class StepMachine<O extends SceneObject, S extends StepFields, L, M> {
 
   context(step: number): CarrierContext<L, M> {
     const gate = this.hooks.gate ? this.hooks.gate.bind(this.hooks) : null;
-    return { index: this.index as ObjectIndex<SceneObject>, prev: this.state(step - 1), cur: this.state(step), gate };
+    const drawn = this.hooks.drawn ? this.hooks.drawn.bind(this.hooks) : null;
+    return { index: this.index as ObjectIndex<SceneObject>, prev: this.state(step - 1), cur: this.state(step), gate, drawn };
   }
 
   seeds(step: number): ActionSeed[] {

@@ -1,0 +1,191 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "An open node with many stubs",
+ "direction": "right",
+ "nodes": [
+  {
+   "id": "web",
+   "kind": "client",
+   "label": "Web shop"
+  },
+  {
+   "id": "mobile",
+   "kind": "client",
+   "label": "Mobile app"
+  },
+  {
+   "id": "partner",
+   "kind": "external",
+   "label": "Partner API client"
+  },
+  {
+   "id": "admin",
+   "kind": "user",
+   "label": "Support agent"
+  },
+  {
+   "id": "cron",
+   "kind": "worker",
+   "label": "Nightly import job",
+   "hidden": true
+  },
+  {
+   "id": "api",
+   "kind": "service",
+   "label": "Orders API",
+   "sublabel": "POST /orders",
+   "inside": {
+    "direction": "right",
+    "nodes": [
+     {
+      "id": "h",
+      "kind": "function",
+      "label": "handleRequest"
+     },
+     {
+      "id": "v",
+      "kind": "function",
+      "label": "validate"
+     },
+     {
+      "id": "p",
+      "kind": "function",
+      "label": "persist"
+     },
+     {
+      "id": "q",
+      "kind": "function",
+      "label": "enqueue"
+     }
+    ],
+    "edges": [
+     {
+      "from": "h",
+      "to": "v",
+      "label": "1"
+     },
+     {
+      "from": "v",
+      "to": "p",
+      "label": "2"
+     },
+     {
+      "from": "p",
+      "to": "q",
+      "label": "3"
+     }
+    ]
+   }
+  },
+  {
+   "id": "db",
+   "kind": "database",
+   "label": "Orders DB"
+  },
+  {
+   "id": "bus",
+   "kind": "queue",
+   "label": "Event bus"
+  }
+ ],
+ "edges": [
+  {
+   "from": "web",
+   "to": "api",
+   "label": "HTTPS"
+  },
+  {
+   "from": "mobile",
+   "to": "api",
+   "label": "HTTPS + app token"
+  },
+  {
+   "from": "partner",
+   "to": "api",
+   "label": "mTLS"
+  },
+  {
+   "from": "admin",
+   "to": "api",
+   "label": "refund",
+   "style": "async"
+  },
+  {
+   "from": "cron",
+   "to": "api",
+   "label": "bulk import",
+   "style": "data"
+  },
+  {
+   "from": "api",
+   "to": "db",
+   "label": "INSERT"
+  },
+  {
+   "from": "api",
+   "to": "bus",
+   "label": "publish",
+   "style": "async"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Overview."
+  },
+  {
+   "say": "Open.",
+   "open": "api",
+   "mark": {
+    "web->api": "changed",
+    "partner->api": "added",
+    "admin->api": "removed"
+   },
+   "set": {
+    "mobile->api": {
+     "status": "active"
+    },
+    "api->db": {
+     "status": "error"
+    },
+    "api->bus": {
+     "status": "off"
+    },
+    "api": {
+     "status": "active",
+     "badge": "5 callers"
+    }
+   },
+   "send": [
+    {
+     "path": [
+      "h",
+      "v",
+      "p",
+      "q"
+     ],
+     "label": "order"
+    }
+   ]
+  },
+  {
+   "say": "Still open, the hidden caller appears.",
+   "show": [
+    "cron"
+   ],
+   "focus": [
+    "v"
+   ],
+   "callout": [
+    {
+     "at": "cron->api",
+     "text": "The import job calls the same handler."
+    }
+   ]
+  },
+  {
+   "say": "Close.",
+   "open": null
+  }
+ ]
+}

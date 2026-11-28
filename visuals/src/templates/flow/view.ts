@@ -2,7 +2,7 @@ import type { CameraRegion } from "../../core/frame.js";
 import { clamp01, mix } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
 import type { CameraState, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
-import { inflate, Polyline, SpatialGrid, union, type Point } from "../../layout/geometry.js";
+import { inflate, Polyline, union, type Point } from "../../layout/geometry.js";
 import { TEXT } from "../../render/fonts.js";
 import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, rectPath, RingSet, weight, type RingShape } from "../../render/facts.js";
 import { kindGlyph, markGlyph, openSign, statusGlyph } from "../../render/glyphs.js";
@@ -17,12 +17,13 @@ import type { FlowModel } from "./model.js";
 import { NODE, textBlockHeight, type NodeBox } from "./sizing.js";
 import { innermostOpen, isStub, type FlowState } from "./state.js";
 
-export const GROUP_TITLE = { padX: 14, top: 8, height: 28, markGap: 13, badgeInset: 18 } as const;
+export const GROUP_TITLE = { padX: 14, top: 8, height: 28, markGap: 13, badgeInset: 18, markScale: 0.9 } as const;
 const BOX_RADIUS = 9;
 const GROUP_RADIUS = 12;
 const GLYPH_R = 9;
-const TRACK = { sample: 3, fadeClear: 12, fadeEnd: 8, margin: 1.5, still: 6 } as const;
+const TRACK = { probe: 6 } as const;
 const OBSTACLE = { node: 6, label: 3, glyph: GLYPH_R } as const;
+const CAMERA_ROOM = { node: 10, edge: 6 } as const;
 
 interface ShapePaths {
   body: string;
@@ -149,6 +150,7 @@ class NodeView {
   private readonly rule: SVGLineElement | null = null;
   private readonly status: GlyphSlot<Status>;
   private readonly mark: GlyphSlot<Mark>;
+  private readonly openMark: GlyphSlot<Mark> | null = null;
   private readonly badge: BadgeSlot;
   private readonly open: SVGGElement | null = null;
   readonly paths: ShapePaths;
@@ -202,6 +204,7 @@ class NodeView {
       setAttr(this.open, "transform", translate(this.paths.open.x, this.paths.open.y));
     }
     this.mark = new GlyphSlot<Mark>(doc, this.root, MARKS, (d, key) => ({ element: markGlyph(d, key), dots: [] }));
+    if (frame) this.openMark = new GlyphSlot<Mark>(doc, this.root, MARKS, (d, key) => ({ element: markGlyph(d, key), dots: [] }));
     this.status = new GlyphSlot<Status>(doc, this.root, STATUSES, (d, key) => (key === "idle" ? null : statusGlyph(d, key)));
     this.badge = new BadgeSlot(doc, this.root, env);
   }
@@ -243,8 +246,9 @@ class NodeView {
       setAttr(this.openFill, "d", openPath);
       for (const outline of this.outlines) if (outline.open) setAttr(outline.open, "d", openPath);
     }
-    setOpacity(this.fill, (1 - off) * (1 - m));
-    if (this.openFill) setOpacity(this.openFill, m);
+    const opening = m > 0 ? 1 : 0;
+    setOpacity(this.fill, (1 - off) * (1 - opening));
+    if (this.openFill) setOpacity(this.openFill, opening);
     setAttr(this.hatch, "d", m > 0.5 ? openPath : this.paths.body);
     setOpacity(this.hatch, error);
     if (this.detail) setOpacity(this.detail, 1 - m);
@@ -257,8 +261,8 @@ class NodeView {
         setAttr(outline.closed, "class", cls);
         if (outline.open) setAttr(outline.open, "class", cls);
       }
-      setOpacity(outline.closed, share * (outline.open ? 1 - m : 1));
-      if (outline.open) setOpacity(outline.open, share * m);
+      setOpacity(outline.closed, share * (outline.open ? 1 - opening : 1));
+      if (outline.open) setOpacity(outline.open, share * opening);
     });
 
     const anchor = box.centred ? "middle" : "start";
@@ -319,8 +323,19 @@ class NodeView {
     if (this.open) setOpacity(this.open, 1 - m);
     const statusOpen = l ? { x: l.x + FRAME.padX + GLYPH_R - 1, y: titleY } : p.status;
     this.status.draw(f.status, { x: mix(p.status.x, statusOpen.x, m), y: mix(p.status.y, statusOpen.y, m), scale: 1 }, busyPhase);
-    const markOpen = l ? { x: textX0 + prefixWidth + titleWidth + FRAME.markGap, y: titleY } : p.mark;
-    this.mark.draw(f.mark, { x: mix(p.mark.x, markOpen.x, m), y: mix(p.mark.y, markOpen.y, m), scale: 1 }, 0);
+    const labelWidth = Math.max(0, ...(this.labels[1]?.lineWidths() ?? [0])) * ls;
+    const labelEnd = box.centred ? lx + labelWidth / 2 : lx + labelWidth;
+    const late2 = clamp01(2 * m - 1);
+    if (m > 0 && this.openMark) {
+      this.mark.draw(f.mark, { x: p.mark.x, y: p.mark.y, scale: 1 }, 0);
+      setOpacity(this.mark.group, clamp01(1 - 2 * m));
+      this.openMark.draw(f.mark, { x: labelEnd + FRAME.markGap, y: ly + (TEXT.label.line * ls) / 2, scale: 1 }, 0);
+      setOpacity(this.openMark.group, late2);
+    } else {
+      this.mark.draw(f.mark, { x: p.mark.x, y: p.mark.y, scale: 1 }, 0);
+      setOpacity(this.mark.group, 1);
+      if (this.openMark) setOpacity(this.openMark.group, 0);
+    }
     const badgeOpen = l ? { x: l.x + l.width - FRAME.badgeInset, y: titleY } : p.badge;
     this.badge.draw(f.badge, { x: mix(p.badge.x, badgeOpen.x, m), y: mix(p.badge.y, badgeOpen.y, m), scale: 1, align: m > 0.5 ? "end" : p.badgeAlign });
     this.rings.draw(f.pulses, (grow) => (m > 0 ? { d: rectPath(morph.x - grow, morph.y - grow, morph.width + 2 * grow, morph.height + 2 * grow, FRAME.radius + grow) } : silhouetteRing(p, grow)));
@@ -341,74 +356,92 @@ class NodeView {
   }
 }
 
+interface GroupPart {
+  rect: Rect;
+  outlines: { el: SVGRectElement; mark: Mark | null | undefined }[];
+  labels: TextBlock[];
+  rings: RingSet;
+}
+
 class GroupView {
   readonly root: SVGGElement;
-  private readonly outlines: { el: SVGRectElement; mark: Mark | null | undefined }[] = [];
-  private readonly labels: TextBlock[];
+  private readonly parts: GroupPart[];
   private readonly badge: BadgeSlot;
   private readonly mark: GlyphSlot<Mark>;
-  private readonly rings: RingSet;
   private titleWidth = 0;
 
   constructor(
     doc: Document,
     parent: Element,
     readonly id: string,
-    readonly rect: Rect,
+    readonly rects: readonly Rect[],
     env: ViewEnv,
   ) {
     this.root = make(doc, "g", { class: "rv-group", "data-id": id }, parent);
-    this.rings = new RingSet(doc, make(doc, "g", {}, this.root));
-    const base = { x: rect.x, y: rect.y, width: rect.width, height: rect.height, rx: GROUP_RADIUS };
-    make(doc, "rect", { ...base, class: "rv-group-frame rv-group-fill" }, this.root);
-    for (let i = 0; i < 2; i++) this.outlines.push({ el: make(doc, "rect", { ...base, class: "rv-group-frame rv-group-outline" }, this.root), mark: undefined });
-    this.labels = [0, 1].map(() => new TextBlock(doc, this.root, "rv-group-label", TEXT.groupLabel, env.measure));
+    this.parts = rects.map((rect) => {
+      const rings = new RingSet(doc, make(doc, "g", {}, this.root));
+      const base = { x: rect.x, y: rect.y, width: rect.width, height: rect.height, rx: GROUP_RADIUS };
+      make(doc, "rect", { ...base, class: "rv-group-frame rv-group-fill" }, this.root);
+      const outlines = [0, 1].map(() => ({ el: make(doc, "rect", { ...base, class: "rv-group-frame rv-group-outline" }, this.root), mark: undefined as Mark | null | undefined }));
+      const labels = [0, 1].map(() => new TextBlock(doc, this.root, "rv-group-label", TEXT.groupLabel, env.measure));
+      return { rect, outlines, labels, rings };
+    });
     this.mark = new GlyphSlot<Mark>(doc, this.root, MARKS, (d, key) => ({ element: markGlyph(d, key), dots: [] }));
     this.badge = new BadgeSlot(doc, this.root, env);
   }
 
-  titleRect(): Rect {
-    return { x: this.rect.x, y: this.rect.y, width: Math.min(this.rect.width, GROUP_TITLE.padX * 2 + this.titleWidth + 2 * GROUP_TITLE.markGap), height: GROUP_TITLE.height };
+  get rect(): Rect {
+    return this.rects[0] ?? { x: 0, y: 0, width: 0, height: 0 };
   }
 
-  outline(): Point[] {
-    const r = this.rect;
-    return [
+  titleRects(): Rect[] {
+    return this.rects.map((r) => ({ x: r.x, y: r.y, width: Math.min(r.width, GROUP_TITLE.padX * 2 + this.titleWidth + 2 * GROUP_TITLE.markGap), height: GROUP_TITLE.height }));
+  }
+
+  titleRect(): Rect {
+    return this.titleRects()[0] ?? this.rect;
+  }
+
+  outlines(): Point[][] {
+    return this.rects.map((r) => [
       { x: r.x, y: r.y },
       { x: r.x + r.width, y: r.y },
       { x: r.x + r.width, y: r.y + r.height },
       { x: r.x, y: r.y + r.height },
       { x: r.x, y: r.y },
-    ];
+    ]);
   }
 
   draw(f: ObjectFrame): void {
     const opacity = f.visible * dimOpacity(f);
     setOpacity(this.root, opacity);
     if (opacity <= 0) return;
-    pair(f.mark).forEach(([mark, share], i) => {
-      const outline = this.outlines[i];
-      if (!outline) return;
-      if (outline.mark !== mark) {
-        outline.mark = mark;
-        setAttr(outline.el, "class", `rv-group-frame rv-group-outline${mark ? ` rv-m-${mark}` : ""}`);
-      }
-      setOpacity(outline.el, share);
-    });
     const removed = weight(f.mark, "removed");
-    pair(f.label).forEach(([value, share], i) => {
-      const block = this.labels[i];
-      if (!block) return;
-      block.set(value, { x: this.rect.x + GROUP_TITLE.padX, y: this.rect.y + GROUP_TITLE.top, anchor: "start", width: Math.max(60, this.rect.width - 2 * GROUP_TITLE.padX), line: TEXT.groupLabel.line });
-      block.opacity(share);
-      block.strike(removed);
-      if (i === 1) this.titleWidth = Math.max(0, ...block.lineWidths());
-    });
-    const titleY = this.rect.y + GROUP_TITLE.top + TEXT.groupLabel.line / 2;
-    this.mark.draw(f.mark, { x: this.rect.x + GROUP_TITLE.padX + this.titleWidth + GROUP_TITLE.markGap, y: titleY, scale: 0.9 }, 0);
-    this.badge.draw(f.badge, { x: this.rect.x + this.rect.width - GROUP_TITLE.badgeInset, y: titleY, scale: 1, align: "end" });
-    const r = this.rect;
-    this.rings.draw(f.pulses, (grow) => ({ d: rectPath(r.x - grow, r.y - grow, r.width + 2 * grow, r.height + 2 * grow, GROUP_RADIUS + grow) }));
+    for (const part of this.parts) {
+      pair(f.mark).forEach(([mark, share], i) => {
+        const outline = part.outlines[i];
+        if (!outline) return;
+        if (outline.mark !== mark) {
+          outline.mark = mark;
+          setAttr(outline.el, "class", `rv-group-frame rv-group-outline${mark ? ` rv-m-${mark}` : ""}`);
+        }
+        setOpacity(outline.el, share);
+      });
+      pair(f.label).forEach(([value, share], i) => {
+        const block = part.labels[i];
+        if (!block) return;
+        block.set(value, { x: part.rect.x + GROUP_TITLE.padX, y: part.rect.y + GROUP_TITLE.top, anchor: "start", width: Math.max(60, part.rect.width - 2 * GROUP_TITLE.padX), line: TEXT.groupLabel.line });
+        block.opacity(share);
+        block.strike(removed);
+        if (i === 1) this.titleWidth = Math.max(0, ...block.lineWidths());
+      });
+      const r = part.rect;
+      part.rings.draw(f.pulses, (grow) => ({ d: rectPath(r.x - grow, r.y - grow, r.width + 2 * grow, r.height + 2 * grow, GROUP_RADIUS + grow) }));
+    }
+    const first = this.rect;
+    const titleY = first.y + GROUP_TITLE.top + TEXT.groupLabel.line / 2;
+    this.mark.draw(f.mark, { x: first.x + GROUP_TITLE.padX + this.titleWidth + GROUP_TITLE.markGap, y: titleY, scale: GROUP_TITLE.markScale }, 0);
+    this.badge.draw(f.badge, { x: first.x + first.width - GROUP_TITLE.badgeInset, y: titleY, scale: 1, align: "end" });
   }
 }
 
@@ -437,6 +470,7 @@ class StubView {
 
 class PacketView {
   readonly root: SVGGElement;
+  private readonly halo: SVGPathElement;
   private readonly shape: SVGPathElement;
   private readonly text: SVGTextElement;
   private readonly cross: SVGPathElement;
@@ -450,6 +484,7 @@ class PacketView {
     private readonly env: ViewEnv,
   ) {
     this.root = make(doc, "g", { class: "rv-packet" }, parent);
+    this.halo = make(doc, "path", { class: "rv-packet-halo" }, this.root);
     this.shape = make(doc, "path", { class: "rv-packet-shape" }, this.root);
     this.cross = make(doc, "path", { class: "rv-packet-cross" }, this.root);
     this.text = make(doc, "text", { "dominant-baseline": "central", "text-anchor": "middle", y: 0.5 }, this.root);
@@ -475,6 +510,7 @@ class PacketView {
       d = rectPath(-hx, -(label === null ? dot : h / 2), w, label === null ? 2 * dot : h, r);
     }
     setAttr(this.shape, "d", d);
+    setAttr(this.halo, "d", d);
     setAttr(this.text, "x", crossRoom / 2);
     this.text.textContent = label ?? "";
     if (tone === "error") {
@@ -515,7 +551,6 @@ interface TrackHop {
   lo: number;
   hi: number;
   start: number;
-  clear: Float32Array;
 }
 
 interface Track {
@@ -538,7 +573,6 @@ export class FlowView implements SceneView<FlowFrame> {
   private readonly groups = new Map<string, GroupView>();
   private readonly pattern: SVGPatternElement;
   private readonly tracks = new Map<string, Track | null>();
-  private readonly fields = new Map<string, SpatialGrid>();
   private readonly obstacleCache = new Map<number, Obstacles>();
   private zoom = NaN;
 
@@ -569,7 +603,8 @@ export class FlowView implements SceneView<FlowFrame> {
     const placed = this.layout.levels.get(owner === null ? "" : owner);
     for (const id of info.groups) {
       const rect = this.layout.rects.get(id);
-      if (rect) this.groups.set(id, new GroupView(doc, level.groups, id, rect, this.env));
+      const parts = this.layout.parts.get(id) ?? (rect ? [rect] : []);
+      if (parts.length > 0) this.groups.set(id, new GroupView(doc, level.groups, id, parts, this.env));
     }
     for (const id of info.edges) {
       const route = placed?.layout.edges.get(id);
@@ -605,15 +640,8 @@ export class FlowView implements SceneView<FlowFrame> {
     return this.engine.state(Math.min(this.engine.stepCount - 1, Math.max(-1, step)));
   }
 
-  private frameBounds(id: string, state: FlowState): Rect {
-    const frame = this.layout.frames.get(id);
-    if (!frame) return this.layout.rects.get(id) ?? this.layout.top;
-    const parts: Rect[] = [frame.rect];
-    for (const [edge, byOwner] of this.layout.stubs) {
-      const stub = byOwner.get(id);
-      if (stub && state.drawn.has(edge)) parts.push(stub.bounds);
-    }
-    return union(parts);
+  private frameBounds(id: string): Rect {
+    return this.layout.frames.get(id)?.bounds ?? this.layout.rects.get(id) ?? this.layout.top;
   }
 
   private rectOf(id: string, state: FlowState): Rect | undefined {
@@ -621,27 +649,34 @@ export class FlowView implements SceneView<FlowFrame> {
     if (!object) return undefined;
     const inner = innermostOpen(state.lasting);
     if (object.type === "node") {
-      if (id === inner) return this.frameBounds(id, state);
+      if (id === inner) return this.frameBounds(id);
       const rect = this.layout.rects.get(id);
-      return rect ? inflate(rect, 10) : undefined;
+      return rect ? inflate(rect, CAMERA_ROOM.node) : undefined;
     }
     if (object.type === "group") return this.layout.rects.get(id);
     if (inner !== null && isStub(this.model, id, state.lasting)) return this.stubs.get(id)?.get(inner)?.stub.bounds;
     const edge = this.edges.get(id);
     if (!edge) return undefined;
     const label = edge.labelRect(state.objects.get(id)?.status);
-    return inflate(union([...edge.geometry.samples.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 })), ...(label ? [label] : [])]), 6);
+    return inflate(union([...edge.geometry.samples.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 })), ...(label ? [label] : [])]), CAMERA_ROOM.edge);
   }
 
   bounds(region: CameraRegion, at: ViewAt<FlowFrame>): Framing {
     const state = this.state(at.step);
     if (region.kind === "all") {
       const inner = innermostOpen(state.lasting);
-      return { rect: inner !== null ? this.frameBounds(inner, state) : this.layout.top, scale: 1 };
+      return { rect: inner !== null ? this.frameBounds(inner) : this.layout.top, scale: 1 };
     }
-    if (region.kind === "open") return { rect: this.frameBounds(region.id, state), scale: 1 };
+    if (region.kind === "open") return { rect: this.frameBounds(region.id), scale: 1 };
     const rects: Rect[] = [];
+    const named = new Set(region.ids);
     for (const id of region.ids) {
+      const rect = this.rectOf(id, state);
+      if (rect) rects.push(rect);
+    }
+    for (const id of this.edges.keys()) {
+      const ends = this.model.get(id)?.ends;
+      if (named.has(id) || !ends || !named.has(ends[0]) || !named.has(ends[1]) || !state.drawn.has(id)) continue;
       const rect = this.rectOf(id, state);
       if (rect) rects.push(rect);
     }
@@ -665,7 +700,9 @@ export class FlowView implements SceneView<FlowFrame> {
       const edge = this.edges.get(id);
       if (!edge) return undefined;
       const mid = edge.geometry.mid;
-      return edge.labelRect(state.objects.get(id)?.status) ?? { x: mid.x - 5, y: mid.y - 5, width: 10, height: 10 };
+      const label = edge.labelRect(state.objects.get(id)?.status);
+      const markRoom = this.layout.edgeLabels.get(id)?.markRoom ?? 0;
+      return label ? { ...label, x: label.x + markRoom, width: Math.max(1, label.width - markRoom) } : { x: mid.x - 5, y: mid.y - 5, width: 10, height: 10 };
     }
     if (object.type === "group") return this.groups.get(id)?.titleRect() ?? this.layout.rects.get(id);
     if (id === inner) {
@@ -696,7 +733,7 @@ export class FlowView implements SceneView<FlowFrame> {
     }
     for (const [id, view] of this.groups) {
       if (!state.drawn.has(id)) continue;
-      rects.push(view.titleRect());
+      rects.push(...view.titleRects());
     }
     for (const [id, view] of this.edges) {
       if (!state.drawn.has(id)) continue;
@@ -716,7 +753,7 @@ export class FlowView implements SceneView<FlowFrame> {
     }
     for (const packet of state.moment.packets) {
       const width = packetWidth(packet.label, packet.tone, this.env.measure);
-      const track = this.trackFor(step, `packet:${String(packet.index)}`, packet.hops, this.model.get(packet.path[0] ?? "")?.level ?? null, width);
+      const track = this.trackFor(step, `packet:${String(packet.index)}`, packet.hops, width);
       if (!track) continue;
       for (const hop of track.hops) {
         const stride = Math.max(8, width / 2);
@@ -731,50 +768,9 @@ export class FlowView implements SceneView<FlowFrame> {
     return out;
   }
 
-  private field(step: number, level: string | null): SpatialGrid {
-    const key = `${String(step)}|${level ?? ""}`;
-    const known = this.fields.get(key);
-    if (known) return known;
-    const state = this.state(step);
-    const inner = innermostOpen(state.lasting);
-    const grid = new SpatialGrid();
-    for (const [id, view] of this.nodes) {
-      if (this.model.get(id)?.level !== level || !state.drawn.has(id) || id === inner) continue;
-      grid.addRect(id, inflate(view.rect, 2));
-    }
-    for (const [id, view] of this.edges) {
-      if (this.model.get(id)?.level !== level || !state.drawn.has(id) || isStub(this.model, id, state.lasting)) continue;
-      grid.addLine(id, view.geometry.samples);
-      const label = view.labelRect(state.objects.get(id)?.status);
-      if (label) grid.addRect(id, label);
-    }
-    for (const [id, view] of this.groups) {
-      if (this.model.get(id)?.level !== level || !state.drawn.has(id)) continue;
-      grid.addLine(id, view.outline());
-      grid.addRect(id, view.titleRect());
-    }
-    const frame = level !== null ? this.layout.frames.get(level) : undefined;
-    if (frame) {
-      const r = frame.rect;
-      grid.addLine(level ?? "", [
-        { x: r.x, y: r.y },
-        { x: r.x + r.width, y: r.y },
-        { x: r.x + r.width, y: r.y + r.height },
-        { x: r.x, y: r.y + r.height },
-        { x: r.x, y: r.y },
-      ]);
-      grid.addRect(level ?? "", { x: r.x, y: r.y, width: r.width, height: frame.title });
-    }
-    this.fields.set(key, grid);
-    return grid;
-  }
-
-  private trackFor(step: number, key: string, hops: readonly { from: string; to: string; edge: string | null; forward: boolean }[], level: string | null, width: number): Track | null {
+  private trackFor(step: number, key: string, hops: readonly { from: string; to: string; edge: string | null; forward: boolean }[], width: number): Track | null {
     const cacheKey = `${String(step)}|${key}|${String(width)}`;
     if (this.tracks.has(cacheKey)) return this.tracks.get(cacheKey) ?? null;
-    const field = this.field(step, level);
-    const own = new Set<string>();
-    for (const hop of hops) if (hop.edge !== null) own.add(hop.edge);
     const out: TrackHop[] = [];
     let total = 0;
     const h = PACKET.height;
@@ -794,27 +790,14 @@ export class FlowView implements SceneView<FlowFrame> {
         return { x: (b.x - a.x) / d, y: (b.y - a.y) / d };
       };
       const extent = (d: Point) => Math.abs(d.x) * (width / 2) + Math.abs(d.y) * (h / 2) + PACKET.clear;
-      let lo = extent(direction(0, Math.min(len, 6)));
-      let hi = len - extent(direction(len, Math.max(0, len - 6)));
+      let lo = extent(direction(0, Math.min(len, TRACK.probe)));
+      let hi = len - extent(direction(len, Math.max(0, len - TRACK.probe)));
       if (hi < lo) {
         lo = len / 2;
         hi = len / 2;
       }
-      const skip = new Set([...own, hop.from, hop.to]);
-      const count = Math.max(1, Math.ceil((hi - lo) / TRACK.sample) + 1);
-      const blocked = new Uint8Array(count);
-      for (let i = 0; i < count; i++) {
-        const s = Math.min(hi, lo + i * TRACK.sample);
-        const p = line.at(len > 0 ? s / len : 0).point;
-        blocked[i] = field.hits({ x: p.x - width / 2 - TRACK.margin, y: p.y - h / 2 - TRACK.margin, width: width + 2 * TRACK.margin, height: h + 2 * TRACK.margin }, skip) ? 1 : 0;
-      }
-      const distance = new Float32Array(count).fill(Infinity);
-      for (let i = 0; i < count; i++) distance[i] = blocked[i] ? 0 : i > 0 ? (distance[i - 1] ?? Infinity) + TRACK.sample : Infinity;
-      for (let i = count - 2; i >= 0; i--) distance[i] = Math.min(distance[i] ?? Infinity, (distance[i + 1] ?? Infinity) + TRACK.sample);
-      const clear = new Float32Array(count);
-      for (let i = 0; i < count; i++) clear[i] = clamp01((distance[i] ?? Infinity) / TRACK.fadeClear);
-      out.push({ line, lo, hi, start: total, clear });
-      total += len;
+      out.push({ line, lo, hi, start: total });
+      total += hi - lo;
     }
     const track: Track = { hops: out, total, width };
     this.tracks.set(cacheKey, track);
@@ -822,34 +805,15 @@ export class FlowView implements SceneView<FlowFrame> {
   }
 
   private placePacket(track: Track, packet: PacketFrame): { point: Point; opacity: number } | null {
-    if (packet.still) {
-      for (let k = track.hops.length - 1; k >= 0; k--) {
-        const hop = track.hops[k] as TrackHop;
-        for (let i = hop.clear.length - 1; i >= 0; i--) {
-          if ((hop.clear[i] ?? 0) < 1) continue;
-          const s = Math.min(hop.hi, hop.lo + i * TRACK.sample);
-          return { point: hop.line.at(hop.line.length > 0 ? s / hop.line.length : 0).point, opacity: packet.opacity };
-        }
-      }
-      const last = track.hops[track.hops.length - 1];
-      if (!last) return null;
-      return { point: last.line.at(last.line.length > 0 ? last.hi / last.line.length : 1).point, opacity: packet.opacity };
-    }
+    const last = track.hops[track.hops.length - 1];
+    if (!last) return null;
+    const at = (hop: TrackHop, s: number): Point => hop.line.at(hop.line.length > 0 ? s / hop.line.length : 0).point;
+    if (packet.still) return { point: at(last, last.hi), opacity: packet.opacity };
     const d = packet.fraction * track.total;
-    let hop = track.hops[0];
+    let hop = track.hops[0] as TrackHop;
     for (const candidate of track.hops) if (d >= candidate.start - 0.001) hop = candidate;
-    if (!hop) return null;
-    const s = d - hop.start;
-    const shown = Math.min(hop.hi, Math.max(hop.lo, s));
-    const over = s < hop.lo ? hop.lo - s : s > hop.hi ? s - hop.hi : 0;
-    const endRoom = s < hop.lo ? hop.lo : hop.line.length - hop.hi;
-    const endFade = 1 - clamp01(over / Math.max(TRACK.fadeEnd, endRoom));
-    const index = (shown - hop.lo) / TRACK.sample;
-    const i0 = Math.max(0, Math.min(hop.clear.length - 1, Math.floor(index)));
-    const i1 = Math.min(hop.clear.length - 1, i0 + 1);
-    const k = index - i0;
-    const clear = (hop.clear[i0] ?? 1) * (1 - k) + (hop.clear[i1] ?? 1) * k;
-    return { point: hop.line.at(hop.line.length > 0 ? shown / hop.line.length : 0).point, opacity: packet.opacity * endFade * clear };
+    const s = Math.min(hop.hi, hop.lo + Math.max(0, d - hop.start));
+    return { point: at(hop, s), opacity: packet.opacity };
   }
 
   private prefixOf(id: string, frame: FlowFrame): string {
@@ -898,7 +862,7 @@ export class FlowView implements SceneView<FlowFrame> {
         level.packetViews.set(packet.key, view);
       }
       view.setup(packet.tone, packet.label);
-      const track = this.trackFor(frame.step, packet.key, packet.hops, packet.level, view.width);
+      const track = this.trackFor(frame.step, packet.key, packet.hops, view.width);
       const placed = track ? this.placePacket(track, packet) : null;
       if (!placed) continue;
       setAttr(view.root, "transform", translate(placed.point.x, placed.point.y));

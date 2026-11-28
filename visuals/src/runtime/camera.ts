@@ -1,3 +1,4 @@
+import { PICTURE } from "../core/picture.js";
 import type { Framing } from "../core/template.js";
 
 export interface Viewport {
@@ -14,8 +15,8 @@ export interface CameraView {
 }
 
 export const CAMERA = {
-  maxScale: 1.35,
-  pad: 36,
+  maxScale: PICTURE.maxScale,
+  pad: PICTURE.pad,
 } as const;
 
 function centre(viewport: Viewport): { x: number; y: number } {

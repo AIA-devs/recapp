@@ -158,7 +158,7 @@ class FlowStepChecks {
         usable = false;
         return;
       }
-      if (!state.visible.has(id)) {
+      if (!state.drawn.has(id)) {
         sink.error(nodePath, `${quote(id)} is not visible at this step, so a packet cannot pass it: ${this.refs.reason(id, state)}.`, this.refs.visibilityHint(id));
         usable = false;
       }
@@ -168,7 +168,7 @@ class FlowStepChecks {
       const a = packet.path[i] ?? "";
       const b = packet.path[i + 1] ?? "";
       const joining = this.model.edgesJoining(a, b);
-      if (joining.some((id) => state.visible.has(id))) continue;
+      if (joining.some((id) => state.drawn.has(id))) continue;
       if (joining.length > 0) {
         sink.error([...path, "path", i + 1], `The edge between ${quote(a)} and ${quote(b)} is not visible at this step.`, `Show ${quote(joining[0] ?? "")} in this step or earlier. ${this.refs.visibilityHint(joining[0] ?? "")}`);
       } else {

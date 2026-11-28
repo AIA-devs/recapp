@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LIMITS } from "./core/limits.js";
 import { TEMPLATES } from "./templates/index.js";
 
 export interface CatalogIndex {
@@ -41,7 +42,10 @@ export function buildCatalog(examples: ReadonlyMap<string, unknown>): { index: C
     const scene = examples.get(definition.name) as Record<string, unknown> | undefined;
     if (!scene) throw new Error(`No example for the template "${definition.name}".`);
     const { template: _template, steps, version: _version, ...data } = scene;
-    templates.push({ name: definition.name, summary: definition.summary, dataSchema: schemaOf(parts.data), stepSchema: schemaOf(parts.step), example: { data, steps: steps as unknown[] } });
+    const stepSchema = schemaOf(parts.step) as Record<string, unknown>;
+    const defs = (stepSchema["$defs"] as Record<string, unknown> | undefined) ?? {};
+    stepSchema["$defs"] = { ...defs, steps: { description: "The list of steps of a visual: one to 24 of these", type: "array", minItems: LIMITS.stepsHard.min, maxItems: LIMITS.stepsHard.max, items: { $ref: "#" } } };
+    templates.push({ name: definition.name, summary: definition.summary, dataSchema: schemaOf(parts.data), stepSchema, example: { data, steps: steps as unknown[] } });
   }
   return { index: { version: 1, templates: templates.map(({ name, summary }) => ({ name, summary })) }, templates };
 }

@@ -117,7 +117,7 @@ export function computeFlowFrame(model: FlowModel, machine: FlowMachine, step: n
   let loops = motion === "full" && (packets.length > 0 || timeline.packetSpan !== null || cur.pulse.length > 0);
   if (motion === "full" && !loops) {
     for (const [id, state] of cur.objects) {
-      if (state.status === "busy" && cur.visible.has(id)) {
+      if (state.status === "busy" && cur.drawn.has(id)) {
         loops = true;
         break;
       }

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "invoice-pdf-checklist",
+  "template": "checklist",
+  "title": "Invoice PDFs: what was asked and what was done",
+  "summary": "Invoices can be downloaded as PDFs with the logo and totals. Totals cover one currency only, page numbers are missing, and emailing the PDF was dropped by agreement.",
+  "asks": [
+    {"id": "logo", "label": "Logo in the header", "details": ["The company logo from the settings"]},
+    {"id": "totals", "label": "Totals with tax", "details": ["Net, tax and gross at the bottom"], "outcome": "One currency per invoice only"},
+    {"id": "pages", "label": "Page numbers", "details": ["Page 2 of 3 on every page"], "outcome": "The PDF library cannot count pages yet"},
+    {"id": "download", "label": "Download from the list", "details": ["A button on each invoice row"]},
+    {"id": "email", "label": "Attach to reminders", "outcome": "Agreed: the reminder links to the PDF"}
+  ],
+  "work": [
+    {"id": "template", "label": "Invoice PDF template", "answers": ["logo", "totals"], "hidden": true, "ref": [{"file": "app/invoices/pdf/InvoicePdf.tsx", "line": 14, "symbol": "InvoicePdf"}]},
+    {"id": "tax", "label": "Tax totals per rate", "answers": ["totals"], "hidden": true, "ref": [{"file": "app/invoices/totals.ts", "line": 8, "symbol": "taxTotals"}]},
+    {"id": "route", "label": "GET /invoices/:id/pdf", "answers": ["download"], "hidden": true, "ref": [{"file": "app/invoices/routes.ts", "line": 52, "symbol": "getInvoicePdf"}]},
+    {"id": "button", "label": "Download button", "answers": ["download"], "hidden": true, "ref": [{"file": "app/invoices/InvoiceRow.tsx", "line": 31, "symbol": "DownloadPdf"}]},
+    {"id": "fonts", "label": "Embedded fonts", "details": ["Names with umlauts printed as boxes"], "hidden": true, "ref": [{"file": "app/invoices/pdf/fonts.ts"}]}
+  ],
+  "risks": [
+    {"id": "long", "label": "Long invoices untested", "level": "medium", "details": ["Only tried up to three pages"], "about": ["template", "pages"], "hidden": true},
+    {"id": "size", "label": "PDFs of about 2 MB", "level": "low", "details": ["The embedded fonts make most of it"], "about": ["fonts"], "hidden": true}
+  ],
+  "steps": [
+    {"part": "Asked", "say": "Five things were asked for the invoice PDF. None of them is checked yet."},
+    {"say": "The company logo from the settings now sits in the header of every invoice.", "show": ["template"], "check": {"logo": "done"}, "focus": ["logo", "template"]},
+    {"say": "Totals with tax are only partly done. Net, tax and gross are there, but an invoice can use only one currency.", "show": ["tax"], "check": {"totals": "partly"}, "focus": ["totals", "template", "tax"]},
+    {"say": "Page numbers are not done, because the PDF library cannot count the pages yet.", "check": {"pages": "not-done"}, "focus": ["pages"]},
+    {"say": "Each row of the invoice list now has a download button, which calls a new route that builds the PDF.", "show": ["route", "button"], "check": {"download": "done"}, "focus": ["download", "route", "button"]},
+    {"say": "Attaching the PDF to reminder emails was dropped. You agreed that the reminder links to the PDF instead.", "check": {"email": "dropped"}, "focus": ["email"]},
+    {"part": "Not asked", "say": "One piece of work was not asked for. The fonts are now embedded, because names with umlauts printed as empty boxes.", "show": ["fonts"], "focus": ["fonts"]},
+    {"part": "Open risks", "say": "Two risks remain. Invoices longer than three pages were never tried, and each PDF is about two megabytes because of the fonts.", "show": ["long", "size"], "focus": ["long", "size"]}
+  ]
+}

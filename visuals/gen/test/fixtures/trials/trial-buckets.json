@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "analytics-batches",
+  "template": "buckets",
+  "title": "Analytics events are sent four at a time",
+  "summary": "The tracker used to send every event in its own request. It now collects events into a batch of four, and keeps a failed batch to send again.",
+  "buckets": [
+    {"id": "events", "kind": "queue", "label": "Tracked events", "sublabel": "in the browser", "holds": ["e1", "e2", "e3"], "ref": [{"file": "web/src/analytics/tracker.ts", "line": 14, "symbol": "track"}]},
+    {"id": "batch", "kind": "batch", "label": "Batch", "sublabel": "flushes at 4", "capacity": 4, "hidden": true, "change": "added", "ref": [{"file": "web/src/analytics/batch.ts", "line": 7, "symbol": "EventBatch"}], "data": {"max size": 4, "max wait": "5 s"}},
+    {"id": "sent", "kind": "list", "label": "Sent", "sublabel": "analytics API"},
+    {"id": "kept", "kind": "list", "label": "Kept", "sublabel": "for the next visit", "hidden": true, "change": "added", "note": "A batch that failed to send is stored and sent again when the page is next opened."}
+  ],
+  "items": [
+    {"id": "e1", "label": "View /home"},
+    {"id": "e2", "label": "Click Buy"},
+    {"id": "e3", "label": "Search"},
+    {"id": "e4", "label": "Scroll"},
+    {"id": "e5", "label": "View /cart"},
+    {"id": "e6", "label": "Sign-up"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "Every event the page tracks waits in the browser until it is sent to the analytics service."},
+    {"say": "Before this change each event went out at once, in a request of its own.", "holds": {"sent": ["e1"]}, "set": {"sent": {"badge": "1 call"}}, "focus": ["events", "sent"]},
+    {"part": "After", "title": "Events wait in a batch", "say": "Now events are collected into a batch instead.", "show": ["batch"], "holds": {"batch": ["e2", "e3"]}, "focus": ["batch"]},
+    {"say": "Two more events arrive, and the batch is full at four.", "holds": {"batch": ["e2", "e3", "e4", "e5"]}, "focus": ["batch"], "callout": [{"at": "batch", "text": "A batch also goes after five seconds"}]},
+    {"say": "The full batch goes out in one request, so four events cost one call.", "holds": {"sent": ["e1", "e2", "e3", "e4", "e5"]}, "set": {"sent": {"badge": "2 calls"}}, "focus": ["sent"]},
+    {"part": "When sending fails", "say": "A new event starts the next batch.", "holds": {"batch": ["e6"]}, "focus": ["batch"]},
+    {"say": "If the request fails, the batch is not lost: it is kept and sent again on the next visit.", "show": ["kept"], "holds": {"kept": ["e6"]}, "set": {"e6": {"status": "error"}}, "focus": ["kept"]},
+    {"title": "Fewer calls, nothing lost", "say": "Events now cost a quarter of the requests, and a failed batch waits for the next visit instead of being dropped.", "pulse": ["sent", "kept"]}
+  ]
+}
