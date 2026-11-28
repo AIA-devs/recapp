@@ -21,14 +21,14 @@ describe("flow-order-emails: every step", () => {
 
   it("step 1", () =>
     expect(table(steps, 1)).toEqual({
-      rows: ["focus [customer,web,api] 0+800", "packet:0 [customer,web,api] 0+2400", "set:api [api] 2400+300"],
-      minMs: 2700,
+      rows: ["focus [customer,web,api] 0+800", "packet:0 [customer,web,api] 0+4800", "set:api [api] 4800+300"],
+      minMs: 5100,
     }));
 
   it("step 2", () =>
     expect(table(steps, 2)).toEqual({
-      rows: ["focus [api,db] 0+800", "packet:0 [api,db] 0+1200", "set:db [db] 1200+300"],
-      minMs: 1500,
+      rows: ["focus [api,db] 0+800", "packet:0 [api,db] 0+2400", "set:db [db] 2400+300"],
+      minMs: 2700,
     }));
 
   it("step 3 matches the hand table of review round 4", () =>
@@ -37,12 +37,12 @@ describe("flow-order-emails: every step", () => {
         "camera [api] 0+800",
         "open [api] 0+800",
         "focus [] 800+800",
-        "packet:0 [handler,validate] 800+1200",
-        "packet:1 [handler,save] 2000+1200",
-        "packet:2 [handler,publish] 3200+1200",
-        "pulse:publish [publish] 4400+300",
+        "packet:0 [handler,validate] 800+2400",
+        "packet:1 [handler,save] 3200+2400",
+        "packet:2 [handler,publish] 5600+2400",
+        "pulse:publish [publish] 8000+300",
       ],
-      minMs: 4700,
+      minMs: 8300,
     }));
 
   it("step 4 matches the hand table of review round 4", () =>
@@ -53,11 +53,11 @@ describe("flow-order-emails: every step", () => {
         "set:api [api] 800+800",
         "focus [api,queue,web] 800+800",
         "callout:0 [api] 800+300",
-        "packet:0 [api,queue] 800+1200",
-        "set:queue [queue] 2000+300",
-        "packet:1 [api,web] 2000+1200",
+        "packet:0 [api,queue] 800+2400",
+        "set:queue [queue] 3200+300",
+        "packet:1 [api,web] 3200+2400",
       ],
-      minMs: 3200,
+      minMs: 5600,
     }));
 
   it("step 5", () =>
@@ -68,11 +68,11 @@ describe("flow-order-emails: every step", () => {
         "set:api [api] 800+800",
         "focus [queue,mailer,provider] 800+800",
         "title [] 800+300",
-        "packet:0 [queue,mailer] 800+1200",
-        "set:mailer [mailer] 2000+300",
-        "packet:1 [mailer,provider] 2000+1200",
+        "packet:0 [queue,mailer] 800+2400",
+        "set:mailer [mailer] 3200+300",
+        "packet:1 [mailer,provider] 3200+2400",
       ],
-      minMs: 3200,
+      minMs: 5600,
     }));
 
   it("step 6", () =>
@@ -81,17 +81,17 @@ describe("flow-order-emails: every step", () => {
         "camera [] 0+800",
         "set:mailer [mailer] 800+800",
         "focus [mailer,provider,db] 800+800",
-        "packet:0 [mailer,provider] 800+1200",
-        "set:provider [provider] 2000+300",
-        "pulse:provider [provider] 2000+300",
+        "packet:0 [mailer,provider] 800+2400",
+        "set:provider [provider] 3200+300",
+        "pulse:provider [provider] 3200+300",
       ],
-      minMs: 2300,
+      minMs: 3500,
     }));
 
   it("step 7", () =>
     expect(table(steps, 7)).toEqual({
-      rows: ["set:provider [provider] 0+800", "set:mailer [mailer] 0+800", "focus [] 0+800", "packet:0 [mailer,provider,customer] 0+2400", "pulse:customer [customer] 2400+300"],
-      minMs: 2700,
+      rows: ["set:provider [provider] 0+800", "set:mailer [mailer] 0+800", "focus [] 0+800", "packet:0 [mailer,provider,customer] 0+4800", "pulse:customer [customer] 4800+300"],
+      minMs: 5100,
     }));
 
   it("lists chapters, titles and narration", () => {
@@ -109,12 +109,12 @@ describe("flow-order-emails: every step", () => {
 describe("flow-two-databases: every step", () => {
   const steps = listSteps(example("flow-two-databases"));
 
-  it("step 0", () => expect(table(steps, 0)).toEqual({ rows: ["packet:0 [api,primary] 0+1200"], minMs: 1200 }));
+  it("step 0", () => expect(table(steps, 0)).toEqual({ rows: ["packet:0 [api,primary] 0+2400"], minMs: 2400 }));
 
   it("step 1", () =>
     expect(table(steps, 1)).toEqual({
-      rows: ["focus [reports,primary] 0+800", "title [] 0+300", "packet:0 [reports,primary] 0+1200", "set:primary [primary] 1200+300"],
-      minMs: 1500,
+      rows: ["focus [reports,primary] 0+800", "title [] 0+300", "packet:0 [reports,primary] 0+2400", "set:primary [primary] 2400+300"],
+      minMs: 2700,
     }));
 
   it("step 2 matches the hand table of review round 4", () =>
@@ -124,16 +124,16 @@ describe("flow-two-databases: every step", () => {
         "appear:primary->replica [primary->replica] 0+800",
         "set:primary [primary] 0+800",
         "focus [] 0+800",
-        "packet:0 [primary,replica] 800+1200",
-        "pulse:replica [replica] 2000+300",
+        "packet:0 [primary,replica] 800+2400",
+        "pulse:replica [replica] 3200+300",
       ],
-      minMs: 2300,
+      minMs: 3500,
     }));
 
   it("step 3", () =>
     expect(table(steps, 3)).toEqual({
-      rows: ["appear:reports->replica [reports->replica] 0+800", "mark:reports-old [reports-old] 0+800", "focus [reports,replica,reports-old] 0+800", "packet:0 [reports,replica] 800+1200"],
-      minMs: 2000,
+      rows: ["appear:reports->replica [reports->replica] 0+800", "mark:reports-old [reports-old] 0+800", "focus [reports,replica,reports-old] 0+800", "packet:0 [reports,replica] 800+2400"],
+      minMs: 3200,
     }));
 
   it("step 4", () =>
@@ -143,11 +143,11 @@ describe("flow-two-databases: every step", () => {
         "focus [] 0+800",
         "callout:0 [replica] 0+300",
         "title [] 0+300",
-        "packet:0 [api,primary] 0+1200",
-        "packet:1 [primary,replica] 1200+1200",
-        "packet:2 [reports,replica] 2400+1200",
+        "packet:0 [api,primary] 0+2400",
+        "packet:1 [primary,replica] 2400+2400",
+        "packet:2 [reports,replica] 4800+2400",
       ],
-      minMs: 3600,
+      minMs: 7200,
     }));
 });
 
@@ -167,12 +167,12 @@ describe("deck-catalog-cache", () => {
   });
 
   it("flat step 3 cross-fades from the previous scene, as the example of 3.8 says", () =>
-    expect(table(steps, 3)).toEqual({ rows: ["packet:0 [shop,catalog,cache] 800+2400", "set:cache [cache] 3200+300", "scene [] 0+800"].sort((a, b) => order(a) - order(b)), minMs: 3500 }));
+    expect(table(steps, 3)).toEqual({ rows: ["packet:0 [shop,catalog,cache] 800+4800", "set:cache [cache] 5600+300", "scene [] 0+800"].sort((a, b) => order(a) - order(b)), minMs: 5900 }));
 
   it("flat step 4", () =>
     expect(table(steps, 4)).toEqual({
-      rows: ["set:cache [cache] 0+800", "set:catalog->db [catalog->db] 0+800", "focus [shop,catalog,cache] 0+800", "packet:0 [cache,catalog,shop] 0+2400"],
-      minMs: 2400,
+      rows: ["set:cache [cache] 0+800", "set:catalog->db [catalog->db] 0+800", "focus [shop,catalog,cache] 0+800", "packet:0 [cache,catalog,shop] 0+4800"],
+      minMs: 4800,
     }));
 
   it("flat step 5 matches the hand table of review round 4", () =>
@@ -181,12 +181,12 @@ describe("deck-catalog-cache", () => {
         "set:catalog->db [catalog->db] 0+800",
         "focus [] 0+800",
         "callout:0 [admin->cache] 0+300",
-        "packet:0 [admin,db] 0+1200",
-        "packet:1 [admin,cache] 0+1200",
-        "set:cache [cache] 1200+300",
-        "set:db [db] 1200+300",
+        "packet:0 [admin,db] 0+2400",
+        "packet:1 [admin,cache] 0+2400",
+        "set:cache [cache] 2400+300",
+        "set:db [db] 2400+300",
       ],
-      minMs: 1500,
+      minMs: 2700,
     }));
 });
 
@@ -257,17 +257,17 @@ describe("the schedule rules", () => {
 
   it("a waiting change follows the earliest arrival at its node, not a pass through it", () => {
     const step = listSteps(withStep({ send: [{ path: ["web", "api", "db"] }, { path: ["db", "api"] }], set: { api: { status: "active" } } }))[1];
-    expect(rows(step?.actions ?? [])).toEqual(["packet:0 [web,api,db] 0+2400", "packet:1 [db,api] 2400+1200", "set:api [api] 3600+300"]);
+    expect(rows(step?.actions ?? [])).toEqual(["packet:0 [web,api,db] 0+4800", "packet:1 [db,api] 4800+2400", "set:api [api] 7200+300"]);
   });
 
   it("a mark and a pulse on an edge never wait", () => {
     const step = listSteps(withStep({ send: [{ path: ["web", "api"] }], mark: { "web->api": "changed" }, pulse: ["web->api"] }))[1];
-    expect(rows(step?.actions ?? [])).toEqual(["mark:web->api [web->api] 0+800", "pulse:web->api [web->api] 0+300", "packet:0 [web,api] 0+1200"]);
+    expect(rows(step?.actions ?? [])).toEqual(["mark:web->api [web->api] 0+800", "pulse:web->api [web->api] 0+300", "packet:0 [web,api] 0+2400"]);
   });
 
   it("packets with previous fly together and the next group waits for all of them", () => {
     const step = listSteps(withStep({ send: [{ path: ["web", "api", "db"] }, { path: ["web", "api"], with: "previous" }, { path: ["db", "api"] }] }))[1];
-    expect(rows(step?.actions ?? [])).toEqual(["packet:0 [web,api,db] 0+2400", "packet:1 [web,api] 0+1200", "packet:2 [db,api] 2400+1200"]);
+    expect(rows(step?.actions ?? [])).toEqual(["packet:0 [web,api,db] 0+4800", "packet:1 [web,api] 0+2400", "packet:2 [db,api] 4800+2400"]);
   });
 
   it("duplicate ids in pulse give one action", () => {
@@ -290,17 +290,17 @@ describe("retiming", () => {
   it("moves one action and keeps the others at their default start", () => {
     const timeline = schedule(engine.seeds(3), { retiming: new Map([["packet:0", 1500]]) });
     expect(timeline.byId.get("packet:0")?.start).toBe(1500);
-    expect(timeline.byId.get("packet:1")?.start).toBe(2000);
+    expect(timeline.byId.get("packet:1")?.start).toBe(3200);
     expect(timeline.byId.get("focus")?.start).toBe(800);
   });
 
   it("a waiting change follows its moved packet unless moved itself", () => {
     const moved = schedule(engine.seeds(3), { retiming: new Map([["packet:2", 5000]]) });
-    expect(moved.byId.get("pulse:publish")?.start).toBe(6200);
-    expect(moved.runEnd).toBe(6500);
+    expect(moved.byId.get("pulse:publish")?.start).toBe(7400);
+    expect(moved.runEnd).toBe(7700);
     const both = schedule(engine.seeds(3), { retiming: new Map([["packet:2", 5000], ["pulse:publish", 100]]) });
     expect(both.byId.get("pulse:publish")?.start).toBe(100);
-    expect(both.runEnd).toBe(6200);
+    expect(both.runEnd).toBe(7400);
   });
 
   it("reorders the list by the new starts", () => {
@@ -320,13 +320,13 @@ describe("reduced motion", () => {
       "focus [] 800+200",
       "pulse:publish [publish] 800+200",
       "packet:0 [handler,validate] 800+200",
-      "packet:1 [handler,save] 2000+200",
-      "packet:2 [handler,publish] 3200+200",
+      "packet:1 [handler,save] 3200+200",
+      "packet:2 [handler,publish] 5600+200",
     ]);
-    expect(timeline.runEnd).toBe(3400);
+    expect(timeline.runEnd).toBe(5800);
   });
 
   it("does not change minMs, which describes full motion", () => {
-    expect(listSteps(example("flow-order-emails"))[3]?.minMs).toBe(4700);
+    expect(listSteps(example("flow-order-emails"))[3]?.minMs).toBe(8300);
   });
 });

@@ -1,0 +1,320 @@
+{
+  "template": "table",
+  "data": {
+    "title": "What the header-reading ClientIPFrom* calls do after the fix",
+    "summary": "Each row is one way to call a header-reading ClientIPFrom* middleware: what it did before and after #1214, whether it now checks r.RemoteAddr, and what an invalid CIDR does.",
+    "tables": [
+      {
+        "id": "client-ip-calls",
+        "label": "ClientIPFrom* calls",
+        "note": "One row per way of calling the ClientIPFrom* middlewares in middleware/client_ip.go that read a forwarded header, showing their behavior before and after the fix.",
+        "ref": [
+          {
+            "file": "middleware/client_ip.go",
+            "line": 121,
+            "symbol": "ClientIPFromXFF"
+          },
+          {
+            "file": "middleware/client_ip.go",
+            "line": 60,
+            "symbol": "ClientIPFromHeader"
+          },
+          {
+            "file": "middleware/client_ip.go",
+            "line": 182,
+            "symbol": "ClientIPFromXFFTrustedProxies"
+          }
+        ],
+        "columns": [
+          {
+            "id": "call",
+            "label": "call",
+            "sublabel": "shown without ClientIPFrom",
+            "note": "The middleware constructor and its arguments, with the ClientIPFrom prefix left off to keep cells short."
+          },
+          {
+            "id": "before",
+            "label": "before",
+            "sublabel": "167e1e3",
+            "note": "What the call did before this change."
+          },
+          {
+            "id": "after",
+            "label": "after",
+            "sublabel": "7f9b744",
+            "note": "What the call does after this change."
+          },
+          {
+            "id": "peer-check",
+            "label": "checks RemoteAddr",
+            "sublabel": "untrustedPeer",
+            "change": "added",
+            "note": "untrustedPeer parses r.RemoteAddr and reports whether it is outside the prefixes. If it is, that peer is the client IP and the header is ignored.",
+            "ref": [
+              {
+                "file": "middleware/client_ip.go",
+                "line": 289,
+                "symbol": "untrustedPeer"
+              }
+            ],
+            "data": {
+              "no prefixes": "every peer trusted",
+              "unparseable peer": "no client IP set"
+            }
+          },
+          {
+            "id": "bad-cidr",
+            "label": "invalid CIDR",
+            "sublabel": "mustParsePrefixes",
+            "change": "added",
+            "note": "mustParsePrefixes calls netip.MustParsePrefix on each prefix. A bad CIDR panics when the middleware is built, in ClientIPFromXFF and ClientIPFromHeader alike.",
+            "ref": [
+              {
+                "file": "middleware/client_ip.go",
+                "line": 278,
+                "symbol": "mustParsePrefixes"
+              }
+            ],
+            "data": {
+              "uses": "netip.MustParsePrefix"
+            }
+          }
+        ],
+        "rows": [
+          {
+            "id": "xff-prefixes",
+            "change": "changed",
+            "cells": {
+              "call": "XFF(prefixes…)",
+              "before": "walks XFF for any peer",
+              "after": "untrusted peer is client",
+              "peer-check": "yes",
+              "bad-cidr": "panics at startup"
+            },
+            "note": "Before, X-Forwarded-For was walked no matter who opened the connection. Now, if the peer is outside the prefixes, the peer is the client IP and the header is ignored.",
+            "ref": [
+              {
+                "file": "middleware/client_ip.go",
+                "line": 121,
+                "symbol": "ClientIPFromXFF"
+              },
+              {
+                "file": "middleware/client_ip.go",
+                "line": 129,
+                "symbol": "ClientIPFromXFF"
+              }
+            ]
+          },
+          {
+            "id": "xff-none",
+            "change": "changed",
+            "cells": {
+              "call": "XFF()",
+              "before": "rightmost XFF entry",
+              "after": "panics at startup",
+              "peer-check": "n/a (panics)",
+              "bad-cidr": "n/a (no CIDRs)"
+            },
+            "note": "This call used to return the rightmost XFF entry. Now it panics at startup, and the panic message points to ClientIPFromXFFTrustedProxies(1) for trusting any peer.",
+            "ref": [
+              {
+                "file": "middleware/client_ip.go",
+                "line": 123,
+                "symbol": "ClientIPFromXFF"
+              }
+            ],
+            "data": {
+              "panic hint": "XFFTrustedProxies(1)"
+            }
+          },
+          {
+            "id": "xff-local",
+            "change": "changed",
+            "cells": {
+              "call": "XFF(\"127.0.0.1/32\", …)",
+              "before": "walks XFF for any peer",
+              "after": "XFF only from localhost",
+              "peer-check": "yes",
+              "bad-cidr": "panics at startup"
+            },
+            "note": "The doc comment's fix for one proxy on localhost, e.g. nginx: ClientIPFromXFF(\"127.0.0.1/32\", \"::1/128\"). XFF is read only when the peer is loopback.",
+            "ref": [
+              {
+                "file": "middleware/client_ip.go",
+                "line": 111
+              },
+              {
+                "file": "middleware/client_ip.go",
+                "line": 121,
+                "symbol": "ClientIPFromXFF"
+              }
+            ],
+            "data": {
+              "also pass": "::1/128"
+            }
+          },
+          {
+            "id": "header-plain",
+            "cells": {
+              "call": "Header(name)",
+              "before": "last header value",
+              "after": "unchanged",
+              "peer-check": "every peer trusted",
+              "bad-cidr": "n/a (no CIDRs)"
+            },
+            "note": "With no prefixes, untrustedPeer trusts every peer, so the last header value is read as before. A firewall must still keep direct clients out.",
+            "ref": [
+              {
+                "file": "middleware/client_ip.go",
+                "line": 60,
+                "symbol": "ClientIPFromHeader"
+              },
+              {
+                "file": "middleware/client_ip.go",
+                "line": 290,
+                "symbol": "untrustedPeer"
+              }
+            ]
+          },
+          {
+            "id": "header-prefixes",
+            "change": "added",
+            "cells": {
+              "call": "Header(name, prefixes…)",
+              "before": "no such argument",
+              "after": "untrusted peer is client",
+              "peer-check": "yes",
+              "bad-cidr": "panics at startup"
+            },
+            "note": "New optional trustedIPPrefixes. The header is read only when r.RemoteAddr is inside them; otherwise r.RemoteAddr is the client IP, as with nginx set_real_ip_from.",
+            "ref": [
+              {
+                "file": "middleware/client_ip.go",
+                "line": 60,
+                "symbol": "ClientIPFromHeader"
+              },
+              {
+                "file": "middleware/client_ip.go",
+                "line": 66,
+                "symbol": "ClientIPFromHeader"
+              }
+            ]
+          },
+          {
+            "id": "trusted-proxies",
+            "cells": {
+              "call": "XFFTrustedProxies(n)",
+              "before": "Nth XFF entry from right",
+              "after": "unchanged",
+              "peer-check": "never",
+              "bad-cidr": "n/a (no CIDRs)"
+            },
+            "note": "Unchanged. It reads only X-Forwarded-For and never looks at r.RemoteAddr. It is for proxies whose IPs you don't know, so a firewall must keep direct clients out.",
+            "ref": [
+              {
+                "file": "middleware/client_ip.go",
+                "line": 182,
+                "symbol": "ClientIPFromXFFTrustedProxies"
+              },
+              {
+                "file": "middleware/client_ip.go",
+                "line": 190,
+                "symbol": "ClientIPFromXFFTrustedProxies"
+              }
+            ],
+            "data": {
+              "panics if": "numTrustedProxies < 1"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "The calls",
+      "say": "Each row is one way to call a ClientIPFrom middleware that reads a forwarded header: the XFF one with prefixes, with none, or with localhost; the header one without and with prefixes; and the trusted-proxies count. Beside each is what it did before the fix and what it does now.",
+      "focus": [
+        "client-ip-calls.call",
+        "client-ip-calls.before",
+        "client-ip-calls.after"
+      ]
+    },
+    {
+      "part": "ClientIPFromXFF",
+      "say": "With prefixes, ClientIPFromXFF now runs the peer check from the flow before: an untrusted peer is the client IP. That is the new answer in this row.",
+      "focus": [
+        "client-ip-calls#xff-prefixes"
+      ],
+      "pulse": [
+        "client-ip-calls#xff-prefixes.after"
+      ]
+    },
+    {
+      "say": "Calling ClientIPFromXFF with no prefixes used to return the rightmost X-Forwarded-For entry. Now it panics at startup, and the panic message points to ClientIPFromXFFTrustedProxies with a count of one.",
+      "focus": [
+        "client-ip-calls#xff-none"
+      ],
+      "pulse": [
+        "client-ip-calls#xff-none.after"
+      ],
+      "callout": [
+        {
+          "at": "client-ip-calls#xff-none.after",
+          "text": "use ClientIPFromXFFTrustedProxies(1) to trust any peer"
+        }
+      ]
+    },
+    {
+      "say": "For a single proxy on the same machine, like nginx on localhost, the doc comment now says to pass the proxy's addresses instead. X-Forwarded-For is then read only when the connection comes from the IPv4 or IPv6 loopback address.",
+      "focus": [
+        "client-ip-calls#xff-local"
+      ],
+      "callout": [
+        {
+          "at": "client-ip-calls#xff-local.call",
+          "text": "ClientIPFromXFF(\"127.0.0.1/32\", \"::1/128\")"
+        }
+      ]
+    },
+    {
+      "part": "ClientIPFromHeader",
+      "say": "ClientIPFromHeader now takes optional trusted prefixes and runs the same peer check. The header is read only when the peer is inside them; any other peer is the client IP, as with nginx set_real_ip_from.",
+      "focus": [
+        "client-ip-calls#header-prefixes"
+      ],
+      "pulse": [
+        "client-ip-calls#header-prefixes.peer-check"
+      ]
+    },
+    {
+      "say": "Without prefixes, ClientIPFromHeader trusts every peer and reads the last header value, the same as before. That setup still needs a firewall so that only your proxy can reach the server.",
+      "focus": [
+        "client-ip-calls#header-plain"
+      ],
+      "pulse": [
+        "client-ip-calls#header-plain.after"
+      ]
+    },
+    {
+      "part": "Unchanged",
+      "say": "ClientIPFromXFFTrustedProxies is unchanged. It takes the entry a fixed number of hops from the right of X-Forwarded-For and never looks at the TCP peer, so it is for proxies whose addresses you can't list, behind a firewall.",
+      "focus": [
+        "client-ip-calls#trusted-proxies"
+      ],
+      "pulse": [
+        "client-ip-calls#trusted-proxies.peer-check"
+      ]
+    },
+    {
+      "part": "Bad prefixes",
+      "say": "Both calls that take prefixes now parse them with one shared helper, must parse prefixes, so a malformed CIDR panics at startup. ClientIPFromXFF already panicked on one before; for ClientIPFromHeader this comes with the new argument.",
+      "focus": [
+        "client-ip-calls.bad-cidr"
+      ],
+      "pulse": [
+        "client-ip-calls#header-prefixes.bad-cidr"
+      ]
+    }
+  ]
+}

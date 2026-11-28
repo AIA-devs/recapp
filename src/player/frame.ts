@@ -1,10 +1,10 @@
-import type { Beat, Box, Failure, Point, PointScene, Presentation, Segment, Snapshot, Timeline } from "../presentation.js";
+import type { Box, Failure, Point, PointScene, Presentation, Segment, Snapshot, Timeline } from "../presentation.js";
 import { estimateCues, splitSentences, type Cue, type CueSource } from "./sentences.js";
 import { spokenCount, timeTokens, tokensOf, type TimedToken } from "./words.js";
-import { segmentIndexAt, SWAP_AT } from "./timeline.js";
+import { aimShare, clickShare, resultShare, segmentPace, travelled, typedAt, type ActionPace } from "./pace.js";
+import { eased } from "./scroll.js";
+import { segmentIndexAt } from "./timeline.js";
 
-export const MOVE_UNTIL = 0.6;
-export const RING_UNTIL = 0.9;
 export const RING_SCALE_FROM = 0.4;
 export const RING_SCALE_GROWTH = 0.9;
 
@@ -31,11 +31,17 @@ export interface SceneFrame {
   since: number;
 }
 
+export interface PagePicture {
+  height: number;
+  scroll: number;
+}
+
 export interface Picture {
   snapshotId: number;
   file: string;
   url: string;
   before: boolean;
+  page?: PagePicture;
 }
 
 export interface ShowCue extends Cue {
@@ -44,26 +50,51 @@ export interface ShowCue extends Cue {
   words?: TimedToken[];
 }
 
-export type StageLayout = "browser" | "split" | "diagram";
+export type StageLayout = "browser" | "diagram";
 
-export type Surface = "page" | "visual";
+export interface StageChoice {
+  layout: StageLayout;
+  at: number;
+}
 
-export interface SurfaceChosen {
-  surface: Surface;
+export interface StageUse {
   pageInUse: boolean;
+  chosen: StageChoice | null;
+  time: number;
+  playing: boolean;
 }
 
-export function heldSurfaces(layout: StageLayout, pageInUse: boolean): Surface[] {
-  if (layout === "browser") return ["page"];
-  return layout === "split" || pageInUse ? ["page", "visual"] : ["visual"];
+export function shownLayout(layout: StageLayout, use: StageUse): StageLayout {
+  if (use.chosen !== null && use.chosen.at === use.time && !use.playing) return use.chosen.layout;
+  return use.pageInUse ? "browser" : layout;
 }
 
-export function shownSurface(frame: Pick<Frame, "layout" | "surface">, pageInUse: boolean, chosen: SurfaceChosen | null = null, pointed = false): Surface {
-  const held = heldSurfaces(frame.layout, pageInUse);
-  if (held.length === 1) return held[0] ?? "page";
-  if (chosen && chosen.pageInUse === pageInUse) return chosen.surface;
-  if (pointed) return "visual";
-  return pageInUse ? "page" : frame.surface;
+export function otherLayout(layout: StageLayout): StageLayout {
+  return layout === "browser" ? "diagram" : "browser";
+}
+
+export function stageSwitchTo(mixed: boolean, layout: StageLayout, use: StageUse): StageLayout | null {
+  return mixed ? otherLayout(shownLayout(layout, use)) : null;
+}
+
+export class StageChoices {
+  private chosen: StageChoice | null = null;
+  private readonly listeners = new Set<() => void>();
+
+  readonly get = (): StageChoice | null => this.chosen;
+
+  set(chosen: StageChoice | null): void {
+    if (chosen === this.chosen) return;
+    this.chosen = chosen;
+    for (const listener of [...this.listeners]) listener();
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
 }
 
 export interface Show {
@@ -77,7 +108,8 @@ export interface Show {
   cues: ShowCue[];
   firstCue: number[];
   stepSince: (number | null)[];
-  surfaces: Surface[];
+  layouts: StageLayout[];
+  mixed: boolean[];
 }
 
 export interface ShowSource {
@@ -93,28 +125,24 @@ export interface Frame {
   pointIndex: number;
   beatIndex: number;
   progress: number;
+  elapsed: number;
+  pace: ActionPace | null;
   cueIndex: number;
   caption: string;
   spokenWords: number | null;
   acting: boolean;
   title: string;
   picture: Picture | null;
+  coming: string[];
   address: string;
   cursor: Position | null;
   ring: Ring | null;
+  typed: string | null;
   failure: string | null;
   diagram: Diagram | null;
   scene: SceneFrame | null;
   layout: StageLayout;
-  surface: Surface;
-}
-
-export interface StageVisual {
-  pointIndex: number;
-  scene: SceneFrame | null;
-  diagram: Diagram | null;
-  time: number;
-  current: boolean;
+  mixed: boolean;
 }
 
 function beatKey(pointIndex: number, beatIndex: number): string {
@@ -123,10 +151,6 @@ function beatKey(pointIndex: number, beatIndex: number): string {
 
 function center(box: Box): Position {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-
-function ease(value: number): number {
-  return value < 0.5 ? 2 * value * value : 1 - Math.pow(-2 * value + 2, 2) / 2;
 }
 
 function clamp01(value: number): number {
@@ -170,40 +194,41 @@ export function showOf(source: ShowSource, cueSource: CueSource = estimateCues):
     }
     const found = cueSource(text, segment.start, end);
     const list = found.length > 0 ? found : [{ text, start: segment.start, end }];
-    for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" });
+    for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" && !segment.clip });
   });
-  const byPoint = points.map(beatSurfaces);
-  const surfaces = timeline.segments.map((segment) => byPoint[segment.pointIndex]?.[segment.beatIndex] ?? "page");
-  return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue, stepSince: stepSinceOf(timeline), surfaces };
+  const { layouts, mixed } = layoutsOf(timeline, points);
+  return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue, stepSince: stepSinceOf(timeline), layouts, mixed };
 }
 
-function pictured(point: Point): boolean {
+function hasPicture(point: Point): boolean {
   return sceneOfPoint(point) !== null || diagramOf(point, 0) !== null;
 }
 
-function anchorOf(beats: Beat[], index: number): Surface | null {
-  const kind = beats[index]?.kind;
-  if (kind === "do") return "page";
-  if (kind === "show") return "visual";
-  const around = [beats[index - 1]?.kind, beats[index + 1]?.kind];
-  if (around.includes("show")) return "visual";
-  if (around.includes("do")) return "page";
-  return null;
+export function pointMixes(point: Point): boolean {
+  return hasPicture(point) && point.beats.some((beat) => beat.kind === "do");
 }
 
-export function beatSurfaces(point: Point): Surface[] {
-  const { beats } = point;
-  const visual = pictured(point);
-  if (!visual || !beats.some((beat) => beat.kind === "do")) return beats.map(() => (visual ? "visual" : "page"));
-  const anchors = beats.map((_beat, index) => anchorOf(beats, index));
-  const stepped = beats.some((beat) => beat.kind === "show");
-  const first = anchors.find((anchor) => anchor !== null) ?? "page";
-  let last: Surface | null = null;
-  return anchors.map((anchor) => {
-    if (anchor !== null) return (last = anchor);
-    if (!stepped) return "visual";
-    return last ?? first;
+function openingLayout(point: Point): StageLayout {
+  const opening = point.beats.find((beat) => beat.kind === "do" || beat.kind === "show");
+  return opening?.kind === "do" && point.beats.some((beat) => beat.kind === "show") ? "browser" : "diagram";
+}
+
+export function layoutsOf(timeline: Timeline, points: Point[]): { layouts: StageLayout[]; mixed: boolean[] } {
+  const layouts: StageLayout[] = [];
+  const mixed: boolean[] = [];
+  let current: StageLayout = "browser";
+  timeline.segments.forEach((segment, index) => {
+    const point = points[segment.pointIndex];
+    const both = point !== undefined && pointMixes(point);
+    mixed.push(both);
+    if (!point || !hasPicture(point)) current = "browser";
+    else if (!both) current = "diagram";
+    else if (segment.kind === "do") current = "browser";
+    else if (segment.kind === "show") current = "diagram";
+    else if (timeline.segments[index - 1]?.pointIndex !== segment.pointIndex) current = openingLayout(point);
+    layouts.push(current);
   });
+  return { layouts, mixed };
 }
 
 export function wordCues(text: string, start: number, end: number, words: NonNullable<NonNullable<Segment["clip"]>["words"]>): (Cue & { words: TimedToken[] })[] {
@@ -263,26 +288,6 @@ export function sceneFrameAt(show: Show, segmentIndex: number): SceneFrame | nul
   return { pointIndex: segment.pointIndex, scene, step: Math.min(step, scene.visual.steps.length - 1), since };
 }
 
-function frozenVisual(show: Show, segmentIndex: number): StageVisual | null {
-  const segment = show.timeline.segments[segmentIndex];
-  const point = segment ? show.points[segment.pointIndex] : undefined;
-  if (!segment || !point) return null;
-  return { pointIndex: segment.pointIndex, scene: sceneFrameAt(show, segmentIndex), diagram: diagramOf(point, segment.pointIndex), time: segment.start, current: false };
-}
-
-export function stageVisualAt(show: Show, frame: Pick<Frame, "segmentIndex" | "pointIndex" | "scene" | "diagram" | "time">): StageVisual | null {
-  if (frame.scene || frame.diagram) return { pointIndex: frame.pointIndex, scene: frame.scene, diagram: frame.diagram, time: frame.time, current: true };
-  const { segments } = show.timeline;
-  const elsewhere = (index: number): boolean => {
-    const segment = segments[index];
-    const point = segment ? show.points[segment.pointIndex] : undefined;
-    return segment !== undefined && segment.pointIndex !== frame.pointIndex && point !== undefined && pictured(point);
-  };
-  for (let index = frame.segmentIndex - 1; index >= 0; index--) if (elsewhere(index)) return frozenVisual(show, index);
-  for (let index = frame.segmentIndex + 1; index < segments.length; index++) if (elsewhere(index)) return frozenVisual(show, index);
-  return null;
-}
-
 export function cueIndexAt(show: Show, segmentIndex: number, time: number): number {
   const first = show.firstCue[segmentIndex] ?? 0;
   const next = show.firstCue[segmentIndex + 1] ?? show.cues.length;
@@ -300,7 +305,17 @@ export function spokenWordsAt(cue: ShowCue | undefined, time: number): number | 
 }
 
 export function imageFiles(snapshots: Snapshot[]): string[] {
-  return snapshots.flatMap((snapshot) => (snapshot.before ? [snapshot.before.file, snapshot.file] : [snapshot.file]));
+  return snapshots.flatMap((snapshot) => {
+    const pages = [snapshot.scroll?.before?.file, snapshot.scroll?.after?.file].filter((file): file is string => typeof file === "string");
+    return [...(snapshot.before ? [snapshot.before.file] : []), snapshot.file, ...pages];
+  });
+}
+
+export function comingFiles(show: Show, segmentIndex: number): string[] {
+  const here = show.own[segmentIndex] ?? null;
+  let next: Snapshot | null = null;
+  for (let index = segmentIndex + 1; index < show.own.length && next === null; index++) next = show.own[index] ?? null;
+  return imageFiles([here, next].filter((snapshot): snapshot is Snapshot => snapshot !== null));
 }
 
 export function frameAt(show: Show, time: number): Frame {
@@ -314,12 +329,20 @@ export function frameAt(show: Show, time: number): Frame {
 
   const acting = segment.kind === "do";
   const progress = clamp01((time - segment.start) / (segment.end - segment.start));
+  const elapsed = Math.min(segment.end - segment.start, Math.max(0, time - segment.start));
+  const pace = acting ? segmentPace(beat, segment) : null;
   const own = show.own[segmentIndex] ?? null;
-  const beforeAction = acting && progress < SWAP_AT;
+  const beforeAction = pace !== null && elapsed < pace.swapAt;
+  const scroll = own?.scroll ?? null;
   let picture: Picture | null = null;
   const before = own?.before ?? null;
-  if (beforeAction && own && before) {
+  if (beforeAction && own && pace && before && scroll?.before) {
+    const at = eased(scroll.from, scroll.aim, aimShare(pace, elapsed));
+    picture = { snapshotId: own.id, file: scroll.before.file, url: before.url, before: true, page: { height: scroll.before.height, scroll: at } };
+  } else if (beforeAction && own && before) {
     picture = { snapshotId: own.id, file: before.file, url: before.url, before: true };
+  } else if (own && pace && scroll?.after) {
+    picture = { ...pictureOf(own), file: scroll.after.file, page: { height: scroll.after.height, scroll: eased(scroll.landed, scroll.result, resultShare(pace, elapsed)) } };
   } else {
     const shownId = beforeAction ? (timeline.segments[segmentIndex - 1]?.snapshotId ?? null) : segment.snapshotId;
     const snapshot = shownId === null ? null : show.snapshots.get(shownId);
@@ -332,17 +355,15 @@ export function frameAt(show: Show, time: number): Frame {
   if (box) {
     const goal = center(box);
     const from = resting ?? { x: timeline.viewport.width / 2, y: timeline.viewport.height / 2 };
-    const moved = ease(Math.min(1, progress / MOVE_UNTIL));
+    const moved = pace ? travelled(pace, elapsed) : 1;
     cursor = { x: from.x + (goal.x - from.x) * moved, y: from.y + (goal.y - from.y) * moved };
   }
-  const clicking = box !== null && beat.action === "click" && progress >= MOVE_UNTIL && progress < RING_UNTIL;
-  const grown = (progress - MOVE_UNTIL) / (RING_UNTIL - MOVE_UNTIL);
-  const ring = clicking ? { ...center(box), scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } : null;
+  const grown = box !== null && pace !== null && beat.action === "click" ? clickShare(pace, elapsed) : null;
+  const ring = box !== null && grown !== null ? { ...center(box), scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } : null;
+  const typed = box !== null && pace !== null && beat.action === "fill" ? typedAt(pace, beat.value, elapsed) : null;
 
   const diagram = diagramOf(point, segment.pointIndex);
   const scene = sceneFrameAt(show, segmentIndex);
-  const usesBrowser = point.beats.some((candidate) => candidate.kind === "do");
-  const layout: StageLayout = !scene && !diagram ? "browser" : usesBrowser ? "split" : "diagram";
   const onScreen = picture !== null;
   const cueIndex = cueIndexAt(show, segmentIndex, time);
 
@@ -352,19 +373,23 @@ export function frameAt(show: Show, time: number): Frame {
     pointIndex: segment.pointIndex,
     beatIndex: segment.beatIndex,
     progress,
+    elapsed,
+    pace,
     cueIndex,
     caption: show.cues[cueIndex]?.text ?? beat.text,
     spokenWords: spokenWordsAt(show.cues[cueIndex], time),
     acting,
     title: point.title,
     picture,
+    coming: comingFiles(show, segmentIndex),
     address: picture?.url ?? "",
     cursor: onScreen ? cursor : null,
     ring: onScreen ? ring : null,
+    typed: onScreen ? typed : null,
     failure: show.failures.get(beatKey(segment.pointIndex, segment.beatIndex)) ?? null,
     diagram,
     scene,
-    layout,
-    surface: show.surfaces[segmentIndex] ?? "page",
+    layout: show.layouts[segmentIndex] ?? "browser",
+    mixed: show.mixed[segmentIndex] ?? false,
   };
 }

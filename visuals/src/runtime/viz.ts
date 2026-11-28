@@ -4,7 +4,7 @@ import { programFrom, programOf } from "../scenes.js";
 import type { Deck, Scene } from "../core/validate.js";
 import type { Measure, Obstacles, Rect, SceneView, TemplateFrame, ViewAt } from "../core/template.js";
 import { actionProgress, leaveEnd, schedule, type StepTimeline } from "../core/timeline.js";
-import { canvasMeasure } from "../render/measure.js";
+import { canvasMeasure, drawnMeasure, widthStore, type DrawnMeasure } from "../render/measure.js";
 import { make, round, setAttr, setOpacity, translate, SVG_NS } from "../render/svg.js";
 import { themeCss } from "../render/theme.js";
 import { TEMPLATES } from "../templates/index.js";
@@ -12,6 +12,7 @@ import { CAMERA, fitView, interpolateView, toScreen, viewTransform, type CameraV
 import { Hud, type Placement, type PlacedNote } from "./hud.js";
 import { HUD, titleInset } from "../render/hud-layout.js";
 import type { Resolved, SelectedElement, SelectionPayload } from "../core/selection.js";
+import type { Place } from "../core/place.js";
 import { SIGN_CSS } from "../render/signs.js";
 import { Input } from "./input.js";
 import { Viewer, type PointOptions } from "./viewer.js";
@@ -36,6 +37,7 @@ export interface VizEvents {
   step: StepEvent;
   error: Error;
   select: SelectionPayload | null;
+  place: Place | null;
   interact: { kind: "select" | "pan" | "zoom" | "open" };
 }
 
@@ -59,6 +61,8 @@ export interface Viz {
   select(ids: readonly string[]): Resolved;
   clearSelection(): void;
   getSelection(): SelectionPayload | null;
+  getPlace(): Place | null;
+  open(id: string | null): Resolved;
   point(ids: readonly string[], options?: PointOptions): Resolved;
   clearPoint(): void;
   fit(ids?: readonly string[]): Resolved;
@@ -125,7 +129,7 @@ export function browserHost(doc: Document): Host {
 
 const THEMES: readonly Theme[] = ["light", "dark", "auto"];
 const MOTIONS: readonly MotionSetting[] = ["full", "reduced", "auto"];
-const EVENTS = ["step", "error", "select", "interact"] as const;
+const EVENTS = ["step", "error", "select", "place", "interact"] as const;
 const EMPTY = schedule([]);
 let instances = 0;
 
@@ -157,6 +161,7 @@ class VizImpl implements Viz {
   private readonly program: Program;
   private readonly root: HTMLDivElement;
   private readonly svg: SVGSVGElement;
+  private readonly measure: DrawnMeasure;
   private readonly stage: SVGGElement;
   private readonly hud: Hud;
   private layerTransform = "";
@@ -220,8 +225,10 @@ class VizImpl implements Viz {
     this.svg.setAttribute("role", "img");
     this.svg.setAttribute("aria-label", this.program.title);
     this.root.appendChild(this.svg);
+    this.measure = drawnMeasure(doc, host.measure, widthStore(doc, container));
+    this.root.appendChild(this.measure.element);
     this.stage = make(doc, "g", { class: "rv-stage" }, this.svg);
-    this.hud = new Hud(doc, this.svg, host.measure);
+    this.hud = new Hud(doc, this.svg, this.measure);
     const signs = make(doc, "g", { class: "rv-viewer" });
     this.hud.root.insertBefore(signs, this.hud.root.firstChild);
     const tips = make(doc, "g", { class: "rv-viewer-hud" }, this.hud.root);
@@ -232,8 +239,9 @@ class VizImpl implements Viz {
       () => host.now(),
       () => this.motion,
       {
-        placeNote: (text, anchor, view, step, camera, viewport) => this.placeNote(text, anchor, view, step, camera, viewport),
+        placeNote: (text, anchor, view, at, camera, viewport, size) => this.placeNote(text, anchor, view, at, camera, viewport, size),
         emitSelect: (payload) => this.emit("select", payload),
+        emitPlace: (place) => this.emit("place", place),
         emitInteract: (kind) => this.emit("interact", { kind }),
         emitError: (error) => this.emit("error", error),
         invalidate: () => this.invalidate(),
@@ -242,7 +250,8 @@ class VizImpl implements Viz {
       doc,
       signs,
       tips,
-      host.measure,
+      this.measure,
+      this.prefix,
     );
     this.input = interactive ? new Input(this.root, this.viewer, () => host.now()) : null;
     this.themeWatch = host.media("(prefers-color-scheme: dark)");
@@ -252,10 +261,10 @@ class VizImpl implements Viz {
     this.applyTheme();
     this.motion = this.resolveMotion();
     this.root.setAttribute("data-motion", this.motion);
-    for (const scene of this.program.scenes) this.createView(scene);
     container.appendChild(this.root);
-    this.enterStep(step, false);
     this.cleanups.push(host.observeSize(container, (w, h) => this.resize(w, h)));
+    for (const scene of this.program.scenes) this.createView(scene);
+    this.enterStep(step, false);
   }
 
   private aspect(): number {
@@ -265,7 +274,7 @@ class VizImpl implements Viz {
   private createView(scene: ProgramScene): void {
     const doc = this.root.ownerDocument;
     const old = this.views.get(scene.index);
-    const view = scene.engine.createView({ document: doc, measure: this.host.measure, idPrefix: `${this.prefix}s${String(scene.index)}`, aspect: this.aspect() });
+    const view = scene.engine.createView({ document: doc, measure: this.measure, idPrefix: `${this.prefix}s${String(scene.index)}`, aspect: this.aspect() });
     setAttr(view.element, "visibility", "hidden");
     if (old) {
       old.view.element.replaceWith(view.element);
@@ -490,6 +499,16 @@ class VizImpl implements Viz {
     return this.viewer.payload();
   }
 
+  getPlace(): Place | null {
+    this.guard();
+    return this.viewer.openPlace();
+  }
+
+  open(id: string | null): Resolved {
+    this.guard();
+    return this.viewer.openFromCode(id);
+  }
+
   point(ids: readonly string[], options: PointOptions = {}): Resolved {
     this.guard();
     if (typeof options !== "object" || options === null) throw new TypeError("The options of point must be an object: { text?: string, zoom?: boolean }.");
@@ -559,7 +578,13 @@ class VizImpl implements Viz {
     this.titleInsets.clear();
     if (had && !this.hasSize()) this.settle(true);
     if (this.hasSize()) {
-      for (const placed of [...this.views.values()]) if (!placed.view.fits(this.aspect())) this.createView(placed.scene);
+      let relaid = false;
+      for (const placed of [...this.views.values()]) {
+        if (placed.view.fits(this.aspect())) continue;
+        this.createView(placed.scene);
+        relaid = true;
+      }
+      if (relaid) this.viewer.relayout();
     }
     if (!had && this.hasSize() && this.running && this.t < this.timeline.runEnd) this.t = this.timeline.runEnd;
     this.invalidate();
@@ -575,13 +600,12 @@ class VizImpl implements Viz {
     if (this.destroyed) return;
     if (this.running && this.lastTime !== null) this.advance(Math.max(0, time - this.lastTime));
     this.lastTime = this.running ? time : null;
-    this.input?.tick();
     const loops = this.drawNow();
     const pending = this.pending;
     if (pending && (pending.kind === "draw" || this.t >= this.timeline.runEnd)) this.settle(true);
     // The clock runs until the run is over and what leaves from step N−1 has left, then stops unless
     // something loops, so the picture on the clock is the picture of seek(n, t) at every t.
-    const moving = (this.running && (this.t < Math.max(this.timeline.runEnd, leaveEnd(this.motion)) || loops)) || this.viewer.busy() || this.input?.busy() === true;
+    const moving = (this.running && (this.t < Math.max(this.timeline.runEnd, leaveEnd(this.motion)) || loops)) || this.viewer.busy();
     if (moving) this.invalidate();
   }
 
@@ -614,7 +638,7 @@ class VizImpl implements Viz {
   private viewport(scene: ProgramScene): Viewport {
     let top = this.titleInsets.get(scene.index);
     if (top === undefined) {
-      top = titleInset(scene.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), this.width, this.host.measure);
+      top = titleInset(scene.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), this.width, this.measure);
       this.titleInsets.set(scene.index, Math.max(0, top));
     }
     return { width: this.width, height: this.height, top: this.titleInsets.get(scene.index) ?? 0, pad: CAMERA.pad };
@@ -752,8 +776,8 @@ class VizImpl implements Viz {
     placed.snapshot = holder;
   }
 
-  private placementsFor(placed: Placed, step: number, target: CameraView, viewport: Viewport): Map<string, Placement> {
-    const key = `${String(placed.scene.index)}|${String(step)}|${String(this.width)}x${String(this.height)}`;
+  private placementsFor(placed: Placed, step: number, stepTarget: CameraView, viewport: Viewport, inView?: CalloutFrame["view"]): Map<string, Placement> {
+    const key = `${String(placed.scene.index)}|${String(step)}|${String(this.width)}x${String(this.height)}|${inView?.key ?? ""}`;
     const known = this.placements.get(key);
     if (known) return known;
     const out = new Map<string, Placement>();
@@ -762,12 +786,13 @@ class VizImpl implements Viz {
     const callouts = definition?.callout ?? [];
     if (callouts.length === 0) return out;
     const view = placed.view;
-    const at = { step, frame: null };
+    const at: ViewAt = { step, frame: (inView?.frame ?? null) as ViewAt["frame"] };
+    const target = inView ? fitView(view.bounds({ kind: "all" }, at), viewport) : stepTarget;
     const screenRect = (r: Rect): Rect => {
       const a = toScreen(target, viewport, r.x, r.y);
       return { x: a.x, y: a.y, width: r.width * target.zoom, height: r.height * target.zoom };
     };
-    const raw = view.obstacles(step);
+    const raw = view.obstacles(step, at);
     const obstacles: Obstacles = {
       rects: raw.rects.map(screenRect),
       lines: raw.lines.map((line) => line.map((p) => toScreen(target, viewport, p.x, p.y))),
@@ -790,8 +815,8 @@ class VizImpl implements Viz {
     return out;
   }
 
-  private screenObstacles(view: SceneView, step: number, camera: CameraView, viewport: Viewport, scene: number): Obstacles {
-    const raw = view.obstacles(step);
+  private screenObstacles(view: SceneView, at: ViewAt, camera: CameraView, viewport: Viewport, scene: number): Obstacles {
+    const raw = view.obstacles(at.step, at);
     const obstacles: Obstacles = {
       rects: raw.rects.map((r) => {
         const a = toScreen(camera, viewport, r.x, r.y);
@@ -803,17 +828,17 @@ class VizImpl implements Viz {
     return obstacles;
   }
 
-  private placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport): Placement {
+  private placeNote(text: string, anchor: Rect, view: SceneView, at: ViewAt, camera: CameraView, viewport: Viewport, size?: { width: number; height: number }): Placement {
     const scene = this.program.sceneOf(this.current).index;
     const bounds = { x: 8, y: 8, width: this.width - 16, height: this.height - 16 };
-    return this.hud.place(text, anchor, this.screenObstacles(view, step, camera, viewport, scene), [], bounds);
+    return this.hud.place(text, anchor, this.screenObstacles(view, at, camera, viewport, scene), [], bounds, [], size);
   }
 
   private drawNotes(notes: Note[]): void {
     const keep = new Set<string>();
     for (const note of notes) {
-      const placement = this.placementsFor(note.placed, note.frame.step, note.target, note.viewport).get(note.frame.key);
-      const anchor = note.placed.view.anchor(note.frame.at, note.at);
+      const placement = this.placementsFor(note.placed, note.frame.step, note.target, note.viewport, note.frame.view).get(note.frame.key);
+      const anchor = note.placed.view.anchor(note.frame.at, note.frame.view ? { step: note.at.step, frame: note.frame.view.frame as ViewAt["frame"] } : note.at);
       if (!placement || !anchor) continue;
       const a = toScreen(note.camera, note.viewport, anchor.x, anchor.y);
       this.hud.drawNote(note.frame, { x: a.x, y: a.y, width: anchor.width * note.camera.zoom, height: anchor.height * note.camera.zoom }, placement);

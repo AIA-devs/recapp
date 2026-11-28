@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import type { Timeline as ShowTimeline } from "../../../src/presentation.js";
+import { useEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties } from "react";
+import type { PlayerController, PlayerState } from "../../../src/player/controller.js";
 import type { RecapView } from "../../../src/recap.js";
-import { diagramOf, heldSurfaces, sceneOfPoint, shownSurface, stageVisualAt } from "../../../src/player/frame.js";
-import { SurfaceChoice } from "../../../src/player/surface.js";
+import { diagramOf, sceneOfPoint, shownLayout, stageSwitchTo, type StageChoice } from "../../../src/player/frame.js";
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
 import { BRIDGE_TITLE } from "../../../src/voice/bridge.js";
 import { conversationCaption } from "../../../src/voice/view.js";
@@ -22,9 +21,8 @@ import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
 import { BackToShowButton, useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
-import { Stage } from "./Stage";
+import { Stage, StageSwitch } from "./Stage";
 import { StageLoading } from "./StageLoading";
-import { SurfaceSwitch, visualName } from "./SurfaceSwitch";
 import { TOGGLE_EVENT } from "./toggle";
 import { SoundControl } from "./SoundControl";
 import { Position, Timeline, type Chapter } from "./Timeline";
@@ -37,8 +35,19 @@ function noSubscription(): () => void {
   return () => {};
 }
 
-function nothing(): null {
+function noChoice(): StageChoice | null {
   return null;
+}
+
+function NarratedSound({ player, recordings, state, away }: { player: PlayerController; recordings: Recordings; state: PlayerState; away: boolean }) {
+  const audioBox = useRef<HTMLDivElement>(null);
+  const narration = useNarration(audioBox, player, recordings, state, away);
+  return (
+    <>
+      <div className="narration-audio" hidden data-testid="narration" ref={audioBox} />
+      <SoundControl narration={narration} />
+    </>
+  );
 }
 
 export function Player({ recap, embed = false }: { recap: RecapView; embed?: boolean }) {
@@ -50,14 +59,13 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const voice = useVoice();
   const questions = useQuestions();
   const said = useSaidWords();
-  const audioBox = useRef<HTMLDivElement>(null);
   const show = controls?.show;
 
   const chapters = useMemo<Chapter[]>(
     () => (show ? playablePoints(show.timeline).map((pointIndex, index) => ({ pointIndex, number: index + 1, title: show.points[pointIndex]?.title ?? "" })) : []),
     [show],
   );
-  const marks = useMemo(() => (show ? marksOf(show.timeline) : null), [show]);
+  const marks = useMemo(() => (show ? marksOf(show.timeline, show.points) : null), [show]);
   const lines = useMemo<CaptionLine[]>(() => show?.cues.map((cue) => ({ text: cue.text, acting: cue.acting, words: cue.words?.map((word) => word.text) })) ?? [], [show]);
 
   useEffect(() => {
@@ -71,25 +79,16 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     if (show?.points.some((point) => sceneOfPoint(point) !== null)) loadLibrary().catch(() => {});
   }, [show]);
 
-  const choosing = controls?.player ?? null;
-  const pointer = controls?.pointer ?? null;
-  const [choice, setChoice] = useState<SurfaceChoice | null>(null);
-  useEffect(() => {
-    if (!choosing) {
-      setChoice(null);
-      return;
-    }
-    const created = new SurfaceChoice(choosing, pointer);
-    setChoice(created);
-    return () => created.destroy();
-  }, [choosing, pointer]);
-  const chosen = useSyncExternalStore(choice?.subscribe ?? noSubscription, choice?.get ?? nothing);
-  const pointing = useSyncExternalStore(pointer?.subscribe ?? noSubscription, pointer?.get ?? nothing);
-
   const fallbackState = useMemo(() => ({ time: 0, status: "loading" as const }), []);
   const state = moment?.state ?? fallbackState;
   const away = live?.view === "live" || back?.at != null;
-  const narration = useNarration(audioBox, controls?.show.timeline ?? EMPTY_TIMELINE, controls?.recordings ?? NO_RECORDINGS, state, away);
+  const chosen = useSyncExternalStore(controls?.stage.subscribe ?? noSubscription, controls?.stage.get ?? noChoice);
+  const taken = live?.view === "live";
+  const wasTaken = useRef(taken);
+  useEffect(() => {
+    if (taken && !wasTaken.current) controls?.stage.set(null);
+    wasTaken.current = taken;
+  }, [taken, controls]);
   const start = useEmbedStart(embed, controls?.player ?? null, state.status);
   useEndedNotice(embed, state.status);
 
@@ -111,41 +110,39 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     };
   }, [controls]);
 
-  const audio = <div className="narration-audio" hidden data-testid="narration" ref={audioBox} />;
-  if (!controls || !moment || !marks) {
-    return (
-      <section className="player" data-testid="player" data-status="loading" aria-label="Show">
-        {audio}
-      </section>
-    );
-  }
+  if (!controls || !moment || !marks) return <section className="player" data-testid="player" data-status="loading" aria-label="Show" />;
 
   const { player, images } = controls;
   const { frame } = moment;
   const viewport = controls.show.timeline.viewport;
   const onLive = live?.view === "live";
   const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
-  const bridgeLine = voice?.bridgeView.line ?? null;
-  const caption = bridgeLine ? { kind: "answer" as const, text: bridgeLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
+  const ownLine = voice?.bridgeView.line ?? voice?.guideView.line ?? null;
+  const caption = ownLine ? { kind: "answer" as const, text: ownLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
   const spoken = caption && caption.kind === "answer" && said !== null && caption.text === said.text ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
   const current = chapters.find((chapter) => chapter.pointIndex === frame.pointIndex) ?? null;
   const project = projectName(recap.session.cwd);
-  const surfaces = heldSurfaces(frame.layout, onLive);
-  const surface = shownSurface(frame, onLive, chosen, pointing?.pointIndex === frame.pointIndex);
-  const visual = stageVisualAt(controls.show, frame);
-  const swap = surfaces.length > 1 ? <SurfaceSwitch shown={surface} visual={visualName(frame)} onChoose={(picked) => choice?.choose(picked, onLive)} /> : null;
+  const use = { pageInUse: onLive, chosen, time: state.time, playing: state.status === "playing" };
+  const layout = shownLayout(frame.layout, use);
+  const swap = stageSwitchTo(frame.mixed, frame.layout, use);
+  const choose = () => {
+    if (!swap) return;
+    const active = document.activeElement;
+    if (swap === "diagram" && active instanceof HTMLElement && active.closest(".stage-screen")) active.blur();
+    player.pause();
+    controls.stage.set({ layout: swap, at: player.getState().time });
+  };
 
   return (
     <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} data-point={frame.pointIndex} aria-label="Show" style={{ "--frame-ratio": viewport.width / viewport.height } as CSSProperties}>
-      {audio}
       <Stage
-        surface={surface}
-        surfaces={surfaces}
+        layout={layout}
+        switcher={swap ? <StageSwitch to={swap} onClick={choose} /> : null}
         viewport={viewport}
         dimmed={ended}
-        chrome={(slot) => <Chrome project={project} title={recap.brief?.title ?? ""} slot={slot} swap={swap} />}
+        chrome={(slot) => <Chrome project={project} title={recap.brief?.title ?? ""} slot={slot} />}
         veil={
           <>
             <div className="stage-veil" data-testid="bridge-veil" data-shown={veil?.shown || undefined} aria-hidden={!veil?.shown}>
@@ -159,15 +156,18 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
         side={
-          visual?.scene ? (
-            <VisualBoundary key={`visual-${visual.pointIndex}`}>
-              <VisualView scene={visual.scene} time={visual.current ? state.time : visual.time} playing={visual.current && state.status === "playing"} />
+          frame.scene ? (
+            <VisualBoundary key={`visual-${frame.scene.pointIndex}`}>
+              <VisualView scene={frame.scene} time={state.time} playing={state.status === "playing"} />
             </VisualBoundary>
-          ) : visual?.diagram ? (
-            <DiagramView key={visual.diagram.pointIndex} diagram={visual.diagram} />
+          ) : frame.diagram ? (
+            <DiagramView key={frame.diagram.pointIndex} diagram={frame.diagram} />
           ) : null
         }
-        over={ended ? <EndCard duration={player.timeline.duration} points={chapters.length} brief={recap.brief} onReplay={() => player.playFrom(0)} onAsk={() => voice?.openPanel("ask")} /> : null}
+        over={ended ? <EndCard duration={player.timeline.duration} points={chapters.length} brief={recap.brief} onReplay={() => player.playFrom(0)} onAsk={() => {
+              voice?.openPanel("ask");
+              live?.showLive();
+            }} /> : null}
       />
       <div className="player-bar controls">
         <Timeline player={player} time={state.time} marks={marks} chapters={chapters} current={current} />
@@ -181,13 +181,13 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               images={images}
               recordings={controls.recordings}
               onToggle={() => toggleShow.current()}
-              lead={<BackToShowButton hidden={onLive || live?.reason != null} />}
+              lead={<BackToShowButton hidden={(onLive && layout === "browser") || live?.reason != null} />}
             />
           }
           after={
             <>
               <Position time={state.time} duration={player.timeline.duration} current={current} />
-              <SoundControl narration={narration} />
+              <NarratedSound player={player} recordings={controls.recordings} state={state} away={away} />
             </>
           }
         >
@@ -197,7 +197,3 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     </section>
   );
 }
-
-const EMPTY_TIMELINE: ShowTimeline = { duration: 0, viewport: { width: 1280, height: 800 }, segments: [], points: [] };
-const NO_RECORDINGS: Recordings = { urls: new Map<string, string>(), total: 0, settled: 0, ready: true };
-

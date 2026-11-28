@@ -1,0 +1,62 @@
+{
+  "id": "auth-pkce",
+  "run": "20261128-043251190Z-f1t9",
+  "asked": "Add PKCE to the OAuth 2.0 strategy, so that a stolen authorization code alone cannot be exchanged for a token. Make it opt-in, with both plain and S256.",
+  "done": "This PR adds support for PKCE (https://tools.ietf.org/html/rfc7636), which provides a method for binding an authorization request and token request together independent of the response to the authorization request itself (as the authorization code does). For, should that response be stolen, there is nothing preventing an adversary from successfully executing the token exchange themselves. This is particularly relevant for public clients, but is generally an additional security measure. The PKCE support can be trigged by incorporation of a `pkceMethod` flag during configuration of the strategy, with possible values of\n\n- `plain`\n- `S256`\n\nThe latter is greatly preferred, and authorization servers supporting PKCE are not required to support the former.",
+  "repository": "https://github.com/jaredhanson/passport-oauth2",
+  "change": "Support PKCE (https://github.com/jaredhanson/passport-oauth2/pull/69)",
+  "files": [
+    {
+      "path": "lib/state/session.js",
+      "status": "modified",
+      "additions": 16,
+      "deletions": 8
+    },
+    {
+      "path": "lib/strategy.js",
+      "status": "modified",
+      "additions": 43,
+      "deletions": 8
+    },
+    {
+      "path": "package.json",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 0
+    },
+    {
+      "path": "test/bootstrap/node.js",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 0
+    },
+    {
+      "path": "test/oauth2.pkce.test.js",
+      "status": "added",
+      "additions": 332,
+      "deletions": 0
+    },
+    {
+      "path": "test/oauth2.state.session.test.js",
+      "status": "modified",
+      "additions": 12,
+      "deletions": 12
+    }
+  ],
+  "commits": [
+    "Fix querystring construction and tests.",
+    "Resolve merge conflicts.",
+    "Bind verifier into state.",
+    "Modernize branch.",
+    "Test case for S256 PKCE method.",
+    "Test case for plain PKCE method.",
+    "Use same verifier generation for both methods.",
+    "Use RFC recommended algorithm to generate verifier.",
+    "Treat verifier as binary data.",
+    "Hackish implementation of S256 PKCE method.",
+    "Implement support for plain PKCE method.",
+    "Update status badges.",
+    "Test on node 0.12, io.js.",
+    "Update chai and mocha dependencies."
+  ]
+}

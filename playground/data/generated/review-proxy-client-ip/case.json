@@ -1,0 +1,37 @@
+{
+  "id": "review-proxy-client-ip",
+  "run": "20261128-043343785Z-50id",
+  "asked": "Our rate limiter keys on the client IP from ClientIPFromXFF, and someone hitting the origin directly can just send their own X-Forwarded-For and get a fresh IP every request. Only believe the header when the request actually came through one of our proxies.",
+  "done": "ClientIPFromXFF trusted X-Forwarded-For entries in the configured CIDRs but never checked that the TCP peer was one of those proxies. A client reaching the origin directly could pick its own client IP.\n\n- ClientIPFromXFF: a peer outside the trusted prefixes is now the client IP and XFF is ignored. Calling it with no prefixes now panics; use ClientIPFromXFFTrustedProxies(1) or pass the proxy's address instead.\n- ClientIPFromHeader: accepts optional trusted prefixes with the same rule, matching nginx set_real_ip_from, Apache RemoteIPTrustedProxy and Caddy trusted_proxies. Without prefixes, behavior is unchanged.\n- ClientIPFromXFFTrustedProxies: unchanged; it is for unknown proxy IPs.\n\nAlso noted in the example that the Cloudflare CIDRs are a partial list.",
+  "repository": "https://github.com/go-chi/chi",
+  "change": "middleware: treat RemoteAddr as the rightmost hop in ClientIPFrom* (https://github.com/go-chi/chi/pull/1214)",
+  "files": [
+    {
+      "path": "middleware/client_ip.go",
+      "status": "modified",
+      "additions": 98,
+      "deletions": 31
+    },
+    {
+      "path": "middleware/client_ip_bench_test.go",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 2
+    },
+    {
+      "path": "middleware/client_ip_example_test.go",
+      "status": "modified",
+      "additions": 10,
+      "deletions": 3
+    },
+    {
+      "path": "middleware/client_ip_test.go",
+      "status": "modified",
+      "additions": 123,
+      "deletions": 12
+    }
+  ],
+  "commits": [
+    "middleware: treat RemoteAddr as the rightmost hop in ClientIPFrom* (#1214)\n\n* middleware: treat RemoteAddr as the rightmost hop in ClientIPFrom*\n\nClientIPFromXFF trusted X-Forwarded-For entries in the configured CIDRs\nbut never checked that the TCP peer was one of those proxies. A client\nreaching the origin directly could pick its own client IP.\n\n- ClientIPFromXFF: a peer outside the trusted prefixes is now the client\n  IP and XFF is ignored. Calling it with no prefixes now panics; use\n  ClientIPFromXFFTrustedProxies(1) or pass the proxy's address instead.\n- ClientIPFromHeader: accepts optional trusted prefixes with the same\n  rule, matching nginx set_real_ip_from, Apache RemoteIPTrustedProxy and\n  Caddy trusted_proxies. Without prefixes, behavior is unchanged.\n- ClientIPFromXFFTrustedProxies: unchanged; it is for unknown proxy IPs.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* middleware: note Cloudflare CIDRs in example are a partial list\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>"
+  ]
+}

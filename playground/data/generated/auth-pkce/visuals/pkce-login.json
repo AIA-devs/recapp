@@ -1,0 +1,562 @@
+{
+  "template": "sequence",
+  "data": {
+    "title": "A login with PKCE, from redirect to token",
+    "summary": "With pkceMethod set, the strategy keeps a random verifier in the session and sends only its challenge in the redirect. The verifier goes only with the token request, so a stolen code is not enough.",
+    "participants": [
+      {
+        "id": "browser",
+        "kind": "client",
+        "label": "Browser",
+        "note": "The user agent. It hits the login route, follows the redirect to the authorization server and comes back to the callback with code and state."
+      },
+      {
+        "id": "strategy",
+        "kind": "service",
+        "label": "OAuth2Strategy.authenticate",
+        "change": "changed",
+        "note": "Runs both legs of the login. With pkceMethod set, it makes the verifier on the way out and adds it as code_verifier to the token request.",
+        "data": {
+          "option": "pkceMethod",
+          "values": "plain, S256",
+          "default": "unset (PKCE off)"
+        },
+        "ref": [
+          {
+            "file": "lib/strategy.js",
+            "line": 127,
+            "symbol": "OAuth2Strategy.prototype.authenticate"
+          },
+          {
+            "file": "lib/strategy.js",
+            "line": 100,
+            "symbol": "OAuth2Strategy"
+          }
+        ]
+      },
+      {
+        "id": "session-store",
+        "kind": "storage",
+        "label": "SessionStore",
+        "change": "changed",
+        "note": "Used with state: true. store() saves the state object in req.session[key]; verify() takes it out, deletes it and returns it. key is options.sessionKey or 'oauth2:' + hostname.",
+        "data": {
+          "session path": "req.session[key].state",
+          "key": "options.sessionKey",
+          "default key": "'oauth2:' + hostname",
+          "handle": "uid(24)"
+        },
+        "ref": [
+          {
+            "file": "lib/state/session.js",
+            "line": 38,
+            "symbol": "SessionStore.prototype.store"
+          },
+          {
+            "file": "lib/state/session.js",
+            "line": 67,
+            "symbol": "SessionStore.prototype.verify"
+          },
+          {
+            "file": "lib/strategy.js",
+            "line": 101,
+            "symbol": "OAuth2Strategy"
+          }
+        ]
+      },
+      {
+        "id": "auth-server",
+        "kind": "external",
+        "label": "Authorization server",
+        "note": "The OAuth 2.0 provider. The browser reaches it at options.authorizationURL; the strategy calls options.tokenURL through the oauth library's OAuth2 client.",
+        "data": {
+          "authorize": "options.authorizationURL",
+          "token": "options.tokenURL"
+        }
+      }
+    ],
+    "messages": [
+      {
+        "id": "login",
+        "from": "browser",
+        "to": "strategy",
+        "label": "request without code",
+        "note": "The login route calls authenticate. With no code in the query, it builds the authorization request.",
+        "ref": [
+          {
+            "file": "lib/strategy.js",
+            "line": 230,
+            "symbol": "OAuth2Strategy.prototype.authenticate"
+          }
+        ]
+      },
+      {
+        "id": "make-verifier",
+        "from": "strategy",
+        "to": "strategy",
+        "label": "make verifier + challenge",
+        "change": "added",
+        "note": "verifier = base64url of 32 random bytes. plain uses it as the challenge; S256 uses base64url(sha256(verifier)). The verifier is kept in meta.verifier.",
+        "data": {
+          "random bytes": 32,
+          "plain": "challenge = verifier",
+          "S256": "base64url(sha256)"
+        },
+        "ref": [
+          {
+            "file": "lib/strategy.js",
+            "line": 240,
+            "symbol": "OAuth2Strategy.prototype.authenticate"
+          },
+          {
+            "file": "lib/strategy.js",
+            "line": 248,
+            "symbol": "OAuth2Strategy.prototype.authenticate"
+          },
+          {
+            "file": "lib/strategy.js",
+            "line": 255,
+            "symbol": "OAuth2Strategy.prototype.authenticate"
+          }
+        ]
+      },
+      {
+        "id": "store",
+        "from": "strategy",
+        "to": "session-store",
+        "label": "store(req, meta, stored)",
+        "change": "changed",
+        "note": "SessionStore.store now takes meta, so the strategy's 3-argument call passes meta.verifier to the store.",
+        "data": {
+          "carries": "meta.verifier"
+        },
+        "ref": [
+          {
+            "file": "lib/strategy.js",
+            "line": 286,
+            "symbol": "OAuth2Strategy.prototype.authenticate"
+          },
+          {
+            "file": "lib/state/session.js",
+            "line": 38,
+            "symbol": "SessionStore.prototype.store"
+          }
+        ]
+      },
+      {
+        "id": "save-state",
+        "from": "session-store",
+        "to": "session-store",
+        "label": "save { handle, verifier }",
+        "change": "changed",
+        "note": "Writes { handle: uid(24), verifier } to req.session[key].state. Before this work the state was just the uid(24) string.",
+        "data": {
+          "handle": "uid(24)",
+          "verifier": "meta.verifier",
+          "path": "req.session[key].state"
+        },
+        "ref": [
+          {
+            "file": "lib/state/session.js",
+            "line": 44,
+            "symbol": "SessionStore.prototype.store"
+          },
+          {
+            "file": "lib/state/session.js",
+            "line": 48,
+            "symbol": "SessionStore.prototype.store"
+          },
+          {
+            "file": "lib/state/session.js",
+            "line": 51,
+            "symbol": "SessionStore.prototype.store"
+          }
+        ]
+      },
+      {
+        "id": "stored",
+        "from": "session-store",
+        "to": "strategy",
+        "label": "stored(null, state)",
+        "style": "reply",
+        "change": "changed",
+        "note": "Now passes back the { handle, verifier } object instead of the handle string; stored takes state.handle from it for the redirect.",
+        "ref": [
+          {
+            "file": "lib/state/session.js",
+            "line": 53,
+            "symbol": "SessionStore.prototype.store"
+          },
+          {
+            "file": "lib/strategy.js",
+            "line": 274,
+            "symbol": "stored"
+          }
+        ]
+      },
+      {
+        "id": "redirect",
+        "from": "strategy",
+        "to": "browser",
+        "label": "302 to authorizationURL",
+        "style": "reply",
+        "change": "changed",
+        "note": "The query has state = state.handle, code_challenge and code_challenge_method. The verifier itself stays on the server.",
+        "data": {
+          "state": "state.handle",
+          "code_challenge": "challenge",
+          "code_challenge_method": "pkceMethod",
+          "code_verifier": "not sent"
+        },
+        "ref": [
+          {
+            "file": "lib/strategy.js",
+            "line": 256,
+            "symbol": "OAuth2Strategy.prototype.authenticate"
+          },
+          {
+            "file": "lib/strategy.js",
+            "line": 274,
+            "symbol": "stored"
+          },
+          {
+            "file": "lib/strategy.js",
+            "line": 280,
+            "symbol": "stored"
+          }
+        ]
+      },
+      {
+        "id": "authorize",
+        "from": "browser",
+        "to": "auth-server",
+        "label": "GET authorizationURL",
+        "note": "The browser follows the redirect. The authorization server gets the code_challenge and its method, but not the verifier, which reaches it only later, with the token request."
+      },
+      {
+        "id": "callback-redirect",
+        "from": "auth-server",
+        "to": "browser",
+        "label": "redirect back to callback",
+        "style": "reply",
+        "note": "After the user approves, the server sends the browser back with code and state. If this response is stolen, the thief has the code but not the verifier.",
+        "data": {
+          "code": "req.query.code",
+          "state": "req.query.state"
+        }
+      },
+      {
+        "id": "callback",
+        "from": "browser",
+        "to": "strategy",
+        "label": "callback with code, state",
+        "note": "authenticate sees req.query.code, so it takes the token branch and passes req.query.state to the store.",
+        "ref": [
+          {
+            "file": "lib/strategy.js",
+            "line": 156,
+            "symbol": "OAuth2Strategy.prototype.authenticate"
+          },
+          {
+            "file": "lib/strategy.js",
+            "line": 218,
+            "symbol": "OAuth2Strategy.prototype.authenticate"
+          }
+        ]
+      },
+      {
+        "id": "verify",
+        "from": "strategy",
+        "to": "session-store",
+        "label": "verify(req, state, loaded)",
+        "change": "changed",
+        "note": "Deletes req.session[key].state, then compares state.handle with the query state. A mismatch fails the login with 403.",
+        "data": {
+          "compares": "state.handle",
+          "mismatch": "fail 403"
+        },
+        "ref": [
+          {
+            "file": "lib/strategy.js",
+            "line": 224,
+            "symbol": "OAuth2Strategy.prototype.authenticate"
+          },
+          {
+            "file": "lib/state/session.js",
+            "line": 80,
+            "symbol": "SessionStore.prototype.verify"
+          },
+          {
+            "file": "lib/state/session.js",
+            "line": 85,
+            "symbol": "SessionStore.prototype.verify"
+          }
+        ]
+      },
+      {
+        "id": "loaded",
+        "from": "session-store",
+        "to": "strategy",
+        "label": "loaded(null, true, state)",
+        "style": "reply",
+        "change": "changed",
+        "note": "Passes the stored object, verifier included, to the loaded callback. Before this work, verify returned no state.",
+        "ref": [
+          {
+            "file": "lib/state/session.js",
+            "line": 89,
+            "symbol": "SessionStore.prototype.verify"
+          }
+        ]
+      },
+      {
+        "id": "require-verifier",
+        "from": "strategy",
+        "to": "strategy",
+        "label": "load verifier or fail 403",
+        "change": "added",
+        "note": "With pkceMethod set and no state.verifier, fails 403 'Unable to load stored code verifier.' and makes no token request. Otherwise sets params.code_verifier.",
+        "data": {
+          "if missing": "fail 403",
+          "sets": "params.code_verifier"
+        },
+        "ref": [
+          {
+            "file": "lib/strategy.js",
+            "line": 169,
+            "symbol": "loaded"
+          },
+          {
+            "file": "lib/strategy.js",
+            "line": 172,
+            "symbol": "loaded"
+          },
+          {
+            "file": "lib/strategy.js",
+            "line": 175,
+            "symbol": "loaded"
+          }
+        ]
+      },
+      {
+        "id": "token",
+        "from": "strategy",
+        "to": "auth-server",
+        "label": "getOAuthAccessToken(code)",
+        "change": "changed",
+        "note": "Now also sends code_verifier (state.verifier) with the code, grant_type and redirect_uri. Before this work the token request carried no verifier. A thief with only the code has none.",
+        "data": {
+          "grant_type": "authorization_code",
+          "code_verifier": "state.verifier",
+          "sent to": "options.tokenURL"
+        },
+        "ref": [
+          {
+            "file": "lib/strategy.js",
+            "line": 178,
+            "symbol": "loaded"
+          }
+        ]
+      },
+      {
+        "id": "tokens",
+        "from": "auth-server",
+        "to": "strategy",
+        "label": "access + refresh token",
+        "style": "reply",
+        "note": "accessToken and refreshToken come back. The strategy loads the profile and calls the verify callback as before.",
+        "ref": [
+          {
+            "file": "lib/strategy.js",
+            "line": 179,
+            "symbol": "loaded"
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "Setup",
+      "at": "start",
+      "say": "This is a login through the OAuth 2.0 strategy with pkceMethod set and the session state store turned on. Four parties take part: the browser, the strategy's authenticate method, the session store and the authorization server.",
+      "callout": [
+        {
+          "at": "strategy",
+          "text": "pkceMethod: plain or S256. Unset leaves PKCE off"
+        }
+      ]
+    },
+    {
+      "part": "Going out",
+      "at": "make-verifier",
+      "say": "The browser hits the login route without a code. Because pkceMethod is set, authenticate makes a verifier from 32 random bytes and works out the code challenge from it: the verifier itself for plain, its SHA-256 hash for S256.",
+      "set": {
+        "strategy": {
+          "status": "active"
+        }
+      },
+      "pulse": [
+        "make-verifier"
+      ]
+    },
+    {
+      "at": "save-state",
+      "say": "authenticate hands the verifier to the session store. The store saves a state object in the user's session that holds a random 24-character handle and the verifier.",
+      "set": {
+        "strategy": {
+          "status": null
+        },
+        "session-store": {
+          "status": "active"
+        }
+      },
+      "focus": [
+        "store",
+        "save-state"
+      ]
+    },
+    {
+      "at": "authorize",
+      "say": "The store returns the object, and authenticate redirects the browser to the authorization server. The query carries the handle as state, plus the code challenge and its method. The verifier stays in the session.",
+      "set": {
+        "session-store": {
+          "status": null
+        },
+        "browser": {
+          "status": "active"
+        }
+      },
+      "focus": [
+        "stored",
+        "redirect",
+        "authorize"
+      ],
+      "callout": [
+        {
+          "at": "redirect",
+          "text": "state = handle, code_challenge, code_challenge_method. No verifier"
+        }
+      ]
+    },
+    {
+      "part": "Coming back",
+      "at": "callback",
+      "say": "The user approves, and the authorization server sends the browser back to the callback with a code and the state. authenticate sees the code and takes the token branch.",
+      "set": {
+        "browser": {
+          "status": null
+        },
+        "strategy": {
+          "status": "active"
+        }
+      },
+      "focus": [
+        "callback-redirect",
+        "callback"
+      ],
+      "callout": [
+        {
+          "at": "callback-redirect",
+          "text": "Whoever steals this response gets the code, not the verifier"
+        }
+      ]
+    },
+    {
+      "at": "loaded",
+      "say": "authenticate asks the session store to verify. The store takes the state out of the session, checks its handle against the query state, and passes the whole object, verifier included, to the loaded callback.",
+      "set": {
+        "strategy": {
+          "status": null
+        },
+        "session-store": {
+          "status": "active"
+        }
+      },
+      "focus": [
+        "verify",
+        "loaded"
+      ],
+      "callout": [
+        {
+          "at": "verify",
+          "text": "Handle mismatch: the login fails with 403"
+        },
+        {
+          "at": "loaded",
+          "text": "Before: verify passed back no state"
+        }
+      ]
+    },
+    {
+      "at": "token",
+      "say": "loaded puts the stored verifier into the token parameters as the code verifier, and the token call sends it to the token URL together with the code. Someone who stole only the code has no verifier to send.",
+      "set": {
+        "session-store": {
+          "status": null
+        },
+        "strategy": {
+          "status": "active"
+        },
+        "auth-server": {
+          "status": "active"
+        }
+      },
+      "focus": [
+        "require-verifier",
+        "token"
+      ],
+      "pulse": [
+        "token"
+      ]
+    },
+    {
+      "at": "tokens",
+      "say": "The authorization server answers with an access token and a refresh token. From here the strategy loads the profile and calls the verify callback, as it did before.",
+      "set": {
+        "auth-server": {
+          "status": null
+        },
+        "strategy": {
+          "status": "ok"
+        }
+      },
+      "focus": [
+        "tokens"
+      ]
+    },
+    {
+      "part": "No verifier",
+      "at": "end",
+      "title": "PKCE on, but no verifier in the session",
+      "say": "If PKCE is on but the state from the session has no verifier, loaded fails the login with 403 and the message Unable to load stored code verifier. The token call is never made.",
+      "set": {
+        "strategy": {
+          "status": "error"
+        },
+        "require-verifier": {
+          "status": "error"
+        },
+        "token": {
+          "status": "off"
+        },
+        "tokens": {
+          "status": "off"
+        }
+      },
+      "focus": [
+        "require-verifier",
+        "token"
+      ],
+      "pulse": [
+        "require-verifier"
+      ],
+      "callout": [
+        {
+          "at": "require-verifier",
+          "text": "fail 403: 'Unable to load stored code verifier.'"
+        }
+      ]
+    }
+  ]
+}

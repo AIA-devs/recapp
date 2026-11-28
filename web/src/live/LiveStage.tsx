@@ -56,18 +56,17 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   const stepAction = controls?.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "";
   const drawn: DrawnCursor | null = realShown
     ? drawnCursor({
-        acting: frame.acting,
-        progress: frame.progress,
+        pace: frame.pace,
+        elapsed: frame.elapsed,
         action: stepAction,
         step: own,
         aim: embedState.aim,
-        aiming: embedState.aiming,
         rest: embedState.rest,
         recorded: { cursor: frame.cursor, ring: frame.ring },
         page: VIEWPORT,
       })
     : null;
-  const showList = realShown && frame.acting && stepAction === "select" && embedState.aim?.snapshotId === own && embedState.aim.options ? listedAt(embedState.aim, frame.progress, VIEWPORT).list : null;
+  const showList = realShown && frame.pace && stepAction === "select" && embedState.aim?.snapshotId === own && embedState.aim.options ? listedAt(embedState.aim, frame.pace, frame.elapsed, VIEWPORT).list : null;
   const drawnList = framed ? embedState.list : showList;
   const pill = embedPill(embedState);
   const ended = handed ? null : embedState.ended;

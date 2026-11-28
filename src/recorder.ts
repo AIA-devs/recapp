@@ -2,7 +2,8 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "./guard.js";
-import { beforeFileFor, VIEWPORT, type Beat, type Box, type Shot, type Snapshot } from "./presentation.js";
+import { aimScroll, changedSpan, resultScroll, watchChanges, type Span, type View } from "./player/scroll.js";
+import { beforeFileFor, VIEWPORT, type Beat, type Box, type PageShot, type Shot, type Snapshot, type SnapshotScroll } from "./presentation.js";
 
 const TARGET_TIMEOUT_MS = 4000;
 const ACTION_TIMEOUT_MS = 6000;
@@ -18,12 +19,25 @@ type Role = Parameters<Page["getByRole"]>[0];
 
 export class PageHung extends Error {}
 
+export interface Aimed {
+  from: number;
+  aim: number;
+  near: Span | null;
+}
+
+export interface Acted {
+  box: Box | null;
+  from: number;
+  aim: number;
+  landed: number;
+  result: number;
+}
+
 export interface StepOptions {
-  onTarget?: () => Promise<void>;
+  onTarget?: (aimed: Aimed) => Promise<void>;
   alsoKnownAs?: string[];
   limitMs?: number;
   settle?: (page: Page) => Promise<void>;
-  reveal?: (locator: Locator) => Promise<void>;
 }
 
 export class StepError extends Error {
@@ -59,33 +73,61 @@ function locate(page: Page, beat: Beat): Locator {
   }
 }
 
-async function target(page: Page, beat: Beat, reveal?: (locator: Locator) => Promise<void>): Promise<Locator> {
-  const locator = locate(page, beat).first();
-  await locator.waitFor({ state: "visible", timeout: TARGET_TIMEOUT_MS });
-  if (reveal) await reveal(locator);
-  else await locator.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS });
-  return locator;
+function viewOf(page: Page): Promise<View> {
+  return page.evaluate(() => ({ scroll: window.scrollY, height: window.innerHeight, page: Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0) }));
 }
 
-async function perform(page: Page, beat: Beat, baseUrl: string, step: StepOptions): Promise<Box | null> {
+async function scrollTo(page: Page, top: number): Promise<number> {
+  return page.evaluate((wanted) => {
+    window.scrollTo({ top: wanted, left: window.scrollX, behavior: "instant" });
+    return window.scrollY;
+  }, top);
+}
+
+async function target(page: Page, beat: Beat): Promise<{ locator: Locator; aimed: Aimed }> {
+  const locator = locate(page, beat).first();
+  await locator.waitFor({ state: "visible", timeout: TARGET_TIMEOUT_MS });
+  const view = await viewOf(page);
+  const span = await locator.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    return { top: rect.top + window.scrollY, height: rect.height };
+  });
+  await scrollTo(page, aimScroll(span, view));
+  await locator.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS });
+  return { locator, aimed: { from: view.scroll, aim: (await viewOf(page)).scroll, near: span } };
+}
+
+async function perform(page: Page, beat: Beat, baseUrl: string, step: StepOptions): Promise<{ box: Box | null; aimed: Aimed }> {
   const options = { timeout: ACTION_TIMEOUT_MS };
   if (beat.action === "goto") {
+    const from = (await viewOf(page).catch(() => null))?.scroll ?? 0;
     await page.goto(insideProduct(beat.value, baseUrl, step.alsoKnownAs), { waitUntil: "load", timeout: NAVIGATION_TIMEOUT_MS });
-    return null;
+    return { box: null, aimed: { from, aim: from, near: null } };
   }
   if (beat.action === "press") {
+    const from = (await viewOf(page)).scroll;
+    await page.evaluate(watchChanges).catch(() => {});
     await page.keyboard.press(beat.value);
-    return null;
+    return { box: null, aimed: { from, aim: from, near: null } };
   }
-  const locator = await target(page, beat, step.reveal);
-  await step.onTarget?.();
+  const { locator, aimed } = await target(page, beat);
+  await step.onTarget?.(aimed);
   const box = await locator.boundingBox();
+  await page.evaluate(watchChanges).catch(() => {});
   if (beat.action === "click") await locator.click(options);
   else if (beat.action === "fill") await locator.fill(beat.value, options);
   else if (beat.action === "select") await locator.selectOption(beat.value, options);
   else if (beat.action === "hover") await locator.hover(options);
   else throw new Error(`The step "${beat.text}" has no action`);
-  return box;
+  return { box, aimed };
+}
+
+async function showResult(page: Page, near: Span | null): Promise<{ landed: number; result: number }> {
+  const view = await viewOf(page);
+  const span = await page.evaluate(changedSpan, near).catch(() => null);
+  const wanted = resultScroll(span, view);
+  const result = wanted === view.scroll ? view.scroll : await scrollTo(page, wanted);
+  return { landed: view.scroll, result };
 }
 
 export async function settle(page: Page): Promise<void> {
@@ -112,19 +154,23 @@ export async function ariaOf(page: Page): Promise<string> {
   return (await readAria(page)) ?? "";
 }
 
+export function pageFileFor(snapshotFile: string): string {
+  return snapshotFile.replace(/\.png$/, "-page.png");
+}
+
 export function ariaFileOf(snapshotFile: string): string {
   return snapshotFile.replace(/\.png$/, ".aria.yml");
 }
 
-export async function runBeat(page: Page, beat: Beat, baseUrl: string, step: StepOptions = {}): Promise<Box | null> {
+export async function runBeat(page: Page, beat: Beat, baseUrl: string, step: StepOptions = {}): Promise<Acted> {
   const limitMs = step.limitMs ?? STEP_LIMIT_MS;
   const hung = () => new PageHung(`The page stopped answering: "${beat.text}" was not finished after ${Math.round(limitMs / 1000)} s`);
   try {
     return await within(
       (async () => {
-        const box = await perform(page, beat, baseUrl, step);
+        const { box, aimed } = await perform(page, beat, baseUrl, step);
         await (step.settle ?? settle)(page);
-        return box;
+        return { box, from: aimed.from, aim: aimed.aim, ...(await showResult(page, aimed.near)) };
       })(),
       limitMs,
       hung,
@@ -175,6 +221,11 @@ export class Recorder {
     }
   }
 
+  private async wholePage(name: string): Promise<PageShot> {
+    await this.page.screenshot({ path: join(this.dir, name), type: "png", fullPage: true, timeout: PICTURE_TIMEOUT_MS });
+    return { file: name, height: (await viewOf(this.page)).page };
+  }
+
   async close(): Promise<void> {
     openRecorders.delete(this);
     await this.browser.close().catch(() => {});
@@ -184,27 +235,31 @@ export class Recorder {
     if (this.hung) throw new PageHung("The page stopped answering earlier in the show, so this step was not tried");
     const file = `${String(this.count).padStart(4, "0")}.png`;
     const beforeFile = beforeFileFor(file);
-    const taken: { before: Shot | null } = { before: null };
+    const taken: { before: Shot | null; page: PageShot | null } = { before: null, page: null };
     this.refusals.length = 0;
     try {
-      const box = await runBeat(this.page, beat, baseUrl, {
+      const acted = await runBeat(this.page, beat, baseUrl, {
         alsoKnownAs: this.alsoKnownAs,
         limitMs: this.limitMs,
-        onTarget: async () => {
+        onTarget: async (aimed) => {
           await this.page.screenshot({ path: join(this.dir, beforeFile), type: "png", timeout: PICTURE_TIMEOUT_MS });
           taken.before = { file: beforeFile, url: this.page.url() };
+          if (aimed.aim !== aimed.from) taken.page = await this.wholePage(pageFileFor(beforeFile));
         },
       });
       const refused = this.refusals.find((refusal) => refusal.breaks);
       if (refused) throw new StepError(refused.text, this.page.url(), (await ariaOf(this.page)).slice(0, ARIA_LIMIT));
       await this.page.screenshot({ path: join(this.dir, file), type: "png", timeout: PICTURE_TIMEOUT_MS });
+      const after = acted.result !== acted.landed ? await this.wholePage(pageFileFor(file)) : null;
       const aria = await readAria(this.page);
       if (aria !== null) await writeFile(join(this.dir, ariaFileOf(file)), aria).catch(() => {});
       const id = this.count++;
-      return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box, before: taken.before };
+      const scroll: SnapshotScroll | null =
+        taken.page || after ? { from: acted.from, aim: acted.aim, landed: acted.landed, result: acted.result, before: taken.page, after } : null;
+      return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box: acted.box, before: taken.before, scroll };
     } catch (error) {
       if (error instanceof PageHung) this.hung = true;
-      await Promise.all([beforeFile, file, ariaFileOf(file)].map((name) => rm(join(this.dir, name), { force: true })));
+      await Promise.all([beforeFile, file, ariaFileOf(file), pageFileFor(beforeFile), pageFileFor(file)].map((name) => rm(join(this.dir, name), { force: true })));
       const refused = this.refusals.find((refusal) => refusal.breaks);
       throw refused && error instanceof StepError ? new StepError(refused.text, error.url, error.aria) : error;
     }

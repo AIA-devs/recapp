@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACT_AT, actingTarget, currentOption, LIST_ACT_AT, LIST_CLOSE_AT, LIST_OPEN_AT, LIST_PICK_AT, LIST_ROW_PX, listedAt, listPlace, optionIndex, optionPoint, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
+import { actionPace } from "../player/pace.js";
+import { actingTarget, frameKeepsFocus, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -54,11 +55,16 @@ test("the show's snapshot is found among the steps in their order", () => {
   assert.equal(targetIndex([0, 1], null), null);
 });
 
-test("the frame does a step when the drawn cursor reaches its element, before the picture would swap", () => {
-  assert.equal(actingTarget({ acting: true, progress: ACT_AT - 0.01, own: 7 }, 6), 6);
-  assert.equal(actingTarget({ acting: true, progress: ACT_AT, own: 7 }, 6), 7);
-  assert.equal(actingTarget({ acting: true, progress: 0.95, own: 7 }, 7), 7);
-  assert.equal(actingTarget({ acting: false, progress: 0.9, own: null }, 6), 6);
+const CLICK = actionPace({ action: "click", value: "" }, 4000);
+const FILL = actionPace({ action: "fill", value: "Ann" }, 5000);
+
+test("the frame does a step when the drawn cursor has rested on its element, before the picture would swap", () => {
+  assert.equal(actingTarget({ pace: CLICK, elapsed: CLICK.actAt - 1, own: 7 }, 6), 6);
+  assert.equal(actingTarget({ pace: CLICK, elapsed: CLICK.actAt, own: 7 }, 6), 7);
+  assert.equal(actingTarget({ pace: CLICK, elapsed: 3900, own: 7 }, 7), 7);
+  assert.equal(actingTarget({ pace: null, elapsed: 3000, own: null }, 6), 6);
+  assert.equal(aimingAt({ pace: CLICK, elapsed: CLICK.moveFrom, own: 7 }), 7, "the real element is looked for while the cursor is on its way");
+  assert.equal(aimingAt({ pace: CLICK, elapsed: CLICK.actAt, own: 7 }), null);
 });
 
 test("a step being done counts as in step, so the stage does not fall back to the picture during the action", () => {
@@ -74,6 +80,31 @@ test("the stage shows the real page only while it is in step with the show and n
   assert.equal(shownLive({ ...READY, control: true }), false);
   assert.equal(shownLive({ ...READY, waiting: true }), false);
   assert.equal(shownLive({ ...READY, frame: "loading" }), false);
+});
+
+test("only a click or a tap on the real page takes it; a key that reached the frame because a step of the show focused it does not", () => {
+  assert.equal(viewerTakesPage(READY, "pointer"), true);
+  assert.equal(viewerTakesPage(READY, "key"), false, "holding V or pressing Space while a step had the focus is not using the page");
+  assert.equal(viewerTakesPage(READY, "wheel"), false);
+  assert.equal(viewerTakesPage({ ...READY, inStep: false }, "pointer"), false);
+  assert.equal(viewerTakesPage({ ...READY, control: true }, "pointer"), false, "a page already taken is not taken again");
+});
+
+test("a key that reached the frame while the viewer was not using the page goes on to the show only when it is one of the show's keys", () => {
+  const press = { key: " ", shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, repeat: false };
+  assert.equal(passesKeyOn(press), true, "Space pauses or plays the show");
+  assert.equal(passesKeyOn({ ...press, key: "ArrowRight" }), true);
+  assert.equal(passesKeyOn({ ...press, key: "v" }), false, "the product never starts the microphone");
+  assert.equal(passesKeyOn({ ...press, key: "a" }), false);
+  assert.equal(passesKeyOn({ ...press, repeat: true }), false);
+  assert.equal(passesKeyOn({ ...press, ctrlKey: true }), false);
+  assert.equal(passesKeyOn(null), false);
+});
+
+test("the frame keeps the keyboard only while the viewer or the copy uses the page; focus a step of the show gave it goes back to the recap page", () => {
+  assert.equal(frameKeepsFocus(READY), false);
+  assert.equal(frameKeepsFocus({ ...READY, control: true }), true);
+  assert.equal(frameKeepsFocus({ ...READY, waiting: true }), true);
 });
 
 test("the small note says when a step failed or the real page is catching up, and nothing about a frame that failed", () => {
@@ -96,41 +127,29 @@ const RECORDED = { cursor: { x: 10, y: 10 }, ring: null };
 
 test("the drawn cursor goes from where it rested to the element the real page has, eased as in the show", () => {
   const aim = { snapshotId: 4, x: 300, y: 380, width: 200, height: 40 };
-  const moment = { acting: true, action: "fill", step: 4, aim, rest: { x: 100, y: 100 }, recorded: RECORDED, page: PAGE_SIZE };
-  assert.deepEqual(drawnCursor({ ...moment, progress: 0 }).cursor, { x: 100, y: 100 });
-  assert.deepEqual(drawnCursor({ ...moment, progress: ACT_AT / 2 }).cursor, { x: 250, y: 250 });
-  assert.deepEqual(drawnCursor({ ...moment, progress: ACT_AT }).cursor, { x: 400, y: 400 });
-  assert.deepEqual(drawnCursor({ ...moment, progress: 1 }).cursor, { x: 400, y: 400 });
-  assert.equal(drawnCursor({ ...moment, progress: 0.7 }).ring, null, "a fill shows no ring");
+  const moment = { pace: FILL, action: "fill", step: 4, aim, rest: { x: 100, y: 100 }, recorded: RECORDED, page: PAGE_SIZE };
+  assert.deepEqual(drawnCursor({ ...moment, elapsed: 0 }).cursor, { x: 100, y: 100 });
+  assert.deepEqual(drawnCursor({ ...moment, elapsed: FILL.moveFrom }).cursor, { x: 100, y: 100 }, "the cursor waits while the element is outlined");
+  assert.deepEqual(drawnCursor({ ...moment, elapsed: (FILL.moveFrom + FILL.moveUntil) / 2 }).cursor, { x: 250, y: 250 });
+  assert.deepEqual(drawnCursor({ ...moment, elapsed: FILL.moveUntil }).cursor, { x: 400, y: 400 });
+  assert.deepEqual(drawnCursor({ ...moment, elapsed: 5000 }).cursor, { x: 400, y: 400 });
+  assert.equal(drawnCursor({ ...moment, elapsed: FILL.actAt + 100 }).ring, null, "a fill shows no ring");
 });
 
-test("a click shows the ring at the real element after the cursor arrives", () => {
+test("a click shows the ring at the real element after the cursor has rested on it", () => {
   const aim = { snapshotId: 7, x: 300, y: 380, width: 200, height: 40 };
-  const ring = drawnCursor({ acting: true, action: "click", step: 7, aim, rest: null, recorded: RECORDED, page: PAGE_SIZE, progress: ACT_AT + 0.15 }).ring;
+  const moment = { pace: CLICK, action: "click", step: 7, aim, rest: null, recorded: RECORDED, page: PAGE_SIZE };
+  assert.equal(drawnCursor({ ...moment, elapsed: CLICK.actAt - 1 }).ring, null);
+  const ring = drawnCursor({ ...moment, elapsed: CLICK.actAt + 150 }).ring;
   assert.ok(ring && ring.x === 400 && ring.y === 400 && ring.opacity > 0 && ring.opacity < 1);
+  assert.equal(drawnCursor({ ...moment, elapsed: CLICK.actUntil }).ring, null);
 });
 
 test("before the real element is found, and between steps, the cursor is where it rested or where the show drew it", () => {
   const recorded = { cursor: { x: 5, y: 6 }, ring: { x: 5, y: 6, scale: 1, opacity: 1 } };
-  assert.deepEqual(drawnCursor({ acting: true, action: "click", step: 7, aim: { snapshotId: 6, x: 0, y: 0, width: 10, height: 10 }, rest: null, recorded, page: PAGE_SIZE, progress: 0.7 }), recorded);
-  assert.deepEqual(drawnCursor({ acting: false, action: "", step: null, aim: null, rest: { x: 50, y: 60 }, recorded, page: PAGE_SIZE, progress: 0.3 }), { cursor: { x: 50, y: 60 }, ring: null });
-  assert.deepEqual(drawnCursor({ acting: false, action: "", step: null, aim: null, rest: null, recorded, page: PAGE_SIZE, progress: 0.3 }), { cursor: { x: 5, y: 6 }, ring: null });
-});
-
-test("while the real page still scrolls to the element, the cursor waits where it rested, then sets off from there", () => {
-  const moment = { acting: true, action: "click", step: 7, aim: null, aiming: 7, rest: { x: 100, y: 100 }, recorded: RECORDED, page: PAGE_SIZE };
-  assert.deepEqual(drawnCursor({ ...moment, progress: 0.3 }), { cursor: { x: 100, y: 100 }, ring: null });
-  assert.deepEqual(drawnCursor({ ...moment, aiming: 6, progress: 0.3 }), RECORDED, "another step's search does not hold it");
-  assert.deepEqual(drawnCursor({ ...moment, rest: null, progress: 0.3 }), { cursor: { x: 640, y: 400 }, ring: null }, "with no place it rested at, it waits in the middle, where the show starts it");
-  assert.deepEqual(drawnCursor({ ...moment, acting: false, step: null, rest: null, progress: 0 }), { cursor: { x: 640, y: 400 }, ring: null }, "the step's time is over but the page still scrolls");
-  assert.deepEqual(drawnCursor({ ...moment, acting: false, step: null, aiming: null, rest: null, progress: 0 }), { cursor: RECORDED.cursor, ring: null });
-  const aim = { snapshotId: 7, x: 300, y: 380, width: 200, height: 40, since: 0.3 };
-  const arrived = { ...moment, aim, aiming: null };
-  assert.deepEqual(drawnCursor({ ...arrived, progress: 0.3 }).cursor, { x: 100, y: 100 });
-  const halfway = drawnCursor({ ...arrived, progress: 0.3 + (ACT_AT - 0.3) / 2 }).cursor;
-  assert.ok(halfway && Math.abs(halfway.x - 250) < 0.01 && Math.abs(halfway.y - 250) < 0.01, JSON.stringify(halfway));
-  assert.deepEqual(drawnCursor({ ...arrived, progress: ACT_AT }).cursor, { x: 400, y: 400 });
-  assert.deepEqual(drawnCursor({ ...arrived, aim: { ...aim, since: 0.8 }, progress: 0.85 }).cursor, { x: 400, y: 400 }, "found after the cursor should have arrived, it is at the element at once");
+  assert.deepEqual(drawnCursor({ pace: CLICK, action: "click", step: 7, aim: { snapshotId: 6, x: 0, y: 0, width: 10, height: 10 }, rest: null, recorded, page: PAGE_SIZE, elapsed: 2800 }), recorded);
+  assert.deepEqual(drawnCursor({ pace: null, action: "", step: null, aim: null, rest: { x: 50, y: 60 }, recorded, page: PAGE_SIZE, elapsed: 1000 }), { cursor: { x: 50, y: 60 }, ring: null });
+  assert.deepEqual(drawnCursor({ pace: null, action: "", step: null, aim: null, rest: null, recorded, page: PAGE_SIZE, elapsed: 1000 }), { cursor: { x: 5, y: 6 }, ring: null });
 });
 
 test("the copy's cursor takes longer over a longer way, within limits", () => {
@@ -228,20 +247,37 @@ test("the current option of a select is read from the page's outline", () => {
 test("a select step of the show opens the drawn list when the cursor arrives, moves to the wanted option, marks it and closes", () => {
   const aim = { snapshotId: 5, ...SELECT_BOX, options: KINDS, current: 0, wanted: 2 };
   const page = { width: 1280, height: 800 };
-  assert.equal(listedAt(aim, LIST_OPEN_AT - 0.01, page).list, null);
-  const opened = listedAt(aim, LIST_OPEN_AT, page);
+  const pace = actionPace({ action: "select", value: "Deep cleaning" }, 6000);
+  const times = listTimes(pace);
+  assert.equal(listedAt(aim, pace, times.open - 1, page).list, null);
+  const opened = listedAt(aim, pace, times.open, page);
   assert.deepEqual(opened.list, { box: SELECT_BOX, options: KINDS, current: 0, marked: 0 });
   assert.deepEqual(opened.cursor.cursor, { x: 640, y: 515.5 });
-  const picked = listedAt(aim, LIST_PICK_AT, page);
+  const picked = listedAt(aim, pace, times.pick, page);
   assert.equal(picked.list?.marked, 2);
   assert.deepEqual(picked.cursor.cursor, optionPoint(listPlace(SELECT_BOX, 4, page), 2));
   assert.ok(picked.cursor.ring, "the pick shows the ring at the option");
-  assert.equal(listedAt(aim, LIST_CLOSE_AT, page).list, null);
-  assert.ok(LIST_PICK_AT < LIST_ACT_AT && LIST_ACT_AT < LIST_CLOSE_AT, "the value is set while the list still shows the pick");
+  assert.equal(listedAt(aim, pace, times.close, page).list, null);
+  assert.ok(times.open < times.pick && times.pick < times.act && times.act < times.close, "the value is set while the list still shows the pick");
 });
 
 test("a select step is done in the page when the drawn list has picked, not when the cursor arrives", () => {
-  assert.equal(actingTarget({ acting: true, progress: ACT_AT + 0.05, own: 6, action: "select" }, 5), 5);
-  assert.equal(actingTarget({ acting: true, progress: LIST_ACT_AT, own: 6, action: "select" }, 5), 6);
-  assert.equal(actingTarget({ acting: true, progress: ACT_AT, own: 6, action: "click" }, 5), 6);
+  const select = actionPace({ action: "select", value: "Deep cleaning" }, 6000);
+  const click = actionPace({ action: "click", value: "" }, 6000);
+  assert.equal(actingTarget({ pace: select, elapsed: select.actAt + 1, own: 6, action: "select" }, 5), 5);
+  assert.equal(aimingAt({ pace: select, elapsed: select.actAt + 1, own: 6, action: "select" }), 6);
+  assert.equal(actingTarget({ pace: select, elapsed: listTimes(select).act, own: 6, action: "select" }, 5), 6);
+  assert.equal(aimingAt({ pace: select, elapsed: listTimes(select).act, own: 6, action: "select" }), null);
+  assert.equal(actingTarget({ pace: click, elapsed: click.actAt, own: 6, action: "click" }, 5), 6);
+});
+
+test("the real page is told when to glide to its target and to the result, from the show's pace", () => {
+  const scrolls = { toTarget: 500, toResult: 300 };
+  const pace = actionPace({ action: "click", value: "" }, 8000, scrolls);
+  assert.equal(centreMs(pace, 0), pace.scrollUntil);
+  assert.equal(centreMs(pace, 200), pace.scrollUntil - 200, "a step aimed at late glides only for the time left");
+  assert.equal(centreMs(pace, pace.scrollUntil + 10), 0);
+  assert.deepEqual(stepTiming(pace), { keyGapMs: 0, result: { afterMs: pace.resultFrom - pace.actAt, durationMs: pace.resultUntil - pace.resultFrom } });
+  const still = actionPace({ action: "fill", value: "Ann" }, 6000);
+  assert.deepEqual(stepTiming(still).result, { afterMs: still.swapAt - still.actAt, durationMs: 0 });
 });

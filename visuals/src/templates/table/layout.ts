@@ -1,5 +1,6 @@
 import type { Measure, Rect } from "../../core/template.js";
 import { badgeWidthFor } from "../../render/facts.js";
+import { prefetch } from "../../render/measure.js";
 import { TEXT, type TextStyle } from "../../render/fonts.js";
 import { applyStep, initialLasting, type TableLasting } from "./apply.js";
 import { chooseArrangement, EST, estimateScene, LABEL_PX, patchTexts, REFERENCE_ASPECT, valueText, valueUnits, type SceneEstimate } from "./estimate.js";
@@ -130,7 +131,27 @@ function columnMarked(model: TableModel, lastings: readonly TableLasting[], colu
   return lastings.some((lasting) => lasting.changes.some((change) => change.kind === "removeColumn" && change.target === column.global));
 }
 
+function* tableTexts(model: TableModel, lastings: readonly TableLasting[]): Generator<readonly [string, TextStyle]> {
+  const value = (v: CellValue) => [valueText(v), valueStyle(v)] as const;
+  for (const info of model.tables.values()) {
+    for (const lasting of lastings) {
+      for (const [, v] of lasting.tables.get(info.id)?.values ?? []) yield value(v);
+      for (const change of lasting.changes) {
+        if (change.kind !== "update" || change.table !== info.id || !change.previous) continue;
+        yield value(change.previous.value);
+        yield value(change.value as CellValue);
+      }
+    }
+    for (const column of info.columns) {
+      for (const label of [column.label, ...patchTexts(model, column.global, "label")]) yield [label, TABLE_TEXT.column];
+      for (const text of [...(column.sublabel !== null ? [column.sublabel] : []), ...patchTexts(model, column.global, "sublabel")]) yield [text, TABLE_TEXT.sub];
+    }
+    for (const title of [info.def.label, ...patchTexts(model, info.id, "label")]) yield [title, TABLE_TEXT.title];
+  }
+}
+
 function sizeTables(model: TableModel, lastings: readonly TableLasting[], measure: Measure, estimate: SceneEstimate): Sized[] {
+  prefetch(measure, tableTexts(model, lastings));
   const out: Sized[] = [];
   for (const info of model.tables.values()) {
     const est = estimate.tables.get(info.id);

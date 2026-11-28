@@ -1,7 +1,8 @@
 import type { Measure, Rect } from "../../core/template.js";
 import type { Point } from "../../layout/geometry.js";
 import { TEXT } from "../../render/fonts.js";
-import { badgeWidthFor, rectPath } from "../../render/facts.js";
+import { middleTop, type BodySpec } from "../../render/body.js";
+import { BADGE, badgeWidthFor, rectPath } from "../../render/facts.js";
 import { widest, wrap } from "../../render/measure.js";
 import { round } from "../../render/svg.js";
 import type { ParticipantKind } from "./schema.js";
@@ -77,6 +78,7 @@ export interface HeadBox {
   textBottom: number;
   textWidth: number;
   centred: boolean;
+  badged: boolean;
 }
 
 export interface HeadStyle {
@@ -170,6 +172,7 @@ export function sizeHead(kind: ParticipantKind, labels: readonly string[], measu
     textBottom: height - bottom,
     textWidth,
     centred: shape === "person",
+    badged: badge > 0,
   };
 }
 
@@ -266,4 +269,14 @@ export function shapePaths(box: HeadBox): ShapePaths {
     default:
       return { body: rectPath(0, 0, w, h, HEAD.radius), detail: null, status: { x: 0, y: 0 }, mark: { x: 0, y: h }, badge: { x: w, y: 0 }, badgeAlign: "end", ring: whole };
   }
+}
+
+export const HEAD_BODY: BodySpec = { radius: HEAD.radius, capRy: HEAD.capRy, pipeRx: HEAD.pipeRx, fold: HEAD.fold, cloud: CLOUD };
+
+export function headTextTop(box: HeadBox, blockHeight: number): number {
+  if (box.centred) return box.textTop + (box.textBottom - box.textTop - blockHeight) / 2;
+  const glyphRoom = box.glyph ? HEAD.glyph + HEAD.glyphGap : 0;
+  const x0 = box.textX - glyphRoom;
+  const minTop = box.badged ? shapePaths(box).badge.y + BADGE.height / 2 : 0;
+  return middleTop({ shape: box.shape, width: box.width, height: box.height, spec: HEAD_BODY }, x0, x0 + glyphRoom + box.textWidth, blockHeight, minTop);
 }

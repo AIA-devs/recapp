@@ -137,9 +137,7 @@
   --size-dot-grid: 24px;
   --size-grid-dot: 2px;
   --voice-halo-reach: 0.45;
-  --surface-scale: 0.97;
-  --surface-shift: 10px;
-  --size-switch: 28px;
+  --stage-split: 0.55;
 
   --opacity-mark: 0.55;
   --opacity-disabled: 0.45;
@@ -150,10 +148,6 @@
   --motion-sphere: 200ms;
   --motion-veil-in: 240ms;
   --motion-veil-out: 700ms;
-  --motion-surface: 420ms;
-  --motion-surface-out: 260ms;
-  --motion-surface-hold: 120ms;
-  --ease-surface: cubic-bezier(0.2, 0, 0, 1);
   --motion-pulse: 1.1s;
   --motion-spin: 0.9s;
 

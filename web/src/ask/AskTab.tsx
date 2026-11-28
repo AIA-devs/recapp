@@ -1,7 +1,8 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { isGoOn } from "../../../src/conversation/goOn.js";
 import type { Question, QuestionAction } from "../../../src/ask/types.js";
 import { aheadOf, answering } from "../../../src/conversation/conversation.js";
-import { placeOf } from "../../../src/conversation/moment.js";
+import { aboutOf, placeOf } from "../../../src/conversation/moment.js";
 import { DENIED } from "../../../src/conversation/readiness.js";
 import type { Show } from "../../../src/player/frame.js";
 import { answerPictureUrl } from "../api";
@@ -11,6 +12,7 @@ import { useLive } from "../live/LiveProvider";
 import { clock, type Label } from "../format";
 import { keepFocus } from "../player/focus";
 import { useMoment, useShowControls } from "../player/ShowProvider";
+import { useShownLayout } from "../player/useShownLayout";
 import { AnswerMoments, MomentLink } from "./AnswerText";
 import { useConversation, useQuestions, type AskOutcome } from "./ConversationProvider";
 import { VoiceProblem } from "../voice/VoiceProblem";
@@ -30,6 +32,14 @@ function pointName(show: Show | null, pointIndex: number): string {
   return place.number === null ? place.title : `${place.number}. ${place.title}`;
 }
 
+function noSubscription(): () => void {
+  return () => {};
+}
+
+function nothing(): null {
+  return null;
+}
+
 function pointTag(show: Show | null, pointIndex: number): string {
   if (!show) return `Point ${pointIndex + 1}`;
   const place = placeOf(show, pointIndex);
@@ -39,10 +49,18 @@ function pointTag(show: Show | null, pointIndex: number): string {
 function AskingAt() {
   const moment = useMoment();
   const controls = useShowControls();
+  const pointIndex = moment?.frame.pointIndex ?? -1;
+  const selection = controls?.selection ?? null;
+  const place = controls?.place ?? null;
+  const selected = useSyncExternalStore(selection ? (listener) => selection.subscribe(listener) : noSubscription, selection ? () => selection.at(pointIndex) : nothing);
+  const opened = useSyncExternalStore(place ? (listener) => place.subscribe(listener) : noSubscription, place ? () => place.at(pointIndex) : nothing);
+  const shown = useShownLayout();
   if (!moment || !controls) return null;
+  const about = moment.frame.scene && shown === "diagram" ? aboutOf(selected, opened) : null;
   return (
     <span data-testid="asking-at">
       Asks at {clock(moment.frame.time)} · {pointName(controls.show, moment.frame.pointIndex)}
+      {about !== null && <span data-testid="asking-about"> · {about}</span>}
     </span>
   );
 }
@@ -269,6 +287,7 @@ export function AskTab() {
   const questions = useQuestions();
   const { end, follow, unfollow } = useFollowNewest(questions.map((question) => `${question.status}:${question.answer.length}:${question.actions.length}`).join(","));
   const ask = value?.ask;
+  const goOn = value?.goOn;
   const seekTo = value?.seek;
   const seek = useCallback(
     (ms: number) => {
@@ -280,11 +299,15 @@ export function AskTab() {
   const send = useCallback(
     async (text: string): Promise<AskOutcome> => {
       if (!ask) return { ok: false, status: null, error: "The page is still loading." };
+      if (isGoOn(text) && goOn) {
+        goOn();
+        return { ok: true, id: "" };
+      }
       const outcome = await ask(text);
       if (outcome.ok) follow();
       return outcome;
     },
-    [ask, follow],
+    [ask, goOn, follow],
   );
   if (!value) return null;
   const show = controls?.show ?? null;

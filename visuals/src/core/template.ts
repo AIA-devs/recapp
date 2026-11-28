@@ -38,6 +38,7 @@ export interface TemplateFrame {
 
 export interface Measure {
   width(text: string, font: FontSpec): number;
+  many?(items: readonly (readonly [string, FontSpec])[]): number[];
 }
 
 export interface FontSpec {
@@ -80,8 +81,20 @@ export interface Spot {
   y: number;
 }
 
+export interface Outline {
+  d: string;
+  x: number;
+  y: number;
+  box: Rect;
+}
+
+export interface Cover {
+  rect: Rect;
+  radius: number;
+}
+
 export type Shape =
-  | { id: string; form: "body"; rect: Rect; radius: number }
+  | { id: string; form: "body"; rect: Rect; radius: number; outline?: Outline }
   | { id: string; form: "line"; points: readonly Spot[]; areas: readonly Rect[] }
   | { id: string; form: "inset"; rect: Rect };
 
@@ -91,11 +104,12 @@ export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   readonly content: SVGGElement;
   bounds(region: CameraRegion, at: ViewAt<F>): Framing;
   anchor(id: string, at: ViewAt<F>): Rect | undefined;
-  obstacles(step: number): Obstacles;
+  obstacles(step: number, at?: ViewAt<F>): Obstacles;
   fits(aspect: number): boolean;
   draw(frame: F, camera: CameraState): void;
   shapes?(at: ViewAt<F>): Shape[];
   back?(at: ViewAt<F>): Spot | null;
+  covers?(): readonly Cover[];
   destroy(): void;
 }
 

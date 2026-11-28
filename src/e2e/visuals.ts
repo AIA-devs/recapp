@@ -30,9 +30,7 @@ export interface VisualReport {
 interface Seen {
   time: number;
   status: string;
-  surface: string;
-  surfaces: string;
-  visualShown: boolean;
+  layout: string;
   state: string | null;
   step: number | null;
   point: number | null;
@@ -41,7 +39,9 @@ interface Seen {
   markup: string;
   stageWidth: number;
   visualWidth: number;
+  visualTop: number;
   screenShown: boolean;
+  screenTop: number;
 }
 
 export function visualPoints(recap: Recap): number[] {
@@ -106,8 +106,7 @@ async function look(page: Page): Promise<Seen> {
     const root = document.querySelector<HTMLElement>(selector);
     const player = document.querySelector<HTMLElement>('[data-testid="player"]');
     const stage = document.querySelector<HTMLElement>('[data-testid="stage"]');
-    const screen = stage?.querySelector<HTMLElement>('[data-testid="stage-page"][data-active]') ?? null;
-    const layer = root?.closest<HTMLElement>('[data-testid="stage-visual"]') ?? null;
+    const screen = stage?.querySelector<HTMLElement>(".stage-screen") ?? null;
     const shown = (element: Element): boolean => {
       for (let node: Element | null = element; node && node !== root; node = node.parentElement) {
         const style = getComputedStyle(node);
@@ -147,9 +146,7 @@ async function look(page: Page): Promise<Seen> {
       markup: svg ? String(hash) : "",
       time: Number(player?.dataset.time ?? "NaN"),
       status: player?.dataset.status ?? "",
-      surface: stage?.dataset.surface ?? "",
-      surfaces: stage?.dataset.surfaces ?? "",
-      visualShown: layer !== null && layer.hasAttribute("data-active") && getComputedStyle(layer).visibility !== "hidden",
+      layout: stage?.dataset.layout ?? "",
       state: root?.dataset.state ?? null,
       step: root ? Number(root.dataset.step) : null,
       point: root ? Number(root.dataset.point) : null,
@@ -157,7 +154,9 @@ async function look(page: Page): Promise<Seen> {
       signature: root?.querySelector("svg") ? lines.join("\n") : "",
       stageWidth: stage?.getBoundingClientRect().width ?? 0,
       visualWidth: box?.width ?? 0,
+      visualTop: box?.top ?? 0,
       screenShown: screen !== null && screenBox !== undefined && screenBox.width > 0 && getComputedStyle(screen).display !== "none" && getComputedStyle(screen).visibility !== "hidden",
+      screenTop: screenBox?.top ?? 0,
     };
   }, VISUAL);
 }
@@ -203,7 +202,6 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
   const duration = timeline.duration;
   const after = (segment: Segment): Segment => timeline.segments[timeline.segments.indexOf(segment) + 1]?.pointIndex === pointIndex ? (timeline.segments[timeline.segments.indexOf(segment) + 1] as Segment) : segment;
   const stepOf = (segment: Segment): number => points[pointIndex]?.beats[segment.beatIndex]?.step ?? -1;
-  const clicks = points[pointIndex]?.beats.some((beat) => beat.kind === "do") ?? false;
   await mkdir(screensDir, { recursive: true });
 
   const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
@@ -238,8 +236,9 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
     const before = await settleAt(desktop, beforeTime);
     expectStep(before, `At ${seconds(before.time)}, before the first show beat,`);
     if (before.time >= first.start) warnings.push(`Seeking to just before the first show beat landed at ${seconds(before.time)}, after it starts at ${seconds(first.start)}`);
-    const expectedSurfaces = clicks ? "page visual" : "visual";
-    expect(before.surfaces === expectedSurfaces, `Point ${pointIndex + 1} ${clicks ? "has" : "has no"} browser actions, but the stage holds ${before.surfaces} instead of ${expectedSurfaces}`);
+    const actedBefore = own.some((segment) => segment.kind === "do" && segment.start < first.start);
+    const expectedLayout = actedBefore ? "browser" : "diagram";
+    expect(before.layout === expectedLayout, `Point ${pointIndex + 1} ${actedBefore ? "acts in the browser" : "does not act in the browser"} before its first show beat, but the stage is laid out as ${before.layout} instead of ${expectedLayout}`);
 
     await desktop.click(PLAY_PAUSE);
     await waitForTime(desktop, first.start + INTO_SHOW_MS);
@@ -318,7 +317,7 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
       await seek(desktop, Math.round((elsewhere.start + elsewhere.end) / 2), duration);
       await desktop.waitForTimeout(SETTLE_MS);
       const left = await look(desktop);
-      expect(!left.visualShown || left.point !== pointIndex, `After leaving point ${pointIndex + 1} for ${seconds(left.time)} its visual is still on screen`);
+      expect(left.state === null || left.point !== pointIndex, `After leaving point ${pointIndex + 1} for ${seconds(left.time)} its visual is still on screen`);
       const into = await settleAt(desktop, middle(last));
       expectStep(into, `After seeking from another point into the middle of step ${stepOf(last)}`);
       expect(into.signature === lastSettled.signature, `Seeking from another point into the middle of step ${stepOf(last)} did not draw that step settled`);
@@ -332,11 +331,11 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
     await shoot(dark, "visual-02-dark-desktop.png");
     await dark.context().close();
 
-    const variants: [string, Recap | null, string][] = [
-      ["alone", aloneVariant(recap, pointIndex), "visual"],
-      ["beside-the-page", besideVariant(recap, pointIndex), "page visual"],
+    const variants: [string, Recap | null][] = [
+      ["alone", aloneVariant(recap, pointIndex)],
+      ["after-the-page", besideVariant(recap, pointIndex)],
     ];
-    for (const [name, variant, surfaces] of variants) {
+    for (const [name, variant] of variants) {
       const variantTimeline = variant?.timeline;
       const target = variantTimeline?.segments.filter((segment) => segment.kind === "show").pop();
       if (!expect(Boolean(variant && variantTimeline && target), `No show could be made with the visual ${name}`) || !variant || !variantTimeline || !target) continue;
@@ -347,12 +346,11 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
         const page = await open(browser, url, viewport, variant, problems);
         const seen = await settleAt(page, middle(target), variantTimeline.duration);
         const where = `With the visual ${name} at ${viewport.width}x${viewport.height}`;
-        expect(seen.surfaces === surfaces, `${where} the stage holds ${seen.surfaces} instead of ${surfaces}`);
-        expect(seen.surface === "visual" && seen.visualShown, `${where} the stage shows the ${seen.surface} during a show beat instead of the visual`);
+        expect(seen.layout === "diagram", `${where} the stage is laid out as ${seen.layout} instead of diagram`);
         expect(seen.state === "drawn" && seen.signature !== "", `${where} the visual is ${seen.state ?? "missing"}`);
         const share = seen.stageWidth > 0 ? seen.visualWidth / seen.stageWidth : 0;
         expect(share >= 0.95, `${where} the visual takes ${Math.round(share * 100)}% of the stage width instead of all of it`);
-        expect(!seen.screenShown, `${where} the page is shown beside the visual`);
+        expect(!seen.screenShown, `${where} the page is still shown`);
         await shoot(page, `visual-03-${name}-${size}.png`);
         await page.context().close();
       }

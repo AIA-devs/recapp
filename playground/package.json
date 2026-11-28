@@ -1,0 +1,35 @@
+{
+  "name": "recapp-visuals-playground",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A place to look at and play everything the RECAPP visuals library draws, embedded the way the product embeds it.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "tsx scripts/start.ts",
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "sync": "tsx scripts/sync.ts",
+    "shots": "tsx scripts/shots.ts",
+    "check": "tsx scripts/check.ts",
+    "measure-text": "tsx scripts/measure-text.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "playwright": "^1.65.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.8",
+    "vitest": "^4.1.12"
+  }
+}
