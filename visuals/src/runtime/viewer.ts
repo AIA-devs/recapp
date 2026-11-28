@@ -1,6 +1,7 @@
 import { motionCurve } from "../core/curve.js";
 import type { CameraRegion, Motion } from "../core/frame.js";
 import { PICTURE } from "../core/picture.js";
+import { placeAt, placeKey, type Place } from "../core/place.js";
 import type { Program, ProgramScene } from "../core/program.js";
 import {
   atFor,
@@ -47,6 +48,7 @@ export interface NotePlace {
 export interface ViewerHooks {
   placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport): NotePlace;
   emitSelect(payload: SelectionPayload | null): void;
+  emitPlace(place: Place | null): void;
   emitInteract(kind: InteractKind): void;
   emitError(error: Error): void;
   invalidate(): void;
@@ -103,6 +105,8 @@ function encloses(outer: Rect, inner: Rect): boolean {
 export class Viewer {
   private selection: string[] = [];
   private emitted = "null";
+  private placed = "null";
+  private pathMoved = false;
   private hover: { id: string; since: number } | null = null;
   private backHot = false;
   private focus: string | null = null;
@@ -137,6 +141,7 @@ export class Viewer {
     this.marquee = new Marquee(doc, tipParent);
     this.noteTip = new Tip(doc, tipParent, measure, "note");
     this.pointTip = new Tip(doc, tipParent, measure, "point");
+    this.placed = placeKey(this.openPlace());
   }
 
   private where(): { entry: ProgramScene; local: number } {
@@ -179,12 +184,28 @@ export class Viewer {
     return this.selection;
   }
 
+  openPlace(): Place | null {
+    const { entry, local } = this.where();
+    const open = this.pointOpened ? this.pointOpened.before : this.open;
+    return placeAt(entry.scene, entry.engine.selection, { index: this.step(), step: local, sceneNumber: entry.index + 1, sceneCount: this.program.scenes.length }, open);
+  }
+
   private sync(): void {
     const payload = this.payload();
     const key = payloadKey(payload);
-    if (key === this.emitted) return;
-    this.emitted = key;
-    this.hooks.emitSelect(payload);
+    if (key !== this.emitted) {
+      this.emitted = key;
+      this.hooks.emitSelect(payload);
+    }
+    const place = this.openPlace();
+    const where = placeKey(place);
+    if (where === this.placed) return;
+    this.placed = where;
+    this.hooks.emitPlace(place);
+  }
+
+  private openKey(): string {
+    return JSON.stringify(this.scope()?.openPath ?? []);
   }
 
   private prune(): void {
@@ -212,6 +233,7 @@ export class Viewer {
   }
 
   discard(): void {
+    this.pathMoved = false;
     this.pointing = null;
     this.pointOpened = null;
     this.open = undefined;
@@ -409,13 +431,16 @@ export class Viewer {
   }
 
   begin(): string[] {
+    this.pathMoved = false;
     return [...this.selection];
   }
 
   finish(before: readonly string[], kind: InteractKind): void {
     this.hooks.emitInteract(kind);
+    const moved = this.pathMoved;
+    this.pathMoved = false;
     const after = this.selection;
-    if (sameSet(before, after) || after.length === 0 || !this.onSelect) return;
+    if ((sameSet(before, after) && !moved) || after.length === 0 || !this.onSelect) return;
     const payload = this.payload();
     const id = elementOf(before, after, this.tabOrder());
     const element = payload && id !== null ? selectedElement(payload, id) : null;
@@ -448,8 +473,10 @@ export class Viewer {
   }
 
   openInView(id: string): void {
+    const path = this.openKey();
     this.pointOpened = null;
     this.setOpen(id, { kind: "region", region: { kind: "open", id } });
+    if (this.openKey() !== path) this.pathMoved = true;
   }
 
   goBack(): boolean {
@@ -458,8 +485,10 @@ export class Viewer {
     if (current === null || !drill) return false;
     const holders = drill.holders(current);
     const parent = holders[holders.length - 1] ?? null;
+    const path = this.openKey();
     this.pointOpened = null;
     this.setOpen(parent, parent !== null ? { kind: "region", region: { kind: "open", id: parent } } : { kind: "step" });
+    if (this.openKey() !== path) this.pathMoved = true;
     return true;
   }
 

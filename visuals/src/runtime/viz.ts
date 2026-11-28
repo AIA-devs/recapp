@@ -12,6 +12,7 @@ import { CAMERA, fitView, interpolateView, toScreen, viewTransform, type CameraV
 import { Hud, type Placement, type PlacedNote } from "./hud.js";
 import { HUD, titleInset } from "../render/hud-layout.js";
 import type { Resolved, SelectedElement, SelectionPayload } from "../core/selection.js";
+import type { Place } from "../core/place.js";
 import { SIGN_CSS } from "../render/signs.js";
 import { Input } from "./input.js";
 import { Viewer, type PointOptions } from "./viewer.js";
@@ -36,6 +37,7 @@ export interface VizEvents {
   step: StepEvent;
   error: Error;
   select: SelectionPayload | null;
+  place: Place | null;
   interact: { kind: "select" | "pan" | "zoom" | "open" };
 }
 
@@ -59,6 +61,7 @@ export interface Viz {
   select(ids: readonly string[]): Resolved;
   clearSelection(): void;
   getSelection(): SelectionPayload | null;
+  getPlace(): Place | null;
   point(ids: readonly string[], options?: PointOptions): Resolved;
   clearPoint(): void;
   fit(ids?: readonly string[]): Resolved;
@@ -125,7 +128,7 @@ export function browserHost(doc: Document): Host {
 
 const THEMES: readonly Theme[] = ["light", "dark", "auto"];
 const MOTIONS: readonly MotionSetting[] = ["full", "reduced", "auto"];
-const EVENTS = ["step", "error", "select", "interact"] as const;
+const EVENTS = ["step", "error", "select", "place", "interact"] as const;
 const EMPTY = schedule([]);
 let instances = 0;
 
@@ -234,6 +237,7 @@ class VizImpl implements Viz {
       {
         placeNote: (text, anchor, view, step, camera, viewport) => this.placeNote(text, anchor, view, step, camera, viewport),
         emitSelect: (payload) => this.emit("select", payload),
+        emitPlace: (place) => this.emit("place", place),
         emitInteract: (kind) => this.emit("interact", { kind }),
         emitError: (error) => this.emit("error", error),
         invalidate: () => this.invalidate(),
@@ -488,6 +492,11 @@ class VizImpl implements Viz {
   getSelection(): SelectionPayload | null {
     this.guard();
     return this.viewer.payload();
+  }
+
+  getPlace(): Place | null {
+    this.guard();
+    return this.viewer.openPlace();
   }
 
   point(ids: readonly string[], options: PointOptions = {}): Resolved {
