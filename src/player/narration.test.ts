@@ -49,10 +49,10 @@ test("finds what is being said at a moment, and silence between recordings", () 
 
 test("starts the recording at the right offset when the show plays into it or is played from inside it", () => {
   const silent = { file: null, position: 0, playing: false };
-  assert.deepEqual(audioStep(clips, { time: 400, audible: true }, silent), { kind: "start", file: file("a"), at: 400 });
+  assert.deepEqual(audioStep(clips, { time: 400, audible: true }, silent), { kind: "start", file: file("a"), at: 400, start: 0 });
   const second = clips[1];
   assert.ok(second);
-  assert.deepEqual(audioStep(clips, { time: second.start + 10, audible: true }, { file: file("a"), position: 1000, playing: true }), { kind: "start", file: file("b"), at: 10 });
+  assert.deepEqual(audioStep(clips, { time: second.start + 10, audible: true }, { file: file("a"), position: 1000, playing: true }), { kind: "start", file: file("b"), at: 10, start: second.start });
   assert.deepEqual(audioStep(clips, { time: 1100, audible: true }, silent), { kind: "none" });
 });
 
@@ -69,7 +69,7 @@ test("corrects the recording when it is more than 150 ms away from the clock, on
   assert.deepEqual(audioStep(clips, { time: 500, audible: true }, heard(500 + DRIFT_MS + 1)), { kind: "correct", at: 500 });
   assert.deepEqual(audioStep(clips, { time: 500, audible: true }, heard(200)), { kind: "correct", at: 500 });
   assert.deepEqual(audioStep(clips, { time: 500, audible: true }, heard(200), SETTLE_MS - 1), { kind: "none" }, "a recording just started or moved is given time to settle");
-  assert.deepEqual(audioStep(clips, { time: 500, audible: true }, { file: file("b"), position: 500, playing: true }, 0), { kind: "start", file: file("a"), at: 500 });
+  assert.deepEqual(audioStep(clips, { time: 500, audible: true }, { file: file("b"), position: 500, playing: true }, 0), { kind: "start", file: file("a"), at: 500, start: 0 });
 });
 
 test("the narration is heard only while the show plays on the snapshots and nothing blocks it", () => {
@@ -85,10 +85,10 @@ test("a recording is started as far ahead as the browser takes to start it", () 
   const second = clips[1];
   assert.ok(second);
   assert.deepEqual(audioStep(clips, { time: second.start - 150, audible: true }, silent, Number.POSITIVE_INFINITY, 120), { kind: "none" });
-  assert.deepEqual(audioStep(clips, { time: second.start - 100, audible: true }, silent, Number.POSITIVE_INFINITY, 120), { kind: "start", file: file("b"), at: 20 });
+  assert.deepEqual(audioStep(clips, { time: second.start - 100, audible: true }, silent, Number.POSITIVE_INFINITY, 120), { kind: "start", file: file("b"), at: 20, start: second.start });
   const early = { file: file("b"), position: 30, playing: true };
   assert.deepEqual(audioStep(clips, { time: second.start - 60, audible: true }, early, 50, 120), { kind: "none" }, "a recording started early is left to play into its beat");
-  assert.deepEqual(audioStep(clips, { time: 400, audible: true }, silent, Number.POSITIVE_INFINITY, 120), { kind: "start", file: file("a"), at: 520 });
+  assert.deepEqual(audioStep(clips, { time: 400, audible: true }, silent, Number.POSITIVE_INFINITY, 120), { kind: "start", file: file("a"), at: 520, start: 0 });
   assert.deepEqual(audioStep(clips, { time: 500, audible: true }, { file: file("a"), position: 200, playing: true }, SETTLE_MS, 120), { kind: "correct", at: 620 });
   assert.deepEqual(audioStep(clips, { time: 990, audible: true }, { file: file("a"), position: 700, playing: true }, SETTLE_MS, 120), { kind: "correct", at: 1000 });
 });
