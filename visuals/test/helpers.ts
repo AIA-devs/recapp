@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { validateScene, type ValidationResult } from "../src/index.js";
 import type { Issue } from "../src/core/issues.js";
+import { SPEC_TEMPLATES, TEMPLATES } from "../src/templates/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const examplesDir = join(here, "..", "examples");
@@ -16,6 +17,13 @@ export function exampleNames(): string[] {
     .filter((file) => file.endsWith(".json"))
     .map((file) => file.replace(/\.json$/, ""))
     .sort();
+}
+
+export const NOT_DRAWN: string | undefined = SPEC_TEMPLATES.find((name) => !TEMPLATES.has(name));
+
+export function notDrawnScene(): Record<string, unknown> {
+  const name = exampleNames().find((candidate) => example(candidate)["template"] === NOT_DRAWN);
+  return name !== undefined ? example(name) : { version: 1, template: NOT_DRAWN, title: "A template this build does not draw", steps: [{}] };
 }
 
 export function clone<T>(value: T): T {

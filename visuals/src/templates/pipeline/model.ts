@@ -3,8 +3,8 @@ import { STATUSES } from "../../core/schema.js";
 import type { PipelineScene } from "./types.js";
 
 export const PIPELINE_TYPES: readonly ObjectType[] = [
-  { name: "stage", line: false, hideable: false, label: "required", patch: { status: STATUSES, badge: true, label: true, sublabel: true } },
-  { name: "lane", line: false, hideable: false, label: "required", patch: { status: null, badge: true, label: true, sublabel: false } },
+  { name: "stage", line: false, hideable: false, patch: { status: STATUSES, badge: true, label: true, sublabel: true } },
+  { name: "lane", line: false, hideable: false, patch: { status: null, badge: true, label: true, sublabel: false } },
 ];
 
 export const START = "start";
