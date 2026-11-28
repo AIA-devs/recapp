@@ -77,7 +77,7 @@ export interface EmbedPill {
 export function embedPill(state: EmbedState, mode: StageMode): EmbedPill | null {
   if (mode !== "show" || state.control || state.waiting) return null;
   if (state.frame === "failed") {
-    return { text: "Recording · the product cannot be shown live here", short: "Recording", tone: "warn", title: `${state.problem ?? "The product's page did not load in a frame"}. Click the page to open it the other way.` };
+    return { text: "Recording · the product cannot be shown live here", short: "Recording", tone: "warn", title: `${(state.problem ?? "The product's page did not load in a frame").replace(/[.\s]+$/, "")}. Click the page to open it the other way.` };
   }
   if (state.broken) return { text: "Recording · a step did not work on the real page", short: "Recording", tone: "warn", title: state.note ?? "A step of the show could not be done on the real page" };
   if (state.inStep && state.frame === "ready") return { text: "The real product · use it any time", short: "Live", tone: "ok", title: "This is the product itself, following the show. Click or type in it to take over." };

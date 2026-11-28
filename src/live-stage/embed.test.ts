@@ -79,6 +79,7 @@ test("the stage shows the real page only while it is in step with the show and n
 
 test("the small note says when the recording is shown because the product cannot be embedded or a step failed", () => {
   assert.equal(embedPill({ ...EMBED_OFF, frame: "failed", problem: "The product's page did not load in the frame within 10 s" }, "show")?.text, "Recording · the product cannot be shown live here");
+  assert.equal(embedPill({ ...EMBED_OFF, frame: "failed", problem: "The product listens on more than one port." }, "show")?.title, "The product listens on more than one port. Click the page to open it the other way.", "the reason why it cannot be embedded is said on hover");
   assert.equal(embedPill({ ...READY, inStep: false, broken: true, note: "The show's step \"Send\" failed." }, "show")?.title, "The show's step \"Send\" failed.");
   assert.equal(embedPill(READY, "show")?.tone, "ok");
   assert.equal(embedPill({ ...READY, inStep: false }, "show")?.short, "Catching up");
