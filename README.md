@@ -95,6 +95,10 @@ RECAPP speaks the narration with ElevenLabs and keeps every recording, so a sent
 | `RECAPP_VOICE_ANSWER_CHARS` | `1500` | How many characters of one answer are spoken at most. It can only be lowered. |
 | `RECAPP_VOICE_DEBUG` | not set | `1` keeps the last ten recordings of the viewer's speech, each with its transcript, the language and the expected words that were sent, in `voice/heard/` in the RECAPP home, so a wrong transcript can be examined. Off by default: nothing the viewer says is kept. |
 
+### Narration log
+
+For diagnosing how the narration plays in a real browser, open a recap with `?debug=narration` in the address (for example `/r/<id>?debug=narration`, or the link with the key and `&debug=narration`; the flag survives the redirect that takes the key out of the address and stays on in that tab). The page then logs, with times: every `play`, `playing`, `pause`, `ended`, `seeking`, `seeked`, `waiting`, `stalled` and `ratechange` of each recording; every start, resume, pause and position set the page makes and why; the clock and the sound four times a second; each frame that came more than 100 ms after the last one; each long animation frame with the script that took the time; and each change of beat. It sends this in small batches to `POST /api/debug/narration`, which needs the viewer key like every other route and appends it to `narration-debug.log` in the RECAPP home, one JSON line per entry, until the file reaches 5 MB. Without the flag nothing is logged or sent. It is a diagnosis tool: `web/src/player/narrationDebug.ts`, `src/player/narrationLog.ts`, `src/debug/` and the route can be removed once the sound is known to be right.
+
 ## Talking to the recap
 
 With a voice set up, the viewer talks to the copy of the thread instead of typing. The same ElevenLabs key is used in both directions, and it never reaches the browser: the page talks only to RECAPP.

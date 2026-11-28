@@ -170,6 +170,7 @@ test("turns the key in a link into a cookie and drops it from the address", () =
     cookie: `${COOKIE}=${KEY}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`,
   });
   assert.equal(access.admission(new URL(`http://claude-box:4821/?k=${KEY}`))?.location, "/");
+  assert.equal(access.admission(new URL(`http://claude-box:4821/r/abcd1234?k=${KEY}&debug=narration`))?.location, "/r/abcd1234?debug=narration");
   assert.equal(access.admission(new URL(`http://claude-box:4821/r/abcd1234?k=${"b".repeat(64)}`)), null);
   assert.equal(access.admission(new URL("http://claude-box:4821/r/abcd1234")), null);
   assert.equal(access.admission(new URL(`http://claude-box:4821/api/recaps?k=${KEY}`)), null);
