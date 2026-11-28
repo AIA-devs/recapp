@@ -1,0 +1,167 @@
+{
+ "version": 1,
+ "template": "sequence",
+ "title": "At the recommended limits with labels of 28 characters",
+ "participants": [
+  {
+   "id": "p0",
+   "kind": "user",
+   "label": "Customer in the web browser"
+  },
+  {
+   "id": "p1",
+   "kind": "client",
+   "label": "Single page checkout client"
+  },
+  {
+   "id": "p2",
+   "kind": "service",
+   "label": "Orders service with retries"
+  },
+  {
+   "id": "p3",
+   "kind": "queue",
+   "label": "Payment jobs queue (Redis)"
+  },
+  {
+   "id": "p4",
+   "kind": "database",
+   "label": "Ledger of settled payments"
+  },
+  {
+   "id": "p5",
+   "kind": "external",
+   "label": "Card payment provider (PSP)"
+  }
+ ],
+ "messages": [
+  {
+   "id": "m0",
+   "from": "p1",
+   "to": "p2",
+   "label": "POST /orders with cart total",
+   "style": "sync"
+  },
+  {
+   "id": "m1",
+   "from": "p2",
+   "to": "p4",
+   "label": "reserve stock for 10 minutes",
+   "style": "sync"
+  },
+  {
+   "id": "m2",
+   "from": "p4",
+   "to": "p2",
+   "label": "reservation id and expiry ts",
+   "style": "reply"
+  },
+  {
+   "id": "m3",
+   "from": "p2",
+   "to": "p3",
+   "label": "enqueue charge job for order",
+   "style": "async"
+  },
+  {
+   "id": "m4",
+   "from": "p2",
+   "to": "p1",
+   "label": "202 Accepted, order pending.",
+   "style": "reply"
+  },
+  {
+   "id": "m5",
+   "from": "p3",
+   "to": "p5",
+   "label": "charge card with idempotency",
+   "style": "sync"
+  },
+  {
+   "id": "m6",
+   "from": "p5",
+   "to": "p3",
+   "label": "card declined, retry later..",
+   "style": "reply"
+  },
+  {
+   "id": "m7",
+   "from": "p3",
+   "to": "p3",
+   "label": "wait 30 s, then retry charge",
+   "style": "async"
+  },
+  {
+   "id": "m8",
+   "from": "p3",
+   "to": "p5",
+   "label": "charge card again with key 2",
+   "style": "sync"
+  },
+  {
+   "id": "m9",
+   "from": "p5",
+   "to": "p3",
+   "label": "charge succeeded, receipt id",
+   "style": "reply"
+  },
+  {
+   "id": "m10",
+   "from": "p3",
+   "to": "p4",
+   "label": "write settled payment row #1",
+   "style": "sync"
+  },
+  {
+   "id": "m11",
+   "from": "p3",
+   "to": "p1",
+   "label": "push: order paid to browser.",
+   "style": "async"
+  },
+  {
+   "id": "m12",
+   "from": "p1",
+   "to": "p0",
+   "label": "shows the receipt page to us",
+   "style": "sync"
+  },
+  {
+   "id": "m13",
+   "from": "p0",
+   "to": "p5",
+   "label": "log the order for analytics.",
+   "style": "async"
+  }
+ ],
+ "steps": [
+  {
+   "say": "a"
+  },
+  {
+   "say": "b",
+   "at": "m4"
+  },
+  {
+   "say": "c",
+   "at": "m9",
+   "set": {
+    "p3": {
+     "status": "busy",
+     "badge": "retry 1"
+    },
+    "m6": {
+     "status": "error"
+    }
+   },
+   "mark": {
+    "m7": "added"
+   }
+  },
+  {
+   "say": "d",
+   "at": "end",
+   "title": "A title of sixty characters for the whole exchange, at last."
+  }
+ ]
+}

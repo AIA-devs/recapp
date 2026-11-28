@@ -19,7 +19,6 @@ import type { SequenceState } from "./state.js";
 const GLYPH_R = 9;
 const OBSTACLE = { head: 6, label: 3, glyph: GLYPH_R } as const;
 const CAMERA_ROOM = { head: 10, message: 6 } as const;
-const COVER = 3;
 const CLIP = { side: 22, above: 34, below: 26 } as const;
 
 function silhouetteRing(paths: ShapePaths, grow: number): RingShape {
@@ -162,14 +161,13 @@ class HeadView {
 
 class MessageView {
   readonly line: LineView;
-  private readonly cover: SVGRectElement;
   private readonly clip: SVGRectElement;
   private readonly clipRef: string;
   private clipped = false;
 
   constructor(
     doc: Document,
-    layers: { covers: Element; messages: Element; defs: Element },
+    layers: { messages: Element; defs: Element },
     readonly placed: PlacedMessage,
     style: string,
     env: ViewEnv,
@@ -180,7 +178,6 @@ class MessageView {
       const d = openHead(placed.route.end, placed.route.endDirection);
       for (const arrow of this.line.root.querySelectorAll(".rv-arrow")) setAttr(arrow, "d", d);
     }
-    this.cover = make(doc, "rect", { class: "rv-msg-cover", rx: 3 }, layers.covers);
     const clipPath = make(doc, "clipPath", { id: clipId }, layers.defs);
     this.clip = make(doc, "rect", {}, clipPath);
     this.clipRef = `url(#${clipId})`;
@@ -214,21 +211,12 @@ class MessageView {
     if (on !== this.clipped) {
       this.clipped = on;
       setAttr(this.line.root, "clip-path", on ? this.clipRef : null);
-      setAttr(this.cover, "clip-path", on ? this.clipRef : null);
     }
   }
 
   draw(f: ObjectFrame, drawing: number | undefined): void {
     this.setClip(drawing);
     this.line.draw(f, 0);
-    const rect = this.line.labelRect(1 - weight(f.status, "idle"));
-    setOpacity(this.cover, rect ? f.visible : 0);
-    if (rect && f.visible > 0) {
-      setAttr(this.cover, "x", rect.x - COVER);
-      setAttr(this.cover, "y", rect.y - COVER);
-      setAttr(this.cover, "width", rect.width + 2 * COVER);
-      setAttr(this.cover, "height", rect.height + 2 * COVER);
-    }
   }
 }
 
@@ -261,7 +249,6 @@ export class SequenceView implements SceneView<SequenceFrame> {
     this.world = make(doc, "g", { class: "rv-world" }, this.element);
     this.content = make(doc, "g", { class: "rv-content" }, this.world);
     const lifelines = make(doc, "g", { class: "rv-lifelines" }, this.content);
-    const covers = make(doc, "g", { class: "rv-msg-covers" }, this.content);
     const messageLayer = make(doc, "g", { class: "rv-messages" }, this.content);
     const headLayer = make(doc, "g", { class: "rv-participants" }, this.content);
     for (const id of this.model.participants) {
@@ -272,7 +259,7 @@ export class SequenceView implements SceneView<SequenceFrame> {
       const placed = this.layout.messages.get(id);
       const object = this.model.get(id);
       if (!placed || !object) return;
-      this.messages.set(id, new MessageView(doc, { covers, messages: messageLayer, defs }, placed, object.style ?? "sync", env, `${env.idPrefix}-msg-${String(index)}`));
+      this.messages.set(id, new MessageView(doc, { messages: messageLayer, defs }, placed, object.style ?? "sync", env, `${env.idPrefix}-msg-${String(index)}`));
     });
   }
 
@@ -284,37 +271,39 @@ export class SequenceView implements SceneView<SequenceFrame> {
     return this.engine.state(Math.min(this.engine.stepCount - 1, Math.max(-1, step)));
   }
 
-  private messageRect(id: string, state: SequenceState): Rect | undefined {
+  private messageRect(id: string): Rect | undefined {
     const view = this.messages.get(id);
     if (!view) return undefined;
-    const label = view.labelRect(state.objects.get(id)?.status);
-    return inflate(union([...view.line.geometry.samples.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 })), ...(label ? [label] : [])]), CAMERA_ROOM.message);
+    const labels = [view.labelRect(0), view.labelRect(1)].filter((r): r is Rect => r !== null);
+    return inflate(union([...view.line.geometry.samples.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 })), ...labels]), CAMERA_ROOM.message);
   }
 
-  private rectOf(id: string, state: SequenceState): Rect | undefined {
+  private rectOf(id: string): Rect | undefined {
     const object = this.model.get(id);
     if (!object) return undefined;
     if (object.type === "participant") {
       const head = this.heads.get(id);
       return head ? inflate(head.rect, CAMERA_ROOM.head) : undefined;
     }
-    return this.messageRect(id, state);
+    return this.messageRect(id);
   }
 
-  bounds(region: CameraRegion, at: ViewAt<SequenceFrame>): Framing {
+  bounds(region: CameraRegion): Framing {
     if (region.kind !== "ids") return { rect: this.layout.top, scale: 1 };
-    const state = this.state(at.step);
     const named = new Set(region.ids);
     const rects: Rect[] = [];
     for (const id of region.ids) {
-      const rect = this.rectOf(id, state);
+      const rect = this.rectOf(id);
       if (rect) rects.push(rect);
     }
-    for (const id of this.messages.keys()) {
-      const ends = this.model.get(id)?.ends;
-      if (named.has(id) || !ends || !named.has(ends[0]) || !named.has(ends[1]) || !state.drawn.has(id)) continue;
-      const rect = this.messageRect(id, state);
-      if (rect) rects.push(rect);
+    const participants = region.ids.filter((id) => this.model.get(id)?.type === "participant");
+    if (new Set(participants).size >= 2) {
+      for (const id of this.messages.keys()) {
+        const ends = this.model.get(id)?.ends;
+        if (named.has(id) || !ends || ends[0] === ends[1] || !named.has(ends[0]) || !named.has(ends[1])) continue;
+        const rect = this.messageRect(id);
+        if (rect) rects.push(rect);
+      }
     }
     if (rects.length === 0) return { rect: this.layout.top, scale: 1 };
     return { rect: union(rects), scale: 1 };

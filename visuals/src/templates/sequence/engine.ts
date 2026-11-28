@@ -34,7 +34,12 @@ export class SequenceEngine implements SceneEngine<SequenceFrame> {
   }
 
   seeds(step: number): ActionSeed[] {
-    return this.machine.seeds(step);
+    const seeds = this.machine.seeds(step);
+    const drawnIn = new Set(seeds.filter((seed) => seed.kind === "message").flatMap((seed) => seed.targets));
+    return seeds.map((seed) => {
+      const target = seed.targets[0];
+      return seed.kind === "callout" && target !== undefined && drawnIn.has(target) ? { ...seed, waitFor: target } : seed;
+    });
   }
 
   frame(step: number, t: number, timeline: StepTimeline, motion: Motion): SequenceFrame {
