@@ -1,0 +1,422 @@
+{
+  "template": "table",
+  "data": {
+    "title": "What each --type combination returns, before and now",
+    "summary": "Six --type combinations and what fd listed before and after the fix. Only a modifier combined with another type changed (-tx -tl, -te -tl, -tx -td). -tx, -te and -tx -te return the same as before.",
+    "tables": [
+      {
+        "id": "type-results",
+        "label": "--type combinations",
+        "note": "Each row is one set of --type values: what fd listed before (6cf3302) and what it lists now (2c9a0c9), using the fixtures of the type tests.",
+        "ref": [
+          {
+            "file": "src/filetypes.rs",
+            "line": 50,
+            "symbol": "FileTypes::should_ignore"
+          },
+          {
+            "file": "src/filetypes.rs",
+            "line": 22,
+            "symbol": "FileTypes::from_types"
+          }
+        ],
+        "columns": [
+          {
+            "id": "types",
+            "label": "--type values",
+            "note": "The --type values passed, in fd's short aliases: x = executable, e = empty, l = symlink, d = directory.",
+            "ref": [
+              {
+                "file": "src/cli.rs",
+                "line": 824,
+                "symbol": "FileType"
+              }
+            ]
+          },
+          {
+            "id": "files-before",
+            "label": "files/dirs before",
+            "sublabel": "at 6cf3302",
+            "note": "Regular files and directories listed before the fix, when the executable and empty checks ran on every entry."
+          },
+          {
+            "id": "files-now",
+            "label": "files/dirs now",
+            "sublabel": "at 2c9a0c9",
+            "note": "Regular files and directories listed now. The executable check applies only to regular files, and the empty check only to files and directories.",
+            "ref": [
+              {
+                "file": "src/filetypes.rs",
+                "line": 62,
+                "symbol": "FileTypes::should_ignore"
+              },
+              {
+                "file": "src/filetypes.rs",
+                "line": 65,
+                "symbol": "FileTypes::should_ignore"
+              }
+            ]
+          },
+          {
+            "id": "links-before",
+            "label": "symlinks before",
+            "sublabel": "at 6cf3302",
+            "note": "Symlinks listed before the fix. A symlink also had to pass the check of the modifier given, executable() or is_empty(), and is_empty() is false for every symlink.",
+            "ref": [
+              {
+                "file": "src/filesystem.rs",
+                "line": 103,
+                "symbol": "is_empty"
+              }
+            ]
+          },
+          {
+            "id": "links-now",
+            "label": "symlinks now",
+            "sublabel": "at 2c9a0c9",
+            "note": "Symlinks listed now: when l is requested, every symlink is listed, because neither modifier checks symlinks any more.",
+            "ref": [
+              {
+                "file": "src/filetypes.rs",
+                "line": 54,
+                "symbol": "FileTypes::should_ignore"
+              }
+            ]
+          },
+          {
+            "id": "test",
+            "label": "new test",
+            "change": "added",
+            "note": "The new integration test that asserts this row: test_type_executable_combined_with_symlink or test_type_empty_combined_with_symlink.",
+            "ref": [
+              {
+                "file": "tests/tests.rs",
+                "line": 1664,
+                "symbol": "test_type_executable_combined_with_symlink"
+              },
+              {
+                "file": "tests/tests.rs",
+                "line": 1706,
+                "symbol": "test_type_empty_combined_with_symlink"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "id": "tx",
+            "cells": {
+              "types": "-tx",
+              "files-before": "executable-file.sh",
+              "files-now": "executable-file.sh",
+              "links-before": "not requested",
+              "links-now": "not requested",
+              "test": "executable + symlink"
+            },
+            "note": "Only executable regular files, both before and now. With no other type requested, the check has nothing else to drop.",
+            "ref": [
+              {
+                "file": "tests/tests.rs",
+                "line": 1688,
+                "symbol": "test_type_executable_combined_with_symlink"
+              },
+              {
+                "file": "tests/tests.rs",
+                "line": 1620,
+                "symbol": "test_type_executable"
+              },
+              {
+                "file": "src/filetypes.rs",
+                "line": 31,
+                "symbol": "FileTypes::from_types"
+              }
+            ],
+            "data": {
+              "executables_only": true,
+              "empty_only": false,
+              "files": true,
+              "directories": false,
+              "symlinks": false
+            }
+          },
+          {
+            "id": "tx-tl",
+            "change": "changed",
+            "cells": {
+              "types": "-tx -tl",
+              "files-before": "executable-file.sh",
+              "files-now": "executable-file.sh",
+              "links-before": "symlink",
+              "links-now": "symlink, broken_symlink",
+              "test": "executable + symlink"
+            },
+            "note": "Before, the executable check also ran on symlinks: broken_symlink failed it and was dropped. symlink passed only because it points at the directory one/two. Now every symlink is listed.",
+            "ref": [
+              {
+                "file": "tests/tests.rs",
+                "line": 1693,
+                "symbol": "test_type_executable_combined_with_symlink"
+              },
+              {
+                "file": "src/filetypes.rs",
+                "line": 62,
+                "symbol": "FileTypes::should_ignore"
+              }
+            ],
+            "data": {
+              "executables_only": true,
+              "empty_only": false,
+              "files": true,
+              "directories": false,
+              "symlinks": true
+            }
+          },
+          {
+            "id": "te",
+            "cells": {
+              "types": "-te",
+              "files-before": "0_bytes.foo, dir_empty/",
+              "files-now": "0_bytes.foo, dir_empty/",
+              "links-before": "not requested",
+              "links-now": "not requested",
+              "test": "empty + symlink"
+            },
+            "note": "Only empty files and directories, both before and now. from_types turns on files and directories because empty was given alone.",
+            "ref": [
+              {
+                "file": "tests/tests.rs",
+                "line": 1716,
+                "symbol": "test_type_empty_combined_with_symlink"
+              },
+              {
+                "file": "tests/tests.rs",
+                "line": 1642,
+                "symbol": "test_type_empty"
+              },
+              {
+                "file": "src/filetypes.rs",
+                "line": 42,
+                "symbol": "FileTypes::from_types"
+              }
+            ],
+            "data": {
+              "executables_only": false,
+              "empty_only": true,
+              "files": true,
+              "directories": true,
+              "symlinks": false
+            }
+          },
+          {
+            "id": "te-tl",
+            "change": "changed",
+            "cells": {
+              "types": "-te -tl",
+              "files-before": "0_bytes.foo, dir_empty/",
+              "files-now": "0_bytes.foo, dir_empty/",
+              "links-before": "none",
+              "links-now": "broken_symlink, symlink",
+              "test": "empty + symlink"
+            },
+            "note": "from_types still turns on files and directories, because only empty and symlink were given. Before, is_empty() was false for every symlink, so all were dropped. Now both are listed.",
+            "ref": [
+              {
+                "file": "tests/tests.rs",
+                "line": 1725,
+                "symbol": "test_type_empty_combined_with_symlink"
+              },
+              {
+                "file": "src/filetypes.rs",
+                "line": 42,
+                "symbol": "FileTypes::from_types"
+              },
+              {
+                "file": "src/filetypes.rs",
+                "line": 65,
+                "symbol": "FileTypes::should_ignore"
+              }
+            ],
+            "data": {
+              "executables_only": false,
+              "empty_only": true,
+              "files": true,
+              "directories": true,
+              "symlinks": true
+            }
+          },
+          {
+            "id": "tx-td",
+            "change": "changed",
+            "cells": {
+              "types": "-tx -td",
+              "files-before": "executables, x dirs only",
+              "files-now": "executables, all dirs",
+              "links-before": "not requested",
+              "links-now": "not requested",
+              "test": "none"
+            },
+            "note": "Before, a directory that failed the executable() check was dropped. Now every directory is listed. test_type_executable uses only searchable dirs, so this change is untested.",
+            "ref": [
+              {
+                "file": "tests/tests.rs",
+                "line": 1622,
+                "symbol": "test_type_executable"
+              },
+              {
+                "file": "src/filetypes.rs",
+                "line": 62,
+                "symbol": "FileTypes::should_ignore"
+              }
+            ],
+            "data": {
+              "executables_only": true,
+              "empty_only": false,
+              "files": true,
+              "directories": true,
+              "symlinks": false
+            }
+          },
+          {
+            "id": "tx-te",
+            "cells": {
+              "types": "-tx -te",
+              "files-before": "empty executables",
+              "files-now": "empty executables",
+              "links-before": "not requested",
+              "links-now": "not requested",
+              "test": "none"
+            },
+            "note": "Unchanged. x turns on files, so from_types adds no directories, and both checks still apply to regular files. Only empty executable files are listed.",
+            "ref": [
+              {
+                "file": "src/filetypes.rs",
+                "line": 31,
+                "symbol": "FileTypes::from_types"
+              },
+              {
+                "file": "src/filetypes.rs",
+                "line": 42,
+                "symbol": "FileTypes::from_types"
+              },
+              {
+                "file": "src/filetypes.rs",
+                "line": 62,
+                "symbol": "FileTypes::should_ignore"
+              }
+            ],
+            "data": {
+              "executables_only": true,
+              "empty_only": true,
+              "files": true,
+              "directories": false,
+              "symlinks": false
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "The combinations",
+      "title": "--type combinations, before and now",
+      "say": "Each row is one combination of type flags. Next to it is what fd listed before the fix and what it lists now, split into files and directories and symlinks, plus the new test that checks the row.",
+      "pulse": [
+        "type-results.types"
+      ]
+    },
+    {
+      "part": "Modifiers alone",
+      "title": "-tx and -te on their own",
+      "say": "Executable alone still lists only executable-file.sh, and empty alone still lists 0_bytes.foo and dir_empty. Empty given alone turns on both files and directories, which is why dir_empty shows. With no other type requested, the checks have nothing else to drop.",
+      "focus": [
+        "type-results#tx",
+        "type-results#te"
+      ],
+      "pulse": [
+        "type-results#tx.files-now",
+        "type-results#te.files-now"
+      ],
+      "callout": [
+        {
+          "at": "type-results#te.files-now",
+          "text": "Empty given alone turns on both files and directories"
+        }
+      ]
+    },
+    {
+      "part": "Modifier plus another type",
+      "title": "--type executable --type symlink",
+      "say": "Executable plus symlink now also lists broken_symlink, and the new executable-plus-symlink test checks this. Before, the executable check ran on symlinks too, and the broken one failed it. The symlink entry got through only because it points at a directory you can search.",
+      "focus": [
+        "type-results#tx-tl"
+      ],
+      "pulse": [
+        "type-results#tx-tl.links-before",
+        "type-results#tx-tl.links-now"
+      ],
+      "callout": [
+        {
+          "at": "type-results#tx-tl.test",
+          "text": "Asserted by test_type_executable_combined_with_symlink"
+        }
+      ]
+    },
+    {
+      "title": "--type empty --type symlink",
+      "say": "Empty plus symlink now lists broken_symlink and symlink, and the new empty-plus-symlink test checks this. Before, the empty check was false for every symlink, so none were listed. Files and directories still show, because empty without file or directory turns both on.",
+      "focus": [
+        "type-results#te-tl"
+      ],
+      "pulse": [
+        "type-results#te-tl.links-before",
+        "type-results#te-tl.links-now"
+      ],
+      "callout": [
+        {
+          "at": "type-results#te-tl.files-now",
+          "text": "Empty without file or directory still turns both on"
+        },
+        {
+          "at": "type-results#te-tl.test",
+          "text": "Asserted by test_type_empty_combined_with_symlink"
+        }
+      ]
+    },
+    {
+      "title": "--type executable --type directory",
+      "say": "Executable plus directory changes as well. Before, a directory you could not search failed the executable check and was dropped. Now every directory is listed, and none of the new tests covers this.",
+      "focus": [
+        "type-results#tx-td"
+      ],
+      "pulse": [
+        "type-results#tx-td.files-before",
+        "type-results#tx-td.files-now"
+      ],
+      "callout": [
+        {
+          "at": "type-results#tx-td.test",
+          "text": "No test uses a directory without search permission"
+        }
+      ]
+    },
+    {
+      "part": "Both modifiers",
+      "title": "--type executable --type empty",
+      "say": "Executable plus empty stays the same. Executable turns on files, so no directories are added, and both checks still apply to regular files. Only empty executable files are listed; no test checks this, it follows from the code.",
+      "focus": [
+        "type-results#tx-te"
+      ],
+      "pulse": [
+        "type-results#tx-te.files-before",
+        "type-results#tx-te.files-now"
+      ],
+      "callout": [
+        {
+          "at": "type-results#tx-te.test",
+          "text": "Follows from the code, no test asserts it"
+        }
+      ]
+    }
+  ]
+}

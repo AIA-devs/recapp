@@ -1,0 +1,310 @@
+{
+  "template": "table",
+  "data": {
+    "title": "What each Time format option prints",
+    "summary": "formatDate output for 1 Oct 2026 at 13:05:09 under each Time format option. Language default prints what it did before; 12-hour and 24-hour give the same clock in English and German.",
+    "tables": [
+      {
+        "id": "time-formats",
+        "label": "TIME_FORMATS",
+        "change": "added",
+        "note": "The three Time format options and what formatDate prints for 1 Oct 2026 13:05:09 under each one, using the values from the new 'formatDate clock format' tests.",
+        "ref": [
+          {
+            "file": "src/lib/constants.ts",
+            "line": 32,
+            "symbol": "TIME_FORMATS"
+          },
+          {
+            "file": "src/lib/date.test.ts",
+            "line": 548
+          },
+          {
+            "file": "src/lib/date.ts",
+            "line": 411,
+            "symbol": "formatDate"
+          }
+        ],
+        "data": {
+          "localStorage key": "umami.timeFormat",
+          "default": "auto",
+          "test date": "2026-10-01 13:05:09"
+        },
+        "columns": [
+          {
+            "id": "option",
+            "label": "TIME_FORMATS",
+            "sublabel": "option (stored value)",
+            "note": "The choice from the Time format select in Settings and in the dashboard preferences popover.",
+            "ref": [
+              {
+                "file": "src/lib/constants.ts",
+                "line": 32,
+                "symbol": "TIME_FORMATS"
+              },
+              {
+                "file": "src/app/(main)/settings/preferences/TimeFormatSetting.tsx",
+                "line": 9,
+                "symbol": "TimeFormatSetting"
+              }
+            ]
+          },
+          {
+            "id": "hour12",
+            "label": "hour12",
+            "sublabel": "toHour12(timeFormat)",
+            "note": "The flag that setTimeFormat passes to setHour12 in lang.ts. undefined leaves the date-fns locale untouched.",
+            "ref": [
+              {
+                "file": "src/store/app.ts",
+                "line": 33,
+                "symbol": "toHour12"
+              },
+              {
+                "file": "src/lib/lang.ts",
+                "line": 116,
+                "symbol": "setHour12"
+              }
+            ]
+          },
+          {
+            "id": "en-p",
+            "label": "en-US 'p'",
+            "sublabel": "formatDate(date, 'p')",
+            "note": "Short localized time in the default en-US language.",
+            "ref": [
+              {
+                "file": "src/lib/date.ts",
+                "line": 411,
+                "symbol": "formatDate"
+              }
+            ]
+          },
+          {
+            "id": "de-p",
+            "label": "de-DE 'p'",
+            "sublabel": "formatDate(date, 'p', 'de-DE')",
+            "note": "Short localized time with the UI language set to German.",
+            "ref": [
+              {
+                "file": "src/lib/date.ts",
+                "line": 411,
+                "symbol": "formatDate"
+              }
+            ]
+          },
+          {
+            "id": "en-datetime",
+            "label": "en-US 'PPpp'",
+            "sublabel": "formatDate(date, 'PPpp')",
+            "note": "Full date and time, the default pattern of formatDate. The test checks only the 24-hour value. The other rows use en-US's 12-hour time pattern.",
+            "ref": [
+              {
+                "file": "src/lib/date.ts",
+                "line": 413,
+                "symbol": "formatDate"
+              }
+            ]
+          },
+          {
+            "id": "en-date",
+            "label": "en-US 'PP'",
+            "sublabel": "formatDate(date, 'PP')",
+            "note": "Checked under 24-hour. getHour12Locale replaces only formatLong.time, so patterns with only a date print the same under every option.",
+            "ref": [
+              {
+                "file": "src/lib/lang.ts",
+                "line": 133,
+                "symbol": "getHour12Locale"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "id": "auto",
+            "cells": {
+              "option": "Language default (auto)",
+              "hour12": "undefined",
+              "en-p": "1:05 PM",
+              "de-p": "13:05",
+              "en-datetime": "Oct 1, 2026, 1:05:09 PM",
+              "en-date": "Oct 1, 2026"
+            },
+            "note": "The default, so existing users get it too. getDateLocale returns the plain date-fns locale, so the output is the same as before the change.",
+            "ref": [
+              {
+                "file": "src/lib/date.test.ts",
+                "line": 555
+              },
+              {
+                "file": "src/lib/lang.ts",
+                "line": 161,
+                "symbol": "getDateLocale"
+              }
+            ],
+            "data": {
+              "TIME_FORMATS key": "auto",
+              "time pattern (short)": "locale's own",
+              "heatmap hour token": "haaa"
+            }
+          },
+          {
+            "id": "h12",
+            "cells": {
+              "option": "12-hour (12h)",
+              "hour12": true,
+              "en-p": "1:05 PM",
+              "de-p": "1:05 nachm.",
+              "en-datetime": "Oct 1, 2026, 1:05:09 PM",
+              "en-date": "Oct 1, 2026"
+            },
+            "note": "Forces the 'h:mm a' pattern in every language. German keeps its own word for the time of day, 'nachm.'.",
+            "ref": [
+              {
+                "file": "src/lib/date.test.ts",
+                "line": 570
+              },
+              {
+                "file": "src/lib/lang.ts",
+                "line": 134,
+                "symbol": "getHour12Locale"
+              }
+            ],
+            "data": {
+              "TIME_FORMATS key": "h12",
+              "time pattern (short)": "h:mm a",
+              "heatmap hour token": "haaa"
+            }
+          },
+          {
+            "id": "h24",
+            "cells": {
+              "option": "24-hour (24h)",
+              "hour12": false,
+              "en-p": "13:05",
+              "de-p": "13:05",
+              "en-datetime": "Oct 1, 2026, 13:05:09",
+              "en-date": "Oct 1, 2026"
+            },
+            "note": "Forces the 'HH:mm' pattern in every language. The hour axis of the weekly traffic heatmap also switches from 'haaa' to 'H'.",
+            "ref": [
+              {
+                "file": "src/lib/date.test.ts",
+                "line": 560
+              },
+              {
+                "file": "src/lib/lang.ts",
+                "line": 134,
+                "symbol": "getHour12Locale"
+              },
+              {
+                "file": "src/components/metrics/WeeklyTraffic.tsx",
+                "line": 59,
+                "symbol": "WeeklyTraffic"
+              }
+            ],
+            "data": {
+              "TIME_FORMATS key": "h24",
+              "time pattern (short)": "HH:mm",
+              "heatmap hour token": "H"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "The options",
+      "title": "formatDate at 1 Oct 2026, 13:05:09",
+      "say": "Each row is one Time format option, with the hour12 flag the store passes on to the date-fns locale. The other columns show what formatDate prints for 1 October 2026 at 13:05:09, in English and in German.",
+      "focus": [
+        "time-formats"
+      ],
+      "pulse": [
+        "time-formats.option",
+        "time-formats.hour12"
+      ],
+      "callout": [
+        {
+          "at": "time-formats.hour12",
+          "text": "toHour12: auto gives undefined, 12h gives true, 24h gives false"
+        },
+        {
+          "at": "time-formats.en-p",
+          "text": "From here on: formatDate output in en-US and de-DE"
+        }
+      ]
+    },
+    {
+      "part": "Language default",
+      "say": "Language default leaves hour12 undefined, so the plain locale is used: 1:05 PM in English and 13:05 in German. That is the same output as before the change, and it stays the default, so existing users see no difference.",
+      "focus": [
+        "time-formats#auto"
+      ],
+      "pulse": [
+        "time-formats#auto.en-p",
+        "time-formats#auto.de-p"
+      ],
+      "callout": [
+        {
+          "at": "time-formats#auto.hour12",
+          "text": "undefined: getDateLocale returns the plain date-fns locale"
+        }
+      ]
+    },
+    {
+      "part": "Forced clock",
+      "say": "24-hour sets hour12 to false. Now both languages print 13:05, and the full English date and time reads Oct 1, 2026, 13:05:09.",
+      "focus": [
+        "time-formats#h24"
+      ],
+      "pulse": [
+        "time-formats#h24.en-p",
+        "time-formats#h24.de-p",
+        "time-formats#h24.en-datetime"
+      ],
+      "callout": [
+        {
+          "at": "time-formats#h24.en-datetime",
+          "text": "PPpp is the default pattern of formatDate"
+        }
+      ]
+    },
+    {
+      "say": "12-hour sets hour12 to true. English prints 1:05 PM and German prints 1:05 nachm., so the clock no longer follows the UI language.",
+      "focus": [
+        "time-formats#h12"
+      ],
+      "pulse": [
+        "time-formats#h12.en-p",
+        "time-formats#h12.de-p"
+      ],
+      "callout": [
+        {
+          "at": "time-formats#h12.de-p",
+          "text": "German keeps its own word for the time of day"
+        }
+      ]
+    },
+    {
+      "part": "Dates",
+      "say": "Date-only patterns are untouched. PP prints Oct 1, 2026 under every option, because only the time patterns of the locale are replaced.",
+      "focus": [
+        "time-formats.en-date"
+      ],
+      "pulse": [
+        "time-formats#auto.en-date",
+        "time-formats#h12.en-date",
+        "time-formats#h24.en-date"
+      ],
+      "callout": [
+        {
+          "at": "time-formats.en-date",
+          "text": "getHour12Locale overrides formatLong.time only"
+        }
+      ]
+    }
+  ]
+}

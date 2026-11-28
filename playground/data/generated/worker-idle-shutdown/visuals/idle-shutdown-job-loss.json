@@ -1,0 +1,512 @@
+{
+  "template": "sequence",
+  "data": {
+    "title": "Why an idle scheduler worker lost a job on SIGTERM",
+    "summary": "Before the fix, an idle worker's SIGTERM handler waited for the scheduler to exit while its BLPOP stayed open, so Redis could pop a job that was then lost: marked queued but in no queue.",
+    "participants": [
+      {
+        "id": "deploy",
+        "kind": "external",
+        "label": "Process manager",
+        "note": "Stops the worker during a deploy by sending SIGTERM to its process."
+      },
+      {
+        "id": "signal-handler",
+        "kind": "function",
+        "label": "BaseWorker.request_stop",
+        "change": "changed",
+        "note": "SIGTERM handler that runs in the worker's main thread. It calls _shutdown, whose idle branch the fix changed; this visual shows the old code, which waited for the scheduler first.",
+        "data": {
+          "old idle branch": "stop_scheduler, raise",
+          "new idle branch": "raise"
+        },
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker.request_stop",
+            "line": 523
+          },
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker._shutdown",
+            "line": 540
+          },
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker.stop_scheduler",
+            "line": 1266
+          }
+        ]
+      },
+      {
+        "id": "scheduler",
+        "kind": "worker",
+        "label": "RQScheduler.work",
+        "note": "Scheduler child process started by --with-scheduler. Its SIGTERM handler only sets _stop_requested, and the loop checks that flag after time.sleep(interval).",
+        "data": {
+          "interval default": "1 s",
+          "process": "ForkProcess"
+        },
+        "ref": [
+          {
+            "file": "rq/scheduler.py",
+            "symbol": "RQScheduler.work",
+            "line": 341
+          },
+          {
+            "file": "rq/scheduler.py",
+            "symbol": "RQScheduler.request_stop",
+            "line": 287
+          },
+          {
+            "file": "rq/scheduler.py",
+            "symbol": "RQScheduler.stop",
+            "line": 320
+          }
+        ]
+      },
+      {
+        "id": "worker-loop",
+        "kind": "worker",
+        "label": "Worker loop",
+        "note": "dequeue_job_and_maintain_ttl marks the worker idle, then Queue.dequeue_any calls Queue.lpop, which blocks on BLPOP until a job arrives or dequeue_timeout passes.",
+        "data": {
+          "dequeue_timeout": "worker_ttl - 15",
+          "worker_ttl default": 420
+        },
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker.work",
+            "line": 593
+          },
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker.dequeue_job_and_maintain_ttl",
+            "line": 1127
+          },
+          {
+            "file": "rq/queue.py",
+            "symbol": "Queue.lpop",
+            "line": 1656
+          }
+        ]
+      },
+      {
+        "id": "redis",
+        "kind": "database",
+        "label": "Redis",
+        "note": "Stores each queue as a list of job IDs and each job as a hash. BLPOP removes the ID from the list when it replies and keeps no copy. BLMOVE would park it in the intermediate queue.",
+        "data": {
+          "2+ queues": "BLPOP, no copy",
+          "1 queue, Redis >= 6.2": "BLMOVE (intermediate)"
+        }
+      },
+      {
+        "id": "producer",
+        "kind": "client",
+        "label": "Queue.enqueue",
+        "hidden": true,
+        "note": "Any code that enqueues on one of the worker's queues. In one pipeline it saves the job hash with status queued and RPUSHes the job ID onto the queue list.",
+        "ref": [
+          {
+            "file": "rq/queue.py",
+            "symbol": "Queue.enqueue",
+            "line": 1059
+          },
+          {
+            "file": "rq/queue.py",
+            "symbol": "Queue._enqueue_async_job",
+            "line": 1417
+          },
+          {
+            "file": "rq/queue.py",
+            "symbol": "Queue.push_job_id",
+            "line": 535
+          }
+        ]
+      }
+    ],
+    "messages": [
+      {
+        "id": "set-idle",
+        "from": "worker-loop",
+        "to": "worker-loop",
+        "label": "set_state(IDLE)",
+        "note": "Before it reads, the worker marks itself idle. Later, _shutdown checks this state with get_state().",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker.dequeue_job_and_maintain_ttl",
+            "line": 1138
+          }
+        ]
+      },
+      {
+        "id": "blpop",
+        "from": "worker-loop",
+        "to": "redis",
+        "label": "BLPOP all queue keys",
+        "note": "With more than one queue, dequeue_any calls lpop, which sends one blocking BLPOP for all keys. Only a single queue on Redis >= 6.2 uses lmove (BLMOVE).",
+        "data": {
+          "timeout": "dequeue_timeout",
+          "default seconds": 405,
+          "queues": "2 or more"
+        },
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker.dequeue_job_and_maintain_ttl",
+            "line": 1157
+          },
+          {
+            "file": "rq/queue.py",
+            "symbol": "Queue.dequeue_any",
+            "line": 1762
+          },
+          {
+            "file": "rq/queue.py",
+            "symbol": "Queue.lpop",
+            "line": 1687
+          }
+        ]
+      },
+      {
+        "id": "sigterm",
+        "from": "deploy",
+        "to": "signal-handler",
+        "label": "SIGTERM",
+        "style": "async",
+        "note": "Python runs request_stop in the worker's main thread while the BLPOP read is still blocked.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker._install_signal_handlers",
+            "line": 587
+          }
+        ]
+      },
+      {
+        "id": "idle-branch",
+        "from": "signal-handler",
+        "to": "signal-handler",
+        "label": "_shutdown: IDLE → else",
+        "note": "The state is IDLE, so the busy path is skipped. Without --with-scheduler, self.scheduler is None and this branch raised StopRequested right away.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker._shutdown",
+            "line": 545
+          }
+        ]
+      },
+      {
+        "id": "kill-scheduler",
+        "from": "signal-handler",
+        "to": "scheduler",
+        "label": "stop_scheduler: SIGTERM",
+        "style": "async",
+        "change": "removed",
+        "note": "In the old code, the idle branch first called stop_scheduler, which signals the scheduler process. The fix removed this call.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker.stop_scheduler",
+            "line": 1274
+          }
+        ]
+      },
+      {
+        "id": "join",
+        "from": "signal-handler",
+        "to": "scheduler",
+        "label": "_process.join()",
+        "change": "removed",
+        "note": "The handler blocks until the scheduler process exits. The worker's BLPOP stays open on Redis the whole time.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker.stop_scheduler",
+            "line": 1277
+          }
+        ]
+      },
+      {
+        "id": "enqueue",
+        "from": "producer",
+        "to": "redis",
+        "label": "RPUSH job_id",
+        "note": "A job is enqueued on one of the worker's queues. Its hash is saved with status queued and its ID is pushed onto the list.",
+        "data": {
+          "job status": "queued"
+        },
+        "ref": [
+          {
+            "file": "rq/queue.py",
+            "symbol": "Queue._enqueue_async_job",
+            "line": 1417
+          },
+          {
+            "file": "rq/queue.py",
+            "symbol": "Queue.push_job_id",
+            "line": 546
+          },
+          {
+            "file": "rq/queue.py",
+            "symbol": "Queue._persist_job",
+            "line": 1383
+          }
+        ]
+      },
+      {
+        "id": "blpop-reply",
+        "from": "redis",
+        "to": "worker-loop",
+        "label": "reply: queue_key, job_id",
+        "style": "reply",
+        "note": "Redis pops the ID off the list to answer the waiting BLPOP. The main thread is still inside the signal handler, so lpop never returns it.",
+        "ref": [
+          {
+            "file": "rq/queue.py",
+            "symbol": "Queue.lpop",
+            "line": 1687
+          }
+        ]
+      },
+      {
+        "id": "scheduler-stop",
+        "from": "scheduler",
+        "to": "scheduler",
+        "label": "sleep(interval), stop()",
+        "note": "After time.sleep(interval), the loop sees _stop_requested and calls stop(), which releases its locks and registers its death. Then the process exits.",
+        "data": {
+          "interval default": "1 s"
+        },
+        "ref": [
+          {
+            "file": "rq/scheduler.py",
+            "symbol": "RQScheduler.work",
+            "line": 355
+          },
+          {
+            "file": "rq/scheduler.py",
+            "symbol": "RQScheduler.work",
+            "line": 347
+          }
+        ]
+      },
+      {
+        "id": "scheduler-exit",
+        "from": "scheduler",
+        "to": "signal-handler",
+        "label": "process exited",
+        "style": "reply",
+        "change": "removed",
+        "note": "join() returns, and the old handler goes on to raise StopRequested.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker.stop_scheduler",
+            "line": 1277
+          }
+        ]
+      },
+      {
+        "id": "raise",
+        "from": "signal-handler",
+        "to": "worker-loop",
+        "label": "raise StopRequested",
+        "style": "async",
+        "note": "The exception propagates out of the interrupted read in Queue.lpop, so the reply with the job ID is never handled.",
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker._shutdown",
+            "line": 555
+          }
+        ]
+      },
+      {
+        "id": "stop-loop",
+        "from": "worker-loop",
+        "to": "worker-loop",
+        "label": "break, teardown()",
+        "note": "work() catches StopRequested, breaks out of the loop and runs teardown(). The job hash still says queued, but its ID is in no queue.",
+        "data": {
+          "job status": "queued",
+          "in a queue list": false
+        },
+        "ref": [
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker.work",
+            "line": 670
+          },
+          {
+            "file": "rq/worker/base.py",
+            "symbol": "BaseWorker.work",
+            "line": 681
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "Before the fix",
+      "say": "An idle worker started with the scheduler option is told to stop during a deploy. Five parties take part: the process manager, the worker's signal handler, its scheduler process, the worker loop and Redis.",
+      "at": "start"
+    },
+    {
+      "say": "The worker listens on several queues. It marks itself idle, then sends one blocking BLPOP for all its queue keys and waits for Redis to answer, up to the dequeue timeout.",
+      "at": "blpop",
+      "set": {
+        "worker-loop": {
+          "status": "busy",
+          "badge": "BLPOP open"
+        }
+      },
+      "focus": [
+        "set-idle",
+        "blpop"
+      ],
+      "callout": [
+        {
+          "at": "blpop",
+          "text": "Waits up to dequeue_timeout: 405 s with the default worker TTL"
+        }
+      ]
+    },
+    {
+      "say": "During the deploy, SIGTERM arrives while that read is still blocked. The stop handler runs in the worker's main thread, sees the worker is idle, and takes the idle branch of shutdown.",
+      "at": "idle-branch",
+      "set": {
+        "signal-handler": {
+          "status": "active"
+        }
+      },
+      "pulse": [
+        "sigterm",
+        "idle-branch"
+      ]
+    },
+    {
+      "say": "In the old code, the idle branch first stopped the scheduler: it sends the scheduler process SIGTERM and joins it. The handler now blocks until that process exits.",
+      "at": "join",
+      "set": {
+        "signal-handler": {
+          "status": "busy",
+          "badge": "in join()"
+        },
+        "scheduler": {
+          "status": "active",
+          "badge": "sleep(1 s)"
+        }
+      },
+      "focus": [
+        "kill-scheduler",
+        "join"
+      ],
+      "callout": [
+        {
+          "at": "scheduler",
+          "text": "Its SIGTERM handler only sets a flag, checked after time.sleep(interval)"
+        }
+      ]
+    },
+    {
+      "say": "Meanwhile the BLPOP is still open. A producer enqueues a job on one of the worker's queues, and Redis removes the job ID from the list to answer the waiting read.",
+      "at": "blpop-reply",
+      "show": [
+        "producer"
+      ],
+      "set": {
+        "redis": {
+          "badge": "ID popped"
+        }
+      },
+      "pulse": [
+        "enqueue",
+        "blpop-reply"
+      ],
+      "callout": [
+        {
+          "at": "blpop-reply",
+          "text": "The main thread is still inside the signal handler"
+        }
+      ]
+    },
+    {
+      "say": "The scheduler wakes from its sleep, sees the stop request and calls stop, which releases its locks. Then its process exits and the join returns.",
+      "at": "scheduler-exit",
+      "set": {
+        "scheduler": {
+          "status": "off",
+          "badge": null
+        },
+        "signal-handler": {
+          "status": "active",
+          "badge": null
+        }
+      },
+      "focus": [
+        "scheduler-stop",
+        "scheduler-exit"
+      ]
+    },
+    {
+      "say": "Only now does the old handler raise StopRequested. The exception unwinds through the interrupted read, so the reply carrying the job ID is never handled.",
+      "at": "raise",
+      "set": {
+        "worker-loop": {
+          "status": "error",
+          "badge": "reply lost"
+        },
+        "signal-handler": {
+          "status": null
+        }
+      },
+      "pulse": [
+        "raise"
+      ]
+    },
+    {
+      "part": "The consequence",
+      "say": "BLPOP is what lets the job vanish. With a single queue on Redis 6.2 or newer, the worker uses BLMOVE instead, which parks the ID in an intermediate queue that cleanup can find.",
+      "at": "raise",
+      "focus": [
+        "blpop",
+        "redis"
+      ],
+      "callout": [
+        {
+          "at": "blpop",
+          "text": "Two or more queues, or Redis below 6.2: BLPOP, no copy kept"
+        }
+      ]
+    },
+    {
+      "say": "The work loop catches StopRequested, breaks out and tears down. The job hash still says queued, but its ID is in no queue list, so no worker will pick it up.",
+      "at": "end",
+      "set": {
+        "worker-loop": {
+          "status": "off",
+          "badge": null
+        },
+        "redis": {
+          "badge": "job orphaned"
+        }
+      },
+      "focus": [
+        "stop-loop",
+        "redis"
+      ],
+      "callout": [
+        {
+          "at": "redis",
+          "text": "Job hash: queued. Job ID: in no queue list."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,431 @@
+{
+  "template": "table",
+  "data": {
+    "title": "Session state is { handle } now, even without PKCE",
+    "summary": "With `state: true` the session now holds { handle } instead of a bare string, plus verifier when pkceMethod is set. verify returns it as info.state; PKCE needs a store that saves meta.verifier.",
+    "tables": [
+      {
+        "id": "session-state",
+        "label": "req.session[key]",
+        "note": "One browser session's entry under this._key. SessionStore writes state here on the redirect and deletes it on the callback. Each row is a different user's session.",
+        "ref": [
+          {
+            "file": "lib/state/session.js",
+            "line": 51,
+            "symbol": "SessionStore.prototype.store"
+          },
+          {
+            "file": "lib/state/session.js",
+            "line": 80,
+            "symbol": "SessionStore.prototype.verify"
+          }
+        ],
+        "data": {
+          "key default": "'oauth2:' + hostname",
+          "written by": "SessionStore.store",
+          "removed by": "SessionStore.verify"
+        },
+        "columns": [
+          {
+            "id": "key",
+            "label": "key",
+            "sublabel": "this._key",
+            "note": "options.sessionKey, or 'oauth2:' plus the authorization URL's host. verify deletes the whole entry when state was the only thing in it.",
+            "ref": [
+              {
+                "file": "lib/strategy.js",
+                "line": 101,
+                "symbol": "OAuth2Strategy"
+              },
+              {
+                "file": "lib/state/session.js",
+                "line": 81,
+                "symbol": "SessionStore.prototype.verify"
+              }
+            ]
+          },
+          {
+            "id": "state",
+            "label": "state",
+            "sublabel": "was a uid(24) string",
+            "change": "changed",
+            "note": "req.session[key].state. Before, store saved a bare uid(24) string here. Now it saves an object. A string left from before the upgrade has no .handle, so verify rejects it.",
+            "ref": [
+              {
+                "file": "lib/state/session.js",
+                "line": 51,
+                "symbol": "SessionStore.prototype.store"
+              },
+              {
+                "file": "lib/state/session.js",
+                "line": 85,
+                "symbol": "SessionStore.prototype.verify"
+              }
+            ]
+          },
+          {
+            "id": "handle",
+            "label": "state.handle",
+            "sublabel": "uid(24)",
+            "change": "added",
+            "note": "A random 24-character id. The stored callback sends it as the redirect's state param, and verify compares it with req.query.state.",
+            "ref": [
+              {
+                "file": "lib/state/session.js",
+                "line": 45,
+                "symbol": "SessionStore.prototype.store"
+              },
+              {
+                "file": "lib/strategy.js",
+                "line": 274,
+                "symbol": "OAuth2Strategy.prototype.authenticate"
+              },
+              {
+                "file": "lib/state/session.js",
+                "line": 85,
+                "symbol": "SessionStore.prototype.verify"
+              }
+            ]
+          },
+          {
+            "id": "verifier",
+            "label": "state.verifier",
+            "sublabel": "base64url, 43 chars",
+            "change": "added",
+            "note": "Copied from meta.verifier only when pkceMethod is set. The callback sends it as code_verifier, or fails with 403 'Unable to load stored code verifier.' if missing. Example cut short.",
+            "ref": [
+              {
+                "file": "lib/state/session.js",
+                "line": 48,
+                "symbol": "SessionStore.prototype.store"
+              },
+              {
+                "file": "lib/strategy.js",
+                "line": 255,
+                "symbol": "OAuth2Strategy.prototype.authenticate"
+              },
+              {
+                "file": "lib/strategy.js",
+                "line": 175,
+                "symbol": "OAuth2Strategy.prototype.authenticate"
+              }
+            ],
+            "data": {
+              "random bytes": 32,
+              "missing → status": 403
+            }
+          }
+        ],
+        "rows": [
+          {
+            "id": "r1",
+            "cells": {
+              "key": "oauth2:www.example.com",
+              "state": "DkbychwKu8kBaJoLE5yeR5NK"
+            },
+            "note": "A login that runs on the new version, using the state value from the tests."
+          },
+          {
+            "id": "r2",
+            "cells": {
+              "key": "oauth2:www.example.com",
+              "state": "xH3kq9TzP0aLmW2vR8sYc4Nd"
+            },
+            "note": "A login whose redirect happened before the upgrade, so its state is still a bare string when the user comes back."
+          }
+        ]
+      },
+      {
+        "id": "stores",
+        "label": "this._stateStore",
+        "hidden": true,
+        "note": "The store the strategy picks in its constructor: options.store, else SessionStore for state: true, else NullStore. PKCE only works with a store that saves meta.verifier.",
+        "ref": [
+          {
+            "file": "lib/strategy.js",
+            "line": 103,
+            "symbol": "OAuth2Strategy"
+          },
+          {
+            "file": "lib/strategy.js",
+            "line": 286,
+            "symbol": "OAuth2Strategy.prototype.authenticate"
+          }
+        ],
+        "columns": [
+          {
+            "id": "class",
+            "label": "class"
+          },
+          {
+            "id": "used-when",
+            "label": "used when"
+          },
+          {
+            "id": "keeps",
+            "label": "store() keeps",
+            "note": "What store() saves on the redirect. The strategy passes meta, which holds the verifier, only to a store() that takes three arguments.",
+            "ref": [
+              {
+                "file": "lib/strategy.js",
+                "line": 286,
+                "symbol": "OAuth2Strategy.prototype.authenticate"
+              }
+            ]
+          },
+          {
+            "id": "info-state",
+            "label": "info.state",
+            "note": "verify now returns the state object as its third callback argument. The strategy puts it on the success info, verifier included.",
+            "ref": [
+              {
+                "file": "lib/state/session.js",
+                "line": 89,
+                "symbol": "SessionStore.prototype.verify"
+              },
+              {
+                "file": "lib/strategy.js",
+                "line": 190,
+                "symbol": "OAuth2Strategy.prototype.authenticate"
+              }
+            ]
+          },
+          {
+            "id": "code-verifier",
+            "label": "code_verifier",
+            "change": "added",
+            "note": "What the token request sends. With NullStore, state is undefined on the callback, so reading state.verifier throws and the strategy ends the login with error().",
+            "ref": [
+              {
+                "file": "lib/strategy.js",
+                "line": 170,
+                "symbol": "OAuth2Strategy.prototype.authenticate"
+              },
+              {
+                "file": "lib/strategy.js",
+                "line": 175,
+                "symbol": "OAuth2Strategy.prototype.authenticate"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "id": "session",
+            "change": "changed",
+            "cells": {
+              "class": "SessionStore",
+              "used-when": "state: true",
+              "keeps": "{ handle, verifier? }",
+              "info-state": "{ handle, verifier? }",
+              "code-verifier": "state.verifier"
+            },
+            "note": "store now takes meta and saves { handle }, plus verifier when pkceMethod is set. verify compares state.handle and returns the object.",
+            "ref": [
+              {
+                "file": "lib/state/session.js",
+                "line": 22,
+                "symbol": "SessionStore"
+              },
+              {
+                "file": "lib/state/session.js",
+                "line": 38,
+                "symbol": "SessionStore.prototype.store"
+              },
+              {
+                "file": "lib/state/session.js",
+                "line": 67,
+                "symbol": "SessionStore.prototype.verify"
+              }
+            ],
+            "data": {
+              "store arity": 3,
+              "verify arity": 3
+            }
+          },
+          {
+            "id": "null",
+            "cells": {
+              "class": "NullStore",
+              "used-when": "no state, no store",
+              "keeps": "nothing",
+              "info-state": "not set",
+              "code-verifier": "none, login errors"
+            },
+            "note": "The default store. store() takes no meta and verify() returns no state, so the verifier made for the redirect is lost.",
+            "ref": [
+              {
+                "file": "lib/state/null.js",
+                "line": 1,
+                "symbol": "NullStore"
+              },
+              {
+                "file": "lib/state/null.js",
+                "line": 4,
+                "symbol": "NullStore.prototype.store"
+              },
+              {
+                "file": "lib/state/null.js",
+                "line": 8,
+                "symbol": "NullStore.prototype.verify"
+              }
+            ],
+            "data": {
+              "store arity": 2,
+              "verify arity": 3
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "Before",
+      "title": "Session state before this work",
+      "say": "Each row is one user's session entry under the strategy's key. Before this work, the session store saved state there as a bare random string of 24 characters.",
+      "mark": {
+        "session-state.state": "none",
+        "session-state.handle": "none",
+        "session-state.verifier": "none"
+      },
+      "focus": [
+        "session-state.key",
+        "session-state.state"
+      ]
+    },
+    {
+      "part": "After, without PKCE",
+      "title": "state becomes an object",
+      "say": "With state turned on and no PKCE, the store now saves an object instead. Its handle holds the random string, and the redirect reads its state parameter from that handle.",
+      "apply": [
+        {
+          "table": "session-state",
+          "update": "r1",
+          "cells": {
+            "state": "{ handle }",
+            "handle": "DkbychwKu8kBaJoLE5yeR5NK"
+          }
+        }
+      ],
+      "mark": {
+        "session-state.state": "changed",
+        "session-state.handle": "added"
+      },
+      "focus": [
+        "session-state#r1.state",
+        "session-state#r1.handle"
+      ],
+      "callout": [
+        {
+          "at": "session-state#r1.handle",
+          "text": "Sent as the state param of the redirect"
+        }
+      ]
+    },
+    {
+      "part": "With pkceMethod",
+      "title": "The verifier joins the handle",
+      "say": "Set pkceMethod to plain or S256, and the strategy puts a fresh code verifier into meta before it calls the store. The store copies it into the same object, next to the handle.",
+      "apply": [
+        {
+          "table": "session-state",
+          "update": "r1",
+          "cells": {
+            "state": "{ handle, verifier }",
+            "verifier": "dBjftJeZ4CVP…FWFOEjXk"
+          }
+        }
+      ],
+      "mark": {
+        "session-state.verifier": "added",
+        "session-state#r1.handle": "none"
+      },
+      "focus": [
+        "session-state.verifier",
+        "session-state#r1.verifier"
+      ],
+      "callout": [
+        {
+          "at": "session-state#r1.verifier",
+          "text": "Copied from meta.verifier (43 chars, cut here)"
+        }
+      ]
+    },
+    {
+      "part": "On the callback",
+      "title": "verify takes the state out",
+      "say": "When the user comes back, verify first takes the object out of the session and drops the whole key when nothing else is left under it. Then it compares the stored handle with the state in the query.",
+      "apply": [
+        {
+          "table": "session-state",
+          "delete": "r1"
+        }
+      ],
+      "focus": [
+        "session-state#r1"
+      ],
+      "callout": [
+        {
+          "at": "session-state#r1.handle",
+          "text": "Matches req.query.state, so the login goes on"
+        }
+      ]
+    },
+    {
+      "title": "The object reaches info.state",
+      "say": "On a match, verify now returns the object itself, and the strategy puts it on the success info as info.state. Before, the session store returned no state there, so the verifier now reaches the app's success info whenever PKCE is on.",
+      "show": [
+        "stores"
+      ],
+      "focus": [
+        "stores#session.info-state",
+        "session-state#r1"
+      ],
+      "callout": [
+        {
+          "at": "stores#session.info-state",
+          "text": "Was unset before, now { handle } plus verifier with PKCE"
+        }
+      ]
+    },
+    {
+      "part": "Old sessions",
+      "title": "A string state left from before",
+      "say": "A user who was redirected before the upgrade still has a bare string in the session. A string has no handle, so verify removes it and fails the login with 403, 'Invalid authorization request state.'",
+      "apply": [
+        {
+          "table": "session-state",
+          "delete": "r2"
+        }
+      ],
+      "focus": [
+        "session-state#r2"
+      ],
+      "callout": [
+        {
+          "at": "session-state#r2.state",
+          "text": "No .handle: 403, Invalid authorization request state."
+        }
+      ]
+    },
+    {
+      "part": "Without a session store",
+      "title": "PKCE needs a store that keeps meta",
+      "say": "Without state turned on or a custom store, the strategy uses the null store, which keeps nothing. On the callback there is no state object, so reading the verifier throws and the login ends in an error. Every PKCE test turns state on.",
+      "focus": [
+        "stores#null"
+      ],
+      "callout": [
+        {
+          "at": "stores#null.keeps",
+          "text": "store() takes no meta, so the verifier is lost"
+        },
+        {
+          "at": "stores#null.code-verifier",
+          "text": "state is undefined, so reading state.verifier throws"
+        }
+      ]
+    }
+  ]
+}

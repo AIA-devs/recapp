@@ -1,0 +1,19 @@
+{
+  "id": "worker-idle-shutdown",
+  "run": "20261128-043350097Z-j1cv",
+  "asked": "When we deploy, an idle worker started with --with-scheduler sometimes swallows a job on SIGTERM: the job says queued, but it is in no queue and nothing ever runs it. Find out why and fix it.",
+  "done": "Fixes #2533.\n\nAn idle worker listening on multiple queues can consume and lose a job during warm shutdown while waiting for its scheduler to stop. Raise `StopRequested` immediately so the blocked dequeue unwinds first; `work()` already stops the scheduler in its `finally` teardown. Busy-worker shutdown is unchanged.\n\nRemoved the added shutdown unit tests at maintainer request; existing tests are unchanged.\n\nValidation on macOS with Python 3.11 and an isolated Redis instance:\n- Existing shutdown-focused tests after removing the added tests: 1 passed, 10 slow tests skipped.\n- Real worker reproduction: the affected case lost 5/5 jobs before the fix and retained 5/5 afterward.\n- Scoped Ruff lint and formatting checks pass.\n\nThe full suite and Linux signal behavior were not tested.",
+  "repository": "https://github.com/rq/rq",
+  "change": "Fix job loss during idle worker shutdown (https://github.com/rq/rq/pull/2535)",
+  "files": [
+    {
+      "path": "rq/worker/base.py",
+      "status": "modified",
+      "additions": 0,
+      "deletions": 2
+    }
+  ],
+  "commits": [
+    "Fix job loss during idle worker shutdown (#2535)\n\n* Fix job loss during idle worker shutdown\n\n* Remove redundant shutdown tests\n\n---------\n\nCo-authored-by: htw-hackathon-2025 <htw-hackathon-2025@users.noreply.github.com>"
+  ]
+}
