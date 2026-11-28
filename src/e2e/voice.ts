@@ -657,8 +657,8 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
       expect(note.includes(micProblem("insecure")?.title ?? "?"), `(${where}) the panel does not say that the browser gives no microphone: "${note}"`);
       expect(/https/.test(note) && /ssh tunnel/.test(note) && /unsafely-treat-insecure-origin-as-secure/.test(note), `(${where}) the note without a microphone does not name the three ways out: "${note}"`);
       await shoot(page, `voice-07-no-microphone-panel${where === "phone" ? "-phone" : ""}.png`);
-      await page.locator('[data-testid="tab-brief"]').click();
-      expect(await page.locator('[data-testid="panel-brief"] [data-testid="brief-item"]').first().isVisible(), `(${where}) the text panels do not work without a microphone`);
+      await page.locator('[data-testid="tab-changes"]').click();
+      expect(await page.locator('[data-testid="panel-changes"]').isVisible(), `(${where}) the text panels do not work without a microphone`);
       await page.locator('[data-testid="tab-ask"]').click();
       expect(await page.locator('[data-testid="ask-field"]').isEnabled(), `(${where}) the typed question field does not work without a microphone`);
       await closePanel(page);

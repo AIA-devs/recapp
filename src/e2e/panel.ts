@@ -21,7 +21,7 @@ export async function panelOpen(page: Page): Promise<boolean> {
   return page.locator(PANEL).isVisible();
 }
 
-export async function openPanel(page: Page, tab = "brief"): Promise<void> {
+export async function openPanel(page: Page, tab = "ask"): Promise<void> {
   await page.locator(TOGGLE).first().waitFor({ state: "visible", timeout: 15_000 });
   if (!(await panelOpen(page))) await page.locator(TOGGLE).first().click();
   await page.locator(PANEL).waitFor({ state: "visible", timeout: 5000 });

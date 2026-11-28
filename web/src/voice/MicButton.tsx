@@ -26,7 +26,7 @@ export function presenceOf(state: VoiceState | null, badge: MicBadge | null, hin
   const hinted = hint !== null && badge.text === hint;
   if (speaking && !badge.problem && !hinted) return { text: "Speaking", mood: "speaking", accent: false };
   if (badge.look === "listening" || badge.look === "hold") return { text: badge.text, mood: "listening", accent: false };
-  return { text: badge.text, mood: "idle", accent: false };
+  return { text: badge.text, mood: badge.look === "muted" || badge.problem ? "muted" : "idle", accent: false };
 }
 
 export function VoiceRow({ speaking, lead, after, children }: { speaking: boolean; lead?: ReactNode; after?: ReactNode; children: ReactNode }) {
