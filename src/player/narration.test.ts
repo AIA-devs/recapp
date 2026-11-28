@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTimeline, type Presentation } from "../presentation.js";
-import { audible, audioStep, clipAt, clipsOf, DRIFT_MS, recordingFiles, SETTLE_MS } from "./narration.js";
+import { audible, audioStep, clipAt, clipsOf, DRIFT_MS, learnedLead, MAX_LEAD_MS, recordingFiles, SETTLE_MS } from "./narration.js";
 import { say } from "./testing.js";
 
 const none = { kind: "none", source: "", caption: "" } as const;
@@ -78,4 +78,24 @@ test("the narration is heard only while the show plays on the snapshots and noth
   assert.equal(audible({ playing: true, live: true, leftShow: false, blocked: false }), false);
   assert.equal(audible({ playing: true, live: false, leftShow: true, blocked: false }), false);
   assert.equal(audible({ playing: true, live: false, leftShow: false, blocked: true }), false);
+});
+
+test("a recording is started as far ahead as the browser takes to start it", () => {
+  const silent = { file: null, position: 0, playing: false };
+  const second = clips[1];
+  assert.ok(second);
+  assert.deepEqual(audioStep(clips, { time: second.start - 150, audible: true }, silent, Number.POSITIVE_INFINITY, 120), { kind: "none" });
+  assert.deepEqual(audioStep(clips, { time: second.start - 100, audible: true }, silent, Number.POSITIVE_INFINITY, 120), { kind: "start", file: file("b"), at: 20 });
+  const early = { file: file("b"), position: 30, playing: true };
+  assert.deepEqual(audioStep(clips, { time: second.start - 60, audible: true }, early, 50, 120), { kind: "none" }, "a recording started early is left to play into its beat");
+  assert.deepEqual(audioStep(clips, { time: 400, audible: true }, silent, Number.POSITIVE_INFINITY, 120), { kind: "start", file: file("a"), at: 520 });
+  assert.deepEqual(audioStep(clips, { time: 500, audible: true }, { file: file("a"), position: 200, playing: true }, SETTLE_MS, 120), { kind: "correct", at: 620 });
+  assert.deepEqual(audioStep(clips, { time: 990, audible: true }, { file: file("a"), position: 700, playing: true }, SETTLE_MS, 120), { kind: "correct", at: 1000 });
+});
+
+test("the lead follows how far behind the recording turned out to be", () => {
+  assert.equal(learnedLead(80, 125), 180);
+  assert.equal(learnedLead(180, -20), 164);
+  assert.equal(learnedLead(20, -100), 0);
+  assert.equal(learnedLead(300, 500), MAX_LEAD_MS);
 });
