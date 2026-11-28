@@ -38,6 +38,7 @@ import {
 } from "./processes.js";
 import { ensureDemoThread, type ThreadState } from "./thread.js";
 import { checkVisuals, visualProblems } from "./visuals.js";
+import { checkVoice } from "./voice.js";
 
 const KEEP_RUNS = 5;
 const POLL_MS = 2000;
@@ -375,6 +376,7 @@ async function main(summary: Summary): Promise<void> {
     const narrated = await checkNarration({ base: recapp.url(""), home, env: RecappProcess.env(recapp.port), recap, screensDir, screenshots: summary.screenshots, log });
     problems.push(...narrated);
     log(narrated.length === 0 ? "Every say beat is spoken, the sound follows the clock, and a voice switch and back makes no new recording" : "The narration check found problems");
+    problems.push(...(await checkVoice({ base: recapp.url(""), recap, runDir, screensDir, screenshots: summary.screenshots, log })));
     problems.push(...(await checkAccess(recapp.port, home, id, log)));
     problems.push(...(await checkChanges({ base: recapp.url(""), home, recap, cwd: thread.cwd, screensDir, screenshots: summary.screenshots, newRecap: values["new-recap"] === true, log })));
   } catch (error) {

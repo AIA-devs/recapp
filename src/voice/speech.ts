@@ -10,10 +10,40 @@ const ABBREVIATION = /(?:^|[\s(])(?:e\.g|i\.e|vs|mr|mrs|ms|dr|no|т\.\s?е|т\.\
 const BEFORE_MOMENT = /(?:(?<![\p{L}\p{N}])(?:at|around|near|from|to|until|в|на|около|с|до)\s+|@\s*)$/iu;
 const SPOKEN = /[\p{L}\p{N}]/u;
 
-function withoutMoments(text: string, duration: number): string {
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const OTHER_SCRIPT = /[^\p{sc=Latin}\p{sc=Common}\p{sc=Inherited}]/u;
+const CLOCK = /^(\d{1,3})[:：]([0-5]\d)(?:[:：]([0-5]\d))?$/;
+
+export function numberInWords(value: number): string {
+  const whole = Math.max(0, Math.floor(value));
+  if (whole < 20) return ONES[whole] ?? String(whole);
+  if (whole < 100) return whole % 10 === 0 ? (TENS[Math.floor(whole / 10)] ?? "") : `${TENS[Math.floor(whole / 10)]}-${ONES[whole % 10]}`;
+  if (whole < 1000) return whole % 100 === 0 ? `${ONES[Math.floor(whole / 100)]} hundred` : `${ONES[Math.floor(whole / 100)]} hundred and ${numberInWords(whole % 100)}`;
+  return String(whole);
+}
+
+function counted(value: number, unit: string): string {
+  return `${numberInWords(value)} ${unit}${value === 1 ? "" : "s"}`;
+}
+
+export function momentInWords(written: string): string | null {
+  const match = CLOCK.exec(written.trim());
+  if (!match) return null;
+  const numbers = [match[1], match[2], match[3]].filter((part): part is string => part !== undefined).map(Number);
+  const [hours, minutes, seconds] = numbers.length === 3 ? [numbers[0] ?? 0, numbers[1] ?? 0, numbers[2] ?? 0] : [0, numbers[0] ?? 0, numbers[1] ?? 0];
+  const parts = [hours > 0 ? counted(hours, "hour") : "", minutes > 0 ? counted(minutes, "minute") : "", seconds > 0 ? counted(seconds, "second") : ""].filter((part) => part !== "");
+  if (parts.length === 0) return "the very start";
+  if (parts.length === 1) return parts[0] ?? null;
+  return `${parts.slice(0, -1).join(" ")} and ${parts[parts.length - 1]}`;
+}
+
+function withMomentsSaid(text: string, duration: number): string {
+  const inWords = !OTHER_SCRIPT.test(text);
   let kept = "";
   for (const piece of answerPieces(text, duration)) {
     if (piece.kind === "text") kept += piece.text;
+    else if (inWords) kept += momentInWords(piece.text) ?? "";
     else kept = kept.replace(BEFORE_MOMENT, "");
   }
   return kept;
@@ -24,7 +54,7 @@ export function speakable(text: string, duration = 0): string {
   said = said.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1");
   said = said.replace(/<\/?[a-z][^>\n]*>/gi, " ");
   said = said.replace(/(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S*[^\s.,;:!?)\]]/gi, " ");
-  said = withoutMoments(said, duration);
+  said = withMomentsSaid(said, duration);
   said = said.replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d{1,3}[.)]\s+)/gm, "");
   said = said.replace(/^\s*(?:[-*_]\s*){3,}$/gm, " ");
   said = said.replace(/^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{0,}:?\s*$/gm, " ");
