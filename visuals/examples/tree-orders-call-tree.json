@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "orders-call-tree",
+  "template": "tree",
+  "title": "Why GET /orders took two seconds",
+  "summary": "The orders endpoint loaded each order's customer with its own query. One batched query replaces fifty.",
+  "look": "tree",
+  "nodes": [
+    {"id": "handler", "kind": "function", "label": "GET /orders", "sublabel": "orders/api.ts", "ref": [{"file": "src/orders/api.ts", "line": 14, "symbol": "listOrdersHandler"}], "children": [
+      {"id": "list-orders", "kind": "function", "label": "listOrders()", "children": [
+        {"id": "query-orders", "label": "SELECT orders", "sublabel": "1 query"}
+      ]},
+      {"id": "load-customer", "kind": "function", "label": "loadCustomer()", "sublabel": "once per order", "collapsed": true, "ref": [{"file": "src/orders/customers.ts", "line": 9, "symbol": "loadCustomer"}], "children": [
+        {"id": "query-customer", "label": "SELECT customer"}
+      ]},
+      {"id": "load-customers", "kind": "function", "label": "loadCustomers()", "sublabel": "once per request", "hidden": true, "change": "added", "ref": [{"file": "src/orders/customers.ts", "line": 22, "symbol": "loadCustomers"}], "children": [
+        {"id": "query-in", "label": "SELECT … WHERE id IN", "change": "added"}
+      ]},
+      {"id": "render", "kind": "function", "label": "toJSON()"}
+    ]}
+  ],
+  "steps": [
+    {"part": "Before", "say": "This is the call tree of one request for fifty orders. The badges show how long each call took.", "set": {"handler": {"badge": "1.9 s"}, "list-orders": {"badge": "40 ms"}, "load-customer": {"badge": "×50", "status": "busy"}, "render": {"badge": "15 ms"}}},
+    {"say": "The handler loads the orders, then calls loadCustomer once for each order, fifty times in a row.", "focus": ["load-customer"], "callout": [{"at": "load-customer", "text": "Called for each of the 50 orders"}]},
+    {"say": "Inside, each call sends its own query to the database. Fifty round trips make up most of the two seconds.", "expand": ["load-customer"], "set": {"query-customer": {"badge": "50 queries"}}, "focus": ["load-customer"], "pulse": ["query-customer"], "callout": [{"at": "query-customer", "text": "One round trip per order"}]},
+    {"part": "After", "title": "One query instead of fifty", "say": "The fix adds loadCustomers, which runs once per request. The old per-order call is removed.", "show": ["load-customers"], "collapse": ["load-customer"], "set": {"load-customer": {"status": "off", "badge": null}}, "mark": {"load-customer": "removed"}, "focus": ["load-customers", "load-customer"]},
+    {"say": "With one query the whole request takes about a hundred and twenty milliseconds.", "set": {"handler": {"status": "ok", "badge": "120 ms"}, "load-customers": {"badge": "1 query"}}, "pulse": ["handler"]},
+    {"say": "The new query asks for all fifty customers at once, by their ids.", "camera": ["load-customers", "query-in"], "focus": ["load-customers"], "callout": [{"at": "query-in", "text": "Looks up all customers in one round trip"}]}
+  ]
+}

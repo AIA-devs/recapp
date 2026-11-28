@@ -24,10 +24,12 @@ A template is built only from an accepted contract. The contracts of `flow`, `se
 | --- | --- | --- |
 | `timeline` | accepted after two review rounds | 2026-11-27 23:45 |
 | `checklist` | accepted after two review rounds | 2026-11-27 23:45 |
-| `states` | review round 3 | 2026-11-27 23:45 |
+| `states` | review round 4 | 2026-11-28 00:18 |
 | `chart` | accepted after three review rounds | 2026-11-28 00:15 |
 | `code` | accepted after three review rounds | 2026-11-28 00:15 |
-| `schema`, `tree`, `buckets`, `layout` | review round 2 | 2026-11-28 00:05 |
+| `schema` | accepted after two review rounds | 2026-11-28 00:30 |
+| `tree` | accepted after two review rounds | 2026-11-28 00:30 |
+| `buckets`, `layout` | review round 2 | 2026-11-28 00:05 |
 
 ## For the core
 

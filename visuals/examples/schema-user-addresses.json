@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "user-addresses-schema",
+  "template": "schema",
+  "title": "A user can now have several addresses",
+  "summary": "The unique key on addresses.user_id is dropped, the user response returns a list of addresses, and the avatar may be missing.",
+  "entities": [
+    {"id": "users", "label": "users", "sublabel": "Postgres", "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "email", "label": "email", "type": "text", "key": "unique"},
+      {"id": "avatar-url", "label": "avatar_url", "type": "text"}
+    ]},
+    {"id": "addresses", "label": "addresses", "sublabel": "Postgres", "ref": [{"file": "db/schema/addresses.sql", "line": 1}], "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "user-id", "label": "user_id", "type": "uuid", "key": "unique", "note": "The unique key allowed one address per user."},
+      {"id": "street", "label": "street", "type": "text"},
+      {"id": "city", "label": "city", "type": "text"},
+      {"id": "label", "label": "label", "type": "text", "nullable": true, "hidden": true, "change": "added", "note": "A name the user gives the address, such as home or work."}
+    ]},
+    {"id": "user-response", "kind": "type", "label": "UserResponse", "sublabel": "GET /users/:id", "ref": [{"file": "api/src/users/types.ts", "line": 8, "symbol": "UserResponse"}], "fields": [
+      {"id": "id", "label": "id", "type": "string"},
+      {"id": "email", "label": "email", "type": "string"},
+      {"id": "avatar-url", "label": "avatarUrl", "type": "string", "note": "Used to hold a placeholder image when the user had none."},
+      {"id": "address", "label": "address", "type": "Address"}
+    ]},
+    {"id": "address", "kind": "type", "label": "Address", "ref": [{"file": "api/src/users/types.ts", "line": 20, "symbol": "Address"}], "fields": [
+      {"id": "street", "label": "street", "type": "string"},
+      {"id": "city", "label": "city", "type": "string"},
+      {"id": "id", "label": "id", "type": "string", "hidden": true, "change": "added", "note": "Lets the client edit or delete one address."}
+    ]}
+  ],
+  "relations": [
+    {"id": "address-owner", "from": "addresses.user-id", "to": "users.id", "cardinality": "one-to-one", "label": "belongs to"},
+    {"id": "response-addresses", "from": "user-response.address", "to": "address", "cardinality": "one-to-one"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "A user had exactly one address. The database allowed one address row per user, and the response sent it as a single object."},
+    {"say": "First a small fix: a user without an avatar now gets no avatar at all, instead of a placeholder image. Both the column and the response field may be empty.", "alter": {"users.avatar-url": {"nullable": true}, "user-response.avatar-url": {"nullable": true}}, "mark": {"users.avatar-url": "changed", "user-response.avatar-url": "changed"}, "focus": ["users.avatar-url", "user-response.avatar-url"]},
+    {"part": "Several addresses", "say": "The unique key on the user of an address is dropped. Now many addresses can point at one user.", "alter": {"addresses.user-id": {"key": "none"}, "address-owner": {"cardinality": "many-to-one"}}, "mark": {"addresses.user-id": "changed", "address-owner": "changed"}, "focus": ["addresses.user-id", "address-owner"], "callout": [{"at": "address-owner", "text": "Many addresses, one user"}]},
+    {"say": "To tell the addresses apart, each one gets an optional label, such as home or work.", "show": ["addresses.label"], "focus": ["addresses.label"]},
+    {"part": "The response", "say": "The response follows. Its address field becomes a list called addresses, and each address now carries its own id.", "camera": ["user-response", "address"], "show": ["address.id"], "set": {"user-response.address": {"label": "addresses"}}, "alter": {"user-response.address": {"type": "Address[]"}, "response-addresses": {"cardinality": "one-to-many"}}, "mark": {"user-response.address": "changed", "response-addresses": "changed"}, "focus": ["user-response.address", "address.id"]},
+    {"title": "A breaking change for clients", "say": "This changes the shape of the response, so the endpoint moves to a new version. Old clients keep reading the old response until they upgrade.", "camera": "all", "set": {"user-response": {"badge": "v2"}}, "pulse": ["user-response.address"], "callout": [{"at": "user-response", "text": "Clients that read address must switch to addresses"}]}
+  ]
+}
