@@ -25,6 +25,8 @@ test("leaves to the copy what cannot be told for certain", () => {
     SCHEDULED,
     "Бардан ты лучший, я в тебя верю. Давай трахает этот хакатон",
     "Look at the delegated task node: is it done?",
+    "Delegated task node: the S1 review said the e2e is flaky. Fix that first.",
+    "Delegated task node:delegated-task:abc (S1) [completed]: pasted on one line, then my own ask",
     "Now prepare the slides for tomorrow",
     "RECAPP is great, now add an install command",
   ]) {
