@@ -16,6 +16,7 @@ export interface Beat {
   step?: number;
   muted?: true;
   outro?: true;
+  mic?: true;
 }
 
 export interface Visual {

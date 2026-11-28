@@ -171,6 +171,7 @@ export function normalBeat(raw: unknown): Beat {
     value: text(beat.value),
     ...(kind === "say" && beat.muted === true ? { muted: true as const } : {}),
     ...(kind === "say" && beat.outro === true ? { outro: true as const } : {}),
+    ...(kind === "say" && beat.mic === true ? { mic: true as const } : {}),
   };
 }
 

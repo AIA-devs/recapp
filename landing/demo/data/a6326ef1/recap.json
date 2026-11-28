@@ -490,7 +490,8 @@
             "find": "",
             "role": "",
             "query": "",
-            "value": ""
+            "value": "",
+            "mic": true
           },
           {
             "kind": "do",
@@ -1135,7 +1136,8 @@
             "find": "",
             "role": "",
             "query": "",
-            "value": ""
+            "value": "",
+            "mic": true
           },
           {
             "kind": "say",

@@ -97,6 +97,31 @@
   color: var(--color-faint);
 }
 
+.voice-row[data-invite] .mic-button,
+.voice-row[data-invite] .mic-button:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.voice-row[data-invite] .mic-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-round);
+  pointer-events: none;
+  animation: mic-invite 1.4s ease-out infinite;
+}
+
+@keyframes mic-invite {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--color-accent) 0%, transparent);
+  }
+}
+
 .mic-popover {
   position: absolute;
   right: 0;
@@ -161,5 +186,10 @@
 @media (prefers-reduced-motion: reduce) {
   .mic-halo {
     transition: none;
+  }
+
+  .voice-row[data-invite] .mic-ring::after {
+    animation: none;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 45%, transparent);
   }
 }
