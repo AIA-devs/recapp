@@ -193,7 +193,8 @@ describe("what the picture must read like", () => {
         const across = right ? [top - SPACING.groupHeader, bottom] : [left, rightMargin];
         const along = right ? [left, rightMargin] : [top - SPACING.groupHeader, bottom];
         for (const margin of [...across, ...along]) expect(margin).toBeGreaterThanOrEqual(SPACING.groupPad - 0.5);
-        if (right) expect(Math.abs((across[0] ?? 0) - (across[1] ?? 0)), `${id}: margins across differ`).toBeLessThan(SPACING.groupPad * 3 + SPACING.groupHeader);
+        // What the layout holds today: 32.1 px at most (model api-created-at, Backend).
+        if (right) expect(Math.abs((across[0] ?? 0) - (across[1] ?? 0)), `${id}: margins across differ`).toBeLessThan(SPACING.groupPad * 3 + 3);
         expect(Math.min(...along), `${id}: frame much wider than its nodes`).toBeLessThan(SPACING.groupPad * 3 + 60);
       }
     }

@@ -1,4 +1,4 @@
-import { validateScene } from "../src/core/validate.js";
+import { validateScene } from "../src/index.js";
 import { isDeck } from "../src/core/validate.js";
 import { FlowEngine } from "../src/templates/flow/engine.js";
 import type { FlowScene } from "../src/templates/flow/types.js";

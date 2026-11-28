@@ -22,7 +22,7 @@ function only(catalog: Catalog, names: string[]): Catalog {
 
 describe("review 3: an outline that picks a template the catalog does not offer", () => {
   it("is asked again and fails in copy mode, where no answer schema holds the model to the catalog", async () => {
-    const outside = { ...OUTLINE_VISUAL, template: "table" };
+    const outside = { ...OUTLINE_VISUAL, template: "sequence" };
     const model = new ScriptedModel({ outline: { visuals: [outside], skipped: "" }, "outline/retry": { visuals: [outside], skipped: "" } });
     const result = await runPipeline({ runDir: await tempDir(), model, context: sampleContext(await sampleRepo()), validator: standInValidator, catalog: library, mode: "copy" });
     expect(model.keys()).toEqual(["outline", "outline/retry"]);
@@ -42,7 +42,7 @@ describe("review 3: an outline that picks a template the catalog does not offer"
     const result = await runPipeline({ runDir, model, context: sampleContext(await sampleRepo()), validator: standInValidator, catalog: library, to: "steps" });
     expect(result.failures).toEqual([]);
     const retry = model.requests.find((request) => request.key === "outline/retry");
-    expect(retry?.prompt).toContain('visuals[1].template "schema" is not in the catalog. Use one of: flow.');
+    expect(retry?.prompt).toContain(`visuals[1].template "schema" is not in the catalog. Use one of: ${[...library.templates.keys()].join(", ")}.`);
     expect(model.keys()).not.toContain("objects/rows");
   });
 

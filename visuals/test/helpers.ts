@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { validateScene, type ValidationResult } from "../src/core/validate.js";
+import { validateScene, type ValidationResult } from "../src/index.js";
 import type { Issue } from "../src/core/issues.js";
 
 const here = dirname(fileURLToPath(import.meta.url));

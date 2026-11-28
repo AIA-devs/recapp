@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { validateScene } from "../src/core/validate.js";
+import { validateScene } from "../src/scenes.js";
 import { TableEngine } from "../src/templates/table/engine.js";
 import type { TableScene } from "../src/templates/table/types.js";
 import { clone, type Json } from "./helpers.js";
