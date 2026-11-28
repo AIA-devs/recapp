@@ -5,7 +5,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { ASLEEP } from "../live/status.js";
 import { shownAddress } from "../player/address.js";
 import { diagramOf, frameAt, showOf } from "../player/frame.js";
-import { pointIndexAt, SWAP_AT } from "../player/timeline.js";
+import { pointIndexAt, swapTime } from "../player/timeline.js";
 import type { Recap } from "../recap.js";
 import { seekBackPair, seekTargets, type SeekTarget } from "./checks.js";
 
@@ -233,7 +233,7 @@ export async function checkPlayer(url: string, recap: Recap, screensDir: string)
     if (targeted) {
       const index = timeline.segments.indexOf(targeted);
       const own = show.own[index];
-      const moment = Math.round(targeted.start + (targeted.end - targeted.start) * SWAP_AT * 0.5);
+      const moment = Math.round((targeted.start + swapTime(show.points, targeted)) / 2);
       await seek(page, moment, duration);
       await page.waitForTimeout(400);
       const seen = await state();

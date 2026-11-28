@@ -22,7 +22,7 @@
   cursor: default;
 }
 
-.live-surface[data-mode="live"] :is(.cursor, .target, .ring, .screen-notice) {
+.live-surface[data-mode="live"] :is(.cursor, .target, .ring, .typed, .screen-notice) {
   display: none;
 }
 
@@ -69,7 +69,7 @@
   visibility: hidden;
 }
 
-.live-surface[data-shown="frame"] .screen :is(.cursor, .ring, .target) {
+.live-surface[data-shown="frame"] .screen :is(.cursor, .ring, .target, .typed) {
   display: none;
 }
 
@@ -116,7 +116,8 @@
   pointer-events: none;
 }
 
-.live-typed {
+.live-typed,
+.typed {
   position: absolute;
   left: 50%;
   bottom: var(--space-5);
@@ -133,7 +134,8 @@
   pointer-events: none;
 }
 
-.live-typed[style] {
+.live-typed[style],
+.typed {
   bottom: auto;
 }
 

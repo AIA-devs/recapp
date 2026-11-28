@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTimeline, type Presentation } from "../presentation.js";
 import { frameAt, imageFiles, otherLayout, showOf, shownLayout } from "./frame.js";
-import { at, DIAGRAM, NAME_BOX, sampleShow, sampleSource, say, segmentOf, VOTE_BOX } from "./testing.js";
-import { SWAP_AT } from "./timeline.js";
+import { at, DIAGRAM, NAME_BOX, paceOf, sampleShow, sampleSource, say, segmentOf, VOTE_BOX } from "./testing.js";
 
 const show = sampleShow();
 const voteCenter = { x: VOTE_BOX.x + VOTE_BOX.width / 2, y: VOTE_BOX.y + VOTE_BOX.height / 2 };
@@ -25,8 +24,9 @@ test("before the first page opens there is a title card and nothing to point at"
 
 test("an action without a target keeps the page before it until the swap, then shows the page after it", () => {
   const goto = segmentOf(show, 0, 0);
-  assert.equal(frameAt(show, at(goto, SWAP_AT - 0.01)).picture, null);
-  const opened = frameAt(show, at(goto, SWAP_AT));
+  const { swapAt } = paceOf(show, goto);
+  assert.equal(frameAt(show, goto.start + swapAt - 1).picture, null);
+  const opened = frameAt(show, goto.start + swapAt);
   assert.deepEqual(opened.picture, { snapshotId: 0, file: "0000.png", url: "http://localhost:4000/", before: false });
   assert.equal(opened.address, "http://localhost:4000/");
 });
@@ -37,9 +37,10 @@ test("an action with a target shows the frame taken just before it while the cur
   assert.deepEqual(moving.picture, { snapshotId: 1, file: "0001-before.png", url: "http://localhost:4000/#ideas", before: true });
   assert.equal(moving.address, "http://localhost:4000/#ideas");
   assert.deepEqual(moving.target, VOTE_BOX);
-  const pressed = frameAt(show, at(click, SWAP_AT - 0.01));
+  const { swapAt } = paceOf(show, click);
+  const pressed = frameAt(show, click.start + swapAt - 1);
   assert.equal(pressed.picture?.file, "0001-before.png");
-  const after = frameAt(show, at(click, SWAP_AT));
+  const after = frameAt(show, click.start + swapAt);
   assert.deepEqual(after.picture, { snapshotId: 1, file: "0001.png", url: "http://localhost:4000/", before: false });
   assert.equal(after.target, null);
 });
@@ -78,38 +79,58 @@ test("narration shows the latest page with its caption", () => {
   assert.equal(frame.cursor, null);
 });
 
-test("the cursor travels from the middle of the page to the first target and eases in", () => {
+test("the cursor waits while the target is outlined, then travels from the middle of the page to it and eases in", () => {
   const click = segmentOf(show, 1, 1);
-  const start = frameAt(show, click.start);
-  assert.deepEqual(start.cursor, { x: 640, y: 400 });
-  const early = frameAt(show, at(click, 0.1));
-  const middle = frameAt(show, at(click, 0.3));
+  const pace = paceOf(show, click);
+  assert.deepEqual(frameAt(show, click.start).cursor, { x: 640, y: 400 });
+  assert.deepEqual(frameAt(show, click.start + pace.moveFrom).cursor, { x: 640, y: 400 });
+  const travel = pace.moveUntil - pace.moveFrom;
+  const early = frameAt(show, click.start + pace.moveFrom + travel * 0.1);
+  const middle = frameAt(show, click.start + pace.moveFrom + travel / 2);
   assert.ok(early.cursor && middle.cursor);
   const earlyShare = (640 - early.cursor.x) / (640 - voteCenter.x);
   const middleShare = (640 - middle.cursor.x) / (640 - voteCenter.x);
   assert.ok(earlyShare > 0 && earlyShare < 0.1, `early share ${earlyShare}`);
   assert.ok(Math.abs(middleShare - 0.5) < 1e-9, `middle share ${middleShare}`);
-  assert.deepEqual(frameAt(show, at(click, 0.6)).cursor, voteCenter);
+  assert.deepEqual(frameAt(show, click.start + pace.moveUntil).cursor, voteCenter);
+  assert.deepEqual(frameAt(show, click.start + pace.actAt - 1).cursor, voteCenter, "the cursor rests on the target before it clicks");
+  assert.equal(frameAt(show, click.start + pace.actAt - 1).ring, null);
 });
 
 test("the target is outlined until the page changes", () => {
   const click = segmentOf(show, 1, 1);
-  assert.deepEqual(frameAt(show, at(click, 0.1)).target, VOTE_BOX);
-  assert.deepEqual(frameAt(show, at(click, SWAP_AT - 0.01)).target, VOTE_BOX);
-  assert.equal(frameAt(show, at(click, SWAP_AT)).target, null);
+  const { swapAt } = paceOf(show, click);
+  assert.deepEqual(frameAt(show, click.start + 10).target, VOTE_BOX);
+  assert.deepEqual(frameAt(show, click.start + swapAt - 1).target, VOTE_BOX);
+  assert.equal(frameAt(show, click.start + swapAt).target, null);
 });
 
 test("a click shows a ring that grows and fades while the cursor stays on the target", () => {
   const click = segmentOf(show, 1, 1);
-  assert.equal(frameAt(show, at(click, 0.59)).ring, null);
-  const first = frameAt(show, at(click, 0.6)).ring;
-  const later = frameAt(show, at(click, 0.85)).ring;
+  const pace = paceOf(show, click);
+  assert.equal(frameAt(show, click.start + pace.actAt - 1).ring, null);
+  const first = frameAt(show, click.start + pace.actAt).ring;
+  const later = frameAt(show, click.start + (pace.actAt + pace.actUntil) / 2).ring;
   assert.ok(first && later);
   assert.deepEqual({ x: first.x, y: first.y }, voteCenter);
   assert.ok(Math.abs(first.scale - 0.4) < 1e-9);
   assert.ok(Math.abs(first.opacity - 1) < 1e-9);
   assert.ok(later.scale > first.scale && later.opacity < first.opacity);
-  assert.equal(frameAt(show, at(click, 0.9)).ring, null);
+  assert.equal(frameAt(show, click.start + pace.actUntil).ring, null);
+});
+
+test("typing shows the value key by key after the cursor has rested on the field, and stops when the page changes", () => {
+  const fill = segmentOf(show, 1, 3);
+  const pace = paceOf(show, fill);
+  const typing = pace.actAt + 3 * pace.keyGapMs;
+  assert.equal(frameAt(show, fill.start + pace.actAt - 1).typed, null);
+  assert.equal(frameAt(show, fill.start + pace.actAt).typed, "");
+  assert.equal(frameAt(show, fill.start + typing).typed, "A");
+  assert.equal(frameAt(show, fill.start + typing + pace.keyGapMs).typed, "An");
+  assert.equal(frameAt(show, fill.start + typing + 2 * pace.keyGapMs).typed, "Ann");
+  assert.equal(frameAt(show, fill.start + pace.swapAt - 1).typed, "Ann");
+  assert.equal(frameAt(show, fill.start + pace.swapAt).typed, null);
+  assert.equal(frameAt(show, segmentOf(show, 1, 1).start + pace.actAt + 200).typed, null, "a click types nothing");
 });
 
 test("after a click the cursor rests on what was clicked, and moves on from there", () => {
@@ -117,8 +138,8 @@ test("after a click the cursor rests on what was clicked, and moves on from ther
   assert.deepEqual(frameAt(show, at(said, 0.5)).cursor, voteCenter);
   const fill = segmentOf(show, 1, 3);
   assert.deepEqual(frameAt(show, fill.start).cursor, voteCenter);
-  assert.deepEqual(frameAt(show, at(fill, 0.7)).cursor, nameCenter);
-  assert.equal(frameAt(show, at(fill, 0.7)).ring, null);
+  assert.deepEqual(frameAt(show, fill.start + paceOf(show, fill).moveUntil).cursor, nameCenter);
+  assert.equal(frameAt(show, fill.start + paceOf(show, fill).actAt + 50).ring, null);
 });
 
 test("a step that could not be shown says so and keeps the last page", () => {
@@ -178,6 +199,27 @@ test("a show with no snapshots plays as title cards", () => {
     assert.equal(frame.cursor, null);
     assert.equal(frame.title, "Talk");
   }
+});
+
+test("an action with a recording is captioned like narration, word by word, and one without stays an action's caption", () => {
+  const source = sampleSource();
+  const words = ["I", "click", "Vote."].map((text, index) => ({ text, startMs: index * 300, endMs: index * 300 + 250 }));
+  const presentation: Presentation = structuredClone(source.presentation);
+  const beat = presentation.points[1]?.beats[1];
+  assert.ok(beat);
+  beat.text = "I click Vote.";
+  const clips = [{ pointIndex: 1, beatIndex: 1, file: `${"a".repeat(64)}.wav`, durationMs: 1000, words }];
+  const told = showOf({ ...source, presentation, timeline: buildTimeline(presentation, source.snapshots, source.failures, clips) });
+  const click = segmentOf(told, 1, 1);
+  const frame = frameAt(told, click.start + 350);
+  assert.equal(frame.caption, "I click Vote.");
+  assert.equal(frame.acting, true);
+  assert.equal(told.cues[frame.cueIndex]?.acting, false);
+  assert.equal(frame.spokenWords, 2);
+  const silent = frameAt(show, segmentOf(show, 1, 1).start + 350);
+  assert.equal(silent.caption, "Vote");
+  assert.equal(show.cues[silent.cueIndex]?.acting, true);
+  assert.equal(silent.spokenWords, null);
 });
 
 test("long narration is shown one sentence at a time, in step with the time", () => {
