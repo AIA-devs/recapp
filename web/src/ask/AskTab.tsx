@@ -1,0 +1,287 @@
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { Question, QuestionAction } from "../../../src/ask/types.js";
+import { aheadOf, answering } from "../../../src/conversation/conversation.js";
+import { placeOf } from "../../../src/conversation/moment.js";
+import { DENIED } from "../../../src/conversation/readiness.js";
+import type { Show } from "../../../src/player/frame.js";
+import { answerPictureUrl } from "../api";
+import { Chip } from "../Chip";
+import { clock, type Label } from "../format";
+import { keepFocus } from "../player/focus";
+import { PlayIcon } from "../player/icons";
+import { useMoment, useShowControls } from "../player/ShowProvider";
+import { AnswerText, MomentLink } from "./AnswerText";
+import { useConversation, useQuestions, type AskOutcome } from "./ConversationProvider";
+import { QuestionField } from "./QuestionField";
+
+const QUESTION_STATUS: Record<Question["status"], Label> = {
+  waiting: { text: "Waiting", tone: "idle" },
+  answering: { text: "Answering", tone: "warn" },
+  done: { text: "Answered", tone: "ok" },
+  failed: { text: "Failed", tone: "bad" },
+};
+
+function pointName(show: Show | null, pointIndex: number): string {
+  if (!show) return `Point ${pointIndex + 1}`;
+  const place = placeOf(show, pointIndex);
+  return place.number === null ? place.title : `${place.number}. ${place.title}`;
+}
+
+function AskingAt() {
+  const moment = useMoment();
+  const controls = useShowControls();
+  if (!moment || !controls) return null;
+  return (
+    <span data-testid="asking-at">
+      Asks at {clock(moment.frame.time)} · {pointName(controls.show, moment.frame.pointIndex)}
+    </span>
+  );
+}
+
+function Actions({ recapId, actions }: { recapId: string; actions: QuestionAction[] }) {
+  if (actions.length === 0) return null;
+  return (
+    <ol className="ask-actions" aria-label="Done on the live page">
+      {actions.map((action, index) => (
+        <li key={index} className="ask-action" data-testid="answer-action">
+          <span className="ask-action-text">{action.text}</span>
+          {action.snapshotFile !== null && (
+            <a className="ask-picture" href={answerPictureUrl(recapId, action.snapshotFile)} target="_blank" rel="noreferrer" title="Open the picture">
+              <img src={answerPictureUrl(recapId, action.snapshotFile)} alt={`The live page after: ${action.text}`} loading="lazy" data-testid="answer-picture" />
+            </a>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Status({ question, ahead }: { question: Question; ahead: number }) {
+  if (question.status === "waiting") {
+    return (
+      <p className="ask-state" data-testid="answer-state">
+        {ahead === 0 ? "Waiting for the copy of the thread to start." : `Waiting for its turn: ${ahead === 1 ? "one question" : `${ahead} questions`} ahead.`}
+      </p>
+    );
+  }
+  if (question.status === "answering" && question.answer === "") {
+    return (
+      <p className="ask-state" data-testid="answer-state">
+        <span className="spinner" aria-hidden="true" />
+        The copy of the thread is thinking…
+      </p>
+    );
+  }
+  if (question.status === "failed") {
+    return (
+      <p className="ask-failure" data-testid="answer-error">
+        <span className="strong">The answer failed.</span> {question.error ?? "No reason was given."}
+      </p>
+    );
+  }
+  return null;
+}
+
+const QuestionCard = memo(function QuestionCard({ question, ahead, show, recapId, onSeek }: { question: Question; ahead: number; show: Show | null; recapId: string; onSeek: (ms: number) => void }) {
+  const duration = show?.timeline.duration ?? 0;
+  const where = pointName(show, question.at.pointIndex);
+  return (
+    <li className="ask-item" data-testid="question" data-id={question.id} data-status={question.status} aria-busy={question.status === "answering"}>
+      <div className="ask-question">
+        <div className="ask-meta">
+          <MomentLink time={question.at.time} onSeek={onSeek} className="ask-moment" testId="question-moment" title={`Go to ${clock(question.at.time)}, where this was asked`}>
+            <span className="ask-moment-time">{clock(question.at.time)}</span>
+            <span className="ask-moment-point">{where}</span>
+          </MomentLink>
+          <Chip label={QUESTION_STATUS[question.status]} testId="question-status" />
+        </div>
+        <p className="ask-text" data-testid="question-text">
+          {question.text}
+        </p>
+      </div>
+      <div className="ask-answer">
+        {question.status !== "failed" && <Status question={question} ahead={ahead} />}
+        {question.answer !== "" && (
+          <p className="ask-answer-text" data-testid="answer" data-streaming={question.status === "answering" || undefined}>
+            <AnswerText text={question.answer} duration={duration} onSeek={onSeek} />
+          </p>
+        )}
+        <Actions recapId={recapId} actions={question.actions} />
+        {question.status === "failed" && <Status question={question} ahead={ahead} />}
+      </div>
+    </li>
+  );
+});
+
+function Empty({ loading }: { loading: boolean }) {
+  return (
+    <div className="ask-empty" data-testid="ask-empty">
+      <h2 className="ask-empty-title">Ask about what you see</h2>
+      <p>Stop at any moment and ask. The copy of the thread answers from the work it did, and times like 0:42 in an answer take the show there.</p>
+      <p className="muted">{loading ? "Loading earlier questions…" : "The show pauses while you ask, and waits for you to go back to it."}</p>
+    </div>
+  );
+}
+
+function Notices() {
+  const value = useConversation();
+  const questions = useQuestions();
+  if (!value) return null;
+  const busy = answering(questions);
+  const waiting = questions.filter((question) => question.status === "waiting").length;
+  return (
+    <>
+      {value.denial !== null && (
+        <div className="ask-notice ask-denied" data-tone="bad" role="alert" data-testid="ask-denied">
+          <p className="strong">{DENIED}</p>
+          {value.denial.reason !== null && !value.denial.reason.includes("recapp start") && <p className="muted">RECAPP said: {value.denial.reason}</p>}
+        </div>
+      )}
+      {value.connection === "lost" && (
+        <p className="ask-notice" data-tone="warn" role="status" data-testid="ask-connection">
+          The connection to RECAPP dropped. Reconnecting… Nothing is lost: questions and answers come back once it is.
+        </p>
+      )}
+      {value.readiness.ready && (busy || waiting > 0) && (
+        <p className="ask-notice" role="status" data-testid="ask-busy">
+          {busy ? "The copy of the thread is answering a question." : "A question is waiting to be answered."} A new one waits its turn
+          {waiting > 0 ? `, after ${waiting === 1 ? "one more" : `${waiting} more`}` : ""}.
+        </p>
+      )}
+    </>
+  );
+}
+
+function Announcer() {
+  const value = useConversation();
+  const [said, setSaid] = useState("");
+  const conversation = value?.conversation;
+
+  useEffect(() => {
+    if (!conversation) return;
+    return conversation.onAnswer((change) => {
+      if (change.kind !== "settled") return;
+      const question = conversation.find(change.id);
+      const about = question ? `"${question.text}"` : "a question";
+      setSaid(change.status === "done" ? `The answer to ${about} is ready.` : `The answer to ${about} failed. ${change.error ?? ""}`.trim());
+    });
+  }, [conversation]);
+
+  return (
+    <p className="visually-hidden" role="status" data-testid="ask-announcer">
+      {said}
+    </p>
+  );
+}
+
+function Resume() {
+  const value = useConversation();
+  if (!value || value.resumeAt === null) return null;
+  return (
+    <button type="button" className="control control-continue ask-resume" data-testid="ask-resume" onMouseDown={keepFocus} onClick={value.resume}>
+      <PlayIcon />
+      <span className="continue-text">Back to the show at {clock(value.resumeAt)}</span>
+    </button>
+  );
+}
+
+function useFollowNewest(change: string): { end: RefObject<HTMLDivElement | null>; follow: () => void; unfollow: () => void } {
+  const end = useRef<HTMLDivElement>(null);
+  const following = useRef(false);
+
+  useEffect(() => {
+    const sentinel = end.current;
+    if (!sentinel || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        following.current = entry?.isIntersecting ?? false;
+      },
+      { rootMargin: "0px 0px 96px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const sentinel = end.current;
+    const panel = sentinel?.closest<HTMLElement>(".tab-panel");
+    if (!sentinel || !panel || typeof IntersectionObserver === "undefined") return;
+    let shown = false;
+    const observer = new IntersectionObserver(([entry]) => {
+      const visible = entry?.isIntersecting ?? false;
+      if (visible && !shown && getComputedStyle(panel).overflowY !== "visible") panel.scrollTop = panel.scrollHeight;
+      shown = visible;
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
+
+  const toEnd = useCallback(() => {
+    const sentinel = end.current;
+    if (sentinel && sentinel.offsetParent !== null) sentinel.scrollIntoView({ block: "end" });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (following.current) toEnd();
+  }, [change, toEnd]);
+
+  const follow = useCallback(() => {
+    following.current = true;
+    toEnd();
+  }, [toEnd]);
+
+  const unfollow = useCallback(() => {
+    following.current = false;
+  }, []);
+
+  return { end, follow, unfollow };
+}
+
+export function AskTab() {
+  const value = useConversation();
+  const controls = useShowControls();
+  const questions = useQuestions();
+  const { end, follow, unfollow } = useFollowNewest(questions.map((question) => `${question.status}:${question.answer.length}:${question.actions.length}`).join(","));
+  const ask = value?.ask;
+  const seekTo = value?.seek;
+  const seek = useCallback(
+    (ms: number) => {
+      unfollow();
+      seekTo?.(ms);
+    },
+    [seekTo, unfollow],
+  );
+  const send = useCallback(
+    async (text: string): Promise<AskOutcome> => {
+      if (!ask) return { ok: false, status: null, error: "The page is still loading." };
+      const outcome = await ask(text);
+      if (outcome.ok) follow();
+      return outcome;
+    },
+    [ask, follow],
+  );
+  if (!value) return null;
+  const show = controls?.show ?? null;
+  const disabledReason = value.readiness.ready ? null : value.readiness.reason;
+
+  return (
+    <div className="ask" data-testid="ask" data-connection={value.connection}>
+      {questions.length === 0 ? (
+        value.denial === null && <Empty loading={value.connection === "connecting"} />
+      ) : (
+        <ol className="ask-list" data-testid="questions">
+          {questions.map((question) => (
+            <QuestionCard key={question.id} question={question} ahead={question.status === "waiting" ? aheadOf(questions, question.id) : 0} show={show} recapId={value.recapId} onSeek={seek} />
+          ))}
+        </ol>
+      )}
+      <div className="ask-dock" data-testid="ask-dock">
+        <Notices />
+        <Resume />
+        <QuestionField send={send} disabledReason={disabledReason} context={<AskingAt />} />
+      </div>
+      <Announcer />
+      <div className="ask-end" ref={end} aria-hidden="true" />
+    </div>
+  );
+}

@@ -1,0 +1,36 @@
+export interface Moment {
+  time: number;
+  pointIndex: number;
+  beatIndex: number;
+  snapshotId: number | null;
+  url: string | null;
+}
+
+export type QuestionStatus = "waiting" | "answering" | "done" | "failed";
+
+export interface QuestionAction {
+  text: string;
+  snapshotFile: string | null;
+}
+
+export interface Question {
+  id: string;
+  text: string;
+  at: Moment;
+  askedAt: string;
+  status: QuestionStatus;
+  answer: string;
+  actions: QuestionAction[];
+  error: string | null;
+}
+
+export interface AnswerDelta {
+  id: string;
+  delta: string;
+}
+
+export interface PlayerSeek {
+  seek: number;
+}
+
+export type AskEvent = { event: "question"; data: Question } | { event: "answer"; data: AnswerDelta } | { event: "player"; data: PlayerSeek };
