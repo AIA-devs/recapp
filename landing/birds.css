@@ -1,9 +1,9 @@
 .hero {
-  background: url("assets/birds-in-flight.svg") center top / auto 71% no-repeat;
+  background: url("assets/birds-in-flight-smooth.svg") center top / auto 71% no-repeat;
 }
 
-.smooth-flight .hero {
-  background-image: url("assets/birds-in-flight-smooth.svg");
+.classic-flight .hero {
+  background-image: url("assets/birds-in-flight.svg");
 }
 
 .cta {
