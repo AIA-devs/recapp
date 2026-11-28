@@ -9,7 +9,7 @@ const KEYBOARD_SETTLE_MS = 300;
 
 function fit(field: HTMLTextAreaElement): void {
   field.style.height = "auto";
-  field.style.height = `${field.scrollHeight}px`;
+  field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
 }
 
 function keepInView(field: HTMLTextAreaElement): void {
@@ -45,11 +45,12 @@ export function QuestionField({ send, disabledReason, context }: { send: (text: 
 
   const submit = async () => {
     if (sending || disabled || text.trim() === "") return;
+    const sent = text;
     setSending(true);
-    const outcome = await send(text);
+    const outcome = await send(sent);
     setSending(false);
     if (outcome.ok) {
-      setText("");
+      setText((current) => (current === sent ? "" : current));
       setError(null);
     } else {
       setError(outcome.error);

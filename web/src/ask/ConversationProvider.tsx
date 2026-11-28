@@ -3,20 +3,26 @@ import type { Question } from "../../../src/ask/types.js";
 import { Conversation, parseStreamMessage } from "../../../src/conversation/conversation.js";
 import { questionProblem } from "../../../src/conversation/field.js";
 import { momentOf } from "../../../src/conversation/moment.js";
+import { readinessOf, refusalOf, type Readiness } from "../../../src/conversation/readiness.js";
 import type { RecapView } from "../../../src/recap.js";
 import { eventsUrl, questionsUrl } from "../api";
 import { useMoment, useShowControls, type Moment, type ShowControls } from "../player/ShowProvider";
 
-export type Connection = "connecting" | "open" | "lost";
+export type { Readiness };
 
-export type Readiness = { ready: true } | { ready: false; reason: string };
+export type Connection = "connecting" | "open" | "lost" | "denied";
 
 export type AskOutcome = { ok: true; id: string } | { ok: false; status: number | null; error: string };
+
+export interface Denial {
+  reason: string | null;
+}
 
 export interface ConversationValue {
   recapId: string;
   conversation: Conversation;
   connection: Connection;
+  denial: Denial | null;
   readiness: Readiness;
   resumeAt: number | null;
   ask(text: string): Promise<AskOutcome>;
@@ -46,24 +52,6 @@ export function useQuestions(): readonly Question[] {
   return useSyncExternalStore(value?.conversation.subscribe ?? noSubscription, value?.conversation.getQuestions ?? (() => NO_QUESTIONS));
 }
 
-function readinessOf(recap: RecapView, controls: ShowControls | null): Readiness {
-  const hasShow = recap.presentation !== null && recap.timeline !== null && recap.timeline.segments.length > 0;
-  if (!hasShow && recap.status === "failed") return { ready: false, reason: "This recap could not be prepared, so there is no show to ask about." };
-  if (!hasShow) return { ready: false, reason: "You can ask once the show is ready." };
-  if (!recap.copyId) return { ready: false, reason: "This recap has no copy of the thread to answer questions." };
-  if (!controls) return { ready: false, reason: "The show is loading." };
-  return { ready: true };
-}
-
-function refusal(status: number, error: unknown): string {
-  const said = typeof error === "string" && error.trim() !== "" ? error : null;
-  if (status === 409) return said ?? "The recap is not ready for questions yet.";
-  if (status === 429) return said ?? "Too many questions are waiting. Ask again when one of them is answered.";
-  if (status === 404) return "This recap is no longer kept by RECAPP.";
-  if (status >= 500) return `RECAPP could not take the question${said ? `: ${said}` : "."}`;
-  return said ?? `RECAPP refused the question (${status}).`;
-}
-
 function revealPlayer(): void {
   const player = document.querySelector<HTMLElement>('[data-testid="player"]');
   if (!player) return;
@@ -71,10 +59,30 @@ function revealPlayer(): void {
   if (box.top < 0 || box.top > window.innerHeight * 0.5) player.scrollIntoView({ block: "start", behavior: "smooth" });
 }
 
-function useEventStream(recapId: string, conversation: Conversation, onSeek: (ms: number) => void): Connection {
+function errorOf(body: unknown): string | null {
+  const error = (body as { error?: unknown } | null)?.error;
+  return typeof error === "string" && error.trim() !== "" ? error : null;
+}
+
+async function denialOf(recapId: string): Promise<Denial | null> {
+  try {
+    const response = await fetch(questionsUrl(recapId), { cache: "no-store" });
+    if (response.status !== 403) return null;
+    return { reason: errorOf(await response.json().catch(() => null)) };
+  } catch {
+    return null;
+  }
+}
+
+function useEventStream(recapId: string, conversation: Conversation, onSeek: (ms: number) => void): { connection: Connection; denial: Denial | null; deny: (denial: Denial) => void } {
   const [connection, setConnection] = useState<Connection>("connecting");
+  const [denial, setDenial] = useState<Denial | null>(null);
   const seekRef = useRef(onSeek);
   seekRef.current = onSeek;
+  const deny = useCallback((found: Denial) => {
+    setDenial(found);
+    setConnection("denied");
+  }, []);
 
   useEffect(() => {
     let source: EventSource | null = null;
@@ -83,6 +91,7 @@ function useEventStream(recapId: string, conversation: Conversation, onSeek: (ms
     let lastResync = 0;
     let stopped = false;
     setConnection("connecting");
+    setDenial(null);
 
     const retryLater = () => {
       if (stopped || timer) return;
@@ -109,12 +118,25 @@ function useEventStream(recapId: string, conversation: Conversation, onSeek: (ms
       source = created;
       created.onopen = () => {
         failures = 0;
+        setDenial(null);
         setConnection("open");
       };
       created.onerror = () => {
         if (stopped || source !== created) return;
-        setConnection("lost");
-        if (created.readyState === EventSource.CLOSED) retryLater();
+        if (created.readyState !== EventSource.CLOSED) {
+          setConnection("lost");
+          return;
+        }
+        void denialOf(recapId).then((found) => {
+          if (stopped || source !== created) return;
+          if (found) {
+            setDenial(found);
+            setConnection("denied");
+          } else {
+            setConnection("lost");
+          }
+          retryLater();
+        });
       };
       for (const name of STREAM_EVENTS) created.addEventListener(name, onMessage);
     }
@@ -136,7 +158,7 @@ function useEventStream(recapId: string, conversation: Conversation, onSeek: (ms
     };
   }, [recapId, conversation]);
 
-  return connection;
+  return { connection, denial, deny };
 }
 
 function resumeKey(recapId: string): string {
@@ -162,16 +184,26 @@ function storeResume(recapId: string, time: number | null): void {
   }
 }
 
-function useResumeMoment(recapId: string, controls: ShowControls | null): [number | null, (time: number | null) => void] {
+function useResumeMoment(recapId: string, controls: ShowControls | null): [number | null, (time: number) => void] {
   const [resumeAt, setResumeState] = useState<number | null>(() => storedResume(recapId));
+  const current = useRef(resumeAt);
+  current.current = resumeAt;
   const player = controls?.player ?? null;
 
-  const setResumeAt = useCallback(
+  const set = useCallback(
     (time: number | null) => {
+      current.current = time;
       storeResume(recapId, time);
       setResumeState(time);
     },
     [recapId],
+  );
+
+  const keep = useCallback(
+    (time: number) => {
+      if (current.current === null) set(time);
+    },
+    [set],
   );
 
   useEffect(() => {
@@ -181,13 +213,13 @@ function useResumeMoment(recapId: string, controls: ShowControls | null): [numbe
   useEffect(() => {
     if (!player) return;
     const check = () => {
-      if (player.getState().status === "playing") setResumeAt(null);
+      if (current.current !== null && player.getState().status === "playing") set(null);
     };
     check();
     return player.subscribe(check);
-  }, [player, setResumeAt]);
+  }, [player, set]);
 
-  return [resumeAt, setResumeAt];
+  return [resumeAt, keep];
 }
 
 export function ConversationProvider({ recap, children }: { recap: RecapView; children: ReactNode }) {
@@ -200,14 +232,14 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   const momentRef = useRef<Moment | null>(moment);
   momentRef.current = moment;
 
-  const readiness = readinessOf(recap, controls);
+  const seekFromStream = useCallback((ms: number) => controlsRef.current?.player.seek(ms), []);
+  const { connection, denial, deny } = useEventStream(recapId, conversation, seekFromStream);
+  const readiness = readinessOf(recap, controls !== null, denial !== null);
   const ready = readiness.ready;
   const reason = readiness.ready ? "" : readiness.reason;
   const stableReadiness = useMemo<Readiness>(() => (ready ? { ready: true } : { ready: false, reason }), [ready, reason]);
 
-  const seekFromStream = useCallback((ms: number) => controlsRef.current?.player.seek(ms), []);
-  const connection = useEventStream(recapId, conversation, seekFromStream);
-  const [resumeAt, setResumeAt] = useResumeMoment(recapId, controls);
+  const [resumeAt, keepResume] = useResumeMoment(recapId, controls);
 
   const ask = useCallback(
     async (text: string): Promise<AskOutcome> => {
@@ -230,13 +262,18 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
         return { ok: false, status: null, error: "RECAPP could not be reached. Check that it is still running, then send the question again." };
       }
       const body = (await response.json().catch(() => ({}))) as { id?: unknown; error?: unknown };
+      if (response.status === 403) {
+        deny({ reason: errorOf(body) });
+        return { ok: false, status: 403, error: refusalOf(403, body.error) };
+      }
       if (response.status === 201 && typeof body.id === "string") {
-        if (show.player.getState().status !== "playing") setResumeAt(at.time);
+        const status = show.player.getState().status;
+        if (status !== "playing" && status !== "ended") keepResume(at.time);
         return { ok: true, id: body.id };
       }
-      return { ok: false, status: response.status, error: refusal(response.status, body.error) };
+      return { ok: false, status: response.status, error: refusalOf(response.status, body.error) };
     },
-    [recapId, stableReadiness, setResumeAt],
+    [recapId, stableReadiness, keepResume, deny],
   );
 
   const resume = useCallback(() => {
@@ -252,8 +289,8 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   }, []);
 
   const value = useMemo<ConversationValue>(
-    () => ({ recapId, conversation, connection, readiness: stableReadiness, resumeAt, ask, resume, seek }),
-    [recapId, conversation, connection, stableReadiness, resumeAt, ask, resume, seek],
+    () => ({ recapId, conversation, connection, denial, readiness: stableReadiness, resumeAt, ask, resume, seek }),
+    [recapId, conversation, connection, denial, stableReadiness, resumeAt, ask, resume, seek],
   );
 
   return <ConversationContext.Provider value={value}>{children}</ConversationContext.Provider>;

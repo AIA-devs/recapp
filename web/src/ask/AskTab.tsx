@@ -1,7 +1,8 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Question, QuestionAction } from "../../../src/ask/types.js";
 import { aheadOf, answering } from "../../../src/conversation/conversation.js";
 import { placeOf } from "../../../src/conversation/moment.js";
+import { DENIED } from "../../../src/conversation/readiness.js";
 import type { Show } from "../../../src/player/frame.js";
 import { answerPictureUrl } from "../api";
 import { Chip } from "../Chip";
@@ -130,6 +131,12 @@ function Notices() {
   const waiting = questions.filter((question) => question.status === "waiting").length;
   return (
     <>
+      {value.denial !== null && (
+        <div className="ask-notice ask-denied" data-tone="bad" role="alert" data-testid="ask-denied">
+          <p className="strong">{DENIED}</p>
+          {value.denial.reason !== null && !value.denial.reason.includes("recapp start") && <p className="muted">RECAPP said: {value.denial.reason}</p>}
+        </div>
+      )}
       {value.connection === "lost" && (
         <p className="ask-notice" data-tone="warn" role="status" data-testid="ask-connection">
           The connection to RECAPP dropped. Reconnecting… Nothing is lost: questions and answers come back once it is.
@@ -145,6 +152,28 @@ function Notices() {
   );
 }
 
+function Announcer() {
+  const value = useConversation();
+  const [said, setSaid] = useState("");
+  const conversation = value?.conversation;
+
+  useEffect(() => {
+    if (!conversation) return;
+    return conversation.onAnswer((change) => {
+      if (change.kind !== "settled") return;
+      const question = conversation.find(change.id);
+      const about = question ? `"${question.text}"` : "a question";
+      setSaid(change.status === "done" ? `The answer to ${about} is ready.` : `The answer to ${about} failed. ${change.error ?? ""}`.trim());
+    });
+  }, [conversation]);
+
+  return (
+    <p className="visually-hidden" role="status" data-testid="ask-announcer">
+      {said}
+    </p>
+  );
+}
+
 function Resume() {
   const value = useConversation();
   if (!value || value.resumeAt === null) return null;
@@ -156,7 +185,7 @@ function Resume() {
   );
 }
 
-function useFollowNewest(change: string): { end: RefObject<HTMLDivElement | null>; follow: () => void } {
+function useFollowNewest(change: string): { end: RefObject<HTMLDivElement | null>; follow: () => void; unfollow: () => void } {
   const end = useRef<HTMLDivElement>(null);
   const following = useRef(false);
 
@@ -201,16 +230,27 @@ function useFollowNewest(change: string): { end: RefObject<HTMLDivElement | null
     toEnd();
   }, [toEnd]);
 
-  return { end, follow };
+  const unfollow = useCallback(() => {
+    following.current = false;
+  }, []);
+
+  return { end, follow, unfollow };
 }
 
 export function AskTab() {
   const value = useConversation();
   const controls = useShowControls();
   const questions = useQuestions();
-  const newest = questions[questions.length - 1];
-  const { end, follow } = useFollowNewest(`${questions.length}:${newest?.status ?? ""}:${newest?.answer.length ?? 0}:${newest?.actions.length ?? 0}`);
+  const { end, follow, unfollow } = useFollowNewest(questions.map((question) => `${question.status}:${question.answer.length}:${question.actions.length}`).join(","));
   const ask = value?.ask;
+  const seekTo = value?.seek;
+  const seek = useCallback(
+    (ms: number) => {
+      unfollow();
+      seekTo?.(ms);
+    },
+    [seekTo, unfollow],
+  );
   const send = useCallback(
     async (text: string): Promise<AskOutcome> => {
       if (!ask) return { ok: false, status: null, error: "The page is still loading." };
@@ -227,11 +267,11 @@ export function AskTab() {
   return (
     <div className="ask" data-testid="ask" data-connection={value.connection}>
       {questions.length === 0 ? (
-        <Empty loading={value.connection === "connecting"} />
+        value.denial === null && <Empty loading={value.connection === "connecting"} />
       ) : (
         <ol className="ask-list" data-testid="questions">
           {questions.map((question) => (
-            <QuestionCard key={question.id} question={question} ahead={question.status === "waiting" ? aheadOf(questions, question.id) : 0} show={show} recapId={value.recapId} onSeek={value.seek} />
+            <QuestionCard key={question.id} question={question} ahead={question.status === "waiting" ? aheadOf(questions, question.id) : 0} show={show} recapId={value.recapId} onSeek={seek} />
           ))}
         </ol>
       )}
@@ -240,6 +280,7 @@ export function AskTab() {
         <Resume />
         <QuestionField send={send} disabledReason={disabledReason} context={<AskingAt />} />
       </div>
+      <Announcer />
       <div className="ask-end" ref={end} aria-hidden="true" />
     </div>
   );

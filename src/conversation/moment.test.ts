@@ -33,14 +33,14 @@ test("a moment before the first action has no page when there was none", () => {
   assert.equal(moment.url, null);
 });
 
-test("a moment with only a diagram on screen has no page", () => {
+test("a moment beside a diagram carries the page still on screen", () => {
   const show = sampleShow();
   const diagram = segmentOf(show, 2, 0);
-  const frame = frameAt(show, at(diagram, 0.5));
-  const moment = momentOf(show, frame);
+  const moment = momentOf(show, frameAt(show, at(diagram, 0.5)));
   assert.equal(moment.pointIndex, 2);
-  assert.equal(moment.snapshotId, frame.picture?.snapshotId ?? null);
-  assert.equal(moment.url, frame.picture?.url ?? null);
+  assert.equal(moment.beatIndex, 0);
+  assert.equal(moment.snapshotId, 2);
+  assert.equal(moment.url, "http://localhost:4000/?name=Ann");
 });
 
 test("the time is whole milliseconds inside the show", () => {

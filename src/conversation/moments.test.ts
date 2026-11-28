@@ -77,6 +77,19 @@ test("a time inside an address is not a moment", () => {
   assert.deepEqual(moments("Open http://localhost:4870/ at 0:42."), [["0:42", 42_000]]);
 });
 
+test("a moment before a colon is a moment, a colon and digits make it a longer clock", () => {
+  assert.deepEqual(moments("0:42: Taking a vote back"), [["0:42", 42_000]]);
+  assert.deepEqual(moments("- 0:42: the vote button appears\n- 1:05: the badge moves"), [
+    ["0:42", 42_000],
+    ["1:05", 65_000],
+  ]);
+  assert.deepEqual(moments("From 0:10 to 0:25: shows it"), [
+    ["0:10", 10_000],
+    ["0:25", 25_000],
+  ]);
+  assert.deepEqual(moments("1:05:3 and 1:05:7x are not moments"), []);
+});
+
 test("moments next to punctuation, ranges and quotes are moments", () => {
   assert.deepEqual(moments('From 0:10-0:25, then "0:30", (0:35) and 0:40–0:45.'), [
     ["0:10", 10_000],

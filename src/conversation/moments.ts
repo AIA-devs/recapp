@@ -3,7 +3,7 @@ export type AnswerPiece = { kind: "text"; text: string } | { kind: "moment"; tex
 const TIME = /(\d{1,3}):([0-5]\d)(?::([0-5]\d))?/g;
 const ADDRESS = /(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S*/gi;
 const BEFORE_BLOCKS = /[\p{N}_:.\/\\@#=?&%+$~]/u;
-const AFTER_BLOCKS = /[\p{N}_:\/\\@]/u;
+const AFTER_BLOCKS = /[\p{N}_\/\\@]/u;
 const LETTER = /\p{L}/u;
 const NO_SPACES = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u;
 const DIGIT = /\d/;
@@ -26,7 +26,7 @@ function standsAlone(text: string, start: number, end: number): boolean {
   const after = text[end];
   if (after === undefined) return true;
   if (AFTER_BLOCKS.test(after) || inWord(after)) return false;
-  if ((after === "." || after === ",") && DIGIT.test(text[end + 1] ?? "")) return false;
+  if ((after === "." || after === "," || after === ":") && DIGIT.test(text[end + 1] ?? "")) return false;
   return true;
 }
 

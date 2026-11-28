@@ -20,6 +20,7 @@ const NEWEST = '[data-testid="question"]:last-child';
 const WHERE_QUESTION = "Where in the show do you cover taking a vote back?";
 const FIXTURE_ID = "f00d00000001";
 const FIXTURE_ERROR = "The answer took longer than 5 minutes and was stopped.";
+const FIXTURE_REFUSAL = "8 questions are already waiting. Ask again when one of them is answered.";
 
 interface PlayerState {
   time: number;
@@ -133,8 +134,10 @@ class FixtureServer {
         return;
       }
       if (path === `${prefix}/questions`) {
-        res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify(questions));
+        req.resume();
+        const refused = req.method === "POST";
+        res.writeHead(refused ? 429 : 200, { "content-type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify(refused ? { error: FIXTURE_REFUSAL } : questions));
         return;
       }
       const source = path.startsWith(`${prefix}/answers/`) ? (picture ? `${prefix}/snapshots/${picture}` : null) : `${path}${new URL(req.url ?? "/", "http://fixture.local").search}`;
@@ -163,6 +166,13 @@ class FixtureServer {
     return fixture;
   }
 
+  drop(): number {
+    const dropped = this.streams.size;
+    for (const res of this.streams) res.end();
+    this.streams.clear();
+    return dropped;
+  }
+
   async stop(): Promise<void> {
     for (const res of this.streams) res.end();
     this.server.closeAllConnections();
@@ -181,10 +191,11 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
   const origin = new URL(url).origin;
   await mkdir(screensDir, { recursive: true });
 
+  let refusalsExpected = false;
   const watch = (page: Page, label: string) => {
     page.on("pageerror", (error) => problems.push(`Ask tab (${label}): page error: ${error.message}`));
     page.on("console", (message) => {
-      if (message.type() === "error") problems.push(`Ask tab (${label}): console error: ${message.text()}`);
+      if (message.type() === "error" && !refusalsExpected) problems.push(`Ask tab (${label}): console error: ${message.text()}`);
     });
   };
   const shoot = async (page: Page, name: string): Promise<void> => {
@@ -230,7 +241,9 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
     expect(playing.status === "playing", `The show did not play before the question was asked: it is ${playing.status}`);
     await page.click(FIELD);
     await page.keyboard.type(WHERE_QUESTION);
-    const askedAround = (await playerState(page)).time;
+    const typedWhilePlaying = await playerState(page);
+    const askedAround = typedWhilePlaying.time;
+    expect(typedWhilePlaying.status === "playing", `Typing the question into the field changed the show: it is ${typedWhilePlaying.status}`);
     await page.keyboard.press("Enter");
     await page.waitForTimeout(400);
     const paused = await playerState(page);
@@ -321,9 +334,37 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
     await page.click('[data-testid="tab-ask"]');
     await page.locator('[data-testid="ask"][data-connection="open"]').waitFor({ timeout: 10_000 });
     const kept = page.locator(`[data-testid="question"][data-id="${id}"]`);
+    await kept.waitFor({ timeout: 10_000 }).catch(() => {});
     const keptOk = (await kept.count()) === 1 && (await kept.getAttribute("data-status")) === "done";
     const keptAnswer = keptOk ? ((await kept.locator('[data-testid="answer"]').textContent()) ?? "").trim() : "";
     expect(keptOk && keptAnswer === answer, `After a reload the question is ${keptOk ? `there, but its answer reads "${short(keptAnswer)}"` : "missing or not done"}`);
+
+    refusalsExpected = true;
+    const fromElsewhere = (paths: RegExp) =>
+      page.route(paths, (route) => route.continue({ headers: { ...route.request().headers(), "x-forwarded-for": "203.0.113.9" } }));
+    await fromElsewhere(new RegExp(`/api/recaps/${recap.id}/(events|questions)$`));
+    await page.reload({ waitUntil: "load" });
+    await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
+    await page.click('[data-testid="tab-ask"]');
+    const denied = await page
+      .locator('[data-testid="ask-denied"]')
+      .waitFor({ timeout: 15_000 })
+      .then(() => page.locator('[data-testid="ask-denied"]').textContent())
+      .catch(() => null);
+    expect(denied !== null && denied.includes("recapp start"), `When RECAPP refuses the questions with 403 the tab says "${short(denied ?? "nothing")}" instead of naming the link recapp start printed`);
+    expect(await page.locator(FIELD).isDisabled(), "The question field stays open while RECAPP refuses the page");
+    await shoot(page, "ask-05-refused.png");
+    await page.unrouteAll();
+    await fromElsewhere(/\/api\//);
+    await page.reload({ waitUntil: "load" });
+    const pageMessage = await page
+      .locator('[data-testid="missing"]')
+      .waitFor({ timeout: 15_000 })
+      .then(() => page.locator('[data-testid="missing"]').textContent())
+      .catch(() => null);
+    expect(pageMessage !== null && pageMessage.includes("recapp start"), `When RECAPP refuses the page with 403 it says "${short(pageMessage ?? "nothing")}" instead of naming the link recapp start printed`);
+    await page.unrouteAll();
+    refusalsExpected = false;
 
     await toBottom(small);
     const fit = await layout(small);
@@ -365,6 +406,32 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
       await toBottom(target);
       await shoot(target, name);
     }
+
+    refusalsExpected = true;
+    await page.locator(FIELD).fill("One question too many?");
+    await page.locator(FIELD).press("Enter");
+    const refusal = await page
+      .locator('[data-testid="ask-error"]')
+      .waitFor({ timeout: 10_000 })
+      .then(() => page.locator('[data-testid="ask-error"]').textContent())
+      .catch(() => null);
+    expect(refusal === FIXTURE_REFUSAL, `When RECAPP refuses a question with 429 the tab says "${short(refusal ?? "nothing")}"`);
+    expect((await page.locator(FIELD).inputValue()) === "One question too many?", "A refused question was taken out of the field");
+    const dropped = fixture.drop();
+    const lost = await page
+      .locator('[data-testid="ask"][data-connection="lost"]')
+      .waitFor({ timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    expect(dropped > 0 && lost, `When the event stream is closed the tab does not say the connection dropped (${dropped} streams closed)`);
+    const back = await page
+      .locator('[data-testid="ask"][data-connection="open"]')
+      .waitFor({ timeout: 15_000 })
+      .then(() => true)
+      .catch(() => false);
+    const listedAgain = await page.locator('[data-testid="question"]').count();
+    expect(back && listedAgain === listed.length + 1, `After the event stream came back the tab is ${back ? "open" : "not open"} with ${listedAgain} questions instead of ${listed.length + 1}`);
+    refusalsExpected = false;
     log("ask-ui: asked with Enter, the show paused, the answer streamed, a moment link seeked, the show resumed, the list survived a reload");
   } catch (error) {
     problems.push(`Ask tab: ${error instanceof Error ? error.message : String(error)}`);
