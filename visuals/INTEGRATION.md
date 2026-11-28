@@ -111,8 +111,10 @@ The viewer can touch the picture. The core needs four things from that: to pause
 - Click selects one object, shift-click adds or removes one, a click on empty space or Escape clears the selection.
 - Shift-drag draws a rectangle and adds every object it encloses.
 - Drag pans, the wheel or a pinch zooms around the pointer.
-- A double-click on a node with an inside opens it; a double-click on empty space, the round back control at the left of the frame title, or Backspace goes back one level.
-- Tab and Shift-Tab move the keyboard focus through the objects; Enter or Space acts like a click on the focused one, Shift with them like a shift-click, Enter twice quickly like a double-click.
+- A click on a node with an inside selects it and enters it at once (`interact` with kind `open`, and `onSelect` with the node in `openPath`); a double-click there is the same single gesture. A shift-click on it only adds it to the selection. The cursor is `zoom-in` over such a node and `pointer` over every other object.
+- A click on any other object selects it (`interact` with kind `select`, and `onSelect`). Nothing waits to see whether a click becomes a double-click.
+- A double-click on empty space while a node is open, the round back control at the left of the frame title, or Backspace goes back one level. The first click of that double-click has already cleared the selection.
+- Tab and Shift-Tab move the keyboard focus through the objects; Enter or Space acts like a click on the focused one, so on a node with an inside it enters it; Shift with them acts like a shift-click.
 - Resting the pointer on an object for 400 ms shows its `note`.
 
 What the viewer did with the view (pan, zoom, opened nodes) lasts until the next step: `goTo` and every `setStep` discard it. Dimmed objects can be selected; hidden ones cannot.

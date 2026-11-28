@@ -559,7 +559,13 @@ class VizImpl implements Viz {
     this.titleInsets.clear();
     if (had && !this.hasSize()) this.settle(true);
     if (this.hasSize()) {
-      for (const placed of [...this.views.values()]) if (!placed.view.fits(this.aspect())) this.createView(placed.scene);
+      let relaid = false;
+      for (const placed of [...this.views.values()]) {
+        if (placed.view.fits(this.aspect())) continue;
+        this.createView(placed.scene);
+        relaid = true;
+      }
+      if (relaid) this.viewer.relayout();
     }
     if (!had && this.hasSize() && this.running && this.t < this.timeline.runEnd) this.t = this.timeline.runEnd;
     this.invalidate();
@@ -575,13 +581,12 @@ class VizImpl implements Viz {
     if (this.destroyed) return;
     if (this.running && this.lastTime !== null) this.advance(Math.max(0, time - this.lastTime));
     this.lastTime = this.running ? time : null;
-    this.input?.tick();
     const loops = this.drawNow();
     const pending = this.pending;
     if (pending && (pending.kind === "draw" || this.t >= this.timeline.runEnd)) this.settle(true);
     // The clock runs until the run is over and what leaves from step N−1 has left, then stops unless
     // something loops, so the picture on the clock is the picture of seek(n, t) at every t.
-    const moving = (this.running && (this.t < Math.max(this.timeline.runEnd, leaveEnd(this.motion)) || loops)) || this.viewer.busy() || this.input?.busy() === true;
+    const moving = (this.running && (this.t < Math.max(this.timeline.runEnd, leaveEnd(this.motion)) || loops)) || this.viewer.busy();
     if (moving) this.invalidate();
   }
 
