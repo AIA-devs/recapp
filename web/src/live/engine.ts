@@ -7,11 +7,15 @@ import { restoreTarget, type ShowStep } from "../../../src/live-stage/target.js"
 import type { PlayerController } from "../../../src/player/controller.js";
 import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
+import { placeIn } from "../../../src/live-stage/embed.js";
+import { embedOrigin } from "./driver";
+import { EmbeddedFrame } from "./embedded";
 import { LiveStream, streamUrl } from "./stream";
 
 const NOWHERE: ShowMoment = { time: 0, playing: false, target: null, exact: false };
 const POLL_MS = 2000;
 export const GOING_LIMIT_MS = 120_000;
+const KEEP_MS = 60_000;
 
 interface Attached {
   player: PlayerController;
@@ -49,8 +53,21 @@ export class LiveEngine {
   private drawFrom = 0;
   private looks = new Map<number, boolean>();
   private readonly follower = new Follower();
+  readonly embed: EmbeddedFrame | null;
+  private keeping: ReturnType<typeof setInterval> | null = null;
 
   constructor(readonly recapId: string) {
+    const origin = embedOrigin();
+    this.embed = origin
+      ? new EmbeddedFrame(origin, {
+          leave: () => {
+            const attached = this.attached;
+            if (attached) this.command({ type: "leave", time: attached.player.getState().time });
+          },
+          back: () => this.command({ type: "back" }),
+        })
+      : null;
+    this.embed?.subscribe(() => this.syncKeep());
     document.addEventListener("visibilitychange", this.sync);
     window.addEventListener("pagehide", this.hide);
     window.addEventListener("pageshow", this.sync);
@@ -96,18 +113,44 @@ export class LiveEngine {
     this.attached = attached;
     const stop = player.subscribe(() => {
       const state = player.getState();
+      if (state.status === "playing") this.embed?.release();
       this.dispatch({ type: "show", time: state.time, playing: state.status === "playing" });
       this.followShow();
     });
+    this.embed?.update(this.state.status, this.placeNow());
     return () => {
       stop();
       if (this.attached === attached) this.attached = null;
     };
   }
 
+  private placeNow(): string | null {
+    const attached = this.attached;
+    if (!attached) return null;
+    const picture = frameAt(attached.show, attached.player.getState().time).picture;
+    return picture ? placeIn(picture.url) : null;
+  }
+
+  private embedded(): boolean {
+    return this.embed !== null && this.embed.getState().frame !== "failed";
+  }
+
+  private syncKeep(): void {
+    const wanted = this.embed?.ready === true && !this.destroyed;
+    if (wanted && this.keeping === null) {
+      this.keeping = setInterval(() => {
+        const playing = this.attached?.player.getState().status === "playing";
+        if (visible() && (this.embed?.getState().control || playing)) void fetch(this.url("/keep"), { method: "POST", cache: "no-store" }).catch(() => null);
+      }, KEEP_MS);
+    } else if (!wanted && this.keeping !== null) {
+      clearInterval(this.keeping);
+      this.keeping = null;
+    }
+  }
+
   private followShow(): void {
     const attached = this.attached;
-    if (!attached) return;
+    if (!attached || this.embedded()) return;
     const state = attached.player.getState();
     const frame = frameAt(attached.show, state.time);
     const target = this.follower.next({
@@ -153,6 +196,8 @@ export class LiveEngine {
     if (step.player) this.command(step.player);
     if (step.wake) void fetch(this.url("/wake"), { method: "POST", cache: "no-store" }).catch(() => null);
     if (this.state.mode === "returning") this.state = stepStage(this.state, { type: "returned" }, NOWHERE).state;
+    if (this.state.mode === "going" || this.state.mode === "live") this.embed?.release();
+    if (this.state.status !== before.status) this.embed?.update(this.state.status, this.placeNow());
     if (this.state !== before) {
       this.sync();
       for (const listener of [...this.listeners]) listener();
@@ -171,6 +216,9 @@ export class LiveEngine {
     this.deadline = null;
     this.listeners.clear();
     this.frameListeners.clear();
+    this.embed?.destroy();
+    if (this.keeping !== null) clearInterval(this.keeping);
+    this.keeping = null;
     this.attached = null;
   }
 
@@ -294,6 +342,14 @@ export class LiveEngine {
 
   private notifyFrame(): void {
     for (const listener of [...this.frameListeners]) listener();
+  }
+
+  takeControl(): boolean {
+    return this.embed?.takeControl() ?? false;
+  }
+
+  giveBack(): void {
+    this.embed?.giveBack();
   }
 
   private command(command: PlayerCommand): void {

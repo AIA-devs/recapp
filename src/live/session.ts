@@ -295,6 +295,11 @@ export class LiveSession {
     return this.status();
   }
 
+  keep(): LiveStatus {
+    if (!this.closed && this.running) this.idle.touch();
+    return this.status();
+  }
+
   act(beat: Beat): Promise<{ url: string; status: number | null }> {
     this.lastActAt = Date.now();
     return this.use(

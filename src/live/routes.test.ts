@@ -60,6 +60,11 @@ class FakeSession implements Watched {
     return this.current;
   }
 
+  keep(): LiveStatus {
+    this.calls.push("keep");
+    return this.current;
+  }
+
   input(input: Input): string | null {
     if (this.refuseInput !== null) return this.refuseInput;
     this.inputs.push(input);
@@ -376,4 +381,11 @@ test("the page asks the session to follow the show with a snapshot id, and anyth
   const forwarded = await call("POST", `${live}/follow?snapshot=4`, { "x-forwarded-for": "203.0.113.9" });
   assert.equal(forwarded.code, 403);
   assert.deepEqual(session.calls, ["follow 4"]);
+});
+
+test("the page in a frame keeps the session awake with a POST, and only with the key", async () => {
+  assert.equal((await call("POST", `${live}/keep`)).code, 200);
+  assert.equal((await call("GET", `${live}/keep`)).code, 405);
+  assert.equal((await call("POST", `${live}/keep`, { "x-forwarded-for": "203.0.113.9" })).code, 403);
+  assert.deepEqual(session.calls, ["keep"]);
 });

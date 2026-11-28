@@ -26,6 +26,36 @@
   display: none;
 }
 
+.live-embed-box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--color-screen);
+}
+
+.live-embed {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+  background: var(--color-screen);
+}
+
+.live-surface[data-framed] {
+  cursor: auto;
+}
+
+.live-surface[data-framed] .live-embed-box {
+  pointer-events: auto;
+}
+
+.live-surface[data-framed] .screen {
+  visibility: hidden;
+}
+
 .live-keyboard {
   position: absolute;
   top: 0;
