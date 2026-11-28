@@ -3,11 +3,13 @@ import { hasDone, inProgress, unknownCount, waitingCount, workPhase } from "../.
 import { fieldKeyAction } from "../../../src/conversation/field.js";
 import { useConversation, useQuestions } from "../ask/ConversationProvider";
 import { clock } from "../format";
+import { Icon } from "../Icon";
 import { keepFocus } from "../player/focus";
 import { useMoment, useShowControls } from "../player/ShowProvider";
 import { ChangeCard, pointName } from "./ChangeCard";
 import { useChanges, useChangesState } from "./ChangesProvider";
 import { ReviewDialog } from "./ReviewDialog";
+import "../ask/ask.css";
 import "./changes.css";
 
 export function ChangesTabLabel() {
@@ -158,13 +160,14 @@ function AddChange() {
 
   if (!open) {
     return (
-      <button type="button" className="control changes-add-open" data-testid="change-add-open" onClick={() => setOpen(true)} disabled={!controls}>
+      <button type="button" className="button changes-add-open" data-testid="change-add-open" onClick={() => setOpen(true)} disabled={!controls}>
+        <Icon name="plus" />
         Add a change by hand
       </button>
     );
   }
   return (
-    <form className="ask-form" onSubmit={submit} data-testid="change-add">
+    <form className="ask-form change-add" onSubmit={submit} data-testid="change-add">
       <textarea
         ref={field}
         className="ask-field change-field"
@@ -193,42 +196,50 @@ function AddChange() {
         </p>
       )}
       <div className="change-buttons">
-        <button type="submit" className="control control-continue" data-testid="change-add-save" disabled={sending || text.trim() === ""}>
-          {sending ? "Adding…" : "Add to the list"}
-        </button>
-        <button type="button" className="control" onClick={() => setOpen(false)} disabled={sending}>
-          Cancel
-        </button>
         {moment && controls && (
           <span className="ask-hint changes-at">
             At {clock(moment.frame.time)} · {pointName(controls.show, moment.frame.pointIndex)}
           </span>
         )}
+        <button type="button" className="control" onClick={() => setOpen(false)} disabled={sending}>
+          Cancel
+        </button>
+        <button type="submit" className="control control-continue" data-testid="change-add-save" disabled={sending || text.trim() === ""}>
+          {sending ? "Adding…" : "Add to the list"}
+        </button>
       </div>
     </form>
+  );
+}
+
+function Status() {
+  const state = useChangesState();
+  const busy = inProgress(state.changes);
+  const waiting = waitingCount(state.changes);
+  const unknown = unknownCount(state.changes);
+  if (busy.length > 0) {
+    return (
+      <p className="ask-notice changes-status" role="status" data-testid="changes-working">
+        The copy of the thread is working on {busy.length === 1 ? "a change" : `${busy.length} changes`}. Questions wait until it has finished.
+      </p>
+    );
+  }
+  return (
+    <p className="ask-notice changes-status" role="status" data-testid="changes-waiting">
+      {waiting === 0
+        ? "Nothing is waiting to be sent."
+        : `${waiting === 1 ? "The change is" : `${waiting} changes are`} waiting to be sent${unknown === 0 ? "." : `, and ${unknown === waiting ? (waiting === 1 ? "it" : "all of them") : unknown === 1 ? "one of them" : `${unknown} of them`} may be done already.`}`}
+    </p>
   );
 }
 
 function Dock({ onReview }: { onReview: () => void }) {
   const state = useChangesState();
   const conversation = useConversation();
-  const busy = inProgress(state.changes);
   const waiting = waitingCount(state.changes);
-  const unknown = unknownCount(state.changes);
-  const working = busy.length > 0;
+  const working = inProgress(state.changes).length > 0;
   return (
     <div className="ask-dock changes-dock" data-testid="changes-dock">
-      {working ? (
-        <p className="ask-notice" role="status" data-testid="changes-working">
-          The copy of the thread is working on {busy.length === 1 ? "a change" : `${busy.length} changes`}. Questions wait until it has finished.
-        </p>
-      ) : (
-        <p className="ask-notice" role="status" data-testid="changes-waiting">
-          {waiting === 0
-            ? "Nothing is waiting to be sent."
-            : `${waiting === 1 ? "One change is" : `${waiting} changes are`} waiting to be sent${unknown === 0 ? "." : `, and ${unknown === waiting ? (waiting === 1 ? "it" : "all of them") : unknown === 1 ? "one of them" : `${unknown} of them`} may be done already.`}`}
-        </p>
-      )}
       {conversation?.connection === "lost" && (
         <p className="ask-notice" data-tone="warn" role="status" data-testid="changes-connection">
           The connection to RECAPP dropped. Reconnecting… Nothing is lost: the list comes back once it is.
@@ -243,7 +254,7 @@ function Dock({ onReview }: { onReview: () => void }) {
         </div>
       )}
       <AddChange />
-      <button type="button" className="control control-continue changes-review" data-testid="changes-review" onClick={onReview} disabled={working || waiting === 0}>
+      <button type="button" className="button button-primary changes-review" data-testid="changes-review" onClick={onReview} disabled={working || waiting === 0}>
         {waiting === 0 ? "Review and send" : `Review and send ${waiting === 1 ? "1 change" : `${waiting} changes`}`}
       </button>
     </div>
@@ -267,12 +278,13 @@ export function ChangesTab() {
       {state.changes.length === 0 ? (
         <Empty />
       ) : (
-        <ol className="ask-list" data-testid="change-list">
+        <ol className="change-list" data-testid="change-list">
           {state.changes.map((change) => (
             <ChangeCard key={change.id} change={change} show={show} question={change.questionId === null ? null : (questionText.get(change.questionId) ?? null)} onSeek={seek} />
           ))}
         </ol>
       )}
+      <Status />
       <WorkReport />
       <Dock onReview={() => setReviewing(true)} />
       <ReviewDialog open={reviewing} onClose={close} />

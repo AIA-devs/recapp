@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import type { RecapView } from "../../../src/recap.js";
-import { NOT_RUN, STAGE_STATUS, runningFor, stageName, took } from "../format";
+import type { RecapView, StageState } from "../../../src/recap.js";
+import { NOT_RUN, STAGE_STATUS, clock, runningFor, stageName, took } from "../format";
+import { Icon } from "../Icon";
+import { Sphere } from "../Sphere";
+import "./preparation.css";
 
 function useNow(ticking: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -12,41 +15,88 @@ function useNow(ticking: boolean): number {
   return now;
 }
 
+function lastIndex(stages: StageState[], status: StageState["status"]): number {
+  return stages.reduce((found, stage, index) => (stage.status === status ? index : found), -1);
+}
+
+function progress(recap: RecapView, now: number): string {
+  const total = recap.stages.length;
+  if (recap.status === "failed") {
+    const failed = recap.stages.findIndex((stage) => stage.status === "failed");
+    return `Stopped at stage ${(failed === -1 ? lastIndex(recap.stages, "done") : failed) + 1} of ${total}`;
+  }
+  const running = recap.stages.findIndex((stage) => stage.status === "running");
+  const current = Math.max(1, (running === -1 ? lastIndex(recap.stages, "done") : running) + 1);
+  return `Stage ${current} of ${total} · ${clock(now - Date.parse(recap.createdAt))}`;
+}
+
+function StageRow({ stage, failed, now }: { stage: StageState; failed: boolean; now: number }) {
+  const label = failed && stage.status === "pending" ? NOT_RUN : (STAGE_STATUS[stage.status] ?? STAGE_STATUS.pending);
+  const duration = took(stage.startedAt, stage.finishedAt);
+  const running = stage.status === "running" ? runningFor(stage.startedAt, now) : null;
+  const note = stage.error === null && stage.note !== null && stage.note !== "" ? stage.note : null;
+  return (
+    <li className="prep-stage" data-testid="stage-row" data-status={stage.status} data-tone={label.tone}>
+      <span className="prep-dot" aria-hidden="true" />
+      <div className="prep-stage-body">
+        <span className="prep-stage-name">{stageName(stage.name)}</span>
+        {stage.error !== null && (
+          <p className="prep-stage-error" data-testid="stage-error">
+            {stage.error}
+          </p>
+        )}
+        {note !== null && <p className="prep-stage-note">{note}</p>}
+      </div>
+      <span className="prep-stage-state">
+        {label.text}
+        {stage.status === "done" && duration ? ` in ${duration}` : ""}
+        {running ? ` for ${running}` : ""}
+      </span>
+    </li>
+  );
+}
+
 export function Preparation({ recap, compact = false }: { recap: RecapView; compact?: boolean }) {
   const failed = recap.status === "failed";
-  const now = useNow(recap.stages.some((stage) => stage.status === "running"));
+  const now = useNow(recap.status === "preparing" || recap.stages.some((stage) => stage.status === "running"));
+  const stages = (
+    <ol className="prep-stages">
+      {recap.stages.map((stage) => (
+        <StageRow key={stage.name} stage={stage} failed={failed} now={now} />
+      ))}
+    </ol>
+  );
+
+  if (compact) {
+    return (
+      <section className="prep" data-testid="preparation" data-status={recap.status} data-compact>
+        {stages}
+      </section>
+    );
+  }
+
   return (
-    <section className="preparation" data-testid="preparation" data-status={recap.status} data-compact={compact || undefined}>
-      {!compact && (
-        <>
-          <h2 className="preparation-title">{failed ? "The recap could not be prepared" : "Preparing the recap"}</h2>
-          <p className="muted">{failed ? "A stage failed. Its error is below." : "The show plays here as soon as it is ready. This page follows along by itself."}</p>
-        </>
-      )}
-      <ol className="stages">
-        {recap.stages.map((stage) => {
-          const label = failed && stage.status === "pending" ? NOT_RUN : (STAGE_STATUS[stage.status] ?? STAGE_STATUS.pending);
-          const duration = took(stage.startedAt, stage.finishedAt);
-          const running = stage.status === "running" ? runningFor(stage.startedAt, now) : null;
-          return (
-            <li key={stage.name} className="stage-row" data-testid="stage-row" data-status={stage.status} data-tone={label.tone}>
-              <span className="dot" aria-hidden="true" />
-              <span className="stage-name">{stageName(stage.name)}</span>
-              <span className="stage-state">
-                {label.text}
-                {stage.status === "done" && duration ? ` in ${duration}` : ""}
-                {running ? ` for ${running}` : ""}
+    <section className="prep" data-testid="preparation" data-status={recap.status}>
+      <div className="prep-column">
+        <Sphere size={240} pitch={10} dot={5.5} mood={failed ? "idle" : "preparing"} className="prep-sphere" />
+        <p className="prep-progress">{progress(recap, now)}</p>
+        <div className="prep-card">
+          <div className="prep-head">
+            <h2 className="prep-title">{failed ? "The recapp could not be prepared" : "Preparing the recapp"}</h2>
+            <p className="prep-lead">{failed ? "A stage failed. Its error is below." : "The show plays here as soon as it is ready. This page follows along by itself."}</p>
+          </div>
+          {stages}
+          {!failed && (
+            <div className="prep-foot">
+              <span className="prep-muted">
+                <Icon name="mic-off-small" />
+                Muted
               </span>
-              {stage.error !== null && (
-                <p className="stage-error" data-testid="stage-error">
-                  {stage.error}
-                </p>
-              )}
-              {stage.error === null && stage.note !== null && stage.note !== "" && <p className="stage-note">{stage.note}</p>}
-            </li>
-          );
-        })}
-      </ol>
+              <span className="prep-foot-text">You can ask once the show is ready.</span>
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

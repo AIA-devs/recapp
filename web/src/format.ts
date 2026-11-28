@@ -1,6 +1,6 @@
 import type { ItemStatus, RecapStatus, StageStatus } from "../../src/recap.js";
 
-export type Tone = "ok" | "warn" | "bad" | "idle";
+export type Tone = "ok" | "warn" | "bad" | "idle" | "accent";
 
 export interface Label {
   text: string;
@@ -12,18 +12,18 @@ export const ITEM_STATUS: Record<ItemStatus, Label> = {
   done_differently: { text: "Done differently", tone: "warn" },
   partly_done: { text: "Partly done", tone: "warn" },
   not_done: { text: "Not done", tone: "bad" },
-  not_verified: { text: "Not verified", tone: "warn" },
+  not_verified: { text: "Not checked", tone: "idle" },
 };
 
 export const RECAP_STATUS: Record<RecapStatus, Label> = {
-  preparing: { text: "Preparing", tone: "warn" },
+  preparing: { text: "Preparing", tone: "accent" },
   ready: { text: "Ready", tone: "ok" },
   failed: { text: "Failed", tone: "bad" },
 };
 
 export const STAGE_STATUS: Record<StageStatus, Label> = {
   pending: { text: "Waiting", tone: "idle" },
-  running: { text: "Running", tone: "warn" },
+  running: { text: "Running", tone: "accent" },
   done: { text: "Done", tone: "ok" },
   failed: { text: "Failed", tone: "bad" },
 };
@@ -67,4 +67,9 @@ export function runningFor(startedAt: string | null, now: number): string | null
 
 export function percent(share: number): string {
   return `${Math.min(100, Math.max(0, share * 100))}%`;
+}
+
+export function projectName(cwd: string): string {
+  const parts = cwd.split(/[\\/]+/).filter((part) => part !== "");
+  return parts[parts.length - 1] ?? "";
 }
