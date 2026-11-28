@@ -65,6 +65,8 @@ async function build(): Promise<number> {
       brief: { type: "string", multiple: true, default: [] },
       model: { type: "string", default: "sonnet" },
       "fresh-session": { type: "boolean", default: false },
+      session: { type: "string" },
+      "session-cwd": { type: "string" },
       new: { type: "boolean", default: false },
     },
   });
@@ -82,7 +84,10 @@ async function build(): Promise<number> {
 
   const files = await knowledgeFiles([...tour.knowledge.map((path) => join(ROOT, path)), ...values.brief.map((path) => resolve(path))]);
   console.log(`The copy knows ${files.map((file) => file.name).join(", ")}`);
-  const { session, reused } = await knowledgeSession({ home, cwd: ROOT, files, model, fresh: values["fresh-session"] });
+  if (values.session && !values["session-cwd"]) throw new TourError("--session needs --session-cwd, the folder the thread ran in");
+  const { session, reused } = values.session
+    ? { session: { agent: "claude-code" as const, sessionId: values.session, cwd: resolve(values["session-cwd"] ?? ROOT) }, reused: true }
+    : await knowledgeSession({ home, cwd: ROOT, files, model, fresh: values["fresh-session"] });
   console.log(`${reused ? "Reusing" : "Started"} the session ${session.sessionId} in ${session.cwd}`);
   const copyId = await forkCopy(session, model);
   console.log(`The copy that answers questions: ${copyId}`);
