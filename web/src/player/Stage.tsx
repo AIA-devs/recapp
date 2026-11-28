@@ -101,17 +101,6 @@ export function SnapshotScreen({ frame, viewport, images }: { frame: Frame; view
           {frame.failure !== null ? `This step could not be shown: ${frame.failure}` : "This snapshot could not be loaded."}
         </div>
       )}
-      {!images.ready && (
-        <div className="screen-loading" data-testid="loading" role="status">
-          <span className="spinner" aria-hidden="true" />
-          <span>
-            Loading snapshots {images.settled} of {images.total}
-          </span>
-          <span className="loading-bar" aria-hidden="true">
-            <span style={{ width: percent(images.total === 0 ? 1 : images.settled / images.total) }} />
-          </span>
-        </div>
-      )}
     </div>
   );
 }
