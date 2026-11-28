@@ -36,7 +36,7 @@ export function Controls({
   tools?: ReactNode;
 }) {
   const audioBox = useRef<HTMLDivElement>(null);
-  const narration = useNarration(audioBox, player.timeline, recordings, state, away);
+  const narration = useNarration(audioBox, player, recordings, away);
   const { status } = state;
   const playing = status === "playing";
   const playLabel = playing ? "Pause (Space or K)" : status === "ended" ? "Play again (Space or K)" : "Play (Space or K)";

@@ -6,6 +6,12 @@ export interface Clock {
   seek(time: number): void;
   tick(listener: (time: number) => void): () => void;
   stopped(listener: () => void): () => void;
+  follow(leader: Leader | null): void;
+}
+
+export interface Leader {
+  next(time: number, step: number, now: number): number;
+  stop(): void;
 }
 
 export interface FrameScheduler {
@@ -21,6 +27,7 @@ export class FrameClock implements Clock {
   private running = false;
   private last = 0;
   private handle: number | null = null;
+  private leader: Leader | null = null;
   private readonly ticks = new Set<(time: number) => void>();
   private readonly stops = new Set<() => void>();
 
@@ -49,6 +56,7 @@ export class FrameClock implements Clock {
     this.running = false;
     if (this.handle !== null) this.scheduler.cancel(this.handle);
     this.handle = null;
+    if (wasRunning) this.leader?.stop();
     if (wasRunning) for (const listener of [...this.stops]) listener();
   }
 
@@ -71,12 +79,17 @@ export class FrameClock implements Clock {
     };
   }
 
+  follow(leader: Leader | null): void {
+    if (this.running) this.leader?.stop();
+    this.leader = leader;
+  }
+
   private readonly frame = (now: number): void => {
     this.handle = null;
     if (!this.running) return;
     const step = Math.min(this.maxStepMs, Math.max(0, now - this.last));
     this.last = now;
-    this.time += step;
+    this.time = this.leader ? this.leader.next(this.time, step, now) : this.time + step;
     for (const listener of [...this.ticks]) listener(this.time);
     if (this.running && this.handle === null) this.handle = this.scheduler.request(this.frame);
   };
