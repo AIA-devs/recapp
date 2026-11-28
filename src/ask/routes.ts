@@ -6,6 +6,7 @@ import type { AgentAdapter } from "../agents/types.js";
 import type { SelectedElement } from "../player/visual.js";
 import type { Recap } from "../recap.js";
 import { livePage } from "./live.js";
+import { MAX_OPEN_LEVELS, openedPart, sceneElement, shownIn, type Entry, type OpenedPart } from "./scene.js";
 import { AskService, TooMany, type LivePageSource, type RecapSource } from "./service.js";
 import type { Moment } from "./types.js";
 import type { VoiceProvider } from "../voice/types.js";
@@ -61,41 +62,6 @@ function isIndex(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
-type Entry = Record<string, unknown>;
-
-function entries(value: unknown): Entry[] {
-  return Array.isArray(value) ? value.filter((item): item is Entry => typeof item === "object" && item !== null && !Array.isArray(item)) : [];
-}
-
-function levelsOf(level: Entry): Entry[] {
-  const nested = entries(level.nodes).flatMap((node) => (typeof node.inside === "object" && node.inside !== null && !Array.isArray(node.inside) ? levelsOf(node.inside as Entry) : []));
-  return [level, ...nested];
-}
-
-function words(value: unknown): string | null {
-  return typeof value === "string" && value.trim() !== "" ? value : null;
-}
-
-function sceneElement(data: Entry, id: string): { label: string; type: "node" | "edge" | "group" } | null {
-  const levels = levelsOf(data);
-  const labels = new Map<string, string>();
-  for (const node of levels.flatMap((level) => entries(level.nodes))) {
-    if (typeof node.id === "string" && !labels.has(node.id)) labels.set(node.id, words(node.label) ?? node.id);
-  }
-  const node = labels.get(id);
-  if (node !== undefined) return { label: node, type: "node" };
-  for (const edge of levels.flatMap((level) => entries(level.edges))) {
-    if (typeof edge.from !== "string" || typeof edge.to !== "string") continue;
-    const edgeId = typeof edge.id === "string" ? edge.id : `${edge.from}->${edge.to}`;
-    if (edgeId !== id) continue;
-    return { label: words(edge.label) ?? `${labels.get(edge.from) ?? edge.from} → ${labels.get(edge.to) ?? edge.to}`, type: "edge" };
-  }
-  for (const group of levels.flatMap((level) => entries(level.groups))) {
-    if (group.id === id) return { label: words(group.label) ?? id, type: "group" };
-  }
-  return null;
-}
-
 function selectedOf(raw: unknown, data: Entry | null): SelectedElement {
   const value = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   if (typeof value.id !== "string" || value.id === "" || (value.text !== undefined && typeof value.text !== "string")) {
@@ -106,6 +72,16 @@ function selectedOf(raw: unknown, data: Entry | null): SelectedElement {
   if (!found) throw new RequestError(400, '"at.selected" is not an element of the visual of that point');
   const text = typeof value.text === "string" ? value.text.slice(0, MAX_DESCRIPTION_CHARS) : "";
   return { id: value.id, label: found.label, type: found.type, text };
+}
+
+function openedOf(raw: unknown, data: Entry | null): OpenedPart | null {
+  if (!Array.isArray(raw) || raw.some((id) => typeof id !== "string" || id === "")) throw new RequestError(400, '"at.openPath" must be the ids of the nodes open in the visual, outermost first');
+  if (raw.length === 0) return null;
+  if (raw.length > MAX_OPEN_LEVELS) throw new RequestError(400, `"at.openPath" is deeper than ${MAX_OPEN_LEVELS} levels`);
+  if (!data) throw new RequestError(400, '"at.openPath" was sent, but that point has no visual');
+  const part = openedPart(data, raw as string[]);
+  if (!part) throw new RequestError(400, '"at.openPath" is not a path of nodes, each inside the one before it, in the visual of that point');
+  return part;
 }
 
 export function parseQuestion(body: unknown, recap: Recap): { text: string; at: Moment; spoken?: true } {
@@ -128,10 +104,13 @@ export function parseQuestion(body: unknown, recap: Recap): { text: string; at: 
   }
   const url = at.snapshotId === null ? null : (recap.snapshots.find((snapshot) => snapshot.id === at.snapshotId)?.url ?? null);
   const data = points[at.pointIndex]?.scene?.visual.data ?? null;
+  const opened = at.openPath === undefined || at.openPath === null ? null : openedOf(at.openPath, data);
   const selected = at.selected === undefined || at.selected === null ? null : selectedOf(at.selected, data);
+  if (opened && selected && !shownIn(opened, selected.id)) throw new RequestError(400, '"at.selected" is not inside the innermost node of "at.openPath"');
+  const place = opened ? { openPath: opened.path.map((node) => node.id) } : {};
   return {
     text,
-    at: { time: Math.min(duration, Math.max(0, Math.round(at.time))), pointIndex: at.pointIndex, beatIndex: at.beatIndex, snapshotId: at.snapshotId, url, ...(selected ? { selected } : {}) },
+    at: { time: Math.min(duration, Math.max(0, Math.round(at.time))), pointIndex: at.pointIndex, beatIndex: at.beatIndex, snapshotId: at.snapshotId, url, ...place, ...(selected ? { selected } : {}) },
     ...(raw.spoken === true ? { spoken: true as const } : {}),
   };
 }
