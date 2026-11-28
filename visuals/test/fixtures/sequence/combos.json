@@ -1,0 +1,392 @@
+{
+ "version": 1,
+ "id": "combos",
+ "template": "sequence",
+ "title": "Every style, mark and status together",
+ "participants": [
+  {
+   "id": "a",
+   "kind": "service",
+   "label": "Alpha"
+  },
+  {
+   "id": "b",
+   "kind": "database",
+   "label": "Bravo",
+   "change": "added"
+  },
+  {
+   "id": "c",
+   "kind": "queue",
+   "label": "Charlie",
+   "change": "changed"
+  },
+  {
+   "id": "d",
+   "kind": "user",
+   "label": "Delta",
+   "change": "removed"
+  },
+  {
+   "id": "e",
+   "kind": "file",
+   "label": "Echo"
+  },
+  {
+   "id": "f",
+   "kind": "external",
+   "label": "Foxtrot"
+  }
+ ],
+ "messages": [
+  {
+   "id": "sync-plain",
+   "from": "a",
+   "to": "b",
+   "label": "sync plain"
+  },
+  {
+   "id": "sync-added",
+   "from": "b",
+   "to": "c",
+   "label": "sync added",
+   "change": "added"
+  },
+  {
+   "id": "sync-changed",
+   "from": "c",
+   "to": "b",
+   "label": "sync changed",
+   "change": "changed"
+  },
+  {
+   "id": "sync-removed",
+   "from": "e",
+   "to": "f",
+   "label": "sync removed",
+   "change": "removed"
+  },
+  {
+   "id": "async-plain",
+   "from": "f",
+   "to": "e",
+   "label": "async plain",
+   "style": "async"
+  },
+  {
+   "id": "async-added",
+   "from": "a",
+   "to": "f",
+   "label": "async added",
+   "style": "async",
+   "change": "added"
+  },
+  {
+   "id": "async-changed",
+   "from": "f",
+   "to": "a",
+   "label": "async changed",
+   "style": "async",
+   "change": "changed"
+  },
+  {
+   "id": "async-removed",
+   "from": "d",
+   "to": "e",
+   "label": "async removed",
+   "style": "async",
+   "change": "removed"
+  },
+  {
+   "id": "reply-plain",
+   "from": "b",
+   "to": "a",
+   "label": "reply plain",
+   "style": "reply"
+  },
+  {
+   "id": "reply-added",
+   "from": "c",
+   "to": "d",
+   "label": "reply added",
+   "style": "reply",
+   "change": "added"
+  },
+  {
+   "id": "reply-changed",
+   "from": "e",
+   "to": "c",
+   "label": "reply changed",
+   "style": "reply",
+   "change": "changed"
+  },
+  {
+   "id": "reply-removed",
+   "from": "d",
+   "to": "a",
+   "label": "reply removed",
+   "style": "reply",
+   "change": "removed"
+  },
+  {
+   "id": "self-sync",
+   "from": "c",
+   "to": "c",
+   "label": "self sync"
+  },
+  {
+   "id": "self-reply",
+   "from": "c",
+   "to": "c",
+   "label": "self reply",
+   "change": "removed",
+   "style": "reply"
+  }
+ ],
+ "steps": [
+  {
+   "say": "All messages, idle.",
+   "at": "end",
+   "set": {
+    "a": {
+     "status": "active",
+     "badge": "1"
+    },
+    "b": {
+     "status": "busy"
+    },
+    "c": {
+     "status": "ok",
+     "badge": "ok"
+    },
+    "d": {
+     "status": "error"
+    },
+    "e": {
+     "status": "off"
+    },
+    "f": {
+     "status": "idle",
+     "badge": "v2"
+    }
+   }
+  },
+  {
+   "say": "Active.",
+   "set": {
+    "sync-plain": {
+     "status": "active"
+    },
+    "sync-added": {
+     "status": "active"
+    },
+    "sync-changed": {
+     "status": "active"
+    },
+    "sync-removed": {
+     "status": "active"
+    },
+    "async-plain": {
+     "status": "active"
+    },
+    "async-added": {
+     "status": "active"
+    },
+    "async-changed": {
+     "status": "active"
+    },
+    "async-removed": {
+     "status": "active"
+    },
+    "reply-plain": {
+     "status": "active"
+    },
+    "reply-added": {
+     "status": "active"
+    },
+    "reply-changed": {
+     "status": "active"
+    },
+    "reply-removed": {
+     "status": "active"
+    },
+    "self-sync": {
+     "status": "active"
+    },
+    "self-reply": {
+     "status": "active"
+    }
+   }
+  },
+  {
+   "say": "Error, with focus on a few.",
+   "set": {
+    "sync-plain": {
+     "status": "error"
+    },
+    "sync-added": {
+     "status": "error"
+    },
+    "sync-changed": {
+     "status": "error"
+    },
+    "sync-removed": {
+     "status": "error"
+    },
+    "async-plain": {
+     "status": "error"
+    },
+    "async-added": {
+     "status": "error"
+    },
+    "async-changed": {
+     "status": "error"
+    },
+    "async-removed": {
+     "status": "error"
+    },
+    "reply-plain": {
+     "status": "error"
+    },
+    "reply-added": {
+     "status": "error"
+    },
+    "reply-changed": {
+     "status": "error"
+    },
+    "reply-removed": {
+     "status": "error"
+    },
+    "self-sync": {
+     "status": "error"
+    },
+    "self-reply": {
+     "status": "error"
+    }
+   },
+   "focus": [
+    "sync-changed",
+    "async-removed",
+    "reply-added",
+    "self-reply",
+    "d"
+   ]
+  },
+  {
+   "say": "Off, with pulses.",
+   "set": {
+    "sync-plain": {
+     "status": "off"
+    },
+    "sync-added": {
+     "status": "off"
+    },
+    "sync-changed": {
+     "status": "off"
+    },
+    "sync-removed": {
+     "status": "off"
+    },
+    "async-plain": {
+     "status": "off"
+    },
+    "async-added": {
+     "status": "off"
+    },
+    "async-changed": {
+     "status": "off"
+    },
+    "async-removed": {
+     "status": "off"
+    },
+    "reply-plain": {
+     "status": "off"
+    },
+    "reply-added": {
+     "status": "off"
+    },
+    "reply-changed": {
+     "status": "off"
+    },
+    "reply-removed": {
+     "status": "off"
+    },
+    "self-sync": {
+     "status": "off"
+    },
+    "self-reply": {
+     "status": "off"
+    }
+   },
+   "pulse": [
+    "sync-plain",
+    "reply-removed",
+    "self-reply",
+    "b",
+    "d"
+   ]
+  },
+  {
+   "say": "Back to idle, marks cleared on some.",
+   "set": {
+    "sync-plain": {
+     "status": "idle"
+    },
+    "sync-added": {
+     "status": "idle"
+    },
+    "sync-changed": {
+     "status": "idle"
+    },
+    "sync-removed": {
+     "status": "idle"
+    },
+    "async-plain": {
+     "status": "idle"
+    },
+    "async-added": {
+     "status": "idle"
+    },
+    "async-changed": {
+     "status": "idle"
+    },
+    "async-removed": {
+     "status": "idle"
+    },
+    "reply-plain": {
+     "status": "idle"
+    },
+    "reply-added": {
+     "status": "idle"
+    },
+    "reply-changed": {
+     "status": "idle"
+    },
+    "reply-removed": {
+     "status": "idle"
+    },
+    "self-sync": {
+     "status": "idle"
+    },
+    "self-reply": {
+     "status": "idle"
+    }
+   },
+   "mark": {
+    "sync-added": "none",
+    "b": "none",
+    "self-sync": "changed"
+   },
+   "callout": [
+    {
+     "at": "self-sync",
+     "text": "A call to itself."
+    },
+    {
+     "at": "d",
+     "text": "Removed party."
+    }
+   ]
+  }
+ ]
+}
