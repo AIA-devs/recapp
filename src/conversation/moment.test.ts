@@ -77,4 +77,10 @@ test("a moment carries the element selected in the visual on screen, and only th
   assert.equal("selected" in momentOf(drawn, frame), false);
   const plain = sampleShow();
   assert.equal("selected" in momentOf(plain, frameAt(plain, 100), selected), false);
+  const inside = { openPath: [{ id: "api", label: "Orders API" }, { id: "queue", label: "Queue" }], byViewer: true };
+  assert.deepEqual(momentOf(drawn, frame, selected, inside), { time: 2000, pointIndex: 0, beatIndex: 1, snapshotId: null, url: null, openPath: ["api", "queue"], selected });
+  assert.deepEqual(momentOf(drawn, frame, null, inside).openPath, ["api", "queue"]);
+  assert.equal("selected" in momentOf(drawn, frame, null, inside), false);
+  assert.equal("openPath" in momentOf(drawn, frame, selected, { openPath: [], byViewer: false }), false);
+  assert.equal("openPath" in momentOf(plain, frameAt(plain, 100), null, inside), false);
 });

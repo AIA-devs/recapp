@@ -29,12 +29,22 @@ export interface SelectedElement {
   text: string;
 }
 
-export class VisualSelection {
-  private current: { pointIndex: number; element: SelectedElement } | null = null;
+export interface OpenNode {
+  id: string;
+  label: string;
+}
+
+export interface DiagramPlace {
+  openPath: OpenNode[];
+  byViewer: boolean;
+}
+
+class PerPoint<T> {
+  private current: { pointIndex: number; value: T } | null = null;
   private readonly listeners = new Set<() => void>();
 
-  set(pointIndex: number, element: SelectedElement): void {
-    this.current = { pointIndex, element };
+  set(pointIndex: number, value: T): void {
+    this.current = { pointIndex, value };
     this.changed();
   }
 
@@ -44,8 +54,8 @@ export class VisualSelection {
     this.changed();
   }
 
-  at(pointIndex: number): SelectedElement | null {
-    return this.current && this.current.pointIndex === pointIndex ? this.current.element : null;
+  at(pointIndex: number): T | null {
+    return this.current && this.current.pointIndex === pointIndex ? this.current.value : null;
   }
 
   subscribe(listener: () => void): () => void {
@@ -59,6 +69,10 @@ export class VisualSelection {
     for (const listener of [...this.listeners]) listener();
   }
 }
+
+export class VisualSelection extends PerPoint<SelectedElement> {}
+
+export class VisualPlace extends PerPoint<DiagramPlace> {}
 
 const LIMITS: Record<keyof SelectedElement, number> = { id: 200, label: 200, type: 40, text: 4000 };
 
@@ -105,4 +119,17 @@ export function selectionAfter(stored: SelectedElement | null, report: Selection
   if (!report) return null;
   const item = report.items.find((candidate) => candidate.id === stored?.id) ?? report.items[0];
   return item ? { id: item.id, label: item.label, type: item.type, text: report.text } : null;
+}
+
+export function placeReportOf(raw: unknown): DiagramPlace | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const value = raw as Record<string, unknown>;
+  const openPath = (Array.isArray(value.openPath) ? value.openPath : []).flatMap((node: unknown): OpenNode[] => {
+    if (typeof node === "string" && node !== "") return [{ id: node.slice(0, LIMITS.id), label: node.slice(0, LIMITS.label) }];
+    if (typeof node !== "object" || node === null) return [];
+    const { id, label } = node as Record<string, unknown>;
+    if (typeof id !== "string" || id === "") return [];
+    return [{ id: id.slice(0, LIMITS.id), label: (typeof label === "string" && label !== "" ? label : id).slice(0, LIMITS.label) }];
+  });
+  return openPath.length === 0 ? null : { openPath, byViewer: value.byViewer === true };
 }
