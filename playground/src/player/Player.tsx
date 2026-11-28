@@ -1,21 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatRef, routeOfRef, type Ref } from "../data/address";
 import { checkEntry, type EntryCheck } from "../data/check";
 import type { SceneEntry } from "../data/scenes";
 import type { LibrarySelection, MountedVisual } from "../product/library";
+import { PlayerTop } from "../product/PlayerTop";
 import { BrowserFrame, Stage, VIEWPORT } from "../product/Stage";
 import { VisualView, type VisualSource } from "../product/VisualView";
 import { linkTo, replaceQuietly } from "../state/route";
 import { setView, useView } from "../state/view";
-import { PHONE, SIZES, sizeBox, viewQuery, type StageSize } from "../state/viewParams";
+import { PHONE, viewQuery } from "../state/viewParams";
 import { copyText } from "../ui/copy";
 import { Segmented } from "../ui/Segmented";
 import { DetailsPanel } from "./DetailsPanel";
 import { Controls, Scrubber, StepStrip } from "./parts";
+import { SIZE_CHOICES } from "./sizes";
 import { useLibrary } from "./useLibrary";
 import { useTransport, useTransportVersion } from "./useTransport";
-
-const SIZE_LABELS: Record<StageSize, string> = { fit: "Fit", "1280x720": "1280×720", "960x540": "960×540", "640x360": "640×360", phone: "Phone" };
 
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
@@ -136,9 +136,7 @@ export function Player({ entry, start }: { entry: SceneEntry; start: Ref | null 
     return () => window.removeEventListener("keydown", onKey);
   }, [transport, copy]);
 
-  const fixed = sizeBox(view.size);
   const phone = view.size === "phone";
-  const fixedStyle: CSSProperties | undefined = fixed ? (phone ? { width: fixed.width } : { width: fixed.width, height: fixed.height }) : undefined;
   const say = info?.say ?? null;
 
   return (
@@ -162,7 +160,7 @@ export function Player({ entry, start }: { entry: SceneEntry; start: Ref | null 
           <span className="player-size" title="The size of the visual's container, as the library sees it">
             {canvas ? `${String(canvas.width)}×${String(canvas.height)}` : ""}
           </span>
-          <Segmented label="Size of the stage" value={view.size} choices={SIZES.map((value) => ({ value, label: SIZE_LABELS[value] }))} onChange={(size) => setView({ size })} />
+          <Segmented label="Size of the stage" value={view.size} choices={SIZE_CHOICES} onChange={(size) => setView({ size })} />
           <button type="button" className="ghost" aria-pressed={view.panel} onClick={() => setView({ panel: !view.panel })} title="Show or hide the details panel. It is as wide as the product's side panel.">
             Panel
           </button>
@@ -174,7 +172,7 @@ export function Player({ entry, start }: { entry: SceneEntry; start: Ref | null 
         )}
         <section className="player" data-testid="player" data-step={step} data-playing={playing || undefined} aria-label="Scene">
           <div className="stage-box" data-size={view.size} ref={box}>
-            <div className="stage-fixed" style={fixedStyle}>
+            <PlayerTop size={view.size} ratio={VIEWPORT.width / VIEWPORT.height}>
               <Stage
                 layout={view.layout}
                 viewport={VIEWPORT}
@@ -188,7 +186,7 @@ export function Player({ entry, start }: { entry: SceneEntry; start: Ref | null 
                 }
                 side={source ? <VisualView key={entry.id} source={source} scheme={view.scheme} skin={view.skin} onMounted={setMounted} onSelect={setSelected} /> : <Unavailable check={check} loading={libraryState.status === "loading"} failed={libraryState.status === "failed" ? libraryState.reason : null} />}
               />
-            </div>
+            </PlayerTop>
           </div>
           <div className="captions">
             <p className="caption" data-testid="say" data-empty={say ? undefined : ""}>
