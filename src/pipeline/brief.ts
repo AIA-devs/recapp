@@ -7,6 +7,7 @@ import { languageRule } from "./language.js";
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 export const SHOWN_CHARACTERS = 300;
 export const SUMMARIZED_CHARACTERS = 4000;
+export const SUMMARIZED_BUDGET = 70_000;
 
 export type BriefAnswer = Brief & { notWrittenByPerson: number[] };
 
@@ -34,8 +35,17 @@ export function fenced(text: string): string {
   return text.replace(/<(\/?)(user_messages)/gi, "&lt;$1$2");
 }
 
-export function messageList(requests: UserRequest[], limit = SHOWN_CHARACTERS): string {
-  return requests.map((request) => `[${request.index}] ${fenced(request.summarized ? clipped(request.text) : beginning(request.text, limit))}`).join("\n\n");
+export function messageList(requests: UserRequest[], limit = SHOWN_CHARACTERS, budget = SUMMARIZED_BUDGET): string {
+  const whole = new Set<UserRequest>();
+  let left = budget;
+  for (const request of [...requests].reverse()) {
+    if (!request.summarized) continue;
+    const size = clipped(request.text).length;
+    if (size > left) break;
+    whole.add(request);
+    left -= size;
+  }
+  return requests.map((request) => `[${request.index}] ${fenced(whole.has(request) ? clipped(request.text) : beginning(request.text, limit))}`).join("\n\n");
 }
 
 export const CHANGES_SCOPE =
@@ -46,7 +56,7 @@ export function prompt(requests: UserRequest[], language: string | null, scope: 
     ? `${CHANGES_SCOPE}
 
 Below are the change requests they confirmed, numbered. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`
-    : `Below are the user turns of this thread, numbered. A turn whose whole text is in this conversation above is shown only by its beginning, enough to recognise it. A turn from before this thread was last compacted is known to you only through the summary, so it is given whole. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`;
+    : `Below are the user turns of this thread, numbered. A turn whose whole text is in this conversation above is shown only by its beginning, enough to recognise it. A turn from before this thread was last compacted is known to you only through the summary, so it is given whole, up to 4000 characters, from the newest backwards as far as 70000 characters in all allow; older turns beyond that are shown by their beginning too. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`;
   const list = scope ? requests.map((request) => `[${request.index}] ${fenced(request.text)}`).join("\n\n") : messageList(requests);
   return `RECAPP is preparing a recap of this thread for the person you worked with. They started it themselves from this thread. They will go through the recap instead of reading the whole conversation, so it has to let them see what they asked for, what they got, and where the two differ.
 
@@ -100,6 +110,7 @@ export const brief: Stage = {
     await context.note(`Copying the thread and reading it: ${plural(turns.length, "message", "messages")} from the user. A long thread takes ten minutes or more.`);
     const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language, scope), scope ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA, {
       model: recap.options.model ?? undefined,
+      signal: context.signal,
     });
     const { notWrittenByPerson, ...written } = answer.data;
     const person = fromPerson(turns, !scope && Array.isArray(notWrittenByPerson) ? notWrittenByPerson : []);

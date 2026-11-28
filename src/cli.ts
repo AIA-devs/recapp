@@ -106,7 +106,7 @@ async function start(args: string[]): Promise<void> {
 
 async function skill(args: string[], remove: boolean): Promise<void> {
   const { values } = parseArgs({ args, options: { project: { type: "boolean", default: false }, cwd: { type: "string" } } });
-  const { installSkill, NotOurs, skillDir, skillText, uninstallSkill } = await import("./install.js");
+  const { installSkill, Refused, skillDir, skillText, uninstallSkill } = await import("./install.js");
   const { configDir } = await import("./agents/claude-code.js");
   const dir = skillDir(values.project ? "project" : "user", configDir(), resolve(values.cwd ?? process.cwd()));
   try {
@@ -122,7 +122,7 @@ async function skill(args: string[], remove: boolean): Promise<void> {
     console.log(`${done} the RECAPP skill in ${dir}.
 Type /recapp in a Claude Code thread${values.project ? " of this project" : ""} to recap it. A thread that was already open may need a restart to see the skill.`);
   } catch (error) {
-    if (error instanceof NotOurs) fail(error.message);
+    if (error instanceof Refused) fail(error.message);
     throw error;
   }
 }

@@ -1,5 +1,5 @@
 const OPENINGS: readonly RegExp[] = [
-  /^Delegated task node:/,
+  /^Delegated task node:delegated-task:[\w%.:-]+ \([^\n]*\) \[[\w -]+\]:\n/,
   /^Update on pull request #\d+ \(\S+\), which T3 Code is watching for you:/,
   /^Context handoff \([\w-]+\):\s*Provider context handoff\./,
   /^RECAPP is preparing a recap of this thread/,

@@ -16,6 +16,7 @@ export interface StageContext {
   recap: Recap;
   adapter: AgentAdapter;
   runtime: Runtime;
+  signal?: AbortSignal;
   note(text: string): Promise<void>;
 }
 
@@ -32,10 +33,12 @@ export async function runPipeline(
   adapter: AgentAdapter,
   dir: string,
   save: (recap: Recap) => Promise<void>,
+  signal?: AbortSignal,
 ): Promise<void> {
   const runtime: Runtime = { dir, app: null };
   try {
     for (const stage of stages) {
+      if (signal?.aborted) return;
       const state = recap.stages.find((candidate) => candidate.name === stage.name);
       if (!state) continue;
       state.status = "running";
@@ -46,6 +49,7 @@ export async function runPipeline(
           recap,
           adapter,
           runtime,
+          signal,
           async note(text) {
             state.note = text;
             await save(recap);

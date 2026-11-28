@@ -86,9 +86,12 @@ async function serve(bin: string, args: string[], port: number, env: NodeJS.Proc
   throw new Error(`RECAPP did not answer on port ${port} within ${START_TIMEOUT_MS / 1000} s, see ${logPath}`);
 }
 
+async function lock(): Promise<void> {
+  const held = await acquireLock(LOCK, `npm run showcase (pid ${process.pid})`);
+  if (held.staleRun) console.log(`Took over the lock of run ${held.staleRun}, which is gone`);
+}
+
 async function prepare(): Promise<Recap> {
-  const lock = await acquireLock(LOCK, `npm run showcase (pid ${process.pid})`);
-  if (lock.staleRun) console.log(`Took over the lock of run ${lock.staleRun}, which is gone`);
   const thread = await ensureDemoThread({ model: values.model, fresh: false, log: (line) => console.log(`thread: ${line}`) });
   const port = await freePort();
   const env = childEnv({ RECAPP_HOME: HOME, RECAPP_PORT: String(port), RECAPP_HOST: "127.0.0.1" });
@@ -141,9 +144,13 @@ async function check(recap: Recap, command: string): Promise<void> {
 
 let ok = false;
 try {
-  if (values.fresh) await rm(HOME, { recursive: true, force: true });
+  if (values.fresh) {
+    await lock();
+    await rm(HOME, { recursive: true, force: true });
+  }
   await mkdir(HOME, { recursive: true });
   const existing = values.fresh ? null : finishedRecap(await recapsIn(HOME), isDirectory);
+  if (!existing && !values.fresh) await lock();
   const recap = existing ?? (await prepare());
   if (existing) console.log(`Reusing recap ${existing.id} in ${HOME}`);
   const command = showcaseCommand(HOME, CLI);
