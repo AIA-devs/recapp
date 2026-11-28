@@ -1,6 +1,7 @@
 import type { Motion, Visual } from "../product/library";
 import { placeOfExample, placeOfFixture } from "./address";
 import { ANIMATIONS } from "./animations";
+import { OWN_SCENES } from "./own";
 import type { CatalogItem } from "./catalog";
 import { SIGNS } from "./signs";
 import { isDeck, stepsOf, templateOf, titleOf, visualOf } from "./visual";
@@ -26,6 +27,8 @@ export interface SceneEntry {
   hold: number | null;
   motion: Motion | null;
 }
+
+export const OWN_GROUP = "Made in the playground";
 
 export const BUILT_TEMPLATES: readonly string[] = ["flow", "sequence", "pipeline", "table"];
 const TEMPLATE_ORDER: readonly string[] = [...BUILT_TEMPLATES, "deck"];
@@ -85,12 +88,13 @@ function build(): SceneEntry[] {
     if (!match?.[1] || !match[2]) continue;
     list.push({ ...entryOf(`gen/${match[1]}/${match[2]}`, "generated", match[1], sourceOf(path), input), caseId: match[1] });
   }
+  for (const own of OWN_SCENES) list.push({ ...entryOf(own.id, "templates", OWN_GROUP, "playground/src/data/own.ts", own.scene), note: own.note });
   for (const item of ANIMATIONS) list.push(fromCatalog(item, "animations", "anim", "playground/src/data/animations.ts"));
   for (const item of SIGNS) list.push(fromCatalog(item, "signs", "sign", "playground/src/data/signs.ts"));
   return list;
 }
 
-const GROUP_ORDER: readonly string[] = ["Examples", "Stress scenes", "Review scenes", "Written by a model (test fixtures)"];
+const GROUP_ORDER: readonly string[] = [OWN_GROUP, "Examples", "Stress scenes", "Review scenes", "Written by a model (test fixtures)"];
 
 function groupRank(group: string): number {
   const rank = GROUP_ORDER.indexOf(group);

@@ -23,6 +23,103 @@ async function text(page: Page, selector: string): Promise<string> {
   return (await page.locator(selector).first().textContent()) ?? "";
 }
 
+async function centre(page: Page, id: string): Promise<{ x: number; y: number }> {
+  const box = await page.evaluate((wanted) => {
+    for (const element of document.querySelectorAll(`.rv-root [data-id="${wanted}"]`)) {
+      const rect = element.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0 && element.closest('[visibility="hidden"]') === null) return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    }
+    return null;
+  }, id);
+  if (!box) throw new Error(`${id} is not drawn`);
+  return box;
+}
+
+async function drawn(page: Page, id: string): Promise<boolean> {
+  return page.evaluate((wanted) => {
+    const element = document.querySelector(`.rv-root [data-id="${wanted}"]`);
+    return element ? getComputedStyle(element).visibility !== "hidden" && element.closest('[visibility="hidden"]') === null && element.getBoundingClientRect().width > 0 : false;
+  }, id);
+}
+
+async function playing(page: Page): Promise<boolean> {
+  return (await attr(page, '[data-testid="player"]', "data-playing")) !== null;
+}
+
+async function clicks(page: Page): Promise<void> {
+  await open(page, "#/s/flow/playground/clickable-nodes?step=1&theme=light&layout=diagram&size=fit");
+  expect("the scene with both kinds of node is drawn", (await attr(page, '[data-testid="visual"]', "data-state")) === "drawn");
+  await page.click('[data-testid="play"]');
+  await page.waitForTimeout(300);
+  expect("the scene plays before the click", await playing(page));
+  const canvasSize = () => page.evaluate(() => {
+    const rect = document.querySelector(".visual-canvas")?.getBoundingClientRect();
+    return rect ? `${String(Math.round(rect.width))}x${String(Math.round(rect.height))}` : "";
+  });
+  const sizeBefore = await canvasSize();
+  const queue = await centre(page, "queue");
+  await page.mouse.move(queue.x, queue.y);
+  await page.waitForTimeout(100);
+  expect("a node shows on hover that it answers a click", (await page.locator(".rv-root").first().evaluate((root) => (root as HTMLElement).style.cursor)) === "pointer");
+  await page.mouse.click(queue.x, queue.y);
+  await page.waitForTimeout(300);
+  expect("a click on a plain node pauses playback", !(await playing(page)));
+  expect("a click on a plain node shows the question", (await text(page, '[data-testid="ask"]')).includes("What do you want to know about “Events”?"));
+  expect("the picture keeps its size while the question is shown, so nothing is laid out again", (await canvasSize()) === sizeBefore, `${sizeBefore} then ${await canvasSize()}`);
+  await page.keyboard.type("Why a queue?");
+  await page.keyboard.press("Enter");
+  const sent = await text(page, '[data-testid="ask-sent"]');
+  expect("Enter shows what the product would send: the question and the text of the selection", sent.includes("Why a queue?") && sent.includes("The viewer selected 1 object") && sent.includes("(id queue)"), sent.slice(0, 60).replace(/\n/g, " "));
+  expect("what is sent does not change the size of the picture either", (await canvasSize()) === sizeBefore);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
+  expect("Escape closes the question", (await page.locator('[data-testid="ask"]').count()) === 0 && (await page.locator('[data-testid="say"]').count()) === 1);
+  const provider = await centre(page, "provider");
+  await page.mouse.click(provider.x, provider.y);
+  await page.waitForTimeout(200);
+  expect("a click on a changed node with nothing inside, the outside service, asks too", (await text(page, '[data-testid="ask"]')).includes("“Email service”"));
+  const empty = await page.locator(".rv-root").first().boundingBox();
+  if (empty) await page.mouse.click(empty.x + 8, empty.y + empty.height - 8);
+  await page.waitForTimeout(200);
+  expect("a click on empty space clears the selection and closes the question", (await page.locator('[data-testid="ask"]').count()) === 0);
+  await page.click('[data-testid="play"]');
+  await page.waitForTimeout(200);
+  const mailer = await centre(page, "mailer");
+  await page.mouse.move(mailer.x, mailer.y);
+  await page.waitForTimeout(100);
+  expect("a node that can be entered shows the zoom-in cursor", (await page.locator(".rv-root").first().evaluate((root) => (root as HTMLElement).style.cursor)) === "zoom-in");
+  await page.mouse.click(mailer.x, mailer.y);
+  await page.waitForTimeout(700);
+  expect("a click on a node with an inside pauses playback", !(await playing(page)));
+  expect("a click on a node with an inside shows the inner picture", (await drawn(page, "render")) && !(await drawn(page, "db")));
+  expect("entering a node asks nothing", (await page.locator('[data-testid="ask"]').count()) === 0);
+  const render = await centre(page, "render");
+  await page.mouse.click(render.x, render.y);
+  await page.waitForTimeout(200);
+  expect("an inner node without an inside asks", (await text(page, '[data-testid="ask"]')).includes("“renderEmail”"));
+  await page.locator(".rv-root").first().focus();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(100);
+  const back = await page.evaluate(() => {
+    const circle = document.querySelector(".rv-back circle");
+    const rect = circle?.getBoundingClientRect();
+    return rect ? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } : null;
+  });
+  expect("an entered node has its back control", back !== null);
+  if (back) await page.mouse.click(back.x, back.y);
+  await page.waitForTimeout(700);
+  expect("the back control returns to the whole picture", (await drawn(page, "db")) && !(await drawn(page, "render")));
+  await page.locator(".rv-root").first().focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const step = await attr(page, '[data-testid="player"]', "data-step");
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(150);
+  expect("Space on an object the picture's keyboard focus is on selects it and does not play", !(await playing(page)) && (await attr(page, '[data-testid="player"]', "data-step")) === step && (await page.locator('[data-testid="ask"]').count()) === 1);
+}
+
 async function main(): Promise<void> {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -50,6 +147,8 @@ async function main(): Promise<void> {
   expect("Space pauses the clock", paused === (await text(page, '[data-testid="clock"]')), paused);
   await page.keyboard.press("ArrowLeft");
   expect("left arrow goes one step back", Number(await attr(page, '[data-testid="player"]', "data-step")) === playedStep - 1);
+
+  await clicks(page);
 
   await open(page, "#/s/flow/order-emails?step=4&t=1500");
   expect("a link opens the step and the moment", (await text(page, '[data-testid="ref"]')).includes("flow/order-emails step 4") && (await text(page, '[data-testid="clock"]')).startsWith("1.50s"));

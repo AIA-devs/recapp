@@ -1,7 +1,7 @@
 import type { CameraRegion } from "../../core/frame.js";
 import { clamp01, mix } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
-import type { CameraState, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
+import type { CameraState, Framing, Obstacles, Rect, SceneView, Shape, Spot, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, Polyline, union, type Point } from "../../layout/geometry.js";
 import { baselineOffset, TEXT } from "../../render/fonts.js";
 import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, rectPath, RingSet, weight, type RingShape } from "../../render/facts.js";
@@ -14,6 +14,7 @@ import type { FlowEngine } from "./engine.js";
 import type { FlowFrame, ObjectFrame, PacketFrame } from "./frame.js";
 import { CLOUD, computeFlowLayout, FRAME, layoutAspect, PACKET, packetWidth, PATH_JOIN, PERSON, STUB_NAME, type FlowLayout, type OpenFrame, type Stub } from "./layout.js";
 import type { FlowModel } from "./model.js";
+import { flowBack, flowShapes } from "./select.js";
 import { NODE, textBlockHeight, type NodeBox } from "./sizing.js";
 import { innermostOpen, isStub, type FlowState } from "./state.js";
 
@@ -662,7 +663,7 @@ export class FlowView implements SceneView<FlowFrame> {
   }
 
   bounds(region: CameraRegion, at: ViewAt<FlowFrame>): Framing {
-    const state = this.state(at.step);
+    const state = at.frame?.viewState ?? this.state(at.step);
     if (region.kind === "all") {
       const inner = innermostOpen(state.lasting);
       return { rect: inner !== null ? this.frameBounds(inner) : this.layout.top, scale: 1 };
@@ -687,7 +688,7 @@ export class FlowView implements SceneView<FlowFrame> {
   anchor(id: string, at: ViewAt<FlowFrame>): Rect | undefined {
     const object = this.model.get(id);
     if (!object) return undefined;
-    const state = this.state(at.step);
+    const state = at.frame?.viewState ?? this.state(at.step);
     const inner = innermostOpen(state.lasting);
     if (object.type === "edge") {
       if (inner !== null && isStub(this.model, id, state.lasting)) {
@@ -870,6 +871,14 @@ export class FlowView implements SceneView<FlowFrame> {
       used.add(view);
     }
     for (const level of this.levels.values()) for (const view of level.packetViews.values()) if (!used.has(view)) setOpacity(view.root, 0);
+  }
+
+  shapes(at: ViewAt<FlowFrame>): Shape[] {
+    return flowShapes(this.engine, this.layout, at);
+  }
+
+  back(at: ViewAt<FlowFrame>): Spot | null {
+    return flowBack(this.engine, this.layout, at);
   }
 
   destroy(): void {
