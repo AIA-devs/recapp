@@ -1,7 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { Recap } from "../recap.js";
 import { voiceProvider } from "./config.js";
+import { debugging, keepHeard } from "./heard.js";
+import { recapLanguage } from "./language.js";
 import { SlidingLimit } from "./limit.js";
 import type { VoiceProvider } from "./types.js";
+import { keyTerms } from "./vocabulary.js";
 
 export const MAX_RECORDING_BYTES = 2 * 1024 * 1024;
 export const TRANSCRIPTIONS_PER_MINUTE = 12;
@@ -18,7 +22,9 @@ export interface Availability {
 }
 
 export interface VoiceRoutesOptions {
-  store: { get(id: string): unknown };
+  store: { get(id: string): Recap | null };
+  debug?: () => boolean;
+  home?: string;
   voice?: () => Promise<VoiceProvider | null>;
   perMinute?: number;
   now?: () => number;
@@ -97,7 +103,8 @@ export function voiceRoutes(options: VoiceRoutesOptions): VoiceRoutes {
     const transcribe = TRANSCRIBE.exec(path);
     if (transcribe) {
       const recapId = transcribe[1] ?? "";
-      if (!options.store.get(recapId)) throw new Refusal(404, "No such recap");
+      const recap = options.store.get(recapId);
+      if (!recap) throw new Refusal(404, "No such recap");
       if (method !== "POST") throw new Refusal(405, "Use POST");
       requireSameOrigin(req);
       const mimeType = recordingType(req.headers["content-type"]);
@@ -113,13 +120,25 @@ export function voiceRoutes(options: VoiceRoutesOptions): VoiceRoutes {
         res.setHeader("retry-after", String(Math.max(1, wait)));
         throw new Refusal(429, `More than ${limit.limit} recordings in a minute. Wait ${Math.max(1, wait)} s and speak again.`);
       }
+      const language = recapLanguage(recap);
+      const expected = keyTerms(recap);
+      const keep = (text: string | null, error: string | null, heard: string | null) => {
+        if (!(options.debug ?? debugging)()) return Promise.resolve();
+        return keepHeard({ recapId, audio, mimeType, text, error, language: heard, asked: { language, keyTerms: expected, provider: voice.name } }, options.home).then(
+          () => {},
+          (failure: unknown) => console.error("Could not keep a recording for examination:", failure instanceof Error ? failure.message : failure),
+        );
+      };
       let transcript;
       try {
-        transcript = await voice.transcribe(audio, { mimeType, language: null, signal: AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS) });
+        transcript = await voice.transcribe(audio, { mimeType, language, keyTerms: expected, signal: AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS) });
       } catch (error) {
-        console.error(`Transcribing a recording of recap ${recapId} failed:`, error instanceof Error ? error.message : error);
+        const reason = error instanceof Error ? error.message : String(error);
+        console.error(`Transcribing a recording of recap ${recapId} failed:`, reason);
+        await keep(null, reason, null);
         throw new Refusal(502, "The voice service could not transcribe the recording");
       }
+      await keep(transcript.text.trim(), null, transcript.language);
       sendJson(res, 200, { text: transcript.text.trim(), language: transcript.language });
       return true;
     }

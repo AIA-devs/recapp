@@ -20,7 +20,7 @@ export const DETECTOR: DetectorSettings = {
   raisedMinSpeechMs: 320,
   gapMs: 160,
   hangoverMs: 900,
-  preRollMs: 400,
+  preRollMs: 500,
   trailMs: 250,
   maxMs: 58_000,
   minHeldMs: 300,
