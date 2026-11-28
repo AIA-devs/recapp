@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { validateScene } from "../src/index.js";
-import { formatPath } from "../src/core/issues.js";
 import { TEMPLATES } from "../src/templates/index.js";
-import { baseScene, clone, example, exampleNames, expectClean, expectError, expectValid, expectWarning, withStep, type Json } from "./helpers.js";
+import { formatPath } from "../src/core/issues.js";
+import { baseScene, clone, example, exampleNames, expectClean, expectError, expectValid, expectWarning, NOT_DRAWN, notDrawnScene, withStep, type Json } from "./helpers.js";
 
 const long = (n: number) => "x".repeat(n);
 
@@ -77,14 +77,14 @@ describe("input shape", () => {
     expect(issue.hint).toMatch(/Did you mean "flow"/);
   });
 
-  it("accepts a spec template not drawn yet, with a warning", () => {
-    const result = expectValid(example("sequence-login"));
+  it.skipIf(NOT_DRAWN === undefined)("accepts a spec template not drawn yet, with a warning (the first the contract names that this build does not register; skipped once every one is drawn)", () => {
+    const result = expectValid(notDrawnScene());
     expect(result.warnings[0]?.path).toBe("template");
     expect(result.warnings[0]?.message).toMatch(/not drawn by this build/);
   });
 
-  it("still checks the common fields of a template not drawn yet", () => {
-    const scene = example("pipeline-recapp");
+  it.skipIf(NOT_DRAWN === undefined)("still checks the common fields of a template not drawn yet (the first the contract names that this build does not register; skipped once every one is drawn)", () => {
+    const scene = notDrawnScene();
     delete scene["title"];
     expectError(scene, "title", /Missing required field "title"/);
   });

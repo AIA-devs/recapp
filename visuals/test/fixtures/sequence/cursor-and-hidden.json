@@ -1,0 +1,122 @@
+{
+ "version": 1,
+ "id": "cursor-and-hidden",
+ "template": "sequence",
+ "title": "The cursor moves back and a party appears",
+ "participants": [
+  {
+   "id": "cli",
+   "kind": "client",
+   "label": "CLI"
+  },
+  {
+   "id": "daemon",
+   "kind": "worker",
+   "label": "Daemon"
+  },
+  {
+   "id": "cache",
+   "kind": "cache",
+   "label": "Disk cache",
+   "hidden": true,
+   "change": "added"
+  },
+  {
+   "id": "registry",
+   "kind": "external",
+   "label": "Registry"
+  }
+ ],
+ "messages": [
+  {
+   "id": "hash",
+   "from": "cli",
+   "to": "cli",
+   "label": "hash the lock file"
+  },
+  {
+   "id": "ask",
+   "from": "cli",
+   "to": "registry",
+   "label": "GET /packages/left-pad"
+  },
+  {
+   "id": "meta",
+   "from": "registry",
+   "to": "cli",
+   "label": "metadata",
+   "style": "reply"
+  },
+  {
+   "id": "lookup",
+   "from": "daemon",
+   "to": "cache",
+   "label": "lookup by integrity",
+   "change": "added"
+  },
+  {
+   "id": "hit",
+   "from": "cache",
+   "to": "daemon",
+   "label": "hit",
+   "style": "reply",
+   "change": "added"
+  },
+  {
+   "id": "link",
+   "from": "daemon",
+   "to": "cli",
+   "label": "hard link into node_modules",
+   "style": "async"
+  },
+  {
+   "id": "gc",
+   "from": "registry",
+   "to": "registry",
+   "label": "rate limit window resets",
+   "style": "async"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Before.",
+   "at": "meta"
+  },
+  {
+   "say": "Back to the start of the exchange.",
+   "at": "hash",
+   "title": "Back to the start"
+  },
+  {
+   "say": "The cache appears with its messages.",
+   "at": "hit",
+   "show": [
+    "cache"
+   ],
+   "pulse": [
+    "cache"
+   ]
+  },
+  {
+   "say": "The cache hides again; its messages leave with it.",
+   "at": "end",
+   "hide": [
+    "cache"
+   ],
+   "camera": [
+    "link",
+    "gc"
+   ]
+  },
+  {
+   "say": "Shown again, all at once.",
+   "show": [
+    "cache"
+   ],
+   "camera": "all",
+   "focus": [
+    "cache"
+   ]
+  }
+ ]
+}

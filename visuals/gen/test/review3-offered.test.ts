@@ -20,9 +20,12 @@ function only(catalog: Catalog, names: string[]): Catalog {
   return { ...catalog, templates: new Map(names.map((name) => [name, catalog.templates.get(name) as TemplateDoc])) };
 }
 
-describe("review 3: an outline that picks a template the catalog does not offer", () => {
-  it("is asked again and fails in copy mode, where no answer schema holds the model to the catalog", async () => {
-    const outside = { ...OUTLINE_VISUAL, template: "table" };
+const notOffered = library.known.find((name) => !library.templates.has(name));
+const offered = [...library.templates.keys()].join(", ");
+
+describe("review 3: an outline that picks a template the catalog does not offer (the first known template the library's catalog does not offer; skipped once it offers every one)", () => {
+  it.skipIf(notOffered === undefined)("is asked again and fails in copy mode, where no answer schema holds the model to the catalog", async () => {
+    const outside = { ...OUTLINE_VISUAL, template: notOffered };
     const model = new ScriptedModel({ outline: { visuals: [outside], skipped: "" }, "outline/retry": { visuals: [outside], skipped: "" } });
     const result = await runPipeline({ runDir: await tempDir(), model, context: sampleContext(await sampleRepo()), validator: standInValidator, catalog: library, mode: "copy" });
     expect(model.keys()).toEqual(["outline", "outline/retry"]);
@@ -30,8 +33,8 @@ describe("review 3: an outline that picks a template the catalog does not offer"
     expect(result.visuals).toEqual([]);
   });
 
-  it("is asked again when one of two visuals is outside the catalog, and goes on with the answer that keeps to it", async () => {
-    const second = { ...OUTLINE_VISUAL, id: "rows", template: "schema" };
+  it.skipIf(notOffered === undefined)("is asked again when one of two visuals is outside the catalog, and goes on with the answer that keeps to it", async () => {
+    const second = { ...OUTLINE_VISUAL, id: "rows", template: notOffered };
     const model = new ScriptedModel({
       outline: { visuals: [OUTLINE_VISUAL, second], skipped: "" },
       "outline/retry": { visuals: [OUTLINE_VISUAL], skipped: "The schema change is left out: no template for it here." },
@@ -42,16 +45,16 @@ describe("review 3: an outline that picks a template the catalog does not offer"
     const result = await runPipeline({ runDir, model, context: sampleContext(await sampleRepo()), validator: standInValidator, catalog: library, to: "steps" });
     expect(result.failures).toEqual([]);
     const retry = model.requests.find((request) => request.key === "outline/retry");
-    expect(retry?.prompt).toContain(`visuals[1].template "schema" is not in the catalog. Use one of: ${[...library.templates.keys()].join(", ")}.`);
+    expect(retry?.prompt).toContain(`visuals[1].template "${String(notOffered)}" is not in the catalog. Use one of: ${offered}.`);
     expect(model.keys()).not.toContain("objects/rows");
   });
 
-  it("says why when a recorded run is replayed with a catalog that no longer offers its template", async () => {
+  it.skipIf(notOffered === undefined)("says why when a recorded run is replayed with a catalog that no longer offers its template", async () => {
     const recorded = await tempDir();
-    await record(recorded, "outline", { visuals: [{ ...OUTLINE_VISUAL, template: "table" }], skipped: "" });
+    await record(recorded, "outline", { visuals: [{ ...OUTLINE_VISUAL, template: notOffered }], skipped: "" });
     const result = await runPipeline({ runDir: await tempDir(), model: new ReplayModel(recorded), context: sampleContext(await sampleRepo()), validator: standInValidator, catalog: library });
     expect(result.ok).toBe(false);
-    expect(JSON.stringify(result.failures)).toContain('template \\"table\\" is not in the catalog');
+    expect(JSON.stringify(result.failures)).toContain(`template \\"${String(notOffered)}\\" is not in the catalog`);
   });
 });
 

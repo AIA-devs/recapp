@@ -1,0 +1,265 @@
+{
+ "version": 1,
+ "id": "limits-6x14",
+ "template": "sequence",
+ "title": "Checkout with a retried card charge",
+ "summary": "Six parties and fourteen messages: the recommended limits of a sequence.",
+ "participants": [
+  {
+   "id": "shopper",
+   "kind": "user",
+   "label": "Shopper"
+  },
+  {
+   "id": "app",
+   "kind": "client",
+   "label": "Checkout page",
+   "change": "changed"
+  },
+  {
+   "id": "orders",
+   "kind": "service",
+   "label": "Orders API",
+   "ref": [
+    {
+     "file": "api/orders.ts"
+    }
+   ]
+  },
+  {
+   "id": "jobs",
+   "kind": "queue",
+   "label": "Payment jobs",
+   "change": "added"
+  },
+  {
+   "id": "ledger",
+   "kind": "database",
+   "label": "Ledger"
+  },
+  {
+   "id": "psp",
+   "kind": "external",
+   "label": "Payment provider"
+  }
+ ],
+ "messages": [
+  {
+   "id": "buy",
+   "from": "shopper",
+   "to": "app",
+   "label": "clicks Pay now"
+  },
+  {
+   "id": "post",
+   "from": "app",
+   "to": "orders",
+   "label": "POST /orders with cart total"
+  },
+  {
+   "id": "reserve",
+   "from": "orders",
+   "to": "ledger",
+   "label": "reserve stock for 10 minutes",
+   "change": "added"
+  },
+  {
+   "id": "reserved",
+   "from": "ledger",
+   "to": "orders",
+   "label": "reservation id",
+   "style": "reply"
+  },
+  {
+   "id": "enqueue",
+   "from": "orders",
+   "to": "jobs",
+   "label": "enqueue charge job",
+   "style": "async",
+   "change": "added"
+  },
+  {
+   "id": "accepted",
+   "from": "orders",
+   "to": "app",
+   "label": "202 Accepted, order pending",
+   "style": "reply",
+   "change": "changed"
+  },
+  {
+   "id": "charge",
+   "from": "jobs",
+   "to": "psp",
+   "label": "charge card with idempotency"
+  },
+  {
+   "id": "declined",
+   "from": "psp",
+   "to": "jobs",
+   "label": "card declined, retry later",
+   "style": "reply"
+  },
+  {
+   "id": "backoff",
+   "from": "jobs",
+   "to": "jobs",
+   "label": "wait 30 s, then retry",
+   "style": "async",
+   "change": "added"
+  },
+  {
+   "id": "charge2",
+   "from": "jobs",
+   "to": "psp",
+   "label": "charge card again"
+  },
+  {
+   "id": "paid",
+   "from": "psp",
+   "to": "jobs",
+   "label": "charge succeeded",
+   "style": "reply"
+  },
+  {
+   "id": "settle",
+   "from": "jobs",
+   "to": "ledger",
+   "label": "write settled payment row"
+  },
+  {
+   "id": "notify",
+   "from": "jobs",
+   "to": "app",
+   "label": "push: order paid",
+   "style": "async",
+   "change": "added"
+  },
+  {
+   "id": "show",
+   "from": "app",
+   "to": "shopper",
+   "label": "shows the receipt page",
+   "change": "removed"
+  }
+ ],
+ "steps": [
+  {
+   "part": "Placing the order",
+   "say": "Six parties take part.",
+   "title": "Who takes part"
+  },
+  {
+   "say": "The shopper pays and the page posts the order.",
+   "at": "post",
+   "pulse": [
+    "post"
+   ]
+  },
+  {
+   "say": "The API reserves stock and queues the charge.",
+   "at": "enqueue",
+   "set": {
+    "orders": {
+     "status": "active",
+     "badge": "pending"
+    }
+   },
+   "callout": [
+    {
+     "at": "reserve",
+     "text": "Stock is held for ten minutes, so a slow charge does not sell it twice."
+    }
+   ]
+  },
+  {
+   "say": "The page gets an answer at once.",
+   "at": "accepted",
+   "set": {
+    "orders": {
+     "status": "idle"
+    }
+   },
+   "focus": [
+    "accepted"
+   ]
+  },
+  {
+   "part": "Charging",
+   "say": "The first charge is declined and the job waits.",
+   "at": "backoff",
+   "set": {
+    "psp": {
+     "status": "error"
+    },
+    "jobs": {
+     "status": "busy",
+     "badge": "retry 1"
+    }
+   },
+   "callout": [
+    {
+     "at": "declined",
+     "text": "Declines are retried three times."
+    },
+    {
+     "at": "backoff",
+     "text": "The wait doubles each time."
+    },
+    {
+     "at": "jobs",
+     "text": "The job keeps its idempotency key."
+    }
+   ]
+  },
+  {
+   "say": "The second charge goes through.",
+   "at": "paid",
+   "set": {
+    "psp": {
+     "status": "ok"
+    },
+    "jobs": {
+     "status": "active",
+     "badge": null
+    }
+   },
+   "camera": [
+    "jobs",
+    "psp"
+   ],
+   "focus": [
+    "charge2",
+    "paid"
+   ]
+  },
+  {
+   "say": "The ledger is written and the page is told.",
+   "at": "end",
+   "set": {
+    "jobs": {
+     "status": "ok"
+    },
+    "app": {
+     "status": "active"
+    }
+   },
+   "camera": "all",
+   "pulse": [
+    "notify",
+    "show"
+   ],
+   "mark": {
+    "show": "none"
+   }
+  },
+  {
+   "say": "Everything at once.",
+   "title": "The whole exchange",
+   "set": {
+    "app": {
+     "status": "idle"
+    }
+   }
+  }
+ ]
+}
