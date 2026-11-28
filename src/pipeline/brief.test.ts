@@ -36,6 +36,19 @@ test("lists every message with its number and keeps the prompt short", () => {
   assert.match(text, /notWrittenByPerson/);
 });
 
+test("gives whole, up to a limit, the messages from before the thread was compacted", () => {
+  const short = "We decided:\n1. local\n2. open source";
+  const list = messageList([
+    { index: 1, text: short, timestamp: null, summarized: true },
+    { index: 2, text: pasted, timestamp: null, summarized: true },
+    { index: 3, text: pasted, timestamp: null },
+  ]);
+  const [first, second, third] = list.split(/\n\n(?=\[\d+\] )/);
+  assert.equal(first, `[1] ${short}`);
+  assert.equal(second, `[2] ${pasted.trim().slice(0, 4000).trimEnd()} […${pasted.trim().length - 4000} more characters]`);
+  assert.equal(third, `[3] ${beginning(pasted)}`);
+});
+
 test("asks for the list of messages the person did not write before the brief", () => {
   assert.equal(BRIEF_ANSWER_SCHEMA.required[0], "notWrittenByPerson");
   assert.deepEqual(Object.keys(BRIEF_ANSWER_SCHEMA.properties)[0], "notWrittenByPerson");

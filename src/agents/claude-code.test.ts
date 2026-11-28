@@ -129,6 +129,28 @@ process.stdin.on("end", () => {
   }
 });
 
+test("marks the messages the copy knows only from a compaction summary", async () => {
+  await transcript([
+    user("Build a signup page"),
+    assistant("end_turn"),
+    user("Make the button blue"),
+    assistant("end_turn"),
+    { type: "system", subtype: "compact_boundary", content: "Conversation compacted", compactMetadata: { trigger: "auto", preTokens: 969799 } },
+    user("This session is being continued from a previous conversation.", { isCompactSummary: true }),
+    user("Now add a logout link"),
+    assistant("end_turn"),
+  ]);
+  const requests = await claudeCode.userRequests(session);
+  assert.deepEqual(
+    requests.map((request) => [request.index, request.text, request.summarized ?? false]),
+    [
+      [1, "Build a signup page", true],
+      [2, "Make the button blue", true],
+      [3, "Now add a logout link", false],
+    ],
+  );
+});
+
 test("reports a finished turn as idle", async () => {
   await transcript([user("Do it"), assistant("end_turn")]);
   assert.equal(await claudeCode.waitUntilIdle(session, 6000), true);

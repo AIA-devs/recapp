@@ -11,6 +11,7 @@ import { ENVELOPE_SCHEMA, enveloped, schemaProblems, shapeRepairPrompt, withShap
 import type { AgentAdapter, AskOptions, AskResult, SessionRef, StreamOptions, StreamResult, ToolServer, UserRequest } from "./types.js";
 
 const CONVERSATION_LINE = /"type"\s*:\s*"(user|assistant)"/;
+const BOUNDARY_LINE = /"subtype"\s*:\s*"compact_boundary"/;
 const WRAPPER_BLOCKS =
   /<(system-reminder|local-command-caveat|local-command-stdout|local-command-stderr|command-name|command-message|command-args|task-notification)>[\s\S]*?<\/\1>/g;
 const INTERRUPTED = /^\[Request interrupted by user/;
@@ -27,6 +28,7 @@ const STOP_GRACE_MS = 3000;
 
 interface Entry {
   type?: string;
+  subtype?: string;
   isMeta?: boolean;
   isSidechain?: boolean;
   isCompactSummary?: boolean;
@@ -42,7 +44,7 @@ interface ResultMessage {
   session_id?: string;
 }
 
-function configDir(): string {
+export function configDir(): string {
   return process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
 }
 
@@ -74,14 +76,19 @@ function requestText(entry: Entry): string | null {
   return text;
 }
 
-async function* conversationEntries(path: string): AsyncGenerator<Entry> {
+async function* conversationEntries(path: string, boundaries = false): AsyncGenerator<Entry> {
   const lines = createInterface({ input: createReadStream(path, { encoding: "utf8" }), crlfDelay: Infinity });
   for await (const line of lines) {
-    if (!CONVERSATION_LINE.test(line)) continue;
+    const boundary = boundaries && BOUNDARY_LINE.test(line);
+    if (!boundary && !CONVERSATION_LINE.test(line)) continue;
     let entry: Entry;
     try {
       entry = JSON.parse(line) as Entry;
     } catch {
+      continue;
+    }
+    if (boundary && entry.type === "system" && entry.subtype === "compact_boundary") {
+      yield entry;
       continue;
     }
     if (entry.type !== "user" && entry.type !== "assistant") continue;
@@ -338,12 +345,17 @@ export const claudeCode: AgentAdapter = {
   async userRequests(session) {
     const path = await findTranscript(session.sessionId);
     const requests: UserRequest[] = [];
-    for await (const entry of conversationEntries(path)) {
+    let compacted = 0;
+    for await (const entry of conversationEntries(path, true)) {
+      if (entry.type === "system") {
+        compacted = requests.length;
+        continue;
+      }
       const text = requestText(entry);
       if (text === null) continue;
       requests.push({ index: requests.length + 1, text, timestamp: entry.timestamp ?? null });
     }
-    return requests;
+    return requests.map((request, position) => (position < compacted ? { ...request, summarized: true } : request));
   },
 
   async waitUntilIdle(session, timeoutMs) {

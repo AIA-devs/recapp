@@ -10,6 +10,7 @@ export interface UserRequest {
   index: number;
   text: string;
   timestamp: string | null;
+  summarized?: boolean;
 }
 
 export interface AskOptions {

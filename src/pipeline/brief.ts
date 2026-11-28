@@ -6,6 +6,7 @@ import { languageRule } from "./language.js";
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 export const SHOWN_CHARACTERS = 300;
+export const SUMMARIZED_CHARACTERS = 4000;
 
 export type BriefAnswer = Brief & { notWrittenByPerson: number[] };
 
@@ -24,14 +25,19 @@ export function beginning(text: string, limit = SHOWN_CHARACTERS): string {
   return `${head} […${flat.length - head.length} more characters]`;
 }
 
+export function clipped(text: string, limit = SUMMARIZED_CHARACTERS): string {
+  const whole = text.trim();
+  return whole.length <= limit ? whole : `${whole.slice(0, limit).trimEnd()} […${whole.length - limit} more characters]`;
+}
+
 export function messageList(requests: UserRequest[], limit = SHOWN_CHARACTERS): string {
-  return requests.map((request) => `[${request.index}] ${beginning(request.text, limit)}`).join("\n\n");
+  return requests.map((request) => `[${request.index}] ${request.summarized ? clipped(request.text) : beginning(request.text, limit)}`).join("\n\n");
 }
 
 export function prompt(requests: UserRequest[], language: string | null): string {
   return `RECAPP is preparing a recap of this thread for the person you worked with. They started it themselves from this thread. They will go through the recap instead of reading the whole conversation, so it has to let them see what they asked for, what they got, and where the two differ.
 
-Below are the user turns of this thread, numbered. Each is shown only by its beginning, enough to recognise it: the whole text is in this conversation above. Use these numbers in "sourceMessages" and "shows" to point at what they asked.
+Below are the user turns of this thread, numbered. A turn whose whole text is in this conversation above is shown only by its beginning, enough to recognise it. A turn from before this thread was last compacted is known to you only through the summary, so it is given whole. Use these numbers in "sourceMessages" and "shows" to point at what they asked.
 
 <user_messages>
 ${messageList(requests)}
