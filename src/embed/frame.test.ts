@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { after, before, test } from "node:test";
+import { chromium, type Browser } from "playwright";
+import type { Step } from "./protocol.js";
+import { DriverFailure } from "./protocol.js";
+import { noBrowser, openStage, type Stage } from "./testing.js";
+
+const FORM = `<!doctype html><html><head><title>Request</title></head><body>
+<h1>Request a cleaning</h1>
+<form id="f">
+  <label for="n">Your name</label><input id="n" value="Old name">
+  <label for="s">Service</label><select id="s"><option value="standard">Standard cleaning</option><option value="deep">Deep cleaning</option></select>
+  <button type="submit">Send request</button>
+</form>
+<p id="result" role="status"></p>
+<a href="/about">About us</a>
+<div id="cover" hidden style="position:fixed;inset:0;background:#fff"></div>
+<script>
+  const heard = [];
+  const name = document.getElementById("n");
+  for (const type of ["keydown", "beforeinput", "input", "change"]) name.addEventListener(type, (event) => heard.push(type + ":" + event.isTrusted));
+  document.getElementById("f").addEventListener("submit", (event) => {
+    event.preventDefault();
+    fetch("/save", { method: "POST", body: name.value }).then((answer) => answer.text()).then((text) => {
+      document.getElementById("result").textContent = "Thanks, " + text + ": " + document.getElementById("s").selectedOptions[0].textContent;
+    });
+  });
+  window.heard_ = heard;
+</script></body></html>`;
+
+function step(text: string, action: Step["action"], extra: Partial<Step> = {}): Step {
+  return { text, action, find: "", role: "", query: "", value: "", ...extra };
+}
+
+let browser: Browser;
+let product: Server;
+let stage: Stage;
+
+before(async () => {
+  if (noBrowser) return;
+  product = createServer((req, res) => {
+    if (req.url === "/save") {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => setTimeout(() => res.end(Buffer.concat(chunks)), 150));
+      return;
+    }
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "x-frame-options": "DENY" });
+    res.end(req.url === "/about" ? "<!doctype html><title>About</title><h1>About us</h1><a href='/'>Back</a>" : FORM);
+  });
+  await new Promise<void>((resolve) => product.listen(0, "127.0.0.1", resolve));
+  browser = await chromium.launch({ headless: true });
+  stage = await openStage(`http://127.0.0.1:${(product.address() as AddressInfo).port}/`, browser);
+  await stage.open("/");
+});
+
+after(async () => {
+  if (noBrowser) return;
+  await stage.close();
+  await browser.close();
+  product.closeAllConnections();
+  await new Promise((resolve) => product.close(resolve));
+});
+
+test("the page in the frame says it is ready and where it is", { skip: noBrowser }, () => {
+  const ready = stage.events.find((event) => event.event === "ready");
+  assert.deepEqual(ready, { recapp: 1, event: "ready", url: "/", title: "Request" });
+});
+
+test("an element is found with its place on the page, and a list with its options", { skip: noBrowser }, async () => {
+  const field = await stage.link.send("find", { target: { find: "label", role: "", query: "Your name" } });
+  const real = await stage.frame().locator("#n").boundingBox();
+  const frameBox = await stage.page.locator("#frame").boundingBox();
+  assert.ok(real && frameBox);
+  assert.ok(Math.abs(field.box.x - (real.x - frameBox.x)) < 1 && Math.abs(field.box.y - (real.y - frameBox.y)) < 1);
+  assert.equal(field.options, null);
+  const list = await stage.link.send("find", { target: { find: "label", role: "", query: "Service" } });
+  assert.deepEqual(list.options, ["Standard cleaning", "Deep cleaning"]);
+});
+
+test("a field is cleared and typed into key by key, and the page takes it for real typing", { skip: noBrowser }, async () => {
+  const acted = await stage.link.send("act", { step: step("Types the name", "fill", { find: "label", query: "Your name", value: "Andrei" }), pace: "show" });
+  assert.equal(await stage.frame().locator("#n").inputValue(), "Andrei");
+  assert.equal(acted.navigating, false);
+  assert.equal(acted.quiet, true);
+  const typed = stage.events.filter((event) => event.event === "typed").map((event) => (event.event === "typed" ? event.key : ""));
+  assert.deepEqual(typed, ["Backspace", "A", "n", "d", "r", "e", "i"]);
+  const heard = await stage.frame().evaluate(() => (window as unknown as { heard_: string[] }).heard_);
+  assert.ok(heard.filter((one) => one === "input:true").length >= 7, heard.join(" "));
+  assert.ok(heard.includes("change:false"));
+});
+
+test("a native list is chosen from, a button is clicked, and the answer waits for the page to go quiet", { skip: noBrowser }, async () => {
+  const chosen = await stage.link.send("act", { step: step("Chooses deep cleaning", "select", { find: "label", query: "Service", value: "Deep cleaning" }), pace: "fast" });
+  assert.equal(chosen.chosen, "Deep cleaning");
+  assert.equal(await stage.frame().locator("#s").inputValue(), "deep");
+  const sent = await stage.link.send("act", { step: step("Sends the request", "click", { find: "role", role: "button", query: "Send request" }), pace: "fast" });
+  assert.equal(sent.quiet, true);
+  assert.equal(await stage.frame().locator("#result").textContent(), "Thanks, Andrei: Deep cleaning");
+});
+
+test("the outline shows what the page holds now", { skip: noBrowser }, async () => {
+  const seen = await stage.link.send("look", {});
+  assert.equal(seen.title, "Request");
+  assert.deepEqual(seen.viewport, { width: 1280, height: 800 });
+  assert.match(seen.aria, /- heading "Request a cleaning" \[level=1\]/);
+  assert.match(seen.aria, /- textbox "Your name": Andrei/);
+  assert.match(seen.aria, /- combobox "Service": Deep cleaning \[options: Standard cleaning \| Deep cleaning\]/);
+  assert.match(seen.aria, /- status\n\s+- text: Thanks, Andrei: Deep cleaning/);
+});
+
+test("pressing Enter in a field sends its form", { skip: noBrowser }, async () => {
+  await stage.link.send("act", { step: step("Types another name", "fill", { find: "label", query: "Your name", value: "Nastya" }), pace: "fast" });
+  await stage.link.send("act", { step: step("Presses Enter", "press", { value: "Enter" }), pace: "fast" });
+  assert.equal(await stage.frame().locator("#result").textContent(), "Thanks, Nastya: Deep cleaning");
+});
+
+test("what cannot be found or reached is refused with a reason", { skip: noBrowser }, async () => {
+  await assert.rejects(stage.link.send("act", { step: step("Clicks nothing", "click", { find: "role", role: "button", query: "No such button" }), pace: "fast" }), (error: unknown) => error instanceof DriverFailure && error.code === "not-found");
+  await stage.frame().evaluate(() => document.getElementById("cover")?.removeAttribute("hidden"));
+  await assert.rejects(stage.link.send("act", { step: step("Clicks under a cover", "click", { find: "role", role: "button", query: "Send request" }), pace: "fast" }), (error: unknown) => error instanceof DriverFailure && error.code === "covered");
+  await stage.frame().evaluate(() => document.getElementById("cover")?.setAttribute("hidden", ""));
+  await assert.rejects(stage.link.send("act", { step: step("Leaves the product", "goto", { value: "https://example.test/" }), pace: "fast" }), (error: unknown) => error instanceof DriverFailure && error.code === "outside-product");
+});
+
+test("the viewer's own input goes straight to the page and is reported", { skip: noBrowser }, async () => {
+  const told = stage.next("viewer");
+  const box = await stage.frame().locator("#n").boundingBox();
+  assert.ok(box);
+  await stage.page.mouse.click(box.x + box.width - 5, box.y + box.height / 2);
+  await stage.page.keyboard.type("!");
+  assert.deepEqual(await told, { recapp: 1, event: "viewer", input: "pointer" });
+  assert.equal(await stage.frame().locator("#n").inputValue(), "Nastya!");
+});
+
+test("following a link ends the action as a navigation and the next page reports itself", { skip: noBrowser }, async () => {
+  const ready = stage.next("ready");
+  const acted = await stage.link.send("act", { step: step("Opens the page about us", "click", { find: "role", role: "link", query: "About us" }), pace: "fast" });
+  assert.equal(acted.navigating, true);
+  assert.deepEqual(await ready, { recapp: 1, event: "ready", url: "/about", title: "About" });
+});
+
+test("the page is reloaded at an address inside the product, also one written with the product's own port", { skip: noBrowser }, async () => {
+  let ready = stage.next("ready");
+  assert.deepEqual(await stage.link.send("reload", { url: "http://localhost:4999/?fresh=1#request" }), { navigating: true });
+  assert.deepEqual(await ready, { recapp: 1, event: "ready", url: "/?fresh=1#request", title: "Request" });
+  assert.equal(await stage.frame().locator("#n").inputValue(), "Old name");
+  ready = stage.next("ready");
+  await stage.link.send("act", { step: step("Opens the page about us", "goto", { value: "/about" }), pace: "fast" });
+  assert.equal((await ready).event, "ready");
+  assert.match(stage.frame().url(), /\/about$/);
+});
+
+test("the page is handed over as markup that shows what was typed and chosen", { skip: noBrowser }, async () => {
+  const ready = stage.next("ready");
+  await stage.link.send("reload", { url: "/" });
+  await ready;
+  await stage.link.send("act", { step: step("Types the name", "fill", { find: "label", query: "Your name", value: "Vanya" }), pace: "fast" });
+  await stage.link.send("act", { step: step("Chooses deep cleaning", "select", { find: "label", query: "Service", value: "deep" }), pace: "fast" });
+  const page = await stage.link.send("serialize", {});
+  assert.match(page.html, /<base href="http:\/\/localhost:\d+\/">/);
+  assert.match(page.html, /<input id="n" value="Vanya"/);
+  assert.match(page.html, /<option value="deep" selected="">/);
+  assert.doesNotMatch(page.html, /<script/);
+});
+
+test("the page in the frame cannot read the stage", { skip: noBrowser }, async () => {
+  const refused = await stage.frame().evaluate(() => {
+    try {
+      return String(window.parent.document.title);
+    } catch (error) {
+      return (error as Error).name;
+    }
+  });
+  assert.equal(refused, "SecurityError");
+});
