@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "checkout-mobile-layout",
+  "template": "layout",
+  "title": "The mobile checkout, reworked",
+  "summary": "The promo code moves into the order summary, phones with a wallet see wallet payment first, the pay button waits for a complete address, and a declined payment shows a banner.",
+  "screen": {"id": "checkout", "label": "Checkout", "sublabel": "CheckoutScreen", "arrange": "column", "ref": [{"file": "app/src/screens/CheckoutScreen.tsx"}], "children": [
+    {"id": "promo-old", "kind": "input", "label": "Promo code", "note": "Sat at the very top, where few people noticed it."},
+    {"id": "summary", "label": "Order summary", "sublabel": "OrderSummary", "children": [
+      {"id": "promo-new", "kind": "input", "label": "Promo code", "hidden": true, "change": "added"},
+      {"id": "total", "kind": "text", "label": "Total"}
+    ]},
+    {"id": "address", "kind": "input", "label": "Address fields", "sublabel": "AddressForm", "note": "Name, street and city. Drawn as one part: the fields themselves did not change."},
+    {"id": "payment", "label": "Payment", "arrange": "stack", "children": [
+      {"id": "card-form", "kind": "input", "label": "Card fields", "note": "Card number, expiry and security code."},
+      {"id": "wallet-buttons", "label": "Wallet buttons", "arrange": "row", "hidden": true, "change": "added", "ref": [{"file": "app/src/payment/WalletButtons.tsx"}], "children": [
+        {"id": "wallet-pay", "kind": "button", "label": "Pay with wallet", "grow": true},
+        {"id": "use-card", "kind": "button", "label": "Use a card"}
+      ]}
+    ]},
+    {"id": "footer", "label": "Footer", "children": [
+      {"id": "error-banner", "kind": "text", "label": "Payment declined banner", "hidden": true, "change": "added"},
+      {"id": "pay", "kind": "button", "label": "Pay", "change": "changed", "note": "Now disabled until the address is complete."}
+    ]}
+  ]},
+  "steps": [
+    {"part": "Before", "say": "This is the checkout screen on a phone: the order summary, the address, the payment and the pay button."},
+    {"say": "The promo code field moves from the top of the screen into the order summary, next to the total it changes.", "show": ["promo-new"], "mark": {"promo-old": "removed"}, "focus": ["promo-old", "promo-new"]},
+    {"part": "Paying", "say": "On a phone with a wallet, the payment area now offers the wallet first. The card form is one tap away.", "show": ["wallet-buttons"], "hide": ["card-form"], "focus": ["payment"], "callout": [{"at": "wallet-buttons", "text": "Shown only when the phone has a wallet"}]},
+    {"say": "The pay button stays disabled until the address is complete.", "set": {"pay": {"status": "off"}}, "focus": ["pay", "address"], "callout": [{"at": "pay", "text": "Waits for name, street and city"}]},
+    {"title": "When the payment is declined", "say": "If the bank declines the payment, a banner above the button says so, and the button shows the failure.", "camera": ["error-banner", "pay"], "show": ["error-banner"], "set": {"pay": {"status": "error", "badge": "declined"}}, "focus": ["error-banner", "pay"]},
+    {"say": "After a successful retry the banner goes away and the order is placed.", "camera": "all", "hide": ["error-banner"], "set": {"pay": {"status": "ok", "badge": null}}}
+  ]
+}

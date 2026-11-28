@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "id": "batch-mailer-trial",
+  "template": "code",
+  "title": "Emails go out in batches of 50, with two retries",
+  "summary": "sendAll used to send each email on its own with no error handling. It now sends batches of 50, retries a failed batch twice after a pause, and returns the addresses that still failed.",
+  "panes": [
+    {
+      "id": "before",
+      "label": "mailer/src/send-all.ts",
+      "sublabel": "before",
+      "ref": [{"file": "mailer/src/send-all.ts", "symbol": "sendAll"}],
+      "lines": [
+        "export async function sendAll(emails: Email[]) {",
+        {"id": "b-loop", "text": "  for (const email of emails) {"},
+        {"id": "b-send", "text": "    await provider.send(email)", "note": "No try and no retry: the first error stops the loop, and the emails after it are never sent."},
+        "  }",
+        "}"
+      ]
+    },
+    {
+      "id": "after",
+      "label": "mailer/src/send-all.ts",
+      "sublabel": "after",
+      "change": "changed",
+      "ref": [{"file": "mailer/src/send-all.ts", "symbol": "sendAll"}],
+      "lines": [
+        {"id": "settings", "label": "settings", "change": "added", "lines": [
+          {"id": "batch-size", "text": "const BATCH_SIZE = 50"},
+          {"id": "retries", "text": "const RETRIES = 2"},
+          {"id": "delay-ms", "text": "const RETRY_DELAY_MS = 2000"}
+        ]},
+        "",
+        {"id": "signature", "text": "export async function sendAll(emails: Email[]): Promise<string[]> {", "change": "changed", "note": "Now returns the addresses that could not be sent."},
+        {"id": "failed-init", "text": "  const failed: string[] = []", "change": "added"},
+        {"id": "batching", "label": "batches of 50", "change": "added", "lines": [
+          "  for (let i = 0; i < emails.length; i += BATCH_SIZE) {",
+          "    const batch = emails.slice(i, i + BATCH_SIZE)"
+        ]},
+        {"id": "retry", "label": "two retries", "change": "added", "note": "One first attempt and up to two retries, with a pause before each retry.", "lines": [
+          "    for (let attempt = 0; ; attempt++) {",
+          "      try {",
+          {"id": "send-batch", "text": "        await provider.sendBatch(batch)"},
+          "        break",
+          "      } catch (err) {",
+          {"id": "give-up", "text": "        if (attempt === RETRIES) {"},
+          {"id": "collect", "text": "          failed.push(...batch.map((e) => e.to))"},
+          "          break",
+          "        }",
+          {"id": "pause", "text": "        await sleep(RETRY_DELAY_MS)"},
+          "      }",
+          "    }"
+        ]},
+        "  }",
+        {"id": "return-failed", "text": "  return failed", "change": "added"},
+        "}"
+      ]
+    }
+  ],
+  "steps": [
+    {"part": "Before", "say": "Before the change, sendAll walked through the list and sent every email on its own.", "focus": ["b-loop", "b-send"], "camera": ["before"]},
+    {"say": "Nothing caught an error. If one send failed, the loop stopped, and every email after it was lost.", "pulse": ["b-send"], "callout": [{"at": "b-send", "text": "One error stops the whole loop"}]},
+    {"part": "After", "title": "Batches of 50", "say": "Now the emails go out in batches of fifty, one call to the provider per batch.", "focus": ["batching", "batch-size", "send-batch"], "camera": "all"},
+    {"say": "When a batch fails, it waits two seconds and tries again, at most twice.", "focus": ["retry", "retries", "delay-ms"], "callout": [{"at": "pause", "text": "Two seconds before each retry"}]},
+    {"say": "If the third attempt fails too, the addresses of that batch are collected, and the next batch goes on.", "focus": ["give-up", "collect"], "callout": [{"at": "collect", "text": "Kept, not lost"}]},
+    {"say": "At the end the function returns the addresses that still failed, so the caller can report them or try later.", "focus": ["failed-init", "return-failed", "signature"], "pulse": ["return-failed"]}
+  ]
+}

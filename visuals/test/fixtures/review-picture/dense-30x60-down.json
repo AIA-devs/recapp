@@ -1,0 +1,654 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "30 nodes, 60 edges, down",
+ "direction": "down",
+ "nodes": [
+  {
+   "id": "n0",
+   "kind": "user",
+   "label": "Queue Users",
+   "sublabel": "/payments"
+  },
+  {
+   "id": "n1",
+   "kind": "client",
+   "label": "Search Cache"
+  },
+  {
+   "id": "n2",
+   "kind": "service",
+   "label": "API Billing"
+  },
+  {
+   "id": "n3",
+   "kind": "function",
+   "label": "Search Queue",
+   "sublabel": "/feed"
+  },
+  {
+   "id": "n4",
+   "kind": "worker",
+   "label": "Cache Payments"
+  },
+  {
+   "id": "n5",
+   "kind": "agent",
+   "label": "Orders Store"
+  },
+  {
+   "id": "n6",
+   "kind": "database",
+   "label": "Worker Store",
+   "sublabel": "/payments"
+  },
+  {
+   "id": "n7",
+   "kind": "cache",
+   "label": "Worker Cache"
+  },
+  {
+   "id": "n8",
+   "kind": "storage",
+   "label": "Payments Billing"
+  },
+  {
+   "id": "n9",
+   "kind": "queue",
+   "label": "Worker Queue",
+   "sublabel": "/orders"
+  },
+  {
+   "id": "n10",
+   "kind": "file",
+   "label": "Gateway Feed"
+  },
+  {
+   "id": "n11",
+   "kind": "external",
+   "label": "Ledger Worker"
+  },
+  {
+   "id": "n12",
+   "kind": "generic",
+   "label": "Payments Mailer",
+   "sublabel": "/gateway"
+  },
+  {
+   "id": "n13",
+   "kind": "user",
+   "label": "Mailer Billing"
+  },
+  {
+   "id": "n14",
+   "kind": "client",
+   "label": "Payments Payments"
+  },
+  {
+   "id": "n15",
+   "kind": "service",
+   "label": "Mailer API",
+   "sublabel": "/reports"
+  },
+  {
+   "id": "n16",
+   "kind": "function",
+   "label": "Queue Billing"
+  },
+  {
+   "id": "n17",
+   "kind": "worker",
+   "label": "Worker Feed"
+  },
+  {
+   "id": "n18",
+   "kind": "agent",
+   "label": "Cache Search",
+   "sublabel": "/billing"
+  },
+  {
+   "id": "n19",
+   "kind": "database",
+   "label": "Events API"
+  },
+  {
+   "id": "n20",
+   "kind": "cache",
+   "label": "Worker Cache"
+  },
+  {
+   "id": "n21",
+   "kind": "storage",
+   "label": "Search Store",
+   "sublabel": "/store"
+  },
+  {
+   "id": "n22",
+   "kind": "queue",
+   "label": "Auth Events"
+  },
+  {
+   "id": "n23",
+   "kind": "file",
+   "label": "Users Ledger"
+  },
+  {
+   "id": "n24",
+   "kind": "external",
+   "label": "Search Index",
+   "sublabel": "/mailer"
+  },
+  {
+   "id": "n25",
+   "kind": "generic",
+   "label": "Events Reports"
+  },
+  {
+   "id": "n26",
+   "kind": "user",
+   "label": "Users Worker"
+  },
+  {
+   "id": "n27",
+   "kind": "client",
+   "label": "Feed Cache",
+   "sublabel": "/auth"
+  },
+  {
+   "id": "n28",
+   "kind": "service",
+   "label": "Search Users"
+  },
+  {
+   "id": "n29",
+   "kind": "function",
+   "label": "Feed Auth"
+  }
+ ],
+ "edges": [
+  {
+   "from": "n16",
+   "to": "n21",
+   "label": "GET",
+   "style": "data"
+  },
+  {
+   "from": "n29",
+   "to": "n22",
+   "label": "rows",
+   "style": "sync"
+  },
+  {
+   "from": "n11",
+   "to": "n7",
+   "label": "GET",
+   "style": "async"
+  },
+  {
+   "from": "n10",
+   "to": "n7",
+   "label": "publish",
+   "style": "sync"
+  },
+  {
+   "from": "n13",
+   "to": "n8",
+   "label": "SELECT",
+   "style": "async"
+  },
+  {
+   "from": "n26",
+   "to": "n22",
+   "label": "SELECT",
+   "style": "sync"
+  },
+  {
+   "from": "n21",
+   "to": "n12",
+   "label": "GET",
+   "style": "sync"
+  },
+  {
+   "from": "n29",
+   "to": "n21",
+   "label": "write",
+   "style": "sync"
+  },
+  {
+   "from": "n6",
+   "to": "n24",
+   "label": "POST /items",
+   "style": "async"
+  },
+  {
+   "from": "n3",
+   "to": "n0",
+   "label": "write",
+   "style": "async"
+  },
+  {
+   "from": "n10",
+   "to": "n26",
+   "label": "POST /items",
+   "style": "data"
+  },
+  {
+   "from": "n13",
+   "to": "n28",
+   "label": "POST /items",
+   "style": "sync"
+  },
+  {
+   "from": "n13",
+   "to": "n18",
+   "label": "SELECT",
+   "style": "async"
+  },
+  {
+   "from": "n13",
+   "to": "n2",
+   "label": "rows",
+   "style": "sync"
+  },
+  {
+   "from": "n9",
+   "to": "n22",
+   "label": "GET",
+   "style": "sync"
+  },
+  {
+   "from": "n2",
+   "to": "n21",
+   "label": "GET",
+   "style": "data"
+  },
+  {
+   "from": "n16",
+   "to": "n11",
+   "label": "POST /items",
+   "style": "data"
+  },
+  {
+   "from": "n15",
+   "to": "n22",
+   "label": "POST /items",
+   "style": "data"
+  },
+  {
+   "from": "n2",
+   "to": "n6",
+   "label": "GET",
+   "style": "sync"
+  },
+  {
+   "from": "n10",
+   "to": "n12",
+   "label": "events",
+   "style": "data"
+  },
+  {
+   "from": "n3",
+   "to": "n23",
+   "label": "publish",
+   "style": "async"
+  },
+  {
+   "from": "n10",
+   "to": "n11",
+   "label": "GET",
+   "style": "data"
+  },
+  {
+   "from": "n26",
+   "to": "n15",
+   "label": "POST /items",
+   "style": "sync"
+  },
+  {
+   "from": "n28",
+   "to": "n19",
+   "label": "GET",
+   "style": "data"
+  },
+  {
+   "from": "n10",
+   "to": "n13",
+   "label": "SELECT",
+   "style": "sync"
+  },
+  {
+   "from": "n19",
+   "to": "n7",
+   "label": "SELECT",
+   "style": "async"
+  },
+  {
+   "from": "n25",
+   "to": "n4",
+   "label": "SELECT",
+   "style": "sync"
+  },
+  {
+   "from": "n3",
+   "to": "n18",
+   "label": "events",
+   "style": "async"
+  },
+  {
+   "from": "n20",
+   "to": "n4",
+   "label": "events",
+   "style": "async"
+  },
+  {
+   "from": "n16",
+   "to": "n23",
+   "label": "GET",
+   "style": "data"
+  },
+  {
+   "from": "n29",
+   "to": "n15",
+   "label": "rows",
+   "style": "async"
+  },
+  {
+   "from": "n26",
+   "to": "n11",
+   "label": "SELECT",
+   "style": "sync"
+  },
+  {
+   "from": "n1",
+   "to": "n6",
+   "label": "GET",
+   "style": "async"
+  },
+  {
+   "from": "n6",
+   "to": "n23",
+   "label": "GET",
+   "style": "data"
+  },
+  {
+   "from": "n29",
+   "to": "n0",
+   "label": "events",
+   "style": "async"
+  },
+  {
+   "from": "n26",
+   "to": "n13",
+   "label": "rows",
+   "style": "sync"
+  },
+  {
+   "from": "n23",
+   "to": "n24",
+   "label": "rows",
+   "style": "data"
+  },
+  {
+   "from": "n18",
+   "to": "n6",
+   "label": "rows",
+   "style": "sync"
+  },
+  {
+   "from": "n10",
+   "to": "n16",
+   "label": "SELECT",
+   "style": "data"
+  },
+  {
+   "from": "n16",
+   "to": "n20",
+   "label": "POST /items",
+   "style": "sync"
+  },
+  {
+   "from": "n9",
+   "to": "n19",
+   "label": "publish",
+   "style": "sync"
+  },
+  {
+   "from": "n23",
+   "to": "n10",
+   "label": "SELECT",
+   "style": "sync"
+  },
+  {
+   "from": "n20",
+   "to": "n9",
+   "label": "GET",
+   "style": "data"
+  },
+  {
+   "from": "n13",
+   "to": "n23",
+   "label": "publish",
+   "style": "data"
+  },
+  {
+   "from": "n27",
+   "to": "n10",
+   "label": "rows",
+   "style": "async"
+  },
+  {
+   "from": "n20",
+   "to": "n26",
+   "label": "publish",
+   "style": "async"
+  },
+  {
+   "from": "n20",
+   "to": "n27",
+   "label": "GET",
+   "style": "sync"
+  },
+  {
+   "from": "n15",
+   "to": "n11",
+   "label": "SELECT",
+   "style": "data"
+  },
+  {
+   "from": "n27",
+   "to": "n29",
+   "label": "publish",
+   "style": "sync"
+  },
+  {
+   "from": "n9",
+   "to": "n12",
+   "label": "rows",
+   "style": "async"
+  },
+  {
+   "from": "n26",
+   "to": "n29",
+   "label": "events",
+   "style": "data"
+  },
+  {
+   "from": "n23",
+   "to": "n11",
+   "label": "write",
+   "style": "data"
+  },
+  {
+   "from": "n19",
+   "to": "n18",
+   "label": "publish",
+   "style": "data"
+  },
+  {
+   "from": "n13",
+   "to": "n6",
+   "label": "SELECT",
+   "style": "data"
+  },
+  {
+   "from": "n16",
+   "to": "n26",
+   "label": "GET",
+   "style": "async"
+  },
+  {
+   "from": "n5",
+   "to": "n2",
+   "label": "SELECT",
+   "style": "data"
+  },
+  {
+   "from": "n27",
+   "to": "n8",
+   "label": "SELECT",
+   "style": "sync"
+  },
+  {
+   "from": "n19",
+   "to": "n26",
+   "label": "write",
+   "style": "async"
+  },
+  {
+   "from": "n9",
+   "to": "n8",
+   "label": "write",
+   "style": "data"
+  },
+  {
+   "from": "n28",
+   "to": "n20",
+   "label": "SELECT",
+   "style": "sync"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Everything."
+  },
+  {
+   "say": "Eight packets.",
+   "send": [
+    {
+     "path": [
+      "n16",
+      "n21"
+     ],
+     "label": "event",
+     "tone": "request"
+    },
+    {
+     "path": [
+      "n29",
+      "n21"
+     ],
+     "label": "row",
+     "tone": "response",
+     "with": "previous"
+    },
+    {
+     "path": [
+      "n9",
+      "n22"
+     ],
+     "label": "row",
+     "tone": "event"
+    },
+    {
+     "path": [
+      "n10",
+      "n11"
+     ],
+     "label": "retry",
+     "tone": "data",
+     "with": "previous"
+    },
+    {
+     "path": [
+      "n20",
+      "n4"
+     ],
+     "label": "ok",
+     "tone": "error"
+    },
+    {
+     "path": [
+      "n26",
+      "n13"
+     ],
+     "label": "row",
+     "tone": "request",
+     "with": "previous"
+    },
+    {
+     "path": [
+      "n20",
+      "n9"
+     ],
+     "label": "row",
+     "tone": "response"
+    },
+    {
+     "path": [
+      "n9",
+      "n12"
+     ],
+     "label": "retry",
+     "tone": "event",
+     "with": "previous"
+    }
+   ],
+   "focus": [
+    "n16",
+    "n21"
+   ],
+   "callout": [
+    {
+     "at": "n0",
+     "text": "A short note about this object."
+    },
+    {
+     "at": "n5",
+     "text": "A short note about this object."
+    },
+    {
+     "at": "n10",
+     "text": "A short note about this object."
+    },
+    {
+     "at": "n15",
+     "text": "A short note about this object."
+    },
+    {
+     "at": "n20",
+     "text": "A short note about this object."
+    },
+    {
+     "at": "n25",
+     "text": "A short note about this object."
+    }
+   ]
+  },
+  {
+   "say": "Camera on two.",
+   "camera": [
+    "n10",
+    "n7"
+   ],
+   "send": [
+    {
+     "path": [
+      "n10",
+      "n7"
+     ],
+     "label": "zoomed"
+    }
+   ]
+  }
+ ]
+}

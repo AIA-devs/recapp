@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "title": "Cache in front of the catalog",
+  "scenes": [
+    {
+      "id": "rollout",
+      "template": "pipeline",
+      "title": "How the change was rolled out",
+      "item": "Catalog cache",
+      "stages": [
+        {"id": "build", "label": "Build", "sublabel": "tests pass"},
+        {"id": "canary", "label": "Canary", "sublabel": "5% of traffic", "note": "A small share of users gets the new version first."},
+        {"id": "full", "label": "Everyone", "sublabel": "100% of traffic"}
+      ],
+      "steps": [
+        {"part": "Rollout", "say": "First, how this change reached production. It went out in three stages.", "at": "build"},
+        {"say": "The canary stage failed once: the cache answered with stale prices.", "at": "canary", "set": {"canary": {"status": "error", "badge": "stale prices"}}, "pulse": ["canary"]},
+        {"say": "After the fix the canary passed, and the change went to everyone.", "at": "end", "set": {"canary": {"status": null, "badge": null}}}
+      ]
+    },
+    {
+      "id": "cache-flow",
+      "template": "flow",
+      "title": "What the cache does",
+      "nodes": [
+        {"id": "shop", "kind": "client", "label": "Shop"},
+        {"id": "catalog", "kind": "service", "label": "Catalog API", "change": "changed"},
+        {"id": "cache", "kind": "cache", "label": "Redis", "sublabel": "prices, 60 s", "change": "added"},
+        {"id": "db", "kind": "database", "label": "Postgres"},
+        {"id": "admin", "kind": "service", "label": "Admin panel", "sublabel": "price edits"}
+      ],
+      "edges": [
+        {"from": "shop", "to": "catalog"},
+        {"from": "catalog", "to": "cache", "label": "GET", "change": "added"},
+        {"from": "catalog", "to": "db", "label": "SELECT"},
+        {"from": "admin", "to": "db", "label": "UPDATE"},
+        {"from": "admin", "to": "cache", "label": "evict", "style": "async", "change": "added"}
+      ],
+      "steps": [
+        {"part": "Reading", "say": "Now the change itself. The catalog first asks Redis for the price.", "send": [{"path": ["shop", "catalog", "cache"], "label": "price?"}], "set": {"cache": {"status": "active"}}},
+        {"say": "If Redis has it, the answer comes back at once and Postgres is not touched.", "focus": ["shop", "catalog", "cache"], "send": [{"path": ["cache", "catalog", "shop"], "label": "19.90", "tone": "response"}], "set": {"cache": {"status": "ok", "badge": "hit"}, "catalog->db": {"status": "off"}}},
+        {"part": "Changing a price", "say": "When a price is edited, the admin panel writes to Postgres and tells Redis to forget the old value, both at the same moment. This is the fix for the stale prices.", "send": [{"path": ["admin", "db"], "label": "new price", "tone": "data"}, {"path": ["admin", "cache"], "label": "evict", "tone": "event", "with": "previous"}], "set": {"cache": {"status": null, "badge": "empty"}, "catalog->db": {"status": null}, "db": {"badge": "updated"}}, "callout": [{"at": "admin->cache", "text": "Added after the failed canary"}]}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "Long labels, down",
+ "direction": "down",
+ "nodes": [
+  {
+   "id": "a",
+   "kind": "service",
+   "label": "Reconcile the ledger entries with the payment provider daily",
+   "sublabel": "A sublabel that is also quite long, near sixty chars"
+  },
+  {
+   "id": "b",
+   "kind": "database",
+   "label": "Supercalifragilisticexpialidociousnessxy"
+  },
+  {
+   "id": "c",
+   "kind": "external",
+   "label": "Short",
+   "sublabel": "Supercalifragilisticexpialidociousnessxy"
+  },
+  {
+   "id": "d",
+   "kind": "user",
+   "label": "A person with a rather long display name here"
+  },
+  {
+   "id": "e",
+   "kind": "queue",
+   "label": "Supercalifragilisticexpialidociousnessxy",
+   "sublabel": "Reconcile the ledger entries with the payment provider daily"
+  },
+  {
+   "id": "f",
+   "kind": "file",
+   "label": "notes.md"
+  }
+ ],
+ "edges": [
+  {
+   "from": "a",
+   "to": "b",
+   "label": "An edge label that runs on for quite a while"
+  },
+  {
+   "from": "a",
+   "to": "c",
+   "label": "Supercalifragilisticexpialidociousnessxy"
+  },
+  {
+   "from": "d",
+   "to": "a",
+   "label": "x"
+  },
+  {
+   "from": "b",
+   "to": "e",
+   "label": "Another long edge label, sixty characters long, roughly ok"
+  },
+  {
+   "from": "c",
+   "to": "e",
+   "label": "async thing",
+   "style": "async"
+  },
+  {
+   "from": "e",
+   "to": "f",
+   "label": "dump",
+   "style": "data"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Long."
+  },
+  {
+   "say": "Patch.",
+   "set": {
+    "a": {
+     "label": "Short now",
+     "badge": "a badge of 24 characters"
+    },
+    "f": {
+     "label": "Reconcile the ledger entries with the payment provider daily"
+    },
+    "a->b": {
+     "label": "Supercalifragilisticexpialidociousnessxy"
+    }
+   },
+   "send": [
+    {
+     "path": [
+      "d",
+      "a",
+      "b",
+      "e"
+     ],
+     "label": "a packet label of 32 characters"
+    }
+   ],
+   "callout": [
+    {
+     "at": "b",
+     "text": "A long callout text that goes on and on to test the wrapping of the bubble and whether it covers anything it should not cover at all."
+    }
+   ]
+  }
+ ]
+}

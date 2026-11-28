@@ -1,0 +1,865 @@
+{
+  "version": 1,
+  "id": "created-at-stamp-and-sort",
+  "template": "flow",
+  "title": "How created_at is set, returned and used to sort",
+  "summary": "New users and items get a created_at stamp from the Python app's UTC clock. The public schemas return it, and GET /items/ and GET /users/ now list the newest first before paging.",
+  "direction": "right",
+  "nodes": [
+    {
+      "id": "items-page",
+      "kind": "client",
+      "label": "Items page",
+      "sublabel": "/items",
+      "group": "frontend",
+      "note": "Loads GET /items/ (skip 0, limit 100) into a table, and its AddItem dialog sends POST /items/. The table's columns are id, title and description. There is no created_at column.",
+      "ref": [
+        {
+          "file": "frontend/src/routes/_layout/items.tsx",
+          "line": 12,
+          "symbol": "getItemsQueryOptions"
+        },
+        {
+          "file": "frontend/src/components/Items/AddItem.tsx",
+          "line": 57,
+          "symbol": "AddItem"
+        },
+        {
+          "file": "frontend/src/components/Items/columns.tsx",
+          "line": 34,
+          "symbol": "columns"
+        }
+      ],
+      "data": {
+        "list query": "skip=0, limit=100",
+        "table columns": "id, title, description",
+        "shows created_at": false
+      }
+    },
+    {
+      "id": "admin-page",
+      "kind": "client",
+      "label": "Admin page",
+      "sublabel": "/admin",
+      "group": "frontend",
+      "hidden": true,
+      "note": "A superuser page that loads GET /users/ (skip 0, limit 100) into a table. Its columns show name, email, role and status. There is no created_at column.",
+      "ref": [
+        {
+          "file": "frontend/src/routes/_layout/admin.tsx",
+          "line": 12,
+          "symbol": "getUsersQueryOptions"
+        },
+        {
+          "file": "frontend/src/components/Admin/columns.tsx",
+          "line": 12,
+          "symbol": "columns"
+        }
+      ],
+      "data": {
+        "list query": "skip=0, limit=100",
+        "shows created_at": false
+      }
+    },
+    {
+      "id": "client-types",
+      "kind": "file",
+      "label": "types.gen.ts",
+      "sublabel": "generated ItemPublic / UserPublic",
+      "group": "frontend",
+      "change": "changed",
+      "hidden": true,
+      "note": "Client types that @hey-api/openapi-ts generates from the OpenAPI schema. The regenerated ItemPublic and UserPublic types have created_at?: string | null.",
+      "ref": [
+        {
+          "file": "frontend/src/client/types.gen.ts",
+          "line": 21,
+          "symbol": "ItemPublic"
+        },
+        {
+          "file": "frontend/src/client/types.gen.ts",
+          "line": 73,
+          "symbol": "UserPublic"
+        },
+        {
+          "file": "frontend/src/client/schemas.gen.ts",
+          "line": 100,
+          "symbol": "ItemPublicSchema"
+        }
+      ],
+      "data": {
+        "created_at": "string | null, optional",
+        "format": "date-time"
+      }
+    },
+    {
+      "id": "create-item",
+      "kind": "function",
+      "label": "create_item",
+      "sublabel": "POST /items/",
+      "group": "backend",
+      "note": "Builds the row with Item.model_validate(item_in, owner_id), then calls session.commit and refresh. It returns the row through response_model=ItemPublic.",
+      "ref": [
+        {
+          "file": "backend/app/api/routes/items.py",
+          "line": 61,
+          "symbol": "create_item"
+        },
+        {
+          "file": "backend/app/api/routes/items.py",
+          "line": 67,
+          "symbol": "create_item"
+        },
+        {
+          "file": "backend/app/api/routes/items.py",
+          "line": 69,
+          "symbol": "create_item"
+        }
+      ],
+      "data": {
+        "response_model": "ItemPublic"
+      }
+    },
+    {
+      "id": "create-user",
+      "kind": "function",
+      "label": "crud.create_user",
+      "sublabel": "POST /users/, /signup, init_db",
+      "group": "backend",
+      "hidden": true,
+      "note": "Shared by POST /users/, POST /users/signup and init_db. It builds the User with User.model_validate and the hashed password, then calls session.commit.",
+      "ref": [
+        {
+          "file": "backend/app/crud.py",
+          "line": 10,
+          "symbol": "create_user"
+        },
+        {
+          "file": "backend/app/api/routes/users.py",
+          "line": 155,
+          "symbol": "register_user"
+        },
+        {
+          "file": "backend/app/core/db.py",
+          "line": 33,
+          "symbol": "init_db"
+        }
+      ],
+      "data": {
+        "caller 1": "POST /users/",
+        "caller 2": "POST /users/signup",
+        "caller 3": "init_db"
+      }
+    },
+    {
+      "id": "read-items",
+      "kind": "function",
+      "label": "read_items",
+      "sublabel": "GET /items/",
+      "group": "backend",
+      "change": "changed",
+      "hidden": true,
+      "note": "Now adds order_by(Item.created_at.desc()) before offset/limit, in both the superuser branch and the owner-only branch. The count query is unchanged.",
+      "ref": [
+        {
+          "file": "backend/app/api/routes/items.py",
+          "line": 14,
+          "symbol": "read_items"
+        },
+        {
+          "file": "backend/app/api/routes/items.py",
+          "line": 25,
+          "symbol": "read_items"
+        },
+        {
+          "file": "backend/app/api/routes/items.py",
+          "line": 38,
+          "symbol": "read_items"
+        }
+      ],
+      "data": {
+        "order": "created_at DESC",
+        "skip default": 0,
+        "limit default": 100,
+        "count query": "unchanged"
+      }
+    },
+    {
+      "id": "read-users",
+      "kind": "function",
+      "label": "read_users",
+      "sublabel": "GET /users/",
+      "group": "backend",
+      "change": "changed",
+      "hidden": true,
+      "note": "A list for superusers only. It now sorts with order_by(User.created_at.desc()) before offset/limit. The count query is unchanged.",
+      "ref": [
+        {
+          "file": "backend/app/api/routes/users.py",
+          "line": 37,
+          "symbol": "read_users"
+        },
+        {
+          "file": "backend/app/api/routes/users.py",
+          "line": 45,
+          "symbol": "read_users"
+        }
+      ],
+      "data": {
+        "order": "created_at DESC",
+        "skip default": 0,
+        "limit default": 100,
+        "access": "superuser only"
+      }
+    },
+    {
+      "id": "models",
+      "kind": "generic",
+      "label": "Item / User",
+      "sublabel": "table models, models.py",
+      "group": "backend",
+      "change": "changed",
+      "note": "The SQLModel table classes. Both gained a created_at: datetime | None field with default_factory=get_datetime_utc and sa_type=DateTime(timezone=True).",
+      "ref": [
+        {
+          "file": "backend/app/models.py",
+          "line": 87,
+          "symbol": "Item"
+        },
+        {
+          "file": "backend/app/models.py",
+          "line": 49,
+          "symbol": "User"
+        }
+      ],
+      "data": {
+        "field": "created_at",
+        "type": "datetime | None",
+        "column type": "DateTime(timezone=True)",
+        "default": "get_datetime_utc()"
+      },
+      "inside": {
+        "direction": "right",
+        "nodes": [
+          {
+            "id": "item-model",
+            "kind": "generic",
+            "label": "Item.created_at",
+            "change": "added",
+            "note": "A new field on Item. When model_validate builds an Item, default_factory fills the field with the current UTC time.",
+            "ref": [
+              {
+                "file": "backend/app/models.py",
+                "line": 89,
+                "symbol": "Item"
+              }
+            ]
+          },
+          {
+            "id": "user-model",
+            "kind": "generic",
+            "label": "User.created_at",
+            "change": "added",
+            "note": "A new field on User. When model_validate builds a User, default_factory fills the field with the current UTC time.",
+            "ref": [
+              {
+                "file": "backend/app/models.py",
+                "line": 52,
+                "symbol": "User"
+              }
+            ]
+          },
+          {
+            "id": "get-datetime-utc",
+            "kind": "function",
+            "label": "get_datetime_utc",
+            "sublabel": "datetime.now(timezone.utc)",
+            "change": "added",
+            "note": "A new helper that returns datetime.now(timezone.utc). The timestamp comes from the Python app, not from a database default.",
+            "ref": [
+              {
+                "file": "backend/app/models.py",
+                "line": 9,
+                "symbol": "get_datetime_utc"
+              }
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "item-model",
+            "to": "get-datetime-utc",
+            "label": "default_factory",
+            "change": "added",
+            "ref": [
+              {
+                "file": "backend/app/models.py",
+                "line": 90,
+                "symbol": "Item"
+              }
+            ]
+          },
+          {
+            "from": "user-model",
+            "to": "get-datetime-utc",
+            "label": "default_factory",
+            "change": "added",
+            "ref": [
+              {
+                "file": "backend/app/models.py",
+                "line": 53,
+                "symbol": "User"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "public-schemas",
+      "kind": "generic",
+      "label": "ItemPublic / UserPublic",
+      "sublabel": "response models, models.py",
+      "group": "backend",
+      "change": "changed",
+      "note": "The response schemas. Both now have created_at: datetime | None = None, so item and user responses return it, including the lists inside ItemsPublic and UsersPublic.",
+      "ref": [
+        {
+          "file": "backend/app/models.py",
+          "line": 100,
+          "symbol": "ItemPublic"
+        },
+        {
+          "file": "backend/app/models.py",
+          "line": 60,
+          "symbol": "UserPublic"
+        }
+      ],
+      "data": {
+        "created_at": "datetime | None = None",
+        "required": false
+      }
+    },
+    {
+      "id": "db",
+      "kind": "database",
+      "label": "PostgreSQL",
+      "sublabel": "item, user tables",
+      "change": "changed",
+      "note": "The app's PostgreSQL database. Migration fe56fa70289e adds a nullable, timezone-aware created_at column to the item and user tables.",
+      "ref": [
+        {
+          "file": "backend/app/core/config.py",
+          "line": 61,
+          "symbol": "SQLALCHEMY_DATABASE_URI"
+        },
+        {
+          "file": "backend/app/alembic/versions/fe56fa70289e_add_created_at_to_user_and_item.py",
+          "line": 20,
+          "symbol": "upgrade"
+        }
+      ],
+      "data": {
+        "driver": "postgresql+psycopg",
+        "migration": "fe56fa70289e",
+        "created_at nullable": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "items-page",
+      "to": "create-item",
+      "label": "POST /items/",
+      "note": "AddItem sends the title and description through ItemsService.createItem.",
+      "ref": [
+        {
+          "file": "frontend/src/components/Items/AddItem.tsx",
+          "line": 57,
+          "symbol": "AddItem"
+        }
+      ]
+    },
+    {
+      "from": "create-item",
+      "to": "models",
+      "label": "Item.model_validate",
+      "note": "Builds the Item from the request body and owner_id. Building it runs the created_at default_factory.",
+      "ref": [
+        {
+          "file": "backend/app/api/routes/items.py",
+          "line": 67,
+          "symbol": "create_item"
+        }
+      ]
+    },
+    {
+      "from": "create-item",
+      "to": "db",
+      "label": "session.commit",
+      "note": "Writes the new item row. created_at was already set in Python before the commit.",
+      "ref": [
+        {
+          "file": "backend/app/api/routes/items.py",
+          "line": 69,
+          "symbol": "create_item"
+        }
+      ]
+    },
+    {
+      "from": "create-item",
+      "to": "public-schemas",
+      "label": "response_model=ItemPublic",
+      "style": "data",
+      "note": "FastAPI sends the saved item back through ItemPublic, which now includes created_at.",
+      "ref": [
+        {
+          "file": "backend/app/api/routes/items.py",
+          "line": 60,
+          "symbol": "create_item"
+        }
+      ]
+    },
+    {
+      "from": "create-user",
+      "to": "models",
+      "label": "User.model_validate",
+      "hidden": true,
+      "note": "Builds the User from UserCreate plus hashed_password. Building it runs the created_at default_factory.",
+      "ref": [
+        {
+          "file": "backend/app/crud.py",
+          "line": 11,
+          "symbol": "create_user"
+        }
+      ]
+    },
+    {
+      "from": "create-user",
+      "to": "db",
+      "label": "session.commit",
+      "hidden": true,
+      "note": "Writes the new user row with created_at already set.",
+      "ref": [
+        {
+          "file": "backend/app/crud.py",
+          "line": 15,
+          "symbol": "create_user"
+        }
+      ]
+    },
+    {
+      "from": "items-page",
+      "to": "read-items",
+      "label": "GET /items/",
+      "hidden": true,
+      "note": "The items table asks for the first page: skip 0, limit 100.",
+      "ref": [
+        {
+          "file": "frontend/src/routes/_layout/items.tsx",
+          "line": 14,
+          "symbol": "getItemsQueryOptions"
+        }
+      ]
+    },
+    {
+      "from": "read-items",
+      "to": "db",
+      "label": "ORDER BY created_at DESC",
+      "change": "changed",
+      "hidden": true,
+      "note": "The sort comes before offset/limit in both branches, so the first page holds the newest items.",
+      "ref": [
+        {
+          "file": "backend/app/api/routes/items.py",
+          "line": 25,
+          "symbol": "read_items"
+        },
+        {
+          "file": "backend/app/api/routes/items.py",
+          "line": 38,
+          "symbol": "read_items"
+        }
+      ]
+    },
+    {
+      "from": "admin-page",
+      "to": "read-users",
+      "label": "GET /users/",
+      "hidden": true,
+      "note": "The users table asks for the first page: skip 0, limit 100.",
+      "ref": [
+        {
+          "file": "frontend/src/routes/_layout/admin.tsx",
+          "line": 14,
+          "symbol": "getUsersQueryOptions"
+        }
+      ]
+    },
+    {
+      "from": "read-users",
+      "to": "db",
+      "label": "ORDER BY created_at DESC",
+      "change": "changed",
+      "hidden": true,
+      "note": "Users are sorted newest first before offset/limit.",
+      "ref": [
+        {
+          "file": "backend/app/api/routes/users.py",
+          "line": 45,
+          "symbol": "read_users"
+        }
+      ]
+    },
+    {
+      "from": "public-schemas",
+      "to": "client-types",
+      "label": "OpenAPI → openapi-ts",
+      "style": "data",
+      "hidden": true,
+      "note": "generate-client.sh dumps app.openapi() to openapi.json, and openapi-ts turns it into the TypeScript client types.",
+      "ref": [
+        {
+          "file": "scripts/generate-client.sh",
+          "line": 7
+        },
+        {
+          "file": "frontend/openapi-ts.config.ts",
+          "line": 4
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "frontend",
+      "label": "Frontend (React)"
+    },
+    {
+      "id": "backend",
+      "label": "Backend (FastAPI)"
+    }
+  ],
+  "steps": [
+    {
+      "part": "Creating an item",
+      "say": "This is the life of a new item. The items page posts it, the create item handler builds it from the Item model, saves it in PostgreSQL and returns it through the public schema. The new created at field lives on the models and on the response schemas."
+    },
+    {
+      "say": "A user adds an item. The items page sends its title and description to the create item handler.",
+      "focus": [
+        "items-page",
+        "create-item"
+      ],
+      "send": [
+        {
+          "path": [
+            "items-page",
+            "create-item"
+          ],
+          "label": "title, description"
+        }
+      ],
+      "set": {
+        "create-item": {
+          "status": "active"
+        }
+      }
+    },
+    {
+      "say": "The handler builds the row with Item model validate, adding the current user as the owner.",
+      "focus": [
+        "create-item",
+        "models"
+      ],
+      "send": [
+        {
+          "path": [
+            "create-item",
+            "models"
+          ],
+          "label": "item_in + owner_id"
+        }
+      ]
+    },
+    {
+      "say": "Building the Item fills its new created at field. The field's default factory calls get datetime UTC, which returns the current time in UTC, so the stamp comes from the app's own clock.",
+      "open": "models",
+      "focus": [
+        "item-model",
+        "get-datetime-utc"
+      ],
+      "send": [
+        {
+          "path": [
+            "item-model",
+            "get-datetime-utc"
+          ],
+          "label": "default_factory"
+        },
+        {
+          "path": [
+            "get-datetime-utc",
+            "item-model"
+          ],
+          "label": "now, UTC",
+          "tone": "response"
+        }
+      ],
+      "callout": [
+        {
+          "at": "get-datetime-utc",
+          "text": "datetime.now(timezone.utc)"
+        }
+      ]
+    },
+    {
+      "say": "Back outside, session commit writes the new row to the item table in PostgreSQL. created at is already set, and the migration added a timezone-aware column to hold it.",
+      "open": null,
+      "focus": [
+        "create-item",
+        "db"
+      ],
+      "send": [
+        {
+          "path": [
+            "create-item",
+            "db"
+          ],
+          "label": "item row",
+          "tone": "data"
+        }
+      ],
+      "set": {
+        "db": {
+          "badge": "+1 item row"
+        }
+      },
+      "callout": [
+        {
+          "at": "db",
+          "text": "Migration adds a nullable created_at column; existing rows stay empty"
+        }
+      ]
+    },
+    {
+      "say": "The saved item goes back through ItemPublic, which now includes created at, so the items page gets the timestamp in the response.",
+      "focus": [
+        "create-item",
+        "public-schemas",
+        "items-page"
+      ],
+      "send": [
+        {
+          "path": [
+            "create-item",
+            "public-schemas"
+          ],
+          "label": "saved Item",
+          "tone": "data"
+        },
+        {
+          "path": [
+            "create-item",
+            "items-page"
+          ],
+          "label": "ItemPublic",
+          "tone": "response"
+        }
+      ],
+      "set": {
+        "create-item": {
+          "status": "ok"
+        }
+      },
+      "callout": [
+        {
+          "at": "public-schemas",
+          "text": "created_at: datetime | None = None"
+        }
+      ]
+    },
+    {
+      "part": "Creating a user",
+      "say": "Users get the same stamp. The admin create endpoint, signup and the first superuser setup all call crud create user, which builds the User with model validate, so created at is set before the commit.",
+      "show": [
+        "create-user",
+        "create-user->models",
+        "create-user->db"
+      ],
+      "focus": [
+        "create-user",
+        "models",
+        "db"
+      ],
+      "send": [
+        {
+          "path": [
+            "create-user",
+            "models"
+          ],
+          "label": "model_validate"
+        },
+        {
+          "path": [
+            "create-user",
+            "db"
+          ],
+          "label": "user row",
+          "tone": "data"
+        }
+      ],
+      "set": {
+        "create-item": {
+          "status": null
+        },
+        "db": {
+          "badge": "+1 user row"
+        }
+      },
+      "callout": [
+        {
+          "at": "create-user",
+          "text": "Called by POST /users/, POST /users/signup and init_db"
+        }
+      ]
+    },
+    {
+      "part": "Newest first",
+      "say": "When the items page loads, it asks read items for the first hundred. The query now sorts by created at, newest first, before skip and limit, for superusers and for owners alike.",
+      "show": [
+        "read-items",
+        "items-page->read-items",
+        "read-items->db"
+      ],
+      "focus": [
+        "items-page",
+        "read-items",
+        "db"
+      ],
+      "send": [
+        {
+          "path": [
+            "items-page",
+            "read-items"
+          ],
+          "label": "skip 0, limit 100"
+        },
+        {
+          "path": [
+            "read-items",
+            "db"
+          ],
+          "label": "created_at DESC"
+        },
+        {
+          "path": [
+            "db",
+            "read-items",
+            "items-page"
+          ],
+          "label": "newest first",
+          "tone": "response"
+        }
+      ],
+      "set": {
+        "db": {
+          "badge": null
+        }
+      },
+      "callout": [
+        {
+          "at": "read-items",
+          "text": "Same sort in the superuser and the owner-only branch; count query unchanged"
+        },
+        {
+          "at": "db",
+          "text": "Rows from before the migration have no created_at; PostgreSQL puts them first"
+        }
+      ]
+    },
+    {
+      "say": "The admin page does the same through read users, which only superusers can call. Its list of users now comes back newest first as well.",
+      "show": [
+        "admin-page",
+        "admin-page->read-users",
+        "read-users",
+        "read-users->db"
+      ],
+      "focus": [
+        "admin-page",
+        "read-users",
+        "db"
+      ],
+      "send": [
+        {
+          "path": [
+            "admin-page",
+            "read-users"
+          ],
+          "label": "skip 0, limit 100"
+        },
+        {
+          "path": [
+            "read-users",
+            "db"
+          ],
+          "label": "created_at DESC"
+        },
+        {
+          "path": [
+            "db",
+            "read-users",
+            "admin-page"
+          ],
+          "label": "newest first",
+          "tone": "response"
+        }
+      ],
+      "callout": [
+        {
+          "at": "read-users",
+          "text": "Sorted before offset and limit; count query unchanged"
+        }
+      ]
+    },
+    {
+      "part": "In the frontend",
+      "say": "The regenerated client types now carry an optional created at string on both public types. But neither the items table nor the admin table has a column for it, so the pages show the new order, not the time.",
+      "show": [
+        "client-types",
+        "public-schemas->client-types"
+      ],
+      "focus": [
+        "public-schemas",
+        "client-types",
+        "items-page",
+        "admin-page"
+      ],
+      "send": [
+        {
+          "path": [
+            "public-schemas",
+            "client-types"
+          ],
+          "label": "OpenAPI schema",
+          "tone": "data"
+        }
+      ],
+      "callout": [
+        {
+          "at": "client-types",
+          "text": "created_at?: string | null"
+        },
+        {
+          "at": "items-page",
+          "text": "Columns: ID, title, description. No created_at"
+        },
+        {
+          "at": "admin-page",
+          "text": "Columns: name, email, role, status. No created_at"
+        }
+      ]
+    }
+  ]
+}

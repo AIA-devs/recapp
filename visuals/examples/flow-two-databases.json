@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "read-replica",
+  "template": "flow",
+  "title": "Reports now read from a replica",
+  "summary": "Heavy report queries were moved from the main database to a read replica.",
+  "direction": "down",
+  "nodes": [
+    {"id": "api", "kind": "service", "label": "Orders API", "sublabel": "writes orders", "note": "Handles checkout. Every order is one write to the main database.", "ref": [{"file": "src/api/orders.ts", "symbol": "createOrder"}]},
+    {"id": "reports", "kind": "service", "label": "Reports", "sublabel": "daily totals", "change": "changed", "note": "Builds sales reports. Its queries scan the whole orders table.", "ref": [{"file": "src/reports/daily.ts", "line": 18}]},
+    {"id": "primary", "kind": "database", "label": "Main database", "sublabel": "Postgres, read-write", "group": "data", "note": "The source of truth for orders.", "data": {"engine": "Postgres 16", "role": "primary"}},
+    {"id": "replica", "kind": "database", "label": "Replica", "sublabel": "Postgres, read-only", "group": "data", "change": "added", "hidden": true, "note": "A copy of the main database that lags a few seconds behind. Only reads are allowed.", "data": {"engine": "Postgres 16", "role": "replica", "lagSeconds": 2}}
+  ],
+  "edges": [
+    {"from": "api", "to": "primary", "label": "INSERT"},
+    {"id": "reports-old", "from": "reports", "to": "primary", "label": "SELECT", "note": "The old path: reports read from the main database."},
+    {"from": "primary", "to": "replica", "label": "replication", "style": "data", "hidden": true, "change": "added", "note": "Streaming replication. Changes arrive within seconds."},
+    {"from": "reports", "to": "replica", "label": "SELECT", "hidden": true, "change": "added", "note": "The new path: reports read from the replica."}
+  ],
+  "groups": [
+    {"id": "data", "label": "Data"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "Here is how it worked before. The Orders API writes every order into the main database.", "send": [{"path": ["api", "primary"], "label": "order"}]},
+    {"say": "Reports read from the same database. A daily report scans the whole orders table, and while it runs, checkout gets slow.", "focus": ["reports", "primary"], "send": [{"path": ["reports", "primary"], "label": "big query", "tone": "data"}], "set": {"primary": {"status": "busy", "badge": "slow"}}, "title": "Reports slow down checkout"},
+    {"part": "After", "say": "The change adds a second database, a read-only replica. The main database streams every change to it.", "show": ["replica", "primary->replica"], "set": {"primary": {"status": "idle", "badge": null}}, "send": [{"path": ["primary", "replica"], "label": "changes", "tone": "data"}], "pulse": ["replica"]},
+    {"say": "Reports now read from the replica. The old path to the main database is gone.", "show": ["reports->replica"], "mark": {"reports-old": "removed"}, "focus": ["reports", "replica", "reports-old"], "send": [{"path": ["reports", "replica"], "label": "big query", "tone": "data"}]},
+    {"say": "Checkout and reports no longer compete. One thing to remember: the replica is a couple of seconds behind, so a report may miss the very latest orders.", "hide": ["reports-old"], "send": [{"path": ["api", "primary"], "label": "order"}, {"path": ["primary", "replica"], "label": "changes", "tone": "data"}, {"path": ["reports", "replica"], "label": "query", "tone": "data"}], "callout": [{"at": "replica", "text": "About 2 seconds behind"}], "title": "Checkout and reports no longer compete"}
+  ]
+}

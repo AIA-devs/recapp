@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "ci-duration",
+  "template": "chart",
+  "title": "CI takes half as long",
+  "summary": "The test stage now runs on four machines in parallel, so a pipeline run on main takes about seven and a half minutes instead of sixteen.",
+  "tiles": [
+    {"id": "median", "label": "Median pipeline", "sublabel": "last 50 runs", "value": 7.5, "unit": "min", "before": 16.2, "better": "lower", "hidden": true},
+    {"id": "reruns", "label": "Flaky reruns per day", "value": 1, "before": 6, "better": "lower", "hidden": true, "note": "Runs restarted by hand because a test failed by chance."}
+  ],
+  "plot": {
+    "id": "runs",
+    "label": "Pipeline runs on main",
+    "kind": "line",
+    "unit": "min",
+    "ref": [{"file": ".github/workflows/ci.yml"}],
+    "categories": [
+      {"id": "b310", "label": "#310"},
+      {"id": "b311", "label": "#311"},
+      {"id": "b312", "label": "#312"},
+      {"id": "b313", "label": "#313"},
+      {"id": "b314", "label": "#314", "change": "changed", "note": "The first run with the test stage split into four shards."},
+      {"id": "b315", "label": "#315"},
+      {"id": "b316", "label": "#316"},
+      {"id": "b317", "label": "#317"}
+    ],
+    "series": [
+      {"id": "total", "label": "Whole pipeline", "values": {"b310": 16.4, "b311": 15.8, "b312": 17.0, "b313": 16.1, "b314": 7.9, "b315": 7.4, "b316": 7.6}},
+      {"id": "tests", "label": "Test stage", "values": {"b310": 12.1, "b311": 11.6, "b312": 12.8, "b313": 11.9, "b314": 3.8, "b315": 3.5, "b316": 3.6}, "ref": [{"file": "scripts/test-shard.sh"}]}
+    ],
+    "thresholds": [
+      {"id": "budget", "label": "budget 10 min", "value": 10}
+    ]
+  },
+  "steps": [
+    {"part": "Before", "say": "Each point is one run of the pipeline on the main branch. Before the change, a run took about sixteen minutes, far over the budget of ten.", "focus": ["total", "budget"], "camera": ["runs"]},
+    {"say": "Most of that time was the test stage, which ran all its tests on a single machine.", "focus": ["tests"], "callout": [{"at": "tests.b312", "text": "One machine, 2400 tests"}]},
+    {"part": "The change", "say": "From build 314 the tests are split across four machines that run at the same time.", "pulse": ["b314"], "callout": [{"at": "b314", "text": "Four shards from here"}], "set": {"tests.b314": {"status": "ok"}}},
+    {"say": "The median run now takes seven and a half minutes, and runs restarted because of a flaky test dropped from six a day to one.", "show": ["median", "reruns"], "set": {"tests.b314": {"status": null}}, "focus": ["median", "reruns"], "camera": "all"},
+    {"part": "Since then", "say": "The newest build fits the same pattern, and the median moves a little lower.", "values": {"total.b317": 7.1, "tests.b317": 3.4, "median": 7.3}, "focus": ["b317", "median"]},
+    {"title": "A slow run, still in budget", "say": "Build 316 was measured again after a cache miss. It took nine and a half minutes, slower, but still inside the budget.", "values": {"total.b316": 9.5}, "set": {"total.b316": {"status": "ok"}}, "callout": [{"at": "total.b316", "text": "Dependency cache was empty"}], "camera": ["b315", "b316", "b317", "budget"]}
+  ]
+}
