@@ -310,6 +310,7 @@ test("following the show wakes the session and keeps the page at the snapshot on
   live.follow(9);
   await pause(200);
   assert.equal(live.status().snapshotId, 2, "a snapshot the show does not have is not followed");
+  await live.sleep();
 });
 
 test("following leaves the page alone while somebody watches it or the copy has just acted on it", { skip }, async () => {
@@ -324,6 +325,7 @@ test("following leaves the page alone while somebody watches it or the copy has 
   live.follow(2);
   await pause(400);
   assert.deepEqual([live.status().snapshotId, live.status().offScript], [1, true], "a page the copy just acted on is not moved by the show");
+  await live.sleep();
 });
 
 test("restore, act, look and screenshot each wake a sleeping session and wait until it is ready", { skip }, async () => {
