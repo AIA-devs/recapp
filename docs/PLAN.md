@@ -305,6 +305,7 @@ The secret: on the server of the people the key is in `~/.recapp/elevenlabs.key`
 | S7 | Visuals library plugged in | Opus xhigh |
 | S8 | Install flow, and the recap of this night made with RECAPP | Opus xhigh |
 | S9 | A second demo thread: a request form on a mock landing page | Opus high |
+| S10 | The stage is the real product, embedded in the page and driven from outside | Fable high |
 
 The stages keep their names, but S3 now runs after S6. Decided by the core orchestrator at 22:44 UTC on 2026-11-27: S1 took 95 minutes instead of 60, there is no voice key tonight, and narration through the browser's own voice gives the people the least per hour of work. The live page, questions and change requests come first.
 
@@ -400,6 +401,21 @@ Asked for by Andrei on 2026-11-28: showing RECAPP through RECAPP confuses the pe
 - The harness makes this thread beside the Idea board thread, not in its place: `npm run demo:thread -- --demo landing` prints the session and the folder to hand to `recapp start`. The end-to-end run keeps using the Idea board.
 
 Accepted when: the thread builds the form in a real Claude Code session, a recap of it has browser steps that fill and send the form and at least one point without browser steps, and the Idea board thread and the showcase are untouched.
+
+### S10. The stage is the real product, embedded
+
+Asked for by Andrei on 2026-11-28: the live page is a video stream and lags, a native select cannot be used in it, and he does not see why a recording and a real page are two different things. A research thread proved the other way with a spike (`spike/embedded-stage/` on branch `t3/embedded-product-stage-spike`, its README has the measurements): the product is embedded in the recap page and driven from outside.
+
+- A proxy on a port of its own per recap, inside the RECAPP process, puts the product in front of the viewer: the product keeps its root path and gets an origin of its own. The proxy passes WebSockets and server-sent events, rewrites redirects, removes the headers that forbid framing, hides RECAPP's cookie from the product, and adds a driver script to every HTML page. It answers only this machine or a viewer with the key.
+- The recap page embeds the proxy's address in a frame. It commands the driver with `postMessage`: find an element by role, label, text, placeholder or css, then click, fill key by key, press, select, hover, and tell where the element is. The page draws the cursor, the click ring and the typing over the frame itself. The overlay does not take the pointer, so the viewer uses the page natively at any moment.
+- The frame follows the show: as the show reaches an action it is performed in the frame, so the real page is always at the state of the picture. Taking control is then instant, and going back replays from a clean start only when the viewer changed something.
+- The goal is one stage: the show plays on the real page with the drawn cursor, and the snapshots stay as the picture shown at once while seeking, as the fallback when a step fails or the product cannot be embedded, and for recaps watched without the product.
+- The copy's page tools go through the viewer's frame when one is open, and through a headless browser loading the same proxy and driver when none is.
+- Before any of it ships: RECAPP's own routes refuse a request whose `Origin` is not RECAPP's, because a cookie is sent to every port of a host and the product's page would otherwise reach RECAPP's API with the viewer's key.
+
+Parts: S10a, the proxy and the driver in `src/embed/` with the `Origin` rule and tests of the driver's locators against Playwright's on the demo products; S10b, the stage in the player (`web/src/live/*`, `src/live-stage/*`): the frame, following the show, taking control, the drawn cursor, the fallback; then the copy's tools through the frame. The screencast, the input relay and the work on making the stream faster stop.
+
+Accepted when, on both demo products: the show's actions run in the embedded page with the drawn cursor in step with the narration; a click on the stage gives control with no wait and a native select works; Back returns to the show; a product that cannot be embedded falls back to the snapshots with a note; and a page of the product cannot call RECAPP's API.
 
 ## Cut-off
 
