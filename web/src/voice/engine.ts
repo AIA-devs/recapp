@@ -3,7 +3,7 @@ import { SpeechQueue } from "../../../src/voice/keys.js";
 import type { SpokenWord } from "../../../src/voice/types.js";
 import type { ListenerEvent } from "../../../src/voice/listener.js";
 import { HINT_MS, hintFor, initialVoice, NOTED_MS, voiceStep, type ActivityKind, type ServiceState, type VoiceEffect, type VoiceEvent, type VoiceState } from "../../../src/voice/view.js";
-import { answerWaits, NO_THINKING, THINKING_LINES, thinkingStep, type ThinkingEffect, type ThinkingEvent, type ThinkingState } from "../../../src/voice/thinking.js";
+import { aboutOf, answerWaits, NO_THINKING, THINKING_LINES, thinkingStep, type ThinkingEffect, type ThinkingEvent, type ThinkingState } from "../../../src/voice/thinking.js";
 import { uploadWav } from "../../../src/voice/wav.js";
 import { recordingUrl, transcribeUrl, voiceUrl } from "../api";
 import { MicError, Microphone } from "./capture";
@@ -370,7 +370,7 @@ export class VoiceEngine {
     this.moments.delete(turn);
     const sending = this.deps.ask(text, at).catch(() => ({ ok: false as const, error: UNREACHABLE }));
     if (this.state.turn === turn && this.state.phase === "thinking" && !this.deps.showPlaying()) {
-      this.think({ type: "asked", spoken: true, lines: this.thinkingLines.length, voiced: this.thinkingLines.length > 0 && loudness(getSound()) > 0, pick: Math.random() });
+      this.think({ type: "asked", spoken: true, lines: this.thinkingLines.length, voiced: this.thinkingLines.length > 0 && loudness(getSound()) > 0, about: aboutOf(at), pick: Math.random() });
     }
     const outcome = await sending;
     if (!outcome.ok) return this.dispatch({ type: "askFailed", turn, reason: outcome.error });

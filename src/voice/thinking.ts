@@ -1,9 +1,25 @@
-export const THINKING_LINES = [
-  "One moment, let me think about that.",
-  "Give me a second, I'll look into it.",
-  "Let me check that and come right back.",
-  "Just a moment, I'm on it.",
-] as const;
+export type ThinkingAbout = "general" | "part";
+
+export const THINKING: readonly { text: string; about: ThinkingAbout }[] = [
+  { text: "One moment, let me think about that.", about: "general" },
+  { text: "Good question, let me check.", about: "general" },
+  { text: "Let me look into that and come back to you.", about: "general" },
+  { text: "Give me a moment to check the work.", about: "general" },
+  { text: "Okay, let me find out.", about: "general" },
+  { text: "Let me look at that part more closely.", about: "part" },
+  { text: "Good question about this piece, let me check.", about: "part" },
+  { text: "Let me see how that part works.", about: "part" },
+];
+
+export const THINKING_LINES: readonly string[] = THINKING.map((line) => line.text);
+
+export function thinkingChoices(about: ThinkingAbout): number[] {
+  return THINKING.flatMap((line, index) => (line.about === about ? [index] : []));
+}
+
+export function aboutOf(at: { openPath?: readonly string[]; selected?: unknown } | null | undefined): ThinkingAbout {
+  return at && ((at.openPath?.length ?? 0) > 0 || at.selected !== undefined) ? "part" : "general";
+}
 
 export const THINKING_TEXT_MS = 2500;
 
@@ -17,7 +33,7 @@ export interface ThinkingState {
 }
 
 export type ThinkingEvent =
-  | { type: "asked"; spoken: boolean; lines: number; voiced: boolean; pick: number }
+  | { type: "asked"; spoken: boolean; lines: number; voiced: boolean; about: ThinkingAbout; pick: number }
   | { type: "ended"; turn: number }
   | { type: "answer" }
   | { type: "interrupted" };
@@ -26,12 +42,10 @@ export type ThinkingEffect = { type: "play"; line: number; turn: number } | { ty
 
 export const NO_THINKING: ThinkingState = { mode: "off", line: null, last: null, turn: 0 };
 
-export function pickLine(last: number | null, count: number, pick: number): number {
-  if (count <= 1) return 0;
-  const choices = last === null || last >= count ? count : count - 1;
-  const step = Math.min(choices - 1, Math.max(0, Math.floor(pick * choices)));
-  if (last === null || last >= count) return step;
-  return (last + 1 + step) % count;
+export function pickLine(last: number | null, choices: readonly number[], pick: number): number {
+  const allowed = choices.length > 1 ? choices.filter((choice) => choice !== last) : [...choices];
+  if (allowed.length === 0) return 0;
+  return allowed[Math.min(allowed.length - 1, Math.max(0, Math.floor(pick * allowed.length)))] ?? 0;
 }
 
 export function answerWaits(state: ThinkingState): boolean {
@@ -42,7 +56,7 @@ export function thinkingStep(state: ThinkingState, event: ThinkingEvent): { stat
   switch (event.type) {
     case "asked": {
       if (!event.spoken) return { state, effects: [] };
-      const line = pickLine(state.last, Math.max(event.lines, THINKING_LINES.length), event.pick);
+      const line = pickLine(state.last, thinkingChoices(event.about), event.pick);
       const turn = state.turn + 1;
       const stop: ThinkingEffect[] = state.mode === "off" ? [] : [{ type: "stop" }];
       if (event.voiced && line < event.lines) return { state: { mode: "voiced", line, last: line, turn }, effects: [...stop, { type: "play", line, turn }] };
