@@ -11,7 +11,7 @@ function reviewCard(review) {
   const rating = document.createElement("div");
   rating.className = "stars";
   rating.textContent = stars(review.rating);
-  rating.setAttribute("aria-label", `Оценка ${review.rating} из 5`);
+  rating.setAttribute("aria-label", `Rated ${review.rating} out of 5`);
   const text = document.createElement("blockquote");
   text.textContent = review.text;
   const author = document.createElement("figcaption");

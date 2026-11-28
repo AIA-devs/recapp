@@ -3,7 +3,7 @@
 The products RECAPP is tested and shown on, and the threads that build a feature in them. There are two:
 
 - the idea board (`app/` and `thread.json`), which the end-to-end run and the showcase use;
-- the landing page of «Чистый дом», a flat-cleaning service (`landing/` and `landing-thread.json`), a plain invented project for showing RECAPP to people. Its visible text and the person's messages are in Russian.
+- the landing page of Clean Home, an invented flat-cleaning service (`landing/` and `landing-thread.json`), a plain project for showing RECAPP to people.
 
 - `app/` is the idea board before the feature: a plain Node server with no dependencies, a page, and ideas kept in `data/ideas.json`. Run it with `npm start` inside `app/` (port 4870, or `PORT`), and put the seed back with `npm run reset`.
 - `thread.json` is what the person asks for in the thread: voting with three votes per visitor, a "Top idea" badge, taking a vote back, new ideas that can win the badge, a reset that clears votes, and a limit of three new ideas per visitor per minute, answered with 429, which happens on the server only and so is explained with an animated visual.
@@ -20,8 +20,8 @@ copies `app/` to `.recapp/demo/<id>/idea-board`, makes it a git repository with 
 
 ## The landing page and its thread
 
-- `landing/` is the site before the feature: a hero block, three services with prices, reviews kept in `data/reviews.json`, and a block «Оставить заявку» that holds only a phone number. Same shape as `app/`: no dependencies, `npm start` on `PORT` (default 4880), `npm run reset` puts the reviews back.
-- `landing-thread.json` is the thread, written the way a customer of a coding agent writes: a request form with name, phone, kind of cleaning and comment, checked in the browser and on the server, with a thank-you message after sending; then a page `/requests` that lists the requests, and `npm run reset` clearing them; then, on the server only, no more than two requests from one phone number in ten minutes, with a clear message to the visitor. That last one has nothing to click, so the recap explains it with an animated visual. The sandbox rules are the idea board's; the thread answers in Russian.
+- `landing/` is the site before the feature: a hero block, three services with prices, reviews kept in `data/reviews.json`, and a block "Request a cleaning" that holds only a phone number. Same shape as `app/`: no dependencies, `npm start` on `PORT` (default 4880), `npm run reset` puts the reviews back.
+- `landing-thread.json` is the thread, written the way a customer of a coding agent writes: a request form with name, phone, kind of cleaning and comment, checked in the browser and on the server, with a thank-you message after sending; then a page `/requests` that lists the requests, and `npm run reset` clearing them; then, on the server only, no more than two requests from one phone number in ten minutes, with a clear message to the visitor. That last one has nothing to click, so the recap explains it with an animated visual. The instructions and the sandbox rules are the idea board's.
 
 Make it:
 
@@ -29,7 +29,7 @@ Make it:
 npm run demo:thread -- --demo landing
 ```
 
-The thread is kept apart from the idea board's: its state is in `.recapp/landing-thread.json` and its folder is `.recapp/landing/<id>/chisty-dom`. `--fresh` and `--model` work as for the idea board. It takes about five minutes and prints the session and the folder.
+The thread is kept apart from the idea board's: its state is in `.recapp/landing-thread.json` and its folder is `.recapp/landing/<id>/clean-home`. `--fresh` and `--model` work as for the idea board. It takes about five minutes and prints the session and the folder.
 
 Recap it on a RECAPP process of its own, so the one on port 4821 is left alone:
 
@@ -41,7 +41,7 @@ node dist/cli.js stop
 
 `start` brings up the process for that home and port if it is not running yet, and `stop` with the same two variables stops only that one.
 
-`--language Russian` makes the recap itself Russian. Without `--demo` the command makes the idea board thread, as before.
+Without `--demo` the command makes the idea board thread, as before.
 
 ## Run the whole pipeline
 

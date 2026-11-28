@@ -58,14 +58,14 @@ after(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-test("starts with npm start on PORT and serves the page in Russian, still without a form", async () => {
+test("starts with npm start on PORT and serves the page, still without a form", async () => {
   assert.ok((await start()) < 5000);
   const page = await (await fetch(`http://127.0.0.1:${port}/`)).text();
-  assert.match(page, /<html lang="ru">/);
-  assert.match(page, /Чистый дом/);
+  assert.match(page, /<title>Clean Home/);
+  assert.match(page, /Request a cleaning/);
   assert.match(page, /id="request"/);
   assert.doesNotMatch(page, /<form/);
-  for (const price of ["2 900", "6 500", "9 800"]) assert.ok(page.includes(price), price);
+  for (const price of ["$89", "$189", "$289"]) assert.ok(page.includes(price), price);
   for (const path of ["/styles.css", "/app.js", "/icon.svg"]) assert.equal((await fetch(`http://127.0.0.1:${port}${path}`)).status, 200, path);
 });
 

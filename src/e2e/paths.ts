@@ -20,7 +20,6 @@ export interface Demo {
   threads: string;
   folder: string;
   title: string;
-  repliesInEnglish: boolean;
 }
 
 export const IDEA_BOARD: Demo = {
@@ -31,7 +30,6 @@ export const IDEA_BOARD: Demo = {
   threads: THREADS,
   folder: "idea-board",
   title: "Idea board",
-  repliesInEnglish: true,
 };
 
 export const LANDING: Demo = {
@@ -40,9 +38,8 @@ export const LANDING: Demo = {
   script: join(ROOT, "demo", "landing-thread.json"),
   state: join(WORK, "landing-thread.json"),
   threads: join(WORK, "landing"),
-  folder: "chisty-dom",
-  title: "Chisty dom",
-  repliesInEnglish: false,
+  folder: "clean-home",
+  title: "Clean Home",
 };
 
 export const DEMOS: readonly Demo[] = [IDEA_BOARD, LANDING];

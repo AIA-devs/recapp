@@ -1,6 +1,6 @@
-# Чистый дом
+# Clean Home
 
-The landing page of a small flat-cleaning service: what it offers, the prices and a few reviews. The visible text is in Russian.
+The landing page of a small flat-cleaning service: what it offers, the prices and a few reviews.
 
 ```sh
 npm start

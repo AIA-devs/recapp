@@ -36,19 +36,16 @@ test("refuses a demo it does not know and names the ones it does", () => {
   assert.throws(() => findDemo("shop"), /no demo called "shop".*idea-board, landing/);
 });
 
-test("gives the landing thread the idea board's sandbox, with the person writing in Russian", async () => {
+test("gives the landing thread the idea board's instructions and a person who writes like a customer", async () => {
   const board = await readScript(IDEA_BOARD.script);
   const landing = await readScript(LANDING.script);
-  for (const sentence of sandbox) {
-    assert.ok(board.system.includes(sentence), sentence);
-    assert.ok(landing.system.includes(sentence), sentence);
-  }
-  assert.match(landing.system, /writes in Russian/);
+  for (const sentence of sandbox) assert.ok(board.system.includes(sentence), sentence);
+  assert.equal(landing.system, board.system);
   assert.equal(landing.messages.length, 3);
-  for (const message of landing.messages) assert.match(message, /[а-яё]{4}/i);
-  assert.match(landing.messages[0] ?? "", /Оставить заявку/);
+  for (const message of landing.messages) assert.doesNotMatch(message, /[\u0400-\u04FF]/);
+  assert.match(landing.messages[0] ?? "", /Request a cleaning/);
   assert.match(landing.messages[1] ?? "", /\/requests/);
-  assert.match(landing.messages[2] ?? "", /двух заявок за десять минут/);
+  assert.match(landing.messages[2] ?? "", /at most two requests from one phone number in ten minutes/);
 });
 
 test("gives the landing page the commands RECAPP looks for and the files the thread may check", async () => {
