@@ -68,6 +68,8 @@ test('"spoken" must be true or false', () => {
   assert.equal(parseQuestion({ text: "Why?", at, spoken: true }, recap).spoken, true);
   assert.equal(parseQuestion({ text: "Why?", at: { ...at, onPage: true } }, recap).at.onPage, true);
   assert.equal("onPage" in parseQuestion({ text: "Why?", at: { ...at, onPage: "yes" } }, recap).at, false);
+  const onPage = { ...at, onPage: true };
+  assert.deepEqual(parseQuestion({ text: "What happens if I send this?", at: onPage, spoken: true }, recap).at, parseQuestion({ text: "What happens if I send this?", at: onPage }, recap).at, "a spoken question from the live page carries the same moment as a typed one");
   assert.throws(() => parseQuestion({ text: "Why?", at, spoken: "yes" }, recap), (error) => error instanceof RequestError && error.status === 400);
 });
 
