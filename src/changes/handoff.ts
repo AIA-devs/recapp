@@ -78,13 +78,12 @@ export function handoffText(recap: HandoffRecap, agent: LocalAgent, changes: Pro
   const which = writtenIn(recap, changes);
   const { these, them } = counted(changes.length);
   const project = recap.session.cwd;
-  const note = cleanBrief(brief);
-  if (agent.kind === "thread") return markPrompt(workPrompt(recap, changes, rules, note === "" ? [] : [briefBlock(note)]));
+  const note = agent.origin ? "" : cleanBrief(brief);
+  if (agent.kind === "thread") return markPrompt(workPrompt(recap, changes, rules));
   if (agent.kind === "running" && agent.origin) {
     return markPrompt(
       [
         `The person watching RECAPP's recap of this thread reviewed their list of change requests and sent ${these} to you, here in this thread. Carry ${them} out now, in this project. ${TAGS} RECAPP shows them your last reply, so write it ${which}.`,
-        ...(note === "" ? [] : [briefBlock(note)]),
         requestBlocks(recap, changes),
         workRules(recap, rules, peerShape(agent, project)),
         languageRule(which, false),
@@ -134,7 +133,7 @@ export function agentPrompts<T extends PromptChange & { id: string }>(recap: Han
   }
   const thread = threadLabel(recap, agents);
   return groups.map((group) => {
-    const brief = cleanBrief(group.briefs.join("\n\n"));
+    const brief = group.agent.origin ? "" : cleanBrief(group.briefs.join("\n\n"));
     return { agent: group.agent, changes: group.changes, brief, text: handoffText(recap, group.agent, group.changes, brief, rules, thread) };
   });
 }
