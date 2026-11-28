@@ -190,3 +190,66 @@ test("leaves out every prompt RECAPP sent to the copy", async () => {
     ["Build the idea board", "Make the button green"],
   );
 });
+
+async function fakeClaude(body: string): Promise<{ bin: string; root: string }> {
+  const root = await mkdtemp(join(tmpdir(), "recapp-claude-"));
+  roots.push(root);
+  const bin = join(root, "claude");
+  await writeFile(bin, `#!${process.execPath}\n${body}\n`);
+  await chmod(bin, 0o755);
+  return { bin, root };
+}
+
+const beatsSchema = { type: "object", additionalProperties: false, required: ["beats"], properties: { beats: { type: "array" } } };
+
+test("all tries of one ask share one time limit", async () => {
+  const { bin, root } = await fakeClaude(`
+const { appendFileSync } = require("node:fs");
+process.stdin.resume();
+process.stdin.on("end", () => {
+  appendFileSync(process.argv[1] + ".calls", "x");
+  setTimeout(() => process.stdout.write(JSON.stringify({ type: "result", is_error: false, session_id: "copy-9", structured_output: { answer: { wrong: true } } }) + "\\n"), 300);
+});`);
+  process.env.RECAPP_CLAUDE_BIN = bin;
+  try {
+    const started = Date.now();
+    await assert.rejects(claudeCode.ask(session, "Give the beats.", beatsSchema, { timeoutMs: 500 }), /within/);
+    assert.ok(Date.now() - started < 1500, `took ${Date.now() - started} ms`);
+    const calls = await readFile(`${bin}.calls`, "utf8").catch(() => "");
+    assert.ok(calls.length >= 1 && calls.length <= 2, `${calls.length} tries in ${root}`);
+  } finally {
+    delete process.env.RECAPP_CLAUDE_BIN;
+  }
+});
+
+test("an aborted ask stops the Claude Code process it started", async () => {
+  const { bin } = await fakeClaude(`
+require("node:fs").writeFileSync(process.argv[1] + ".pid", String(process.pid));
+process.stdin.resume();
+setInterval(() => {}, 1000);`);
+  process.env.RECAPP_CLAUDE_BIN = bin;
+  try {
+    const controller = new AbortController();
+    const asked = claudeCode.ask(session, "Give the beats.", beatsSchema, { signal: controller.signal });
+    let pid = 0;
+    for (let waited = 0; pid === 0 && waited < 5000; waited += 50) {
+      pid = Number(await readFile(`${bin}.pid`, "utf8").catch(() => "0"));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.ok(pid > 0);
+    controller.abort();
+    await assert.rejects(asked, /stopped/);
+    let alive = true;
+    for (let waited = 0; alive && waited < 3000; waited += 50) {
+      try {
+        process.kill(pid, 0);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      } catch {
+        alive = false;
+      }
+    }
+    assert.equal(alive, false);
+  } finally {
+    delete process.env.RECAPP_CLAUDE_BIN;
+  }
+});

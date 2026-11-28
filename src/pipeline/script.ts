@@ -88,6 +88,7 @@ export const script: Stage = {
     const answer = await adapter.ask<Presentation>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope?.kind === "changes"), PRESENTATION_SCHEMA, {
       copyId: recap.copyId,
       model: recap.options.model ?? undefined,
+      signal: context.signal,
     });
     const dropped = showMode(recap.brief?.run) === "diagrams" ? withoutBrowserBeats(answer.data) : 0;
     if (answer.data.points.length === 0) throw new Error("The copy returned a show with no points");

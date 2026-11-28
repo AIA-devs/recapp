@@ -110,6 +110,7 @@ export const brief: Stage = {
     await context.note(`Copying the thread and reading it: ${plural(turns.length, "message", "messages")} from the user. A long thread takes ten minutes or more.`);
     const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language, scope), scope ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA, {
       model: recap.options.model ?? undefined,
+      signal: context.signal,
     });
     const { notWrittenByPerson, ...written } = answer.data;
     const person = fromPerson(turns, !scope && Array.isArray(notWrittenByPerson) ? notWrittenByPerson : []);
