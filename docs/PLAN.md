@@ -280,11 +280,12 @@ Between the two parts:
 - Sound (S3a provides `web/src/voice/sound.ts`): `useSound() -> { muted, volume, setMuted, setVolume }`, kept in the viewer's browser. Narration and spoken answers both obey it.
 - Who may make sound: narration only while the show is playing; an answer only while the show is paused for its question. Speech stops when the show plays again or the viewer goes back.
 - Availability (S3b): `GET /api/recaps/:id/voice` returns `{ provider: string | null, speak: boolean, transcribe: boolean }`.
+- The page records one utterance at a time and sends it whole; RECAPP does not keep a stream open to the voice service.
 - Transcription (S3b): `POST /api/recaps/:id/voice/transcribe` with the recording as the body (`audio/webm`, `audio/mp4`, `audio/ogg` or `audio/wav`, at most 2 MB) returns `{ text, language }`. 409 when there is no voice provider, 413, 415, and 429 beyond twelve a minute per recap.
 - Spoken answers (S3b): `POST /api/recaps/:id/questions` accepts `"spoken": true`. The server then speaks the answer sentence by sentence while it streams: marks of formatting, code blocks and moment links are not read out, and at most 1,500 characters per answer are spoken. `Question` gains `speech: { file, durationMs, text }[]`, and the event stream carries `speech`: `{ id, index, file, durationMs, text }`.
 - The key never reaches the browser: the page talks only to RECAPP.
 
-Who owns which files: S3a owns `src/pipeline/narration*`, the timeline in `src/presentation.ts`, `src/player/*`, `web/src/player/*`, `web/src/voice/sound*`, the recordings route, and the changes the no-stop rule forces on existing e2e checks. S3b owns the transcription and availability routes, the speech of answers under `src/ask/` and `web/src/ask/`, and `web/src/voice/microphone*`. Both add one line each to `src/daemon.ts` and `src/e2e/run.ts`, a field each to the shared types, and a section each to `README.md`.
+Who owns which files: S3a owns `src/pipeline/narration*`, the timeline in `src/presentation.ts`, `src/player/*`, `web/src/player/*`, `web/src/voice/sound*`, the recordings route, and the changes the no-stop rule forces on existing e2e checks. S3b owns the transcription and availability routes, the speech of answers under `src/ask/`, the side panel (`web/src/panel/*`, `web/src/ask/*`) and everything else under `web/src/voice/`. Both add one line each to `src/daemon.ts` and `src/e2e/run.ts`, a field each to the shared types, and a section each to `README.md`.
 
 The secret: on the server of the people the key is in `~/.recapp/elevenlabs.key`, readable by its owner only. Never print it, log it, commit it, copy it into a fixture, a URL, an error message or an e2e folder. Tests and the e2e use `RECAPP_VOICE=fake`. Calls to the real service happen only in a check that is asked for explicitly, and stay under 1,500 characters per thread.
 
@@ -298,9 +299,10 @@ The secret: on the server of the people the key is in `~/.recapp/elevenlabs.key`
 | S4 | Live page and viewer input, sleep and wake | Fable high, hard |
 | S5 | Questions and answers with actions on the live page | Fable high, hard |
 | S6 | Change requests: collect, review, send | Opus xhigh |
-| S3 | Voice: spoken narration (S3a) and voice questions (S3b), ElevenLabs | Opus xhigh |
+| S3 | Voice: spoken narration (S3a) and the voice conversation (S3b), ElevenLabs | Opus xhigh, S3b Fable high |
 | S7 | Visuals library plugged in | Opus xhigh |
 | S8 | Install flow, and the recap of this night made with RECAPP | Opus xhigh |
+| S9 | A second demo thread: a request form on a mock landing page | Opus high |
 
 The stages keep their names, but S3 now runs after S6. Decided by the core orchestrator at 22:44 UTC on 2026-11-27: S1 took 95 minutes instead of 60, there is no voice key tonight, and narration through the browser's own voice gives the people the least per hour of work. The live page, questions and change requests come first.
 
@@ -331,13 +333,15 @@ S3a, narration:
 
 Accepted when, with the fake voice in `npm run e2e`: every `say` beat has a recording and the timeline is the sum the rules give; the show plays through every point without stopping; after play, pause, seeking back and forth and a point change the audio position is within 150 ms of the player's clock; preparing the same thread again makes no new call to the provider. With the real key, in a check that is asked for explicitly: one short recap is spoken. Questions, the live page and change requests still pause the show and return to the moment.
 
-S3b, voice questions:
+S3b, the voice conversation. Andrei on 2026-11-28: the right side shows a microphone first, not text; the text opens by a button; the show pauses the moment he starts to speak; he sees his own words for a moment, then the answer in their place, never a growing list; the whole history is in a separate tab; and above all the voice has to work.
 
-- A microphone control in the Ask tab and one key held down anywhere on the page: recording starts, the show pauses at that moment, releasing sends the recording to RECAPP, which has it transcribed and asks the question.
-- An answer to a spoken question is spoken too, sentence by sentence while it is still being written, through the same speech cache, and kept with the question.
-- Where the browser gives no microphone (a page that is neither https nor localhost) the control is replaced by a note that says so.
+- The side panel opens on a voice view: one large microphone that moves with the level of the viewer's voice, a line that says what is happening (listening, hearing you, thinking, answering), and one text: the viewer's last words, replaced by the answer when it comes. A button opens the text panels (Brief, the history of questions, Changes) and another one closes them again.
+- Hands-free by default: the microphone listens all the time. When the viewer starts to speak the show pauses at once and the recording begins a little before the first sound. When they stop, the recording goes to RECAPP, which has it transcribed and asks the question at the moment the speech began.
+- The answer is spoken sentence by sentence while it is still being written, through the same speech cache, and kept with the question. Speaking while an answer plays stops the answer and starts a new question. About two seconds after an answer has been spoken the show goes on from where it was left, unless the viewer speaks again or the copy acted on the live page.
+- The narrator's own voice from the loudspeakers must not start a question: the browser's echo cancellation is on, and a sound has to last long enough and be loud enough to count as speech. A switch turns hands-free off; then the microphone listens only while it is held (pointer or one key).
+- Where the browser gives no microphone (a page that is neither https nor localhost) or the viewer refuses it, the voice view says so and what to do, and the text panels work as before.
 
-Accepted when, with Chromium's fake microphone and the fake voice in `npm run e2e`: a held control records and a release sends; the transcript becomes a question at the moment the recording began; the answer's speech arrives in order and is played; the show stays paused and Back stops the speech. Transcription refuses a request without the key from another machine, a body that is too large or of the wrong type, and more than twelve a minute. With the real key, in a check that is asked for explicitly: a spoken question is transcribed and answered.
+Accepted when, with Chromium's fake microphone and the fake voice in `npm run e2e`: speech from the fake microphone pauses the show and becomes a question at the moment it began; the voice view shows the transcript and then the answer in its place; the answer's speech arrives in order and is played; the show goes on afterwards; the history tab lists the question and its answer; with the switch off nothing is recorded until the control is held. Narration played by the page does not start a question in that run. Transcription refuses a request without the key from another machine, a body that is too large or of the wrong type, and more than twelve a minute. With the real key, in a check that is asked for explicitly: a spoken question is transcribed and answered.
 
 ### S4. Live page and viewer input, sleep and wake
 
@@ -376,6 +380,16 @@ Accepted when: a server-only change in the demo project is explained by an anima
 - RECAPP is run on the orchestrator thread, so the night's work is ready to watch in the morning.
 
 Accepted when: the recap of the night opens, plays, and shows the product that was built.
+
+### S9. A second demo: a request form on a mock landing page
+
+Asked for by Andrei on 2026-11-28: showing RECAPP through RECAPP confuses the person who builds RECAPP. A plain invented project is clearer.
+
+- `demo/landing/`: the landing page of an invented small business, in Russian, with its own tiny server, `npm start` on the port in `PORT`, and `npm run reset`. Without the form at first.
+- `demo/landing-thread.json`: a thread, in Russian, in which the person asks for an "Оставить заявку" form: the fields and their checks, what the visitor sees after sending, where requests are kept and a page that lists them, and one rule on the server with nothing to click (a limit on requests from one phone number), so the show has a point for an animated visual.
+- The harness makes this thread beside the Idea board thread, not in its place: `npm run demo:thread -- --demo landing` prints the session and the folder to hand to `recapp start`. The end-to-end run keeps using the Idea board.
+
+Accepted when: the thread builds the form in a real Claude Code session, a recap of it has browser steps that fill and send the form and at least one point without browser steps, and the Idea board thread and the showcase are untouched.
 
 ## Cut-off
 
