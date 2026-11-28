@@ -71,6 +71,7 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 | `RECAPP_ALLOW_RESET` | not set | Set to `1` where `recapp start` is run to allow the data reset for that recap, the same as `--reset`. The local process itself never reads it. |
 | `RECAPP_LIVE_IDLE_MS` | `600000` | How long the live page of a recap may go unused before its product and browser are stopped. |
 | `RECAPP_REMOTE_CHANGES` | unset | `1` lets a viewer with the key send change requests to the copy, and start the recap of that work, from another machine. Without it only this machine can. |
+| `RECAPP_CHANGES` | unset | `collect` turns change requests into feedback, for a public demo: Send in the review keeps the confirmed requests, with their moments and pictures, in `feedback/` in the RECAPP home, marks them as sent to the recapp team and tells the viewer so. The copy of the thread is never asked to carry anything out, so Send is accepted from another machine too. Unset, change requests work as described above. |
 
 ## Voice
 
@@ -145,6 +146,8 @@ The voice conversation is checked in `npm run e2e` with the fake voice and Chrom
 `npm run e2e:install` installs the skill into a temporary project, runs Claude Code there headlessly with the prompt `/recapp` and a stand-in `recapp` on the PATH, and fails unless the skill made it run `recapp start` from inside the session.
 
 `npm run showcase` prepares `.recapp/showcase/`, a RECAPP home that holds a finished recap of the demo thread, making the thread and the recap first if they are missing, and prints the command that serves that home on the port in `PORT` and the path of the recap page. It is the product to show when RECAPP itself is recapped. It checks that the command serves the recap while a RECAPP process on port 4821, if one runs, keeps running untouched.
+
+`npm run tour` builds the recap that recapp.space plays: a show in which RECAPP presents itself, written by hand in `landing/tour/show.json` instead of by a copy of a thread, over the static pages in `landing/tour/pages/`. The pipeline's own stages take the brief, the show and the visuals from that file, check every visual with the library, record the browser steps and speak the narration. The copy that answers questions on it is a fork of a Claude Code session started in the repository that has read this README, the report in the first point and any file given with `--brief`, such as the product brief. `--home` sets the RECAPP home (`RECAPP_HOME` or `.recapp/tour` otherwise), `--model` the model of that session (`sonnet` by default). Building again replaces the same recap, so its address stays; `--new` makes another one. The build fails unless every step was shown, every visual drawn and every line spoken. Serve that home with `RECAPP_CHANGES=collect`.
 
 The show is recorded with Playwright. If its browser is missing, run `npx playwright install chromium`.
 
