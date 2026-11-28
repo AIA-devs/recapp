@@ -342,16 +342,16 @@ async function main(summary: Summary): Promise<void> {
     problems.push(...player.problems);
     warnings.push(...player.warnings);
     log(player.problems.length === 0 ? "The player plays, stops between points and seeks back" : "The player check found problems");
-    const drawn = await checkVisuals(recapp.url(`/r/${id}`), recap, screensDir);
-    summary.screenshots.push(...drawn.screenshots);
-    problems.push(...drawn.problems);
-    warnings.push(...drawn.warnings);
-    log(drawn.problems.length === 0 ? "The visual is drawn, plays its step, and seeking puts it at the right step" : "The visual check found problems");
     problems.push(...(await checkLive(recapp.url(`/api/recaps/${id}/live`), recap, recapp.child.pid, screensDir, summary.screenshots, log)));
     problems.push(...(await checkLiveUi(recapp.url(`/r/${id}`), recapp.url(`/api/recaps/${id}/live`), recap, screensDir, summary.screenshots, log)));
     problems.push(...(await checkAskUi(recapp.url(`/r/${id}`), recap, screensDir, summary.screenshots, log)));
     problems.push(...(await checkAsk(recapp.url(""), recap, log)));
     problems.push(...(await checkLiveAsk(recapp.url(`/r/${id}`), recapp.url(`/api/recaps/${id}/live`), recap, screensDir, summary.screenshots, log)));
+    const drawn = await checkVisuals(recapp.url(`/r/${id}`), recap, screensDir);
+    summary.screenshots.push(...drawn.screenshots);
+    problems.push(...drawn.problems);
+    warnings.push(...drawn.warnings);
+    log(drawn.problems.length === 0 ? "The visual is drawn, plays its step, and seeking puts it at the right step" : "The visual check found problems");
     problems.push(...(await checkAccess(recapp.port, home, id, log)));
   } catch (error) {
     const signal = stoppingSignal();
