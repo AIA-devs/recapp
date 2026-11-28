@@ -13,13 +13,13 @@ This line becomes **ready to embed** when V1 and V2 are accepted.
 
 | Stage | State | Commit | Updated | Notes |
 | --- | --- | --- | --- | --- |
-| V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Accepted at spec 0.5 after four review rounds. The spec is now 0.18: later versions record the core's answers, what the reviews of the template contracts added to section 3.10, and what the reviews of the built engine changed in sections 3.7, 5 and 13 |
+| V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Accepted at spec 0.5 after four review rounds. The spec is now 0.20: later versions record the core's answers, what the reviews of the template contracts added to section 3.10, and what the two review rounds of the built engine changed in sections 3.7, 3.9, 5 and 13 |
 | V1 Engine and the flow template | fixing after review round 2; preview pushed | efcc000 | 2026-11-28 02:50 | Round 2: logic, API and delivery 1 blocking; the picture 3 blocking. The builder is fixing. An updated build will be pushed when the fixes are in; the API of section 12 does not change |
-| V2 The viewer, the agent, first delivery | todo | | | The stage the core's S7 waits for |
+| V2 The viewer and the agent, final delivery | todo | | 2026-11-28 02:56 | Starts when V1 is accepted. The delivery layer of section 12 is already in the V1 preview, which the core's S7 embeds |
 | V3 Generation kit and simulator | accepted | 54517e8 | 2026-11-28 02:35 | In `visuals/gen/`, see its README. Two review rounds; the second judged 19 generated visuals against the code of eight real repositories and found all 19 true. 154 tests. A mode for a model that already knows the work costs about half as much as the mode for a model that knows nothing. It reads the library's real catalog, so today it offers only `flow` |
-| V4 Templates: sequence, pipeline, states, timeline | contracts in review | | 2026-11-27 23:22 | `visuals/spec/states.md`, `timeline.md`: review round 2 running. Building starts after V1 |
-| V5 Templates: table, schema, chart | contracts being written | | 2026-11-27 23:22 | `chart.md`: being revised after review round 1. `schema.md`: first draft |
-| V6 Templates: code, tree, buckets, layout, checklist | contracts being written | | 2026-11-27 23:22 | `checklist.md`: accepted in round 1, round 2 running. `code.md`: being revised. `tree.md`, `buckets.md`, `layout.md`: first drafts |
+| V4 Templates: sequence, pipeline, states, timeline | contracts accepted, not built | | 2026-11-28 02:56 | Building starts when V1 is accepted, at most three code tasks at once |
+| V5 Templates: table, schema, chart | contracts accepted, not built | | 2026-11-28 02:56 | After V4 |
+| V6 Templates: code, tree, buckets, layout, checklist | contracts accepted, not built | | 2026-11-28 02:56 | After V5 |
 | V7 Composition | todo | | | |
 | V8 Kit and polish | todo | | | |
 
@@ -38,6 +38,16 @@ All nine contracts are accepted, each with a size estimate for the size budget o
 | `tree` | accepted after two review rounds | 2026-11-28 00:30 |
 | `buckets` | accepted after two review rounds | 2026-11-28 00:50 |
 | `layout` | accepted after two review rounds | 2026-11-28 00:50 |
+
+## Generation guidance for the nine templates
+
+What a model reads to choose and write a scene of `states`, `timeline`, `chart`, `code`, `checklist`, `schema`, `tree`, `buckets` and `layout`. Written by the authors of the contracts into `visuals/spec/guidance/`, not committed yet.
+
+| What | State | Updated |
+| --- | --- | --- |
+| Review round 1, `visuals/reviews/G1-guidance-round-1.md` | 4 blocking, all fixed | 2026-11-28 02:28 |
+| Review round 2, `visuals/reviews/G1-guidance-round-2.md` | eight files accepted, `buckets` sent back with 1 blocking; 7 of 30 new descriptions of work still lead to a wrong or split choice of template. The authors are fixing | 2026-11-28 02:56 |
+| The kit in `visuals/gen/` made ready for the nine | in work by the V3 builder; the kit will offer a template only when the library draws and validates it | 2026-11-28 02:56 |
 
 ## For the core
 
