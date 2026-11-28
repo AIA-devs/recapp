@@ -1,5 +1,6 @@
 import type { Box, Failure, Point, PointScene, Presentation, Segment, Snapshot, Timeline } from "../presentation.js";
-import { estimateCues, type Cue, type CueSource } from "./sentences.js";
+import { estimateCues, splitSentences, type Cue, type CueSource } from "./sentences.js";
+import { spokenCount, timeTokens, tokensOf, type TimedToken } from "./words.js";
 import { segmentIndexAt, SWAP_AT } from "./timeline.js";
 
 export const MOVE_UNTIL = 0.6;
@@ -40,6 +41,7 @@ export interface Picture {
 export interface ShowCue extends Cue {
   segmentIndex: number;
   acting: boolean;
+  words?: TimedToken[];
 }
 
 export type StageLayout = "browser" | "split" | "diagram";
@@ -76,6 +78,7 @@ export interface Frame {
   progress: number;
   cueIndex: number;
   caption: string;
+  spokenWords: number | null;
   acting: boolean;
   title: string;
   picture: Picture | null;
@@ -134,12 +137,36 @@ export function showOf(source: ShowSource, cueSource: CueSource = estimateCues):
   timeline.segments.forEach((segment, segmentIndex) => {
     const text = points[segment.pointIndex]?.beats[segment.beatIndex]?.text ?? "";
     const end = segment.clip ? Math.min(segment.end, segment.start + segment.clip.durationMs) : segment.end;
+    firstCue.push(cues.length);
+    const worded = segment.clip?.words && segment.clip.words.length > 0 ? wordCues(text, segment.start, end, segment.clip.words) : [];
+    if (worded.length > 0) {
+      for (const cue of worded) cues.push({ ...cue, segmentIndex, acting: false });
+      return;
+    }
     const found = cueSource(text, segment.start, end);
     const list = found.length > 0 ? found : [{ text, start: segment.start, end }];
-    firstCue.push(cues.length);
     for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" });
   });
   return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue, stepSince: stepSinceOf(timeline) };
+}
+
+export function wordCues(text: string, start: number, end: number, words: NonNullable<NonNullable<Segment["clip"]>["words"]>): (Cue & { words: TimedToken[] })[] {
+  const tokens = timeTokens(text, words, start);
+  const sentences = splitSentences(text);
+  const cues: (Cue & { words: TimedToken[] })[] = [];
+  let used = 0;
+  for (const sentence of sentences) {
+    const count = tokensOf(sentence).length;
+    const own = tokens.slice(used, used + count);
+    used += count;
+    if (own.length === 0) continue;
+    cues.push({ text: sentence, start: cues.length === 0 ? start : (own[0]?.at ?? start), end, words: own });
+  }
+  cues.forEach((cue, index) => {
+    const next = cues[index + 1];
+    if (next) cue.end = next.start;
+  });
+  return used === tokens.length ? cues : [];
 }
 
 export function stepSinceOf(timeline: Timeline): (number | null)[] {
@@ -189,6 +216,11 @@ export function cueIndexAt(show: Show, segmentIndex: number, time: number): numb
     if (cue && cue.start <= time) found = index;
   }
   return found;
+}
+
+export function spokenWordsAt(cue: ShowCue | undefined, time: number): number | null {
+  if (!cue?.words) return null;
+  return Math.max(1, spokenCount(cue.words, time));
 }
 
 export function imageFiles(snapshots: Snapshot[]): string[] {
@@ -246,6 +278,7 @@ export function frameAt(show: Show, time: number): Frame {
     progress,
     cueIndex,
     caption: show.cues[cueIndex]?.text ?? beat.text,
+    spokenWords: spokenWordsAt(show.cues[cueIndex], time),
     acting,
     title: point.title,
     picture,

@@ -1,5 +1,5 @@
 import type { SessionRef, UserRequest } from "./agents/types.js";
-import type { Failure, Presentation, Snapshot, Timeline } from "./presentation.js";
+import type { ClipWord, Failure, Presentation, Snapshot, Timeline } from "./presentation.js";
 
 export type StageStatus = "pending" | "running" | "done" | "failed";
 
@@ -58,6 +58,7 @@ export interface NarrationClip {
   beatIndex: number;
   file: string;
   durationMs: number;
+  words?: ClipWord[];
 }
 
 export interface Narration {
