@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "signup-rows",
+  "template": "composition",
+  "title": "Signing up writes the user first",
+  "summary": "The sign-up handler now writes the user row before it queues the welcome email; the services and the users table are shown side by side.",
+  "panels": [
+    {"id": "system", "template": "flow", "direction": "right",
+     "nodes": [
+       {"id": "browser", "kind": "client", "label": "Sign-up page"},
+       {"id": "api", "kind": "service", "label": "Accounts API", "sublabel": "POST /signup", "change": "changed"},
+       {"id": "db", "kind": "database", "label": "Postgres", "sublabel": "users"},
+       {"id": "queue", "kind": "queue", "label": "Mail queue"}
+     ],
+     "edges": [
+       {"from": "browser", "to": "api", "label": "sign up"},
+       {"from": "api", "to": "db", "label": "INSERT"},
+       {"from": "api", "to": "queue", "label": "welcome", "style": "async"}
+     ]},
+    {"id": "data", "template": "table",
+     "tables": [
+       {"id": "users", "label": "users",
+        "columns": [{"id": "id", "label": "id", "align": "right"}, {"id": "email", "label": "email"}, {"id": "verified", "label": "verified"}],
+        "rows": [{"id": "u1", "cells": {"id": 1, "email": "anna@example.com", "verified": true}}]}
+     ]}
+  ],
+  "steps": [
+    {"part": "Overview", "say": "A new customer signs up on the sign-up page. The accounts API keeps one row per customer in this table.", "tie": [{"from": "db", "to": "users"}]},
+    {"part": "Signing up", "say": "Boris signs up. The API writes his row first.", "send": [{"path": ["browser", "api", "db"], "label": "boris"}], "apply": [{"table": "users", "insert": {"id": "u2", "cells": {"id": 2, "email": "boris@example.com", "verified": false}}}], "focus": ["browser", "api", "db", "users#u2"], "tie": [{"from": "browser->api", "to": "users#u2"}]},
+    {"say": "His row starts unverified, until he opens the link in the email.", "camera": ["data"], "focus": ["users#u2.verified", "api"], "tie": [{"from": "api", "to": "users#u2.verified"}], "callout": [{"at": "users#u2.verified", "text": "Set to true by the link in the email"}]},
+    {"say": "Only then does the API queue the welcome email, so the email never names a user that is not stored.", "camera": "all", "send": [{"path": ["api", "queue"], "label": "welcome boris", "tone": "event"}], "set": {"queue": {"badge": "1 waiting"}}, "focus": ["api", "queue"]}
+  ]
+}

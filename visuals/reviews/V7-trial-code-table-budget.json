@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "id": "trial-code-table-budget",
+  "template": "composition",
+  "title": "Trial: code beside a table at the size budget",
+  "panels": [
+    {
+      "id": "source",
+      "template": "code",
+      "panes": [
+        {
+          "id": "backfill-ts",
+          "label": "db/backfill/refund-status.ts",
+          "sublabel": "backfill",
+          "start": 1,
+          "lines": [
+            "export async function backfillRefundStatus(db: Database) {",
+            {
+              "id": "select",
+              "text": "  const rows = await db.select(refunds).where(noStatus())"
+            },
+            {
+              "id": "loop",
+              "label": "each row",
+              "lines": [
+                "  for (const row of rows) {",
+                {
+                  "id": "lookup",
+                  "text": "    const state = await provider.refundState(row.providerId)"
+                },
+                {
+                  "id": "write",
+                  "text": "    await db.update(refunds, row.id, { status: state })"
+                },
+                "  }"
+              ]
+            },
+            "}"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "template": "table",
+      "tables": [
+        {
+          "id": "refunds",
+          "label": "refunds",
+          "columns": [
+            {
+              "id": "id",
+              "label": "id",
+              "align": "right"
+            },
+            {
+              "id": "order",
+              "label": "order_id",
+              "align": "right"
+            },
+            {
+              "id": "provider",
+              "label": "provider_id"
+            },
+            {
+              "id": "amount",
+              "label": "amount",
+              "align": "right"
+            },
+            {
+              "id": "status",
+              "label": "status"
+            }
+          ],
+          "rows": [
+            {
+              "id": "r1",
+              "cells": {
+                "id": 7,
+                "order": 1038,
+                "provider": "re_1Hh2kQ",
+                "amount": "12.00",
+                "status": null
+              }
+            },
+            {
+              "id": "r2",
+              "cells": {
+                "id": 8,
+                "order": 1040,
+                "provider": "re_1Hh9xT",
+                "amount": "5.50",
+                "status": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "say": "The backfill reads every refund that has no status yet.",
+      "focus": [
+        "select",
+        "refunds.status"
+      ],
+      "tie": [
+        {
+          "from": "select",
+          "to": "refunds.status"
+        }
+      ]
+    },
+    {
+      "say": "For each row it asks the provider what happened to the refund.",
+      "focus": [
+        "lookup",
+        "refunds.provider"
+      ],
+      "callout": [
+        {
+          "at": "lookup",
+          "text": "One call per row, at most ten a second"
+        }
+      ],
+      "tie": [
+        {
+          "from": "lookup",
+          "to": "refunds.provider"
+        }
+      ]
+    },
+    {
+      "say": "It writes the answer into the row.",
+      "apply": [
+        {
+          "table": "refunds",
+          "update": "r1",
+          "cells": {
+            "status": "succeeded"
+          }
+        },
+        {
+          "table": "refunds",
+          "update": "r2",
+          "cells": {
+            "status": "failed"
+          }
+        }
+      ],
+      "focus": [
+        "write",
+        "refunds.status"
+      ],
+      "tie": [
+        {
+          "from": "write",
+          "to": "refunds.status"
+        }
+      ]
+    }
+  ]
+}
