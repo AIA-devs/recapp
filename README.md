@@ -72,6 +72,7 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 | `RECAPP_LIVE_IDLE_MS` | `600000` | How long the live page of a recap may go unused before its product and browser are stopped. |
 | `RECAPP_REMOTE_CHANGES` | unset | `1` lets a viewer with the key send change requests to the copy, and start the recap of that work, from another machine. Without it only this machine can. |
 | `RECAPP_EMBED_ORIGINS` | unset | Origins, separated by commas (`http://claude-box:4872`), of pages that show the player in a frame. They are added to `frame-ancestors` of the recap page and of the live product, so the live page works inside them too; the recap page then may be framed only by RECAPP itself and these origins. Without it nothing changes. |
+| `RECAPP_EMBED_PORT` | unset | The first port the live product's proxy tries. It takes the first free one of the ten ports from there, and any free port when all ten are taken. Set it when RECAPP is reached through an ssh tunnel, and forward those ten ports as well. |
 | `RECAPP_CHANGES` | unset | `collect` turns change requests into feedback, for a public demo: Send in the review keeps the confirmed requests, with their moments and pictures, in `feedback/` in the RECAPP home, marks them as sent to the recapp team and tells the viewer so. The copy of the thread is never asked to carry anything out, so Send is accepted from another machine too. Unset, change requests work as described above. |
 
 ## Voice
