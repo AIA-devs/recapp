@@ -11,7 +11,7 @@ export const SIGN = {
   point: 14,
   pointWidth: 6,
   bracket: 10,
-  inset: { select: 2, focus: 5, point: 1 },
+  inset: { select: 4, focus: 0.75, point: 1.5, bracket: 6 },
   lineBracket: 7,
   pointerGap: 5,
   back: { radius: 11, gap: 6 },
@@ -27,6 +27,9 @@ export const SIGN_CSS = `
 .rv-root .rv-sign-focus { stroke: var(--rv-ring); stroke-width: 2.2; stroke-dasharray: 0.01 4.6; stroke-linecap: round; }
 .rv-root .rv-sign-point { stroke: var(--rv-accent-line); stroke-opacity: 0.38; stroke-width: ${String(SIGN.pointWidth)}; }
 .rv-root .rv-sign-line { stroke-linecap: butt; stroke-linejoin: round; }
+.rv-root .rv-sign-inset.rv-sign-select, .rv-root .rv-sign-inset.rv-sign-hover { stroke-width: 1.4; }
+.rv-root .rv-sign-inset.rv-sign-bracket { stroke-width: 2.2; }
+.rv-root .rv-sign-inset.rv-sign-focus { stroke-width: 1.8; stroke-dasharray: 0.01 3.6; }
 .rv-root .rv-sign-line.rv-sign-select { stroke-opacity: 0.45; stroke-width: 8; }
 .rv-root .rv-sign-line.rv-sign-hover { stroke-opacity: 0.5; stroke-width: 8; }
 .rv-root .rv-sign-line.rv-sign-focus { stroke-opacity: 0.2; stroke-width: 16; stroke-dasharray: none; }
@@ -228,12 +231,13 @@ export class SignLayer {
       return rectPath(g.x, g.y, g.width, g.height, Math.max(0, radius + by));
     };
     const at = inset ? SIGN.inset : { select: SIGN.select, focus: SIGN.focus, point: SIGN.point };
-    const sign = inset ? -1 : 1;
-    show(view.point, entry.pointed, "rv-sign-point", ring(sign * at.point));
-    show(view.focus, entry.focused, "rv-sign-focus", ring(sign * at.focus));
-    show(view.hover, hovered, "rv-sign-hover", ring(sign * at.select));
-    show(view.select, entry.selected, "rv-sign-select", ring(sign * at.select));
-    show(view.bracket, entry.selected, "rv-sign-bracket", brackets(grow(r, sign * at.select), SIGN.bracket));
+    const sign = inset ? -scale : 1;
+    const kind = inset ? "rv-sign-inset " : "";
+    show(view.point, entry.pointed, `${kind}rv-sign-point`, ring(sign * at.point));
+    show(view.focus, entry.focused, `${kind}rv-sign-focus`, ring(sign * at.focus));
+    show(view.hover, hovered, `${kind}rv-sign-hover`, ring(sign * at.select));
+    show(view.select, entry.selected, `${kind}rv-sign-select`, ring(sign * at.select));
+    show(view.bracket, entry.selected, `${kind}rv-sign-bracket`, brackets(grow(r, sign * at.select), inset ? SIGN.inset.bracket : SIGN.bracket));
     const out = inset ? SIGN.pointerGap : SIGN.point + SIGN.pointWidth / 2 + 1;
     const corner = { x: r.x - out * 0.72, y: r.y - out * 0.72 };
     this.pointer(view, entry.pointed && first, corner, 180);
