@@ -62,7 +62,7 @@ const Wh = ["appear", "disappear", "set", "mark", "focus", "pulse", "callout", "
   main: 800,
   short: 300,
   message: 500,
-  packetPerEdge: 1200,
+  packetPerEdge: 2e3,
   wait: 300,
   pause: 1500,
   reduced: 200,
