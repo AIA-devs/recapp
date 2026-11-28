@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { localOnlyProblem, overallStatus, PROXY_HEADER } from "./daemon.js";
+import { localOnlyProblem, optionalFlag, overallStatus, PROXY_HEADER } from "./daemon.js";
 import type { Recap, StageStatus } from "./recap.js";
 
 function recapWith(statuses: StageStatus[]): Recap {
@@ -8,7 +8,7 @@ function recapWith(statuses: StageStatus[]): Recap {
     id: "0123abcd",
     createdAt: "2026-11-27T22:00:00.000Z",
     session: { agent: "claude-code", sessionId: "session-1234", cwd: "/tmp" },
-    options: { model: null, language: null },
+    options: { model: null, language: null, reset: false },
     stages: statuses.map((status, index) => ({ name: `stage${index}`, status, note: null, error: null, startedAt: null, finishedAt: null })),
     requests: [],
     brief: null,
@@ -48,4 +48,12 @@ test("local-only actions are refused when they come through a proxy such as the 
   for (const header of [PROXY_HEADER, "x-forwarded-for", "forwarded", "via"]) {
     assert.match(localOnlyProblem("127.0.0.1", { host: "127.0.0.1:4821", [header]: "1" }) ?? "", /through a proxy/, header);
   }
+});
+
+test("the reset permission in a request is true, false or left out", () => {
+  assert.equal(optionalFlag(true, "reset"), true);
+  assert.equal(optionalFlag(false, "reset"), false);
+  assert.equal(optionalFlag(undefined, "reset"), false);
+  assert.equal(optionalFlag(null, "reset"), false);
+  for (const value of ["true", 1, "", {}]) assert.throws(() => optionalFlag(value, "reset"), /"reset" must be true or false/);
 });

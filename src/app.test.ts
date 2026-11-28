@@ -1,11 +1,28 @@
 import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { freePort, groupListensOn, planLaunch, setPortVariable, startApp, stopAllApps, withPort } from "./app.js";
+import {
+  freePort,
+  groupListensOn,
+  killAllAppsNow,
+  ownerMark,
+  parseOwnerMark,
+  planLaunch,
+  PRODUCT_OWNER,
+  runReset,
+  setPortVariable,
+  startApp,
+  stopAllApps,
+  stopLeftProducts,
+  trackedGroups,
+  withPort,
+} from "./app.js";
+import { withoutSessionVars } from "./env.js";
 
 const hasProc = (() => {
   try {
@@ -200,4 +217,152 @@ test("kills a product that ignores SIGTERM when everything is stopped", async ()
   const app = await startApp(plan, dir, join(dir, "app.log"));
   await stopAllApps(300);
   assert.ok(await gone(app.url));
+});
+
+const DIES_ON_REQUEST = `require("http").createServer((q, s) => { s.end("ok"); if (q.url === "/die") setTimeout(() => process.exit(0), 20); }).listen(Number(process.env.PORT), "127.0.0.1")`;
+
+async function settled(promise: Promise<void>, limitMs: number): Promise<boolean> {
+  return Promise.race([promise.then(() => true), new Promise<boolean>((resolve) => setTimeout(() => resolve(false), limitMs))]);
+}
+
+async function untilTracked(count: number): Promise<boolean> {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if (trackedGroups() === count) return true;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return false;
+}
+
+test("says when the product has exited after it was stopped", async () => {
+  const dir = await folder();
+  const tracked = trackedGroups();
+  const plan = planLaunch({ start: server(SERVE_PORT), url: "http://127.0.0.1:1", portEnv: "PORT" }, await freePort());
+  const app = await startApp(plan, dir, join(dir, "app.log"));
+  assert.equal(trackedGroups(), tracked + 1);
+  assert.equal(await settled(app.exited, 200), false);
+  await app.stop();
+  assert.equal(await settled(app.exited, 2000), true);
+  assert.equal(trackedGroups(), tracked);
+});
+
+test("says when the product died on its own, forgets its group and signals nothing afterwards", async () => {
+  const dir = await folder();
+  const tracked = trackedGroups();
+  const plan = planLaunch({ start: server(DIES_ON_REQUEST), url: "http://127.0.0.1:1", portEnv: "PORT" }, await freePort());
+  const app = await startApp(plan, dir, join(dir, "app.log"));
+  assert.equal(trackedGroups(), tracked + 1);
+  await fetch(`${app.url}/die`).catch(() => null);
+  assert.equal(await settled(app.exited, 3000), true);
+  assert.ok(await untilTracked(tracked), "a group that is gone is no longer tracked");
+  const began = Date.now();
+  await app.stop();
+  await stopAllApps(300);
+  killAllAppsNow();
+  assert.ok(Date.now() - began < 200, "stopping a product that is gone waits for nothing");
+  assert.equal(trackedGroups(), tracked);
+});
+
+test("keeps tracking a product whose first process exited until the rest is gone", { skip: !hasProc && "no /proc here" }, async () => {
+  const dir = await folder();
+  const tracked = trackedGroups();
+  const plan = planLaunch({ start: `${server(SERVE_PORT)} & exec sleep 30`, url: "http://127.0.0.1:1", portEnv: "PORT" }, await freePort());
+  const app = await startApp(plan, dir, join(dir, "app.log"));
+  process.kill(app.pid, "SIGKILL");
+  assert.equal(await settled(app.exited, 2000), true);
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(trackedGroups(), tracked + 1);
+  assert.ok(await answers(app.url));
+  await app.stop();
+  assert.ok(await gone(app.url));
+  assert.equal(trackedGroups(), tracked);
+});
+
+test("marks every product with the RECAPP process that started it", { skip: !hasProc && "no /proc here" }, async () => {
+  const dir = await folder();
+  const plan = planLaunch({ start: server(SERVE_PORT), url: "http://127.0.0.1:1", portEnv: "PORT" }, await freePort());
+  const app = await startApp(plan, dir, join(dir, "app.log"));
+  const pid = Number(await (await fetch(app.url)).text());
+  const environ = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0");
+  assert.ok(environ.includes(`${PRODUCT_OWNER}=${ownerMark()}`));
+  await app.stop();
+});
+
+test("reads the mark of the process that owns a product", () => {
+  assert.deepEqual(parseOwnerMark("4321:987654"), { pid: 4321, startTime: "987654" });
+  assert.deepEqual(parseOwnerMark(ownerMark()), { pid: process.pid, startTime: ownerMark().split(":")[1] });
+  for (const value of ["", "4321", "4321:", ":987", "0:987", "-4:987", "4321:98x", "abc:987", "4321:987:1", " 4321:987", "4321:987\n", "99999999999:1"]) {
+    assert.equal(parseOwnerMark(value), null, JSON.stringify(value));
+  }
+});
+
+function marked(mark: string, script = "setTimeout(() => {}, 30000)"): ChildProcess {
+  return spawn(process.execPath, ["-e", script], { detached: true, stdio: "ignore", env: { ...process.env, [PRODUCT_OWNER]: mark } });
+}
+
+function running(child: ChildProcess): boolean {
+  return child.exitCode === null && child.signalCode === null;
+}
+
+test("stops products a dead RECAPP process left behind and leaves the others alone", { skip: !hasProc && "no /proc here" }, async () => {
+  const ownStart = ownerMark().split(":")[1] ?? "";
+  const orphan = marked("999999999:12345");
+  const reused = marked(`${process.pid}:${ownStart === "1" ? "2" : "1"}`);
+  const stubborn = marked("999999998:12345", `process.on("SIGTERM", () => {}); setTimeout(() => {}, 30000)`);
+  const ours = marked(ownerMark());
+  const unreadable = marked("somebody else");
+  const unmarked = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { detached: true, stdio: "ignore", env: withoutSessionVars(process.env) });
+  const all = [orphan, reused, stubborn, ours, unreadable, unmarked];
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const found = await stopLeftProducts(600);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const pids = found.map((left) => left.pid);
+    for (const left of [orphan, reused, stubborn]) {
+      assert.ok(pids.includes(left.pid ?? 0), "a product of a dead owner is reported");
+      assert.equal(running(left), false, "a product of a dead owner is stopped");
+    }
+    assert.equal(orphan.signalCode, "SIGTERM");
+    assert.equal(stubborn.signalCode, "SIGKILL");
+    assert.ok(found.every((left) => left.command !== ""));
+    for (const kept of [ours, unreadable, unmarked]) {
+      assert.ok(!pids.includes(kept.pid ?? 0));
+      assert.equal(running(kept), true, "a process of a live owner, or without a readable mark, is left alone");
+    }
+    assert.ok(!pids.includes(process.pid));
+  } finally {
+    for (const child of all) if (running(child)) child.kill("SIGKILL");
+  }
+});
+
+test("runs the reset command in the project folder and keeps its output in the log", async () => {
+  const dir = await folder();
+  const logPath = join(dir, "app.log");
+  await runReset("echo cleaning the board && echo clean > state.txt", dir, logPath);
+  assert.equal(readFileSync(join(dir, "state.txt"), "utf8").trim(), "clean");
+  const log = readFileSync(logPath, "utf8");
+  assert.match(log, /\$ echo cleaning the board && echo clean > state.txt/);
+  assert.match(log, /cleaning the board/);
+});
+
+test("a reset command that fails is reported with what it printed", async () => {
+  const dir = await folder();
+  await assert.rejects(runReset("echo the data file is locked >&2; exit 3", dir, join(dir, "app.log")), (error: Error) => {
+    assert.match(error.message, /The reset command "echo the data file is locked >&2; exit 3" ended with code 3/);
+    assert.match(error.message, /the data file is locked/);
+    return true;
+  });
+});
+
+test("a reset command that hangs is stopped", async () => {
+  const dir = await folder();
+  const tracked = trackedGroups();
+  const began = Date.now();
+  await assert.rejects(runReset("echo waiting; sleep 30", dir, join(dir, "app.log"), 400), /did not finish within 0\.4 s, so it was stopped\nwaiting/);
+  assert.ok(Date.now() - began < 3000);
+  assert.ok(await untilTracked(tracked));
+});
+
+test("a reset command that cannot be started is reported", async () => {
+  const dir = await folder();
+  await assert.rejects(runReset("true", join(dir, "missing"), join(dir, "app.log")), /Could not run the reset command "true"/);
 });

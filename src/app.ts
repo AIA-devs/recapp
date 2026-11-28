@@ -1,12 +1,16 @@
 import { spawn } from "node:child_process";
 import { closeSync, openSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { appendFile, readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { withoutSessionVars } from "./env.js";
 
 const READY_TIMEOUT_MS = 90_000;
 const POLL_MS = 500;
 const STOP_GRACE_MS = 3000;
+const GONE_POLL_MS = 500;
+const RESET_TIMEOUT_MS = 60_000;
+const RESET_OUTPUT_LIMIT = 8000;
+const CLOSE_WAIT_MS = 300;
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const LEADING_ASSIGNMENT = /^([A-Za-z_][A-Za-z0-9_]*)=('[^']*'|"[^"$`\\]*"|[^\s'"$`\\;&|()<>{}]*)(\s+|$)/;
@@ -15,6 +19,7 @@ export interface RunningApp {
   url: string;
   pid: number;
   ownerChecked: boolean;
+  exited: Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -32,7 +37,19 @@ export interface RunSpec {
   portEnv: string;
 }
 
-const groups = new Set<number>();
+export const PRODUCT_OWNER = "RECAPP_PRODUCT_OWNER";
+
+export interface OwnerMark {
+  pid: number;
+  startTime: string;
+}
+
+export interface LeftProduct {
+  pid: number;
+  command: string;
+}
+
+const groups = new Map<number, { leaderExited: boolean }>();
 
 export function withPort(url: string, port: number): string {
   const address = new URL(url);
@@ -116,25 +133,77 @@ function listeningInodes(port: number): Set<string> | null {
   return readable ? inodes : null;
 }
 
-function groupOf(pid: number): number | null {
+function statFields(pid: number): string[] | null {
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-    const group = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[2]);
-    return Number.isInteger(group) ? group : null;
+    return stat.slice(stat.lastIndexOf(")") + 2).split(" ");
   } catch {
     return null;
   }
 }
 
-export function groupListensOn(group: number, port: number): boolean | null {
-  const inodes = listeningInodes(port);
-  if (inodes === null) return null;
-  let pids: number[];
+function groupOf(pid: number): number | null {
+  const group = Number(statFields(pid)?.[2]);
+  return Number.isInteger(group) ? group : null;
+}
+
+function startTimeOf(pid: number): string | null {
+  const fields = statFields(pid);
+  if (!fields || fields[0] === "Z" || fields[0] === "X") return null;
+  return fields[19] ?? null;
+}
+
+function processIds(): number[] | null {
   try {
-    pids = readdirSync("/proc").map(Number).filter((pid) => Number.isInteger(pid) && pid > 0);
+    return readdirSync("/proc")
+      .map(Number)
+      .filter((pid) => Number.isInteger(pid) && pid > 0);
   } catch {
     return null;
   }
+}
+
+function markOf(pid: number): string | null {
+  try {
+    const entry = readFileSync(`/proc/${pid}/environ`, "utf8")
+      .split("\0")
+      .find((line) => line.startsWith(`${PRODUCT_OWNER}=`));
+    return entry === undefined ? null : entry.slice(PRODUCT_OWNER.length + 1);
+  } catch {
+    return null;
+  }
+}
+
+function commandOf(pid: number): string {
+  try {
+    return readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").join(" ").trim();
+  } catch {
+    return "";
+  }
+}
+
+let ownMark: string | null = null;
+
+export function ownerMark(): string {
+  ownMark ??= `${process.pid}:${startTimeOf(process.pid) ?? "0"}`;
+  return ownMark;
+}
+
+export function parseOwnerMark(value: string): OwnerMark | null {
+  const match = /^([1-9]\d{0,9}):(\d{1,20})$/.exec(value);
+  if (!match) return null;
+  return { pid: Number(match[1]), startTime: match[2] ?? "" };
+}
+
+function ownerAlive(mark: OwnerMark): boolean {
+  return startTimeOf(mark.pid) === mark.startTime;
+}
+
+export function groupListensOn(group: number, port: number): boolean | null {
+  const inodes = listeningInodes(port);
+  if (inodes === null) return null;
+  const pids = processIds();
+  if (pids === null) return null;
   for (const pid of pids) {
     if (groupOf(pid) !== group) continue;
     let fds: string[];
@@ -172,12 +241,45 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function groupCarriesMark(group: number): boolean | null {
+  const pids = processIds();
+  if (pids === null) return null;
+  const mark = ownerMark();
+  return pids.some((pid) => groupOf(pid) === group && markOf(pid) === mark);
+}
+
+function stillOurs(group: number): boolean {
+  const state = groups.get(group);
+  if (!state) return false;
+  if (!groupAlive(group) || (state.leaderExited && groupCarriesMark(group) === false)) {
+    groups.delete(group);
+    return false;
+  }
+  return true;
+}
+
+function forgetWhenGone(group: number): void {
+  if (!groups.has(group) || !stillOurs(group)) return;
+  setTimeout(() => forgetWhenGone(group), GONE_POLL_MS).unref();
+}
+
+function leaderExited(group: number): void {
+  const state = groups.get(group);
+  if (!state) return;
+  state.leaderExited = true;
+  forgetWhenGone(group);
+}
+
+export function trackedGroups(): number {
+  return groups.size;
+}
+
 async function stopGroup(group: number, graceMs: number): Promise<void> {
-  if (!groups.has(group)) return;
+  if (!stillOurs(group)) return;
   signalGroup(group, "SIGTERM");
   const deadline = Date.now() + graceMs;
   while (groupAlive(group) && Date.now() < deadline) await sleep(100);
-  if (groupAlive(group)) {
+  if (stillOurs(group)) {
     signalGroup(group, "SIGKILL");
     const killed = Date.now() + 1000;
     while (groupAlive(group) && Date.now() < killed) await sleep(50);
@@ -186,11 +288,109 @@ async function stopGroup(group: number, graceMs: number): Promise<void> {
 }
 
 export async function stopAllApps(graceMs = STOP_GRACE_MS): Promise<void> {
-  await Promise.all([...groups].map((group) => stopGroup(group, graceMs)));
+  await Promise.all([...groups.keys()].map((group) => stopGroup(group, graceMs)));
 }
 
 export function killAllAppsNow(): void {
-  for (const group of groups) signalGroup(group, "SIGKILL");
+  for (const group of [...groups.keys()]) {
+    if (stillOurs(group)) signalGroup(group, "SIGKILL");
+  }
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return startTimeOf(pid) !== null;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+function signalProcess(pid: number, signal: NodeJS.Signals): void {
+  try {
+    process.kill(pid, signal);
+  } catch {}
+}
+
+function ancestors(): Set<number> {
+  const found = new Set<number>([process.pid]);
+  for (let pid = process.ppid; pid > 1 && !found.has(pid); pid = Number(statFields(pid)?.[1])) {
+    if (!Number.isInteger(pid)) break;
+    found.add(pid);
+  }
+  return found;
+}
+
+export async function stopLeftProducts(graceMs = STOP_GRACE_MS): Promise<LeftProduct[]> {
+  const pids = processIds();
+  if (pids === null) return [];
+  const spared = ancestors();
+  const left: (LeftProduct & { mark: string })[] = [];
+  for (const pid of pids) {
+    if (spared.has(pid)) continue;
+    const mark = markOf(pid);
+    const owner = mark === null ? null : parseOwnerMark(mark);
+    if (mark === null || owner === null || ownerAlive(owner)) continue;
+    left.push({ pid, command: commandOf(pid), mark });
+  }
+  for (const { pid } of left) signalProcess(pid, "SIGTERM");
+  const deadline = Date.now() + graceMs;
+  while (left.some(({ pid }) => alive(pid)) && Date.now() < deadline) await sleep(100);
+  for (const { pid, mark } of left) {
+    if (alive(pid) && markOf(pid) === mark) signalProcess(pid, "SIGKILL");
+  }
+  return left.map(({ pid, command }) => ({ pid, command }));
+}
+
+function tailOf(text: string): string {
+  return text.trim().split("\n").slice(-12).join("\n");
+}
+
+export async function runReset(command: string, cwd: string, logPath: string, timeoutMs = RESET_TIMEOUT_MS): Promise<void> {
+  const child = spawn("bash", ["-lc", command], {
+    cwd,
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...withoutSessionVars(process.env), [PRODUCT_OWNER]: ownerMark() },
+  });
+  let output = "";
+  const collect = (chunk: string) => {
+    output = (output + chunk).slice(-RESET_OUTPUT_LIMIT);
+  };
+  child.stdout?.setEncoding("utf8").on("data", collect);
+  child.stderr?.setEncoding("utf8").on("data", collect);
+  let timedOut = false;
+  let timer: NodeJS.Timeout | null = null;
+  const ended = await new Promise<{ code: number | null; signal: NodeJS.Signals | null } | Error>((resolve) => {
+    child.once("error", (error) => resolve(error));
+    child.once("spawn", () => {
+      const group = child.pid ?? 0;
+      groups.set(group, { leaderExited: false });
+      timer = setTimeout(() => {
+        timedOut = true;
+        if (stillOurs(group)) signalGroup(group, "SIGKILL");
+      }, timeoutMs);
+    });
+    child.once("exit", (code, signal) => {
+      if (child.pid !== undefined) leaderExited(child.pid);
+      const done = () => resolve({ code, signal });
+      const waiting = setTimeout(done, CLOSE_WAIT_MS);
+      child.once("close", () => {
+        clearTimeout(waiting);
+        done();
+      });
+    });
+  });
+  if (timer) clearTimeout(timer);
+  child.stdout?.destroy();
+  child.stderr?.destroy();
+  await appendFile(logPath, `$ ${command}\n${output}${output === "" || output.endsWith("\n") ? "" : "\n"}`).catch(() => {});
+  if (ended instanceof Error) throw new Error(`Could not run the reset command "${command}": ${ended.message}`);
+  if (timedOut) throw new Error(`The reset command "${command}" did not finish within ${timeoutMs / 1000} s, so it was stopped\n${tailOf(output)}`.trim());
+  if (ended.code !== 0) {
+    const how = ended.code === null ? `was stopped by ${ended.signal}` : `ended with code ${ended.code}`;
+    throw new Error(`The reset command "${command}" ${how}\n${tailOf(output)}`.trim());
+  }
 }
 
 async function reachable(url: string): Promise<boolean> {
@@ -218,19 +418,24 @@ export async function startApp(plan: LaunchPlan, cwd: string, logPath: string): 
     cwd,
     detached: true,
     stdio: ["ignore", log, log],
-    env: { ...withoutSessionVars(process.env), ...plan.env },
+    env: { ...withoutSessionVars(process.env), ...plan.env, [PRODUCT_OWNER]: ownerMark() },
   });
   closeSync(log);
+  let exited = false;
+  const gone = new Promise<void>((resolve) => {
+    child.once("exit", () => {
+      exited = true;
+      if (child.pid !== undefined) leaderExited(child.pid);
+      resolve();
+    });
+  });
   const spawned = await new Promise<number>((resolve, reject) => {
     child.once("spawn", () => resolve(child.pid ?? 0));
     child.once("error", (error) => reject(new Error(`Could not start the product: ${error.message}`)));
   });
   const group = spawned;
-  groups.add(group);
-  let exited = false;
-  child.once("exit", () => {
-    exited = true;
-  });
+  groups.set(group, { leaderExited: exited });
+  if (exited) forgetWhenGone(group);
   const stop = () => stopGroup(group, STOP_GRACE_MS);
   const fail = async (message: string): Promise<never> => {
     await stop();
@@ -247,7 +452,7 @@ export async function startApp(plan: LaunchPlan, cwd: string, logPath: string): 
       if (exited) continue;
       const owner = groupListensOn(group, port);
       if (owner === false) return fail(`Something else started answering at ${plan.url} while the product was starting, so RECAPP stopped.`);
-      return { url: plan.url, pid: group, ownerChecked: owner === true, stop };
+      return { url: plan.url, pid: group, ownerChecked: owner === true, exited: gone, stop };
     }
     await sleep(POLL_MS);
   }

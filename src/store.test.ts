@@ -12,7 +12,7 @@ function recapWith(stages: StageState[]): Recap {
     id: "0123abcd",
     createdAt: "2026-11-27T22:00:00.000Z",
     session: { agent: "claude-code", sessionId: "session-1234", cwd: "/tmp" },
-    options: { model: null, language: null },
+    options: { model: null, language: null, reset: false },
     stages,
     requests: [],
     brief: null,
