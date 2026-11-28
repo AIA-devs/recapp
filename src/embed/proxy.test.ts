@@ -6,7 +6,7 @@ import WebSocket, { WebSocketServer } from "ws";
 import { Access } from "../access.js";
 import { embedProxies } from "./index.js";
 import { DRIVER_PATH } from "./protocol.js";
-import { cookieForProxy, framedBy, insideProxy, stageOriginOf, withDriver, withoutRecappCookies, type EmbedProxy } from "./proxy.js";
+import { ancestorsFor, cookieForProxy, framedBy, insideProxy, stageOriginOf, withDriver, withoutRecappCookies, type EmbedProxy } from "./proxy.js";
 
 const RECAPP_PORT = 4821;
 const KEY = "c".repeat(64);
@@ -99,6 +99,12 @@ test("a policy that forbids framing allows the stage and nothing else, and lets 
   assert.equal(framedBy("default-src 'self'; frame-ancestors 'none'", "http://claude-box:4821"), "default-src 'self'; frame-ancestors http://claude-box:4821");
   assert.equal(framedBy("script-src https://cdn.test", "http://h:1"), "script-src https://cdn.test 'self'; frame-ancestors http://h:1");
   assert.equal(framedBy("script-src 'nonce-n1' 'strict-dynamic'", "http://h:1"), "script-src 'nonce-n1' 'strict-dynamic'; frame-ancestors http://h:1");
+});
+
+test("the pages that embed the player may frame the product too", () => {
+  assert.equal(ancestorsFor("http://claude-box:4821"), "http://claude-box:4821");
+  assert.equal(ancestorsFor("http://claude-box:4821", ["http://claude-box:4872", "http://claude-box:4821"]), "http://claude-box:4821 http://claude-box:4872");
+  assert.equal(framedBy("frame-ancestors 'none'", ancestorsFor("http://claude-box:4821", ["http://claude-box:4872"])), "frame-ancestors http://claude-box:4821 http://claude-box:4872");
 });
 
 test("the driver goes first in the page, with the page's nonce when it has one", () => {

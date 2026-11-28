@@ -25,6 +25,7 @@ export interface EmbedProxyOptions {
   recappPort: number;
   admit(req: IncomingMessage): Admission;
   driver(stageOrigin: string): string;
+  ancestors?: readonly string[];
   onUse?: () => void;
   holdMs?: number;
   slowPageMs?: number;
@@ -55,14 +56,18 @@ export function nonceOf(policy: string): string | null {
   return /'nonce-([^']+)'/.exec(policy)?.[1] ?? null;
 }
 
-export function framedBy(policy: string, stageOrigin: string): string {
+export function ancestorsFor(stageOrigin: string, extra: readonly string[] = []): string {
+  return [stageOrigin, ...extra.filter((origin) => origin !== stageOrigin)].join(" ");
+}
+
+export function framedBy(policy: string, ancestors: string): string {
   const nonce = nonceOf(policy);
   const kept = policy
     .split(";")
     .map((part) => part.trim())
     .filter((part) => part !== "" && !/^frame-ancestors(\s|$)/i.test(part))
     .map((part) => (!nonce && /^script-src(-elem)?\s/i.test(part) && !/'self'/.test(part) ? `${part} 'self'` : part));
-  kept.push(`frame-ancestors ${stageOrigin}`);
+  kept.push(`frame-ancestors ${ancestors}`);
   return kept.join("; ");
 }
 
@@ -135,7 +140,7 @@ function upstreamHeaders(req: IncomingMessage, target: URL): IncomingHttpHeaders
   return headers;
 }
 
-function downstreamHeaders(answer: IncomingMessage, target: URL, stageOrigin: string): OutgoingHttpHeaders {
+function downstreamHeaders(answer: IncomingMessage, target: URL, ancestors: string): OutgoingHttpHeaders {
   const headers: OutgoingHttpHeaders = {};
   for (const [name, value] of Object.entries(answer.headers)) {
     if (!HOP_HEADERS.has(name)) headers[name] = value;
@@ -143,7 +148,7 @@ function downstreamHeaders(answer: IncomingMessage, target: URL, stageOrigin: st
   delete headers["x-frame-options"];
   delete headers["content-security-policy-report-only"];
   const policy = answer.headers["content-security-policy"];
-  headers["content-security-policy"] = policy === undefined ? `frame-ancestors ${stageOrigin}` : framedBy(String(policy), stageOrigin);
+  headers["content-security-policy"] = policy === undefined ? `frame-ancestors ${ancestors}` : framedBy(String(policy), ancestors);
   if (answer.headers.location !== undefined) headers.location = insideProxy(answer.headers.location, target);
   const cookies = answer.headers["set-cookie"];
   if (cookies !== undefined) headers["set-cookie"] = cookies.map(cookieForProxy);
@@ -176,7 +181,7 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
     });
   }
 
-  function unanswered(req: IncomingMessage, res: ServerResponse, stageOrigin: string, reason: string): void {
+  function unanswered(req: IncomingMessage, res: ServerResponse, ancestors: string, reason: string): void {
     if (res.headersSent || res.destroyed) return void res.destroy();
     if (!isNavigation(req)) return refuse(res, 503, `The product is not answering: ${reason}`);
     const body = Buffer.from(stalledPage(reason));
@@ -184,13 +189,13 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
       "content-type": "text/html; charset=utf-8",
       "content-length": String(body.length),
       "cache-control": "no-store",
-      "content-security-policy": `frame-ancestors ${stageOrigin}`,
+      "content-security-policy": `frame-ancestors ${ancestors}`,
     });
     res.end(req.method === "HEAD" ? undefined : body);
   }
 
-  function pass(req: IncomingMessage, res: ServerResponse, answer: IncomingMessage, product: URL, stageOrigin: string): void {
-    const headers = downstreamHeaders(answer, product, stageOrigin);
+  function pass(req: IncomingMessage, res: ServerResponse, answer: IncomingMessage, product: URL, ancestors: string): void {
+    const headers = downstreamHeaders(answer, product, ancestors);
     const type = String(answer.headers["content-type"] ?? "").toLowerCase();
     const isPage = type.startsWith("text/html") && req.method !== "HEAD";
     const wrapped = !isPage && req.method === "GET" && isNavigation(req) && READABLE.test(type) && !/attachment/i.test(String(answer.headers["content-disposition"] ?? "")) && Number(answer.headers["content-length"] ?? 0) <= MAX_WRAPPED_BYTES;
@@ -223,7 +228,7 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
       delete headers.etag;
       if (wrapped) {
         headers["content-type"] = "text/html; charset=utf-8";
-        headers["content-security-policy"] = `frame-ancestors ${stageOrigin}`;
+        headers["content-security-policy"] = `frame-ancestors ${ancestors}`;
         delete headers["content-encoding"];
       }
       headers["content-length"] = String(body.length);
@@ -233,7 +238,7 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
     answer.on("error", () => res.destroy());
   }
 
-  function forward(req: IncomingMessage, res: ServerResponse, stageOrigin: string, body: Buffer | null): void {
+  function forward(req: IncomingMessage, res: ServerResponse, ancestors: string, body: Buffer | null): void {
     const began = Date.now();
     const path = req.url ?? "/";
     const safe = SAFE_METHODS.has(req.method ?? "GET");
@@ -255,7 +260,7 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
         if (over || res.headersSent) return;
         stop();
         current?.destroy();
-        unanswered(req, res, stageOrigin, `it took more than ${Math.round(slowPageMs / 1000)} s to answer`);
+        unanswered(req, res, ancestors, `it took more than ${Math.round(slowPageMs / 1000)} s to answer`);
       }, slowPageMs);
     }
     const attempt = (): void => {
@@ -263,7 +268,7 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
       const upstream = request({ hostname: product.hostname.replace(/^\[|\]$/g, ""), port: product.port || 80, method: req.method, path, headers: upstreamHeaders(req, product) }, (answer) => {
         if (over) return void answer.destroy();
         if (slow) clearTimeout(slow);
-        pass(req, res, answer, product, stageOrigin);
+        pass(req, res, answer, product, ancestors);
       });
       current = upstream;
       upstream.on("error", (error: NodeJS.ErrnoException) => {
@@ -275,7 +280,7 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
           return;
         }
         stop();
-        unanswered(req, res, stageOrigin, error.code === "ECONNREFUSED" ? "nothing listens at its address" : error.message);
+        unanswered(req, res, ancestors, error.code === "ECONNREFUSED" ? "nothing listens at its address" : error.message);
       });
       if (body !== null) upstream.end(body);
       else req.pipe(upstream);
@@ -301,17 +306,18 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
       });
       return;
     }
+    const ancestors = ancestorsFor(stageOrigin, options.ancestors);
     const safe = SAFE_METHODS.has(req.method ?? "GET");
     if (!safe) options.onUse?.();
     const declared = Number(req.headers["content-length"] ?? 0);
     if (safe && declared === 0 && req.headers["transfer-encoding"] === undefined) {
       req.resume();
-      return forward(req, res, stageOrigin, Buffer.alloc(0));
+      return forward(req, res, ancestors, Buffer.alloc(0));
     }
-    if (declared > MAX_REPLAYED_BYTES || req.headers["transfer-encoding"] !== undefined) return forward(req, res, stageOrigin, null);
+    if (declared > MAX_REPLAYED_BYTES || req.headers["transfer-encoding"] !== undefined) return forward(req, res, ancestors, null);
     const chunks: Buffer[] = [];
     req.on("data", (chunk: Buffer) => chunks.push(chunk));
-    req.on("end", () => forward(req, res, stageOrigin, Buffer.concat(chunks)));
+    req.on("end", () => forward(req, res, ancestors, Buffer.concat(chunks)));
     req.on("error", () => res.destroy());
   }
 

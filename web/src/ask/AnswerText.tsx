@@ -19,19 +19,25 @@ export function MomentLink({ time, onSeek, className, testId, title, children }:
   );
 }
 
-export const AnswerText = memo(function AnswerText({ text, duration, onSeek }: { text: string; duration: number; onSeek: (ms: number) => void }) {
-  const pieces = useMemo(() => answerPieces(text, duration), [text, duration]);
+export const AnswerMoments = memo(function AnswerMoments({ text, duration, onSeek }: { text: string; duration: number; onSeek: (ms: number) => void }) {
+  const moments = useMemo(() => {
+    const seen = new Set<number>();
+    const found: { time: number; text: string }[] = [];
+    for (const piece of answerPieces(text, duration)) {
+      if (piece.kind !== "moment" || seen.has(piece.time)) continue;
+      seen.add(piece.time);
+      found.push({ time: piece.time, text: piece.text });
+    }
+    return found;
+  }, [text, duration]);
+  if (moments.length === 0) return null;
   return (
-    <>
-      {pieces.map((piece, index) =>
-        piece.kind === "text" ? (
-          <span key={index}>{piece.text}</span>
-        ) : (
-          <MomentLink key={index} time={piece.time} onSeek={onSeek} className="moment-link" testId="moment-link" title={`Go to ${piece.text} in the show`}>
-            {piece.text}
-          </MomentLink>
-        ),
-      )}
-    </>
+    <div className="ask-moments" data-testid="answer-moments">
+      {moments.map((moment) => (
+        <MomentLink key={moment.time} time={moment.time} onSeek={onSeek} className="time-link" testId="moment-link" title={`Go to ${moment.text} in the show`}>
+          {moment.text}
+        </MomentLink>
+      ))}
+    </div>
   );
 });

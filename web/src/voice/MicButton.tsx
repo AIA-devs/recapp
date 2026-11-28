@@ -1,59 +1,197 @@
-import { useEffect, useRef, type PointerEvent } from "react";
-import { micBadge } from "../../../src/voice/view.js";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { waitingCount } from "../../../src/changes/list.js";
+import { micBadge, type MicBadge, type VoiceState } from "../../../src/voice/view.js";
 import { useConversation } from "../ask/ConversationProvider";
+import { useChangesState } from "../changes/ChangesProvider";
+import { Icon } from "../Icon";
 import { keepFocus } from "../player/focus";
-import { MicIcon, MicOffIcon, PanelIcon } from "./icons";
+import { Sphere, type SphereMood } from "../Sphere";
 import { useVoice } from "./VoiceProvider";
 import "./voice.css";
 
 const LEVEL_GAIN = 7;
 const LEVEL_FALL = 0.82;
 
-export function MicButton({ large = false }: { large?: boolean }) {
+export interface Presence {
+  text: string;
+  mood: SphereMood;
+  accent: boolean;
+}
+
+export function presenceOf(state: VoiceState | null, badge: MicBadge | null, hint: string | null, speaking: boolean): Presence {
+  if (!state || !badge) return { text: speaking ? "Speaking" : "Idle", mood: speaking ? "speaking" : "idle", accent: false };
+  if (state.phase === "hearing") return { text: badge.text, mood: "hearing", accent: true };
+  if (state.phase === "transcribing" || state.phase === "thinking") return { text: badge.text, mood: "thinking", accent: true };
+  if (state.phase === "answering") return { text: badge.text, mood: badge.text === "Answering" ? "speaking" : "thinking", accent: true };
+  const hinted = hint !== null && badge.text === hint;
+  if (speaking && !badge.problem && !hinted) return { text: "Speaking", mood: "speaking", accent: false };
+  if (badge.look === "listening" || badge.look === "hold") return { text: badge.text, mood: "listening", accent: false };
+  return { text: badge.text, mood: "idle", accent: false };
+}
+
+export function VoiceRow({ speaking, lead, after, children }: { speaking: boolean; lead?: ReactNode; after?: ReactNode; children: ReactNode }) {
   const voice = useVoice();
   const conversation = useConversation();
   const root = useRef<HTMLDivElement>(null);
+  const level = useRef(0);
   const engine = voice?.engine ?? null;
 
   useEffect(() => {
     const element = root.current;
     if (!engine || !element) return;
     let shown = 0;
-    const stop = engine.onLevel((level) => {
-      shown = Math.max(level, shown * LEVEL_FALL);
+    const stop = engine.onLevel((heard) => {
+      shown = Math.max(heard, shown * LEVEL_FALL);
+      level.current = shown;
       element.style.setProperty("--voice-level", Math.min(1, shown * LEVEL_GAIN).toFixed(3));
       element.dataset.level = shown.toFixed(4);
       element.dataset.guard = engine.raised() ? "raised" : "normal";
     });
     return () => {
       stop();
+      level.current = 0;
       element.style.removeProperty("--voice-level");
     };
   }, [engine]);
 
-  if (!voice || !conversation) return null;
-  const { state } = voice;
+  const ready = conversation?.readiness.ready ?? false;
+  const state = voice?.state ?? null;
+  const badge = voice && conversation && state ? micBadge(state, ready, voice.activity, voice.hint) : null;
+  const presence = presenceOf(state, badge, voice?.hint ?? null, speaking || (voice?.bridgeView.line ?? null) !== null);
+
+  return (
+    <div
+      className="voice-row"
+      ref={root}
+      data-testid={voice && conversation ? "voice-view" : undefined}
+      data-look={badge?.look}
+      data-phase={state?.phase}
+      data-mic={state?.mic}
+      data-service={state?.service}
+      data-hands-free={state?.handsFree}
+      data-muted={state?.muted}
+      data-turn={state?.turn}
+      data-question={state?.questionId ?? ""}
+      data-spoken={voice?.spoken.length}
+      data-mood={presence.mood}
+    >
+      {lead}
+      <div className="presence">
+        <Sphere size={40} pitch={4} dot={2} mood={presence.mood} accent={presence.accent} level={() => level.current} testId="presence-avatar" />
+        <span className="presence-state" role="status" data-testid="voice-status" data-problem={badge?.problem || undefined} title={presence.text}>
+          {presence.text}
+        </span>
+      </div>
+      <div className="subtitle">{children}</div>
+      {after}
+      {badge && <MicButton badge={badge} />}
+    </div>
+  );
+}
+
+interface Trouble {
+  key: string;
+  reason: string;
+  advice: string;
+  retry: boolean;
+}
+
+function troubleOf(state: VoiceState): Trouble | null {
+  if (state.service === "off") return { key: "off", reason: "RECAPP has no voice service set up.", advice: "Put an ElevenLabs key into elevenlabs.key in the RECAPP home, then reload.", retry: false };
+  if (state.service === "unreachable") return { key: "unreachable", reason: "RECAPP did not answer about its voice.", advice: "Check that RECAPP is still running, then reload.", retry: false };
+  if (state.muted) return null;
+  switch (state.mic) {
+    case "insecure":
+      return { key: "insecure", reason: "This address is not secure, so the browser blocks the microphone.", advice: "Open it over https or localhost.", retry: false };
+    case "unsupported":
+      return { key: "unsupported", reason: "This browser cannot record the microphone.", advice: "Open the page in a current Chrome, Safari, Firefox or Edge.", retry: false };
+    case "denied":
+      return { key: "denied", reason: "Microphone access was denied.", advice: "Allow it in the browser's site settings.", retry: true };
+    case "missing":
+      return { key: "missing", reason: "No microphone found.", advice: "Connect one, then click the button again.", retry: true };
+    case "failed":
+      return { key: "failed", reason: "The microphone could not be opened.", advice: "Another program may be using it. Close it, then click the button again.", retry: true };
+    default:
+      return null;
+  }
+}
+
+function MicButton({ badge }: { badge: MicBadge }) {
+  const voice = useVoice();
+  const conversation = useConversation();
+  const ring = useRef<HTMLSpanElement>(null);
+  const asked = useRef(false);
+  const [shown, setShown] = useState(false);
+  const state = voice?.state ?? null;
+  const trouble = state ? troubleOf(state) : null;
+  const troubleKey = trouble?.key ?? null;
+  const mic = state?.mic ?? null;
+
+  useEffect(() => {
+    if (troubleKey === null) {
+      setShown(false);
+      if (mic === "ready" || mic === "blocked") asked.current = false;
+      return;
+    }
+    if (asked.current) {
+      asked.current = false;
+      setShown(true);
+    }
+  }, [troubleKey, mic]);
+
+  useEffect(() => {
+    if (!shown) return;
+    const onPointer = (event: globalThis.PointerEvent) => {
+      if (ring.current && event.target instanceof Node && ring.current.contains(event.target)) return;
+      setShown(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setShown(false);
+    };
+    document.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [shown]);
+
+  if (!voice || !conversation || !state) return null;
+  const { engine } = voice;
   const ready = conversation.readiness.ready;
-  const badge = micBadge(state, ready, voice.activity, voice.hint);
-  const holdMode = ready && state.service === "ready" && state.mic === "ready" && !state.handsFree && !state.muted;
+  const holdMode = ready && trouble === null && state.service === "ready" && state.mic === "ready" && !state.handsFree && !state.muted;
   const label = !ready
     ? conversation.readiness.reason
-    : badge.problem
-      ? `${badge.text}. Open the panel to see what to do`
+    : trouble
+      ? `${badge.text}. ${trouble.reason}`
       : state.mic === "blocked"
         ? "Start listening"
         : state.muted
-          ? "Unmute the microphone"
+          ? "Turn the microphone on"
           : holdMode
             ? "Hold to speak"
-            : "Mute the microphone";
+            : "Turn the microphone off";
 
   const onClick = () => {
     if (!engine || !ready) return;
-    if (badge.problem) return voice.setPanelOpen(true);
+    if (trouble) {
+      if (shown) return setShown(false);
+      if (trouble.retry) {
+        asked.current = true;
+        return engine.retry();
+      }
+      return setShown(true);
+    }
     if (state.mic === "blocked") return void engine.unblock();
-    if (state.muted) return voice.setMuted(false);
-    if (state.handsFree && state.mic === "ready") voice.setMuted(true);
+    if (state.muted) {
+      asked.current = true;
+      voice.setMuted(false);
+      if (state.mic === "denied" || state.mic === "missing" || state.mic === "failed") engine.retry();
+      return;
+    }
+    if (!holdMode) voice.setMuted(true);
   };
   const onDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (!holdMode || event.button !== 0) return;
@@ -63,57 +201,50 @@ export function MicButton({ large = false }: { large?: boolean }) {
   const onUp = () => {
     if (holdMode || state.holding) voice.release();
   };
+  const off = badge.look === "muted" || badge.look === "off";
 
   return (
-    <div
-      className={large ? "mic mic-large" : "mic"}
-      ref={root}
-      data-testid="voice-view"
-      data-look={badge.look}
-      data-phase={state.phase}
-      data-mic={state.mic}
-      data-service={state.service}
-      data-hands-free={state.handsFree}
-      data-muted={state.muted}
-      data-turn={state.turn}
-      data-question={state.questionId ?? ""}
-      data-spoken={voice.spoken.length}
-    >
-      <span className="mic-status" role="status" data-testid="voice-status" data-problem={badge.problem || undefined}>
-        {badge.text}
-      </span>
-      <span className="mic-ring">
-        <span className="mic-halo" aria-hidden="true" />
-        <button
-          type="button"
-          className="control mic-button"
-          data-testid="voice-mic"
-          aria-label={label}
-          title={label}
-          aria-pressed={holdMode ? state.holding : undefined}
-          disabled={!ready}
-          onMouseDown={keepFocus}
-          onClick={onClick}
-          onPointerDown={onDown}
-          onPointerUp={onUp}
-          onPointerCancel={onUp}
-          onContextMenu={(event) => holdMode && event.preventDefault()}
-        >
-          {badge.look === "muted" || badge.look === "off" ? <MicOffIcon /> : <MicIcon />}
-        </button>
-      </span>
-    </div>
+    <span className="mic-ring" ref={ring}>
+      <span className="mic-halo" aria-hidden="true" />
+      <button
+        type="button"
+        className="mic-button"
+        data-testid="voice-mic"
+        aria-label={label}
+        title={shown ? undefined : label}
+        aria-pressed={holdMode ? state.holding : undefined}
+        aria-expanded={trouble ? shown : undefined}
+        aria-controls={trouble ? "mic-popover" : undefined}
+        disabled={!ready}
+        onMouseDown={keepFocus}
+        onClick={onClick}
+        onPointerDown={onDown}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onContextMenu={(event) => holdMode && event.preventDefault()}
+      >
+        <Icon name={off ? "mic-off" : "mic"} />
+      </button>
+      {shown && trouble && (
+        <span className="mic-popover" id="mic-popover" role="alert" data-testid="mic-popover" data-reason={trouble.key}>
+          <span className="mic-popover-reason">{trouble.reason}</span>
+          <span className="mic-popover-advice">{trouble.advice}</span>
+        </span>
+      )}
+    </span>
   );
 }
 
 export function PanelToggle() {
   const voice = useVoice();
+  const changes = useChangesState();
   if (!voice) return null;
-  const label = voice.panelOpen ? "Hide the panel" : "Show the brief, the questions and the changes";
+  const waiting = voice.panelOpen ? 0 : waitingCount(changes.changes);
+  const label = voice.panelOpen ? "Hide the panel" : `Show the brief, the questions and the changes${waiting > 0 ? `, ${waiting} waiting to be sent` : ""}`;
   return (
     <button
       type="button"
-      className="control panel-toggle"
+      className="icon-button panel-toggle"
       data-testid="panel-toggle"
       aria-label={label}
       title={label}
@@ -122,7 +253,12 @@ export function PanelToggle() {
       onMouseDown={keepFocus}
       onClick={() => voice.setPanelOpen(!voice.panelOpen)}
     >
-      <PanelIcon />
+      <Icon name={voice.panelOpen ? "sidebar-open" : "sidebar"} />
+      {waiting > 0 && (
+        <span className="toggle-count" data-testid="toggle-changes-count" aria-hidden="true">
+          {waiting}
+        </span>
+      )}
     </button>
   );
 }

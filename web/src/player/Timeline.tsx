@@ -1,4 +1,4 @@
-import { memo, useRef, useState, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import type { PlayerController } from "../../../src/player/controller.js";
 import { pointIndexAt, type Marks } from "../../../src/player/timeline.js";
 import { clock, percent } from "../format";
@@ -9,20 +9,7 @@ export interface Chapter {
   title: string;
 }
 
-const Rail = memo(function Rail({ marks, duration }: { marks: Marks; duration: number }) {
-  return (
-    <>
-      {marks.chapters.slice(1).map((chapter) => (
-        <span key={chapter.pointIndex} className="timeline-gap" data-testid="chapter-mark" style={{ left: percent(chapter.start / duration) }} />
-      ))}
-      {marks.snapshots.map((mark, index) => (
-        <span key={index} className="timeline-mark" data-testid="snapshot-mark" data-failed={mark.failed || undefined} style={{ left: percent(mark.time / duration) }} />
-      ))}
-    </>
-  );
-});
-
-export function Timeline({ player, time, marks, chapters }: { player: PlayerController; time: number; marks: Marks; chapters: Chapter[] }) {
+export function Timeline({ player, time, marks, chapters, current }: { player: PlayerController; time: number; marks: Marks; chapters: Chapter[]; current: Chapter | null }) {
   const track = useRef<HTMLDivElement>(null);
   const dragging = useRef<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -56,6 +43,7 @@ export function Timeline({ player, time, marks, chapters }: { player: PlayerCont
   const hoveredPoint = hover === null ? null : pointIndexAt(player.timeline, hover);
   const hoveredChapter = chapters.find((chapter) => chapter.pointIndex === hoveredPoint);
   const second = Math.floor(time / 1000);
+  const share = duration > 0 ? time / duration : 0;
 
   return (
     <div
@@ -75,17 +63,44 @@ export function Timeline({ player, time, marks, chapters }: { player: PlayerCont
       onPointerCancel={onPointerEnd}
       onPointerLeave={() => setHover(null)}
     >
-      <span className="timeline-rail">
-        <span className="timeline-fill" style={{ width: percent(time / duration) }} />
-      </span>
-      <Rail marks={marks} duration={duration} />
-      <span className="timeline-head" style={{ left: percent(time / duration) }} />
+      {marks.chapters.map((chapter) => {
+        const length = Math.max(1, chapter.end - chapter.start);
+        const played = Math.min(1, Math.max(0, (time - chapter.start) / length));
+        const shown = current?.pointIndex === chapter.pointIndex;
+        return (
+          <span
+            key={chapter.pointIndex}
+            className="timeline-segment"
+            data-testid="point"
+            data-point={chapter.pointIndex}
+            data-played={played >= 1 || undefined}
+            aria-current={shown ? "step" : undefined}
+            style={{ left: percent(chapter.start / duration), width: percent((chapter.end - chapter.start) / duration) }}
+          />
+        );
+      })}
+      <span className="timeline-played" style={{ width: percent(share) }} />
+      <span className="timeline-head" style={{ left: percent(share) }} />
       {hover !== null && (
         <span className="timeline-hover" style={{ left: percent(hover / duration), transform: `translateX(${-(hover / duration) * 100}%)` }}>
           {clock(hover)}
           {hoveredChapter ? ` · ${hoveredChapter.number}. ${hoveredChapter.title}` : ""}
         </span>
       )}
+    </div>
+  );
+}
+
+export function Position({ time, duration, current }: { time: number; duration: number; current: Chapter | null }) {
+  const title = current ? `${current.number} · ${current.title}` : "";
+  return (
+    <div className="position">
+      <span className="position-point" data-testid="timeline-point" title={title}>
+        {title}
+      </span>
+      <span className="time" data-testid="time">
+        {clock(time)} / {clock(duration)}
+      </span>
     </div>
   );
 }
