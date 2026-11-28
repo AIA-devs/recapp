@@ -1,12 +1,12 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Access } from "../access.js";
 import { adapterFor as defaultAdapterFor } from "../agents/index.js";
-import type { AgentAdapter, SessionRef } from "../agents/types.js";
+import type { AgentAdapter, LocalAgent, SessionRef } from "../agents/types.js";
 import { livePage } from "../ask/live.js";
 import { notReady, parseQuestion, RequestError, type AskRoutes } from "../ask/routes.js";
 import type { LivePageSource, RecapSource } from "../ask/service.js";
 import type { Recap, RecapOptions, RecapScope } from "../recap.js";
-import { changeTextFrom, reviewedFrom } from "./request.js";
+import { changeTextFrom, handedFrom, idsFrom, reviewedFrom } from "./request.js";
 import { ChangeRefusal, ChangeService } from "./service.js";
 
 export { changeTextFrom, reviewedFrom };
@@ -18,8 +18,9 @@ const CHANGE = /^\/api\/recaps\/([a-f0-9]{8})\/changes\/([a-f0-9]{12})$/;
 const SEND = /^\/api\/recaps\/([a-f0-9]{8})\/changes\/send$/;
 const NEW_RECAP = /^\/api\/recaps\/([a-f0-9]{8})\/changes\/recap$/;
 const PERMISSIONS = /^\/api\/recaps\/([a-f0-9]{8})\/changes\/permissions$/;
+const PLAN = /^\/api\/recaps\/([a-f0-9]{8})\/changes\/plan$/;
 export const REMOTE_VARIABLE = "RECAPP_REMOTE_CHANGES";
-export const CONFIRM_HERE = `Changes can be sent to the copy of the thread from the machine RECAPP runs on only. To let a viewer with the key send them from another machine, start RECAPP with ${REMOTE_VARIABLE}=1.`;
+export const CONFIRM_HERE = `Changes can be sent to the agents from the machine RECAPP runs on only. To let a viewer with the key send them from another machine, start RECAPP with ${REMOTE_VARIABLE}=1.`;
 
 export interface ChangeRoutesOptions {
   store: RecapSource & { list(): Recap[] };
@@ -32,6 +33,8 @@ export interface ChangeRoutesOptions {
   adapterFor?: (name: string) => AgentAdapter | null;
   livePage?: LivePageSource;
   timeoutMs?: number;
+  followMs?: number;
+  handoffTimeoutMs?: number;
   remoteChanges?: () => boolean;
   collect?: () => boolean;
   home?: string;
@@ -69,6 +72,10 @@ function requireSameOrigin(req: IncomingMessage): void {
   if (!(URL.canParse(origin) && new URL(origin).host === req.headers.host)) throw new RequestError(403, "Cross-site requests are not accepted");
 }
 
+export function shownAgent(agent: LocalAgent): LocalAgent {
+  return { ...agent, requests: [] };
+}
+
 export function changeRoutes(options: ChangeRoutesOptions): ChangeRoutes {
   const service = new ChangeService({
     recaps: options.store,
@@ -79,6 +86,8 @@ export function changeRoutes(options: ChangeRoutesOptions): ChangeRoutes {
     preparing: options.preparing,
     port: options.port,
     timeoutMs: options.timeoutMs,
+    followMs: options.followMs,
+    handoffTimeoutMs: options.handoffTimeoutMs,
     collect: options.collect,
     home: options.home,
   });
@@ -132,8 +141,21 @@ export function changeRoutes(options: ChangeRoutesOptions): ChangeRoutes {
       const recap = recapFor(send[1] ?? "");
       if (service.collects()) requireSameOrigin(req);
       else mayConfirm(req);
-      const { reviewed, mode, prompt } = reviewedFrom(await readJson(req, MAX_SEND_BYTES));
-      sendJson(res, 202, { runId: await service.send(recap.id, reviewed, mode, prompt) });
+      const body = await readJson(req, MAX_SEND_BYTES);
+      const { reviewed, mode, ...shown } = service.collects() ? reviewedFrom(body) : handedFrom(body);
+      sendJson(res, 202, { runId: await service.send(recap.id, reviewed, mode, shown) });
+      return true;
+    }
+
+    const plan = PLAN.exec(path);
+    if (plan) {
+      if (method !== "POST") throw new RequestError(405, "Use POST");
+      const recap = recapFor(plan[1] ?? "");
+      if (service.collects()) requireSameOrigin(req);
+      else mayConfirm(req);
+      const body = await readJson(req);
+      const made = await service.plan(recap.id, idsFrom(body.ids));
+      sendJson(res, 200, { agents: made.agents.map(shownAgent), routes: made.routes });
       return true;
     }
 
@@ -184,8 +206,10 @@ export function changeRoutes(options: ChangeRoutesOptions): ChangeRoutes {
     } catch (error) {
       const status = error instanceof RequestError || error instanceof ChangeRefusal ? error.status : 500;
       if (status === 500) console.error(error);
+      const details = error instanceof ChangeRefusal ? { ...error.details } : {};
+      if (Array.isArray(details.agents)) details.agents = (details.agents as LocalAgent[]).map(shownAgent);
       if (res.headersSent) res.end();
-      else sendJson(res, status, { error: error instanceof Error ? error.message : String(error), ...(error instanceof ChangeRefusal ? error.details : {}) });
+      else sendJson(res, status, { error: error instanceof Error ? error.message : String(error), ...details });
       return true;
     }
   };

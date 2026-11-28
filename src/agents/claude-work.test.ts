@@ -20,15 +20,15 @@ test("works in the person's mode only when it is auto or acceptEdits, never in b
 
 test("says truthfully which mode it chose, why, and what that mode lets the copy do", () => {
   const auto = workingMode([null, null, null, "auto"]).summary;
-  assert.match(auto, /^The copy works in auto mode, your default in Claude Code\./);
+  assert.match(auto, /^An agent RECAPP starts or continues works in auto mode, your default in Claude Code\./);
   assert.match(auto, /run commands/);
   assert.match(auto, /refuses the ones it finds risky/);
   assert.match(auto, /Nothing waits for an approval/);
   const bypass = workingMode(["bypassPermissions", null, null, null]).summary;
-  assert.match(bypass, /^Your default in Claude Code is bypassPermissions, which RECAPP never uses for changes, so the copy works in acceptEdits mode\./);
+  assert.match(bypass, /^Your default in Claude Code is bypassPermissions, which RECAPP never uses for changes, so an agent RECAPP starts or continues works in acceptEdits mode\./);
   assert.match(bypass, /only where your Claude Code settings allow that command/);
-  assert.match(workingMode(["plan", null, null, null]).summary, /^Your default in Claude Code is plan, which does not let it change files, so the copy works in acceptEdits mode\./);
-  assert.match(workingMode([null, null, null, null]).summary, /^Your Claude Code settings name no default permission mode, so the copy works in acceptEdits mode\./);
+  assert.match(workingMode(["plan", null, null, null]).summary, /^Your default in Claude Code is plan, which does not let it change files, so an agent RECAPP starts or continues works in acceptEdits mode\./);
+  assert.match(workingMode([null, null, null, null]).summary, /^Your Claude Code settings name no default permission mode, so an agent RECAPP starts or continues works in acceptEdits mode\./);
 });
 
 test("skips a settings file that Claude Code would skip because it fails validation", () => {

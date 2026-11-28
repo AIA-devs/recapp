@@ -1,7 +1,14 @@
+import type { AgentKind } from "../agents/types.js";
 import type { Moment } from "../ask/types.js";
 import type { Group, Owner } from "./processes.js";
 
-export type ChangeStatus = "noted" | "sent" | "working" | "done" | "failed" | "collected";
+export type ChangeStatus = "noted" | "sent" | "working" | "handed" | "done" | "failed" | "collected";
+
+export interface ChangeAgent {
+  id: string;
+  name: string;
+  kind: AgentKind;
+}
 
 export interface ChangeRequest {
   id: string;
@@ -14,6 +21,7 @@ export interface ChangeRequest {
   result: string | null;
   attempts: number;
   uncertain: boolean;
+  agent?: ChangeAgent | null;
 }
 
 export type ChangeUpdate = ChangeRequest & { removed?: true };
@@ -46,6 +54,19 @@ export interface RunningWork {
   groups: Group[];
 }
 
+export type HandoffState = "queued" | "handed" | "done" | "failed";
+
+export interface Handoff {
+  agent: ChangeAgent;
+  ids: string[];
+  text: string;
+  holds: boolean;
+  state: HandoffState;
+  msgId: string | null;
+  seen: boolean;
+  until: string | null;
+}
+
 export interface WorkRun {
   id: string;
   ids: string[];
@@ -59,4 +80,5 @@ export interface WorkRun {
   prompt: string | null;
   recapId: string | null;
   running: RunningWork | null;
+  handoffs: Handoff[];
 }

@@ -27,7 +27,7 @@ test("keeps change requests with the recap, oldest first", async () => {
   const second = book.add("Bigger title", { ...at, snapshotId: null, url: null }, null, new Date("2026-11-28T01:01:00Z"));
   assert.match(first.id, /^[a-f0-9]{12}$/);
   assert.notEqual(first.id, second.id);
-  assert.deepEqual(first, { id: first.id, text: "Make the button green", at, picture: null, questionId: "aaaaaaaaaaaa", notedAt: "2026-11-28T01:00:00.000Z", status: "noted", result: null, attempts: 0, uncertain: false });
+  assert.deepEqual(first, { id: first.id, text: "Make the button green", at, picture: null, questionId: "aaaaaaaaaaaa", notedAt: "2026-11-28T01:00:00.000Z", status: "noted", result: null, attempts: 0, uncertain: false, agent: null });
   await book.save();
   const again = (await ChangeBook.open(dir)).book;
   assert.deepEqual(again.list(), [first, second]);
@@ -93,7 +93,44 @@ test("reads requests kept before attempts were counted as never attempted", asyn
   );
   const { book, problem } = await ChangeBook.open(dir);
   assert.equal(problem, null);
-  assert.deepEqual(book.get("aaaaaaaaaaaa"), { id: "aaaaaaaaaaaa", text: "Green", at, picture: null, questionId: null, notedAt: "2026-11-28T01:00:00.000Z", status: "noted", result: null, attempts: 0, uncertain: false });
+  assert.deepEqual(book.get("aaaaaaaaaaaa"), { id: "aaaaaaaaaaaa", text: "Green", at, picture: null, questionId: null, notedAt: "2026-11-28T01:00:00.000Z", status: "noted", result: null, attempts: 0, uncertain: false, agent: null });
+});
+
+test("a change handed to a running agent stays handed after a stop, with what RECAPP needs to follow the reply", async () => {
+  const dir = await folder();
+  const { book } = await ChangeBook.open(dir);
+  const handed = book.add("Green button", at, null);
+  const queued = book.add("Bigger title", at, null);
+  const agent = { id: "peer-session", name: "Style the board", kind: "running" as const };
+  handed.status = "handed";
+  handed.agent = agent;
+  queued.status = "sent";
+  queued.agent = { id: "new-session", name: "recapp: Bigger title", kind: "new" };
+  const run = book.startRun([handed.id, queued.id]);
+  run.handoffs = [
+    { agent, ids: [handed.id], text: "the text", holds: true, state: "handed", msgId: "msg-1", seen: true, until: "2026-11-28T02:00:00.000Z" },
+    { agent: queued.agent, ids: [queued.id], text: "other text", holds: false, state: "queued", msgId: null, seen: false, until: null },
+  ];
+  await book.save();
+  const after = (await ChangeBook.open(dir)).book;
+  assert.deepEqual([after.get(handed.id)?.status, after.get(handed.id)?.agent], ["handed", agent]);
+  assert.deepEqual([after.get(queued.id)?.status, after.get(queued.id)?.result], ["failed", STOPPED_QUEUED]);
+  assert.deepEqual(after.lastRun()?.handoffs, [
+    { agent, ids: [handed.id], text: "the text", holds: true, state: "handed", msgId: "msg-1", seen: true, until: "2026-11-28T02:00:00.000Z" },
+    { agent: queued.agent, ids: [queued.id], text: "other text", holds: false, state: "failed", msgId: null, seen: false, until: null },
+  ]);
+  assert.equal(after.active(), false, "a change with an agent that works on it in its own session does not hold up the next send");
+});
+
+test("reads a run kept before changes went to agents, without hand-offs, and refuses an agent of an unknown kind", async () => {
+  const dir = await folder();
+  const change = { id: "aaaaaaaaaaaa", text: "Green", at, picture: null, questionId: null, notedAt: "2026-11-28T01:00:00.000Z", status: "done", result: "Done.", attempts: 1, uncertain: false };
+  await writeFile(join(dir, CHANGES_FILE), JSON.stringify({ changes: [change], runs: [{ id: "0badc0de", ids: [change.id], startedAt: "2026-11-28T01:00:00.000Z", finishedAt: "2026-11-28T01:01:00.000Z", text: "", ok: true, summary: "Done.", recapId: null, running: null }] }));
+  const { book, problem } = await ChangeBook.open(dir);
+  assert.equal(problem, null);
+  assert.deepEqual(book.lastRun()?.handoffs, []);
+  assert.equal(book.get(change.id)?.agent, null);
+  assert.equal(parseStoredChanges(JSON.stringify({ changes: [{ ...change, agent: { id: "x", name: "y", kind: "robot" } }], runs: [] }))?.complete, false);
 });
 
 test("moves a file it cannot read aside instead of writing over it", async () => {

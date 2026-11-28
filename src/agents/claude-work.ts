@@ -58,12 +58,12 @@ export function workingMode(modes: (string | null)[]): WorkPermissions {
   const mode = configured !== null && WORK_MODES.has(configured) ? configured : FALLBACK_MODE;
   const why =
     configured === null
-      ? "Your Claude Code settings name no default permission mode, so the copy works in acceptEdits mode."
+      ? "Your Claude Code settings name no default permission mode, so an agent RECAPP starts or continues works in acceptEdits mode."
       : configured === mode
-        ? `The copy works in ${mode} mode, your default in Claude Code.`
+        ? `An agent RECAPP starts or continues works in ${mode} mode, your default in Claude Code.`
         : configured === "bypassPermissions"
-          ? "Your default in Claude Code is bypassPermissions, which RECAPP never uses for changes, so the copy works in acceptEdits mode."
-          : `Your default in Claude Code is ${configured}, which does not let it change files, so the copy works in acceptEdits mode.`;
+          ? "Your default in Claude Code is bypassPermissions, which RECAPP never uses for changes, so an agent RECAPP starts or continues works in acceptEdits mode."
+          : `Your default in Claude Code is ${configured}, which does not let it change files, so an agent RECAPP starts or continues works in acceptEdits mode.`;
   return { mode, summary: `${why} ${DOES[mode]} Nothing waits for an approval: whatever would ask for one is refused at once.` };
 }
 
