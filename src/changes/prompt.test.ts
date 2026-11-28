@@ -4,20 +4,37 @@ import { questionPrompt } from "../ask/context.js";
 import { sampleRecap } from "../ask/testing.js";
 import type { Moment } from "../ask/types.js";
 import { looksEnglish, OUTCOME_SCHEMA, outcomePrompt, readOutcomes, workPrompt, writtenIn } from "./prompt.js";
-import { CHANGE_RULE, RECORD_CHANGE } from "./rule.js";
+import { changeRule, RECORD_CHANGE } from "./rule.js";
 import { changeProblem, cleanText, MAX_CHANGE_CHARS, recordedText } from "./text.js";
 
 const at: Moment = { time: 7300, pointIndex: 1, beatIndex: 1, snapshotId: 1, url: "http://localhost:4870/" };
 
 test("tells the copy, while it answers, to note a change instead of making it", () => {
   const prompt = questionPrompt(sampleRecap(), "Make the vote button green", at, null, { outline: true });
-  assert.ok(prompt.includes(CHANGE_RULE));
-  assert.match(CHANGE_RULE, new RegExp(`Call ${RECORD_CHANGE} once for each change`));
-  assert.match(CHANGE_RULE, /do not do it and do not say it is done/);
-  assert.match(CHANGE_RULE, /in their own words/);
-  assert.match(CHANGE_RULE, /exactly what you understood/);
-  assert.match(CHANGE_RULE, /say in your answer that you noted it/);
+  const rule = changeRule(false);
+  assert.ok(prompt.includes(rule));
+  assert.match(rule, new RegExp(`Call ${RECORD_CHANGE} once for each change`));
+  assert.match(rule, /do not do it and do not say it is done/);
+  assert.match(rule, /in their own words/);
+  assert.match(rule, /exactly what you understood/);
+  assert.match(rule, /say in your answer that you noted it/);
   assert.match(prompt, /You cannot change the project, and you must not try\./);
+});
+
+test("tells the copy that sent changes go to the local agents, never to a team", () => {
+  const rule = changeRule(false);
+  assert.match(rule, /coding agent on their machine that has the context for it/);
+  assert.match(rule, /a new agent is started/);
+  assert.match(rule, /never go to a team or to other people/);
+  assert.doesNotMatch(rule, /public demo/);
+});
+
+test("on a public demo the copy says nothing is sent, and how it works on their own machine", () => {
+  const rule = changeRule(true);
+  assert.match(rule, /public demo with no agents behind it/);
+  assert.match(rule, /on their own machine each change they send goes to the coding agent/);
+  assert.match(rule, /never go to a team or to other people/);
+  assert.doesNotMatch(rule, /recapp team/);
 });
 
 test("gives the copy each request with its moment, inside tags it cannot close", () => {
