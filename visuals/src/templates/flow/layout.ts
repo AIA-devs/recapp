@@ -5,9 +5,9 @@ import { TEXT } from "../../render/fonts.js";
 import { union, type Point, type Rect } from "../../layout/geometry.js";
 import { layoutLevel, type Attach, type LayoutInput, type LevelLayout, type Reserve } from "../../layout/layered.js";
 import type { LineRoute } from "../../render/line.js";
-import { wrap } from "../../render/measure.js";
+import { prefetch, prefetchWraps, wrap } from "../../render/measure.js";
 import { levelKey, type FlowModel } from "./model.js";
-import { EDGE, NODE, sizeEdgeLabel, sizeNode, type EdgeLabelBox, type NodeBox } from "./sizing.js";
+import { EDGE, NODE, sizeEdgeLabel, sizeNode, sizingTexts, type EdgeLabelBox, type NodeBox } from "./sizing.js";
 
 export const FRAME = {
   title: 30,
@@ -288,6 +288,11 @@ interface Sized {
 export function flowLevelInputs(model: FlowModel, measure: Measure, aspect: number): Sized {
   const nodes = new Map<string, NodeBox>();
   const edgeLabels = new Map<string, EdgeLabelBox>();
+  prefetchWraps(measure, sizingTexts(model));
+  prefetch(measure, model.scene.steps.flatMap((step) => [
+    ...(step.send ?? []).flatMap((packet) => (packet.label ? [[packet.label, TEXT.packet] as const] : [])),
+    ...Object.values(step.set ?? {}).flatMap((patch) => (typeof patch?.badge === "string" ? [[patch.badge, TEXT.badge] as const] : [])),
+  ]));
   for (const object of model.objects.values()) {
     if (object.type === "node") nodes.set(object.id, sizeNode(model, object.id, measure));
     if (object.type === "edge") {
