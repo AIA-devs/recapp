@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Box } from "../../../src/presentation.js";
+import { shownAddress } from "../../../src/player/address.js";
 import type { Frame, Position, StageLayout } from "../../../src/player/frame.js";
 import { percent } from "../format";
 import { CursorIcon } from "./icons";
@@ -30,8 +31,8 @@ export function BrowserFrame({ address, live, before, after, children }: { addre
           <i />
         </span>
         {before}
-        <span className="address-text" data-testid="address">
-          {address}
+        <span className="address-text" data-testid="address" data-url={address} title={address}>
+          {shownAddress(address)}
         </span>
         {after}
       </div>
