@@ -188,7 +188,7 @@ export const ChangeCard = memo(function ChangeCard({ change, show, question, onS
             Noted while answering “{question}”
           </p>
         )}
-        {change.agent !== null && (
+        {change.agent && (
           <p className="change-agent" data-testid="change-agent" data-kind={change.agent.kind}>
             To {agentName(change.agent)}
           </p>
@@ -209,7 +209,7 @@ export const ChangeCard = memo(function ChangeCard({ change, show, question, onS
           </p>
         )}
       </div>
-      <Progress status={change.status} agent={change.agent} />
+      <Progress status={change.status} agent={change.agent ?? null} />
       {change.result !== null && (change.status === "done" || change.status === "failed" || change.status === "collected" || change.status === "handed") && (
         <p className="change-result" data-tone={change.status === "failed" ? (change.uncertain ? "warn" : "bad") : change.status === "handed" || change.status === "collected" ? "warn" : "ok"} data-testid="change-result">
           {change.result}
