@@ -3,8 +3,14 @@ import { basename, extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
-const RUNS = process.env.PLAYGROUND_RUNS ?? "/home/ivan_zhukau_work/voice-and-visual/visuals/gen/runs";
-const EXPORT = process.env.PLAYGROUND_EXPORT ?? "/home/ivan_zhukau_work/design-export-2026-11-28";
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Set ${name} to the folder to read from`);
+  return value;
+}
+
+const RUNS = required("PLAYGROUND_RUNS");
+const EXPORT = required("PLAYGROUND_EXPORT");
 const GENERATED = here("../data/generated");
 const MEDIA = here("../public/media");
 
