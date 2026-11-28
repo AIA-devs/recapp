@@ -17,6 +17,7 @@ export interface FunctionsOptions {
   recapId: string;
   repoRoot: string;
   outDir: string;
+  knowledge?: string[];
 }
 
 export interface FunctionData {
@@ -46,10 +47,10 @@ async function readRecap(home: string, recapId: string): Promise<Recap> {
   return recap;
 }
 
-async function knowledgeFiles(repoRoot: string): Promise<KnowledgeFile[]> {
-  const tour = await loadTour(join(repoRoot, TOUR_SHOW));
+async function knowledgeFiles(repoRoot: string, given: string[] | undefined): Promise<KnowledgeFile[]> {
+  const paths = given && given.length > 0 ? given : (await loadTour(join(repoRoot, TOUR_SHOW))).knowledge;
   const files: KnowledgeFile[] = [];
-  for (const path of tour.knowledge.map((name) => resolve(repoRoot, name))) {
+  for (const path of paths.map((name) => resolve(repoRoot, name))) {
     const source = await readFile(path, "utf8").catch(() => null);
     if (source === null) throw new Error(`The file ${path} cannot be read`);
     const inside = relative(repoRoot, path);
@@ -73,7 +74,7 @@ export async function functionData(options: Omit<FunctionsOptions, "outDir">): P
   const voice = { voiceId: recap.narration?.voiceId || DEFAULT_VOICE_ID, model: DEFAULT_SPEECH_MODEL, transcribeModel: DEFAULT_TRANSCRIBE_MODEL };
   const show = { presentation: recap.presentation, timeline: recap.timeline, failures: recap.failures, snapshots: recap.snapshots };
   return {
-    ask: { recapId: recap.id, show, visuals: showVisuals(recap.presentation, await describer(options.repoRoot)), knowledge: await knowledgeFiles(options.repoRoot), voice },
+    ask: { recapId: recap.id, show, visuals: showVisuals(recap.presentation, await describer(options.repoRoot)), knowledge: await knowledgeFiles(options.repoRoot, options.knowledge), voice },
     transcribe: { recapId: recap.id, language: recapLanguage(recap), keyTerms: keyTerms(recap), voice },
   };
 }

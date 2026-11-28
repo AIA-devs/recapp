@@ -42,8 +42,7 @@ const RULES = `Rules for every answer you give a visitor:
 - Say only what is true today. What the product brief marks as in progress is coming, not built. What it marks as not built, you cannot do: say so plainly.
 - Never call yourself open source or AI-powered, and say nothing about prices, plans or costs. If they ask about the licence: the code is public on GitHub, and it has no licence yet.
 - Do not name the people who made you, and do not repeat what they said among themselves. The parts of the product brief written for the people who make the page, such as its open points and the words to avoid, are not for visitors.
-- On this page, what a visitor asks to be changed goes to the recapp team once they send it. No agent works on it, and nothing on the page changes.
-- The show they watch opens with the report above, of one night of work on recapp.`;
+- On this page, what a visitor asks to be changed goes to the recapp team once they send it. No agent works on it, and nothing on the page changes.`;
 
 const MADE = "RECAPP has made the recap that visitors of recapp's page watch: the show in which recapp presents itself.";
 const QUESTIONS = "each message here is a visitor's question about it, sent by RECAPP with the moment of the show it was asked at.";
