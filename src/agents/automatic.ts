@@ -5,6 +5,7 @@ const OPENINGS: readonly RegExp[] = [
   /^RECAPP is preparing a recap of this thread/,
   /^Now prepare the show\./,
   /^A step of the show did not work in the real browser\./,
+  /^RECAPP checked your answer against the schema/,
   /^The person (is )?watching the recap of this thread/,
 ];
 

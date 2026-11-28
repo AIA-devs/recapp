@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -79,6 +79,54 @@ test("drops the turns a harness or RECAPP sent and numbers the rest", async () =
       [3, "Ну че там все в поря"],
     ],
   );
+});
+
+test("asks every question with one schema and has an answer that does not fit repaired", async () => {
+  const root = await mkdtemp(join(tmpdir(), "recapp-claude-"));
+  roots.push(root);
+  const bin = join(root, "claude");
+  const calls = join(root, "calls.jsonl");
+  await writeFile(
+    bin,
+    `#!${process.execPath}
+const { appendFileSync, readFileSync } = require("node:fs");
+let input = "";
+process.stdin.on("data", (chunk) => (input += chunk));
+process.stdin.on("end", () => {
+  appendFileSync(${JSON.stringify(calls)}, JSON.stringify({ args: process.argv.slice(2), input }) + "\\n");
+  const count = readFileSync(${JSON.stringify(calls)}, "utf8").trim().split("\\n").length;
+  const answer = count === 1 ? { beats: [{ kind: "say" }] } : { beats: [] };
+  process.stdout.write(JSON.stringify({ type: "result", is_error: false, session_id: "copy-7", structured_output: { answer } }) + "\\n");
+});
+`,
+  );
+  await chmod(bin, 0o755);
+  process.env.RECAPP_CLAUDE_BIN = bin;
+  try {
+    const schema = {
+      type: "object",
+      additionalProperties: false,
+      required: ["beats"],
+      properties: { beats: { type: "array", items: { type: "object", required: ["kind", "text"], properties: { kind: { type: "string" }, text: { type: "string" } } } } },
+    };
+    const result = await claudeCode.ask<{ beats: unknown[] }>(session, "Give the beats.", schema, { model: "sonnet" });
+    assert.deepEqual(result.data, { beats: [] });
+    assert.equal(result.copyId, "copy-7");
+    const seen = (await readFile(calls, "utf8"))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as { args: string[]; input: string });
+    assert.equal(seen.length, 2);
+    const schemaOf = (args: string[]) => args[args.indexOf("--json-schema") + 1];
+    assert.equal(schemaOf(seen[0]?.args ?? []), schemaOf(seen[1]?.args ?? []));
+    assert.deepEqual(JSON.parse(schemaOf(seen[0]?.args ?? []) ?? "{}").required, ["answer"]);
+    assert.deepEqual(seen[0]?.args.slice(1, 4), ["--resume", SESSION, "--fork-session"]);
+    assert.deepEqual(seen[1]?.args.slice(1, 3), ["--resume", "copy-7"]);
+    assert.ok(seen[0]?.input.startsWith("Give the beats.") && seen[0].input.includes(JSON.stringify(schema)));
+    assert.match(seen[1]?.input ?? "", /^RECAPP checked your answer[\s\S]*answer\.beats\[0\]\.text is missing/);
+  } finally {
+    delete process.env.RECAPP_CLAUDE_BIN;
+  }
 });
 
 test("reports a finished turn as idle", async () => {

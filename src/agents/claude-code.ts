@@ -7,6 +7,7 @@ import { createInterface } from "node:readline";
 import { withoutSessionVars } from "../env.js";
 import { isAutomatic } from "./automatic.js";
 import { ClaudeStreamParser } from "./claude-stream.js";
+import { ENVELOPE_SCHEMA, enveloped, schemaProblems, shapeRepairPrompt, withShape } from "./schema.js";
 import type { AgentAdapter, AskOptions, AskResult, SessionRef, StreamOptions, StreamResult, ToolServer, UserRequest } from "./types.js";
 
 const CONVERSATION_LINE = /"type"\s*:\s*"(user|assistant)"/;
@@ -19,8 +20,9 @@ const NO_MCP_SERVERS = JSON.stringify({ mcpServers: {} });
 export const CONFINED = ["--permission-mode", "dontAsk", "--permission-prompts", "none"];
 const QUIET_MS = 2000;
 const POLL_MS = 1000;
-const DEFAULT_ASK_TIMEOUT_MS = 15 * 60 * 1000;
-const DEFAULT_STREAM_TIMEOUT_MS = 5 * 60 * 1000;
+const DEFAULT_ASK_TIMEOUT_MS = 45 * 60 * 1000;
+const DEFAULT_STREAM_TIMEOUT_MS = 15 * 60 * 1000;
+const MAX_SHAPE_REPAIRS = 2;
 const STOP_GRACE_MS = 3000;
 
 interface Entry {
@@ -282,6 +284,41 @@ function streamRun(session: SessionRef, prompt: string, options: StreamOptions):
   });
 }
 
+async function askOnce(session: SessionRef, prompt: string, schema: object, options: AskOptions): Promise<AskResult<unknown>> {
+  const bin = claudeBin(session);
+  const args = [
+    "-p",
+    "--resume",
+    ...(options.copyId ? [options.copyId] : [session.sessionId, "--fork-session"]),
+    "--output-format",
+    "json",
+    "--json-schema",
+    JSON.stringify(schema),
+    "--tools",
+    (options.tools ?? READ_ONLY_TOOLS).join(","),
+    "--strict-mcp-config",
+    "--mcp-config",
+    NO_MCP_SERVERS,
+    ...CONFINED,
+  ];
+  if (options.model) args.push("--model", options.model);
+  const started = Date.now();
+  const output = await run(bin, args, session.cwd, prompt, options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS);
+  const durationMs = Date.now() - started;
+  if (output.timedOut) throw new Error(`Claude Code did not answer within ${Math.round(durationMs / 1000)} s`);
+  const result = parseResult(output.stdout);
+  if (!result) {
+    const detail = (output.stderr || output.stdout).trim().slice(-600);
+    throw new Error(`Claude Code exited with code ${output.code} and no result. ${detail}`);
+  }
+  if (result.is_error) throw new Error(`Claude Code reported an error: ${String(result.result ?? "").slice(0, 600)}`);
+  const data = structuredData(result);
+  if (data === undefined) throw new Error("Claude Code answered without the structured recap");
+  const copyId = result.session_id ?? options.copyId;
+  if (!copyId) throw new Error("Claude Code did not say which session the copy is");
+  return { data, copyId, durationMs };
+}
+
 export const claudeCode: AgentAdapter = {
   name: "claude-code",
 
@@ -330,38 +367,21 @@ export const claudeCode: AgentAdapter = {
   },
 
   async ask<T>(session: SessionRef, prompt: string, schema: object, options: AskOptions = {}): Promise<AskResult<T>> {
-    const bin = claudeBin(session);
-    const args = [
-      "-p",
-      "--resume",
-      ...(options.copyId ? [options.copyId] : [session.sessionId, "--fork-session"]),
-      "--output-format",
-      "json",
-      "--json-schema",
-      JSON.stringify(schema),
-      "--tools",
-      (options.tools ?? READ_ONLY_TOOLS).join(","),
-      "--strict-mcp-config",
-      "--mcp-config",
-      NO_MCP_SERVERS,
-      ...CONFINED,
-    ];
-    if (options.model) args.push("--model", options.model);
+    if (!enveloped(schema)) return (await askOnce(session, prompt, schema, options)) as AskResult<T>;
     const started = Date.now();
-    const output = await run(bin, args, session.cwd, prompt, options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS);
-    const durationMs = Date.now() - started;
-    if (output.timedOut) throw new Error(`Claude Code did not answer within ${Math.round(durationMs / 1000)} s`);
-    const result = parseResult(output.stdout);
-    if (!result) {
-      const detail = (output.stderr || output.stdout).trim().slice(-600);
-      throw new Error(`Claude Code exited with code ${output.code} and no result. ${detail}`);
+    let copyId = options.copyId;
+    let text = withShape(prompt, schema);
+    for (let attempt = 0; ; attempt++) {
+      const reply = await askOnce(session, text, ENVELOPE_SCHEMA, { ...options, copyId });
+      copyId = reply.copyId;
+      const answer = (reply.data as { answer?: unknown } | null)?.answer;
+      const problems = schemaProblems(answer, schema);
+      if (problems.length === 0) return { data: answer as T, copyId, durationMs: Date.now() - started };
+      if (attempt >= MAX_SHAPE_REPAIRS) {
+        throw new Error(`The copy's answer did not fit its schema after ${attempt + 1} tries: ${problems.slice(0, 5).join("; ")}`);
+      }
+      text = shapeRepairPrompt(problems);
     }
-    if (result.is_error) throw new Error(`Claude Code reported an error: ${String(result.result ?? "").slice(0, 600)}`);
-    const data = structuredData(result);
-    if (data === undefined) throw new Error("Claude Code answered without the structured recap");
-    const copyId = result.session_id ?? options.copyId;
-    if (!copyId) throw new Error("Claude Code did not say which session the copy is");
-    return { data: data as T, copyId, durationMs };
   },
 
   stream(session, prompt, options) {

@@ -14,7 +14,7 @@ import { stopSurvivor } from "./survivor.js";
 import { allowedToolNames, AnswerTools, TOOL_SERVER, type TakenAction, type ToolResult } from "./tools.js";
 import type { Moment, Question } from "./types.js";
 
-const ANSWER_TIMEOUT_MS = 5 * 60 * 1000;
+const ANSWER_TIMEOUT_MS = 15 * 60 * 1000;
 export const MAX_WAITING = 8;
 export const PICTURES = "answers";
 export const PICTURE_FILE = /^[a-f0-9]{12}-\d{2}\.png$/;
