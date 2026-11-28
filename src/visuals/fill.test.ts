@@ -212,6 +212,7 @@ test("the prompts carry the beats as written and the issues with their hints", a
   assert.match(text, /Write the prose in Russian/);
   assert.match(text, /"camera": zoom to the objects the step talks about when the picture is too large/);
   assert.match(text, /A small picture needs no camera moves/);
+  assert.match(text, /a step gives "camera" only to change the view/);
   assert.match(text, /"inside" and "open" \(flow only\)/);
   assert.match(text, /Never move the view in every step/);
   assert.match(text, /\{ "open": null \} comes back out/);
