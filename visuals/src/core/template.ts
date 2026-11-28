@@ -103,7 +103,7 @@ export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   readonly content: SVGGElement;
   bounds(region: CameraRegion, at: ViewAt<F>): Framing;
   anchor(id: string, at: ViewAt<F>): Rect | undefined;
-  obstacles(step: number): Obstacles;
+  obstacles(step: number, at?: ViewAt<F>): Obstacles;
   fits(aspect: number): boolean;
   draw(frame: F, camera: CameraState): void;
   shapes?(at: ViewAt<F>): Shape[];

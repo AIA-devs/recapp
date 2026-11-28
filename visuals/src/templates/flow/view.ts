@@ -698,7 +698,7 @@ export class FlowView implements SceneView<FlowFrame> {
   private readonly pattern: SVGPatternElement;
   private readonly defs: SVGDefsElement;
   private readonly tracks = new Map<string, Track | null>();
-  private readonly obstacleCache = new Map<number, Obstacles>();
+  private readonly obstacleCache = new Map<string, Obstacles>();
   private zoom = NaN;
   private drawnCovers: Cover[] = [];
 
@@ -838,11 +838,12 @@ export class FlowView implements SceneView<FlowFrame> {
     return this.layout.rects.get(id);
   }
 
-  obstacles(step: number): Obstacles {
-    const known = this.obstacleCache.get(step);
-    if (known) return known;
-    const state = this.state(step);
+  obstacles(step: number, at?: ViewAt<FlowFrame>): Obstacles {
+    const state = at?.frame?.viewState ?? this.state(step);
     const inner = innermostOpen(state.lasting);
+    const cacheKey = `${String(step)}|${inner ?? ""}`;
+    const known = this.obstacleCache.get(cacheKey);
+    if (known) return known;
     const rects: Rect[] = [];
     const lines: Point[][] = [];
     for (const [id, view] of this.nodes) {
@@ -890,7 +891,7 @@ export class FlowView implements SceneView<FlowFrame> {
       }
     }
     const out = { rects, lines };
-    this.obstacleCache.set(step, out);
+    this.obstacleCache.set(cacheKey, out);
     return out;
   }
 
