@@ -37,7 +37,11 @@ async function main(): Promise<void> {
   });
   const functions = built.functions.length > 0 ? built.functions.map((file) => relative(ROOT, resolve(ROOT, file))).join(", ") : "not built";
   const product = built.pages > 0 ? `the product's ${built.pages} pages with the driver in landing/product` : "no live product";
-  console.log(`Landing built for recap ${built.recapId}: ${built.snapshots} snapshots, ${built.recordings} recordings, ${built.bridge} lines back to the show; functions ${functions}; ${product}.`);
+  console.log(`Landing built for recap ${built.recapId}: ${built.snapshots} snapshots, ${built.recordings} recordings, ${built.bridge} lines back to the show, ${built.own} of the agent's own lines; functions ${functions}; ${product}.`);
+  if (built.unspoken.length > 0) {
+    const characters = built.unspoken.reduce((sum, text) => sum + text.length, 0);
+    console.warn(`${built.unspoken.length} of the agent's own lines have no recording and show as text only (${characters} characters). Run "recapp narrate ${built.recapId}" on this home with the voice set up, then build again.`);
+  }
 }
 
 main().catch((error: unknown) => {

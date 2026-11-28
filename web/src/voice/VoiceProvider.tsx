@@ -266,6 +266,7 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
     });
     guideRef.current = created;
     setGuide(created);
+    if (narrated) void created.load();
     return () => {
       created.destroy();
       if (guideRef.current === created) guideRef.current = null;

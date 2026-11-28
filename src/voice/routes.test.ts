@@ -316,3 +316,34 @@ test("the lines said while the copy thinks are spoken once in the narration's vo
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test("every line about the visuals is made once when the page asks for them all, and a click then takes its line from what was kept", async () => {
+  const home = await mkdtemp(join(tmpdir(), "recapp-guide-all-"));
+  try {
+    const recap = visualRecap(true);
+    const said: string[] = [];
+    const voiceFor = async (voiceId: string): Promise<VoiceProvider> => {
+      const voice = fakeVoice({}, voiceId);
+      return {
+        ...voice,
+        async speak(text, options) {
+          said.push(text);
+          return voice.speak(text, options);
+        },
+      };
+    };
+    const { base } = await setup(async () => null, undefined, { home }, recap, { voiceFor, store: { get: (id) => (id === "abcd1234" ? recap : null), save: async () => {} } });
+    const all = (await (await fetch(`${base}/abcd1234/voice/guide`)).json()) as { lines: { text: string; file: string }[] };
+    assert.deepEqual(
+      all.lines.map((line) => line.text),
+      ["You picked Mailer. What do you want to know about it?", "We are inside Orders API. Ask what you want to know.", "You picked Queue. What do you want to know about it?", "You picked Orders API to Mailer. What do you want to know about it?"],
+    );
+    assert.equal(said.length, 4);
+    assert.deepEqual(await (await fetch(`${base}/abcd1234/voice/guide`)).json(), all);
+    const picked = (await (await fetch(`${base}/abcd1234/voice/guide?point=1&pick=queue`)).json()) as { line: { file: string } };
+    assert.equal(picked.line.file, all.lines[2]?.file);
+    assert.equal(said.length, 4);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

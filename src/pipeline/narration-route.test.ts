@@ -68,11 +68,12 @@ test("narrating a recap prepared earlier adds the narration and its timeline and
   const voice = counting();
   const done = await renarrate(recap, async (copy) => void saved.push(structuredClone(copy)), { provider: voice, home: dir });
   assert.equal(done.clips, 2);
-  assert.equal(voice.calls, 2);
   assert.match(done.note, /^2 recordings, 0 from the cache/);
   assert.equal(saved.length, 1);
-  const { narration, timeline, stages, ...rest } = recap;
-  const { narration: _gone, timeline: _old, stages: oldStages, ...restBefore } = before;
+  const { narration, timeline, stages, guide, bridge, ...rest } = recap;
+  const { narration: _gone, timeline: _old, stages: oldStages, guide: _guide, bridge: _bridge, ...restBefore } = before;
+  assert.equal(voice.calls, 2 + (guide?.lines.length ?? 0) + (bridge?.lines.length ?? 0));
+  assert.ok((guide?.lines.length ?? 0) >= 8, "the agent's own lines are recorded with the narration");
   assert.deepEqual(rest, restBefore);
   assert.deepEqual(stages.slice(0, 5), oldStages);
   assert.equal(stages[5]?.name, "narration");
@@ -81,8 +82,9 @@ test("narrating a recap prepared earlier adds the narration and its timeline and
   assert.ok(timeline && timeline.segments.every((segment) => segment.clip));
   assert.equal(timeline?.duration, (timeline?.segments[1]?.end ?? 0));
 
+  const calls = voice.calls;
   const again = await renarrate(recap, async () => {}, { provider: voice, home: dir });
-  assert.equal(voice.calls, 2, "a narration redone with the same text comes from the cache");
+  assert.equal(voice.calls, calls, "a narration redone with the same text comes from the cache");
   assert.match(again.note, /2 from the cache/);
   assert.equal(recap.stages.filter((stage) => stage.name === "narration").length, 1);
 });

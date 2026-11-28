@@ -6,6 +6,7 @@ import { COLLECT_MODE, COLLECT_SUMMARY, COLLECTED_RESULT } from "../../changes/f
 import { freeze } from "../../changes/review.js";
 import type { ChangeRequest, ChangeUpdate } from "../../changes/types.js";
 import type { Recap } from "../../recap.js";
+import { insideLine, pickedLine } from "../../voice/guide.js";
 import { StaticBackend } from "./backend.js";
 import { installStaticBackend, type StaticPage } from "./install.js";
 import type { FrameCommand } from "./page.js";
@@ -14,6 +15,13 @@ import { CUT_SHORT, NO_ANSWER, TOO_MANY_STEPS, UNREACHABLE, type Fetch } from ".
 import type { LocalEventSource } from "./stream.js";
 
 const ORIGIN = "http://demo.test";
+const OWN_LINES = {
+  thinking: [{ file: "think.mp3", durationMs: 1500, text: "One moment, let me think about that." }],
+  guide: [
+    { file: "pick.mp3", durationMs: 2100, text: pickedLine("Idea board") },
+    { file: "inside.mp3", durationMs: 2300, text: insideLine("Votes API") },
+  ],
+};
 const at: Moment = { time: 7300, pointIndex: 1, beatIndex: 1, snapshotId: 1, url: "http://localhost:4870/" };
 
 interface Received {
@@ -57,6 +65,7 @@ function setup(reply: AskReply, recap: Recap = sampleRecap("abcd1234"), product:
   const fetch: Fetch = async (input, init) => {
     if (input === `/demo/data/${recap.id}/recap.json`) return new Response(JSON.stringify({ ...recap, status: "ready" }), { status: 200 });
     if (input === `/demo/data/${recap.id}/bridge.json`) return jsonResponse(200, { lines: [{ file: "line.mp3", durationMs: 900, text: "Okay, back to the demo." }] });
+    if (input === `/demo/data/${recap.id}/lines.json`) return jsonResponse(200, OWN_LINES);
     if (input === "/api/ask") {
       const body = JSON.parse(String(init?.body)) as AskRequest;
       asked.push(body);
@@ -397,6 +406,22 @@ test("change requests stay in the page and Send marks them as sent to the recapp
   const later = await listen(backend, "abcd1234");
   await until(() => later.received.length >= 1);
   assert.deepEqual(later.received.map((item) => [item.event, (item.data as ChangeRequest).status]), [["change", "collected"]]);
+});
+
+test("the agent's own lines are answered from the files the build carries: the thinking lines, every line about the visuals, and one line by what was opened or picked", async () => {
+  const recap = sampleRecap("abcd1234");
+  const point = recap.presentation?.points[1];
+  assert.ok(point);
+  point.scene = { visual: { template: "flow", data: { nodes: [{ id: "board", label: "Idea board" }, { id: "api", label: "Votes API", inside: { nodes: [{ id: "limit", label: "Rate limit" }] } }] }, steps: [{}] }, stepMs: [800] };
+  const { call } = setup(() => jsonResponse(503, {}), recap);
+  assert.deepEqual((await call("GET", "/api/recaps/abcd1234/voice/thinking")).body, { lines: OWN_LINES.thinking });
+  assert.deepEqual((await call("GET", "/api/recaps/abcd1234/voice/guide")).body, { lines: OWN_LINES.guide });
+  assert.deepEqual((await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=board")).body, { line: OWN_LINES.guide[0] });
+  assert.deepEqual((await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&open=api")).body, { line: OWN_LINES.guide[1] });
+  assert.deepEqual((await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=limit")).body, { line: null });
+  assert.equal((await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=nowhere")).status, 400);
+  assert.equal((await call("GET", "/api/recaps/abcd1234/voice/guide?point=x")).status, 400);
+  assert.equal((await call("POST", "/api/recaps/abcd1234/voice/thinking")).status, 405);
 });
 
 test("the rest of the player's calls are answered from the static files", async () => {

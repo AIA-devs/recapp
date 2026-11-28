@@ -6,7 +6,7 @@ export const GUIDE_TEXT_MS = 4000;
 export const GUIDE_WAIT_MS = 2500;
 export const GUIDE_HOLD_MS = 1500;
 export const GUIDE_LIMIT_MS = 9000;
-export const GUIDE_KEPT = 200;
+export const GUIDE_KEPT = 1000;
 
 export type GuideTarget = { kind: "inside"; openPath: string[] } | { kind: "picked"; id: string };
 

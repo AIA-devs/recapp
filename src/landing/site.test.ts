@@ -9,6 +9,8 @@ import { buildTimeline } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { BRIDGE_LINES } from "../voice/bridge.js";
 import { speechHash } from "../voice/cache.js";
+import { insideLine, pickedLine } from "../voice/guide.js";
+import { THINKING_LINES } from "../voice/thinking.js";
 import { buildSite, landingConfig, SiteError, VERCEL_CONFIG, type FunctionsOptions } from "./site.js";
 
 const roots: string[] = [];
@@ -88,7 +90,7 @@ async function tree(dir: string): Promise<Record<string, string>> {
 test("the build lays out the landing with only the files the show uses", async () => {
   const { home, repo, recap, bridge, calls, options } = await fixture();
   const built = await buildSite(options);
-  assert.deepEqual(built, { recapId: "abcd1234", snapshots: 3, recordings: 2, bridge: 4, functions: ["api/ask.mjs"], pages: 0 });
+  assert.deepEqual(built, { recapId: "abcd1234", snapshots: 3, recordings: 2, bridge: 4, own: 0, unspoken: [...THINKING_LINES], functions: ["api/ask.mjs"], pages: 0 });
   const landing = join(repo, "landing");
   const files = Object.keys(await tree(landing)).sort();
   assert.deepEqual(
@@ -97,6 +99,7 @@ test("the build lays out the landing with only the files the show uses", async (
       "api/ask.mjs",
       "config.js",
       "demo/data/abcd1234/bridge.json",
+      "demo/data/abcd1234/lines.json",
       "demo/data/abcd1234/recap.json",
       "demo/data/abcd1234/snapshots/0000.png",
       "demo/data/abcd1234/snapshots/0001-before.png",
@@ -122,6 +125,38 @@ test("the build lays out the landing with only the files the show uses", async (
   assert.equal(await readFile(join(landing, "config.js"), "utf8"), landingConfig("abcd1234"));
   assert.equal(landingConfig("abcd1234"), 'window.RECAPP_LANDING = {\n  recappOrigin: window.location.origin,\n  tourRecapId: "abcd1234",\n  viewerKey: ""\n};\n');
   assert.deepEqual(calls, [{ home, recapId: "abcd1234", repoRoot: repo, outDir: join(landing, "api") }]);
+});
+
+test("the agent's own lines go with the show when they were recorded, and those that were not are named", async () => {
+  const recap = fixtureRecap();
+  const point = recap.presentation?.points[1];
+  assert.ok(point);
+  point.scene = {
+    visual: { template: "flow", data: { nodes: [{ id: "board", label: "Idea board" }, { id: "api", label: "Votes API", inside: { nodes: [{ id: "limit", label: "Rate limit" }] } }], edges: [{ from: "board", to: "api" }] }, steps: [{}] },
+    stepMs: [800],
+  };
+  const { home, repo, options } = await fixture(recap);
+  const speaker = { name: NARRATION.provider, model: NARRATION.model, voiceId: NARRATION.voiceId };
+  const recorded = [...THINKING_LINES, insideLine("Votes API"), pickedLine("Idea board")];
+  for (const text of recorded) {
+    const hash = speechHash(speaker, text, "en");
+    await writeFile(join(home, "voice", `${hash}.mp3`), `audio ${text}`);
+    await writeFile(join(home, "voice", `${hash}.json`), JSON.stringify({ format: "mp3", durationMs: 1000, characters: text.length }));
+  }
+  const built = await buildSite(options);
+  assert.equal(built.own, recorded.length);
+  assert.deepEqual(built.unspoken, [pickedLine("Rate limit"), pickedLine("Idea board to Votes API")]);
+  const data = join(repo, "landing", "demo", "data", "abcd1234");
+  const lines = JSON.parse(await readFile(join(data, "lines.json"), "utf8")) as { thinking: { text: string; file: string }[]; guide: { text: string; file: string }[] };
+  assert.deepEqual(
+    lines.thinking.map((line) => line.text),
+    [...THINKING_LINES],
+  );
+  assert.deepEqual(
+    lines.guide.map((line) => line.text),
+    [pickedLine("Idea board"), insideLine("Votes API")],
+  );
+  for (const line of [...lines.thinking, ...lines.guide]) assert.equal(await readFile(join(data, "voice", line.file), "utf8"), `audio ${line.text}`);
 });
 
 test("the product's own folder is served under /product with the driver in every page, its rewrites and a player that knows it", async () => {
