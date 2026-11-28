@@ -15,8 +15,8 @@ export function visualStepAt(timeline: Timeline, time: number): number | null {
   return segment?.visualStep ?? null;
 }
 
-export function visualMove(shown: number, target: SceneFrame, time: number, playing: boolean, sought = false): VisualMove | null {
-  if (target.step === shown) return sought && !playing ? { step: shown, animate: false } : null;
+export function visualMove(shown: number, target: SceneFrame, time: number, playing: boolean, sought = false, resumed = false): VisualMove | null {
+  if (target.step === shown) return (sought && !playing) || (resumed && playing) ? { step: shown, animate: false } : null;
   const into = time - target.since;
   const animate = playing && target.step > shown && target.step >= 0 && into >= 0 && into <= PLAY_WINDOW_MS;
   return { step: target.step, animate };
