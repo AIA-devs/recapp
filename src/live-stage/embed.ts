@@ -1,4 +1,5 @@
 import { MOVE_UNTIL, RING_SCALE_FROM, RING_SCALE_GROWTH, RING_UNTIL, type Position, type Ring } from "../player/frame.js";
+import type { ViewerInput } from "../embed/protocol.js";
 import type { Beat } from "../presentation.js";
 import type { StageMode } from "./machine.js";
 import type { Size } from "./point.js";
@@ -88,6 +89,14 @@ export function inStep(seen: FrameAt): boolean {
 
 export function shownLive(state: EmbedState, mode: StageMode): boolean {
   return mode === "show" && state.frame === "ready" && state.inStep && !state.control && !state.waiting;
+}
+
+export function viewerTakesPage(state: EmbedState, mode: StageMode, input: ViewerInput): boolean {
+  return input === "pointer" && shownLive(state, mode);
+}
+
+export function frameKeepsFocus(state: Pick<EmbedState, "control" | "waiting">): boolean {
+  return state.control || state.waiting;
 }
 
 export interface EmbedPill {
