@@ -1,3 +1,5 @@
+import type { EmbedAddress } from "../embed/protocol.js";
+
 export interface LiveStatus {
   state: "asleep" | "waking" | "ready" | "restoring" | "failed";
   snapshotId: number | null;
@@ -5,6 +7,7 @@ export interface LiveStatus {
   url: string | null;
   warning: string | null;
   error: string | null;
+  embed?: EmbedAddress | null;
 }
 
 export type LiveEvent =
