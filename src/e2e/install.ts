@@ -1,7 +1,8 @@
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { findTranscript } from "../agents/claude-code.js";
 import { CLI, WORK } from "./paths.js";
 import { childEnv, exitCode, freePort, installShutdown, runProcess, stoppingSignal } from "./processes.js";
 
@@ -63,7 +64,7 @@ try {
     "--tools",
     "Bash,Skill,Read",
     "--allowedTools",
-    ["recapp start", `${process.execPath} ${CLI} start`].flatMap((command) => [`Bash(${command})`, `Bash(${command} *)`]).join(","),
+    ["recapp start", `${process.execPath} ${CLI} start`, "npx recapp start"].flatMap((command) => [`Bash(${command})`, `Bash(${command} *)`]).join(","),
     "--permission-mode",
     "dontAsk",
     "--strict-mcp-config",
@@ -86,12 +87,18 @@ try {
   const session = /^session=(.+)$/m.exec(seen)?.[1] ?? "";
   console.log(`The skill made Claude Code run: recapp ${seen.split("\n")[0]}${session ? `, from session ${session}` : ""}`);
   if (!session) throw new Error("recapp start ran without CLAUDE_CODE_SESSION_ID, so it could not tell which thread called it");
+  const transcript = await readFile(await findTranscript(session), "utf8").catch(() => "");
+  if (!transcript.includes("RECAPP reads this thread only after you finish")) throw new Error(`The session ${session} does not hold the installed skill's text, so the skill may not be what made it run recapp start`);
   const after = await contents(personal);
   if (after !== before) throw new Error(`The check made a recap in ${personal}, the person's own RECAPP home`);
   const removed = await runProcess(process.execPath, [CLI, "uninstall", "--project"], { cwd: project, env, timeoutMs: 30_000 });
   console.log(removed.stdout.trim());
-  ok = removed.code === 0;
-  console.log(ok ? "INSTALL CHECK PASSED" : "INSTALL CHECK FAILED: uninstall failed");
+  const left = await stat(join(project, ".claude", "skills", "recapp", "SKILL.md")).then(
+    () => true,
+    () => false,
+  );
+  ok = removed.code === 0 && !left;
+  console.log(ok ? "INSTALL CHECK PASSED" : `INSTALL CHECK FAILED: ${left ? "recapp uninstall left the skill in place" : "recapp uninstall failed"}`);
 } catch (error) {
   const signal = stoppingSignal();
   console.error(`INSTALL CHECK FAILED: ${signal ? `stopped by ${signal}` : error instanceof Error ? error.message : String(error)}`);

@@ -19,7 +19,8 @@ function quoted(value: string): string {
 }
 
 export function renderSkill(template: string, node = process.execPath, cli = CLI): string {
-  return template.replace(FALLBACK, `\`${quoted(node)} ${quoted(cli)} start\``);
+  if (node.includes("`") || cli.includes("`")) return template;
+  return template.replace(FALLBACK, `\`${quoted(node)} ${quoted(cli)} start\`, and if that is not found either, ${FALLBACK}`);
 }
 
 export async function skillText(): Promise<string> {

@@ -35,8 +35,12 @@ test("the skill tells the agent to run recapp start, with this RECAPP as the fal
   assert.ok(isOurs(text));
   assert.match(text, /^---\nname: recapp\n/);
   assert.match(text, /Run `recapp start` in the project directory/);
-  assert.ok(text.includes(`\`${process.execPath} ${CLI} start\``));
-  assert.equal(renderSkill("run `npx recapp start`.", "/opt/my node/bin/node", "/r/cli.js"), "run `'/opt/my node/bin/node' /r/cli.js start`.");
+  assert.ok(text.includes(`\`${process.execPath} ${CLI} start\`, and if that is not found either, \`npx recapp start\``));
+  assert.equal(
+    renderSkill("run `npx recapp start`.", "/opt/my node/bin/node", "/r/cli.js"),
+    "run `'/opt/my node/bin/node' /r/cli.js start`, and if that is not found either, `npx recapp start`.",
+  );
+  assert.equal(renderSkill("run `npx recapp start`.", "/opt/n`ode/bin/node", "/r/cli.js"), "run `npx recapp start`.");
 });
 
 test("puts the skill in the user's folder or the project's", () => {
