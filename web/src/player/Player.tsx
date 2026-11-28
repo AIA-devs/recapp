@@ -26,6 +26,7 @@ import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
 import { BackToShowButton, useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
+import { AheadVisual } from "./AheadVisual";
 import { Stage, StageSwitch } from "./Stage";
 import { StageLoading } from "./StageLoading";
 import { TOGGLE_EVENT } from "./toggle";
@@ -179,6 +180,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
       <OutroScreen view={outroClosed ? NO_OUTRO : outroView} onToggle={() => toggleShow.current()} onClose={() => setOutroClosed(true)} onReplay={() => player.playFrom(0)} />
       <Stage
         layout={layout}
+        ahead={<AheadVisual show={controls.show} time={state.time} />}
         switcher={swap ? <StageSwitch to={swap} onClick={choose} /> : null}
         viewport={viewport}
         dimmed={ended}

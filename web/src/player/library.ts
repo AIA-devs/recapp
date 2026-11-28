@@ -43,6 +43,7 @@ export interface MountOptions {
 
 export interface VisualsLibrary {
   mount(container: HTMLElement, visual: SceneVisual, options: MountOptions): MountedVisual;
+  validateVisual?(visual: SceneVisual): { ok: boolean };
 }
 
 let loading: Promise<VisualsLibrary> | null = null;
