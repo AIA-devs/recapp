@@ -99,10 +99,10 @@ describe("setStep", () => {
     host.frame();
     let result: unknown = null;
     void viz.setStep(1).then((r) => (result = r));
-    host.run(2600);
+    host.run(4100);
     await flush();
     expect(result).toBeNull();
-    host.run(200);
+    host.run(300);
     await flush();
     expect(result).toEqual({ completed: true });
   });
@@ -147,7 +147,7 @@ describe("setStep", () => {
     void viz.setStep(1).then((r) => (result = r));
     host.run(500);
     await viz.setStep(1);
-    host.run(2400);
+    host.run(4000);
     await flush();
     expect(result).toEqual({ completed: true });
   });
@@ -242,7 +242,7 @@ describe("seek, pause, resume and rate", () => {
     await flush();
     expect(result).toBeNull();
     viz.resume();
-    host.run(1800);
+    host.run(3400);
     await flush();
     expect(result).toEqual({ completed: true });
   });
@@ -253,7 +253,7 @@ describe("seek, pause, resume and rate", () => {
     viz.setRate(2);
     let result: unknown = null;
     void viz.setStep(1).then((r) => (result = r));
-    host.run(1400);
+    host.run(2200);
     await flush();
     expect(result).toEqual({ completed: true });
     for (const bad of [0, 0.05, 11, Number.NaN, -1, Infinity]) expect(() => viz.setRate(bad)).toThrow(RangeError);
@@ -297,14 +297,14 @@ describe("retime", () => {
   it("changes minMs and the end of an animated step", async () => {
     const { host, viz } = setup();
     viz.retime(1, { "packet:0": 1000 });
-    expect(viz.steps[1]?.minMs).toBe(3700);
+    expect(viz.steps[1]?.minMs).toBe(5300);
     host.frame();
     let result: unknown = null;
     void viz.setStep(1).then((r) => (result = r));
-    host.run(3000);
+    host.run(5000);
     await flush();
     expect(result).toBeNull();
-    host.run(800);
+    host.run(400);
     await flush();
     expect(result).toEqual({ completed: true });
   });

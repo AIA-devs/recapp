@@ -31,10 +31,10 @@ describe("frame facts of review round 4", () => {
   const emails = flowEngine(example("flow-order-emails"));
   const databases = flowEngine(example("flow-two-databases"));
 
-  it("flow-order-emails at step 3, 7100 ms", () => {
-    const frame = frameAt(emails, 3, 7100);
+  it("flow-order-emails at step 3, 9500 ms", () => {
+    const frame = frameAt(emails, 3, 9500);
     expect(frame.packets.map((p) => p.key)).toEqual(["packet:0"]);
-    expect(frame.packets[0]?.fraction).toBeCloseTo(motionCurve(0.75), 9);
+    expect(frame.packets[0]?.fraction).toBeCloseTo(motionCurve(0.45), 9);
     expect(frame.open.get("api")).toBe(1);
     for (const id of ["handler", "validate", "save", "publish", "handler->validate", "handler->save", "handler->publish"]) expect(obj(frame, id).visible).toBe(1);
     for (const entry of frame.objects.values()) expect(entry.dim).toBe(0);
@@ -46,13 +46,13 @@ describe("frame facts of review round 4", () => {
   });
 
   it("no packet is drawn between the run and the first repeat, or between repeats", () => {
-    expect(frameAt(emails, 3, 4700).packets).toEqual([]);
-    expect(frameAt(emails, 3, 6199).packets).toEqual([]);
-    expect(frameAt(emails, 3, 6200).packets.map((p) => p.key)).toEqual(["packet:0"]);
-    expect(frameAt(emails, 3, 9800).packets).toEqual([]);
-    expect(frameAt(emails, 3, 11299).packets).toEqual([]);
-    expect(frameAt(emails, 3, 11300).packets.map((p) => [p.key, p.fraction])).toEqual([["packet:0", 0]]);
-    expect(frameAt(emails, 3, 8600 + 5100).packets.map((p) => p.key)).toEqual(["packet:2"]);
+    expect(frameAt(emails, 3, 7100).packets).toEqual([]);
+    expect(frameAt(emails, 3, 8599).packets).toEqual([]);
+    expect(frameAt(emails, 3, 8600).packets.map((p) => p.key)).toEqual(["packet:0"]);
+    expect(frameAt(emails, 3, 14600).packets).toEqual([]);
+    expect(frameAt(emails, 3, 16099).packets).toEqual([]);
+    expect(frameAt(emails, 3, 16100).packets.map((p) => [p.key, p.fraction])).toEqual([["packet:0", 0]]);
+    expect(frameAt(emails, 3, 12600 + 7500).packets.map((p) => p.key)).toEqual(["packet:2"]);
   });
 
   it("a packet starts with the light of its first node rising and leaves the light of its last node for 300 ms after it arrives", () => {
@@ -60,17 +60,17 @@ describe("frame facts of review round 4", () => {
     expect(action.packets[0]?.lead).toBeCloseTo(100 / 300, 9);
     expect(action.packets[0]?.tail).toBe(1);
     expect(frameAt(databases, 2, 1100).packets[0]?.lead).toBe(1);
-    expect(frameAt(databases, 2, 1999).landings).toEqual([]);
-    const landed = frameAt(databases, 2, 2100);
+    expect(frameAt(databases, 2, 2799).landings).toEqual([]);
+    const landed = frameAt(databases, 2, 2900);
     expect(landed.packets).toEqual([]);
     expect(landed.landings.map((p) => [p.key, p.fraction, p.opacity])).toEqual([["packet:0", 1, 0]]);
     expect(landed.landings[0]?.tail).toBeCloseTo(2 / 3, 9);
-    expect(frameAt(databases, 2, 2300).landings).toEqual([]);
-    expect(frameAt(databases, 2, 2100, "reduced").landings).toEqual([]);
+    expect(frameAt(databases, 2, 3100).landings).toEqual([]);
+    expect(frameAt(databases, 2, 2900, "reduced").landings).toEqual([]);
   });
 
   it("the light after an arrival follows the packet into its repeats", () => {
-    const repeat = frameAt(emails, 3, 6200 + 1200 + 150);
+    const repeat = frameAt(emails, 3, 8600 + 2000 + 150);
     expect(repeat.packets.map((p) => p.key)).not.toContain("packet:0");
     expect(repeat.landings.map((p) => p.key)).toEqual(["packet:0"]);
     expect(repeat.landings[0]?.tail).toBeCloseTo(0.5, 9);
@@ -82,7 +82,7 @@ describe("frame facts of review round 4", () => {
     expect(obj(frame, "replica").visible).toBe(1);
     expect(obj(frame, "primary->replica").visible).toBe(1);
     expect(frame.packets).toHaveLength(1);
-    expect(frame.packets[0]?.fraction).toBeCloseTo(motionCurve(100 / 1200), 9);
+    expect(frame.packets[0]?.fraction).toBeCloseTo(motionCurve(100 / 2000), 9);
     expect(obj(frame, "primary").status).toEqual({ from: "busy", to: "idle", p: 1 });
     expect(obj(frame, "primary").badge).toEqual({ from: "slow", to: null, p: 1 });
     expect(obj(frame, "replica").pulses).toEqual([]);
@@ -127,17 +127,17 @@ describe("the picture at t", () => {
   });
 
   it("a waiting change waits for its packet", () => {
-    expect(obj(frameAt(emails, 2, 1199), "db").badge.p).toBe(0);
-    expect(obj(frameAt(emails, 2, 1350), "db").badge.p).toBeCloseTo(0.5, 9);
-    expect(obj(frameAt(emails, 2, 1500), "db").badge.p).toBe(1);
+    expect(obj(frameAt(emails, 2, 1999), "db").badge.p).toBe(0);
+    expect(obj(frameAt(emails, 2, 2150), "db").badge.p).toBeCloseTo(0.5, 9);
+    expect(obj(frameAt(emails, 2, 2300), "db").badge.p).toBe(1);
   });
 
   it("a packet moves along its whole path with one curve and vanishes when it arrives", () => {
     const at = (t: number) => frameAt(emails, 1, t).packets[0]?.fraction;
     expect(at(0)).toBe(0);
-    expect(at(1200)).toBeCloseTo(0.5, 9);
-    expect(at(600)).toBeCloseTo(motionCurve(0.25), 9);
-    expect(frameAt(emails, 1, 2400).packets).toEqual([]);
+    expect(at(2000)).toBeCloseTo(0.5, 9);
+    expect(at(1000)).toBeCloseTo(motionCurve(0.25), 9);
+    expect(frameAt(emails, 1, 4000).packets).toEqual([]);
   });
 
   it("previous packets vanish at 0", () => {
@@ -164,9 +164,9 @@ describe("the picture at t", () => {
   });
 
   it("pulse rings start with their action, fade in over 300 ms and loop every 1200 ms", () => {
-    expect(obj(frameAt(emails, 3, 4399), "publish").pulses).toEqual([]);
-    expect(obj(frameAt(emails, 3, 4550), "publish").pulses[0]?.opacity).toBeCloseTo(0.5, 9);
-    expect(obj(frameAt(emails, 3, 4400 + 1200 + 600), "publish").pulses[0]).toEqual({ phase: 0.5, opacity: 1, still: false });
+    expect(obj(frameAt(emails, 3, 6799), "publish").pulses).toEqual([]);
+    expect(obj(frameAt(emails, 3, 6950), "publish").pulses[0]?.opacity).toBeCloseTo(0.5, 9);
+    expect(obj(frameAt(emails, 3, 6800 + 1200 + 600), "publish").pulses[0]).toEqual({ phase: 0.5, opacity: 1, still: false });
   });
 
   it("pulse rings of the step before fade out over 300 ms", () => {
