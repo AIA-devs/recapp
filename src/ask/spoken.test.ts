@@ -85,7 +85,7 @@ test("a spoken question gets its answer spoken sentence by sentence, in order, a
     speech.map((part) => [part.id, part.index, part.text]),
     [
       [question.id, 0, "Each visitor has three votes."],
-      [question.id, 1, "They are kept in a file, as shown."],
+      [question.id, 1, "They are kept in a file, as shown at seven seconds."],
       [question.id, 2, "That is all there is to it."],
     ],
   );
