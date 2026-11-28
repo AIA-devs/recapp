@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "webhook-backoff",
+  "template": "timeline",
+  "title": "Webhooks wait longer between tries",
+  "summary": "A webhook to an endpoint that is briefly down used to be retried every second and dropped after four tries. The wait now doubles after each try, so a ten-second outage loses nothing.",
+  "unit": "s",
+  "lanes": [
+    {"id": "receiver", "label": "Customer endpoint", "sublabel": "outage in the report"},
+    {"id": "worker", "label": "Webhook worker", "sublabel": "deliver_event", "ref": [{"file": "hooks/worker.py", "line": 58, "symbol": "deliver_event"}]}
+  ],
+  "spans": [
+    {"id": "outage", "lane": "receiver", "label": "down", "start": 0, "end": 10, "note": "The endpoint answered 503 for ten seconds in the agent's test run."},
+    {"id": "try-1", "lane": "worker", "label": "try 1", "start": 0, "end": 0.4},
+    {"id": "try-2", "lane": "worker", "label": "try 2", "start": 1, "end": 1.4},
+    {"id": "try-3", "lane": "worker", "label": "try 3", "start": 2, "end": 2.4},
+    {"id": "try-4", "lane": "worker", "label": "try 4", "start": 3, "end": 3.4}
+  ],
+  "events": [
+    {"id": "gave-up", "lane": "worker", "label": "dropped", "time": 3.4, "note": "After the fourth failure the event was logged and thrown away."},
+    {"id": "back", "label": "endpoint back", "time": 10},
+    {"id": "delivered", "lane": "worker", "label": "delivered", "time": 14.4, "change": "added", "hidden": true}
+  ],
+  "steps": [
+    {"part": "Before", "say": "This is one webhook sent while the customer's endpoint was down for ten seconds, as the worker handled it before this work."},
+    {"say": "The worker tried once a second. All four tries reached the endpoint while it was still down.", "now": 3.4, "set": {"try-1": {"status": "error"}, "try-2": {"status": "error"}, "try-3": {"status": "error"}, "try-4": {"status": "error"}}, "focus": ["try-1", "try-2", "try-3", "try-4"]},
+    {"say": "After the fourth try it dropped the event, although the endpoint answered again at ten seconds.", "now": 10, "set": {"gave-up": {"status": "error"}}, "pulse": ["back"]},
+    {"part": "After", "title": "The wait doubles after each try", "say": "This work doubles the wait after each failed try: two seconds, then four, then eight.", "now": 0, "times": {"try-2": {"start": 2, "end": 2.4}, "try-3": {"start": 6, "end": 6.4}, "try-4": {"start": 14, "end": 14.4}}, "mark": {"try-2": "changed", "try-3": "changed", "try-4": "changed"}, "hide": ["gave-up"], "set": {"try-4": {"status": null}}, "focus": ["try-2", "try-3", "try-4"]},
+    {"say": "The first three tries still fall into the outage, but the worker keeps the event.", "now": 10, "focus": ["try-1", "try-2", "try-3", "outage"], "pulse": ["back"]},
+    {"say": "The fourth try comes after the endpoint is back, and the event is delivered.", "now": 14.4, "show": ["delivered"], "set": {"try-4": {"status": "ok"}}, "pulse": ["delivered"]},
+    {"title": "Outages up to ten seconds lose nothing", "say": "A short outage now delays a webhook by up to fourteen seconds instead of losing it.", "focus": ["delivered", "try-4"]}
+  ]
+}
