@@ -15,7 +15,6 @@ export const SIGN = {
   lineBracket: 7,
   pointerGap: 5,
   back: { radius: 11, gap: 6 },
-  tip: { gap: 10 },
   hit: { line: 6, body: 2, back: 13 },
   width: { select: 1.8, hover: 1.6, focus: 2.2, point: 6 },
   dot: { length: 2.2, gap: 2.4 },
@@ -415,14 +414,6 @@ export class Tip {
     this.key = key;
     this.size = { width: Math.ceil(Math.max(0, ...widths)) + 2 * HUD.notePadX, height: lines * TEXT.callout.line + 2 * HUD.notePadY };
     return this.size;
-  }
-
-  place(anchor: Rect, size: { width: number; height: number }, bounds: Rect): Spot {
-    const gap = SIGN.tip.gap;
-    const fitsAbove = anchor.y - gap - size.height >= bounds.y;
-    const y = fitsAbove ? anchor.y - gap - size.height : Math.min(bounds.y + bounds.height - size.height, anchor.y + anchor.height + gap);
-    const x = Math.max(bounds.x, Math.min(bounds.x + bounds.width - size.width, anchor.x + anchor.width / 2 - size.width / 2));
-    return { x, y: Math.max(bounds.y, y) };
   }
 
   draw(title: string | null, text: string | null, at: Spot | null, leader: readonly [number, number, number, number] | null = null): void {
