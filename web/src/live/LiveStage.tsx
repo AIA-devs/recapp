@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent, type CompositionEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { isEscapeTwice, planPress, planTyped, pointerMessage, textMessages, TouchGesture, wheelMessage, type KeyMessage, type KeyPressLike } from "../../../src/live-stage/messages.js";
-import { COPY_RING_MS, copyCursorAt, drawnCursor, EMBED_OFF, embedPill, frameScale, productAddress, shownLive, type CopyCursor, type DrawnCursor, type EmbedState } from "../../../src/live-stage/embed.js";
+import { COPY_RING_MS, copyCursorAt, drawnCursor, EMBED_OFF, embedPill, frameScale, listedAt, listPlace, productAddress, shownLive, type CopyCursor, type DrawnCursor, type DrawnList, type EmbedState } from "../../../src/live-stage/embed.js";
 import { scaleOf, toPage, type PagePoint } from "../../../src/live-stage/point.js";
 import { stageView, type Cover, type Pill, type Toast } from "../../../src/live-stage/view.js";
 import type { Frame } from "../../../src/player/frame.js";
@@ -114,6 +114,9 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
       })
     : null;
   const aimed = realShown && frame.target !== null && embedState.aim !== null && embedState.aim.snapshotId === own ? embedState.aim : null;
+  const stepAction = controls?.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "";
+  const showList = realShown && frame.acting && stepAction === "select" && embedState.aim?.snapshotId === own && embedState.aim.options ? listedAt(embedState.aim, frame.progress, VIEWPORT).list : null;
+  const drawnList = framed ? embedState.list : showList;
   const framePill = embed ? embedPill(embedState, stage.mode) : null;
   const pill: Pill | null = framePill ? { ...framePill, action: "open" } : view.pill;
 
@@ -437,6 +440,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         />
         <SnapshotScreen frame={frame} viewport={viewport} images={images} />
         {streamed && <LiveCanvas engine={engine} />}
+        {drawnList && <ListView list={drawnList} scale={scale} />}
         {framed && embedState.copy && <CopyLayer copy={embedState.copy} typed={embedState.typed} />}
         {drawn && (
           <div className="live-drawn" data-testid="live-drawn" aria-hidden="true">
@@ -583,6 +587,38 @@ function LiveCover({ cover, onRetry, onBack }: { cover: Cover; onRetry: () => vo
 }
 
 const COPY_LINGER_MS = 3000;
+const LIST_FONT_PX = 15;
+
+function ListView({ list, scale }: { list: DrawnList; scale: number }) {
+  const place = listPlace(list.box, list.options.length, VIEWPORT);
+  const height = list.options.length * place.rowHeight + 2 * place.pad;
+  return (
+    <div
+      className="live-drawn-list"
+      data-testid="live-drawn-list"
+      aria-hidden="true"
+      style={{
+        left: percent(place.x / VIEWPORT.width),
+        top: percent(place.y / VIEWPORT.height),
+        width: percent(place.width / VIEWPORT.width),
+        height: percent(height / VIEWPORT.height),
+        fontSize: `${Math.max(8, LIST_FONT_PX * scale)}px`,
+      }}
+    >
+      {list.options.map((option, index) => (
+        <div
+          key={`${index}-${option}`}
+          className="live-drawn-option"
+          data-marked={index === list.marked || undefined}
+          data-current={index === list.current || undefined}
+          style={{ top: percent((place.pad + index * place.rowHeight) / height), height: percent(place.rowHeight / height) }}
+        >
+          {option || "\u00a0"}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function onPage(x: number, y: number): { left: string; top: string } {
   return { left: percent(x / VIEWPORT.width), top: percent(y / VIEWPORT.height) };
