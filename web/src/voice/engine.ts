@@ -3,6 +3,7 @@ import { SpeechQueue } from "../../../src/voice/keys.js";
 import type { SpokenWord } from "../../../src/voice/types.js";
 import type { ListenerEvent } from "../../../src/voice/listener.js";
 import { HINT_MS, hintFor, initialVoice, NOTED_MS, voiceStep, type ActivityKind, type ServiceState, type VoiceEffect, type VoiceEvent, type VoiceState } from "../../../src/voice/view.js";
+import { answerWaits, NO_THINKING, THINKING_LINES, thinkingStep, type ThinkingEffect, type ThinkingEvent, type ThinkingState } from "../../../src/voice/thinking.js";
 import { uploadWav } from "../../../src/voice/wav.js";
 import { recordingUrl, transcribeUrl, voiceUrl } from "../api";
 import { MicError, Microphone } from "./capture";
@@ -34,6 +35,16 @@ export interface VoicePreferences {
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function linesFrom(body: unknown): SpokenPart[] {
+  const lines = (body as { lines?: unknown } | null)?.lines;
+  if (!Array.isArray(lines)) return [];
+  return lines.flatMap((line: { file?: unknown; durationMs?: unknown; text?: unknown; words?: unknown }) => {
+    if (typeof line?.file !== "string" || typeof line.text !== "string") return [];
+    const words = Array.isArray(line.words) ? line.words.filter((word): word is SpokenWord => typeof word?.text === "string" && typeof word.startMs === "number" && typeof word.endMs === "number") : [];
+    return [{ file: line.file, durationMs: typeof line.durationMs === "number" ? line.durationMs : 0, text: line.text, ...(words.length > 0 ? { words } : {}) }];
+  });
 }
 
 function errorIn(body: unknown): string | null {
@@ -69,6 +80,10 @@ export class VoiceEngine {
   private noted: string | null = null;
   private notedTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly notedIds = new Set<string>();
+  private thinking: ThinkingState = NO_THINKING;
+  private thinkingLines: SpokenPart[] = [];
+  private thinkingAudio: HTMLAudioElement | null = null;
+  private thinkingTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     public deps: VoiceDeps,
@@ -112,6 +127,16 @@ export class VoiceEngine {
       service = "unreachable";
     }
     this.dispatch({ type: "service", service });
+    if (service === "ready" && this.deps.narrated) void this.loadThinking();
+  }
+
+  private async loadThinking(): Promise<void> {
+    try {
+      const response = await fetch(`${voiceUrl(this.deps.recapId)}/thinking`, { cache: "no-store" });
+      if (response.ok && !this.destroyed) this.thinkingLines = linesFrom(await response.json());
+    } catch {
+      return;
+    }
   }
 
   destroy(): void {
@@ -119,6 +144,7 @@ export class VoiceEngine {
     if (this.resumeTimer) clearTimeout(this.resumeTimer);
     if (this.notedTimer) clearTimeout(this.notedTimer);
     if (this.hintTimer) clearTimeout(this.hintTimer);
+    if (this.thinkingTimer) clearTimeout(this.thinkingTimer);
     this.stopAudio();
     this.mic?.close();
     this.mic = null;
@@ -305,6 +331,7 @@ export class VoiceEngine {
   }
 
   private stopAudio(): void {
+    this.think({ type: "interrupted" });
     this.say(null);
     this.setNoted(null);
     this.activity = null;
@@ -337,7 +364,11 @@ export class VoiceEngine {
   private async ask(turn: number, text: string): Promise<void> {
     const at = this.moments.get(turn) ?? null;
     this.moments.delete(turn);
-    const outcome = await this.deps.ask(text, at).catch(() => ({ ok: false as const, error: UNREACHABLE }));
+    const sending = this.deps.ask(text, at).catch(() => ({ ok: false as const, error: UNREACHABLE }));
+    if (this.state.turn === turn && this.state.phase === "thinking" && !this.deps.showPlaying()) {
+      this.think({ type: "asked", spoken: true, lines: this.thinkingLines.length, voiced: this.thinkingLines.length > 0 && loudness(getSound()) > 0, pick: Math.random() });
+    }
+    const outcome = await sending;
     if (!outcome.ok) return this.dispatch({ type: "askFailed", turn, reason: outcome.error });
     this.dispatch({ type: "asked", turn, id: outcome.id });
     if (this.state.questionId === outcome.id) this.current = outcome.id;
@@ -356,9 +387,12 @@ export class VoiceEngine {
     const id = this.current;
     if (!id || this.audio || this.destroyed) return;
     if (this.state.phase !== "thinking" && this.state.phase !== "answering") return;
-    if (this.deps.showPlaying()) return;
+    if (this.deps.showPlaying() || answerWaits(this.thinking)) return;
     const part = this.queue.next(id);
-    if (part) return this.play(id, part);
+    if (part) {
+      this.think({ type: "answer" });
+      return this.play(id, part);
+    }
     const question = this.deps.find(id);
     if (!question || (question.status !== "done" && question.status !== "failed")) return;
     this.current = null;
@@ -385,6 +419,63 @@ export class VoiceEngine {
     audio.addEventListener("error", done);
     void audio.play().catch(done);
     if (this.state.phase === "thinking") this.dispatch({ type: "answerStarted", id });
+  }
+
+  private think(event: ThinkingEvent): void {
+    const step = thinkingStep(this.thinking, event);
+    this.thinking = step.state;
+    for (const effect of step.effects) this.runThinking(effect);
+  }
+
+  private runThinking(effect: ThinkingEffect): void {
+    switch (effect.type) {
+      case "play": {
+        const line = this.thinkingLines[effect.line];
+        if (!line) return this.think({ type: "ended", turn: effect.turn });
+        const audio = new Audio(recordingUrl(this.deps.recapId, line.file));
+        audio.volume = loudness(getSound());
+        this.audio = audio;
+        this.thinkingAudio = audio;
+        this.say(line.text, line.words ?? NO_WORDS);
+        const done = () => {
+          if (this.thinkingAudio !== audio) return;
+          this.thinkingAudio = null;
+          if (this.audio === audio) this.audio = null;
+          this.raisedUntil = performance.now() + SOUND_TAIL_MS;
+          this.think({ type: "ended", turn: effect.turn });
+        };
+        audio.addEventListener("ended", done);
+        audio.addEventListener("error", done);
+        void audio.play().catch(done);
+        return;
+      }
+      case "show":
+        this.say(THINKING_LINES[effect.line] ?? null);
+        if (this.thinkingTimer) clearTimeout(this.thinkingTimer);
+        this.thinkingTimer = setTimeout(() => {
+          this.thinkingTimer = null;
+          this.think({ type: "ended", turn: effect.turn });
+        }, effect.ms);
+        return;
+      case "stop": {
+        if (this.thinkingTimer) clearTimeout(this.thinkingTimer);
+        this.thinkingTimer = null;
+        const audio = this.thinkingAudio;
+        this.thinkingAudio = null;
+        if (!audio) return;
+        audio.pause();
+        if (this.audio === audio) this.audio = null;
+        this.raisedUntil = performance.now() + SOUND_TAIL_MS;
+        return;
+      }
+      case "hide":
+        if (this.thinkingTimer) clearTimeout(this.thinkingTimer);
+        this.thinkingTimer = null;
+        if (this.saying !== null && (THINKING_LINES as readonly string[]).includes(this.saying)) this.say(null);
+        return;
+      case "answer":
+        return this.pump();
+    }
   }
 
   readonly getSpoken = (): readonly string[] => this.spoken;

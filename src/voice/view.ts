@@ -285,9 +285,9 @@ export function notedLine(text: string): string {
 export function conversationCaption({ state, saying, noted, question }: CaptionSource): ConversationCaption | null {
   if (state.phase === "hearing" || state.phase === "transcribing") return { kind: "hearing", text: "" };
   if (noted) return { kind: "note", text: notedLine(noted) };
+  if (state.questionId !== null && question?.status === "failed") return { kind: "note", text: `The answer failed. ${question.error ?? "No reason was given."}` };
+  if (saying !== null && saying !== "") return { kind: "answer", text: saying };
   if (state.questionId !== null && question) {
-    if (question.status === "failed") return { kind: "note", text: `The answer failed. ${question.error ?? "No reason was given."}` };
-    if (saying !== null && saying !== "") return { kind: "answer", text: saying };
     if (question.status === "done" && (question.speech?.length ?? 0) === 0 && question.answer.trim() !== "") return { kind: "answer", text: question.answer.trim() };
   }
   if (state.said !== "") return { kind: "said", text: state.said };
