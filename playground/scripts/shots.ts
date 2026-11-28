@@ -44,7 +44,10 @@ async function main(): Promise<void> {
     await settle(page, 600);
     for (const key of shot.keys ?? []) {
       if (key.startsWith("click:")) await page.click(key.slice(6), { force: true });
-      else if (key.startsWith("hover:")) await page.hover(key.slice(6), { force: true });
+      else if (key.startsWith("pick:")) {
+        const at = key.lastIndexOf("=");
+        await page.selectOption(key.slice(5, at), key.slice(at + 1));
+      } else if (key.startsWith("hover:")) await page.hover(key.slice(6), { force: true });
       else if (key.startsWith("wait:")) await settle(page, Number(key.slice(5)));
       else if (key.startsWith("mouse:")) {
         const [x = 0, y = 0] = key.slice(6).split(";").map(Number);
