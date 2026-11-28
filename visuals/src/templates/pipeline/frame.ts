@@ -15,6 +15,7 @@ export interface TokenFrame {
   to: number;
   travel: boolean;
   fraction: number;
+  position: number;
   out: number;
   in: number;
 }
@@ -31,18 +32,19 @@ export interface PipelineFrame extends TemplateFrame {
 export type PipelineMachine = StepMachine<PipelineObject, PipelineStep, PipelineLasting, null>;
 
 export function settledToken(position: number): TokenFrame {
-  return { from: position, to: position, travel: false, fraction: 1, out: 0, in: 1 };
+  return { from: position, to: position, travel: false, fraction: 1, position, out: 0, in: 1 };
 }
 
 export function tokenFrame(from: number, to: number, timeline: StepTimeline, t: number, motion: Motion): TokenFrame {
   const action = timeline.byId.get(TOKEN_ACTION);
   if (!action || from === to) return settledToken(to);
   const u = actionProgress(action, t);
-  if (motion === "reduced") return { from, to, travel: false, fraction: u, out: 1 - u, in: u };
-  if (to < from) return { from, to, travel: false, fraction: u, out: 1 - clamp01(2 * u), in: clamp01(2 * u - 1) };
+  if (motion === "reduced") return { from, to, travel: false, fraction: u, position: to, out: 1 - u, in: u };
+  if (to < from) return { from, to, travel: false, fraction: u, position: to, out: 1 - clamp01(2 * u), in: clamp01(2 * u - 1) };
   if (u >= 1) return settledToken(to);
   if (u <= 0) return settledToken(from);
-  return { from, to, travel: true, fraction: motionCurve(u), out: 0, in: 1 };
+  const fraction = motionCurve(u);
+  return { from, to, travel: true, fraction, position: from + (to - from) * fraction, out: 0, in: 1 };
 }
 
 function looping(model: PipelineModel, machine: PipelineMachine, step: number, motion: Motion): boolean {
@@ -52,18 +54,38 @@ function looping(model: PipelineModel, machine: PipelineMachine, step: number, m
   return model.stages.some((id) => state.objects.get(id)?.status === "busy");
 }
 
+function stageShare(index: number, from: number, position: number): number | null {
+  if (index === from) return clamp01(position - from);
+  if (index > from) return clamp01(position - (index - 1));
+  return null;
+}
+
 export function computePipelineFrame(model: PipelineModel, machine: PipelineMachine, step: number, rawT: number, timeline: StepTimeline, motion: Motion): PipelineFrame {
   const t = Math.max(0, rawT);
   const prev = machine.state(step - 1);
   const cur = machine.state(step);
+  const objects = machine.objectFrames(step, t, timeline, motion, () => 1);
+  const from = prev.lasting.position;
+  const to = cur.lasting.position;
+  const action = timeline.byId.get(TOKEN_ACTION);
+  if (action && motion === "full" && to > from) {
+    const position = from + (to - from) * motionCurve(actionProgress(action, t));
+    model.stages.forEach((id, index) => {
+      const frame = objects.get(id);
+      if (!frame || frame.status.from === frame.status.to || index > to) return;
+      if (prev.set.get(id)?.status !== cur.set.get(id)?.status) return;
+      const share = stageShare(index, from, position);
+      if (share !== null) objects.set(id, { ...frame, status: { ...frame.status, p: share } });
+    });
+  }
   return {
     common: machine.commonFrame(step, t, timeline, motion),
     loops: looping(model, machine, step, motion),
     step,
     t,
     motion,
-    objects: machine.objectFrames(step, t, timeline, motion, () => 1),
-    token: tokenFrame(prev.lasting.position, cur.lasting.position, timeline, t, motion),
+    objects,
+    token: tokenFrame(from, to, timeline, t, motion),
     busyPhase: loopPhase(t, motion),
   };
 }

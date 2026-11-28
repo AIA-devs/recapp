@@ -1,0 +1,8 @@
+# Backlog
+
+## pipeline
+
+- N1 (V4 round 1): a callout's leader can end where a connector enters its stage (side middle); the HUD's leader end should avoid connector ends, or stage anchors should keep it off the middle of a side.
+- N2 (V4 round 1): a U-turn connector leaves the lane frame even where the next stage sits directly below in the same band; it could stay inside the band or drop straight.
+- N3 (V4 round 1): in the one-column layout the resting token sits on the connector below its stage, and the start slot and left swing push the column right of centre.
+- N4 (V4 round 1): a token move that goes down from column 0 into a lower lane passes briefly over the end of a lane title (transient, under the token's halo).

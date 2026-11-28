@@ -5,7 +5,7 @@ import { listSteps } from "../src/scenes.js";
 import { schedule, type Action } from "../src/core/timeline.js";
 import { createVizWithHost } from "../src/runtime/viz.js";
 import { Polyline } from "../src/layout/geometry.js";
-import { pathBetween, placeOf } from "../src/templates/pipeline/layout.js";
+import { placeOf } from "../src/templates/pipeline/layout.js";
 import type { PipelineView } from "../src/templates/pipeline/view.js";
 import { estimateMeasure } from "../src/render/measure.js";
 import { example, type Json } from "./helpers.js";
@@ -37,11 +37,11 @@ describe("pipeline-recapp: the actions of every step", () => {
   it("step 5: the callout sorts before the token at the same start", () =>
     expect(table(steps, 5)).toEqual({ rows: ["callout:0 [record] 0+300", "token [record] 0+800"], minMs: 800 }));
 
-  it("step 6: a badge set on the stage the token reaches does not wait for it", () =>
-    expect(table(steps, 6)).toEqual({ rows: ["set:sleep [sleep] 0+800", "token [sleep] 0+800"], minMs: 800 }));
+  it("step 6: a badge set on the stage where the token's move ends waits for the move (section 7)", () =>
+    expect(table(steps, 6)).toEqual({ rows: ["token [sleep] 0+800", "set:sleep [sleep] 800+300"], minMs: 1100 }));
 
-  it("step 7: set, pulse and token", () =>
-    expect(table(steps, 7)).toEqual({ rows: ["set:sleep [sleep] 0+800", "pulse:talk [talk] 0+300", "token [talk] 0+800"], minMs: 800 }));
+  it("step 7: a set on the stage the token leaves does not wait; the pulse on the stage it reaches does", () =>
+    expect(table(steps, 7)).toEqual({ rows: ["set:sleep [sleep] 0+800", "token [talk] 0+800", "pulse:talk [talk] 800+300"], minMs: 1100 }));
 });
 
 describe("pipeline: the token action (3.8, section 7)", () => {
@@ -64,12 +64,18 @@ describe("pipeline: the token action (3.8, section 7)", () => {
     expect(table(steps([{ at: "store" }, {}, {}, {}]), 0)).toEqual({ rows: ["token [store] 0+800"], minMs: 800 });
   });
 
-  it("with a camera action the token waits for T0 = 800, as everything else", () => {
+  it("with a camera action the token waits for T0 = 800, as everything else; set and pulse on its arrival stage wait for the move, a mark on a stage it passes does not", () => {
     const list = steps([{ at: "run", camera: ["worker"], set: { run: { badge: "2 s" } }, mark: { queue: "changed" }, focus: ["run"], pulse: ["run"], callout: [{ at: "run", text: "Here" }], title: "Running" }, {}, {}, {}]);
     expect(table(list, 0)).toEqual({
-      rows: ["camera [worker] 0+800", "set:run [run] 800+800", "mark:queue [queue] 800+800", "focus [run] 800+800", "pulse:run [run] 800+300", "callout:0 [run] 800+300", "title [] 800+300", "token [run] 800+800"],
-      minMs: 1600,
+      rows: ["camera [worker] 0+800", "mark:queue [queue] 800+800", "focus [run] 800+800", "callout:0 [run] 800+300", "title [] 800+300", "token [run] 800+800", "set:run [run] 1600+300", "pulse:run [run] 1600+300"],
+      minMs: 1900,
     });
+  });
+
+  it("a move to start or end, or back, waits nothing on a stage: only a move that ends on a stage is an arrival", () => {
+    const list = steps([{ at: "store" }, { at: "end", mark: { store: "added" } }, { at: "queue", pulse: ["queue"] }, {}]);
+    expect(table(list, 1)).toEqual({ rows: ["mark:store [store] 0+800", "token [] 0+800"], minMs: 800 });
+    expect(table(list, 2)).toEqual({ rows: ["token [queue] 0+800", "pulse:queue [queue] 800+300"], minMs: 1100 });
   });
 
   it("a step with no change of the cursor has no token action", () => {
@@ -111,7 +117,7 @@ describe("pipeline: the token action (3.8, section 7)", () => {
 describe("pipeline: the retry fixture", () => {
   const steps = listSteps(pipelineFixture("retry"));
 
-  it("the failure is a set on the stage the token reaches", () => expect(table(steps, 2)).toEqual({ rows: ["set:send [send] 0+800", "token [send] 0+800"], minMs: 800 }));
+  it("the failure is a set on the stage the token reaches, and it waits for the token", () => expect(table(steps, 2)).toEqual({ rows: ["token [send] 0+800", "set:send [send] 800+300"], minMs: 1100 }));
 
   it("the retry repeats the stage with no move: a set, a pulse and a callout", () =>
     expect(table(steps, 3)).toEqual({ rows: ["set:send [send] 0+800", "pulse:send [send] 0+300", "callout:0 [send] 0+300"], minMs: 800 }));
@@ -125,14 +131,15 @@ describe("pipeline: the frame at t", () => {
   const timelineOf = (step: number, motion: "full" | "reduced" = "full") => schedule(engine.seeds(step), { motion, kinds: engine.kinds });
 
   it("step -1 and a settled step draw the token still at the cursor", () => {
-    expect(engine.frame(-1, 0, timelineOf(0), "full").token).toEqual({ from: -1, to: -1, travel: false, fraction: 1, out: 0, in: 1 });
-    expect(engine.frame(1, 800, timelineOf(1), "full").token).toEqual({ from: 2, to: 2, travel: false, fraction: 1, out: 0, in: 1 });
+    expect(engine.frame(-1, 0, timelineOf(0), "full").token).toEqual({ from: -1, to: -1, travel: false, fraction: 1, position: -1, out: 0, in: 1 });
+    expect(engine.frame(1, 800, timelineOf(1), "full").token).toEqual({ from: 2, to: 2, travel: false, fraction: 1, position: 2, out: 0, in: 1 });
   });
 
   it("a forward move travels along the curve of 3.8", () => {
     const token = engine.frame(1, 200, timelineOf(1), "full").token;
     expect(token).toMatchObject({ from: 0, to: 2, travel: true });
     expect(token.fraction).toBeCloseTo(motionCurve(0.25), 6);
+    expect(token.position).toBeCloseTo(2 * motionCurve(0.25), 6);
   });
 
   it("a move back fades out where the token was, then fades in at its new place", () => {
@@ -150,19 +157,55 @@ describe("pipeline: the frame at t", () => {
     expect(token.in).toBeCloseTo(0.5);
   });
 
-  it("the token carries the statuses the cursor derives: they change with its progress", () => {
-    const frame = engine.frame(1, 400, timelineOf(1), "full");
-    expect(frame.objects.get("receive")?.status).toEqual({ from: "active", to: "ok", p: 0.5 });
-    expect(frame.objects.get("queue")?.status).toEqual({ from: "idle", to: "ok", p: 0.5 });
-    expect(frame.objects.get("run")?.status).toEqual({ from: "idle", to: "active", p: 0.5 });
-    expect(frame.objects.get("store")?.status.p).toBe(1);
+  it("the token carries the statuses the cursor derives: each stage changes while the token reaches it, the stage it leaves from the start", () => {
+    const position = 2 * motionCurve(0.25);
+    const early = engine.frame(1, 200, timelineOf(1), "full");
+    expect(early.objects.get("receive")?.status.p).toBeCloseTo(position, 6);
+    expect(early.objects.get("queue")?.status).toMatchObject({ from: "idle", to: "ok" });
+    expect(early.objects.get("queue")?.status.p).toBeCloseTo(position, 6);
+    expect(early.objects.get("run")?.status).toEqual({ from: "idle", to: "active", p: 0 });
+    const half = engine.frame(1, 400, timelineOf(1), "full");
+    expect(half.objects.get("receive")?.status).toEqual({ from: "active", to: "ok", p: 1 });
+    expect(half.objects.get("queue")?.status).toEqual({ from: "idle", to: "ok", p: 1 });
+    expect(half.objects.get("run")?.status).toEqual({ from: "idle", to: "active", p: 0 });
+    expect(engine.frame(1, 600, timelineOf(1), "full").objects.get("run")?.status.p).toBeCloseTo(2 * motionCurve(0.75) - 1, 6);
+    expect(half.objects.get("store")?.status.p).toBe(1);
   });
 
-  it("a status set at the same step is carried by its own set action", () => {
+  it("during a move over several stages no stage ahead of the token shows its new status: one not yet approached is untouched, the one approached completes when the token is there", () => {
+    const long = pipelineEngine(withSteps(plainPipeline(), [{ at: "end" }, {}, {}, {}]));
+    const timeline = schedule(long.seeds(0), { kinds: long.kinds });
+    for (const t of [0, 100, 250, 400, 550, 700, 800]) {
+      const frame = long.frame(0, t, timeline, "full");
+      long.model.stages.forEach((id, index) => {
+        const p = frame.objects.get(id)?.status.p ?? 1;
+        if (index >= frame.token.position + 1) expect([t, id, p]).toEqual([t, id, 0]);
+        else if (index > frame.token.position) expect([t, id, p < 1]).toEqual([t, id, true]);
+      });
+    }
+  });
+
+  it("with reduced motion or on a move back the statuses change with the token action as one", () => {
+    const back = engine.frame(3, 400, timelineOf(3), "full");
+    expect(back.objects.get("run")?.status).toEqual({ from: "ok", to: "idle", p: 0.5 });
+    const reduced = engine.frame(1, 100, timelineOf(1, "reduced"), "reduced");
+    expect(reduced.objects.get("queue")?.status.p).toBeCloseTo(0.5, 6);
+  });
+
+  it("a status set at the same step on the arrival stage is carried by its own set action, which waits for the move", () => {
     const own = pipelineEngine(withSteps(pipelineScene(), [{ at: "receive" }, { at: "run", camera: ["worker"], set: { run: { status: "busy" } } }, {}, {}]));
     const timeline = schedule(own.seeds(1), { kinds: own.kinds });
-    expect(own.frame(1, 1200, timeline, "full").objects.get("run")?.status).toEqual({ from: "idle", to: "busy", p: 0.5 });
-    expect(own.frame(1, 1200, timeline, "full").objects.get("receive")?.status).toEqual({ from: "active", to: "ok", p: 0.5 });
+    expect(own.frame(1, 1200, timeline, "full").objects.get("run")?.status).toEqual({ from: "idle", to: "busy", p: 0 });
+    expect(own.frame(1, 1750, timeline, "full").objects.get("run")?.status).toEqual({ from: "idle", to: "busy", p: 0.5 });
+    expect(own.frame(1, 1200, timeline, "full").objects.get("receive")?.status).toEqual({ from: "active", to: "ok", p: 1 });
+  });
+
+  it("a set of another key on a stage the token passes leaves that stage's derived status to the token (B4)", () => {
+    const badge = pipelineEngine(withSteps(pipelineScene(), [{ at: "receive" }, { at: "run", set: { queue: { badge: "3 jobs" } } }, {}, {}]));
+    const timeline = schedule(badge.seeds(1), { kinds: badge.kinds, retiming: new Map([["token", 1000]]) });
+    expect(badge.frame(1, 900, timeline, "full").objects.get("queue")?.status).toEqual({ from: "idle", to: "ok", p: 0 });
+    expect(badge.frame(1, 400, timeline, "full").objects.get("queue")?.badge.p).toBe(0.5);
+    expect(badge.frame(1, 1800, timeline, "full").objects.get("queue")?.status.p).toBe(1);
   });
 
   it("the item is never dimmed: focus changes the stages, not the token", () => {
@@ -214,12 +257,15 @@ describe("pipeline: where the drawn token is", () => {
     expect(tokenAt(1, 800)).toEqual([{ ...end, opacity: 1 }]);
   });
 
-  it("halfway through the move it is halfway along its path, on the curve of 3.8", () => {
-    const path = new Polyline(pathBetween(view.layout, 0, 2));
-    const expected = path.at(motionCurve(0.5)).point;
-    const [token] = tokenAt(1, 400);
-    expect(token?.x).toBeCloseTo(expected.x, 1);
-    expect(token?.y).toBeCloseTo(expected.y, 1);
+  it("during a move it is where the curve of 3.8 puts it in stages passed: halfway through a move over two stages, at the stage between", () => {
+    const [half] = tokenAt(1, 400);
+    const middle = placeOf(view.layout, 1);
+    expect(half?.x).toBeCloseTo(middle.x, 1);
+    expect(half?.y).toBeCloseTo(middle.y, 1);
+    const [early] = tokenAt(1, 200);
+    const expected = new Polyline(view.layout.legs[1] ?? []).at(2 * motionCurve(0.25)).point;
+    expect(early?.x).toBeCloseTo(expected.x, 1);
+    expect(early?.y).toBeCloseTo(expected.y, 1);
   });
 
   it("at step -1 it waits to the left of the first stage", () => {

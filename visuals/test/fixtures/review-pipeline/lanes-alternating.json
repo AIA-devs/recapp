@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "review-lanes-alternating",
+  "template": "pipeline",
+  "title": "An OAuth sign-in that changes lane at every stage",
+  "item": "Sign-in of user 4412 (SSO)",
+  "lanes": [
+    {"id": "browser", "label": "Browser tab of the end user"},
+    {"id": "app", "label": "Our application web server"},
+    {"id": "idp", "label": "Identity provider in the EU"}
+  ],
+  "stages": [
+    {"id": "click", "label": "Click the sign-in button", "sublabel": "LoginButton.tsx", "lane": "browser"},
+    {"id": "authorize", "label": "Build the authorize URL", "sublabel": "auth/start.ts, PKCE challenge", "lane": "app"},
+    {"id": "consent", "label": "Show the consent screen", "sublabel": "/oauth2/v1/authorize", "lane": "idp"},
+    {"id": "redirect", "label": "Follow the redirect back", "sublabel": "302 to /auth/callback", "lane": "browser"},
+    {"id": "exchange", "label": "Exchange the code", "sublabel": "auth/callback.ts", "lane": "app"},
+    {"id": "token", "label": "Issue the tokens", "sublabel": "/oauth2/v1/token", "lane": "idp"},
+    {"id": "session", "label": "Create the session cookie", "sublabel": "seven days, http-only", "lane": "app"},
+    {"id": "land", "label": "Land on the dashboard", "sublabel": "Dashboard.tsx", "lane": "browser"}
+  ],
+  "steps": [
+    {"say": "A sign-in crosses three parties."},
+    {"say": "The user clicks.", "at": "click", "set": {"browser": {"badge": "tab 3 of 12"}}},
+    {"say": "The app builds the URL.", "at": "authorize", "set": {"app": {"badge": "eu-west-1"}}},
+    {"say": "The provider asks for consent.", "at": "consent", "set": {"idp": {"badge": "Okta tenant"}}, "callout": [{"at": "consent", "text": "The user sees the provider's page, not ours."}, {"at": "idp", "text": "The provider never sees the password store."}]},
+    {"say": "Back to the browser.", "at": "redirect"},
+    {"say": "The app exchanges the code.", "at": "exchange", "set": {"exchange": {"badge": "verifier ok"}}, "pulse": ["exchange"]},
+    {"say": "Tokens are issued.", "at": "token", "set": {"token": {"status": "busy", "badge": "380 ms"}}},
+    {"say": "A session is made.", "at": "session", "set": {"token": {"status": null, "badge": null}}},
+    {"say": "The user lands.", "at": "end"}
+  ]
+}
