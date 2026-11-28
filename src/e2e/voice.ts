@@ -22,6 +22,8 @@ const PANEL = '[data-testid="side-panel"]';
 const CHANGE_REQUEST = "Please write down a change request: make the vote buttons green.";
 const PLAYER = '[data-testid="player"]';
 const READY = '[data-testid="player"]:not([data-status="loading"])';
+const MIC = '[data-testid="voice-mic"]';
+const STORAGE_KEY = "recapp.voice";
 
 export interface VoiceCheck {
   base: string;
@@ -221,10 +223,8 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
   };
   const url = `${base}/r/${recap.id}`;
   const once = join(runDir, "voice-question.wav");
-  const long = join(runDir, "voice-talking.wav");
   await mkdir(screensDir, { recursive: true });
   await writeFile(once, speechLike(LEAD_MS, SPEECH_MS, 1000));
-  await writeFile(long, speechLike(LEAD_MS, 40_000, 1000));
   const shoot = async (page: Page, name: string) => {
     const path = join(screensDir, name);
     await page.screenshot({ path });
@@ -466,7 +466,7 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     expect(((await card.locator('[data-testid="question-text"]').innerText().catch(() => "")) || "").trim() === FAKE_TRANSCRIPT, `(${where}) the history does not show the words of the question`);
     expect(((await card.locator('[data-testid="answer"]').innerText().catch(() => "")) || "").trim().length > 0, `(${where}) the history does not show the answer`);
     expect(await page.locator('[data-testid="ask-field"]').isVisible(), `(${where}) the typed question field is not in the history`);
-    expect((await page.locator('[data-testid="voice-handsfree"]').isVisible()) && (await page.locator('[data-testid="voice-mute"]').isVisible()), `(${where}) the hands-free switch and the mute control are not in the panel`);
+    expect((await page.locator(`${PANEL} [role="switch"], ${PANEL} [data-testid="voice-handsfree"], ${PANEL} [data-testid="voice-mute"]`).count()) === 0, `(${where}) the panel still has a hands-free switch or a mute control`);
     const panel = await page.locator(PANEL).boundingBox();
     if (phone) expect(panel !== null && panel.x <= 0 && panel.y <= 0 && panel.width >= viewport.width && panel.height >= viewport.height, `(${where}) the pulled-out panel does not cover the page: ${JSON.stringify(panel)}`);
     else expect(panel !== null && unmoved !== null && panel.x >= unmoved.x + unmoved.width && panel.width >= 300, `(${where}) the pulled-out panel does not stand in its own column beside the window: ${JSON.stringify(panel)} beside ${JSON.stringify(unmoved)}`);
@@ -518,112 +518,90 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     }
   };
 
-  const held = async (): Promise<void> => {
-    const page = await open(long, DESKTOP, "hold");
+  const muting = async (): Promise<void> => {
+    const page = await open(once, DESKTOP, "mute");
     const recordings: number[] = [];
-    const asked: { text?: unknown; spoken?: unknown; at?: { time?: unknown } }[] = [];
+    const asked: { text?: unknown; spoken?: unknown }[] = [];
     page.on("request", (request) => {
-      if (request.url().endsWith("/voice/transcribe")) recordings.push(Number(request.headers()["content-length"] ?? request.postDataBuffer()?.length ?? 0));
+      if (request.url().endsWith("/voice/transcribe")) recordings.push(Date.now());
     });
     await page.route(/\/api\/recaps\/[a-f0-9]{8}\/questions$/, async (route) => {
       if (route.request().method() !== "POST") return route.continue();
-      asked.push(JSON.parse(route.request().postData() ?? "{}") as { text?: unknown });
+      asked.push(JSON.parse(route.request().postData() ?? "{}") as { text?: unknown; spoken?: unknown });
       await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: `f00d0000000${asked.length}` }) });
     });
-    await page.goto(url, { waitUntil: "load" });
-    await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
-    await openPanel(page, "ask");
-    const toggle = page.locator('[data-testid="voice-handsfree"]');
-    await toggle.click();
-    expect((await toggle.getAttribute("aria-checked")) === "false", "the hands-free switch did not turn off");
-    await closePanel(page);
-    const ready = await until(
-      () => viewState(page),
-      (state) => state.mic === "ready",
-      8000,
+    await page.addInitScript(
+      ([key, old]) => {
+        try {
+          if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, old);
+        } catch {
+          return;
+        }
+      },
+      [STORAGE_KEY, JSON.stringify({ handsFree: false, muted: false })] as const,
     );
-    if (!expect(ready !== null, `(hold) the microphone did not open: ${JSON.stringify(await viewState(page))}`)) return;
-    expect(ready?.badge === "Hold to speak (V)", `with hands-free off the microphone says "${ready?.badge}"`);
-    const sounding = await until(
-      () => viewState(page),
-      (state) => state.level > 0.02,
-      LEAD_MS + 8000,
-    );
-    if (!expect(sounding !== null, "(hold) the fake microphone never became loud")) return;
-    await page.waitForTimeout(2500);
-    const idle = await viewState(page);
-    expect(idle.turn === 0 && idle.phase === "idle" && recordings.length === 0 && asked.length === 0, `with hands-free off sound was recorded without the control held: ${JSON.stringify(idle)}, ${recordings.length} recordings`);
+    const mic = page.locator(MIC);
+    const look = async () => {
+      const view = page.locator(VIEW);
+      return { ...(await viewState(page)), service: await view.getAttribute("data-service"), muted: await view.getAttribute("data-muted"), label: await mic.getAttribute("aria-label"), icon: await mic.locator("[data-icon]").getAttribute("data-icon") };
+    };
 
-    const mic = page.locator('[data-testid="voice-mic"]');
-    const box = await mic.boundingBox();
-    if (!expect(box !== null, "(hold) the microphone button is not visible")) return;
-    await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
-    await page.mouse.down();
+    if (!(await ready(page, "mute"))) return;
+    const initial = await look();
+    expect(initial.badge === "Listening" && initial.look === "listening" && initial.muted === "false", `an old stored choice of hands-free off left the microphone at "${initial.badge}" (${initial.look}, muted ${initial.muted}) instead of Listening`);
+    expect(initial.label === "Turn the microphone off" && initial.icon === "mic", `the unmuted microphone button is labelled "${initial.label}" with the icon ${initial.icon}`);
+    expect((await page.locator(VIEW).getAttribute("data-hands-free")) === null, "the voice view still says whether it is hands-free");
+    const kept = await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY);
+    expect(kept === JSON.stringify({ muted: false }), `the page keeps ${kept} instead of only whether the microphone is muted`);
+    await openPanel(page, "ask");
+    expect((await page.locator(`${PANEL} [role="switch"], ${PANEL} [data-testid="voice-handsfree"], ${PANEL} [data-testid="voice-mute"]`).count()) === 0, "the panel still has a hands-free switch or a mute control");
+    await closePanel(page);
+
     const hearing = await until(
       () => viewState(page),
       (state) => state.phase === "hearing",
-      1500,
-      20,
+      LEAD_MS + 8000,
+      25,
     );
-    expect(hearing !== null, "holding the microphone does not start listening");
-    await page.waitForTimeout(1200);
-    await shoot(page, "voice-06-held.png");
-    await page.mouse.up();
-    const first = await until(
-      () => viewState(page),
-      (state) => state.kind === "said",
-      10_000,
-    );
-    expect(first !== null && recordings.length === 1, `releasing the microphone did not send one recording (${recordings.length} sent)`);
-    const bytes = recordings[0] ?? 0;
-    expect(bytes > 44 + 16_000 * 2 * 0.9 && bytes < 44 + 16_000 * 2 * 2.5, `the recording of a hold of 1.2 s is ${bytes} bytes, not about 1.2 s of 16 kHz mono`);
+    if (!expect(hearing !== null, `the unmuted microphone did not hear the speech with nothing held: ${JSON.stringify(await viewState(page))}`)) return;
     const sent = await until(
       async () => asked.length,
       (count) => count === 1,
-      5000,
+      15_000,
     );
-    expect(sent === 1 && asked[0]?.text === FAKE_TRANSCRIPT && asked[0]?.spoken === true, `the held recording was asked as ${JSON.stringify(asked)}`);
+    expect(sent === 1 && recordings.length === 1 && asked[0]?.text === FAKE_TRANSCRIPT && asked[0]?.spoken === true, `the speech the unmuted microphone heard was asked as ${JSON.stringify(asked)} after ${recordings.length} recordings`);
 
-    await page.mouse.move(5, 300);
-    await page.keyboard.down("v");
-    const byKey = await until(
+    await mic.click();
+    const muted = await until(look, (state) => state.muted === "true" && state.mic === "starting", 3000);
+    expect(muted !== null && muted.label === "Turn the microphone on" && muted.icon === "mic-off", `a click on the microphone did not mute it: ${JSON.stringify(muted ?? (await look()))}`);
+    await shoot(page, "voice-06-muted.png");
+    expect((await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY)) === JSON.stringify({ muted: true }), "muting the microphone is not kept for the next visit");
+
+    await page.reload({ waitUntil: "load" });
+    await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
+    const reopened = await until(look, (state) => state.service === "ready", 8000);
+    expect(reopened !== null && reopened.muted === "true" && reopened.look === "muted" && reopened.badge === "Idle" && reopened.icon === "mic-off", `after a reload the muted microphone is ${JSON.stringify(reopened ?? (await look()))}`);
+    await page.waitForTimeout(LEAD_MS + SPEECH_MS + 2000);
+    const silent = await look();
+    expect(silent.turn === 0 && silent.phase === "idle" && silent.mic === "starting" && recordings.length === 1, `the muted microphone opened or recorded: ${JSON.stringify(silent)}, ${recordings.length} recordings`);
+
+    await mic.click();
+    const unmuted = await until(look, (state) => state.muted === "false" && state.mic === "ready", 8000);
+    expect(unmuted !== null && unmuted.label === "Turn the microphone off" && unmuted.icon === "mic" && unmuted.badge === "Listening", `a second click on the microphone did not unmute it: ${JSON.stringify(unmuted ?? (await look()))}`);
+    expect((await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY)) === JSON.stringify({ muted: false }), "unmuting the microphone is not kept for the next visit");
+    const again = await until(
       () => viewState(page),
-      (state) => state.phase === "hearing" && state.turn === 2,
-      1500,
-      20,
+      (state) => state.phase === "hearing",
+      LEAD_MS + 8000,
+      25,
     );
-    expect(byKey !== null, "holding the V key does not start listening");
-    await page.waitForTimeout(900);
-    await page.keyboard.up("v");
+    expect(again !== null, `the microphone unmuted by a click did not hear the speech: ${JSON.stringify(await viewState(page))}`);
     const second = await until(
-      async () => recordings.length,
+      async () => asked.length,
       (count) => count === 2,
-      5000,
+      15_000,
     );
-    expect(second === 2, "releasing the V key did not send the recording");
-    await page.keyboard.down("v");
-    await page.waitForTimeout(80);
-    await page.keyboard.up("v");
-    await page.waitForTimeout(600);
-    expect(recordings.length === 2, "a tap on the V key shorter than 300 ms was sent as a recording");
-
-    await openPanel(page, "ask");
-    await page.locator('[data-testid="ask-field"]').click();
-    await page.keyboard.down("v");
-    await page.waitForTimeout(500);
-    await page.keyboard.up("v");
-    await page.waitForTimeout(400);
-    expect(recordings.length === 2 && (await page.locator('[data-testid="ask-field"]').inputValue()) === "v", "typing the letter v into the question field was taken as holding the microphone");
-    await page.locator('[data-testid="ask-field"]').fill("");
-    await page.locator('[data-testid="voice-mute"]').click();
-    await closePanel(page);
-    await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
-    await page.keyboard.down("v");
-    await page.waitForTimeout(500);
-    await page.keyboard.up("v");
-    await page.waitForTimeout(400);
-    const muted = await viewState(page);
-    expect(recordings.length === 2 && muted.look === "muted" && muted.badge === "Idle", `muted, the microphone still recorded, looks "${muted.look}" or the agent says "${muted.badge}"`);
+    expect(second === 2 && recordings.length === 2 && asked[1]?.text === FAKE_TRANSCRIPT, `the speech heard after unmuting was asked as ${JSON.stringify(asked)} after ${recordings.length} recordings`);
   };
 
   const withoutMicrophone = async (): Promise<void> => {
@@ -729,7 +707,7 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     ["the conversation at desktop width", () => conversation(DESKTOP, "desktop")],
     ["the conversation at phone width", () => conversation(PHONE, "phone")],
     ["a spoken change request", changeRequest],
-    ["holding the microphone", held],
+    ["muting and unmuting the microphone", muting],
     ["an empty transcript", nothingHeard],
     ["no microphone", withoutMicrophone],
     ["the routes", () => checkRoutes(base, recap.id, expect)],
@@ -749,7 +727,7 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
   }
   log(
     problems.length === 0
-      ? "voice: speech pauses the show and becomes a question at its moment, the transcript gives way to the answer word by word in the subtitles line, the speech arrives in order and is played, the show goes on or stays where the copy put the viewer, a change request is announced and noted, held and muted modes record only when they should, and the routes refuse what they must"
+      ? "voice: speech pauses the show and becomes a question at its moment, the transcript gives way to the answer word by word in the subtitles line, the speech arrives in order and is played, the show goes on or stays where the copy put the viewer, a change request is announced and noted, the microphone button mutes and unmutes and a muted microphone records nothing, and the routes refuse what they must"
       : "voice: problems found",
   );
   return problems;

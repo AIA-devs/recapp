@@ -15,6 +15,7 @@ import { ariaFileOf, ariaOf, PageHung, runBeat, settle, STEP_LIMIT_MS, within } 
 import { IdleTimer } from "./idle.js";
 import { forPlatform, keyPlan, leavesScript, modifierChanges, nextPress, queueInput, type Button, type Input, type KeyInput, type PointerInput, type Press } from "./input.js";
 import { exactness, matchesRecording, placeOf, planReplay, replaySteps } from "./replay.js";
+import { glide } from "./scroll.js";
 import type { Watcher } from "./routes.js";
 import { advance, ASLEEP, type LiveEvent, type LiveStatus } from "./status.js";
 import { FrameRoom } from "./frames.js";
@@ -361,7 +362,7 @@ export class LiveSession {
     this.leaveScript(run);
     const before = this.refusals;
     run.view.navigationStatus = null;
-    await runBeat(run.view.page, step, run.app.url, { limitMs: this.stepLimitMs });
+    await runBeat(run.view.page, step, run.app.url, { limitMs: this.stepLimitMs, reveal: glide });
     const refused = this.heard.find((refusal) => refusal.breaks && refusal.at > before);
     if (refused) throw new Error(refused.text);
     return { url: run.view.page.url(), status: run.view.navigationStatus };

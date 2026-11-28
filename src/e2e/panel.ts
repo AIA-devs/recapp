@@ -9,7 +9,7 @@ export async function microphoneOff(opening: Promise<BrowserContext>): Promise<B
   const context = await opening;
   await context.addInitScript((key) => {
     try {
-      if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, JSON.stringify({ handsFree: true, muted: true }));
+      if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, JSON.stringify({ muted: true }));
     } catch {
       return;
     }

@@ -90,6 +90,7 @@ export class EmbeddedFrame {
   private typedTimer: ReturnType<typeof setTimeout> | null = null;
   private aim: Aim | null = null;
   private aiming: number | null = null;
+  private aimProgress = 0;
   private rest: Position | null = null;
   private working = false;
   private copying = false;
@@ -195,25 +196,32 @@ export class EmbeddedFrame {
     this.pump();
   }
 
-  aimAt(snapshotId: number): void {
+  aimAt(snapshotId: number, progress: number): void {
+    if (this.aiming === snapshotId) this.aimProgress = progress;
     const index = targetIndex(this.order, snapshotId);
     const step = index === null ? null : this.steps[index];
     if (!step || this.aiming === snapshotId || this.aim?.snapshotId === snapshotId) return;
     const before = (index ?? 0) - 1;
     if (this.state.frame !== "ready" || this.state.control || (this.at !== before && this.doing !== before) || step.beat.action === "goto" || step.beat.action === "press") return;
     this.aiming = snapshotId;
+    this.aimProgress = progress;
+    this.set(this.state);
     const ticket = this.loads;
     void this.driver
       .locate(step.beat)
       .then(async (found) => {
         const select = step.beat.action === "select" ? await this.driver.selectState(step.beat, found) : null;
         if (ticket !== this.loads) return;
-        this.aim = select ? { snapshotId, ...found.box, options: select.options, current: select.current, wanted: optionIndex(select.options, step.beat.value) } : { snapshotId, ...found.box };
+        const since = this.aimProgress;
+        this.aim = select ? { snapshotId, ...found.box, options: select.options, current: select.current, wanted: optionIndex(select.options, step.beat.value), since } : { snapshotId, ...found.box, since };
+        if (this.doing === index) this.rest = centerOf(found.box);
         this.set(this.state);
       })
       .catch(() => {})
       .finally(() => {
-        if (this.aiming === snapshotId) this.aiming = null;
+        if (this.aiming !== snapshotId) return;
+        this.aiming = null;
+        this.set(this.state);
       });
   }
 
@@ -637,6 +645,7 @@ export class EmbeddedFrame {
       broken: this.broken !== null,
       typed: this.typing === "" ? null : typedTail(this.typing),
       aim: this.aim,
+      aiming: this.aiming,
       rest: this.rest,
       copy: this.copy,
       list: this.list,

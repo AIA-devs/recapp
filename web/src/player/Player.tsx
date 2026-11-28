@@ -15,13 +15,14 @@ import { Captions, type CaptionLine } from "./Captions";
 import { Chrome } from "./Chrome";
 import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
-import { EmbedVeil, useEmbedStart, useEndedNotice } from "./embed";
+import { useEmbedStart, useEndedNotice } from "./embed";
 import { EndCard } from "./EndCard";
 import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
 import { BackToShowButton, useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
 import { Stage } from "./Stage";
+import { StageLoading } from "./StageLoading";
 import { TOGGLE_EVENT } from "./toggle";
 import { SoundControl } from "./SoundControl";
 import { Position, Timeline, type Chapter } from "./Timeline";
@@ -70,7 +71,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const toggleShow = useRef<() => void>(() => {});
   toggleShow.current = () => {
     if (!controls) return;
-    if (start.veiled) return start.play();
+    if (start.fresh) return start.play();
     if (controls.player.getState().status !== "playing" && back && back.at !== null) return back.back();
     controls.player.toggle();
   };
@@ -103,7 +104,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const caption = bridgeLine ? { kind: "answer" as const, text: bridgeLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
   const spoken = caption && caption.kind === "answer" && said !== null && caption.text === said.text ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
   const veil = voice?.bridgeView ?? null;
-  const ended = state.status === "ended" && !onLive && !veil?.shown && !start.veiled;
+  const ended = state.status === "ended" && !onLive && !veil?.shown;
   const current = chapters.find((chapter) => chapter.pointIndex === frame.pointIndex) ?? null;
   const project = projectName(recap.session.cwd);
 
@@ -123,7 +124,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
                 {veil?.title ?? ""}
               </span>
             </div>
-            {start.veiled && <EmbedVeil loading={state.status === "loading"} onPlay={start.play} />}
+            {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
           </>
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}

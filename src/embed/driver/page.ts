@@ -1,4 +1,5 @@
 import type { Acted, Command, DriverEvent, FailureCode, Found, Limit, NativeList, Pace, Seen, SerializedPage, Step, Target } from "../protocol.js";
+import type { pageScroll, ScrollPace, scrollMoves } from "./scroll.js";
 
 export interface DriverConfig {
   protocol: number;
@@ -12,6 +13,7 @@ export interface DriverConfig {
   alivePath: string;
   aliveGapMs: number;
   leavingLimitMs: number;
+  scroll: ScrollPace;
 }
 
 export interface DriverHandle {
@@ -20,7 +22,7 @@ export interface DriverHandle {
   outline(): string;
 }
 
-export function driver(config: DriverConfig): void {
+export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scrollOf: typeof pageScroll): void {
   const scope = window as unknown as { __recappDriver?: DriverHandle; __recappEvent?: (event: DriverEvent) => void };
   if (scope.__recappDriver) return;
   const framed = window.parent !== window;
@@ -337,46 +339,18 @@ export function driver(config: DriverConfig): void {
     return matches(target)[0] ?? null;
   }
 
-  function shift(start: number, size: number, shownStart: number, shownSize: number): number {
-    const end = start + size;
-    const shownEnd = shownStart + shownSize;
-    const seen = Math.min(end, shownEnd) - Math.max(start, shownStart);
-    if (seen >= size - 0.5 || seen >= shownSize - 0.5) return 0;
-    if (seen <= 0) return start + size / 2 - (shownStart + shownSize / 2);
-    const farEdge = (end > shownEnd && size < shownSize) || (end < shownEnd && size > shownSize);
-    return farEdge ? end - shownEnd : start - shownStart;
-  }
+  let scrolling: Promise<void> = Promise.resolve();
 
-  function reveal(el: Element): void {
-    const native = (el as Element & { scrollIntoViewIfNeeded?: (center?: boolean) => void }).scrollIntoViewIfNeeded;
-    if (typeof native === "function") {
-      native.call(el, true);
-      return;
-    }
-    let pinned = styleOf(el).position === "fixed";
-    for (let box = el.parentElement; box && box !== document.documentElement && box !== document.body; box = box.parentElement) {
-      const style = styleOf(box);
-      if (/^(auto|scroll|hidden)$/.test(style.overflowX) || /^(auto|scroll|hidden)$/.test(style.overflowY)) {
-        const rect = el.getBoundingClientRect();
-        const around = box.getBoundingClientRect();
-        box.scrollBy({
-          left: shift(rect.left, rect.width, around.left + box.clientLeft, box.clientWidth),
-          top: shift(rect.top, rect.height, around.top + box.clientTop, box.clientHeight),
-          behavior: "instant",
-        });
-      }
-      if (style.position === "fixed") pinned = true;
-    }
-    if (pinned) return;
-    const rect = el.getBoundingClientRect();
-    window.scrollBy({
-      left: shift(rect.left, rect.width, 0, document.documentElement.clientWidth),
-      top: shift(rect.top, rect.height, 0, document.documentElement.clientHeight),
-      behavior: "instant",
+  function reveal(el: Element, smooth: boolean): Promise<void> {
+    const run = scrolling.then(async () => {
+      const page = scrollOf(el);
+      for (const move of planScroll(page.view(), config.scroll, smooth)) await page.move(move);
     });
+    scrolling = run.catch(() => {});
+    return run;
   }
 
-  async function waitFor(target: Target, what: string): Promise<Element> {
+  async function waitFor(target: Target, what: string, smooth: boolean): Promise<Element> {
     if (target.query === "") throw fail("failed", `The step "${what}" does not say what to act on`);
     const started = performance.now();
     for (;;) {
@@ -388,8 +362,8 @@ export function driver(config: DriverConfig): void {
         throw fail("failed", `"${target.query}" is not something the page can be searched for: ${error instanceof Error ? error.message : String(error)}`);
       }
       if (el && visible(el)) {
-        reveal(el);
-        return el;
+        await reveal(el, smooth);
+        if (el.isConnected) return el;
       }
       if (performance.now() - started > config.targetTimeoutMs) {
         const how = target.find === "role" ? `${target.role} "${target.query}"` : `${target.find} "${target.query}"`;
@@ -947,7 +921,7 @@ export function driver(config: DriverConfig): void {
       press(step.value);
       if (at instanceof HTMLSelectElement && at.isConnected) list = listOf(at);
     } else {
-      const el = await waitFor(step, step.text);
+      const el = await waitFor(step, step.text, pace === "show");
       box = boxOf(el);
       const control = controlOf(el);
       if (step.action === "click") {
@@ -975,7 +949,7 @@ export function driver(config: DriverConfig): void {
     }
     switch (command.type) {
       case "find": {
-        const el = await waitFor(command.target, command.target.query);
+        const el = await waitFor(command.target, command.target.query, true);
         const control = controlOf(el);
         const found: Found = { box: boxOf(el), options: control instanceof HTMLSelectElement ? optionsOf(control) : null, list: control instanceof HTMLSelectElement ? listOf(control) : null };
         return found;

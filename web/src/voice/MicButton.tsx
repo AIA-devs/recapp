@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { waitingCount } from "../../../src/changes/list.js";
 import { micBadge, type MicBadge, type VoiceState } from "../../../src/voice/view.js";
 import { useConversation } from "../ask/ConversationProvider";
@@ -25,7 +25,7 @@ export function presenceOf(state: VoiceState | null, badge: MicBadge | null, hin
   if (state.phase === "answering") return { text: badge.text, mood: badge.text === "Answering" ? "speaking" : "thinking", accent: true };
   const hinted = hint !== null && badge.text === hint;
   if (speaking && !badge.problem && !hinted) return { text: "Speaking", mood: "speaking", accent: false };
-  if (badge.look === "listening" || badge.look === "hold") return { text: badge.text, mood: "listening", accent: false };
+  if (badge.look === "listening") return { text: badge.text, mood: "listening", accent: false };
   if (badge.look === "muted") return { text: "Idle", mood: "muted", accent: false };
   return { text: badge.text, mood: badge.problem ? "muted" : "idle", accent: false };
 }
@@ -69,7 +69,6 @@ export function VoiceRow({ speaking, lead, after, children }: { speaking: boolea
       data-phase={state?.phase}
       data-mic={state?.mic}
       data-service={state?.service}
-      data-hands-free={state?.handsFree}
       data-muted={state?.muted}
       data-turn={state?.turn}
       data-question={state?.questionId ?? ""}
@@ -162,7 +161,6 @@ function MicButton({ badge }: { badge: MicBadge }) {
   if (!voice || !conversation || !state) return null;
   const { engine } = voice;
   const ready = conversation.readiness.ready;
-  const holdMode = ready && trouble === null && state.service === "ready" && state.mic === "ready" && !state.handsFree && !state.muted;
   const label = !ready
     ? conversation.readiness.reason
     : trouble
@@ -171,9 +169,7 @@ function MicButton({ badge }: { badge: MicBadge }) {
         ? "Start listening"
         : state.muted
           ? "Turn the microphone on"
-          : holdMode
-            ? "Hold to speak"
-            : "Turn the microphone off";
+          : "Turn the microphone off";
 
   const onClick = () => {
     if (!engine || !ready) return;
@@ -192,17 +188,9 @@ function MicButton({ badge }: { badge: MicBadge }) {
       if (state.mic === "denied" || state.mic === "missing" || state.mic === "failed") engine.retry();
       return;
     }
-    if (!holdMode) voice.setMuted(true);
+    voice.setMuted(true);
   };
-  const onDown = (event: PointerEvent<HTMLButtonElement>) => {
-    if (!holdMode || event.button !== 0) return;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    voice.hold();
-  };
-  const onUp = () => {
-    if (holdMode || state.holding) voice.release();
-  };
-  const off = badge.look === "muted" || badge.look === "off";
+  const off = state.muted || badge.look === "off";
 
   return (
     <span className="mic-ring" ref={ring}>
@@ -213,16 +201,11 @@ function MicButton({ badge }: { badge: MicBadge }) {
         data-testid="voice-mic"
         aria-label={label}
         title={shown ? undefined : label}
-        aria-pressed={holdMode ? state.holding : undefined}
         aria-expanded={trouble ? shown : undefined}
         aria-controls={trouble ? "mic-popover" : undefined}
         disabled={!ready}
         onMouseDown={keepFocus}
         onClick={onClick}
-        onPointerDown={onDown}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-        onContextMenu={(event) => holdMode && event.preventDefault()}
       >
         <Icon name={off ? "mic-off" : "mic"} />
       </button>
