@@ -152,6 +152,7 @@ interface Ideas {
   text: string;
   titles: string[];
   of(title: string): number | null;
+  total: number | null;
 }
 
 async function ideas(origin: string): Promise<Ideas> {
@@ -161,7 +162,7 @@ async function ideas(origin: string): Promise<Ideas> {
   const list = (Array.isArray(data) ? data : ((data as { ideas?: unknown[] }).ideas ?? [])).filter(
     (idea): idea is { title: string } => typeof idea === "object" && idea !== null && typeof (idea as { title?: unknown }).title === "string",
   );
-  return { text, titles: list.map((idea) => idea.title), of: (title) => countVotes(list.filter((idea) => idea.title === title)) };
+  return { text, titles: list.map((idea) => idea.title), of: (title) => countVotes(list.filter((idea) => idea.title === title)), total: countVotes(list) };
 }
 
 async function postIdea(origin: string, title: string): Promise<void> {
@@ -199,7 +200,7 @@ class VoteWatch {
       const now = await ideas(this.origin).catch(() => null);
       if (now) {
         this.title ??= namedIn(this.words, now.titles);
-        const votes = this.title === null ? null : now.of(this.title);
+        const votes = this.title === null ? now.total : now.of(this.title);
         if (votes !== null) {
           this.first ??= votes;
           this.last = votes;
@@ -223,7 +224,7 @@ class VoteWatch {
   }
 
   describe(): string {
-    return `"${this.title}" went from ${this.first} to ${this.last} votes`;
+    return `${this.title === null ? "The board" : `"${this.title}"`} went from ${this.first} to ${this.last} votes`;
   }
 }
 
