@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACT_AT, actingTarget, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
+import { ACT_AT, actingTarget, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -135,4 +135,55 @@ test("the copy's cursor glides to the element, eased, and the ring of its click 
   assert.ok(ring && ring.x === 500 && ring.y === 300 && ring.opacity === 0.5);
   assert.equal(copyCursorAt(copy, 1580 + COPY_RING_MS).ring, null);
   assert.equal(copyCursorAt({ ...copy, ringAt: null }, 1600).ring, null, "a fill shows no ring");
+});
+
+const PHONE = { snapshotId: 5, url: "http://localhost:4999/#request", beat: { kind: "do" as const, text: "Fill the right phone", action: "fill" as const, find: "label" as const, role: "", query: "Phone", value: "212-555-0147" } };
+const OUTLINE = ['- heading "Request a cleaning" [level=2]', '- textbox "Name": Ann', '- textbox "Phone" [focused]: 123-456-7890212-555-0147', '- combobox "Kind of cleaning": Choose… [options: Choose… | Standard cleaning]'].join("\n");
+
+test("the values of the fields a step names are read from the page's outline", () => {
+  assert.deepEqual(fieldValues(OUTLINE, "phone"), ["123-456-7890212-555-0147"]);
+  assert.deepEqual(fieldValues(OUTLINE, "Name"), ["Ann"]);
+  assert.deepEqual(fieldValues('- textbox "Comment"', "Comment"), [""]);
+  assert.deepEqual(fieldValues(OUTLINE, "Email"), []);
+  assert.deepEqual(fieldValues('- textbox "Say \\"hi\\"": yes', 'say "hi"'), ["yes"]);
+});
+
+test("a fill that left the field holding something else than the show typed is a step that did not work", () => {
+  assert.equal(stepMismatch(PHONE, { place: "/#request", outline: OUTLINE }), 'the field "Phone" holds "123-456-7890212-555-0147" instead of "212-555-0147"');
+  assert.equal(stepMismatch(PHONE, { place: "/#request", outline: OUTLINE.replace("123-456-7890212-555-0147", "212-555-0147") }), null);
+  assert.equal(stepMismatch({ ...PHONE, beat: { ...PHONE.beat, value: "secret" } }, { place: "/#request", outline: '- textbox "Phone": ••••••' }), null, "a password shows as dots of the same length");
+  assert.equal(stepMismatch(PHONE, { place: "/#request", outline: '- heading "Thanks"' }), null, "a field the outline does not show cannot be judged");
+  assert.equal(stepMismatch({ ...PHONE, beat: { ...PHONE.beat, find: "css" as const, query: "#phone" } }, { place: "/#request", outline: OUTLINE }), null);
+});
+
+test("a step that left the page at another address than the recording is a step that did not work", () => {
+  const send = { snapshotId: 8, url: "http://localhost:4999/requests", beat: { kind: "do" as const, text: "Open the requests", action: "goto" as const, find: "" as const, role: "", query: "", value: "/requests" } };
+  assert.equal(stepMismatch(send, { place: "/requests", outline: null }), null);
+  assert.equal(stepMismatch(send, { place: "/#request", outline: null }), "the page is at /#request instead of /requests");
+  assert.equal(stepMismatch({ ...send, url: "" }, { place: "/#request", outline: null }), null);
+});
+
+test("a step the page refused is a step that did not work; a page that stopped answering is loaded once more, then left for the recording", () => {
+  assert.equal(onFrameFailure("not-found", 0), "step");
+  assert.equal(onFrameFailure("covered", 1), "step");
+  assert.equal(onFrameFailure("timeout", 0), "reload");
+  assert.equal(onFrameFailure(null, 0), "reload", "a page without the driver, or one that never said it was ready");
+  assert.equal(onFrameFailure("gone", 1), "fallback");
+  assert.equal(onFrameFailure(null, 1), "fallback");
+});
+
+test("nothing the stage waits for may take longer than its limit", async () => {
+  assert.equal(await withinLimit(Promise.resolve(7), 50, "Nothing"), 7);
+  await assert.rejects(withinLimit(new Promise(() => {}), 20, "Putting the data back"), (error: unknown) => error instanceof TimedOut && error.code === "timeout" && /^Putting the data back took longer than 0 s$/.test(error.message));
+  await assert.rejects(withinLimit(Promise.reject(new Error("refused")), 50, "x"), /refused/);
+});
+
+test("with embedding switched off the stage says nothing about it", () => {
+  assert.equal(embedPill({ ...EMBED_OFF, frame: "none" }, "show"), null);
+});
+
+test("a frame that failed is tried again by itself after a while, a few times, then left until something changes", () => {
+  assert.deepEqual([0, 1, 2].map(reviveDelay), [...REVIVE_AFTER_MS]);
+  assert.equal(reviveDelay(3), null);
+  assert.ok(REVIVE_AFTER_MS.every((ms, index) => index === 0 || ms > (REVIVE_AFTER_MS[index - 1] ?? 0)), "each try waits longer than the one before");
 });
