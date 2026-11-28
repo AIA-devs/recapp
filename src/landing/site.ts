@@ -11,7 +11,9 @@ import type { Recap, RecapView } from "../recap.js";
 import { BRIDGE_LINES, bridgeKept, bridgeSpoken } from "../voice/bridge.js";
 import { CACHE_FOLDER, speechHash } from "../voice/cache.js";
 import type { SpokenWord } from "../voice/types.js";
-import { BRIDGE_FILE, DATA_FOLDER, DEMO_FOLDER, LIBRARY_PATH, RECAP_FILE, SNAPSHOTS_FOLDER, VOICE_FOLDER } from "./static/paths.js";
+import { keptOwnLines, guideTexts } from "../voice/own.js";
+import { THINKING_LINES } from "../voice/thinking.js";
+import { BRIDGE_FILE, LINES_FILE, DATA_FOLDER, DEMO_FOLDER, LIBRARY_PATH, RECAP_FILE, SNAPSHOTS_FOLDER, VOICE_FOLDER } from "./static/paths.js";
 import type { Rewrite } from "./serve.js";
 
 export const TOUR_STATE = "tour.json";
@@ -56,6 +58,8 @@ export interface Built {
   snapshots: number;
   recordings: number;
   bridge: number;
+  own: number;
+  unspoken: string[];
   functions: string[];
   pages: number;
 }
@@ -133,29 +137,64 @@ interface Sidecar {
   words?: SpokenWord[];
 }
 
+type Speaker = { name: string; model: string; voiceId: string };
+
+async function cachedLine(home: string, provider: Speaker, text: string): Promise<SpokenPart | null> {
+  const hash = speechHash(provider, text, BRIDGE_LANGUAGE);
+  const path = join(home, CACHE_FOLDER, `${hash}.json`);
+  const raw = await readFile(path, "utf8").catch(() => null);
+  if (raw === null) return null;
+  let sidecar: Sidecar;
+  try {
+    sidecar = JSON.parse(raw) as Sidecar;
+  } catch {
+    throw new SiteError(`${path} is not valid JSON`);
+  }
+  if ((sidecar.format !== "mp3" && sidecar.format !== "wav") || typeof sidecar.durationMs !== "number") throw new SiteError(`${path} does not describe a recording`);
+  const words = Array.isArray(sidecar.words) ? sidecar.words : [];
+  return { file: `${hash}.${sidecar.format}`, durationMs: sidecar.durationMs, text, ...(words.length > 0 ? { words } : {}) };
+}
+
+function speakerOf(recap: Recap): Speaker | null {
+  const narration = recap.narration;
+  return narration ? { name: narration.provider, model: narration.model, voiceId: narration.voiceId } : null;
+}
+
 async function bridgeLines(home: string, recap: Recap): Promise<SpokenPart[]> {
   const kept = bridgeKept(recap);
   if (kept) return kept.lines;
-  const narration = recap.narration;
-  if (!narration || !bridgeSpoken(recap)) return [];
-  const provider = { name: narration.provider, model: narration.model, voiceId: narration.voiceId };
+  const provider = speakerOf(recap);
+  if (!provider || !bridgeSpoken(recap)) return [];
   const lines: SpokenPart[] = [];
   for (const text of BRIDGE_LINES) {
-    const hash = speechHash(provider, text, BRIDGE_LANGUAGE);
-    const path = join(home, CACHE_FOLDER, `${hash}.json`);
-    const raw = await readFile(path, "utf8").catch(() => null);
-    if (raw === null) throw new SiteError(`The line "${text}" that leads back to the show was never spoken: ${path} is missing`);
-    let sidecar: Sidecar;
-    try {
-      sidecar = JSON.parse(raw) as Sidecar;
-    } catch {
-      throw new SiteError(`${path} is not valid JSON`);
-    }
-    if ((sidecar.format !== "mp3" && sidecar.format !== "wav") || typeof sidecar.durationMs !== "number") throw new SiteError(`${path} does not describe a recording`);
-    const words = Array.isArray(sidecar.words) ? sidecar.words : [];
-    lines.push({ file: `${hash}.${sidecar.format}`, durationMs: sidecar.durationMs, text, ...(words.length > 0 ? { words } : {}) });
+    const line = await cachedLine(home, provider, text);
+    if (!line) throw new SiteError(`The line "${text}" that leads back to the show was never spoken: ${join(home, CACHE_FOLDER, `${speechHash(provider, text, BRIDGE_LANGUAGE)}.json`)} is missing`);
+    lines.push(line);
   }
   return lines;
+}
+
+export interface OwnLines {
+  thinking: SpokenPart[];
+  guide: SpokenPart[];
+  missing: string[];
+}
+
+export async function ownLines(home: string, recap: Recap): Promise<OwnLines> {
+  const provider = speakerOf(recap);
+  const found: OwnLines = { thinking: [], guide: [], missing: [] };
+  if (!provider || (recap.narration?.clips.length ?? 0) === 0) return found;
+  const take = async (texts: readonly string[], into: SpokenPart[]) => {
+    const kept = keptOwnLines(recap, texts);
+    for (const [index, text] of texts.entries()) {
+      const line = kept[index] ?? (await cachedLine(home, provider, text));
+      if (line) into.push(line);
+      else found.missing.push(text);
+    }
+  };
+  await take(THINKING_LINES, found.thinking);
+  await take(guideTexts(recap.presentation), found.guide);
+  return found;
 }
 
 function viteBuild(repoRoot: string, env: Record<string, string>): Promise<void> {
@@ -202,7 +241,8 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
   const snapshots = imageFiles(recap.snapshots).map((file) => safeName(file, "a snapshot"));
   const recordings = recordingFiles(recap.timeline).map((file) => safeName(file, "a recording"));
   const bridge = await bridgeLines(home, recap);
-  const voices = [...new Set([...recordings, ...bridge.map((line) => safeName(line.file, "a recording"))])];
+  const own = await ownLines(home, recap);
+  const voices = [...new Set([...recordings, ...[...bridge, ...own.thinking, ...own.guide].map((line) => safeName(line.file, "a recording"))])];
   const copies: Copied[] = [
     { from: library, to: join(demo, LIBRARY_PATH) },
     ...snapshots.map((file) => ({ from: join(recapDir, SNAPSHOTS_FOLDER, file), to: join(data, SNAPSHOTS_FOLDER, file) })),
@@ -227,8 +267,9 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
   const view: RecapView = { ...recap, session: { ...recap.session, sessionId: "", cwd: project }, status: "ready" };
   await writeFile(join(data, RECAP_FILE), `${JSON.stringify(view, null, 2)}\n`);
   await writeFile(join(data, BRIDGE_FILE), `${JSON.stringify({ lines: bridge }, null, 2)}\n`);
+  await writeFile(join(data, LINES_FILE), `${JSON.stringify({ thinking: own.thinking, guide: own.guide }, null, 2)}\n`);
   const functions = options.functions ? await options.functions({ home, recapId, repoRoot, outDir: join(landing, FUNCTIONS_FOLDER) }) : [];
   await writeFile(join(landing, "vercel.json"), `${JSON.stringify(vercelConfig(product?.rewrites), null, 2)}\n`);
   await writeFile(join(landing, "config.js"), landingConfig(recapId));
-  return { recapId, snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, functions, pages };
+  return { recapId, snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, own: own.thinking.length + own.guide.length, unspoken: own.missing, functions, pages };
 }
