@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "chat-screen-layout",
+  "template": "layout",
+  "title": "The chat screen, reworked",
+  "summary": "The conversation gets an unread divider and a typing indicator, the composer stays in view, attachments open in a sheet, and a new chat shows a short empty line.",
+  "screen": {"id": "chat", "label": "Chat", "sublabel": "ChatScreen", "arrange": "column", "ref": [{"file": "app/src/screens/ChatScreen.tsx", "line": 14, "symbol": "ChatScreen"}], "children": [
+    {"id": "header", "label": "Header", "arrange": "row", "children": [
+      {"id": "back", "kind": "button", "label": "Back"},
+      {"id": "contact", "kind": "text", "label": "Contact name", "grow": true},
+      {"id": "call", "kind": "button", "label": "Call"}
+    ]},
+    {"id": "conversation", "label": "Conversation", "sublabel": "MessageList", "arrange": "stack", "ref": [{"file": "app/src/chat/MessageList.tsx", "line": 9, "symbol": "MessageList"}], "children": [
+      {"id": "thread", "label": "Thread", "children": [
+        {"id": "unread", "kind": "text", "label": "Unread divider", "hidden": true, "change": "added"},
+        {"id": "bubbles", "kind": "text", "label": "Message bubbles"},
+        {"id": "typing", "kind": "text", "label": "Typing dots", "hidden": true, "change": "added"}
+      ]},
+      {"id": "empty", "kind": "text", "label": "No messages yet", "hidden": true, "change": "added"}
+    ]},
+    {"id": "composer", "label": "Composer", "sublabel": "Composer", "arrange": "row", "change": "changed", "ref": [{"file": "app/src/chat/Composer.tsx", "line": 6, "symbol": "Composer"}], "children": [
+      {"id": "attach", "kind": "button", "label": "Attach"},
+      {"id": "field", "kind": "input", "label": "Message field", "grow": true},
+      {"id": "send", "kind": "button", "label": "Send"}
+    ]},
+    {"id": "sheet", "kind": "modal", "label": "Attachment sheet", "hidden": true, "change": "added", "ref": [{"file": "app/src/chat/AttachSheet.tsx", "line": 4, "symbol": "AttachSheet"}], "children": [
+      {"id": "photo", "kind": "button", "label": "Photo"},
+      {"id": "file", "kind": "button", "label": "File"}
+    ]}
+  ]},
+  "steps": [
+    {"part": "The screen", "say": "This is the chat screen on a phone: the contact at the top, the conversation, and the composer at the bottom."},
+    {"part": "The conversation", "say": "Opening a chat with new messages now shows a divider above the first unread one.", "show": ["unread"], "focus": ["thread"]},
+    {"say": "While the other person types, three dots show at the end of the conversation.", "show": ["typing"], "focus": ["typing"], "callout": [{"at": "typing", "text": "Hidden again after five seconds without typing"}]},
+    {"part": "The composer", "say": "The composer now stays at the bottom of the screen while the conversation scrolls.", "set": {"composer": {"badge": "sticky"}}, "focus": ["composer"]},
+    {"say": "The send button is disabled while the message field is empty.", "set": {"send": {"status": "off"}}, "focus": ["send", "field"]},
+    {"part": "Attachments", "say": "Attach opens a sheet over the screen, with a photo and a file to choose from.", "show": ["sheet"], "set": {"attach": {"status": "active"}}, "focus": ["sheet"]},
+    {"say": "Picking a file closes the sheet again.", "hide": ["sheet"], "set": {"attach": {"status": null}}, "focus": ["composer"]},
+    {"title": "A new chat starts empty", "say": "A chat without messages shows a short line instead of an empty thread.", "show": ["empty"], "hide": ["thread"], "focus": ["conversation"]}
+  ]
+}
