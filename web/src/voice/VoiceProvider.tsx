@@ -25,7 +25,10 @@ export interface VoiceValue {
   activity: ActivityKind | null;
   noted: string | null;
   panelOpen: boolean;
+  panelTab: string | null;
   setPanelOpen(open: boolean): void;
+  openPanel(tab: string): void;
+  setPanelTab(tab: string): void;
   setHandsFree(on: boolean): void;
   setMuted(on: boolean): void;
   hold(): void;
@@ -139,6 +142,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   const sound = useSound();
   const [preferences] = useState(stored);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [panelTab, setPanelTab] = useState<string | null>(null);
   const [engine, setEngine] = useState<VoiceEngine | null>(null);
   const idle = useMemo(() => initialVoice(preferences), [preferences]);
 
@@ -272,13 +276,19 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       activity,
       noted,
       panelOpen,
+      panelTab,
       setPanelOpen,
+      setPanelTab,
+      openPanel: (tab) => {
+        setPanelTab(tab);
+        setPanelOpen(true);
+      },
       setHandsFree: (on) => engine?.dispatch({ type: "handsFree", on }),
       setMuted: (on) => engine?.dispatch({ type: "mute", on }),
       hold: () => engine?.dispatch({ type: "hold" }),
       release: () => engine?.dispatch({ type: "release" }),
     }),
-    [engine, state, spoken, saying, activity, noted, panelOpen],
+    [engine, state, spoken, saying, activity, noted, panelOpen, panelTab],
   );
 
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;

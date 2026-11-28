@@ -60,7 +60,7 @@
   }
 }
 
-.mic-button {
+.mic .mic-button {
   position: relative;
   width: var(--size-control);
   padding: 0;
@@ -89,6 +89,35 @@
 .mic[data-look="muted"] .mic-button {
   background: var(--color-sunken);
   color: var(--color-muted);
+}
+
+.mic-large {
+  flex-direction: column-reverse;
+  gap: var(--space-5);
+  max-width: 100%;
+}
+
+.mic-large .mic-ring {
+  margin: calc(var(--size-mic) * var(--voice-halo-reach) / 2) 0 0;
+}
+
+.mic-large .mic-button {
+  width: var(--size-mic);
+  height: var(--size-mic);
+  border-width: var(--size-head-border);
+  box-shadow: var(--shadow-frame);
+}
+
+.mic-large .mic-button .icon {
+  width: var(--size-mic-icon);
+  height: var(--size-mic-icon);
+}
+
+.mic-large .mic-status {
+  max-width: 100%;
+  font-size: var(--text-md);
+  text-align: center;
+  white-space: normal;
 }
 
 .panel-toggle[aria-expanded="true"] {

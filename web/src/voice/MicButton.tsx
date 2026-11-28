@@ -9,7 +9,7 @@ import "./voice.css";
 const LEVEL_GAIN = 7;
 const LEVEL_FALL = 0.82;
 
-export function MicButton() {
+export function MicButton({ large = false }: { large?: boolean }) {
   const voice = useVoice();
   const conversation = useConversation();
   const root = useRef<HTMLDivElement>(null);
@@ -66,7 +66,7 @@ export function MicButton() {
 
   return (
     <div
-      className="mic"
+      className={large ? "mic mic-large" : "mic"}
       ref={root}
       data-testid="voice-view"
       data-look={badge.look}
