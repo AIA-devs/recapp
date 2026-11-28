@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACT_AT, actingTarget, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
+import { ACT_AT, actingTarget, currentOption, LIST_ACT_AT, LIST_CLOSE_AT, LIST_OPEN_AT, LIST_PICK_AT, LIST_ROW_PX, listedAt, listPlace, optionIndex, optionPoint, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -186,4 +186,52 @@ test("a frame that failed is tried again by itself after a while, a few times, t
   assert.deepEqual([0, 1, 2].map(reviveDelay), [...REVIVE_AFTER_MS]);
   assert.equal(reviveDelay(3), null);
   assert.ok(REVIVE_AFTER_MS.every((ms, index) => index === 0 || ms > (REVIVE_AFTER_MS[index - 1] ?? 0)), "each try waits longer than the one before");
+});
+
+const KINDS = ["Choose…", "Standard cleaning", "Deep cleaning", "After renovation"];
+const SELECT_BOX = { x: 353, y: 495, width: 574, height: 41 };
+
+test("the drawn list of a select opens under it, or above it near the bottom of the page", () => {
+  const under = listPlace(SELECT_BOX, KINDS.length, { width: 1280, height: 800 });
+  assert.deepEqual([under.x, under.y, under.width], [353, 536, 574]);
+  const above = listPlace({ ...SELECT_BOX, y: 700 }, KINDS.length, { width: 1280, height: 800 });
+  assert.equal(above.y, 700 - (KINDS.length * LIST_ROW_PX + 8));
+  assert.equal(listPlace({ x: 1250, y: 10, width: 20, height: 20 }, 2, { width: 1280, height: 800 }).x, 1280 - 160, "a narrow select at the edge still gets a list inside the page");
+  assert.deepEqual(optionPoint(under, 2), { x: 353 + 90, y: 536 + 4 + 2.5 * LIST_ROW_PX });
+});
+
+test("the option the show or the copy wants is found by its label, or by part of it, as the driver chooses it", () => {
+  assert.equal(optionIndex(KINDS, "Deep cleaning"), 2);
+  assert.equal(optionIndex(KINDS, "deep"), 2);
+  assert.equal(optionIndex(KINDS, "renovation"), 3);
+  assert.equal(optionIndex(KINDS, "Windows"), null);
+  assert.equal(optionIndex(KINDS, ""), null);
+});
+
+test("the current option of a select is read from the page's outline", () => {
+  const outline = '- combobox "Kind of cleaning": Standard cleaning [options: Choose… | Standard cleaning | Deep cleaning | After renovation]';
+  assert.equal(currentOption(outline, "Kind of cleaning", KINDS), 1);
+  assert.equal(currentOption('- combobox "Kind of cleaning": Choose… [options: Choose… | Standard cleaning]', "kind", KINDS), 0);
+  assert.equal(currentOption('- textbox "Name": Ann', "Kind of cleaning", KINDS), null);
+});
+
+test("a select step of the show opens the drawn list when the cursor arrives, moves to the wanted option, marks it and closes", () => {
+  const aim = { snapshotId: 5, ...SELECT_BOX, options: KINDS, current: 0, wanted: 2 };
+  const page = { width: 1280, height: 800 };
+  assert.equal(listedAt(aim, LIST_OPEN_AT - 0.01, page).list, null);
+  const opened = listedAt(aim, LIST_OPEN_AT, page);
+  assert.deepEqual(opened.list, { box: SELECT_BOX, options: KINDS, current: 0, marked: 0 });
+  assert.deepEqual(opened.cursor.cursor, { x: 640, y: 515.5 });
+  const picked = listedAt(aim, LIST_PICK_AT, page);
+  assert.equal(picked.list?.marked, 2);
+  assert.deepEqual(picked.cursor.cursor, optionPoint(listPlace(SELECT_BOX, 4, page), 2));
+  assert.ok(picked.cursor.ring, "the pick shows the ring at the option");
+  assert.equal(listedAt(aim, LIST_CLOSE_AT, page).list, null);
+  assert.ok(LIST_PICK_AT < LIST_ACT_AT && LIST_ACT_AT < LIST_CLOSE_AT, "the value is set while the list still shows the pick");
+});
+
+test("a select step is done in the page when the drawn list has picked, not when the cursor arrives", () => {
+  assert.equal(actingTarget({ acting: true, progress: ACT_AT + 0.05, own: 6, action: "select" }, 5), 5);
+  assert.equal(actingTarget({ acting: true, progress: LIST_ACT_AT, own: 6, action: "select" }, 5), 6);
+  assert.equal(actingTarget({ acting: true, progress: ACT_AT, own: 6, action: "click" }, 5), 6);
 });

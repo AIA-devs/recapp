@@ -10,6 +10,9 @@ import {
   EMBED_OFF,
   inStep,
   onFrameFailure,
+  listPlace,
+  optionIndex,
+  optionPoint,
   placeIn,
   planFrame,
   reviveDelay,
@@ -20,11 +23,12 @@ import {
   withinLimit,
   type Aim,
   type CopyCursor,
+  type DrawnList,
   type EmbedState,
   type FrameAt,
   type FrameStep,
 } from "../../../src/live-stage/embed.js";
-import { FrameDriver, frameOrigin, type FrameEvent } from "./driver";
+import { FrameDriver, frameOrigin, listState, type FrameEvent, type SelectState } from "./driver";
 
 const LOAD_LIMIT_MS = 10_000;
 const PUT_BACK_LIMIT_MS = 45_000;
@@ -34,6 +38,8 @@ const RETRY_PAUSE_MS = 1500;
 const PING_LIMIT_MS = 1000;
 const TYPED_KEPT_MS = 900;
 const START_PLACE = "/";
+const LIST_OPEN_MS = 2500;
+const LIST_HOLD_MS = 350;
 
 export interface EmbedHost {
   leave(): void;
@@ -41,6 +47,10 @@ export interface EmbedHost {
   wake(): void;
   putBack(): Promise<string | null>;
   otherWay(): void;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function messageOf(error: unknown): string {
@@ -77,6 +87,8 @@ export class EmbeddedFrame {
   private working = false;
   private copying = false;
   private copy: CopyCursor | null = null;
+  private list: DrawnList | null = null;
+  private listTimer: ReturnType<typeof setTimeout> | null = null;
   private strikes = 0;
   private sessionFailed = false;
   private failure: "trouble" | "unembeddable" | null = null;
@@ -186,14 +198,13 @@ export class EmbeddedFrame {
     const ticket = this.loads;
     void this.driver
       .locate(step.beat)
-      .then(
-        (found) => {
-          if (ticket !== this.loads) return;
-          this.aim = { snapshotId, ...found.box };
-          this.set(this.state);
-        },
-        () => {},
-      )
+      .then(async (found) => {
+        const select = step.beat.action === "select" ? await this.driver.selectState(step.beat, found) : null;
+        if (ticket !== this.loads) return;
+        this.aim = select ? { snapshotId, ...found.box, options: select.options, current: select.current, wanted: optionIndex(select.options, step.beat.value) } : { snapshotId, ...found.box };
+        this.set(this.state);
+      })
+      .catch(() => {})
       .finally(() => {
         if (this.aiming === snapshotId) this.aiming = null;
       });
@@ -264,7 +275,7 @@ export class EmbeddedFrame {
 
   destroy(): void {
     this.loads++;
-    for (const timer of [this.typedTimer, this.retryTimer, this.waitTimer, this.reviveTimer]) if (timer) clearTimeout(timer);
+    for (const timer of [this.typedTimer, this.retryTimer, this.waitTimer, this.reviveTimer, this.listTimer]) if (timer) clearTimeout(timer);
     this.stopEvents();
     this.driver.destroy();
     this.listeners.clear();
@@ -446,7 +457,8 @@ export class EmbeddedFrame {
       }
       this.at = index;
       const aimed = this.aim?.snapshotId === step.snapshotId ? this.aim : null;
-      if (aimed) this.rest = centerOf(aimed);
+      if (aimed?.options && aimed.wanted !== null && aimed.wanted !== undefined) this.rest = optionPoint(listPlace(aimed, aimed.options.length, VIEWPORT), aimed.wanted);
+      else if (aimed) this.rest = centerOf(aimed);
       else if (done.box) this.rest = centerOf(done.box);
       this.set({ ...this.state, place: done.page.place });
     } finally {
@@ -465,10 +477,13 @@ export class EmbeddedFrame {
     }
     this.copying = true;
     this.typing = "";
+    this.closeList();
     const focused = document.activeElement;
+    let shown = false;
     try {
       if (step.action !== "goto" && step.action !== "press") {
         const found = await this.driver.locate(step);
+        const select = step.action === "click" || step.action === "select" ? await this.driver.selectState(step, found) : null;
         const to = centerOf(found.box);
         const from = this.rest ?? { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
         const moveMs = copyMoveMs(from, to);
@@ -477,17 +492,52 @@ export class EmbeddedFrame {
         this.copy = { from, to, startedAt, moveMs, ringAt };
         this.rest = to;
         this.set(this.state);
-        await new Promise((resolve) => setTimeout(resolve, moveMs + (ringAt === null ? 0 : COPY_PRESS_MS)));
+        await sleep(moveMs + (ringAt === null ? 0 : COPY_PRESS_MS));
+        if (select) await this.showList(select, step, to);
+        shown = select !== null;
       }
       const done = await this.driver.perform(step, pace === "fast", STEP_LIMIT_MS);
       if (done.box) this.rest = centerOf(done.box);
       this.set({ ...this.state, place: done.page.place });
-      return { box: done.box, quiet: done.settled, navigating: false, chosen: done.chosen, url: done.page.place, title: done.page.title };
+      const unshown = !shown && done.limit?.kind === "native-list" ? (done.limit.list ?? done.list) : null;
+      if (unshown && step.action === "click") void this.showList(listState(unshown), step, this.rest ?? centerOf(unshown.box));
+      return { box: done.box, quiet: done.settled, navigating: false, chosen: done.chosen, list: done.list, limit: done.limit, url: done.page.place, title: done.page.title };
     } finally {
       this.copying = false;
       this.giveFocusBack(focused, true);
       this.fadeTyped();
     }
+  }
+
+  private async showList(select: SelectState, step: Step, from: Position): Promise<void> {
+    this.list = { box: select.box, options: select.options, current: select.current, marked: select.current, disabled: select.disabled };
+    this.set(this.state);
+    if (step.action !== "select") {
+      this.listTimer = setTimeout(() => this.closeList(), LIST_OPEN_MS);
+      return;
+    }
+    const wanted = optionIndex(select.options, step.value);
+    if (wanted !== null) {
+      const point = optionPoint(listPlace(select.box, select.options.length, VIEWPORT), wanted);
+      const moveMs = copyMoveMs(from, point);
+      const startedAt = performance.now();
+      this.copy = { from, to: point, startedAt, moveMs, ringAt: startedAt + moveMs };
+      this.rest = point;
+      this.set(this.state);
+      await sleep(moveMs);
+      this.list = { ...this.list, marked: wanted };
+      this.set(this.state);
+      await sleep(LIST_HOLD_MS);
+    }
+    this.closeList();
+  }
+
+  private closeList(): void {
+    if (this.listTimer) clearTimeout(this.listTimer);
+    this.listTimer = null;
+    if (this.list === null) return;
+    this.list = null;
+    this.set(this.state);
   }
 
   private giveFocusBack(focused: Element | null, evenInControl = false): void {
@@ -549,6 +599,7 @@ export class EmbeddedFrame {
       return;
     }
     if (event.kind === "viewer" && event.input !== "wheel") {
+      this.closeList();
       if (!this.state.control && shownLive(this.state, "show")) {
         this.dirty = true;
         this.set({ ...this.state, control: true, ended: null });
@@ -577,6 +628,7 @@ export class EmbeddedFrame {
       aim: this.aim,
       rest: this.rest,
       copy: this.copy,
+      list: this.list,
     };
     const before = this.state;
     const keys = Object.keys(state) as (keyof EmbedState)[];

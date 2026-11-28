@@ -73,6 +73,42 @@
   display: none;
 }
 
+.live-drawn-list {
+  position: absolute;
+  overflow: hidden;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-width) solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-raised);
+  pointer-events: none;
+}
+
+.live-drawn-option {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 0.7em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-drawn-option[data-current] {
+  font-weight: var(--weight-strong);
+}
+
+.live-drawn-option[data-disabled] {
+  color: var(--color-muted);
+}
+
+.live-drawn-option[data-marked] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
 .live-drawn {
   position: absolute;
   inset: 0;
