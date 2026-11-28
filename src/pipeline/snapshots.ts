@@ -48,7 +48,7 @@ export const snapshots: Stage = {
         });
       });
     } else {
-      const recorder = await Recorder.open(join(runtime.dir, "snapshots"), app.url);
+      const recorder = await Recorder.open(join(runtime.dir, "snapshots"), app.url, [recap.brief?.run.url ?? ""]);
       try {
         for (const [pointIndex, point] of presentation.points.entries()) {
           let repairs = 0;

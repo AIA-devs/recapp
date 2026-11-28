@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { localOnlyProblem, optionalFlag, overallStatus, PROXY_HEADER } from "./daemon.js";
+import { localOnlyProblem, optionalFlag, optionsFrom, overallStatus, PROXY_HEADER } from "./daemon.js";
 import type { Recap, StageStatus } from "./recap.js";
 
 function recapWith(statuses: StageStatus[]): Recap {
@@ -56,4 +56,18 @@ test("the reset permission in a request is true, false or left out", () => {
   assert.equal(optionalFlag(undefined, "reset"), false);
   assert.equal(optionalFlag(null, "reset"), false);
   for (const value of ["true", 1, "", {}]) assert.throws(() => optionalFlag(value, "reset"), /"reset" must be true or false/);
+});
+
+test("the reset permission comes from the request alone, whatever the local process has in its own environment", () => {
+  const before = process.env.RECAPP_ALLOW_RESET;
+  process.env.RECAPP_ALLOW_RESET = "1";
+  try {
+    assert.deepEqual(optionsFrom({ model: "sonnet" }), { model: "sonnet", language: null, reset: false });
+    assert.deepEqual(optionsFrom({ reset: false }), { model: null, language: null, reset: false });
+    assert.deepEqual(optionsFrom({ reset: true, language: "English" }), { model: null, language: "English", reset: true });
+    assert.deepEqual(optionsFrom(null), { model: null, language: null, reset: false });
+  } finally {
+    if (before === undefined) delete process.env.RECAPP_ALLOW_RESET;
+    else process.env.RECAPP_ALLOW_RESET = before;
+  }
 });
