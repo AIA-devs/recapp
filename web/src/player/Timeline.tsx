@@ -2,7 +2,12 @@ import { memo, useRef, useState, type PointerEvent } from "react";
 import type { PlayerController } from "../../../src/player/controller.js";
 import { pointIndexAt, type Marks } from "../../../src/player/timeline.js";
 import { clock, percent } from "../format";
-import type { Chapter } from "./Chapters";
+
+export interface Chapter {
+  pointIndex: number;
+  number: number;
+  title: string;
+}
 
 const Rail = memo(function Rail({ marks, duration }: { marks: Marks; duration: number }) {
   return (
