@@ -1758,10 +1758,6 @@
     </g>
   </g>
   <g class="bird" style="--beat:1.48s; --delay:-0.41s">
-    <rect x="1262" y="272" width="6" height="6" opacity="0.0875"/>
-    <rect x="1262" y="282" width="6" height="6" opacity="0.200667"/>
-    <rect x="1262" y="292" width="6" height="6" opacity="0.3353"/>
-    <rect x="1262" y="302" width="6" height="6" opacity="0.45"/>
     <rect x="1292" y="302" width="6" height="6" opacity="0.07"/>
     <rect x="1302" y="302" width="6" height="6" opacity="0.168"/>
     <rect x="1312" y="302" width="6" height="6" opacity="0.238"/>
@@ -1842,6 +1838,7 @@
       <rect x="1232" y="272" width="6" height="6" opacity="0.2233"/>
       <rect x="1242" y="272" width="6" height="6" opacity="0.250183"/>
       <rect x="1252" y="272" width="6" height="6" opacity="0.345333"/>
+      <rect x="1262" y="272" width="6" height="6" opacity="0.0875"/>
       <rect x="1172" y="282" width="6" height="6" opacity="0.04"/>
       <rect x="1182" y="282" width="6" height="6" opacity="0.04"/>
       <rect x="1192" y="282" width="6" height="6" opacity="0.04081"/>
@@ -1851,6 +1848,7 @@
       <rect x="1232" y="282" width="6" height="6" opacity="0.246283"/>
       <rect x="1242" y="282" width="6" height="6" opacity="0.379733"/>
       <rect x="1252" y="282" width="6" height="6" opacity="0.3458"/>
+      <rect x="1262" y="282" width="6" height="6" opacity="0.200667"/>
       <rect x="1192" y="292" width="6" height="6" opacity="0.04"/>
       <rect x="1202" y="292" width="6" height="6" opacity="0.05299"/>
       <rect x="1212" y="292" width="6" height="6" opacity="0.08183"/>
@@ -1858,6 +1856,7 @@
       <rect x="1232" y="292" width="6" height="6" opacity="0.326667"/>
       <rect x="1242" y="292" width="6" height="6" opacity="0.27965"/>
       <rect x="1252" y="292" width="6" height="6" opacity="0.45"/>
+      <rect x="1262" y="292" width="6" height="6" opacity="0.3353"/>
       <rect x="1192" y="302" width="6" height="6" opacity="0.04"/>
       <rect x="1202" y="302" width="6" height="6" opacity="0.04"/>
       <rect x="1212" y="302" width="6" height="6" opacity="0.04"/>
@@ -1865,6 +1864,7 @@
       <rect x="1232" y="302" width="6" height="6" opacity="0.200844"/>
       <rect x="1242" y="302" width="6" height="6" opacity="0.45"/>
       <rect x="1252" y="302" width="6" height="6" opacity="0.45"/>
+      <rect x="1262" y="302" width="6" height="6" opacity="0.45"/>
     </g>
     <g class="wing opening">
       <rect x="1202" y="242" width="6" height="6" opacity=".056"/>
@@ -1887,27 +1887,31 @@
       <rect x="1222" y="272" width="6" height="6" opacity=".234"/>
       <rect x="1232" y="272" width="6" height="6" opacity=".258"/>
       <rect x="1242" y="272" width="6" height="6" opacity=".288"/>
+      <rect x="1252" y="272" width="6" height="6" opacity=".045"/>
       <rect x="1192" y="282" width="6" height="6" opacity=".054"/>
       <rect x="1202" y="282" width="6" height="6" opacity=".110"/>
       <rect x="1212" y="282" width="6" height="6" opacity=".148"/>
       <rect x="1222" y="282" width="6" height="6" opacity=".210"/>
       <rect x="1232" y="282" width="6" height="6" opacity=".292"/>
       <rect x="1242" y="282" width="6" height="6" opacity=".337"/>
-      <rect x="1252" y="282" width="6" height="6" opacity=".114"/>
+      <rect x="1252" y="282" width="6" height="6" opacity=".213"/>
+      <rect x="1262" y="282" width="6" height="6" opacity=".049"/>
       <rect x="1192" y="292" width="6" height="6" opacity=".048"/>
       <rect x="1202" y="292" width="6" height="6" opacity=".076"/>
       <rect x="1212" y="292" width="6" height="6" opacity=".120"/>
       <rect x="1222" y="292" width="6" height="6" opacity=".211"/>
       <rect x="1232" y="292" width="6" height="6" opacity=".305"/>
       <rect x="1242" y="292" width="6" height="6" opacity=".356"/>
-      <rect x="1252" y="292" width="6" height="6" opacity=".241"/>
+      <rect x="1252" y="292" width="6" height="6" opacity=".363"/>
+      <rect x="1262" y="292" width="6" height="6" opacity=".169"/>
       <rect x="1192" y="302" width="6" height="6" opacity=".041"/>
       <rect x="1202" y="302" width="6" height="6" opacity=".044"/>
       <rect x="1212" y="302" width="6" height="6" opacity=".083"/>
       <rect x="1222" y="302" width="6" height="6" opacity=".214"/>
       <rect x="1232" y="302" width="6" height="6" opacity=".266"/>
       <rect x="1242" y="302" width="6" height="6" opacity=".423"/>
-      <rect x="1252" y="302" width="6" height="6" opacity=".355"/>
+      <rect x="1252" y="302" width="6" height="6" opacity=".445"/>
+      <rect x="1262" y="302" width="6" height="6" opacity=".337"/>
     </g>
     <g class="wing sweeping">
       <rect x="1182" y="252" width="6" height="6" opacity=".044"/>
@@ -1929,21 +1933,23 @@
       <rect x="1212" y="282" width="6" height="6" opacity=".221"/>
       <rect x="1222" y="282" width="6" height="6" opacity=".249"/>
       <rect x="1232" y="282" width="6" height="6" opacity=".316"/>
-      <rect x="1242" y="282" width="6" height="6" opacity=".050"/>
+      <rect x="1242" y="282" width="6" height="6" opacity=".110"/>
       <rect x="1182" y="292" width="6" height="6" opacity=".044"/>
       <rect x="1192" y="292" width="6" height="6" opacity=".075"/>
       <rect x="1202" y="292" width="6" height="6" opacity=".130"/>
       <rect x="1212" y="292" width="6" height="6" opacity=".147"/>
       <rect x="1222" y="292" width="6" height="6" opacity=".274"/>
       <rect x="1232" y="292" width="6" height="6" opacity=".364"/>
-      <rect x="1242" y="292" width="6" height="6" opacity=".308"/>
+      <rect x="1242" y="292" width="6" height="6" opacity=".341"/>
+      <rect x="1252" y="292" width="6" height="6" opacity=".188"/>
       <rect x="1192" y="302" width="6" height="6" opacity=".044"/>
       <rect x="1202" y="302" width="6" height="6" opacity=".055"/>
       <rect x="1212" y="302" width="6" height="6" opacity=".135"/>
       <rect x="1222" y="302" width="6" height="6" opacity=".233"/>
       <rect x="1232" y="302" width="6" height="6" opacity=".321"/>
       <rect x="1242" y="302" width="6" height="6" opacity=".413"/>
-      <rect x="1252" y="302" width="6" height="6" opacity=".193"/>
+      <rect x="1252" y="302" width="6" height="6" opacity=".417"/>
+      <rect x="1262" y="302" width="6" height="6" opacity=".168"/>
     </g>
     <g class="wing extended">
       <rect x="1162" y="272" width="6" height="6" opacity=".071"/>
@@ -1964,14 +1970,16 @@
       <rect x="1202" y="292" width="6" height="6" opacity=".190"/>
       <rect x="1212" y="292" width="6" height="6" opacity=".257"/>
       <rect x="1222" y="292" width="6" height="6" opacity=".317"/>
-      <rect x="1232" y="292" width="6" height="6" opacity=".226"/>
+      <rect x="1232" y="292" width="6" height="6" opacity=".272"/>
+      <rect x="1242" y="292" width="6" height="6" opacity=".087"/>
       <rect x="1182" y="302" width="6" height="6" opacity=".042"/>
       <rect x="1192" y="302" width="6" height="6" opacity=".057"/>
       <rect x="1202" y="302" width="6" height="6" opacity=".093"/>
       <rect x="1212" y="302" width="6" height="6" opacity=".187"/>
       <rect x="1222" y="302" width="6" height="6" opacity=".316"/>
       <rect x="1232" y="302" width="6" height="6" opacity=".312"/>
-      <rect x="1242" y="302" width="6" height="6" opacity=".381"/>
+      <rect x="1242" y="302" width="6" height="6" opacity=".433"/>
+      <rect x="1252" y="302" width="6" height="6" opacity=".288"/>
     </g>
   </g>
   <g class="bird" style="--beat:1.72s; --delay:-1.2s">
