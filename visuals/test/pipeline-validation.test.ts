@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateScene } from "../src/core/validate.js";
+import { validateScene } from "../src/scenes.js";
 import { validateVisual } from "../src/delivery.js";
 import { clone, example, expectError, expectValid, expectWarning, type Json } from "./helpers.js";
 import { pipelineFixture, pipelineScene, plainPipeline, withSteps } from "./pipeline-fixtures.js";

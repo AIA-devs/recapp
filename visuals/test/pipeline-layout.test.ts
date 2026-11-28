@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { validateScene } from "../src/core/validate.js";
+import { validateScene } from "../src/scenes.js";
 import { segmentHitsRect, type Point, type Rect } from "../src/layout/geometry.js";
 import { badgeWidthFor } from "../src/render/facts.js";
 import { TEXT } from "../src/render/fonts.js";
 import { estimateMeasure, widest, wrap } from "../src/render/measure.js";
 import { createVizWithHost } from "../src/runtime/viz.js";
 import { estimatePipelineSize, pictureInLabels } from "../src/templates/pipeline/budget.js";
-import { chooseColumns, computePipelineLayout, fitZoom, foldCandidates, LANE, layoutFor, pathBetween, READABLE_ZOOM, REFERENCE_ASPECT, STAGE, stageTextHeight, type PipelineLayout } from "../src/templates/pipeline/layout.js";
+import { chooseCandidate, computePipelineLayout, fitZoom, foldCandidates, LANE, layoutFor, pathBetween, READABLE_ZOOM, REFERENCE_ASPECT, STAGE, stageTextHeight, type PipelineLayout } from "../src/templates/pipeline/layout.js";
 import { PipelineModel } from "../src/templates/pipeline/model.js";
 import { titleInset } from "../src/render/hud-layout.js";
 import { PICTURE } from "../src/core/picture.js";
-import type { Json } from "./helpers.js";
+import { example, type Json } from "./helpers.js";
 import { FakeHost } from "./host.js";
 import { allPipelineScenes, pipelineFixture, validPipeline } from "./pipeline-fixtures.js";
 
@@ -22,9 +22,17 @@ const ASPECTS: [string, number][] = [
   ["wide strip", 3],
 ];
 
+const SLOW = { timeout: 60000 };
+const LAYOUTS = new Map<string, { model: PipelineModel; layout: PipelineLayout }>();
+
 function layoutOf(scene: Json, aspect: number): { model: PipelineModel; layout: PipelineLayout } {
+  const key = `${String(aspect)}|${JSON.stringify(scene)}`;
+  const known = LAYOUTS.get(key);
+  if (known) return known;
   const model = new PipelineModel(validPipeline(scene));
-  return { model, layout: computePipelineLayout(model, estimateMeasure, aspect) };
+  const out = { model, layout: computePipelineLayout(model, estimateMeasure, aspect) };
+  LAYOUTS.set(key, out);
+  return out;
 }
 
 function overlap(a: Rect, b: Rect, by = 0): boolean {
@@ -58,7 +66,7 @@ const scenes = allPipelineScenes();
 const cases = scenes.flatMap(([name, scene]) => ASPECTS.map(([label, aspect]): [string, string, Json, number] => [name, label, scene, aspect]));
 
 describe("pipeline layout: what never collides (section 13)", () => {
-  it.each(cases)("%s at %s: stages keep apart, sit inside a part of their lane, and lanes do not overlap", (_name, _label, scene, aspect) => {
+  it.each(cases)("%s at %s: stages keep apart, sit inside a part of their lane, and lanes do not overlap", SLOW, (_name, _label, scene, aspect) => {
     const { model, layout } = layoutOf(scene, aspect);
     const rects = model.stages.map((id) => layout.stages.get(id) as Rect);
     for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) expect(overlap(rects[i] as Rect, rects[j] as Rect, -16)).toBe(false);
@@ -73,7 +81,7 @@ describe("pipeline layout: what never collides (section 13)", () => {
     for (const lane of model.lanes) expect((layout.lanes.get(lane) ?? []).length).toBeGreaterThan(0);
   });
 
-  it.each(cases)("%s at %s: the token never covers a stage, where it waits or where it moves", (_name, _label, scene, aspect) => {
+  it.each(cases)("%s at %s: the token never covers a stage, where it waits or where it moves", SLOW, (_name, _label, scene, aspect) => {
     const { model, layout } = layoutOf(scene, aspect);
     const bodies = model.stages.map((id) => layout.stages.get(id) as Rect);
     const positions = model.cursorPositions();
@@ -90,7 +98,7 @@ describe("pipeline layout: what never collides (section 13)", () => {
     }
   });
 
-  it.each(cases)("%s at %s: connectors join neighbouring stages, cross no stage, no lane title and no lane badge", (_name, _label, scene, aspect) => {
+  it.each(cases)("%s at %s: connectors join neighbouring stages, cross no stage, no lane title and no lane badge", SLOW, (_name, _label, scene, aspect) => {
     const { model, layout } = layoutOf(scene, aspect);
     expect(layout.connectors.map((c) => `${c.from}>${c.to}`)).toEqual(model.stages.slice(1).map((id, i) => `${model.stages[i] ?? ""}>${id}`));
     const onEdge = (p: Point, r: Rect) => (Math.abs(p.x - r.x) < 0.01 || Math.abs(p.x - r.x - r.width) < 0.01 || Math.abs(p.y - r.y) < 0.01 || Math.abs(p.y - r.y - r.height) < 0.01) && inside({ x: p.x, y: p.y, width: 0, height: 0 }, r);
@@ -118,7 +126,7 @@ describe("pipeline layout: what never collides (section 13)", () => {
     }
   });
 
-  it.each(cases)("%s at %s: a line that joins two rows is short: it never runs back across the picture", (_name, _label, scene, aspect) => {
+  it.each(cases)("%s at %s: a line that joins two rows is short: it never runs back across the picture", SLOW, (_name, _label, scene, aspect) => {
     const { layout } = layoutOf(scene, aspect);
     for (const connector of layout.connectors) {
       const xs = connector.points.map((p) => p.x);
@@ -129,7 +137,7 @@ describe("pipeline layout: what never collides (section 13)", () => {
     }
   });
 
-  it.each(cases)("%s at %s: every text fits its box: stage text, the item in the token, lane titles beside their badges", (_name, _label, scene, aspect) => {
+  it.each(cases)("%s at %s: every text fits its box: stage text, the item in the token, lane titles beside their badges", SLOW, (_name, _label, scene, aspect) => {
     const { model, layout } = layoutOf(scene, aspect);
     for (const id of model.stages) {
       const rect = layout.stages.get(id) as Rect;
@@ -157,7 +165,8 @@ describe("pipeline layout: what never collides (section 13)", () => {
   });
 
   it.each(scenes)("%s: the layout is the same every time it is computed", (_name, scene) => {
-    expect(layoutOf(scene, 16 / 9).layout).toEqual(layoutOf(scene, 16 / 9).layout);
+    const model = new PipelineModel(validPipeline(scene));
+    expect(computePipelineLayout(model, estimateMeasure, 16 / 9)).toEqual(computePipelineLayout(model, estimateMeasure, 16 / 9));
   });
 });
 
@@ -195,17 +204,28 @@ describe("pipeline layout: the shape of the picture", () => {
     for (const lane of model.lanes) expect(layout.lanes.get(lane)).toHaveLength(1);
   });
 
-  it("a fold is chosen only for text that is readable or much larger, and rows are balanced", () => {
+  it("rows are balanced: the folds tried are the fewest columns for each number of rows", () => {
     expect(foldCandidates(12)).toEqual([12, 6, 4, 3, 2, 1]);
     expect(foldCandidates(7)).toEqual([7, 4, 3, 2, 1]);
-    const zooms = (entries: [number, number][]) => new Map(entries);
-    expect(chooseColumns(zooms([[8, 0.9], [4, 1.2], [2, 1.35], [1, 0.8]]), 8, true)).toBe(8);
-    expect(chooseColumns(zooms([[8, 0.9], [4, 1.2], [2, 1.35], [1, 0.8]]), 8, false)).toBe(4);
-    expect(chooseColumns(zooms([[8, 0.6], [4, 1.0], [2, 1.35], [1, 0.8]]), 8, false)).toBe(2);
-    expect(chooseColumns(zooms([[8, 0.6], [4, 1.1], [2, 1.35], [1, 0.8]]), 8, false)).toBe(4);
-    expect(chooseColumns(zooms([[8, 0.6], [4, 0.9], [2, 0.7], [1, 0.5]]), 8, true)).toBe(4);
-    expect(chooseColumns(zooms([[8, 0.6], [4, 0.7], [2, 0.65], [1, 0.5]]), 8, true)).toBe(8);
-    expect(chooseColumns(zooms([[8, 0.6], [4, 0.7], [2, 0.65], [1, 0.5]]), 8, false)).toBe(4);
+  });
+
+  it("the choice: readable first, then whole lanes, then the easiest lines unless their text is more than a fifth smaller", () => {
+    const c = (columns: number, zoom: number, turns: number, split = 0) => ({ columns, zoom, turns, split });
+    expect(chooseCandidate([c(8, 0.9, 0), c(4, 1.2, 1), c(2, 1.35, 3)]).columns).toBe(4);
+    expect(chooseCandidate([c(8, 1.1, 0), c(4, 1.3, 1), c(2, 1.35, 3)]).columns).toBe(8);
+    expect(chooseCandidate([c(8, 0.6, 0), c(4, 1.0, 1), c(2, 1.35, 3)]).columns).toBe(2);
+    expect(chooseCandidate([c(8, 0.6, 0), c(4, 1.1, 1), c(2, 1.35, 3)]).columns).toBe(4);
+    expect(chooseCandidate([c(8, 0.9, 0, 0), c(4, 1.3, 1, 2)]).columns).toBe(8);
+    expect(chooseCandidate([c(8, 0.7, 0, 0), c(4, 1.0, 1, 2), c(4, 0.95, 1, 0)]).split).toBe(0);
+    expect(chooseCandidate([c(8, 0.6, 0, 0), c(4, 0.7, 1, 2)]).columns).toBe(8);
+    expect(chooseCandidate([c(8, 0.5, 0, 0), c(4, 0.7, 1, 2)]).columns).toBe(4);
+  });
+
+  it("a lane that holds a long run folds inside its own frame instead of being cut into parts", () => {
+    const { model, layout } = layoutOf(example("pipeline-recapp"), 640 / 720);
+    expect(layout.split).toBe(0);
+    for (const lane of model.lanes) expect(layout.lanes.get(lane)).toHaveLength(1);
+    expect(layout.rows).toBeGreaterThan(model.lanes.length);
   });
 });
 

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { mountWithHost, validateVisual, type Visual } from "../src/delivery.js";
 import { listSteps } from "../src/index.js";
 import { clockOf, createVizWithHost } from "../src/runtime/viz.js";
+import { TEMPLATES } from "../src/templates/index.js";
 import { clone, example, type Json } from "./helpers.js";
 import { FakeHost, picture } from "./host.js";
 
@@ -242,7 +243,8 @@ describe("review 3: mount, goTo and destroy as the core calls them (section 12)"
 describe("review 3: the catalog against the schemas the code validates with (section 12)", () => {
   it("the index names every drawn template with a summary, and the template file has the core's format", () => {
     const index = JSON.parse(readFileSync(new URL("catalog.json", ROOT), "utf8")) as Json;
-    expect(index).toEqual({ version: 1, templates: [{ name: "flow", summary: catalogFile().summary }] });
+    expect(index).toEqual({ version: 1, templates: [...TEMPLATES.values()].map((template) => ({ name: template.name, summary: template.summary })) });
+    expect((index["templates"] as Json[])[0]).toEqual({ name: "flow", summary: catalogFile().summary });
     expect(Object.keys(catalogFile()).sort()).toEqual(["dataSchema", "example", "name", "stepSchema", "summary"]);
   });
 

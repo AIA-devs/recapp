@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { isDeck, validateScene } from "../src/core/validate.js";
+import { isDeck } from "../src/core/validate.js";
+import { validateScene } from "../src/scenes.js";
 import { PipelineEngine } from "../src/templates/pipeline/engine.js";
 import type { PipelineState } from "../src/templates/pipeline/state.js";
 import type { PipelineScene } from "../src/templates/pipeline/types.js";
