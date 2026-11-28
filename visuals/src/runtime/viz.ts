@@ -62,6 +62,7 @@ export interface Viz {
   clearSelection(): void;
   getSelection(): SelectionPayload | null;
   getPlace(): Place | null;
+  open(id: string | null): Resolved;
   point(ids: readonly string[], options?: PointOptions): Resolved;
   clearPoint(): void;
   fit(ids?: readonly string[]): Resolved;
@@ -235,7 +236,7 @@ class VizImpl implements Viz {
       () => host.now(),
       () => this.motion,
       {
-        placeNote: (text, anchor, view, step, camera, viewport) => this.placeNote(text, anchor, view, step, camera, viewport),
+        placeNote: (text, anchor, view, step, camera, viewport, size) => this.placeNote(text, anchor, view, step, camera, viewport, size),
         emitSelect: (payload) => this.emit("select", payload),
         emitPlace: (place) => this.emit("place", place),
         emitInteract: (kind) => this.emit("interact", { kind }),
@@ -247,6 +248,7 @@ class VizImpl implements Viz {
       signs,
       tips,
       host.measure,
+      this.prefix,
     );
     this.input = interactive ? new Input(this.root, this.viewer, () => host.now()) : null;
     this.themeWatch = host.media("(prefers-color-scheme: dark)");
@@ -497,6 +499,11 @@ class VizImpl implements Viz {
   getPlace(): Place | null {
     this.guard();
     return this.viewer.openPlace();
+  }
+
+  open(id: string | null): Resolved {
+    this.guard();
+    return this.viewer.openFromCode(id);
   }
 
   point(ids: readonly string[], options: PointOptions = {}): Resolved {
@@ -817,10 +824,10 @@ class VizImpl implements Viz {
     return obstacles;
   }
 
-  private placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport): Placement {
+  private placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport, size?: { width: number; height: number }): Placement {
     const scene = this.program.sceneOf(this.current).index;
     const bounds = { x: 8, y: 8, width: this.width - 16, height: this.height - 16 };
-    return this.hud.place(text, anchor, this.screenObstacles(view, step, camera, viewport, scene), [], bounds);
+    return this.hud.place(text, anchor, this.screenObstacles(view, step, camera, viewport, scene), [], bounds, [], size);
   }
 
   private drawNotes(notes: Note[]): void {

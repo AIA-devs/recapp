@@ -46,7 +46,7 @@ export interface NotePlace {
 }
 
 export interface ViewerHooks {
-  placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport): NotePlace;
+  placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport, size?: { width: number; height: number }): NotePlace;
   emitSelect(payload: SelectionPayload | null): void;
   emitPlace(place: Place | null): void;
   emitInteract(kind: InteractKind): void;
@@ -124,6 +124,7 @@ export class Viewer {
   private readonly pointTip: Tip;
   private marqueeRect: Rect | null = null;
   private pointPlace: { key: string; place: NotePlace } | null = null;
+  private notePlace: { key: string; place: NotePlace } | null = null;
   onSelect: ((element: SelectedElement) => void) | null = null;
 
   constructor(
@@ -137,6 +138,7 @@ export class Viewer {
     private readonly signParent: Element,
     tipParent: Element,
     measure: Measure,
+    private readonly idPrefix = "rv",
   ) {
     this.marquee = new Marquee(doc, tipParent);
     this.noteTip = new Tip(doc, tipParent, measure, "note");
@@ -242,10 +244,20 @@ export class Viewer {
     this.marqueeRect = null;
   }
 
+  private endHover(): void {
+    if (!this.hover) return;
+    this.hover = null;
+    this.hooks.invalidate();
+  }
+
+  hovered(): string | null {
+    return this.hover?.id ?? null;
+  }
+
   afterStep(sceneChanged: boolean): void {
+    this.endHover();
     if (sceneChanged) {
       this.selection = [];
-      this.hover = null;
       this.focus = null;
     }
     this.prune();
@@ -255,6 +267,7 @@ export class Viewer {
   relayout(): void {
     if (this.move?.to.kind === "view") this.move = null;
     this.pointPlace = null;
+    this.notePlace = null;
     if (this.last) this.last.shapes = null;
   }
 
@@ -265,6 +278,7 @@ export class Viewer {
     if (this.open !== undefined) {
       this.openMove = { from: this.effectiveOpen(), start: now };
       this.open = undefined;
+      this.endHover();
       this.prune();
       this.sync();
     }
@@ -275,7 +289,10 @@ export class Viewer {
   private setOpen(open: string | null, camera: CameraTarget): void {
     const from = this.effectiveOpen();
     this.open = open;
-    if (from !== open) this.openMove = { from, start: this.now() };
+    if (from !== open) {
+      this.openMove = { from, start: this.now() };
+      this.endHover();
+    }
     this.prune();
     this.sync();
     this.moveCamera(camera);
@@ -619,6 +636,36 @@ export class Viewer {
     return result;
   }
 
+  openFromCode(id: unknown): Resolved {
+    if (id === null) {
+      const had = this.open !== undefined || this.pointOpened !== null || this.pointing !== null;
+      const from = this.effectiveOpen();
+      this.pointing = null;
+      this.pointOpened = null;
+      this.pointPlace = null;
+      this.open = undefined;
+      if (from !== this.effectiveOpen()) {
+        this.openMove = { from, start: this.now() };
+        this.endHover();
+      }
+      this.prune();
+      this.sync();
+      if (had || this.move) this.moveCamera({ kind: "step" });
+      return { applied: [], skipped: [] };
+    }
+    if (!this.known(id)) return { applied: [], skipped: [{ id: String(id), reason: "unknown" }] };
+    const source = this.source();
+    const drill = source?.drill;
+    if (!source || !drill?.openable(id)) return { applied: [], skipped: [{ id, reason: "no-inside" }] };
+    if (reachableOpen(source, this.where().local, id) === undefined) return { applied: [], skipped: [{ id, reason: "hidden" }] };
+    this.pointing = null;
+    this.pointOpened = null;
+    this.pointPlace = null;
+    this.selection = [id];
+    this.setOpen(id, { kind: "region", region: { kind: "open", id } });
+    return { applied: [id], skipped: [] };
+  }
+
   clearPoint(): void {
     if (!this.pointing && !this.pointOpened) return;
     this.pointing = null;
@@ -627,7 +674,10 @@ export class Viewer {
     if (opened) {
       const from = this.effectiveOpen();
       this.open = opened.before;
-      if (from !== this.effectiveOpen()) this.openMove = { from, start: this.now() };
+      if (from !== this.effectiveOpen()) {
+        this.openMove = { from, start: this.now() };
+        this.endHover();
+      }
       this.prune();
       this.sync();
     }
@@ -656,7 +706,7 @@ export class Viewer {
     this.last = { view, at, camera, viewport, shapes: null };
     if (this.signsView !== view) {
       this.signs?.root.remove();
-      this.signs = new SignLayer(this.doc, this.signParent);
+      this.signs = new SignLayer(this.doc, this.signParent, `${this.idPrefix}s-sign`);
       this.signsView = view;
     }
     const project = (p: Spot) => toScreen(camera, viewport, p.x, p.y);
@@ -675,7 +725,7 @@ export class Viewer {
       pointed: this.pointing?.ids.includes(id) === true,
       opacity: objects?.get(id)?.visible ?? 1,
     }));
-    this.signs?.draw(entries, project);
+    this.signs?.draw(entries, project, entries.length > 0 ? (view.covers?.() ?? []) : []);
     this.signs?.drawBack(this.backCentre(), this.backHot);
     this.marquee.draw(this.marqueeRect);
     const bounds = { x: 8, y: 8, width: viewport.width - 16, height: viewport.height - 16 };
@@ -690,7 +740,20 @@ export class Viewer {
     const hover = this.hover;
     const note = hover && this.now() - hover.since >= HOVER_MS ? this.noteOf(hover.id) : null;
     const hoverBox = hover && note ? boxOf(hover.id) : null;
-    this.noteTip.draw(note?.title ?? null, hoverBox ? (note?.text ?? null) : null, hoverBox && note ? this.noteTip.place(hoverBox, this.noteTip.measureText(note.title, note.text), bounds) : null);
+    if (!hover || !note || !hoverBox) {
+      this.notePlace = null;
+      this.noteTip.draw(null, null, null);
+    } else {
+      const size = this.noteTip.measureText(note.title, note.text);
+      const noteKey = [hover.id, note.title, note.text, viewport.width, viewport.height, at.step, Math.round(camera.cx), Math.round(camera.cy), Math.round(camera.zoom * 200)].join("|");
+      if (!this.notePlace || (this.notePlace.key !== noteKey && settled)) this.notePlace = { key: noteKey, place: this.hooks.placeNote(`${note.title}\n${note.text}`, hoverBox, view, at.step, camera, viewport, size) };
+      const place = this.notePlace.place;
+      const cx = hoverBox.x + hoverBox.width / 2;
+      const cy = hoverBox.y + hoverBox.height / 2;
+      const x = Math.max(bounds.x, Math.min(bounds.x + bounds.width - size.width, cx + place.dx));
+      const y = Math.max(bounds.y, Math.min(bounds.y + bounds.height - size.height, cy + place.dy));
+      this.noteTip.draw(note.title, note.text, { x, y });
+    }
     const first = this.pointing?.ids[0];
     const pointText = this.pointing?.text ?? null;
     const pointBox = first !== undefined && pointText !== null ? boxOf(first) : null;
