@@ -232,7 +232,15 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   thinking: "Thinking",
 };
 
-export function micBadge(state: VoiceState, ready = true, activity: ActivityKind | null = null): MicBadge {
+export const NOT_CAUGHT = "Did not catch that";
+export const HINT_MS = 3500;
+
+export function hintFor(before: VoiceState, after: VoiceState): string | null {
+  if (after.note === before.note || after.phase !== "idle") return null;
+  return after.note === NOTHING_HEARD || after.note === TOO_SHORT ? NOT_CAUGHT : null;
+}
+
+export function micBadge(state: VoiceState, ready = true, activity: ActivityKind | null = null, hint: string | null = null): MicBadge {
   if (!ready) return { text: "Not ready", look: "off", problem: false };
   if (serviceProblem(state.service)) return { text: "No voice", look: "off", problem: true };
   if (state.service === "unknown") return { text: "Opening…", look: "off", problem: false };
@@ -245,6 +253,7 @@ export function micBadge(state: VoiceState, ready = true, activity: ActivityKind
   if (micProblem(state.mic)) return { text: "No microphone", look: "off", problem: true };
   if (state.mic === "starting") return { text: "Opening…", look: "off", problem: false };
   if (state.mic === "blocked") return { text: "Tap to listen", look: "off", problem: false };
+  if (hint !== null && state.phase === "idle") return { text: hint, look: state.handsFree ? "listening" : "hold", problem: false };
   if (!state.handsFree) return { text: `Hold to speak (${HOLD_KEY_LABEL})`, look: "hold", problem: false };
   return { text: "Listening", look: "listening", problem: false };
 }

@@ -6,8 +6,8 @@ import type { Question, SpeechEvent } from "../ask/types.js";
 import type { Recap } from "../recap.js";
 import { FAKE_TRANSCRIPT } from "../voice/fake.js";
 import { MAX_RECORDING_BYTES, TRANSCRIPTIONS_PER_MINUTE } from "../voice/routes.js";
-import { ACTIVITY_LABELS, micProblem, NOTHING_HEARD } from "../voice/view.js";
-import { closePanel, openPanel } from "./panel.js";
+import { ACTIVITY_LABELS, micProblem, NOT_CAUGHT } from "../voice/view.js";
+import { closePanel, hasRail, openPanel } from "./panel.js";
 
 const DESKTOP = { width: 1440, height: 820 };
 const PHONE = { width: 390, height: 844 };
@@ -270,8 +270,20 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     expect(!(await page.locator(PANEL).isVisible()), `(${where}) the side panel is open when the page opens`);
     const start = await viewState(page);
     expect(start.badge === "Listening", `(${where}) the open microphone says "${start.badge}" instead of Listening`);
-    expect(await page.locator('[data-testid="voice-mic"]').isVisible(), `(${where}) there is no microphone button in the controls`);
-    expect((await page.locator('[data-testid="chapter"]').count()) === 0, `(${where}) the strip with the names of the points is still there`);
+    const rail = await hasRail(page);
+    expect(rail === !phone, `(${where}) ${rail ? "there is a rail in a window too narrow for one" : "there is no rail beside the stage"}`);
+    expect((await page.locator('[data-testid="voice-mic"]').count()) === 1, `(${where}) there is not exactly one microphone on the page`);
+    expect(await page.locator(`${rail ? '[data-testid="rail"]' : ".controls"} [data-testid="voice-mic"]`).isVisible(), `(${where}) the microphone is not ${rail ? "in the rail" : "in the controls"}`);
+    const frame = () => page.locator(".browser").boundingBox();
+    const framed = await frame();
+    if (rail) {
+      const beside = await page.locator('[data-testid="rail"]').boundingBox();
+      const top = await page.locator(".player-top").boundingBox();
+      expect(framed !== null && top !== null && framed.x - top.x < 2 && Math.abs(framed.height - top.height) < 3, `(${where}) the frame does not stand at the left at the full height of its row: ${JSON.stringify(framed)} in ${JSON.stringify(top)}`);
+      expect(beside !== null && framed !== null && beside.x >= framed.x + framed.width && beside.width >= 260 && Math.abs(beside.x + beside.width - (top?.x ?? 0) - (top?.width ?? 0)) < 2, `(${where}) the rail does not fill what the frame leaves on the right: ${JSON.stringify(beside)}`);
+      expect((await page.locator('[data-testid="point"][aria-current="step"]').count()) === 1, `(${where}) the rail does not mark the current point`);
+      expect(!(await page.locator('[data-testid="panel-toggle"]').isVisible()), `(${where}) the controls still have a panel button beside the rail`);
+    }
     await page.locator('[data-testid="play"]').click();
     await page.locator(`${PLAYER}[data-status="playing"]`).waitFor({ timeout: 5000 });
     await page.waitForTimeout(1200);
@@ -415,7 +427,19 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     expect(after.turn === 1 && transcriptions === 1 && (await questionsOf(base, recap.id)).length === before + 1, `(${where}) the answer played by the page started another question (turn ${after.turn}, ${transcriptions} recordings sent)`);
     if ((await playerState(page)).status === "playing") await page.locator('[data-testid="play"]').click();
 
+    if (rail) {
+      const second = page.locator('[data-testid="point"]').nth(1);
+      const wanted = await second.getAttribute("data-point");
+      await second.click();
+      await page.waitForTimeout(400);
+      const jumped = await page.locator(PLAYER).getAttribute("data-point");
+      expect(jumped === wanted && (await second.getAttribute("aria-current")) === "step", `(${where}) a click on the second point in the rail left the show at point ${jumped}`);
+      if ((await playerState(page)).status === "playing") await page.locator('[data-testid="play"]').click();
+    }
     await openPanel(page, "ask");
+    const unmoved = await frame();
+    expect(JSON.stringify(unmoved) === JSON.stringify(framed), `(${where}) pulling the panel out moved or resized the stage: ${JSON.stringify(framed)} became ${JSON.stringify(unmoved)}`);
+    expect((await page.locator('[data-testid="voice-mic"]').count()) === 1 && (await page.locator(`${PANEL} [data-testid="voice-mic"]`).isVisible()), `(${where}) with the panel out there is not one microphone, in the panel's header`);
     const card = page.locator(`[data-testid="question"][data-id="${question?.id}"]`);
     expect((await card.count()) === 1, `(${where}) the history in the panel does not list the spoken question`);
     expect(((await card.locator('[data-testid="question-text"]').innerText().catch(() => "")) || "").trim() === FAKE_TRANSCRIPT, `(${where}) the history does not show the words of the question`);
@@ -424,12 +448,15 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     expect((await page.locator('[data-testid="voice-handsfree"]').isVisible()) && (await page.locator('[data-testid="voice-mute"]').isVisible()), `(${where}) the hands-free switch and the mute control are not in the panel`);
     const panel = await page.locator(PANEL).boundingBox();
     if (phone) expect(panel !== null && panel.x <= 0 && panel.y <= 0 && panel.width >= viewport.width && panel.height >= viewport.height, `(${where}) the pulled-out panel does not cover the page: ${JSON.stringify(panel)}`);
-    else expect(panel !== null && panel.x >= viewport.width / 2 && (await page.locator('[data-testid="stage"]').isVisible()), `(${where}) the pulled-out panel is not a sidebar beside the stage: ${JSON.stringify(panel)}`);
+    else {
+      const beside = await page.locator('[data-testid="rail"]').boundingBox();
+      expect(panel !== null && beside !== null && panel.x >= beside.x - 1 && panel.x + panel.width <= beside.x + beside.width + 1 && panel.y >= beside.y - 1 && panel.y + panel.height <= beside.y + beside.height + 1, `(${where}) the pulled-out panel does not lie over the rail: ${JSON.stringify(panel)} over ${JSON.stringify(beside)}`);
+    }
     await card.scrollIntoViewIfNeeded();
     await shoot(page, `voice-05-panel${suffix}.png`);
-    if (phone) await closePanel(page);
-    else await page.locator('[data-testid="panel-toggle"]').click();
+    await closePanel(page);
     expect(!(await page.locator(PANEL).isVisible()), `(${where}) the panel does not go back`);
+    expect(await page.locator(`${rail ? '[data-testid="rail"]' : ".controls"} [data-testid="voice-mic"]`).isVisible(), `(${where}) with the panel back the microphone is not where it was`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `(${where}) the page scrolls sideways`);
   };
 
@@ -650,19 +677,33 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     await page.goto(url, { waitUntil: "load" });
     await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
     await page.locator('[data-testid="play"]').click();
+    const hearing = await until(
+      () => viewState(page),
+      (state) => state.phase === "hearing",
+      LEAD_MS + 10_000,
+      25,
+    );
+    expect(hearing !== null, "(empty transcript) the speech of the microphone was not heard");
+    const stoppedAt = (await playerState(page)).time;
     const told = await until(
       () => viewState(page),
-      (state) => state.kind === "note" && state.text === NOTHING_HEARD,
-      LEAD_MS + 15_000,
+      (state) => state.badge === NOT_CAUGHT,
+      15_000,
+      25,
     );
-    expect(told !== null, `an empty transcript is not said in the subtitles line: ${JSON.stringify(await viewState(page))}`);
+    expect(told !== null, `an empty transcript is not said beside the microphone: ${JSON.stringify(await viewState(page))}`);
     const resumed = await until(
       () => playerState(page),
       (player) => player.status === "playing",
       5000,
+      25,
     );
     expect(asked === 0, "an empty transcript was asked as a question");
     expect(resumed !== null, "after an empty transcript the show did not go on");
+    expect(
+      resumed !== null && resumed.time >= stoppedAt - 700 && resumed.time <= stoppedAt + 600,
+      `after an empty transcript the show went on at ${resumed?.time} ms, not from the moment the sound began, at most 700 ms before it stopped at ${stoppedAt} ms`,
+    );
   };
 
   const steps: [string, () => Promise<void>][] = [

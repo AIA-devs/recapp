@@ -112,7 +112,7 @@ export function Player() {
         tools={
           rail ? null : (
             <>
-              <MicButton />
+              {!voice?.panelOpen && <MicButton />}
               <PanelToggle />
             </>
           )
