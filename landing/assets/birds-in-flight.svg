@@ -4,13 +4,20 @@
     .raised { visibility: visible; }
     /* Each pose is drawn from stationary 6 × 6 dots on the same 10-unit grid. */
     @media (prefers-reduced-motion: no-preference) {
-      .sky { animation: drift 44s steps(136, end) infinite; }
+      .sky {
+        --crossing: 44s;
+        animation: drift var(--crossing) steps(136, end) infinite;
+      }
+      /* Transfer light one grid cell left between successive positions of the strip. */
+      .sky > use { animation: starlight calc(var(--crossing) / 136) linear infinite; }
+      .sky > use:first-child { animation-direction: reverse; }
       .wing { animation: var(--pose) var(--beat) steps(1, end) var(--delay) infinite; }
     }
     .raised { --pose: raised; }
     .opening { --pose: opening; }
     .sweeping { --pose: sweeping; }
     .extended { --pose: extended; }
+    @keyframes starlight { from { opacity: 0; } to { opacity: 1; } }
     @keyframes drift { to { transform: translateX(-1360px); } }
     @keyframes raised {
       0%, 88%, 100% { visibility: visible; }
@@ -65,8 +72,12 @@
       <rect x="1042" y="332" opacity="0.272029" width="6" height="6"/>
       <rect x="2" y="242" opacity="0.109665" width="6" height="6"/>
     </g>
+    <g id="star-strip"><use href="#stars"/><use href="#stars" x="1360"/></g>
   </defs>
-  <g class="sky"><use href="#stars"/><use href="#stars" x="1360"/></g>
+  <g class="sky">
+    <use href="#star-strip"/>
+    <use href="#star-strip" x="-10" opacity="0"/>
+  </g>
   <g class="bird" style="--beat:1.85s; --delay:-0.15s">
     <rect x="532" y="222" width="6" height="6" opacity="0.14"/>
     <rect x="542" y="222" width="6" height="6" opacity="0.14"/>
