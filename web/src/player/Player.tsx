@@ -3,8 +3,11 @@ import { diagramOf, sceneOfPoint, shownLayout } from "../../../src/player/frame.
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
 import { useLive } from "../live/LiveProvider";
 import { LiveStage } from "../live/LiveStage";
+import { conversationCaption } from "../../../src/voice/view.js";
+import { useQuestions } from "../ask/ConversationProvider";
+import { MicButton, PanelToggle } from "../voice/MicButton";
+import { useVoice } from "../voice/VoiceProvider";
 import { Captions, type CaptionLine } from "./Captions";
-import { Chapters, type Chapter } from "./Chapters";
 import { Controls } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { loadLibrary } from "./library";
@@ -12,7 +15,7 @@ import { drawDiagram } from "./mermaid";
 import { useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
 import { Stage } from "./Stage";
-import { Timeline } from "./Timeline";
+import { Timeline, type Chapter } from "./Timeline";
 import { useScheme } from "./useScheme";
 import { VisualBoundary, VisualView } from "./Visual";
 
@@ -22,6 +25,8 @@ export function Player() {
   const scheme = useScheme();
   const live = useLive();
   const back = useReturnToShow();
+  const voice = useVoice();
+  const questions = useQuestions();
   const show = controls?.show;
 
   const chapters = useMemo<Chapter[]>(
@@ -47,10 +52,11 @@ export function Player() {
   const { player, images } = controls;
   const { state, frame } = moment;
   const viewport = controls.show.timeline.viewport;
+  const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
+  const spoken = voice ? conversationCaption({ state: voice.state, saying: voice.saying, question: asked }) : null;
 
   return (
     <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} aria-label="Show">
-      <Chapters chapters={chapters} current={frame.pointIndex} player={player} />
       <Stage
         layout={shownLayout(frame.layout, live?.view === "going" || live?.view === "live")}
         viewport={viewport}
@@ -65,7 +71,7 @@ export function Player() {
           ) : null
         }
       />
-      <Captions lines={lines} current={frame.cueIndex} />
+      <Captions lines={lines} current={frame.cueIndex} spoken={spoken} />
       <Timeline player={player} time={state.time} marks={marks} chapters={chapters} />
       <Controls
         player={player}
@@ -74,6 +80,12 @@ export function Player() {
         images={images}
         recordings={controls.recordings}
         away={live?.view === "going" || live?.view === "live" || back?.at != null}
+        tools={
+          <>
+            <MicButton />
+            <PanelToggle />
+          </>
+        }
       />
     </section>
   );

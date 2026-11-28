@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Question, SpokenPart } from "../../../src/ask/types.js";
 import type { RecapView } from "../../../src/recap.js";
 import { endsHold, startsHold } from "../../../src/voice/keys.js";
@@ -10,20 +10,18 @@ import { useShowControls } from "../player/ShowProvider";
 import { VoiceEngine, type VoiceDeps } from "./engine";
 import { useSound } from "./sound";
 
-export type PanelMode = "voice" | "text";
-
 interface Stored {
   handsFree: boolean;
   muted: boolean;
-  panel: PanelMode;
 }
 
 export interface VoiceValue {
   engine: VoiceEngine | null;
   state: VoiceState;
   spoken: readonly string[];
-  panel: PanelMode;
-  setPanel(panel: PanelMode): void;
+  saying: string | null;
+  panelOpen: boolean;
+  setPanelOpen(open: boolean): void;
   setHandsFree(on: boolean): void;
   setMuted(on: boolean): void;
   hold(): void;
@@ -40,10 +38,10 @@ export function useVoice(): VoiceValue | null {
 }
 
 function stored(): Stored {
-  const fallback: Stored = { handsFree: true, muted: false, panel: "voice" };
+  const fallback: Stored = { handsFree: true, muted: false };
   try {
     const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<Stored>;
-    return { handsFree: parsed.handsFree !== false, muted: parsed.muted === true, panel: parsed.panel === "text" ? "text" : "voice" };
+    return { handsFree: parsed.handsFree !== false, muted: parsed.muted === true };
   } catch {
     return fallback;
   }
@@ -82,7 +80,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   const point = useReturnPoint();
   const sound = useSound();
   const [preferences] = useState(stored);
-  const [panel, setPanelState] = useState<PanelMode>(preferences.panel);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [engine, setEngine] = useState<VoiceEngine | null>(null);
   const idle = useMemo(() => initialVoice(preferences), [preferences]);
 
@@ -132,15 +130,17 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
 
   const state = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getState ?? (() => idle));
   const spoken = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSpoken ?? (() => NOTHING_SPOKEN));
+  const saying = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSaying ?? (() => null));
 
   const tap = conversation?.tap;
   const questions = conversation?.conversation;
   useEffect(() => {
     if (!engine || !tap || !questions) return;
     const untap = tap({
-      events: ["speech"],
+      events: ["speech", "player"],
       onOpen: () => {},
-      onMessage: (_event, data) => {
+      onMessage: (event, data) => {
+        if (event === "player") return engine.onPointer();
         const found = speechPart(data);
         if (found) engine.onSpeech(found.id, found.index, found.part);
       },
@@ -167,8 +167,8 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   }, [engine, sound.muted, sound.volume]);
 
   useEffect(() => {
-    store({ handsFree: state.handsFree, muted: state.muted, panel });
-  }, [state.handsFree, state.muted, panel]);
+    store({ handsFree: state.handsFree, muted: state.muted });
+  }, [state.handsFree, state.muted]);
 
   const holdMode = engine !== null && !state.handsFree && !state.muted;
   useEffect(() => {
@@ -193,20 +193,20 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
     };
   }, [engine, holdMode]);
 
-  const setPanel = useCallback((next: PanelMode) => setPanelState(next), []);
   const value = useMemo<VoiceValue>(
     () => ({
       engine,
       state,
       spoken,
-      panel,
-      setPanel,
+      saying,
+      panelOpen,
+      setPanelOpen,
       setHandsFree: (on) => engine?.dispatch({ type: "handsFree", on }),
       setMuted: (on) => engine?.dispatch({ type: "mute", on }),
       hold: () => engine?.dispatch({ type: "hold" }),
       release: () => engine?.dispatch({ type: "release" }),
     }),
-    [engine, state, spoken, panel, setPanel],
+    [engine, state, spoken, saying, panelOpen],
   );
 
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_SPOKEN_CHARS, speakable, SpeechCutter } from "./speech.js";
+import { MAX_SPOKEN_CHARS, momentInWords, numberInWords, speakable, SpeechCutter } from "./speech.js";
 
 const DURATION = 120_000;
 
@@ -16,11 +16,33 @@ test("code blocks are not read out", () => {
   assert.equal(speakable("Unfinished:\n```js\nconst a = 1;"), "Unfinished:");
 });
 
-test("moment links are not read out, with the word that leads to them", () => {
-  assert.equal(speakable("You can see it at 0:42 of the show.", DURATION), "You can see it of the show.");
-  assert.equal(speakable("The vote is taken back (1:05).", DURATION), "The vote is taken back.");
+test("a moment of the show is said in words, so no sentence is left broken", () => {
+  assert.equal(speakable("You can see it at 0:42 of the show.", DURATION), "You can see it at forty-two seconds of the show.");
+  assert.equal(speakable("The vote is taken back (1:05).", DURATION), "The vote is taken back (one minute and five seconds).");
+  assert.equal(speakable("The first real change is at 0:29, and I've moved the player to 0:27 so you can watch it.", DURATION), "The first real change is at twenty-nine seconds, and I've moved the player to twenty-seven seconds so you can watch it.");
+  assert.equal(speakable("It starts at 0:00 and the vote comes at 2:00.", DURATION), "It starts at the very start and the vote comes at two minutes.");
   assert.equal(speakable("The server started at 10:30 am.", DURATION), "The server started at 10:30 am.");
+  assert.equal(speakable("It is not a moment: 7:15 is past the end.", DURATION), "It is not a moment: 7:15 is past the end.");
+});
+
+test("in a language RECAPP has no number words for, the moment goes with the word that leads to it", () => {
   assert.equal(speakable("Это видно в 0:42, а потом в 1:05.", DURATION), "Это видно, а потом.");
+});
+
+test("numbers and moments in words", () => {
+  assert.deepEqual([0, 1, 13, 20, 21, 59, 100, 115, 999].map(numberInWords), ["zero", "one", "thirteen", "twenty", "twenty-one", "fifty-nine", "one hundred", "one hundred and fifteen", "nine hundred and ninety-nine"]);
+  assert.equal(momentInWords("0:01"), "one second");
+  assert.equal(momentInWords("1:00"), "one minute");
+  assert.equal(momentInWords("12:34"), "twelve minutes and thirty-four seconds");
+  assert.equal(momentInWords("1:02:03"), "one hour two minutes and three seconds");
+  assert.equal(momentInWords("0:00"), "the very start");
+  assert.equal(momentInWords("soon"), null);
+});
+
+test("a moment at the end of a sentence still ends the sentence", () => {
+  const cutter = new SpeechCutter({ duration: DURATION });
+  const parts = [...cutter.push("The first vote is cast at 0:29. Then the counter drops to two at 0:31. "), ...cutter.end()];
+  assert.deepEqual(parts, ["The first vote is cast at twenty-nine seconds.", "Then the counter drops to two at thirty-one seconds."]);
 });
 
 test("sentences come out one after another as the answer streams", () => {
