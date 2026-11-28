@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { actionPace } from "../player/pace.js";
-import { actingTarget, aimingAt, currentOption, LIST_ROW_PX, listedAt, listPlace, listTimes, optionIndex, optionPoint, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
+import { actingTarget, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -250,4 +250,15 @@ test("a select step is done in the page when the drawn list has picked, not when
   assert.equal(actingTarget({ pace: select, elapsed: listTimes(select).act, own: 6, action: "select" }, 5), 6);
   assert.equal(aimingAt({ pace: select, elapsed: listTimes(select).act, own: 6, action: "select" }), null);
   assert.equal(actingTarget({ pace: click, elapsed: click.actAt, own: 6, action: "click" }, 5), 6);
+});
+
+test("the real page is told when to glide to its target and to the result, from the show's pace", () => {
+  const scrolls = { toTarget: 500, toResult: 300 };
+  const pace = actionPace({ action: "click", value: "" }, 8000, scrolls);
+  assert.equal(centreMs(pace, 0), pace.scrollUntil);
+  assert.equal(centreMs(pace, 200), pace.scrollUntil - 200, "a step aimed at late glides only for the time left");
+  assert.equal(centreMs(pace, pace.scrollUntil + 10), 0);
+  assert.deepEqual(stepTiming(pace), { keyGapMs: 0, result: { afterMs: pace.resultFrom - pace.actAt, durationMs: pace.resultUntil - pace.resultFrom } });
+  const still = actionPace({ action: "fill", value: "Ann" }, 6000);
+  assert.deepEqual(stepTiming(still).result, { afterMs: still.swapAt - still.actAt, durationMs: 0 });
 });

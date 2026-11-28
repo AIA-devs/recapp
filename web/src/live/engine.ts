@@ -7,7 +7,7 @@ import { restoreTarget, type ShowStep } from "../../../src/live-stage/target.js"
 import type { PlayerController } from "../../../src/player/controller.js";
 import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
-import { actingTarget, aimingAt, type FrameStep } from "../../../src/live-stage/embed.js";
+import { actingTarget, aimingAt, centreMs, stepTiming, type FrameStep } from "../../../src/live-stage/embed.js";
 import { FrameChannel } from "./channel";
 import { EmbeddedFrame } from "./embedded";
 import { LiveStream, streamUrl } from "./stream";
@@ -185,9 +185,9 @@ export class LiveEngine {
       const action = attached.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "";
       const moment = { pace: frame.pace, elapsed: frame.elapsed, own, action };
       const target = actingTarget(moment, restoreTarget(frame.picture, attached.steps));
-      this.embed.follow(target, state.status === "playing", frame.pace?.keyGapMs ?? null);
+      this.embed.follow(target, state.status === "playing", frame.pace ? stepTiming(frame.pace) : null);
       const aiming = aimingAt(moment);
-      if (aiming !== null) this.embed.aimAt(aiming);
+      if (aiming !== null) this.embed.aimAt(aiming, frame.pace ? centreMs(frame.pace, frame.elapsed) : 0);
       return;
     }
     const target = this.follower.next({

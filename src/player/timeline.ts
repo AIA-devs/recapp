@@ -1,5 +1,5 @@
 import type { Point, Segment, Timeline } from "../presentation.js";
-import { actionPace } from "./pace.js";
+import { segmentPace } from "./pace.js";
 
 export const BEAT_RESTART_MS = 600;
 export const POINT_RESTART_MS = 1500;
@@ -91,7 +91,7 @@ export interface Marks {
 
 export function swapTime(points: readonly Point[], segment: Segment): number {
   const beat = points[segment.pointIndex]?.beats[segment.beatIndex];
-  return beat ? segment.start + actionPace(beat, segment.end - segment.start).swapAt : segment.start;
+  return beat ? segment.start + segmentPace(beat, segment).swapAt : segment.start;
 }
 
 export function marksOf(timeline: Timeline, points: readonly Point[]): Marks {

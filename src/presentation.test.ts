@@ -123,6 +123,40 @@ test("a show beat lasts at least as long as its step needs at full length", () =
   );
 });
 
+test("an action that scrolls lasts longer by its scrolls, and a failed one carries none", () => {
+  const snapshot = { id: 0, pointIndex: 0, beatIndex: 1, file: "0000.png", url: "/", status: 200, box: null, before: null };
+  const scroll = { from: 0, aim: 400, landed: 400, result: 600, before: { file: "0000-before-page.png", height: 2000 }, after: { file: "0000-page.png", height: 2000 } };
+  const plain = buildTimeline(presentation, [snapshot], []);
+  const scrolled = buildTimeline(presentation, [{ ...snapshot, scroll }], []);
+  const open = scrolled.segments[1];
+  assert.ok(open);
+  assert.deepEqual(open.scrolls, { toTarget: 400, toResult: 200 });
+  assert.equal(open.end - open.start, actionLength(act("Open"), null, { toTarget: 400, toResult: 200 }));
+  assert.ok(open.end - open.start > (plain.segments[1]?.end ?? 0) - (plain.segments[1]?.start ?? 0));
+  assert.equal(plain.segments[1]?.scrolls, undefined, "a snapshot without scrolls keeps the old pace");
+  const still = buildTimeline(presentation, [{ ...snapshot, scroll: { ...scroll, before: null, after: null } }], []);
+  assert.equal(still.segments[1]?.scrolls, undefined, "nothing to show the scroll with: no scroll");
+  const failed = buildTimeline(presentation, [{ ...snapshot, scroll }], [{ pointIndex: 0, beatIndex: 1, message: "Gone" }]);
+  assert.equal(failed.segments[1]?.scrolls, undefined);
+});
+
+test("a told step lasts at least its animation and at least its sentence and a short rest, and carries the recording", () => {
+  const points = [{ title: "Drawn", relatesTo: [], beats: [show(0), show(1), show(2), show(1)], visual: none, scene }];
+  const file = (letter: string) => `${letter.repeat(64)}.wav`;
+  const timeline = buildTimeline({ points }, [], [], [
+    { pointIndex: 0, beatIndex: 0, file: file("a"), durationMs: 2000 },
+    { pointIndex: 0, beatIndex: 1, file: file("b"), durationMs: 5200.3 },
+    { pointIndex: 0, beatIndex: 2, file: file("c"), durationMs: 2100 },
+  ]);
+  const lengths = timeline.segments.map((segment) => segment.end - segment.start);
+  assert.equal(lengths[0], 3600, "a short sentence leaves a long animation its own length");
+  assert.equal(lengths[1], 5201 + ACTION_REST_MS, "a long sentence is said to its end while the picture holds");
+  assert.equal(lengths[2], 2100 + ACTION_REST_MS);
+  assert.equal(lengths[3], SHOW_MIN_MS, "a step without a recording keeps its length");
+  assert.deepEqual(timeline.segments[1]?.clip, { file: file("b"), durationMs: 5200.3 });
+  assert.equal(timeline.segments[3]?.clip, undefined);
+});
+
 test("each segment knows the step of its point's visual, and a point without one has none", () => {
   const timeline = buildTimeline(
     {

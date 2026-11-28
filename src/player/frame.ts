@@ -1,7 +1,8 @@
 import type { Box, Failure, Point, PointScene, Presentation, Segment, Snapshot, Timeline } from "../presentation.js";
 import { estimateCues, splitSentences, type Cue, type CueSource } from "./sentences.js";
 import { spokenCount, timeTokens, tokensOf, type TimedToken } from "./words.js";
-import { actionPace, clickShare, travelled, typedAt, type ActionPace } from "./pace.js";
+import { aimShare, clickShare, resultShare, segmentPace, travelled, typedAt, type ActionPace } from "./pace.js";
+import { eased } from "./scroll.js";
 import { segmentIndexAt } from "./timeline.js";
 
 export const RING_SCALE_FROM = 0.4;
@@ -30,11 +31,17 @@ export interface SceneFrame {
   since: number;
 }
 
+export interface PagePicture {
+  height: number;
+  scroll: number;
+}
+
 export interface Picture {
   snapshotId: number;
   file: string;
   url: string;
   before: boolean;
+  page?: PagePicture;
 }
 
 export interface ShowCue extends Cue {
@@ -274,7 +281,10 @@ export function spokenWordsAt(cue: ShowCue | undefined, time: number): number | 
 }
 
 export function imageFiles(snapshots: Snapshot[]): string[] {
-  return snapshots.flatMap((snapshot) => (snapshot.before ? [snapshot.before.file, snapshot.file] : [snapshot.file]));
+  return snapshots.flatMap((snapshot) => {
+    const pages = [snapshot.scroll?.before?.file, snapshot.scroll?.after?.file].filter((file): file is string => typeof file === "string");
+    return [...(snapshot.before ? [snapshot.before.file] : []), snapshot.file, ...pages];
+  });
 }
 
 export function frameAt(show: Show, time: number): Frame {
@@ -289,13 +299,21 @@ export function frameAt(show: Show, time: number): Frame {
   const acting = segment.kind === "do";
   const progress = clamp01((time - segment.start) / (segment.end - segment.start));
   const elapsed = Math.min(segment.end - segment.start, Math.max(0, time - segment.start));
-  const pace = acting ? actionPace(beat, segment.end - segment.start) : null;
+  const pace = acting ? segmentPace(beat, segment) : null;
   const own = show.own[segmentIndex] ?? null;
   const beforeAction = pace !== null && elapsed < pace.swapAt;
+  const scroll = own?.scroll ?? null;
   let picture: Picture | null = null;
+  let shift = 0;
   const before = own?.before ?? null;
-  if (beforeAction && own && before) {
+  if (beforeAction && own && pace && before && scroll?.before) {
+    const at = eased(scroll.from, scroll.aim, aimShare(pace, elapsed));
+    shift = scroll.aim - at;
+    picture = { snapshotId: own.id, file: scroll.before.file, url: before.url, before: true, page: { height: scroll.before.height, scroll: at } };
+  } else if (beforeAction && own && before) {
     picture = { snapshotId: own.id, file: before.file, url: before.url, before: true };
+  } else if (own && pace && scroll?.after) {
+    picture = { ...pictureOf(own), file: scroll.after.file, page: { height: scroll.after.height, scroll: eased(scroll.landed, scroll.result, resultShare(pace, elapsed)) } };
   } else {
     const shownId = beforeAction ? (timeline.segments[segmentIndex - 1]?.snapshotId ?? null) : segment.snapshotId;
     const snapshot = shownId === null ? null : show.snapshots.get(shownId);
@@ -336,7 +354,7 @@ export function frameAt(show: Show, time: number): Frame {
     picture,
     address: picture?.url ?? "",
     cursor: onScreen ? cursor : null,
-    target: onScreen && box && beforeAction ? box : null,
+    target: onScreen && box && beforeAction ? { ...box, y: box.y + shift } : null,
     ring: onScreen ? ring : null,
     typed: onScreen ? typed : null,
     failure: show.failures.get(beatKey(segment.pointIndex, segment.beatIndex)) ?? null,
