@@ -239,7 +239,7 @@ class VizImpl implements Viz {
       () => host.now(),
       () => this.motion,
       {
-        placeNote: (text, anchor, view, step, camera, viewport, size) => this.placeNote(text, anchor, view, step, camera, viewport, size),
+        placeNote: (text, anchor, view, at, camera, viewport, size) => this.placeNote(text, anchor, view, at, camera, viewport, size),
         emitSelect: (payload) => this.emit("select", payload),
         emitPlace: (place) => this.emit("place", place),
         emitInteract: (kind) => this.emit("interact", { kind }),
@@ -776,8 +776,8 @@ class VizImpl implements Viz {
     placed.snapshot = holder;
   }
 
-  private placementsFor(placed: Placed, step: number, target: CameraView, viewport: Viewport): Map<string, Placement> {
-    const key = `${String(placed.scene.index)}|${String(step)}|${String(this.width)}x${String(this.height)}`;
+  private placementsFor(placed: Placed, step: number, stepTarget: CameraView, viewport: Viewport, inView?: CalloutFrame["view"]): Map<string, Placement> {
+    const key = `${String(placed.scene.index)}|${String(step)}|${String(this.width)}x${String(this.height)}|${inView?.key ?? ""}`;
     const known = this.placements.get(key);
     if (known) return known;
     const out = new Map<string, Placement>();
@@ -786,12 +786,13 @@ class VizImpl implements Viz {
     const callouts = definition?.callout ?? [];
     if (callouts.length === 0) return out;
     const view = placed.view;
-    const at = { step, frame: null };
+    const at: ViewAt = { step, frame: (inView?.frame ?? null) as ViewAt["frame"] };
+    const target = inView ? fitView(view.bounds({ kind: "all" }, at), viewport) : stepTarget;
     const screenRect = (r: Rect): Rect => {
       const a = toScreen(target, viewport, r.x, r.y);
       return { x: a.x, y: a.y, width: r.width * target.zoom, height: r.height * target.zoom };
     };
-    const raw = view.obstacles(step);
+    const raw = view.obstacles(step, at);
     const obstacles: Obstacles = {
       rects: raw.rects.map(screenRect),
       lines: raw.lines.map((line) => line.map((p) => toScreen(target, viewport, p.x, p.y))),
@@ -814,8 +815,8 @@ class VizImpl implements Viz {
     return out;
   }
 
-  private screenObstacles(view: SceneView, step: number, camera: CameraView, viewport: Viewport, scene: number): Obstacles {
-    const raw = view.obstacles(step);
+  private screenObstacles(view: SceneView, at: ViewAt, camera: CameraView, viewport: Viewport, scene: number): Obstacles {
+    const raw = view.obstacles(at.step, at);
     const obstacles: Obstacles = {
       rects: raw.rects.map((r) => {
         const a = toScreen(camera, viewport, r.x, r.y);
@@ -827,17 +828,17 @@ class VizImpl implements Viz {
     return obstacles;
   }
 
-  private placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport, size?: { width: number; height: number }): Placement {
+  private placeNote(text: string, anchor: Rect, view: SceneView, at: ViewAt, camera: CameraView, viewport: Viewport, size?: { width: number; height: number }): Placement {
     const scene = this.program.sceneOf(this.current).index;
     const bounds = { x: 8, y: 8, width: this.width - 16, height: this.height - 16 };
-    return this.hud.place(text, anchor, this.screenObstacles(view, step, camera, viewport, scene), [], bounds, [], size);
+    return this.hud.place(text, anchor, this.screenObstacles(view, at, camera, viewport, scene), [], bounds, [], size);
   }
 
   private drawNotes(notes: Note[]): void {
     const keep = new Set<string>();
     for (const note of notes) {
-      const placement = this.placementsFor(note.placed, note.frame.step, note.target, note.viewport).get(note.frame.key);
-      const anchor = note.placed.view.anchor(note.frame.at, note.at);
+      const placement = this.placementsFor(note.placed, note.frame.step, note.target, note.viewport, note.frame.view).get(note.frame.key);
+      const anchor = note.placed.view.anchor(note.frame.at, note.frame.view ? { step: note.at.step, frame: note.frame.view.frame as ViewAt["frame"] } : note.at);
       if (!placement || !anchor) continue;
       const a = toScreen(note.camera, note.viewport, anchor.x, anchor.y);
       this.hud.drawNote(note.frame, { x: a.x, y: a.y, width: anchor.width * note.camera.zoom, height: anchor.height * note.camera.zoom }, placement);

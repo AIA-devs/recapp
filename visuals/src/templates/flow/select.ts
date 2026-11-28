@@ -183,6 +183,7 @@ export class FlowViewer {
         ? settledFlowFrame(model, withStates(machine, new Map([[-1, to]])), -1, 0, motion, false)
         : computeFlowFrame(model, withStates(machine, new Map([[step - 1, this.viewed(step - 1, view.to)], [step, to]])), step, t, timeline, motion);
     const p = motion === "reduced" ? 1 : clamp01(view.p);
+    const own = innermostOpen(this.engine.state(Math.max(-1, Math.min(this.engine.stepCount - 1, step))).lasting);
     const moving = view.from !== view.to && p < 1;
     const from = moving ? this.viewed(step, view.from) : to;
     const fadeOut = moving ? 1 - clamp01(2 * p) : 0;
@@ -216,8 +217,14 @@ export class FlowViewer {
       callouts: frame.common.callouts.flatMap((callout) => {
         const was = from.drawn.has(callout.at);
         const is = to.drawn.has(callout.at);
-        const amount = was === is ? (is ? 1 : 0) : is ? fadeIn : fadeOut;
-        return amount > 0 ? [{ ...callout, opacity: callout.opacity * amount }] : [];
+        if (!was && !is) return [];
+        const before = moving && (!is || (was && p < 0.5));
+        const amount = !moving ? 1 : before ? fadeOut : fadeIn;
+        if (amount <= 0) return [];
+        const state = before ? from : to;
+        const open = innermostOpen(state.lasting);
+        const inView = open === own ? undefined : { key: `open:${open ?? ""}`, frame: { ...frame, viewState: state } };
+        return [{ ...callout, opacity: callout.opacity * amount, ...(inView ? { view: inView } : {}) }];
       }),
     };
     frame.viewState = to;
