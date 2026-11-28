@@ -42,7 +42,7 @@ How to cut a schema into steps:
 - A cardinality written backwards: it counts from `from` to `to`.
 - `show` of a field whose entity is still hidden, or of a relation whose end is not drawn: show the entity in the same step or earlier.
 - Two relations with the same `from` and `to` without explicit ids; a relation from a field to itself.
-- Example values in the picture: a schema has none. Rows before and after belong in a `table`.
+- Example values in the picture: a schema has none. Rows before and after are not a schema.
 
 ## Good and bad
 

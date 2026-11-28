@@ -53,7 +53,7 @@ function removedIds(scene: unknown): Set<string> {
 function objectId(value: Record<string, unknown>, parentKey: string | null, tableId: string | null): string | null {
   if (typeof value.id === "string") {
     if (tableId && parentKey === "rows") return `${tableId}#${value.id}`;
-    if (tableId && parentKey === "columns") return `${tableId}.${value.id}`;
+    if (tableId && (parentKey === "columns" || parentKey === "fields")) return `${tableId}.${value.id}`;
     return value.id;
   }
   if (typeof value.from === "string" && typeof value.to === "string") return `${value.from}->${value.to}`;
@@ -71,7 +71,7 @@ function collectRefs(scene: unknown): FoundRef[] {
     if (!isRecord(value)) return;
     const id = objectId(value, parentKey, tableId);
     const isRemoved = inheritedRemoved || value.change === "removed" || (id !== null && removed.has(id));
-    const ownTable = Array.isArray(value.columns) && Array.isArray(value.rows) && typeof value.id === "string" ? value.id : tableId;
+    const ownTable = typeof value.id === "string" && ((Array.isArray(value.columns) && Array.isArray(value.rows)) || Array.isArray(value.fields)) ? value.id : tableId;
     for (const [key, item] of Object.entries(value)) {
       if (key === "steps" && path === "") continue;
       const childPath = path ? `${path}.${key}` : key;
