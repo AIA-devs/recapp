@@ -24,6 +24,7 @@ const PLAY_LEAD_MS = 1500;
 const SURFACE = '[data-testid="live-surface"]';
 const READY = '[data-testid="player"]:not([data-status="loading"])';
 const BACK = '[data-testid="back-to-show"]';
+const ANY_BACK = '[data-testid="back-to-show"], [data-testid="live-cancel"]';
 const WARNING = '[data-testid="live-warning"]';
 const PILL = '[data-testid="live-pill"]';
 const HEADER_SPOT = { x: 1000, y: 24 };
@@ -940,6 +941,8 @@ async function checkFixture(
     await touchFrame(page, where);
     const stopped = page.locator('[data-testid="live-stopped"]');
     await stopped.waitFor({ state: "visible", timeout: 5000 });
+    const ways = await page.locator(ANY_BACK).count();
+    if (ways !== 1) problems.push(`At ${size} the failed state offers ${ways} ways back to the show instead of one`);
     const text = await stopped.innerText();
     if (!text.includes(FIXTURE_ERROR)) problems.push(`At ${size} the failed state does not give its reason: it reads "${text}"`);
     if (!(await page.locator('[data-testid="live-retry"]').isVisible())) problems.push(`At ${size} the failed state offers no way to try again`);
@@ -1059,6 +1062,10 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
     const context = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
     const page = await context.newPage();
     page.on("pageerror", (error) => problems.push(`Page error while the copy acted: ${error.message}`));
+    const sent: string[] = [];
+    page.on("websocket", (socket) => {
+      if (socket.url().endsWith("/live/stream")) socket.on("framesent", (frame) => sent.push(String(frame.payload)));
+    });
     await page.goto(`${pageUrl}?t=${moment}`, { waitUntil: "load" });
     await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
     await page.click('[data-testid="tab-ask"]');
@@ -1087,7 +1094,7 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
       expect(live.player === "paused", `While the copy acted the show is ${live.player} instead of paused`);
       await until(page, "a frame of the live page while the copy acts", 10_000, (seen) => seen.frames > 0).catch(() => null);
       await sleep(800);
-      const backs = await page.locator(BACK).count();
+      const backs = await page.locator(ANY_BACK).count();
       expect(backs === 1, `With the live page up and the Ask tab open there are ${backs} "Back to the show" controls instead of one`);
       await shoot(page, "01-live-page-with-ask");
     }
@@ -1119,8 +1126,10 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
     }
 
     const seen = await look(page);
-    const backs = page.locator(BACK);
+    const backs = page.locator(ANY_BACK);
     expect((await backs.count()) === 1, `After the answer there are ${await backs.count()} "Back to the show" controls instead of one`);
+    const restores = sent.filter((payload) => payload.includes('"restore"')).length;
+    expect(restores === 0, `Showing the live page for the copy sent ${restores} restores, which would undo what the copy did`);
     if ((await backs.count()) === 1) {
       await backs.click();
       await sleep(600);
