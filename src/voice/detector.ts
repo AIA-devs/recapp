@@ -21,17 +21,17 @@ export interface DetectorSettings {
 }
 
 export const DETECTOR: DetectorSettings = {
-  level: 0.02,
+  level: 0.025,
   raisedLevel: 0.06,
   release: 0.5,
-  startOverFloorDb: 12,
+  startOverFloorDb: 14,
   voiceOverFloorDb: 6,
   floorLowestDb: -70,
   floorRiseDbPerS: 15,
   floorDriftDbPerS: 1,
   steadyMs: 300,
   steadySpreadDb: 6,
-  minSpeechMs: 180,
+  minSpeechMs: 240,
   raisedMinSpeechMs: 320,
   gapMs: 160,
   voiceRunMs: 60,
