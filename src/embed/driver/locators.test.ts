@@ -76,6 +76,7 @@ const place = (x: number, y: number, width = 160, height = 40): string => `posit
 
 const SCROLLING = `<!doctype html><html><head><title>Scrolling</title><style>body{margin:0;position:relative;width:2600px;height:3200px}button{box-sizing:border-box}</style></head><body>
 <button style="${place(20, 20)}">At the top</button>
+<button style="${place(560, 380)}">In the middle</button>
 <button style="${place(400, 780, 160, 60)}">Cut at the bottom</button>
 <button style="${place(1240, 200, 120, 40)}">Cut at the right</button>
 <button style="${place(300, 2100)}">Far below</button>
@@ -119,15 +120,43 @@ function sameScroll(one: Scrolled, other: Scrolled): boolean {
   return one.length === other.length && one.every((entry, at) => entry[0] === other[at]?.[0] && Math.abs(entry[1] - (other[at]?.[1] ?? 0)) <= 1 && Math.abs(entry[2] - (other[at]?.[2] ?? 0)) <= 1);
 }
 
-async function scrollDifference(page: Page, target: Target): Promise<string | null> {
-  const before = await scrolledOf(page);
-  await locatorOf(page, target).first().scrollIntoViewIfNeeded({ timeout: 4000 });
-  const theirs = await scrolledOf(page);
-  await scrollTo(page, before);
-  const answer = await page.evaluate(([command]) => (window as unknown as Driven).__recappDriver.command(command as never) as Promise<Answer<"find">>, [{ recapp: PROTOCOL, id: 1, type: "find", target }]);
+function findOn(page: Page, target: Target): Promise<Answer<"find">> {
+  return page.evaluate(([command]) => (window as unknown as Driven).__recappDriver.command(command as never) as Promise<Answer<"find">>, [{ recapp: PROTOCOL, id: 1, type: "find", target }]);
+}
+
+async function misplaced(page: Page, target: Target): Promise<string | null> {
+  return locatorOf(page, target)
+    .first()
+    .evaluate((el) => {
+      const problems: string[] = [];
+      const check = (name: string, start: number, size: number, from: number, length: number, at: number, max: number): void => {
+        const edge = length * 0.2;
+        if (start >= from + edge - 1 && start + size <= from + length - edge + 1) return;
+        const off = start + size / 2 - (from + length / 2);
+        if (Math.abs(off) <= 2 || (off > 0 && at >= max - 1) || (off < 0 && at <= 1)) return;
+        problems.push(`${name} it is ${Math.round(off)} px from the middle, scrolled to ${Math.round(at)} of ${Math.round(max)}`);
+      };
+      const rect = el.getBoundingClientRect();
+      const root = document.scrollingElement ?? document.documentElement;
+      check("across the page", rect.left, rect.width, 0, root.clientWidth, scrollX, root.scrollWidth - root.clientWidth);
+      check("down the page", rect.top, rect.height, 0, root.clientHeight, scrollY, root.scrollHeight - root.clientHeight);
+      for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+        if (!/^(auto|scroll|hidden)$/.test(getComputedStyle(box).overflowY)) continue;
+        const around = box.getBoundingClientRect();
+        check("across its box", rect.left, rect.width, around.left + box.clientLeft, box.clientWidth, box.scrollLeft, box.scrollWidth - box.clientWidth);
+        check("down its box", rect.top, rect.height, around.top + box.clientTop, box.clientHeight, box.scrollTop, box.scrollHeight - box.clientHeight);
+      }
+      return problems.length === 0 ? null : `"${(el.textContent ?? "").trim().slice(0, 40)}": ${problems.join("; ")}`;
+    });
+}
+
+async function placement(page: Page, target: Target): Promise<string | null> {
+  const answer = await findOn(page, target);
   if (!answer.ok) return `${target.query}: the driver did not find it, ${answer.error}`;
-  const mine = await scrolledOf(page);
-  return sameScroll(theirs, mine) ? null : `"${target.query}" from ${JSON.stringify(before)}: Playwright scrolls to ${JSON.stringify(theirs)}, the driver to ${JSON.stringify(mine)}`;
+  const placed = await scrolledOf(page);
+  const again = await findOn(page, target);
+  if (!again.ok || !sameScroll(placed, await scrolledOf(page))) return `"${target.query}": a second search for it moved the page again`;
+  return misplaced(page, target);
 }
 
 function locatorOf(page: Page, target: Target): Locator {
@@ -313,7 +342,7 @@ async function playShow(product: Product, beats: Beat[], whenMissing: "fail" | "
         if (whenMissing === "fail") different.push(`Playwright does not see the target of "${beat.text}"`);
         continue;
       }
-      const scrolled = await scrollDifference(page, beat);
+      const scrolled = await placement(page, beat);
       if (scrolled) different.push(scrolled);
       await drive(page, beat);
       acted += 1;
@@ -366,33 +395,65 @@ test("on a page of hard cases the driver finds what Playwright finds, by every w
   assert.deepEqual(result.different, []);
 });
 
-for (const way of ["the browser's own way", "the driver's own arithmetic"] as const) {
-  test(`a target is scrolled to only when it is not fully in sight, and then to where Playwright puts it, by ${way}`, { skip: noBrowser }, async () => {
-    const page = await open(`http://localhost:${trickyProxy.port}`, "/scrolling");
-    if (way === "the driver's own arithmetic") {
-      await page.evaluate(() => {
-        delete (Element.prototype as unknown as { scrollIntoViewIfNeeded?: unknown }).scrollIntoViewIfNeeded;
-      });
+test("a target is scrolled to only when it is outside the middle 60% of what is seen, and then to the middle as far as the page goes", { skip: noBrowser }, async () => {
+  const page = await open(`http://localhost:${trickyProxy.port}`, "/scrolling");
+  const names = await page.getByRole("button").allTextContents();
+  assert.equal(names.length, 13);
+  const starts: Scrolled[] = [[[-1, 0, 0]], [[-1, 300, 900]], [[-1, 1400, 2400]]];
+  const problems: string[] = [];
+  let stayed = 0;
+  for (const start of starts) {
+    for (const name of names) {
+      await scrollTo(page, [...start, ...(await scrolledOf(page)).slice(1).map((entry): [number, number, number] => [entry[0], 0, 0])]);
+      const before = await scrolledOf(page);
+      const step: Step = { text: `Points at ${name}`, action: "hover", find: "role", role: "button", query: name, value: "" };
+      await drive(page, step);
+      const placed = await scrolledOf(page);
+      const wrong = await misplaced(page, step);
+      if (wrong) problems.push(`from ${JSON.stringify(before)}: ${wrong}`);
+      await drive(page, step);
+      if (!sameScroll(placed, await scrolledOf(page))) problems.push(`"${name}" from ${JSON.stringify(before)}: pointed at again, the page moved again`);
+      if (sameScroll(before, placed)) stayed += 1;
+      if (start === starts[0] && name === "In the middle" && !sameScroll(before, placed)) problems.push(`"${name}" is in the middle of what is seen, but the page moved to ${JSON.stringify(placed)}`);
     }
-    const names = await page.getByRole("button").allTextContents();
-    assert.equal(names.length, 12);
-    const starts: Scrolled[] = [[[-1, 0, 0]], [[-1, 300, 900]], [[-1, 1400, 2400]]];
-    const different: string[] = [];
-    let stayed = 0;
-    for (const start of starts) {
-      for (const name of names) {
-        await scrollTo(page, [...start, ...(await scrolledOf(page)).slice(1).map((entry): [number, number, number] => [entry[0], 0, 0])]);
-        const before = await scrolledOf(page);
-        const found = await scrollDifference(page, { find: "role", role: "button", query: name });
-        if (found) different.push(found);
-        if (sameScroll(before, await scrolledOf(page))) stayed += 1;
-      }
-    }
-    await page.context().close();
-    assert.deepEqual(different, []);
-    assert.ok(stayed >= 3, `the page stayed where it was for only ${stayed} targets`);
+  }
+  await page.context().close();
+  assert.deepEqual(problems, []);
+  assert.ok(stayed >= 3, `the page stayed where it was for only ${stayed} targets`);
+});
+
+test("a far target is scrolled to in several smooth moves with pauses, and without the show's pace at once", { skip: noBrowser }, async () => {
+  const page = await open(`http://localhost:${trickyProxy.port}`, "/scrolling");
+  type Watched = { scrolls_: [number, number][] };
+  await page.evaluate(() => {
+    const scrolls: [number, number][] = [];
+    (window as unknown as Watched).scrolls_ = scrolls;
+    addEventListener("scroll", () => scrolls.push([performance.now(), scrollY]), { passive: true });
   });
-}
+  const target: Target = { find: "role", role: "button", query: "Far below" };
+  const started = Date.now();
+  const answer = await findOn(page, target);
+  const took = Date.now() - started;
+  assert.ok(answer.ok, answer.ok ? "" : answer.error);
+  const scrolls = await page.evaluate(() => (window as unknown as Watched).scrolls_);
+  const height = await page.evaluate(() => document.documentElement.clientHeight);
+  const pauses = scrolls.slice(1).filter(([at], index) => at - (scrolls[index]?.[0] ?? at) >= 120).length;
+  const steps = scrolls.map(([, y], index) => y - (scrolls[index - 1]?.[1] ?? 0));
+  assert.ok(scrolls.length >= 12, `the page scrolled in only ${scrolls.length} frames`);
+  assert.ok(pauses >= 2, `the scroll paused only ${pauses} times`);
+  assert.ok(Math.max(...steps) < height * 0.2, `one frame jumped ${Math.max(...steps)} px`);
+  assert.ok(steps.every((step) => step >= 0), "the page only went down");
+  assert.ok(took >= 600 && took <= 4000, `the scroll took ${took} ms`);
+  assert.ok(Math.abs(answer.result.box.y + answer.result.box.height / 2 - height / 2) <= 2, `the box found is at ${JSON.stringify(answer.result.box)}, not in the middle`);
+  assert.equal(await misplaced(page, target), null);
+  const smoothly = await scrolledOf(page);
+  await scrollTo(page, [[-1, 0, 0]]);
+  const fastStarted = Date.now();
+  await drive(page, { text: "Points at Far below", action: "hover", ...target, value: "" });
+  assert.ok(Date.now() - fastStarted < 500, `without the show's pace the scroll took ${Date.now() - fastStarted} ms`);
+  assert.ok(sameScroll(smoothly, await scrolledOf(page)), "without the show's pace the page ends where the smooth scroll ended");
+  await page.context().close();
+});
 
 test("on the idea board as it is before its thread, the driver finds what Playwright finds", { skip: noBrowser }, async () => {
   const product = await start(join(ROOT, "demo", "app"));

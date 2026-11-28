@@ -24,7 +24,7 @@ export interface FunctionData {
   transcribe: TranscribeData;
 }
 
-export const TOUR_SHOW = join("landing", "tour", "show.json");
+export const TOUR_SHOW = join("landing", "demos", "wip-board", "show.json");
 const ENTRY = "\0landing-function";
 const HANDLERS = {
   ask: { module: "ask.js", factory: "askHandler" },

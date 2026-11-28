@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerController, PlayerStatus } from "../../../src/player/controller.js";
-import { Icon } from "../Icon";
 import { setMuted, setVolume, getSound } from "../voice/sound";
-import { keepFocus } from "./focus";
+import { askToggle } from "./toggle";
 
 const PLAY_MESSAGE = "recapp:play";
+const TOGGLE_MESSAGE = "recapp:toggle";
 const ENDED_MESSAGE = "recapp:ended";
 const SOUND_CHECK_MS = 400;
 
@@ -53,12 +53,14 @@ function audible(): void {
 }
 
 export interface EmbedStart {
-  veiled: boolean;
+  fresh: boolean;
   play(): void;
 }
 
 export function useEmbedStart(embed: boolean, player: PlayerController | null, status: PlayerStatus): EmbedStart {
-  const [veiled, setVeiled] = useState(embed);
+  const [fresh, setFresh] = useState(embed);
+  const freshRef = useRef(fresh);
+  freshRef.current = fresh;
   const wanted = useRef(false);
   const busy = useRef(false);
   const playerRef = useRef(player);
@@ -74,7 +76,7 @@ export function useEmbedStart(embed: boolean, player: PlayerController | null, s
     }
     wanted.current = false;
     audible();
-    setVeiled(false);
+    setFresh(false);
     current.play();
   }, []);
 
@@ -98,9 +100,10 @@ export function useEmbedStart(embed: boolean, player: PlayerController | null, s
     const pending: MessageEvent[] = [];
     const accept = (event: MessageEvent) => {
       const data = event.data as { type?: unknown } | null;
-      if (!data || typeof data !== "object" || data.type !== PLAY_MESSAGE) return;
+      if (!data || typeof data !== "object" || (data.type !== PLAY_MESSAGE && data.type !== TOGGLE_MESSAGE)) return;
       if (event.origin !== window.location.origin && !(origins ?? []).includes(event.origin)) return;
-      void tryPlay();
+      if (data.type === TOGGLE_MESSAGE && !freshRef.current) askToggle();
+      else void tryPlay();
     };
     const onMessage = (event: MessageEvent) => {
       if (origins === null) pending.push(event);
@@ -115,12 +118,12 @@ export function useEmbedStart(embed: boolean, player: PlayerController | null, s
   }, [embed, tryPlay]);
 
   useEffect(() => {
-    if (!veiled) return;
-    if (status === "playing") setVeiled(false);
+    if (!fresh) return;
+    if (status === "playing") setFresh(false);
     else if (status !== "loading" && wanted.current) void tryPlay();
-  }, [veiled, status, tryPlay]);
+  }, [fresh, status, tryPlay]);
 
-  return { veiled, play };
+  return { fresh, play };
 }
 
 export function useEndedNotice(embed: boolean, status: PlayerStatus): void {
@@ -131,15 +134,4 @@ export function useEndedNotice(embed: boolean, status: PlayerStatus): void {
     if (!embed || status !== "ended" || before === "ended" || window.parent === window) return;
     window.parent.postMessage({ type: ENDED_MESSAGE }, "*");
   }, [embed, status]);
-}
-
-export function EmbedVeil({ loading, onPlay }: { loading: boolean; onPlay: () => void }) {
-  return (
-    <div className="embed-veil" data-testid="embed-veil">
-      <button type="button" className="embed-play" data-testid="embed-play" aria-label="Play the show" disabled={loading} onMouseDown={keepFocus} onClick={onPlay}>
-        <Icon name="play" />
-        <span>Play</span>
-      </button>
-    </div>
-  );
 }

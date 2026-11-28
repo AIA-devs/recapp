@@ -3,8 +3,7 @@ import type { Question, SpokenPart } from "../../../src/ask/types.js";
 import type { RecapView } from "../../../src/recap.js";
 import { tokensOf, wordsSpoken } from "../../../src/player/words.js";
 import type { SpokenWord } from "../../../src/voice/types.js";
-import { endsHold, startsHold } from "../../../src/voice/keys.js";
-import { ACTIVITY_LABELS, initialVoice, type ActivityKind, type VoiceState } from "../../../src/voice/view.js";
+import { ACTIVITY_LABELS, initialVoice, storedVoice, type ActivityKind, type VoiceState } from "../../../src/voice/view.js";
 import { useConversation, type ConversationValue } from "../ask/ConversationProvider";
 import { useLive, type LiveControls } from "../live/LiveProvider";
 import { useReturnPoint } from "../player/ReturnToShow";
@@ -15,7 +14,6 @@ import { VoiceEngine, type VoiceDeps } from "./engine";
 import { useSound } from "./sound";
 
 interface Stored {
-  handsFree: boolean;
   muted: boolean;
 }
 
@@ -34,14 +32,10 @@ export interface VoiceValue {
   setPanelOpen(open: boolean): void;
   openPanel(tab: string): void;
   setPanelTab(tab: string): void;
-  setHandsFree(on: boolean): void;
   setMuted(on: boolean): void;
-  hold(): void;
-  release(): void;
 }
 
 const STORAGE_KEY = "recapp.voice";
-const TEXT_FIELDS = /^(INPUT|TEXTAREA|SELECT)$/;
 const NOTHING_SPOKEN: readonly string[] = [];
 const NO_WORDS: readonly SpokenWord[] = [];
 const NO_BRIDGE_VIEW: BridgeView = { shown: false, title: "", line: null };
@@ -88,12 +82,10 @@ export function useSaidWords(): SaidWords | null {
 }
 
 function stored(): Stored {
-  const fallback: Stored = { handsFree: true, muted: false };
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<Stored>;
-    return { handsFree: parsed.handsFree !== false, muted: parsed.muted === true };
+    return storedVoice(window.localStorage.getItem(STORAGE_KEY));
   } catch {
-    return fallback;
+    return storedVoice(null);
   }
 }
 
@@ -103,10 +95,6 @@ function store(next: Stored): void {
   } catch {
     return;
   }
-}
-
-function typing(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || TEXT_FIELDS.test(target.tagName));
 }
 
 function speechPart(data: string): { id: string; index: number; part: SpokenPart } | null {
@@ -300,32 +288,9 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
 
   useEffect(() => {
     if (!engine) return;
-    preferencesRef.current = { handsFree: state.handsFree, muted: state.muted };
+    preferencesRef.current = { muted: state.muted };
     if (!deferMic) store(preferencesRef.current);
-  }, [engine, deferMic, state.handsFree, state.muted]);
-
-  const holdMode = engine !== null && !state.handsFree && !state.muted;
-  useEffect(() => {
-    if (!engine || !holdMode) return;
-    const onDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !startsHold(event, typing(event.target) ? "text" : "page")) return;
-      event.preventDefault();
-      engine.dispatch({ type: "hold" });
-    };
-    const onUp = (event: KeyboardEvent) => {
-      if (endsHold(event)) engine.dispatch({ type: "release" });
-    };
-    const onBlur = () => engine.dispatch({ type: "release" });
-    document.addEventListener("keydown", onDown);
-    document.addEventListener("keyup", onUp);
-    window.addEventListener("blur", onBlur);
-    return () => {
-      document.removeEventListener("keydown", onDown);
-      document.removeEventListener("keyup", onUp);
-      window.removeEventListener("blur", onBlur);
-      engine.dispatch({ type: "release" });
-    };
-  }, [engine, holdMode]);
+  }, [engine, deferMic, state.muted]);
 
   const value = useMemo<VoiceValue>(
     () => ({
@@ -346,10 +311,7 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
         setPanelTab(tab);
         setPanelOpen(true);
       },
-      setHandsFree: (on) => engine?.dispatch({ type: "handsFree", on }),
       setMuted: (on) => engine?.dispatch({ type: "mute", on }),
-      hold: () => engine?.dispatch({ type: "hold" }),
-      release: () => engine?.dispatch({ type: "release" }),
     }),
     [engine, state, spoken, saying, activity, noted, hint, bridge, bridgeView, panelOpen, panelTab],
   );

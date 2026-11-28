@@ -108,10 +108,7 @@ pre {
   display: block;
   flex: none;
   color: var(--color-ink);
-}
-
-.sphere[data-tone="accent"] {
-  color: var(--color-accent);
+  pointer-events: none;
 }
 
 .brand {
@@ -363,10 +360,6 @@ pre {
   height: var(--size-icon-button);
 }
 
-.icon-line {
-  stroke-width: var(--stroke-icon);
-}
-
 @keyframes pulse {
   50% {
     opacity: var(--opacity-pulse);
@@ -413,42 +406,10 @@ pre {
 }
 
 .recap-page[data-playable] {
-  --panel-space: 0px;
-  --motion-layout-in: 260ms;
-  --motion-layout-out: 220ms;
-  --ease-layout-in: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-layout-out: cubic-bezier(0.4, 0, 1, 1);
   position: relative;
   display: block;
   overflow: hidden;
   background: var(--color-surface);
-}
-
-.recap-page[data-playable][data-panel="open"] {
-  --panel-space: var(--size-panel);
-}
-
-.recap-page[data-playable] > .recap-main {
-  position: absolute;
-  inset: 0 var(--panel-space) 0 0;
-  gap: 0;
-  transition: right var(--motion-layout-out) var(--ease-layout-out);
-}
-
-.recap-page[data-playable][data-panel="open"] > .recap-main {
-  transition: right var(--motion-layout-in) var(--ease-layout-in);
-}
-
-.recap-page[data-playable] > .side-panel {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 10;
-  width: var(--size-panel);
-  border-left: var(--line-width) solid var(--color-line);
-  border-radius: 0;
-  --panel-head: var(--size-chrome);
 }
 
 .recap-header {
@@ -721,51 +682,20 @@ pre {
   overflow-wrap: anywhere;
 }
 
-.embed-veil {
+.stage-loading {
   position: absolute;
   inset: 0;
   z-index: 6;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: var(--space-8);
-  background: var(--color-veil-strong);
-  backdrop-filter: blur(var(--size-veil-blur-strong));
-  -webkit-backdrop-filter: blur(var(--size-veil-blur-strong));
-}
-
-.stage:has(.embed-veil) .title-card {
-  color: transparent;
-}
-
-.embed-play {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-4);
-  height: var(--size-embed-play);
-  padding: 0 var(--space-9) 0 var(--space-8);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-title);
-  box-shadow: var(--shadow-raised);
-  transition: background-color var(--motion-fast), transform var(--motion-fast);
-}
-
-.embed-play:hover:not(:disabled) {
-  background: var(--color-accent-hover);
-}
-
-.embed-play:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.embed-play .glyph {
-  width: var(--space-8);
-  height: var(--space-8);
+  background: var(--color-veil);
+  color: var(--color-ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  pointer-events: none;
 }
 
 .end-card {
@@ -852,14 +782,6 @@ pre {
   text-wrap: balance;
 }
 
-.target {
-  position: absolute;
-  border: var(--size-target-border) solid var(--color-accent);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-target);
-  pointer-events: none;
-}
-
 .ring {
   position: absolute;
   width: var(--size-ring);
@@ -900,20 +822,6 @@ pre {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-raised);
   font-size: var(--text-md);
-}
-
-.screen-loading {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  background: var(--color-veil);
-  color: var(--color-ink);
-  font-size: var(--text-md);
-  font-weight: var(--weight-strong);
 }
 
 .diagram {
@@ -1084,6 +992,7 @@ pre {
   gap: var(--space-0);
   min-width: 0;
   max-width: var(--size-position);
+  transition: max-width 320ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .position-point {
@@ -1252,6 +1161,7 @@ pre {
 .volume {
   --volume-fill: 100%;
   width: var(--size-volume);
+  transition: width 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease, visibility 0s linear 0s;
   height: var(--size-track);
   margin: 0;
   background: transparent;
@@ -1337,92 +1247,25 @@ pre {
   box-shadow: var(--shadow-raised);
 }
 
-.tabs-row {
-  flex: none;
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-6);
-  height: 48px;
-  padding: 0 var(--space-5) 0 var(--space-7);
-  border-bottom: var(--line-width) solid var(--color-line);
-}
-
-.tabs {
-  flex: 1 1 0;
-  display: flex;
-  gap: var(--space-6);
-  min-width: 0;
-}
-
-.tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-1);
-  border: 0;
-  background: transparent;
-  color: var(--color-muted);
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-body);
-  white-space: nowrap;
-  transition: color var(--motion-fast);
-}
-
-.tab:hover {
-  color: var(--color-ink);
-}
-
-.tab[aria-selected="true"] {
-  color: var(--color-ink);
-}
-
-.tab[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--line-width) * -1);
-  height: var(--focus-width);
-  background: var(--color-accent);
-}
-
 .panel-close {
   align-self: center;
-}
-
-.tab-panel {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--space-7) var(--space-8);
-}
-
-@media (max-width: 1100px) {
-  .recap-page[data-playable][data-panel="open"] {
-    --panel-space: 0px;
-  }
-
-  .recap-page[data-playable] > .side-panel {
-    width: min(var(--size-panel), 100%);
-    box-shadow: var(--shadow-raised);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .stage-veil,
   .stage-veil[data-shown],
-  .window-body,
-  .recap-page[data-playable] > .recap-main,
-  .recap-page[data-playable][data-panel="open"] > .recap-main {
+  .window-body {
     transition: none;
   }
 }
 
 @container bar (max-width: 1180px) {
   .volume {
-    display: none;
+    width: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: width 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 160ms ease, visibility 0s linear 320ms;
   }
 
   .position {
@@ -1570,7 +1413,6 @@ pre {
   }
 
   .side-panel,
-  .recap-page[data-playable] > .side-panel,
   .recap-page:not([data-playable]) .side-panel {
     position: fixed;
     inset: 0;
@@ -1579,13 +1421,5 @@ pre {
     border-radius: 0;
     border-left: 0;
     box-shadow: none;
-  }
-
-  .tabs-row {
-    padding: 0 var(--space-3) 0 var(--space-5);
-  }
-
-  .tab-panel {
-    padding: var(--space-5);
   }
 }

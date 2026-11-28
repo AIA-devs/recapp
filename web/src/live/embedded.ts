@@ -29,6 +29,7 @@ import {
   type FrameStep,
 } from "../../../src/live-stage/embed.js";
 import { FrameDriver, frameOrigin, listState, type FrameEvent, type SelectState } from "./driver";
+import { askToggle } from "../player/toggle";
 
 const LOAD_LIMIT_MS = 10_000;
 const PUT_BACK_LIMIT_MS = 45_000;
@@ -38,6 +39,12 @@ const RETRY_PAUSE_MS = 1500;
 const PING_LIMIT_MS = 1000;
 const TYPED_KEPT_MS = 900;
 const START_PLACE = "/";
+
+function freshPlace(place: string): string {
+  const url = new URL(place, "http://product.invalid");
+  url.searchParams.set("__recapp_fresh", "1");
+  return url.pathname + url.search + url.hash;
+}
 const LIST_OPEN_MS = 2500;
 const LIST_HOLD_MS = 350;
 
@@ -83,6 +90,7 @@ export class EmbeddedFrame {
   private typedTimer: ReturnType<typeof setTimeout> | null = null;
   private aim: Aim | null = null;
   private aiming: number | null = null;
+  private aimProgress = 0;
   private rest: Position | null = null;
   private working = false;
   private copying = false;
@@ -188,25 +196,32 @@ export class EmbeddedFrame {
     this.pump();
   }
 
-  aimAt(snapshotId: number): void {
+  aimAt(snapshotId: number, progress: number): void {
+    if (this.aiming === snapshotId) this.aimProgress = progress;
     const index = targetIndex(this.order, snapshotId);
     const step = index === null ? null : this.steps[index];
     if (!step || this.aiming === snapshotId || this.aim?.snapshotId === snapshotId) return;
     const before = (index ?? 0) - 1;
     if (this.state.frame !== "ready" || this.state.control || (this.at !== before && this.doing !== before) || step.beat.action === "goto" || step.beat.action === "press") return;
     this.aiming = snapshotId;
+    this.aimProgress = progress;
+    this.set(this.state);
     const ticket = this.loads;
     void this.driver
       .locate(step.beat)
       .then(async (found) => {
         const select = step.beat.action === "select" ? await this.driver.selectState(step.beat, found) : null;
         if (ticket !== this.loads) return;
-        this.aim = select ? { snapshotId, ...found.box, options: select.options, current: select.current, wanted: optionIndex(select.options, step.beat.value) } : { snapshotId, ...found.box };
+        const since = this.aimProgress;
+        this.aim = select ? { snapshotId, ...found.box, options: select.options, current: select.current, wanted: optionIndex(select.options, step.beat.value), since } : { snapshotId, ...found.box, since };
+        if (this.doing === index) this.rest = centerOf(found.box);
         this.set(this.state);
       })
       .catch(() => {})
       .finally(() => {
-        if (this.aiming === snapshotId) this.aiming = null;
+        if (this.aiming !== snapshotId) return;
+        this.aiming = null;
+        this.set(this.state);
       });
   }
 
@@ -420,7 +435,7 @@ export class EmbeddedFrame {
     if (ticket !== this.loads || !this.up) return;
     const first = this.steps[0];
     const opens = first?.beat.action === "goto";
-    const page = await this.driver.load(opens && first ? placeIn(first.beat.value) : START_PLACE, LOAD_LIMIT_MS);
+    const page = await this.driver.load(freshPlace(opens && first ? placeIn(first.beat.value) : START_PLACE), LOAD_LIMIT_MS);
     if (ticket !== this.loads) return;
     this.at = opens ? 0 : -1;
     this.set({ ...this.state, frame: "ready", place: page.place, note });
@@ -598,6 +613,10 @@ export class EmbeddedFrame {
       this.set(this.state);
       return;
     }
+    if (event.kind === "viewer" && event.input === "space") {
+      askToggle();
+      return;
+    }
     if (event.kind === "viewer" && event.input !== "wheel") {
       this.closeList();
       if (!this.state.control && shownLive(this.state, "show")) {
@@ -626,6 +645,7 @@ export class EmbeddedFrame {
       broken: this.broken !== null,
       typed: this.typing === "" ? null : typedTail(this.typing),
       aim: this.aim,
+      aiming: this.aiming,
       rest: this.rest,
       copy: this.copy,
       list: this.list,

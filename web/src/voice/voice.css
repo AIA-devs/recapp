@@ -67,9 +67,6 @@
   border-radius: var(--radius-round);
   background: var(--color-raised);
   color: var(--color-ink);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
   transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
 }
 
@@ -94,10 +91,10 @@
 }
 
 .voice-row[data-look="off"] .mic-button,
-.voice-row[data-look="muted"] .mic-button {
+.voice-row[data-muted="true"] .mic-button {
   border-color: var(--color-line-strong);
   background: transparent;
-  color: var(--color-muted);
+  color: var(--color-faint);
 }
 
 .mic-popover {
@@ -143,85 +140,13 @@
   color: var(--color-muted);
 }
 
-.voice-settings {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding-bottom: var(--space-5);
-  border-bottom: var(--line-width) solid var(--color-line);
-}
-
-.voice-switches {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.voice-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--size-control-row);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-small);
-}
-
-.voice-switch-track {
-  display: flex;
-  align-items: center;
-  width: var(--size-switch-width);
-  height: var(--size-switch-height);
-  padding: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--color-line-strong);
-  transition: background-color var(--motion-fast);
-}
-
-.voice-switch-knob {
-  width: var(--size-switch-knob);
-  height: var(--size-switch-knob);
-  border-radius: var(--radius-round);
-  background: var(--color-ink);
-  box-shadow: var(--shadow-head);
-  transition: transform var(--motion-fast);
-}
-
-.voice-switch[aria-checked="true"] .voice-switch-track {
-  background: var(--color-accent);
-}
-
-.voice-switch[aria-checked="true"] .voice-switch-knob {
-  background: var(--color-on-accent);
-  transform: translateX(calc(var(--size-switch-width) - var(--size-switch-knob) - 6px));
-}
-
-.voice-mute {
-  color: var(--color-muted);
-}
-
-.voice-mute .icon {
-  width: var(--size-icon-small);
-  height: var(--size-icon-small);
-}
-
-.voice-mute[aria-pressed="true"] {
-  border-color: var(--color-bad-soft);
-  background: var(--color-bad-soft);
-  color: var(--color-bad);
-}
-
 .voice-problem {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-3);
+  padding-bottom: var(--space-5);
+  border-bottom: var(--line-width) solid var(--color-line);
   color: var(--color-muted);
   font-size: var(--text-sm);
   line-height: var(--leading-small);

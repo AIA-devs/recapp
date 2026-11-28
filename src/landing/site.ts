@@ -59,9 +59,7 @@ export const VERCEL_CONFIG = {
 };
 
 export function landingConfig(recapId: string): string {
-  const config = { recappOrigin: "", tourRecapId: recapId, exampleRecapId: recapId, viewerKey: "" };
-  const lines = Object.entries(config).map(([key, value]) => `  ${key}: ${JSON.stringify(value)}`);
-  return `window.RECAPP_LANDING = {\n${lines.join(",\n")}\n};\n`;
+  return `window.RECAPP_LANDING = {\n  recappOrigin: window.location.origin,\n  tourRecapId: ${JSON.stringify(recapId)},\n  viewerKey: ""\n};\n`;
 }
 
 export async function tourRecapId(home: string): Promise<string> {
