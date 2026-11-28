@@ -34,6 +34,10 @@ function fake(runs: number[]): Fake {
       steps: runs.map((run, index) => stepOf(index, run)),
       setStep: () => Promise.resolve({ completed: true }),
       getPlace: () => null,
+      select: () => ({ applied: [], skipped: [] }),
+      open: () => ({ applied: [], skipped: [] }),
+      point: () => ({ applied: [], skipped: [] }),
+      clearPoint() {},
       pause() {
         calls.push("pause");
         state.paused = true;

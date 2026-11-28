@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { describeElement } from "../src/delivery.js";
 import type { Json } from "./helpers.js";
-import { described, describesEveryObject, order, rig, viewerChecks } from "./selection-rig.js";
+import { agentChecks, described, describesEveryObject, order, rig, viewerChecks } from "./selection-rig.js";
 import { visualOf } from "./selection-fixtures.js";
 
 function buildScene(): Json {
@@ -89,6 +89,7 @@ describe("pipeline: every object of the example is described at every step where
 });
 
 describe("pipeline: the viewer", () => {
+  agentChecks(buildScene, 1, "test", "ci");
   viewerChecks(buildScene, 1, "test", "ci", "lint->test");
 });
 
