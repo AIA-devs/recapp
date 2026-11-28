@@ -39,9 +39,33 @@ export interface Place {
   title: string;
 }
 
+export interface ListOption {
+  value: string;
+  label: string;
+  disabled: boolean;
+  selected: boolean;
+}
+
+export interface NativeList {
+  box: Box;
+  options: ListOption[];
+  chosen: string | null;
+  multiple: boolean;
+  disabled: boolean;
+}
+
+export type LimitKind = "native-list" | "file-dialog" | "picker" | "hover";
+
+export interface Limit {
+  kind: LimitKind;
+  text: string;
+  list: NativeList | null;
+}
+
 export interface Found {
   box: Box;
   options: string[] | null;
+  list?: NativeList | null;
 }
 
 export interface Acted extends Place {
@@ -49,12 +73,15 @@ export interface Acted extends Place {
   quiet: boolean;
   navigating: boolean;
   chosen: string | null;
+  list?: NativeList | null;
+  limit?: Limit | null;
 }
 
 export interface Seen extends Place {
   viewport: Size;
   scroll: { x: number; y: number };
   aria: string;
+  limit?: Limit | null;
 }
 
 export interface SerializedPage extends Place {

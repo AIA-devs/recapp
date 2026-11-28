@@ -5,7 +5,7 @@ import { PlayerController, type PlayerState } from "../../../src/player/controll
 import { frameAt, showOf, type Frame, type Show } from "../../../src/player/frame.js";
 import { actionForKey, runAction, type KeyTarget } from "../../../src/player/keys.js";
 import { queryWithTime, timeFromQuery } from "../../../src/player/timeline.js";
-import { VisualPlace, VisualSelection } from "../../../src/player/visual.js";
+import { VisualPlace, VisualPointer, VisualSelection } from "../../../src/player/visual.js";
 import type { RecapView } from "../../../src/recap.js";
 import { animationFrames } from "./frames";
 import { useRecordings, type Recordings } from "./useRecordings";
@@ -25,6 +25,7 @@ export interface ShowControls {
   recordings: Recordings;
   selection: VisualSelection;
   place: VisualPlace;
+  pointer: VisualPointer;
   suspendKeys(): () => void;
 }
 
@@ -172,6 +173,16 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
   const recordings = useRecordings(recap?.id ?? "", show?.timeline ?? null);
   const player = useController(recap?.id ?? "", show?.timeline ?? null, images.ready && recordings.ready);
   const live = player !== null && show !== null && player.timeline === show.timeline ? player : null;
+  const [pointer, setPointer] = useState<VisualPointer | null>(null);
+  useEffect(() => {
+    if (!live) {
+      setPointer(null);
+      return;
+    }
+    const created = new VisualPointer(live);
+    setPointer(created);
+    return () => created.destroy();
+  }, [live]);
   const holds = useRef(0);
   useKeyboard(live, holds);
   usePauseWhenHidden(live);
@@ -184,6 +195,7 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
     () =>
       live &&
       show &&
+      pointer &&
       recap && {
         recapId: recap.id,
         player: live,
@@ -192,6 +204,7 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
         recordings,
         selection,
         place,
+        pointer,
         suspendKeys: () => {
           holds.current++;
           let released = false;
@@ -202,7 +215,7 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
           };
         },
       },
-    [recap, live, show, images, recordings, selection, place],
+    [recap, live, show, images, recordings, selection, place, pointer],
   );
   const moment = useMemo<Moment | null>(() => (live && frame ? { state, frame } : null), [live, state, frame]);
 

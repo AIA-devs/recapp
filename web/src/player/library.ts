@@ -16,6 +16,9 @@ export interface Viz {
   pause(): void;
   resume(): void;
   seek(step: number, ms: number): void;
+  setStep(step: number): unknown;
+  point(ids: readonly string[], options: { text?: string; zoom?: boolean }): { applied: string[]; skipped: { id: string; reason: string }[] };
+  clearPoint(): void;
   setTheme(theme: Scheme): void;
   on(event: string, handler: (payload: unknown) => void): () => void;
   getSelection?(): unknown;

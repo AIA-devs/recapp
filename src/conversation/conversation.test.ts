@@ -29,6 +29,14 @@ test("reads the three kinds of event and refuses malformed ones", () => {
   assert.deepEqual(parseStreamMessage("answer", '{"id":"a1","delta":"Hi"}'), { event: "answer", data: { id: "a1", delta: "Hi" } });
   assert.deepEqual(parseStreamMessage("player", '{"seek":63500}'), { event: "player", data: { seek: 63500 } });
   assert.deepEqual(parseStreamMessage("closed", '{"reason":"replaced"}'), { event: "closed", data: { reason: "replaced" } });
+  assert.deepEqual(parseStreamMessage("visual", '{"id":"a1","call":2,"pointIndex":1,"ids":["api","db"],"text":"Here","time":9000,"extra":true}'), {
+    event: "visual",
+    data: { id: "a1", call: 2, pointIndex: 1, ids: ["api", "db"], text: "Here", time: 9000 },
+  });
+  assert.deepEqual(parseStreamMessage("visual", '{"id":"a1","call":1,"pointIndex":0,"ids":["api"],"time":null}'), { event: "visual", data: { id: "a1", call: 1, pointIndex: 0, ids: ["api"], text: "", time: null } });
+  for (const bad of ['{"id":"a1","call":1,"pointIndex":1,"ids":[],"text":"","time":0}', '{"id":"a1","call":1,"pointIndex":1,"ids":[7],"time":0}', '{"id":"a1","call":-1,"pointIndex":1,"ids":["api"],"time":0}', '{"id":"a1","call":1,"pointIndex":1.5,"ids":["api"],"time":0}', '{"id":"a1","call":1,"pointIndex":1,"ids":["api"],"time":"soon"}', '{"call":1,"pointIndex":1,"ids":["api"],"time":0}', "7"]) {
+    assert.equal(parseStreamMessage("visual", bad), null, bad);
+  }
   assert.equal(parseStreamMessage("closed", '{"reason":"bored"}'), null);
   assert.equal(parseStreamMessage("question", "{not json"), null);
   assert.equal(parseStreamMessage("question", JSON.stringify({ ...sample, status: "lost" })), null);
