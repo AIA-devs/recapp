@@ -18,7 +18,7 @@ export type Timing =
   | { at: "t0"; duration: number }
   | { at: "t1"; duration: number }
   | { at: "packet"; duration: number; withPrevious: boolean; arrives: string | null }
-  | { at: "message"; duration: number }
+  | { at: "message"; duration: number; arrives?: string | null }
   | { at: "mover"; segments: readonly { duration: number; arrives: readonly string[] }[]; self: string | null };
 
 export interface ActionSeed {
@@ -133,7 +133,7 @@ export function schedule(seeds: readonly ActionSeed[], options: ScheduleOptions 
   };
   for (const entry of placed.values()) {
     const timing = entry.seed.timing;
-    if (timing.at === "packet") arrive(timing.arrives, entry.start + entry.duration);
+    if (timing.at === "packet" || timing.at === "message") arrive(timing.arrives ?? null, entry.start + entry.duration);
     if (timing.at === "mover") {
       let at = entry.start;
       for (const segment of timing.segments) {

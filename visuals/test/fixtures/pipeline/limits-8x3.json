@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "deploy-limits",
+  "template": "pipeline",
+  "title": "A deploy at the recommended limits: eight stages in three lanes",
+  "item": "Deploy 7f3c2a1",
+  "lanes": [
+    { "id": "ci", "label": "CI runner" },
+    { "id": "cluster", "label": "Kubernetes cluster" },
+    { "id": "team", "label": "On-call engineer" }
+  ],
+  "stages": [
+    { "id": "build", "label": "Build image", "sublabel": "docker buildx", "lane": "ci" },
+    { "id": "test", "label": "Run tests", "sublabel": "vitest, 1 214 tests", "lane": "ci" },
+    { "id": "push", "label": "Push to registry", "sublabel": "ghcr.io/acme/api", "lane": "ci" },
+    { "id": "approve", "label": "Approve release", "sublabel": "Slack button", "lane": "team", "change": "added" },
+    { "id": "migrate", "label": "Run migrations", "sublabel": "job migrate-0419", "lane": "cluster" },
+    { "id": "canary", "label": "Start canary", "sublabel": "5 % of traffic", "lane": "cluster" },
+    { "id": "promote", "label": "Promote to all", "sublabel": "rolling, 3 at once", "lane": "cluster" },
+    { "id": "verify", "label": "Verify dashboards", "sublabel": "error rate, p99", "lane": "team" }
+  ],
+  "steps": [
+    { "say": "A deploy passes eight stages in three places.", "title": "Eight stages in three lanes" },
+    { "part": "Build", "say": "CI builds the image.", "at": "build" },
+    { "say": "Tests run and the image is pushed.", "at": "push", "set": { "test": { "badge": "1 214 passed" } } },
+    { "part": "Release", "say": "A person now approves the release: this is new.", "at": "approve", "pulse": ["approve"], "callout": [
+      { "at": "approve", "text": "New: nothing reaches the cluster without a click in Slack." },
+      { "at": "push", "text": "The image waits in the registry meanwhile." },
+      { "at": "ci", "text": "CI is done after the push." }
+    ] },
+    { "say": "Migrations run first.", "at": "migrate" },
+    { "say": "The canary takes five percent.", "at": "canary", "set": { "canary": { "status": "busy", "badge": "10 min" } } },
+    { "say": "The canary fails its checks once and is retried.", "set": { "canary": { "status": "error", "badge": "attempt 1" } } },
+    { "say": "The retry passes.", "set": { "canary": { "status": null, "badge": "attempt 2" } }, "at": "promote" },
+    { "say": "The engineer checks the dashboards.", "at": "verify", "focus": ["verify", "canary"] },
+    { "say": "Done.", "at": "end" }
+  ]
+}
