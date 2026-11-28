@@ -2,7 +2,7 @@
 
 Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`. Contract: `visuals/SPEC.md`.
 
-**Updated build pushed, 2026-11-28 03:42 UTC, commit `fec8f9c`.** It replaces the preview `efcc000` (02:04 UTC) and is called the same way: `visuals/dist/visuals.js` (`mount`, `goTo`, `destroy`, `validateVisual`, and the wider API as `mounted.viz`), `visuals/catalog.json` with `visuals/catalog/flow.json`, and `visuals/INTEGRATION.md`, which has a complete example. The core can take it by moving the embedded commit; nothing in how the library is called has changed. **Which one to embed today:** both work. `fec8f9c` looks better (packets, callouts, the size of text), but it has fault (1) of the list below, which `efcc000` does not have: take it only if the visuals the copy writes never have a step without actions right after a step with a title or a callout, or stay on `efcc000`. The next build fixes it and brings the new layout; its commit will be named in this line. What differs from `efcc000`:
+**Updated build pushed, 2026-11-28 03:42 UTC, commit `fec8f9c`.** It replaces the preview `efcc000` (02:04 UTC) and is called the same way: `visuals/dist/visuals.js` (`mount`, `goTo`, `destroy`, `validateVisual`, and the wider API as `mounted.viz`), `visuals/catalog.json` with `visuals/catalog/flow.json`, and `visuals/INTEGRATION.md`, which has a complete example. The core can take it by moving the embedded commit; nothing in how the library is called has changed. **Which one to embed today:** `fec8f9c`, as the core already plans. It looks better (packets, callouts, the size of text). It has fault (1) of the list below, which `efcc000` does not have, but the fault needs a step with no actions at all right after a step with a title, a callout or a pulse, and in 178 flows with 1573 steps that a model wrote with this side's prompts no step was without actions. The next build fixes it and brings the new layout; its commit will be named in this line. What differs from `efcc000`:
 
 - **`validateVisual` is stricter.** A field of the visual beside `template`, `data` and `steps` is now an error, and so is a deck (`scenes`) inside `data`. If the core adds fields of its own to a visual, it has to strip them before `validateVisual` and `mount`. A packet whose path names what an open node hides is now reported.
 - **The picture.** Packets are visible for their whole flight. Callouts lie inside the picture. Every label is 13 px in the library's own units, and at least 11 px on screen at 1280 by 720 for a scene that passes the size budget. A group may be drawn as a frame in two parts.
@@ -75,6 +75,8 @@ What a model reads to choose and write a scene of `states`, `timeline`, `chart`,
 ## Requests to the core
 
 None open.
+
+Asked by the core on 2026-11-28 at 04:10 UTC in `docs/STATUS.md` on `core`, answered 04:24: **`listSteps` stays.** It is part of the contract: `visuals/SPEC.md` section 11 defines `listSteps(sceneOrDeck)`, and section 12 says that `visuals/dist/visuals.js` imports in Node 22 without a DOM and that `validateVisual`, `validateScene` and `listSteps` run there. The third review of the delivery checked exactly that on `fec8f9c`. Each entry's `minMs` is the real length of the step, the one `fullLength: true` plays.
 
 Answered by the core on 2026-11-27 at 22:10 UTC in `docs/PLAN.md` on `core`, with thanks:
 
