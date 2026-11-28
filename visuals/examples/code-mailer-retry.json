@@ -45,7 +45,7 @@
       "lines": [
         "import { sendConfirmation } from \"./mailer\"",
         "",
-        {"id": "t-retries", "label": "retries, then sends", "lines": [
+        {"id": "t-retries", "lines": [
           "test(\"retries twice, then sends\", async () => {",
           "  provider.failTimes(2)",
           "  await sendConfirmation(order)",
@@ -53,10 +53,11 @@
           "})"
         ]},
         "",
-        {"id": "t-gives-up", "label": "gives up after three", "lines": [
-          "test(\"throws after three failures\", async () => {",
+        {"id": "t-gives-up", "lines": [
+          "test(\"throws after three tries\", async () => {",
           "  provider.failTimes(5)",
-          "  await expect(sendConfirmation(order)).rejects.toThrow()",
+          "  const sending = sendConfirmation(order)",
+          "  await expect(sending).rejects.toThrow()",
           "  expect(provider.calls).toBe(3)",
           "})"
         ]}

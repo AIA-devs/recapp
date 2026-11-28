@@ -47,6 +47,6 @@
     {"say": "First it looks in the cache. A price younger than a minute is returned at once.", "show": ["lookup"], "focus": ["lookup"], "callout": [{"at": "a-fresh", "text": "Most calls end here"}]},
     {"say": "Only when the price is missing or too old does it reach the database, with the same query as before.", "focus": ["a-query", "b-query"]},
     {"say": "Then it stores the answer for the next call.", "show": ["a-store"], "focus": ["a-store"], "pulse": ["a-store"]},
-    {"title": "94 of 100 calls never reach the database", "say": "In production, ninety-four calls out of a hundred are now answered from the cache.", "set": {"lookup": {"status": "ok", "badge": "94% hits"}, "after": {"sublabel": "after, in production"}}, "pulse": ["lookup"]}
+    {"title": "94 of 100 calls never reach the database", "say": "In production, ninety-four calls out of a hundred are now answered from the cache.", "set": {"lookup": {"status": "ok", "badge": "94%"}, "after": {"sublabel": "after, in production"}}, "pulse": ["lookup"]}
   ]
 }

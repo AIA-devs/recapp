@@ -1,6 +1,6 @@
 # Template `timeline`
 
-Template file for `visuals/SPEC.md` version 0.12, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/timeline-parallel-requests.json`, `visuals/examples/timeline-nightly-jobs.json`.
+Template file for `visuals/SPEC.md` version 0.19, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/timeline-parallel-requests.json`, `visuals/examples/timeline-nightly-jobs.json`.
 
 ## 1. What it is for
 
@@ -134,7 +134,7 @@ References follow 3.6 unchanged. `times` may name spans and events that are not 
 
 ## 7. Layout (SPEC 3.7)
 
-- **The axis** runs left to right along the top of the picture, above every lane, and its ticks draw faint guides down through all lanes. Its length L in the layout is a fixed constant of the library, the same for every scene, so a time t sits at x = t / A × L.
+- **The axis** runs left to right along the top of the picture, above every lane, and its ticks draw faint guides down through all lanes. Its length L in the layout is at least 60 label sizes, the same for every scene, so a time t sits at x = t / A × L. The layout may make the axis longer when the container is wider, in proportion, than the picture with the axis at 60 label sizes (3.7), which spreads the texts of the lanes over fewer lines; it is never shorter.
 - **Range.** Let M be the largest of: the `end` of every span and the `time` of every event at every step, step −1 included, hidden ones included, and every number given to `now`. M must be greater than 0. The tick step d is the smallest allowed step such that d ≥ M / 8. The allowed steps depend on `unit`:
 
   | Unit | Allowed steps |
@@ -149,9 +149,18 @@ References follow 3.6 unchanged. `times` may name spans and events that are not 
 - **Spans** are bars in their lane's row, from `start` to `end`. A span narrower than 4 px at some step is drawn 4 px wide, starting at `start`.
 - **Span text.** Each span has one line of text: its `label`, then its duration (section 10) in the middle tone, for example `orders  300 ms`. The text sits above the bar, centred on the bar's midpoint, as a line's label sits beside its midpoint (SPEC section 13).
 - **Events.** An event with a lane is a diamond on the centre line of its lane at its `time`, drawn over the bars, with its label above it, centred. A global event is a diamond on the axis at its `time`, with its label above the axis and a thin guide line down through every lane.
-- **Text lines never overlap.** Every lane reserves, above its bars, as many text lines as its span texts and event labels need. They are assigned once for the scene: take the texts in order of their leftmost position over all steps, ties in `spans` order and then `events` order; give each the first line where it overlaps no text already placed. The extent of a text runs from the leftmost to the rightmost place it takes over all steps, with the longest label, duration and badge it ever has, so it also covers the places a text passes while a `time` action moves it. Global event labels share lines above the axis by the same rule.
+- **Text lines never overlap.** Every lane reserves, above its bars, as many text lines as its span texts and event labels need. They are assigned once for each length of the axis: take the texts in order of their leftmost position over all steps, ties in `spans` order and then `events` order; give each the first line where it overlaps no text already placed. The extent of a text runs from the leftmost to the rightmost place it takes over all steps, with the longest label, duration and badge it ever has, so it also covers the places a text passes while a `time` action moves it. Global event labels share lines above the axis by the same rule.
 - **Reserved from step −1.** Every span, event and group, hidden ones included, the text lines, and the now line's tab above the axis, as wide as the longest text it shows, at rest or while it moves.
 - **What never moves.** The axis, the lanes, the label column, the groups and the text lines. Bars and diamonds move only through `times`, and the now line only through `now`.
+- **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: a character 0.55; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the axis 60.
+  - The label column is 0.55 × the characters of the longest of every lane's label followed by a space and its longest badge, and every lane's sublabel, at their longest over all steps, + 2.4 wide.
+  - The width is 2.4 + the label column + 1.2 + 60.
+  - A lane has as many text lines as the rule of "Text lines never overlap" gives on an axis 60 long, with a time t at t / A × 60 and every text 0.55 × its characters + 1.2 wide: a span's text is its label, two spaces, its duration with its unit and, when it has a badge at some step, a space and its longest badge; an event's text is its label. Labels and badges count at their longest over all steps, and each text's extent covers all its places, as that rule says. A lane is 1.3 × its lines + 1.6 + 1.2 tall.
+  - A group adds 2.5 for its header.
+  - Above the axis there are 1.3 for the tick labels, 1.6 more when some step sets `now`, and 1.3 for each line that the same rule gives the labels of global events.
+  - The height is 2.4 + what lies above the axis + the lanes + the groups.
+
+  A scene within the recommended limits of section 11 stays readable because the axis takes a fixed share of the width and every lane takes a few text lines; it is the number of lanes and of spans in a lane, and the length of their labels, that the estimate counts.
 - **The camera's place of a span or an event** (SPEC 3.4) is one box for the whole scene: the smallest box that holds every place it and its text take at any step. A camera list therefore fits the same region at every step, `times` never changes it, and no bar or diamond it names is cut at any step.
 
 ## 8. Time (SPEC 3.10 points 6 and 7)
@@ -250,6 +259,7 @@ Relations are written `Inside: GET /orders.`, `After: user.`, `Before: render.`,
 | Events | up to 6 | 16 |
 | Duration of a span compared with the axis A | at least A / 100 | — |
 | Entries in `times` in one step | up to 6 | 40 |
+| Estimated size of the picture at `"all"`, section 7, in label sizes | up to 110 wide and 60 tall | — |
 
 ## 12. Visual language (SPEC section 13)
 
@@ -285,7 +295,7 @@ Fonts: lane labels and span labels in the system UI font; durations, tick labels
 | `hide` or `show` names a lane | `Lanes cannot be hidden.` | `Hide its spans and events, or put the lane in a group and hide the group.` |
 | `status: "active"` on a span | `A span cannot have the status "active".` | `The now line shows which spans are running. Use "busy", "ok", "error" or "off".` |
 
-**Warnings:** a span shorter than A / 100 at some step (`Span "auth" is shorter than a hundredth of the axis at step 2 and will be hard to see.`); a `times` entry that changes nothing; a `set`, `mark` or `pulse` at a step where the now line moves, on a span whose `end` or an event whose `time` differs from the new `now` by A / 100 or less without being equal (`"pulse" on "paint" starts at once: its time is 480, but the now line stops at 479. Write the same number in both to make the change wait for the line.`).
+**Warnings:** a span shorter than A / 100 at some step (`Span "auth" is shorter than a hundredth of the axis at step 2 and will be hard to see.`); a `times` entry that changes nothing; a `set`, `mark` or `pulse` at a step where the now line moves, on a span whose `end` or an event whose `time` differs from the new `now` by A / 100 or less without being equal (`"pulse" on "paint" starts at once: its time is 480, but the now line stops at 479. Write the same number in both to make the change wait for the line.`); and an estimated size of the picture over the recommended limit (`At "all" the picture is about 70 label sizes tall, so its labels are drawn under 11 px in a picture of 1280 by 720. Use fewer lanes or groups, shorten the labels of spans and events, or put fewer spans in one lane.`).
 
 ## 14. Worked timing
 

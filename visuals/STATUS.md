@@ -18,13 +18,13 @@ Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`.
 
 ## Template contracts
 
-A template is built only from an accepted contract. The contracts of `flow`, `sequence`, `pipeline` and `table` are sections 5 to 8 of `visuals/SPEC.md`, accepted with V0. The others are files in `visuals/spec/`, each with two or three example scenes in `visuals/examples/`.
+All nine contracts are accepted, each with a size estimate for the size budget of `visuals/SPEC.md` 3.9. A template is built only from an accepted contract. The contracts of `flow`, `sequence`, `pipeline` and `table` are sections 5 to 8 of `visuals/SPEC.md`, accepted with V0. The others are files in `visuals/spec/`, each with two or three example scenes in `visuals/examples/`.
 
 | Template | State | Updated |
 | --- | --- | --- |
 | `timeline` | accepted after two review rounds | 2026-11-27 23:45 |
 | `checklist` | accepted after two review rounds | 2026-11-27 23:45 |
-| `states` | being revised after review round 4 | 2026-11-28 00:44 |
+| `states` | accepted after five review rounds | 2026-11-28 01:50 |
 | `chart` | accepted after three review rounds | 2026-11-28 00:15 |
 | `code` | accepted after three review rounds | 2026-11-28 00:15 |
 | `schema` | accepted after two review rounds | 2026-11-28 00:30 |

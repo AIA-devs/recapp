@@ -1,6 +1,6 @@
 # Template `checklist`
 
-Template file for `visuals/SPEC.md` version 0.12, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/checklist-order-emails.json`, `visuals/examples/checklist-dark-mode.json`.
+Template file for `visuals/SPEC.md` version 0.19, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/checklist-order-emails.json`, `visuals/examples/checklist-dark-mode.json`.
 
 ## 1. What it is for
 
@@ -127,12 +127,21 @@ References follow 3.6 unchanged. `check` may name asks that are not visible, lik
 
 ## 7. Layout (SPEC 3.7)
 
-- **Top to bottom:** the tally, left-aligned with the left edge of the ask column; then two columns, asks on the left and work items on the right, under the headers `Asked` and `Work`; then, under the taller column, the header `Open risks` and the risks one under another, each as wide as both columns and the gap together.
+- **Top to bottom:** the tally, left-aligned with the left edge of the ask column; then two columns, asks on the left and work items on the right, under the headers `Asked` and `Work`; then the risks, in one of two arrangements. **Beside**: a third column right of the work column, or of the ask column when there is no work item, under the header `Open risks`, one under another. **Below**: the header `Open risks` and the risks under the taller column, one under another, each as wide as both columns and the gap together. The layout takes the arrangement that draws the picture larger in the container (3.7): the one for which the smaller of the container's width over the picture's width and its height over the picture's height is larger; on a tie, below.
 - **Order.** Each column and the risks keep array order. Authors list work items in the order of the asks they answer, so that the lines cross little; the library does not reorder them.
 - **Items** are boxes of the same width within a column, sized for the longest label, details, outcome and `not asked` over all steps (3.7). Text wraps inside the box and is never cut. Every ask reserves the same outcome space under its details, from step −1: as many lines as the longest outcome of any ask needs at the column's width, or none when no ask has an outcome. The space stays empty while an ask's outcome is not drawn, so the column does not show before a step which asks have one.
 - **Links** are curves from the right edge of an ask to the left edge of a work item, in the gap between the columns.
 - **Headers.** Each header's place is reserved from step −1. A header appears and disappears together with the first item under it that appears or the last that disappears, within that item's `appear` or `disappear`, and has no action of its own.
-- **Without work items** there is no right column and no links. **Without risks** there is no risk band.
+- **Without work items** there is no right column and no links. **Without risks** there is no risk column or band.
+- **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: a character 0.55; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the space for the links 6; a callout margin 16.6. The estimate measures both arrangements and takes the one that is larger in a picture of 1280 by 720.
+  - An item is as wide as 0.55 × the characters of its longest line + 2.4, plus 1.1 on an ask or a risk for its glyph. Its lines are its label, with ` not asked` after it on a work item that answers no ask, each detail, and on an ask its outcome. Labels count at their longest over all steps (3.7).
+  - An item is 1.3 × its lines + 1.2 tall, where an ask counts one line for the outcome space whenever any ask has an outcome (section 7, Items).
+  - A column is as wide as its widest item, and 1.3 for its header + its items + 1.2 between them tall.
+  - Beside: the width is 2.4 + the ask column + 6 + the work column + 2.4 + the risk column, without the work column and the 6 of the links when there is no work item, and without the risk column and its 2.4 when there is no risk, + 16.6 when a step pins a callout to an ask, + 16.6 when a step pins one to a work item, and, with the risks beside, + 16.6 when a step pins one to a risk; with the risks below, a risk's callout shares the margin of the work items.
+  - Beside: the height is 2.4 + 2.5 for the tally + the tallest column.
+  - Below: the width is 2.4 + the ask column + 6 + the work column, + the callout margins; the height is 2.4 + 2.5 for the tally + the taller of the ask and the work column + 1.2 + 1.3 for the header `Open risks` + the risks, 1.2 apart, each 1.3 × its lines + 1.2 tall, a line wrapping at the width of both columns and the gap.
+
+  A scene within the recommended limits of section 11 stays readable because the columns share the width of the picture and no column holds more items than its height allows; the estimate counts both.
 - **Reserved from step −1.** Every item, hidden ones included; the width of the longest tally over all steps; and, left of the ask column and right of the work column and of the risks, the width of the widest callout that any step pins there, so that the camera's fit never cuts one.
 - **What never moves.** Every item, link and header. Only results, outcomes and the tally text change.
 
@@ -211,14 +220,15 @@ The only numbers this template computes are the counts of the tally, which are w
 
 | What | Recommended | Hard |
 |---|---|---|
-| Asks | up to 8 | 1 to 20 |
-| Work items | up to 10 | 24 |
+| Asks | up to 7 | 1 to 20 |
+| Work items | up to 8 | 24 |
 | Risks | up to 4 | 8 |
 | `details` of one item | up to 2 | 3 |
-| A detail, characters | 60 | 100 |
-| `outcome`, characters | 60 | 100 |
+| A detail, characters | 48 | 100 |
+| `outcome`, characters | 48 | 100 |
 | `answers` of one work item | up to 3 | 8 |
 | `about` of one risk | up to 2 | 6 |
+| Estimated size of the picture at `"all"`, section 7, in label sizes | up to 110 wide and 60 tall | — |
 
 ## 12. Visual language (SPEC section 13)
 
@@ -246,7 +256,7 @@ The only numbers this template computes are the counts of the tally, which are w
 | `status` on an ask | `An ask has no status.` | `Use "check" to set its result.` |
 | `show` or `hide` names a link | `A link cannot be shown or hidden by itself.` | `Show or hide its ask or its work item.` |
 
-**Warnings:** an ask whose result is `done` at a step where no drawn work item answers it (`"retry" is done at step 4, but no work item drawn there answers it.`); a `check` entry that changes nothing; an ask whose result is `partly`, `changed` or `dropped` at some step and that has no `outcome` (`"tests" is partly done at step 5 but has no "outcome" saying what is missing.`).
+**Warnings:** an ask whose result is `done` at a step where no drawn work item answers it (`"retry" is done at step 4, but no work item drawn there answers it.`); a `check` entry that changes nothing; an ask whose result is `partly`, `changed` or `dropped` at some step and that has no `outcome` (`"tests" is partly done at step 5 but has no "outcome" saying what is missing.`); an estimated size of the picture over the recommended limit (`At "all" the picture is about 120 label sizes wide, so its labels are drawn under 11 px in a picture of 1280 by 720. Shorten the longest details and outcomes, pin callouts to fewer items, or use fewer asks or work items.`).
 
 ## 14. Worked timing
 

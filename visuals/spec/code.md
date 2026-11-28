@@ -1,6 +1,6 @@
 # Template `code`
 
-Template file for `visuals/SPEC.md` version 0.15, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 9", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/code-mailer-retry.json`, `visuals/examples/code-price-cache.json`.
+Template file for `visuals/SPEC.md` version 0.19, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 9", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/code-mailer-retry.json`, `visuals/examples/code-price-cache.json`.
 
 ## 1. What it is for
 
@@ -19,7 +19,7 @@ Another template fits better when:
 - **Ids.** Give an `id` to every line and block a step names. Steps cannot name a line by its position.
 - **`start`.** Give the number of the excerpt's first line in the file when you know it; a new file, or an excerpt from the top of a file, has `"start": 1`. Without `start` the gutter counts the excerpt from 1 and the agent gets no line numbers in the file.
 - **A long excerpt** keeps the lines that matter and folds the rest with `{ "skip": 34 }`.
-- **Callouts cost width.** A pane with a callout at any step keeps its callout margin at every step, and a camera on that pane fits the margin too, so its code is drawn smaller throughout. Give callouts to a pane only where the story needs them; a short point can go into `say`.
+- **Callouts cost width.** A pane with a callout at any step keeps its callout margin at every step, and a camera on that pane fits the margin too, so its code is drawn smaller throughout. Give callouts to a pane only where the story needs them; a short point can go into `say`. Two panes side by side leave about 75 characters a line in each, or about 50 when both have callouts, and less with block bars and tags (section 7, "Size at `"all"`").
 - **Blocks** mark regions a step talks about: a loop, a guard, a test. A block may hold one level of blocks, for a loop inside a loop or a `try` inside a loop.
 - **A block's status** says how that code fared when it ran: a test that passes is `ok`, one that fails `error`, code not run `off`, code running now `active`, code that is slow `busy`. It does not describe what the code is for: a block that handles errors is not `error`.
 
@@ -131,6 +131,12 @@ References follow 3.6, narrowed by the rule of section 2 that steps name only au
 - **A pane** is a frame with a header line (label, then sublabel) and one row per line and per fold, in order. Every line has its row from step −1, hidden ones included: a line that appears later fills its row, and nothing moves. Rows have the same height, 1.5 times the font size; code is in the monospace font; lines are never wrapped or cut.
 - **Columns of a pane**, left to right: the mark bar of lines; the gutter, as wide as the largest number it can show; the block column, with one bar place for each level of blocks the pane uses, each as wide as two glyphs, the outer one on the left; the code, as wide as the longest line; and, when any block of the pane has a label at some step, the tag margin, as wide as the longest run of tags and badges that share a row, over all steps. When the header line, at its longest over all steps, is wider than these columns, the code column grows by the difference.
 - **Callout margin.** Right of a pane whose pane, blocks or lines have a callout at some step there is a callout margin, 28 characters of the UI font wide, and the next pane starts after it. A callout's text wraps inside the margin. Its pointer runs from the margin to the end of the code column, level with the line, with the block's first row, or with the pane's header. Callouts of one step that would overlap in the margin move down by whole rows, in the order of the step's `callout`. A callout's bubble starts level with the top of the row it points at, or of the header. The margin reaches down to the bottom of the lowest bubble the pane has at any step, below the frame if need be, and the pane's region with it.
+- **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: a character of the UI font 0.55, of the monospace font 0.6; a glyph 1.1; a text line 1.3; a row 1.5; padding and gaps 1.2; a callout margin 16.6.
+  - The columns of a pane take 0.6 for the mark bar; 0.6 × the digits of the largest number its gutter can show + 1.2; 2.2 for every level of blocks it uses; 0.6 × the characters of its longest line, tabs expanded; and, when it has a tag margin, for the row whose tags take the most, 0.55 × the characters of every tag and of the badge after it + 1.2 for each of them. Its header takes 0.6 × the characters of its label + 0.55 × those of its sublabel + 0.55 + 1.1 for the mark glyph, + 0.55 × those of its badge + 1.2 when it has one. Labels, sublabels and badges count at their longest over all steps. A pane is as wide as the wider of its columns and its header, + 2.4, + 16.6 when a step pins a callout to the pane, a block or a line of it.
+  - A pane is 1.3 + 1.2 for its header + 1.5 for every line and every fold + 1.2 tall or, when its callout margin reaches lower, as tall as the bottom of its lowest bubble at any step: each bubble starts level with the top of its row or of the header, is 1.3 × the lines its text takes at 28 characters + 1.2 tall, and moves down as section 7 says.
+  - The width of the picture is the panes, 2.4 apart, + 2.4; its height is the tallest pane + 2.4.
+
+  This counts everything that takes width: the gutter, the block bars, the tags and badges, the header and the callout margin as well as the code. A scene within the recommended limits of section 11 stays readable when its panes, with all of these, share the width; one pane of 80 characters does, unless long tags and badges share a row, and two panes do with lines of the lengths section 1 gives.
 - **Regions** for `camera`, `fit`, `point` and the selection rectangle: a pane, its frame and its callout margin; a block, its rows from the block bar to the end of the code column, with its tag; a line, its row from the mark bar to the end of the code column. When the pane has a callout margin, the region of a block or a line runs on to the right edge of the margin. A pane with a margin is fitted with it at every step, so its code is drawn a little smaller.
 - **What never moves.** Panes, rows, columns, tags and the callout margin keep their places at every step. Only the gutter numbers change.
 
@@ -224,6 +230,7 @@ Gutter numbers, `fileLine` and the count of a fold are integers written in decim
 | Depth of blocks | up to 2 | 2 |
 | Folds in a pane | up to 2 | 6 |
 | Block `label`, characters | 28 | 60 |
+| Estimated size of the picture at `"all"`, section 7, in label sizes | up to 110 wide and 60 tall | — |
 
 ## 12. Visual language (SPEC section 13)
 
@@ -270,7 +277,7 @@ The hint for a line always quotes the line's position and text, so a model can s
 | A `"changed"` line directly after a `"removed"` one | `Line 8 of pane "mailer" is changed right after a removed line; such a pair is usually removed and added.` |
 | Two panes with the same label and sublabel | `Panes "a" and "b" are both "src/app.ts (after)".` |
 | A line drawn at an earlier step and hidden at the last step, not drawn `removed` there | `Line 5 of pane "mailer" is hidden at the last step, so it has no number in the file. If this work removed it, mark it "removed" instead of hiding it.` |
-| The widest lines of all panes add up to more than 160 characters | `The panes are 210 characters wide together, so the code is small when the camera fits the scene.` |
+| The estimated size of the picture is over the recommended limit (section 7) | `At "all" the picture is about 127 label sizes wide, so its code is drawn under 11 px in a picture of 1280 by 720. Shorten the longest lines, pin callouts to fewer panes, drop block labels you do not need, or show the panes in two scenes.` When the height is over: `At "all" the picture is about 66 label sizes tall, so its code is drawn under 11 px in a picture of 1280 by 720. Fold the lines the story does not need with { "skip": n }, or show the pane in two scenes.` |
 
 ## 14. What this file adds under SPEC 3.10
 
