@@ -262,7 +262,8 @@
           "text": "Here's your inbox."
         },
         {
-          "say": "Stop me any time to ask, by voice or by typing."
+          "say": "Stop me any time to ask, by voice or by typing.",
+          "mic": true
         },
         {
           "fill": {
@@ -751,7 +752,8 @@
       "title": "That's recapp",
       "beats": [
         {
-          "say": "Want something changed? In your own project, tell me, and I hand it to a copy of the agent that built it."
+          "say": "Want something changed? In your own project, tell me, and I hand it to a copy of the agent that built it.",
+          "mic": true
         },
         {
           "say": "That's recapp."
