@@ -204,7 +204,11 @@ interface Question {
 - `GET /api/recaps/:id/events` is a server-sent event stream:
   - `question`: the whole `Question`, when it is created and whenever its status or actions change.
   - `answer`: `{ "id": "...", "delta": "..." }`, text to append to the answer.
-  - `player`: `{ "seek": 63500 }`, when the copy points the viewer at a moment of the show.
+  - `player`: `{ "seek": 63500 }`, when the copy points the viewer at a moment of the show. A page obeys it only while its show is not playing and only if it asked the question being answered.
+  - `closed`: `{ "reason": "replaced" }`, right before the server closes a stream on purpose. The page does not reconnect by itself after it.
+- At most 8 questions wait per recap and at most 12 event streams are open per recap; beyond that the server answers 429 or replaces the oldest stream.
+- The pictures of an answer's actions are served at `GET /api/recaps/:id/answers/<file>`, where `<file>` is the action's `snapshotFile`.
+- A question carries the moment the viewer started asking, not the moment it was sent, and the show pauses at that moment.
 - Moments inside an answer are written as `m:ss`, and the web app turns them into links that seek.
 - One question is answered at a time per recap. Others wait in order.
 - When a client connects to the event stream, every stored question is sent as a `question` event first, so a client updates questions by `id` and loses nothing on reconnect.
