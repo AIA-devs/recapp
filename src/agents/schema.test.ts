@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { BEATS_SCHEMA, PRESENTATION_SCHEMA } from "../presentation.js";
 import { BRIEF_ANSWER_SCHEMA } from "../pipeline/brief.js";
 import { isAutomatic } from "./automatic.js";
-import { ENVELOPE_SCHEMA, enveloped, schemaProblems, shapeRepairPrompt, withShape } from "./schema.js";
+import { OUTCOME_SCHEMA } from "../changes/prompt.js";
+import { BRIEF_SCHEMA } from "../recap.js";
+import { ENVELOPE_SCHEMA, enveloped, schemaProblems, shapeRepairPrompt, unsupported, withShape } from "./schema.js";
 
 const brief = {
   notWrittenByPerson: [4],
@@ -69,4 +71,20 @@ test("keeps one schema for every call and puts the asked one in the prompt", () 
   const repair = shapeRepairPrompt(["answer.beats is missing"]);
   assert.match(repair, /- answer\.beats is missing/);
   assert.equal(isAutomatic(repair), true);
+});
+
+test("does not let an inherited name pass as a field", () => {
+  const schema = { type: "object", additionalProperties: false, required: ["toString"], properties: { title: { type: "string" } } };
+  assert.deepEqual(schemaProblems(JSON.parse('{"title":"t","constructor":1}'), schema), ["answer.toString is missing", "answer.constructor is not allowed"]);
+});
+
+test("every schema RECAPP sends to the copy uses only keywords the check understands", () => {
+  const sent = { ENVELOPE_SCHEMA, BRIEF_SCHEMA, BRIEF_ANSWER_SCHEMA, PRESENTATION_SCHEMA, BEATS_SCHEMA, OUTCOME_SCHEMA };
+  for (const [name, schema] of Object.entries(sent)) assert.deepEqual(unsupported(schema, name), []);
+  assert.deepEqual(unsupported({ type: "object", allOf: [], properties: { a: { $ref: "#/x" }, b: { type: "date" }, c: { items: { uniqueItems: true } } } }), [
+    "schema.allOf",
+    "schema.properties.a.$ref",
+    'schema.properties.b.type "date"',
+    "schema.properties.c.items.uniqueItems",
+  ]);
 });
