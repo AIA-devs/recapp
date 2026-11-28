@@ -1144,7 +1144,8 @@
             "find": "",
             "role": "",
             "query": "",
-            "value": ""
+            "value": "",
+            "outro": true
           }
         ],
         "visual": {
