@@ -12,6 +12,7 @@ import { choiceRoutes } from "./voice/choice-route.js";
 import { voiceRoutes } from "./voice/routes.js";
 import { changeRoutes } from "./changes/index.js";
 import type { SessionRef } from "./agents/types.js";
+import { appendLog, LOG_FILE, logLines } from "./debug/narration-log.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
 import { closeAllLive, registerLiveRoutes } from "./live/index.js";
 import { runPipeline, stages } from "./pipeline/index.js";
@@ -20,6 +21,7 @@ import type { Recap, RecapOptions, RecapScope, RecapStatus, RecapSummary, RecapV
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
 import { LIBRARY_URL } from "./player/visual.js";
+import { NARRATION_LOG_ROUTE } from "./player/narrationLog.js";
 import { bundlePath } from "./visuals/library.js";
 import { libraryFile, WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
 
@@ -225,6 +227,12 @@ export async function serve(): Promise<void> {
       res.writeHead(200, { "content-type": CONTENT_TYPES[kept.format], "content-length": audio.length, "cache-control": "private, max-age=31536000, immutable" });
       res.end(audio);
       return;
+    }
+
+    if (method === "POST" && path === NARRATION_LOG_ROUTE) {
+      const lines = logLines(await readJson(req), new Date().toISOString());
+      if (!lines) throw new HttpError(400, "Send { page, entries } with at most 500 entries");
+      return sendJson(res, 200, await appendLog(join(recappHome(), LOG_FILE), lines));
     }
 
     const recapMatch = /^\/api\/recaps\/([a-f0-9]{8})$/.exec(path);

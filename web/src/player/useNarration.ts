@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { PlayerController } from "../../../src/player/controller.js";
-import { clipsOf, Narrator, type Voice } from "../../../src/player/narration.js";
+import type { PlayerController, PlayerState } from "../../../src/player/controller.js";
+import { clipsOf, Narrator, type NarrationNote, type Voice } from "../../../src/player/narration.js";
+import type { LogValue } from "../../../src/player/narrationLog.js";
+import { segmentIndexAt } from "../../../src/player/timeline.js";
 import { useSound } from "../voice/sound";
+import { narrationDebugOn, startNarrationDebug, type NarrationDebug } from "./narrationDebug";
 import type { Recordings } from "./useRecordings";
 
 export interface NarrationSound {
@@ -14,15 +17,49 @@ function refused(error: unknown): boolean {
   return error instanceof DOMException && error.name === "NotAllowedError";
 }
 
-export function useNarration(box: RefObject<HTMLDivElement | null>, player: PlayerController, recordings: Recordings, away: boolean): NarrationSound {
+function noteFields(note: NarrationNote): Record<string, LogValue> {
+  const base = { file: note.clip.file.slice(0, 12), clipStart: note.clip.start };
+  switch (note.kind) {
+    case "begin":
+      return { ...base, offset: Math.round(note.offset), placed: note.placed, why: note.why };
+    case "place":
+      return { ...base, from: Math.round(note.from), to: Math.round(note.to), why: note.why };
+    default:
+      return { ...base, position: Math.round(note.position) };
+  }
+}
+
+export function useNarration(box: RefObject<HTMLDivElement | null>, player: PlayerController, recordings: Recordings, state: PlayerState, away: boolean): NarrationSound {
   const sound = useSound();
   const clips = useMemo(() => clipsOf(player.timeline), [player.timeline]);
   const elements = useRef(new Map<string, HTMLAudioElement>());
   const narrator = useRef<Narrator | null>(null);
+  const debug = useRef<NarrationDebug | null>(null);
   const [blocked, setBlocked] = useState(false);
   const allowed = !away && !blocked;
   const allowedNow = useRef(allowed);
   allowedNow.current = allowed;
+
+  useEffect(() => {
+    const container = box.current;
+    if (!container || !narrationDebugOn()) return;
+    const started = startNarrationDebug(container, () => {
+      const { time, status } = player.getState();
+      const clip = narrator.current?.current() ?? null;
+      const audio = clip ? elements.current.get(clip.file) : undefined;
+      return {
+        clock: Math.round(time),
+        status,
+        clip: clip ? clip.file.slice(0, 12) : null,
+        sound: clip && audio ? Math.round(clip.start + audio.currentTime * 1000) : null,
+      };
+    });
+    debug.current = started;
+    return () => {
+      started.stop();
+      if (debug.current === started) debug.current = null;
+    };
+  }, [box, player]);
 
   useEffect(() => {
     const container = box.current;
@@ -83,6 +120,7 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, player: Play
           const audio = elements.current.get(note.clip.file);
           if (audio) audio.dataset.start = String(Math.round(note.clip.start));
         }
+        debug.current?.log(note.kind, { ...noteFields(note), clock: Math.round(player.getState().time) });
         if (note.kind === "stopped") player.pause();
       },
     );
@@ -98,7 +136,14 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, player: Play
 
   useEffect(() => {
     narrator.current?.allow(allowed);
-  }, [allowed]);
+    debug.current?.log("allowed", { allowed, away, blocked });
+  }, [allowed, away, blocked]);
+
+  const segment = segmentIndexAt(player.timeline, state.time);
+  useEffect(() => {
+    const at = player.timeline.segments[segment];
+    debug.current?.log("beat", { segment, point: at?.pointIndex ?? null, beat: at?.beatIndex ?? null, beatKind: at?.kind ?? null, clip: at?.clip?.file.slice(0, 12) ?? null, status: state.status });
+  }, [player, segment, state.status]);
 
   const enable = useCallback(() => {
     setBlocked(false);
