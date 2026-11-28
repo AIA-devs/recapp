@@ -7,6 +7,8 @@ test("the agent's own lines name where the viewer is and invite a question", () 
   assert.equal(pickedLine("Mailer"), "You picked Mailer. What do you want to know about it?");
   assert.equal(spokenLabel("Idea board → Votes API"), "Idea board to Votes API");
   assert.equal(spokenLabel("api->db"), "api to db");
+  assert.equal(pickedLine("is it revoked?"), "You picked is it revoked? What do you want to know about it?");
+  assert.equal(insideLine("Checkout…"), "We are inside Checkout… Ask what you want to know.");
 });
 
 test("the line is never said over a question, an answer being spoken or the way back to the show", () => {

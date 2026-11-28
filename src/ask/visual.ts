@@ -30,7 +30,7 @@ export type Describe = (visual: SceneVisual, id: string, step: number) => Descri
 
 const MAX_CANDIDATES = 400;
 
-function candidateIds(data: unknown): string[] {
+export function candidateIds(data: unknown): string[] {
   const found = new Set<string>();
   const walk = (value: unknown): void => {
     if (found.size >= MAX_CANDIDATES) return;
