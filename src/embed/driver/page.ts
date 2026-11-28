@@ -1122,7 +1122,9 @@ export function driver(config: DriverConfig, view: DriverView): void {
     window.addEventListener(
       type,
       (event) => {
-        if (event.isTrusted) tell({ event: "viewer", input: VIEWER_INPUTS[type] });
+        if (!event.isTrusted) return;
+        const press = event instanceof KeyboardEvent ? { key: event.key, shiftKey: event.shiftKey, altKey: event.altKey, ctrlKey: event.ctrlKey, metaKey: event.metaKey, repeat: event.repeat } : undefined;
+        tell({ event: "viewer", input: VIEWER_INPUTS[type], ...(press ? { press } : {}) });
       },
       { capture: true, passive: true },
     );

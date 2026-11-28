@@ -50,7 +50,9 @@ export function momentText(recap: Recap, at: Moment, live: LiveStatus | null): s
   const where = point ? `, in point ${at.pointIndex + 1} of ${points.length}, "${oneLine(point.title)}"` : "";
   const during = beat ? `, during this ${beat.kind === "do" ? "action" : beat.kind === "show" ? "step of the animated visual" : "line"}: "${oneLine(beat.text)}"` : "";
   lines.push(`They asked at ${clock(at.time)} of the show${where}${during}.`);
-  if (at.url) {
+  if (at.onPage) {
+    lines.push(`They had the live page of the product on the screen and had used it themselves since that moment, so it holds what they clicked and typed, and their question is most likely about what it shows now, not about the recording of the show. Before you answer about it, look at it with look_at_page: it is the page they see. Do not bring it back to the moment of the show.`);
+  } else if (at.url) {
     const snapshot = at.snapshotId === null ? "" : ` (snapshot ${at.snapshotId})`;
     lines.push(`The screen showed the product at ${at.url}${snapshot}.`);
   } else {

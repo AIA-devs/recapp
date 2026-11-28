@@ -5,11 +5,12 @@ import { ActingFollower } from "../../../src/conversation/acting.js";
 import { answering, Conversation, followsPointer, parseStreamMessage } from "../../../src/conversation/conversation.js";
 import { questionProblem } from "../../../src/conversation/field.js";
 import { momentOf } from "../../../src/conversation/moment.js";
+import { shownLayout } from "../../../src/player/frame.js";
 import { crossSite, readinessOf, refusalOf, type Readiness } from "../../../src/conversation/readiness.js";
 import { visualOnScreen } from "../../../src/player/visual.js";
 import type { RecapView } from "../../../src/recap.js";
 import { eventsUrl, pointedUrl, questionsUrl } from "../api";
-import { useLive } from "../live/LiveProvider";
+import { useLive, type LiveControls } from "../live/LiveProvider";
 import { useReturnToShow, type ReturnToShow } from "../player/ReturnToShow";
 import { useMoment, useShowControls, type Moment, type ShowControls } from "../player/ShowProvider";
 
@@ -251,8 +252,12 @@ function useEventStream(recapId: string, conversation: Conversation, onPointer: 
   return { connection, denial, deny, reconnect, tap };
 }
 
-function momentNow(controls: ShowControls | null, shown: Moment | null): AskedMoment | null {
-  return controls && shown ? momentOf(controls.show, shown.frame, controls.selection.at(shown.frame.pointIndex), controls.place.at(shown.frame.pointIndex)) : null;
+function momentNow(controls: ShowControls | null, shown: Moment | null, live: LiveControls | null): AskedMoment | null {
+  if (!controls || !shown) return null;
+  const { frame, state } = shown;
+  const pageInUse = live?.view === "going" || live?.view === "live";
+  const layout = shownLayout(frame.layout, { pageInUse, chosen: controls.stage.get(), time: state.time, playing: state.status === "playing" });
+  return momentOf(controls.show, frame, controls.selection.at(frame.pointIndex), controls.place.at(frame.pointIndex), layout, pageInUse);
 }
 
 export function ConversationProvider({ recap, children }: { recap: RecapView; children: ReactNode }) {
@@ -281,7 +286,9 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   const follower = useMemo(() => new ActingFollower(), [conversation]);
   useEffect(() => {
     const check = () => {
-      if (follower.update(conversation.getQuestions(), asked.current)) liveRef.current?.showLive();
+      if (!follower.update(conversation.getQuestions(), asked.current)) return;
+      controlsRef.current?.stage.set(null);
+      liveRef.current?.showLive();
     };
     check();
     return conversation.subscribe(check);
@@ -345,7 +352,7 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   const stableReadiness = useMemo<Readiness>(() => (ready ? { ready: true } : { ready: false, reason }), [ready, reason]);
 
   const leaveShow = useCallback((): AskedMoment | null => {
-    const at = momentNow(controlsRef.current, momentRef.current);
+    const at = momentNow(controlsRef.current, momentRef.current, liveRef.current);
     controlsRef.current?.pointer.clear();
     if (!at) return null;
     if (returnRef.current) returnRef.current.leave(at.time);
@@ -353,7 +360,7 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
     return at;
   }, []);
 
-  const mark = useCallback((): AskedMoment | null => momentNow(controlsRef.current, momentRef.current), []);
+  const mark = useCallback((): AskedMoment | null => momentNow(controlsRef.current, momentRef.current, liveRef.current), []);
 
   const leave = useCallback(
     (at: AskedMoment | null): AskedMoment | null => {

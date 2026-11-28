@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { actionPace } from "../player/pace.js";
-import { actingTarget, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
+import { actingTarget, frameKeepsFocus, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -81,6 +81,31 @@ test("the stage shows the real page only while it is in step with the show and n
   assert.equal(shownLive({ ...READY, waiting: true }, "show"), false);
   assert.equal(shownLive(READY, "live"), false, "the stream fallback has the stage");
   assert.equal(shownLive({ ...READY, frame: "loading" }, "show"), false);
+});
+
+test("only a click or a tap on the real page takes it; a key that reached the frame because a step of the show focused it does not", () => {
+  assert.equal(viewerTakesPage(READY, "show", "pointer"), true);
+  assert.equal(viewerTakesPage(READY, "show", "key"), false, "holding V or pressing Space while a step had the focus is not using the page");
+  assert.equal(viewerTakesPage(READY, "show", "wheel"), false);
+  assert.equal(viewerTakesPage({ ...READY, inStep: false }, "show", "pointer"), false);
+  assert.equal(viewerTakesPage({ ...READY, control: true }, "show", "pointer"), false, "a page already taken is not taken again");
+});
+
+test("a key that reached the frame while the viewer was not using the page goes on to the show only when it is one of the show's keys", () => {
+  const press = { key: " ", shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, repeat: false };
+  assert.equal(passesKeyOn(press), true, "Space pauses or plays the show");
+  assert.equal(passesKeyOn({ ...press, key: "ArrowRight" }), true);
+  assert.equal(passesKeyOn({ ...press, key: "v" }), false, "the product never starts the microphone");
+  assert.equal(passesKeyOn({ ...press, key: "a" }), false);
+  assert.equal(passesKeyOn({ ...press, repeat: true }), false);
+  assert.equal(passesKeyOn({ ...press, ctrlKey: true }), false);
+  assert.equal(passesKeyOn(null), false);
+});
+
+test("the frame keeps the keyboard only while the viewer or the copy uses the page; focus a step of the show gave it goes back to the recap page", () => {
+  assert.equal(frameKeepsFocus(READY), false);
+  assert.equal(frameKeepsFocus({ ...READY, control: true }), true);
+  assert.equal(frameKeepsFocus({ ...READY, waiting: true }), true);
 });
 
 test("the small note says when the recording is shown because the product cannot be embedded or a step failed", () => {

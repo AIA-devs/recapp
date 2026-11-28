@@ -357,7 +357,11 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
     const onUp = (event: KeyboardEvent) => {
       if (endsHold(event)) engine.dispatch({ type: "release" });
     };
-    const onBlur = () => engine.dispatch({ type: "release" });
+    const onBlur = () => {
+      setTimeout(() => {
+        if (!document.hasFocus()) engine.dispatch({ type: "release" });
+      }, 0);
+    };
     document.addEventListener("keydown", onDown);
     document.addEventListener("keyup", onUp);
     window.addEventListener("blur", onBlur);

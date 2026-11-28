@@ -69,6 +69,7 @@ export class LiveEngine {
       wake: () => void fetch(this.url("/wake"), { method: "POST", cache: "no-store" }).catch(() => null),
       putBack: () => this.putBack(),
       otherWay: () => this.dispatch({ type: "open" }),
+      key: (press) => document.dispatchEvent(new KeyboardEvent("keydown", { ...press, bubbles: true, cancelable: true })),
     });
     this.embed.subscribe(() => {
       this.syncKeep();

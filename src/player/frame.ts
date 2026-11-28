@@ -65,12 +65,36 @@ export interface StageUse {
 }
 
 export function shownLayout(layout: StageLayout, use: StageUse): StageLayout {
-  if (use.pageInUse) return "browser";
-  return use.chosen !== null && use.chosen.at === use.time && !use.playing ? use.chosen.layout : layout;
+  if (use.chosen !== null && use.chosen.at === use.time && !use.playing) return use.chosen.layout;
+  return use.pageInUse ? "browser" : layout;
 }
 
 export function otherLayout(layout: StageLayout): StageLayout {
   return layout === "browser" ? "diagram" : "browser";
+}
+
+export function stageSwitchTo(mixed: boolean, layout: StageLayout, use: StageUse): StageLayout | null {
+  return mixed ? otherLayout(shownLayout(layout, use)) : null;
+}
+
+export class StageChoices {
+  private chosen: StageChoice | null = null;
+  private readonly listeners = new Set<() => void>();
+
+  readonly get = (): StageChoice | null => this.chosen;
+
+  set(chosen: StageChoice | null): void {
+    if (chosen === this.chosen) return;
+    this.chosen = chosen;
+    for (const listener of [...this.listeners]) listener();
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
 }
 
 export interface Show {

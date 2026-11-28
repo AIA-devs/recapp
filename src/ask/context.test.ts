@@ -57,6 +57,16 @@ test("describes the moment, the page and the live session", () => {
   assert.match(live, /The live page reports: The data could not be reset/);
 });
 
+test("tells the copy that the viewer is on the live page they changed, and to look at it, instead of the recording", () => {
+  const recap = sampleRecap();
+  const ready: LiveStatus = { state: "ready", snapshotId: null, offScript: false, url: null, warning: null, error: null };
+  const text = momentText(recap, { ...at, onPage: true }, ready);
+  assert.match(text, /They had the live page of the product on the screen and had used it themselves since that moment, so it holds what they clicked and typed/);
+  assert.match(text, /look at it with look_at_page/);
+  assert.doesNotMatch(text, /The screen showed the product at/);
+  assert.match(momentText(recap, at, ready), /The screen showed the product at http:\/\/localhost:4870\/ \(snapshot 1\)\./);
+});
+
 test("gives the copy the question, the rules after it, and the outline with the first question only", () => {
   const first = questionPrompt(sampleRecap(), "Why only one vote per idea?", at, null, { outline: true });
   assert.match(first, /<question>\nWhy only one vote per idea\?\n<\/question>/);

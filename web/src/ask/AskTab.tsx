@@ -10,6 +10,7 @@ import { Chip } from "../Chip";
 import { clock, type Label } from "../format";
 import { keepFocus } from "../player/focus";
 import { useMoment, useShowControls } from "../player/ShowProvider";
+import { useShownLayout } from "../player/useShownLayout";
 import { AnswerText, MomentLink } from "./AnswerText";
 import { useConversation, useQuestions, type AskOutcome } from "./ConversationProvider";
 import { QuestionField } from "./QuestionField";
@@ -43,8 +44,9 @@ function AskingAt() {
   const place = controls?.place ?? null;
   const selected = useSyncExternalStore(selection ? (listener) => selection.subscribe(listener) : noSubscription, selection ? () => selection.at(pointIndex) : nothing);
   const opened = useSyncExternalStore(place ? (listener) => place.subscribe(listener) : noSubscription, place ? () => place.at(pointIndex) : nothing);
+  const shown = useShownLayout();
   if (!moment || !controls) return null;
-  const about = moment.frame.scene ? aboutOf(selected, opened) : null;
+  const about = moment.frame.scene && shown === "diagram" ? aboutOf(selected, opened) : null;
   return (
     <span data-testid="asking-at">
       Asks at {clock(moment.frame.time)} · {pointName(controls.show, moment.frame.pointIndex)}

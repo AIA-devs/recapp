@@ -113,7 +113,7 @@ export function parseQuestion(body: unknown, recap: Recap): { text: string; at: 
   const place = opened ? { openPath: opened.path.map((node) => node.id) } : {};
   return {
     text,
-    at: { time: Math.min(duration, Math.max(0, Math.round(at.time))), pointIndex: at.pointIndex, beatIndex: at.beatIndex, snapshotId: at.snapshotId, url, ...place, ...(selected ? { selected } : {}) },
+    at: { time: Math.min(duration, Math.max(0, Math.round(at.time))), pointIndex: at.pointIndex, beatIndex: at.beatIndex, snapshotId: at.snapshotId, url, ...place, ...(selected ? { selected } : {}), ...(at.onPage === true ? { onPage: true as const } : {}) },
     ...(raw.spoken === true ? { spoken: true as const } : {}),
   };
 }
