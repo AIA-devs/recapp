@@ -1,7 +1,7 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import type { Question, QuestionAction } from "../../../src/ask/types.js";
 import { aheadOf, answering } from "../../../src/conversation/conversation.js";
-import { placeOf } from "../../../src/conversation/moment.js";
+import { aboutOf, placeOf } from "../../../src/conversation/moment.js";
 import { DENIED } from "../../../src/conversation/readiness.js";
 import type { Show } from "../../../src/player/frame.js";
 import { answerPictureUrl } from "../api";
@@ -26,13 +26,28 @@ function pointName(show: Show | null, pointIndex: number): string {
   return place.number === null ? place.title : `${place.number}. ${place.title}`;
 }
 
+function noSubscription(): () => void {
+  return () => {};
+}
+
+function nothing(): null {
+  return null;
+}
+
 function AskingAt() {
   const moment = useMoment();
   const controls = useShowControls();
+  const pointIndex = moment?.frame.pointIndex ?? -1;
+  const selection = controls?.selection ?? null;
+  const place = controls?.place ?? null;
+  const selected = useSyncExternalStore(selection ? (listener) => selection.subscribe(listener) : noSubscription, selection ? () => selection.at(pointIndex) : nothing);
+  const opened = useSyncExternalStore(place ? (listener) => place.subscribe(listener) : noSubscription, place ? () => place.at(pointIndex) : nothing);
   if (!moment || !controls) return null;
+  const about = moment.frame.scene ? aboutOf(selected, opened) : null;
   return (
     <span data-testid="asking-at">
       Asks at {clock(moment.frame.time)} · {pointName(controls.show, moment.frame.pointIndex)}
+      {about !== null && <span data-testid="asking-about"> · {about}</span>}
     </span>
   );
 }
