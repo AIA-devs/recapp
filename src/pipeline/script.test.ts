@@ -79,6 +79,7 @@ test("offers the catalog's templates for work with nothing to click, and keeps d
   assert.match(offered, /<templates>\n- flow: Use for a system of services and what travels between them\.\n<\/templates>/);
   assert.match(offered, /put the name of a template from this list in "template"/);
   assert.match(offered, /at most 3 in the show/);
+  assert.match(offered, /place its steps between the beats, each with a short sentence said while it plays/);
   assert.match(offered, /Set "step" to 0 on every beat and leave "visuals" as an empty list/);
   const plain = prompt(null, run("web_app"));
   assert.doesNotMatch(plain, /<templates>/);
