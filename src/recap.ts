@@ -1,5 +1,5 @@
 import type { SessionRef, UserRequest } from "./agents/types.js";
-import type { Failure, Presentation, Snapshot, Timeline } from "./presentation.js";
+import type { ClipWord, Failure, Presentation, Snapshot, Timeline } from "./presentation.js";
 
 export type StageStatus = "pending" | "running" | "done" | "failed";
 
@@ -27,7 +27,7 @@ export interface Brief {
   summary: string;
   items: BriefItem[];
   decisions: { decision: string; reason: string }[];
-  run: { kind: "web_app" | "api" | "cli" | "library" | "none"; install: string; start: string; url: string; notes: string };
+  run: { kind: "web_app" | "api" | "cli" | "library" | "none"; install: string; start: string; url: string; portEnv: string; reset: string; notes: string };
   demo: { title: string; shows: number[]; steps: string[] }[];
   questions: { question: string; answer: string }[];
   risks: string[];
@@ -36,6 +36,37 @@ export interface Brief {
 export interface RecapOptions {
   model: string | null;
   language: string | null;
+  reset: boolean;
+}
+
+export interface Product {
+  command: string;
+  url: string;
+  portEnv: string;
+  port: number | null;
+  ownerChecked: boolean;
+}
+
+export interface RecapScope {
+  kind: "changes";
+  from: string;
+  requests: string[];
+}
+
+export interface NarrationClip {
+  pointIndex: number;
+  beatIndex: number;
+  file: string;
+  durationMs: number;
+  words?: ClipWord[];
+}
+
+export interface Narration {
+  provider: string;
+  model: string;
+  voiceId: string;
+  characters: number;
+  clips: NarrationClip[];
 }
 
 export interface Recap {
@@ -48,9 +79,25 @@ export interface Recap {
   brief: Brief | null;
   copyId: string | null;
   presentation: Presentation | null;
+  product: Product | null;
   snapshots: Snapshot[];
   failures: Failure[];
   timeline: Timeline | null;
+  scope?: RecapScope | null;
+  narration?: Narration | null;
+}
+
+export type RecapStatus = "preparing" | "ready" | "failed";
+
+export type RecapView = Recap & { status: RecapStatus };
+
+export interface RecapSummary {
+  id: string;
+  createdAt: string;
+  agent: string;
+  cwd: string;
+  title: string | null;
+  status: RecapStatus;
 }
 
 const text = { type: "string" } as const;
@@ -90,12 +137,14 @@ export const BRIEF_SCHEMA = {
     run: {
       type: "object",
       additionalProperties: false,
-      required: ["kind", "install", "start", "url", "notes"],
+      required: ["kind", "install", "start", "url", "portEnv", "reset", "notes"],
       properties: {
         kind: { type: "string", enum: ["web_app", "api", "cli", "library", "none"] },
         install: text,
         start: text,
         url: text,
+        portEnv: text,
+        reset: text,
         notes: text,
       },
     },

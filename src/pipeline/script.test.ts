@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Beat, Presentation } from "../presentation.js";
+import type { Brief } from "../recap.js";
+import { languageRule } from "./language.js";
+import { prompt, showMode, withoutBrowserBeats, writtenShow } from "./script.js";
+
+const run = (kind: Brief["run"]["kind"], url = "http://localhost:4870"): Brief["run"] => ({ kind, install: "", start: "npm start", url, portEnv: "PORT", reset: "", notes: "" });
+const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
+const act: Beat = { kind: "do", text: "Open", action: "goto", find: "", role: "", query: "", value: "/" };
+
+test("opens the product in a browser only when there is a web product", () => {
+  assert.equal(showMode(run("web_app")), "browser");
+  assert.equal(showMode(run("api")), "api");
+  for (const kind of ["cli", "library", "none"] as const) assert.equal(showMode(run(kind)), "diagrams");
+  assert.equal(showMode(run("web_app", "")), "diagrams");
+  assert.equal(showMode(null), "diagrams");
+});
+
+test("asks for the product on screen first only for a web product", () => {
+  const web = prompt(null, run("web_app"));
+  assert.match(web, /Put the product on screen from the start/);
+  assert.match(web, /runs at http:\/\/localhost:4870/);
+  const library = prompt(null, run("library", ""));
+  assert.doesNotMatch(library, /goto as its very first beat|on screen from the start|already on screen/);
+  assert.match(library, /no "do" beats at all/);
+  assert.match(library, /kind "library"/);
+  assert.doesNotMatch(prompt(null, run("api")), /on screen from the start/);
+});
+
+test("leaves out browser steps when there is nothing to open", () => {
+  const presentation: Presentation = {
+    points: [
+      { title: "Only clicks", relatesTo: [1], beats: [act], visual: { kind: "none", source: "", caption: "" } },
+      { title: "Told", relatesTo: [1], beats: [say("Hello"), act], visual: { kind: "none", source: "", caption: "" } },
+      { title: "Drawn", relatesTo: [1], beats: [act], visual: { kind: "mermaid", source: "graph LR; a-->b", caption: "Flow" } },
+    ],
+  };
+  assert.equal(withoutBrowserBeats(presentation), 3);
+  assert.deepEqual(
+    presentation.points.map((point) => [point.title, point.beats.length]),
+    [["Told", 1]],
+  );
+});
+
+test("asks for prose in the chosen language and keeps what must work as it is", () => {
+  const rule = languageRule("Russian");
+  assert.match(rule, /^Write the prose in Russian: titles, summaries, narration, captions, questions and answers\./);
+  assert.match(rule, /commands, addresses, paths, code, diagram syntax, and the names of elements on screen/);
+  assert.match(languageRule(null), /in the language the person's messages in this thread are written in/);
+  assert.doesNotMatch(rule, /not a reply to you/);
+});
+
+test("offers the catalog's templates for work with nothing to click, and keeps diagrams without it", () => {
+  const templates = [{ name: "flow", summary: "Use for a system of services and what travels between them." }];
+  const offered = prompt(null, run("web_app"), false, templates);
+  assert.match(offered, /<templates>\n- flow: Use for a system of services and what travels between them\.\n<\/templates>/);
+  assert.match(offered, /put the name of a template from this list in "template"/);
+  assert.match(offered, /at most 3 in the show/);
+  assert.match(offered, /Set "step" to 0 on every beat and leave "visuals" as an empty list/);
+  const plain = prompt(null, run("web_app"));
+  assert.doesNotMatch(plain, /<templates>/);
+  assert.match(plain, /set "visual" to a mermaid diagram/);
+  assert.match(plain, /Leave "template" as an empty string\./);
+  assert.match(prompt(null, run("library", ""), false, templates), /where it helps, a visual\./);
+});
+
+test("keeps the show as written, without show beats before there is a visual", () => {
+  const written = writtenShow({
+    points: [
+      {
+        title: "Limit",
+        relatesTo: [4],
+        beats: [{ ...say("Posting is limited."), step: 0 }, { ...say("Too early"), kind: "show", step: 2 }, { ...act, step: 0 }],
+        visual: { kind: "none", source: "", caption: "" },
+        template: " flow ",
+      },
+    ],
+    visuals: [],
+  });
+  assert.deepEqual(written.points[0]?.beats, [say("Posting is limited."), act]);
+  assert.equal(written.points[0]?.template, "flow");
+});

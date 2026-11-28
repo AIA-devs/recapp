@@ -1,7 +1,8 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
-import { VIEWPORT, type Beat, type Box, type Snapshot } from "./presentation.js";
+import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "./guard.js";
+import { beforeFileFor, VIEWPORT, type Beat, type Box, type Shot, type Snapshot } from "./presentation.js";
 
 const TARGET_TIMEOUT_MS = 4000;
 const ACTION_TIMEOUT_MS = 6000;
@@ -9,8 +10,20 @@ const NAVIGATION_TIMEOUT_MS = 20_000;
 const NETWORK_QUIET_MS = 2500;
 const SETTLE_MS = 250;
 const ARIA_LIMIT = 6000;
+const ARIA_TIMEOUT_MS = 3000;
+const PICTURE_TIMEOUT_MS = 15_000;
+export const STEP_LIMIT_MS = 60_000;
 
 type Role = Parameters<Page["getByRole"]>[0];
+
+export class PageHung extends Error {}
+
+export interface StepOptions {
+  onTarget?: () => Promise<void>;
+  alsoKnownAs?: string[];
+  limitMs?: number;
+  settle?: (page: Page) => Promise<void>;
+}
 
 export class StepError extends Error {
   constructor(
@@ -45,74 +58,153 @@ function locate(page: Page, beat: Beat): Locator {
   }
 }
 
+async function target(page: Page, beat: Beat): Promise<Locator> {
+  const locator = locate(page, beat).first();
+  await locator.waitFor({ state: "visible", timeout: TARGET_TIMEOUT_MS });
+  await locator.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS });
+  return locator;
+}
+
+async function perform(page: Page, beat: Beat, baseUrl: string, step: StepOptions): Promise<Box | null> {
+  const options = { timeout: ACTION_TIMEOUT_MS };
+  if (beat.action === "goto") {
+    await page.goto(insideProduct(beat.value, baseUrl, step.alsoKnownAs), { waitUntil: "load", timeout: NAVIGATION_TIMEOUT_MS });
+    return null;
+  }
+  if (beat.action === "press") {
+    await page.keyboard.press(beat.value);
+    return null;
+  }
+  const locator = await target(page, beat);
+  await step.onTarget?.();
+  const box = await locator.boundingBox();
+  if (beat.action === "click") await locator.click(options);
+  else if (beat.action === "fill") await locator.fill(beat.value, options);
+  else if (beat.action === "select") await locator.selectOption(beat.value, options);
+  else if (beat.action === "hover") await locator.hover(options);
+  else throw new Error(`The step "${beat.text}" has no action`);
+  return box;
+}
+
+export async function settle(page: Page): Promise<void> {
+  await page.waitForLoadState("load", { timeout: NAVIGATION_TIMEOUT_MS }).catch(() => {});
+  await page.waitForLoadState("networkidle", { timeout: NETWORK_QUIET_MS }).catch(() => {});
+  await page.waitForTimeout(SETTLE_MS);
+}
+
+export function within<T>(work: Promise<T>, limitMs: number, late: () => Error): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(late()), limitMs);
+  });
+  work.catch(() => {});
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+}
+
+export function readAria(page: Page): Promise<string | null> {
+  const read = page.locator("body").ariaSnapshot({ timeout: ARIA_TIMEOUT_MS });
+  return within(read, ARIA_TIMEOUT_MS * 2, () => new Error("The page did not answer")).catch(() => null);
+}
+
+export async function ariaOf(page: Page): Promise<string> {
+  return (await readAria(page)) ?? "";
+}
+
+export function ariaFileOf(snapshotFile: string): string {
+  return snapshotFile.replace(/\.png$/, ".aria.yml");
+}
+
+export async function runBeat(page: Page, beat: Beat, baseUrl: string, step: StepOptions = {}): Promise<Box | null> {
+  const limitMs = step.limitMs ?? STEP_LIMIT_MS;
+  const hung = () => new PageHung(`The page stopped answering: "${beat.text}" was not finished after ${Math.round(limitMs / 1000)} s`);
+  try {
+    return await within(
+      (async () => {
+        const box = await perform(page, beat, baseUrl, step);
+        await (step.settle ?? settle)(page);
+        return box;
+      })(),
+      limitMs,
+      hung,
+    );
+  } catch (error) {
+    if (error instanceof PageHung) throw error;
+    throw new StepError(firstLine(error), page.url(), (await ariaOf(page)).slice(0, ARIA_LIMIT));
+  }
+}
+
+const openRecorders = new Set<Recorder>();
+
+export async function closeAllRecorders(): Promise<void> {
+  await Promise.all([...openRecorders].map((recorder) => recorder.close()));
+}
+
 export class Recorder {
   private count = 0;
+  private status: number | null = null;
+  private readonly refusals: Refusal[] = [];
+  private hung = false;
 
   private constructor(
     private readonly browser: Browser,
     private readonly page: Page,
     private readonly dir: string,
-  ) {}
+    private readonly alsoKnownAs: string[],
+    private readonly limitMs: number,
+  ) {
+    page.on("response", (response) => {
+      if (response.request().isNavigationRequest() && response.frame() === page.mainFrame()) this.status = response.status();
+    });
+  }
 
-  static async open(dir: string): Promise<Recorder> {
+  static async open(dir: string, productUrl: string, alsoKnownAs: string[] = [], limitMs: number = STEP_LIMIT_MS): Promise<Recorder> {
     await mkdir(dir, { recursive: true });
-    const browser = await chromium.launch({ headless: true });
-    const context = await browser.newContext({ viewport: { ...VIEWPORT }, deviceScaleFactor: 2 });
-    const page = await context.newPage();
-    return new Recorder(browser, page, dir);
+    const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false, ...GUARDED_LAUNCH });
+    try {
+      const context = await browser.newContext({ viewport: { ...VIEWPORT }, deviceScaleFactor: 2, ...GUARDED_CONTEXT });
+      const page = await context.newPage();
+      const recorder = new Recorder(browser, page, dir, alsoKnownAs, limitMs);
+      await guardPage(context, page, productUrl, (refusal) => recorder.refusals.push(refusal));
+      openRecorders.add(recorder);
+      return recorder;
+    } catch (error) {
+      await browser.close().catch(() => {});
+      throw error;
+    }
   }
 
   async close(): Promise<void> {
+    openRecorders.delete(this);
     await this.browser.close().catch(() => {});
   }
 
-  private async target(beat: Beat): Promise<{ locator: Locator; box: Box | null }> {
-    const locator = locate(this.page, beat).first();
-    await locator.waitFor({ state: "visible", timeout: TARGET_TIMEOUT_MS });
-    await locator.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS });
-    return { locator, box: await locator.boundingBox() };
-  }
-
-  private async perform(beat: Beat, baseUrl: string): Promise<Box | null> {
-    const options = { timeout: ACTION_TIMEOUT_MS };
-    if (beat.action === "goto") {
-      await this.page.goto(new URL(beat.value || "/", baseUrl).toString(), { waitUntil: "load", timeout: NAVIGATION_TIMEOUT_MS });
-      return null;
-    }
-    if (beat.action === "press") {
-      await this.page.keyboard.press(beat.value);
-      return null;
-    }
-    const { locator, box } = await this.target(beat);
-    if (beat.action === "click") await locator.click(options);
-    else if (beat.action === "fill") await locator.fill(beat.value, options);
-    else if (beat.action === "select") await locator.selectOption(beat.value, options);
-    else if (beat.action === "hover") await locator.hover(options);
-    else throw new Error(`The step "${beat.text}" has no action`);
-    return box;
-  }
-
-  private async settle(): Promise<void> {
-    await this.page.waitForLoadState("load", { timeout: NAVIGATION_TIMEOUT_MS }).catch(() => {});
-    await this.page.waitForLoadState("networkidle", { timeout: NETWORK_QUIET_MS }).catch(() => {});
-    await this.page.waitForTimeout(SETTLE_MS);
-  }
-
   async run(pointIndex: number, beatIndex: number, beat: Beat, baseUrl: string): Promise<Snapshot> {
-    let box: Box | null;
+    if (this.hung) throw new PageHung("The page stopped answering earlier in the show, so this step was not tried");
+    const file = `${String(this.count).padStart(4, "0")}.png`;
+    const beforeFile = beforeFileFor(file);
+    const taken: { before: Shot | null } = { before: null };
+    this.refusals.length = 0;
     try {
-      box = await this.perform(beat, baseUrl);
-      await this.settle();
+      const box = await runBeat(this.page, beat, baseUrl, {
+        alsoKnownAs: this.alsoKnownAs,
+        limitMs: this.limitMs,
+        onTarget: async () => {
+          await this.page.screenshot({ path: join(this.dir, beforeFile), type: "png", timeout: PICTURE_TIMEOUT_MS });
+          taken.before = { file: beforeFile, url: this.page.url() };
+        },
+      });
+      const refused = this.refusals.find((refusal) => refusal.breaks);
+      if (refused) throw new StepError(refused.text, this.page.url(), (await ariaOf(this.page)).slice(0, ARIA_LIMIT));
+      await this.page.screenshot({ path: join(this.dir, file), type: "png", timeout: PICTURE_TIMEOUT_MS });
+      const aria = await readAria(this.page);
+      if (aria !== null) await writeFile(join(this.dir, ariaFileOf(file)), aria).catch(() => {});
+      const id = this.count++;
+      return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box, before: taken.before };
     } catch (error) {
-      const aria = await this.page
-        .locator("body")
-        .ariaSnapshot({ timeout: 3000 })
-        .catch(() => "");
-      throw new StepError(firstLine(error), this.page.url(), aria.slice(0, ARIA_LIMIT));
+      if (error instanceof PageHung) this.hung = true;
+      await Promise.all([beforeFile, file, ariaFileOf(file)].map((name) => rm(join(this.dir, name), { force: true })));
+      const refused = this.refusals.find((refusal) => refusal.breaks);
+      throw refused && error instanceof StepError ? new StepError(refused.text, error.url, error.aria) : error;
     }
-    const id = this.count++;
-    const file = `${String(id).padStart(4, "0")}.png`;
-    await this.page.screenshot({ path: join(this.dir, file), type: "png" });
-    return { id, pointIndex, beatIndex, file, url: this.page.url(), box };
   }
 }

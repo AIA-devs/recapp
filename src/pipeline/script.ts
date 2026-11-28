@@ -1,30 +1,112 @@
-import { PRESENTATION_SCHEMA, type Presentation } from "../presentation.js";
+import { SHOW_SCHEMA, type Beat, type Presentation, type ShowAnswer } from "../presentation.js";
+import type { Brief } from "../recap.js";
+import { MAX_VISUALS, normalBeat, templateList } from "../visuals/fill.js";
+import { openLibrary, type CatalogEntry } from "../visuals/library.js";
 import type { Stage } from "./index.js";
+import { languageRule } from "./language.js";
 
-function prompt(language: string | null): string {
-  const written = language ? `Write in ${language}.` : "Write in the language the person wrote in.";
-  return `Now prepare the show. RECAPP will play it to the person like a video with your voice over it: you talk, a real browser does what you say, and the screen changes in front of them. They can stop you at any point to ask a question.
+type Run = Brief["run"];
 
-Split it into points, the few places worth stopping at. Each point is a list of beats in the order they happen:
+export type ShowMode = "browser" | "api" | "diagrams";
 
-- A "say" beat is what you say aloud, in "text". It will be spoken, so write the way a person talks to a colleague: short sentences, no code, no file names, nothing that has to be read out symbol by symbol.
-- A "do" beat is one action in the browser, with a few words in "text" describing it for the caption.
+export function showMode(run: Run | null | undefined): ShowMode {
+  if (!run || run.url.trim() === "") return "diagrams";
+  if (run.kind === "web_app") return "browser";
+  if (run.kind === "api") return "api";
+  return "diagrams";
+}
+
+const SAY = `- A "say" beat is what you say aloud, in "text". It will be spoken, so write the way a person talks to a colleague: short sentences, no code, no file names, nothing that has to be read out symbol by symbol.`;
+
+const DO = `- A "do" beat is one action in the browser, with a few words in "text" describing it for the caption.
   - action "goto": "value" is the path to open, such as /signup.
   - action "click", "fill", "select" or "hover": say how to find the element with "find". Prefer "role" (with "role" such as button, link, textbox or checkbox, and "query" as its visible name), then "label" or "placeholder" (with "query" as that text), then "text", and "css" only when nothing else identifies it. "value" is what to type or which option to pick.
   - action "press": "value" is the key, such as Enter.
-  Leave the fields a beat does not use as empty strings.
+  Leave the fields a beat does not use as empty strings.`;
 
-The actions run in a real browser against the running product, so name the elements exactly as they are in the code, which you can read. Start the first point that uses the browser with a goto. Later points continue on the page the previous one left.
+const DIAGRAMS = `For work that has nothing to click, such as server logic, data or infrastructure, set "visual" to a mermaid diagram of how it works with a one-line caption, and explain it with say beats. Otherwise set the visual kind to "none" with empty strings. Leave "template" as an empty string.`;
 
-For work that has nothing to click, such as server logic, data or infrastructure, set "visual" to a mermaid diagram of how it works with a one-line caption, and explain it with say beats. A point can have both a diagram and browser beats. Otherwise set the visual kind to "none" with empty strings.
+function animated(templates: CatalogEntry[]): string {
+  return `For work that has nothing to click, such as server logic, a limit or a check, stored data, or how a request travels through the system, RECAPP plays an animated visual. Give every point whose subject cannot be seen on a page a visual, and no other point, at most ${MAX_VISUALS} in the show: put the name of a template from this list in "template".
+
+<templates>
+${templateList(templates)}
+</templates>
+
+You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on every other point. For other work that has nothing to click and no template fits, also set "visual" to a mermaid diagram; otherwise set the visual kind to "none" with empty strings.`;
+}
+
+function screen(mode: ShowMode, run: Run | null | undefined, templates: CatalogEntry[]): string {
+  const visuals = templates.length > 0 ? animated(templates) : DIAGRAMS;
+  const where = run ? `The brief says the product is of kind "${run.kind}"${run.url ? ` and runs at ${run.url}` : ""}.` : "There is no brief to say how the product runs.";
+  if (mode === "browser") {
+    return `${where} RECAPP starts it, and the "do" beats run in a real browser against it, so name the elements exactly as they are in the code, which you can read. Put the product on screen from the start: the first point opens it with a goto as its very first beat, or right after one short opening sentence. From then on the screen shows the product's latest state, so whenever a point talks about something that can be seen, show it instead of describing it over a still screen. Later points continue on the page the previous one left.
+
+${visuals} A point can have both a ${templates.length > 0 ? "visual" : "diagram"} and browser beats.`;
+  }
+  if (mode === "api") {
+    return `${where} RECAPP starts it, and "do" beats run in a real browser against it. It is an API, so use a goto only where opening an address shows an answer worth seeing, and explain the rest with ${templates.length > 0 ? "visuals" : "diagrams"}.
+
+${visuals} A point can have both a ${templates.length > 0 ? "visual" : "diagram"} and browser beats.`;
+  }
+  return `${where} There is nothing to open in a browser, so the show has no "do" beats at all: every point is told with "say" beats and, where it helps, a ${templates.length > 0 ? "visual" : "diagram"}.
+
+${visuals}`;
+}
+
+export function withoutBrowserBeats(presentation: Presentation): number {
+  let dropped = 0;
+  for (const point of presentation.points) {
+    const kept = point.beats.filter((beat) => beat.kind !== "do");
+    dropped += point.beats.length - kept.length;
+    point.beats = kept;
+  }
+  presentation.points = presentation.points.filter((point) => point.beats.length > 0);
+  return dropped;
+}
+
+export function writtenBeats(beats: Beat[]): Beat[] {
+  return beats.map(normalBeat).filter((beat) => beat.kind !== "show");
+}
+
+export function writtenShow(answer: ShowAnswer): Presentation {
+  return {
+    points: answer.points.map((point) => ({
+      title: point.title,
+      relatesTo: point.relatesTo,
+      beats: writtenBeats(point.beats),
+      visual: point.visual,
+      template: (point.template ?? "").trim(),
+    })),
+  };
+}
+
+export const CHANGES_SHOW = "This show covers only the changes in the brief, which they asked for while watching an earlier recap. Open the product where each change can be seen and show it as it is now. Do not go through the rest of the thread again.";
+
+export function prompt(language: string | null, run: Run | null | undefined, changesOnly = false, templates: CatalogEntry[] = []): string {
+  const mode = showMode(run);
+  const intro =
+    mode === "diagrams"
+      ? "RECAPP will play it to the person like a video with your voice over it: you talk, and diagrams change on screen in front of them."
+      : "RECAPP will play it to the person like a video with your voice over it: you talk, a real browser does what you say, and the screen changes in front of them.";
+  const opening = mode === "browser" ? "Open with where things stand, with the product already on screen: what works and what does not." : "Open with where things stand: what works and what does not.";
+  return `Now prepare the show. ${intro} They can stop you at any point to ask a question.${changesOnly ? `\n\n${CHANGES_SHOW}` : ""}
+
+Split it into points, the few places worth stopping at. Each point is a list of beats in the order they happen:
+
+${mode === "diagrams" ? `${SAY}\n  Every beat is a "say" beat: leave "action", "find", "role", "query" and "value" as empty strings.` : `${SAY}\n${DO}`}
+
+${screen(mode, run, templates)}
+
+Set "step" to 0 on every beat and leave "visuals" as an empty list: both are for a later step.
 
 How to tell it:
-- Open with where things stand: what works and what does not.
+- ${opening}
 - Then show each thing they asked for, as it behaves now. In "relatesTo", give the numbers of their messages that the point answers.
 - Show what was decided without them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it.
 - Keep it short: three to seven points, and no beat that does not earn its place.
 
-${written}`;
+${languageRule(language)}`;
 }
 
 export const script: Stage = {
@@ -34,13 +116,21 @@ export const script: Stage = {
     const { recap, adapter } = context;
     if (!recap.copyId) throw new Error("There is no copy of the thread to write the show");
     await context.note("The copy is writing the show");
-    const answer = await adapter.ask<Presentation>(recap.session, prompt(recap.options.language), PRESENTATION_SCHEMA, {
+    const library = await openLibrary().catch(() => null);
+    const templates = library?.templates ?? [];
+    const answer = await adapter.ask<ShowAnswer>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope?.kind === "changes", templates), SHOW_SCHEMA, {
       copyId: recap.copyId,
       model: recap.options.model ?? undefined,
+      signal: context.signal,
     });
-    if (answer.data.points.length === 0) throw new Error("The copy returned a show with no points");
-    recap.presentation = answer.data;
-    const beats = answer.data.points.reduce((total, point) => total + point.beats.length, 0);
-    await context.note(`${answer.data.points.length} points, ${beats} beats, written in ${Math.round(answer.durationMs / 1000)} s`);
+    const show = writtenShow(answer.data);
+    const dropped = showMode(recap.brief?.run) === "diagrams" ? withoutBrowserBeats(show) : 0;
+    if (show.points.length === 0) throw new Error("The copy returned a show with no points");
+    recap.presentation = show;
+    const beats = show.points.reduce((total, point) => total + point.beats.length, 0);
+    const removed = dropped > 0 ? `, ${dropped} browser steps left out because there is nothing to open` : "";
+    const asked = show.points.filter((point) => point.template !== "").length;
+    const visuals = asked > 0 ? `, ${asked === 1 ? "1 point asks" : `${asked} points ask`} for a visual` : "";
+    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(answer.durationMs / 1000)} s${removed}${visuals}`);
   },
 };

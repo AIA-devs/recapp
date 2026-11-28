@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { FrameClock } from "./clock.js";
+import { PlayerController } from "./controller.js";
+import { actionForKey, runAction, type KeyPress } from "./keys.js";
+import { sampleShow, TestFrames } from "./testing.js";
+
+function press(key: string, extra: Partial<KeyPress> = {}): KeyPress {
+  return { key, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, repeat: false, ...extra };
+}
+
+test("Space and k play and pause", () => {
+  assert.equal(actionForKey(press(" "), "page"), "toggle");
+  assert.equal(actionForKey(press("k"), "page"), "toggle");
+  assert.equal(actionForKey(press("K", { shiftKey: true }), "page"), "toggle");
+});
+
+test("Space and Enter on a focused control are left to the control", () => {
+  assert.equal(actionForKey(press(" "), "control"), null);
+  assert.equal(actionForKey(press("Enter"), "control"), null);
+  assert.equal(actionForKey(press("k"), "control"), "toggle");
+  assert.equal(actionForKey(press("ArrowRight"), "control"), "nextBeat");
+});
+
+test("Enter plays, and there is nothing to continue at the end of a point", () => {
+  assert.equal(actionForKey(press("Enter"), "page"), "play");
+});
+
+test("arrows step between beats, and between points with Shift", () => {
+  assert.equal(actionForKey(press("ArrowRight"), "page"), "nextBeat");
+  assert.equal(actionForKey(press("ArrowLeft"), "page"), "previousBeat");
+  assert.equal(actionForKey(press("ArrowRight", { shiftKey: true }), "page"), "nextPoint");
+  assert.equal(actionForKey(press("ArrowLeft", { shiftKey: true }), "page"), "previousPoint");
+});
+
+test("typing, held keys, shortcuts with modifiers and other keys do nothing", () => {
+  assert.equal(actionForKey(press(" "), "text"), null);
+  assert.equal(actionForKey(press("ArrowLeft"), "text"), null);
+  assert.equal(actionForKey(press(" ", { repeat: true }), "page"), null);
+  assert.equal(actionForKey(press("ArrowRight", { repeat: true }), "page"), null);
+  assert.equal(actionForKey(press("ArrowLeft", { metaKey: true }), "page"), null);
+  assert.equal(actionForKey(press("k", { ctrlKey: true }), "page"), null);
+  assert.equal(actionForKey(press("ArrowRight", { altKey: true }), "page"), null);
+  assert.equal(actionForKey(press("j"), "page"), null);
+  assert.equal(actionForKey(press("Escape"), "page"), null);
+});
+
+test("each action drives the player", () => {
+  const { timeline } = sampleShow();
+  const second = timeline.points[1];
+  assert.ok(second);
+  const player = new PlayerController(timeline, new FrameClock(new TestFrames()));
+  runAction(player, "nextBeat");
+  assert.equal(player.getState().time, timeline.segments[1]?.start);
+  runAction(player, "previousBeat");
+  assert.equal(player.getState().time, 0);
+  runAction(player, "nextPoint");
+  assert.deepEqual(player.getState(), { time: second.start, status: "playing" });
+  runAction(player, "toggle");
+  assert.equal(player.getState().status, "paused");
+  runAction(player, "previousPoint");
+  assert.equal(player.getState().time, 0);
+  runAction(player, "play");
+  assert.equal(player.getState().status, "playing");
+});

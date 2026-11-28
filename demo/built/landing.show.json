@@ -1,0 +1,166 @@
+{
+  "beats": [
+    {
+      "kind": "do",
+      "text": "Open the home page",
+      "action": "goto",
+      "find": "",
+      "role": "",
+      "query": "",
+      "value": "/"
+    },
+    {
+      "kind": "do",
+      "text": "Send the empty form",
+      "action": "click",
+      "find": "role",
+      "role": "button",
+      "query": "Request a cleaning",
+      "value": ""
+    },
+    {
+      "kind": "do",
+      "text": "Type a short phone number",
+      "action": "fill",
+      "find": "label",
+      "role": "",
+      "query": "Phone",
+      "value": "555-0147"
+    },
+    {
+      "kind": "do",
+      "text": "Type a name",
+      "action": "fill",
+      "find": "label",
+      "role": "",
+      "query": "Name",
+      "value": "Ann"
+    },
+    {
+      "kind": "do",
+      "text": "Fix the phone number",
+      "action": "fill",
+      "find": "label",
+      "role": "",
+      "query": "Phone",
+      "value": "(212) 555-0147"
+    },
+    {
+      "kind": "do",
+      "text": "Choose the kind of cleaning",
+      "action": "select",
+      "find": "label",
+      "role": "",
+      "query": "Kind of cleaning",
+      "value": "deep"
+    },
+    {
+      "kind": "do",
+      "text": "Send the request",
+      "action": "click",
+      "find": "role",
+      "role": "button",
+      "query": "Request a cleaning",
+      "value": ""
+    },
+    {
+      "kind": "do",
+      "text": "Open the staff page",
+      "action": "goto",
+      "find": "",
+      "role": "",
+      "query": "",
+      "value": "/requests"
+    },
+    {
+      "kind": "do",
+      "text": "Back to the form",
+      "action": "goto",
+      "find": "",
+      "role": "",
+      "query": "",
+      "value": "/"
+    },
+    {
+      "kind": "do",
+      "text": "Type a name",
+      "action": "fill",
+      "find": "label",
+      "role": "",
+      "query": "Name",
+      "value": "Bob"
+    },
+    {
+      "kind": "do",
+      "text": "Same number, other spelling",
+      "action": "fill",
+      "find": "label",
+      "role": "",
+      "query": "Phone",
+      "value": "212-555-0147"
+    },
+    {
+      "kind": "do",
+      "text": "Choose the kind of cleaning",
+      "action": "select",
+      "find": "label",
+      "role": "",
+      "query": "Kind of cleaning",
+      "value": "standard"
+    },
+    {
+      "kind": "do",
+      "text": "Send the second request",
+      "action": "click",
+      "find": "role",
+      "role": "button",
+      "query": "Request a cleaning",
+      "value": ""
+    },
+    {
+      "kind": "do",
+      "text": "Reload the form",
+      "action": "goto",
+      "find": "",
+      "role": "",
+      "query": "",
+      "value": "/"
+    },
+    {
+      "kind": "do",
+      "text": "Type a name",
+      "action": "fill",
+      "find": "label",
+      "role": "",
+      "query": "Name",
+      "value": "Cara"
+    },
+    {
+      "kind": "do",
+      "text": "Third spelling of the same number",
+      "action": "fill",
+      "find": "label",
+      "role": "",
+      "query": "Phone",
+      "value": "+1 212 555 0147"
+    },
+    {
+      "kind": "do",
+      "text": "Choose the kind of cleaning",
+      "action": "select",
+      "find": "label",
+      "role": "",
+      "query": "Kind of cleaning",
+      "value": "deep"
+    },
+    {
+      "kind": "do",
+      "text": "Send the third request",
+      "action": "click",
+      "find": "role",
+      "role": "button",
+      "query": "Request a cleaning",
+      "value": ""
+    }
+  ]
+}

@@ -7,23 +7,30 @@ import { parseArgs } from "node:util";
 import { agentNames, detectSession } from "./agents/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonPort, recappHome, VERSION } from "./config.js";
-import { serve } from "./daemon.js";
-import { withoutSessionVars } from "./env.js";
+import { resetAllowed, withoutSessionVars } from "./env.js";
 
 const USAGE = `RECAPP ${VERSION}
 
 Usage:
-  recapp start [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>]
+  recapp start [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset]
       Prepare a recap of an agent thread. Run it from inside the thread, or pass --session.
+      --reset lets RECAPP run the project's own data reset command before it shows the product.
+  recapp install [--project] [--cwd <dir>]
+      Put the /recapp skill where Claude Code finds it: your skills folder, or with --project the project's .claude/skills.
+  recapp uninstall [--project] [--cwd <dir>]
+      Remove the skill that recapp install put there.
   recapp status
       List recaps and where they stand.
+  recapp narrate <recap id>
+      Add or redo the spoken narration of a recap that is ready, and rebuild its timeline.
   recapp serve
       Run the RECAPP process in the foreground.
   recapp stop
       Stop the RECAPP process.
 
 Environment:
-  RECAPP_PORT (default 4821), RECAPP_HOST (default 127.0.0.1), RECAPP_HOME (default ~/.recapp)`;
+  RECAPP_PORT (default 4821), RECAPP_HOST (default 127.0.0.1), RECAPP_HOME (default ~/.recapp),
+  RECAPP_ALLOW_RESET=1 (the same as --reset), RECAPP_VOICE (off or fake), ELEVENLABS_API_KEY`;
 
 function localUrl(path: string): string {
   return `http://127.0.0.1:${daemonPort()}${path}`;
@@ -52,6 +59,7 @@ async function ensureProcess(): Promise<void> {
   const logPath = join(home, "daemon.log");
   const log = openSync(logPath, "a");
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "serve"], {
+    cwd: home,
     detached: true,
     stdio: ["ignore", log, log],
     env: withoutSessionVars(process.env),
@@ -74,6 +82,7 @@ async function start(args: string[]): Promise<void> {
       cwd: { type: "string" },
       model: { type: "string" },
       language: { type: "string" },
+      reset: { type: "boolean", default: false },
     },
   });
   const cwd = resolve(values.cwd ?? process.cwd());
@@ -90,11 +99,34 @@ async function start(args: string[]): Promise<void> {
   const response = await fetch(localUrl("/api/recaps"), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ session, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null }),
+    body: JSON.stringify({ session, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null, reset: resetAllowed(values.reset, process.env) }),
   });
   const body = (await response.json()) as { url?: string; error?: string };
   if (!response.ok || !body.url) fail(`RECAPP could not start the recap: ${body.error ?? response.statusText}`);
   console.log(`RECAPP is preparing a recap of this thread.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
+}
+
+async function skill(args: string[], remove: boolean): Promise<void> {
+  const { values } = parseArgs({ args, options: { project: { type: "boolean", default: false }, cwd: { type: "string" } } });
+  const { installSkill, Refused, skillDir, skillText, uninstallSkill } = await import("./install.js");
+  const { configDir } = await import("./agents/claude-code.js");
+  const dir = skillDir(values.project ? "project" : "user", configDir(), resolve(values.cwd ?? process.cwd()));
+  try {
+    if (remove) {
+      const result = await uninstallSkill(dir);
+      if (result === "missing") console.log(`The RECAPP skill is not installed in ${dir}. Nothing to remove.`);
+      else if (result === "kept-folder") console.log(`Removed the RECAPP skill from ${dir}. The folder holds other files, so it was kept.`);
+      else console.log(`Removed the RECAPP skill from ${dir}.`);
+      return;
+    }
+    const result = await installSkill(dir, await skillText());
+    const done = { installed: "Installed", updated: "Updated", unchanged: "Already installed:" }[result];
+    console.log(`${done} the RECAPP skill in ${dir}.
+Type /recapp in a Claude Code thread${values.project ? " of this project" : ""} to recap it. A thread that was already open may need a restart to see the skill.`);
+  } catch (error) {
+    if (error instanceof Refused) fail(error.message);
+    throw error;
+  }
 }
 
 async function status(): Promise<void> {
@@ -103,6 +135,16 @@ async function status(): Promise<void> {
   const recaps = (await response.json()) as { id: string; status: string; title: string | null; cwd: string }[];
   if (recaps.length === 0) console.log("No recaps yet.");
   for (const recap of recaps) console.log(`${recap.id}  ${recap.status.padEnd(9)}  ${recap.title ?? "(preparing)"}  ${recap.cwd}`);
+}
+
+async function narrate(args: string[]): Promise<void> {
+  const id = args[0];
+  if (!id || !/^[a-f0-9]{8}$/.test(id)) fail("Name the recap to narrate: recapp narrate <recap id>. recapp status lists them.");
+  await ensureProcess();
+  const response = await fetch(localUrl(`/api/recaps/${id}/narration`), { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  const body = (await response.json()) as { note?: string; duration?: number; error?: string };
+  if (!response.ok) fail(`RECAPP could not narrate the recap: ${body.error ?? response.statusText}`);
+  console.log(`${body.note ?? "Narrated"}.\nThe show now lasts ${Math.round((body.duration ?? 0) / 1000)} s.`);
 }
 
 async function stop(): Promise<void> {
@@ -118,9 +160,13 @@ const [command, ...rest] = process.argv.slice(2);
 
 const commands: Record<string, () => Promise<void>> = {
   start: () => start(rest),
+  install: () => skill(rest, false),
+  uninstall: () => skill(rest, true),
   status,
-  serve,
+  narrate: () => narrate(rest),
+  serve: () => import("./daemon.js").then((module) => module.serve()),
   stop,
+  mcp: () => import("./ask/mcp.js").then((module) => module.serveMcp()),
 };
 
 const action = command === undefined ? undefined : commands[command];

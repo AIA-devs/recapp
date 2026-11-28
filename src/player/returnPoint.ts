@@ -1,0 +1,77 @@
+import type { PlayerController } from "./controller.js";
+
+export class ReturnPoint {
+  private at: number | null;
+  private lastTime: number;
+  private guided = 0;
+  private readonly listeners = new Set<() => void>();
+  private readonly unsubscribe: () => void;
+
+  constructor(
+    private readonly player: PlayerController,
+    initial: number | null = null,
+    private readonly resumeAt: (time: number) => number = (time) => time,
+  ) {
+    this.at = initial;
+    this.lastTime = player.getState().time;
+    this.unsubscribe = player.subscribe(() => this.onPlayer());
+  }
+
+  readonly get = (): number | null => this.at;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  leave(time: number): void {
+    this.guide(() => this.player.pause());
+    if (this.at === null) this.set(time);
+  }
+
+  seek(time: number): void {
+    this.guide(() => this.player.seek(time));
+  }
+
+  back(exact = false): void {
+    const at = this.at;
+    if (at === null) return;
+    this.set(null);
+    this.player.playFrom(exact ? at : this.resumeAt(at));
+  }
+
+  forget(): void {
+    this.set(null);
+  }
+
+  destroy(): void {
+    this.unsubscribe();
+    this.listeners.clear();
+  }
+
+  private guide(action: () => void): void {
+    this.guided++;
+    try {
+      action();
+    } finally {
+      this.guided--;
+      this.lastTime = this.player.getState().time;
+    }
+  }
+
+  private onPlayer(): void {
+    const { time, status } = this.player.getState();
+    const moved = time !== this.lastTime;
+    this.lastTime = time;
+    if (this.at === null || this.guided > 0) return;
+    if (status === "playing" || moved) this.set(null);
+  }
+
+  private set(at: number | null): void {
+    if (at === this.at) return;
+    this.at = at;
+    for (const listener of [...this.listeners]) listener();
+  }
+}

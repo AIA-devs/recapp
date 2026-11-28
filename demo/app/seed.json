@@ -1,0 +1,44 @@
+[
+  {
+    "id": "a1f3c9d2",
+    "title": "Dark mode",
+    "details": "The board is blinding at night. A dark theme that follows the system setting would be enough.",
+    "author": "Maya",
+    "createdAt": "2026-11-21T09:12:00.000Z"
+  },
+  {
+    "id": "b7e20c41",
+    "title": "Export the board to CSV",
+    "details": "So we can paste the list into the weekly review instead of taking screenshots.",
+    "author": "Tom",
+    "createdAt": "2026-11-22T14:40:00.000Z"
+  },
+  {
+    "id": "c94d1a7e",
+    "title": "Keyboard shortcuts",
+    "details": "N for a new idea and / to jump to search. Small thing, big difference.",
+    "author": "Priya",
+    "createdAt": "2026-11-23T08:05:00.000Z"
+  },
+  {
+    "id": "d2b8f6a0",
+    "title": "Post new ideas to Slack",
+    "details": "A message in #product whenever someone adds an idea, so nobody misses them.",
+    "author": "Leo",
+    "createdAt": "2026-11-24T16:30:00.000Z"
+  },
+  {
+    "id": "e5c7093b",
+    "title": "Attach a screenshot to an idea",
+    "details": "A quick mockup often says more than a paragraph of text.",
+    "author": "Ana",
+    "createdAt": "2026-11-25T11:18:00.000Z"
+  },
+  {
+    "id": "f8a64e15",
+    "title": "Weekly digest email",
+    "details": "A short summary of the newest ideas every Monday morning.",
+    "author": "Sam",
+    "createdAt": "2026-11-26T07:55:00.000Z"
+  }
+]

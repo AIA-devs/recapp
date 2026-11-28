@@ -3,8 +3,10 @@ import type { RunningApp } from "../app.js";
 import type { Recap } from "../recap.js";
 import { app } from "./app.js";
 import { brief } from "./brief.js";
+import { narration } from "./narration.js";
 import { script } from "./script.js";
 import { snapshots } from "./snapshots.js";
+import { visuals } from "./visuals.js";
 
 export interface Runtime {
   dir: string;
@@ -15,6 +17,7 @@ export interface StageContext {
   recap: Recap;
   adapter: AgentAdapter;
   runtime: Runtime;
+  signal?: AbortSignal;
   note(text: string): Promise<void>;
 }
 
@@ -24,17 +27,19 @@ export interface Stage {
   run(context: StageContext): Promise<void>;
 }
 
-export const stages: Stage[] = [brief, script, app, snapshots];
+export const stages: Stage[] = [brief, script, visuals, app, snapshots, narration];
 
 export async function runPipeline(
   recap: Recap,
   adapter: AgentAdapter,
   dir: string,
   save: (recap: Recap) => Promise<void>,
+  signal?: AbortSignal,
 ): Promise<void> {
   const runtime: Runtime = { dir, app: null };
   try {
     for (const stage of stages) {
+      if (signal?.aborted) return;
       const state = recap.stages.find((candidate) => candidate.name === stage.name);
       if (!state) continue;
       state.status = "running";
@@ -45,6 +50,7 @@ export async function runPipeline(
           recap,
           adapter,
           runtime,
+          signal,
           async note(text) {
             state.note = text;
             await save(recap);

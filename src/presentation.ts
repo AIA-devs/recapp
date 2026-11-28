@@ -1,4 +1,4 @@
-export type BeatKind = "say" | "do";
+export type BeatKind = "say" | "do" | "show";
 export type ActionName = "goto" | "click" | "fill" | "press" | "select" | "hover";
 export type FindBy = "role" | "label" | "text" | "placeholder" | "css";
 
@@ -10,6 +10,7 @@ export interface Beat {
   role: string;
   query: string;
   value: string;
+  step?: number;
 }
 
 export interface Visual {
@@ -18,11 +19,24 @@ export interface Visual {
   caption: string;
 }
 
+export interface SceneVisual {
+  template: string;
+  data: Record<string, unknown>;
+  steps: Record<string, unknown>[];
+}
+
+export interface PointScene {
+  visual: SceneVisual;
+  stepMs: number[];
+}
+
 export interface Point {
   title: string;
   relatesTo: number[];
   beats: Beat[];
   visual: Visual;
+  template?: string;
+  scene?: PointScene | null;
 }
 
 export interface Presentation {
@@ -36,13 +50,24 @@ export interface Box {
   height: number;
 }
 
+export interface Shot {
+  file: string;
+  url: string;
+}
+
 export interface Snapshot {
   id: number;
   pointIndex: number;
   beatIndex: number;
   file: string;
   url: string;
+  status: number | null;
   box: Box | null;
+  before: Shot | null;
+}
+
+export function beforeFileFor(file: string): string {
+  return file.replace(/\.png$/, "-before.png");
 }
 
 export interface Failure {
@@ -59,6 +84,25 @@ export interface Segment {
   end: number;
   snapshotId: number | null;
   failed: boolean;
+  visualStep: number | null;
+  clip?: SegmentClip | null;
+}
+
+export interface ClipWord {
+  text: string;
+  startMs: number;
+  endMs: number;
+}
+
+export interface SegmentClip {
+  file: string;
+  durationMs: number;
+  words?: ClipWord[];
+}
+
+export interface TimelineClip extends SegmentClip {
+  pointIndex: number;
+  beatIndex: number;
 }
 
 export interface Timeline {
@@ -87,6 +131,17 @@ const BEAT_SCHEMA = {
   },
 } as const;
 
+const SHOW_BEAT_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["kind", "text", "action", "find", "role", "query", "value", "step"],
+  properties: {
+    ...BEAT_SCHEMA.properties,
+    kind: { type: "string", enum: ["say", "do", "show"] },
+    step: { type: "integer" },
+  },
+} as const;
+
 export const BEATS_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -94,27 +149,56 @@ export const BEATS_SCHEMA = {
   properties: { beats: { type: "array", items: BEAT_SCHEMA } },
 } as const;
 
-export const PRESENTATION_SCHEMA = {
+export interface VisualEntry {
+  point: number;
+  template: string;
+  data: Record<string, unknown>;
+  steps: Record<string, unknown>[];
+  beats: Beat[];
+}
+
+export interface ShowAnswer {
+  points: Point[];
+  visuals: VisualEntry[];
+}
+
+export const SHOW_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["points"],
+  required: ["points", "visuals"],
   properties: {
     points: {
       type: "array",
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["title", "relatesTo", "beats", "visual"],
+        required: ["title", "relatesTo", "beats", "visual", "template"],
         properties: {
           title: text,
           relatesTo: { type: "array", items: { type: "integer" } },
-          beats: { type: "array", items: BEAT_SCHEMA },
+          beats: { type: "array", items: SHOW_BEAT_SCHEMA },
           visual: {
             type: "object",
             additionalProperties: false,
             required: ["kind", "source", "caption"],
             properties: { kind: { type: "string", enum: ["none", "mermaid"] }, source: text, caption: text },
           },
+          template: text,
+        },
+      },
+    },
+    visuals: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["point", "template", "data", "steps", "beats"],
+        properties: {
+          point: { type: "integer" },
+          template: text,
+          data: { type: "object" },
+          steps: { type: "array", items: { type: "object" } },
+          beats: { type: "array", items: SHOW_BEAT_SCHEMA },
         },
       },
     },
@@ -125,22 +209,47 @@ const DO_MS = 1200;
 const SAY_MIN_MS = 1500;
 const SAY_PAD_MS = 400;
 const SAY_MS_PER_CHAR = 62;
+export const SHOW_MIN_MS = 1200;
+export const SPOKEN_PAD_MS = 250;
+export const POINT_GAP_MS = 2000;
 
-export function buildTimeline(presentation: Presentation, snapshots: Snapshot[], failures: Failure[]): Timeline {
+export function showLength(point: Point, beat: Beat): number {
+  const needed = beat.step === undefined ? undefined : point.scene?.stepMs[beat.step];
+  return Math.max(SHOW_MIN_MS, Math.ceil(needed ?? 0));
+}
+
+export function beatLength(point: Point, beat: Beat, clip: SegmentClip | null = null): number {
+  if (beat.kind === "do") return DO_MS;
+  if (beat.kind === "show") return showLength(point, beat);
+  if (clip) return Math.ceil(clip.durationMs) + SPOKEN_PAD_MS;
+  return Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);
+}
+
+export function buildTimeline(presentation: Presentation, snapshots: Snapshot[], failures: Failure[], clips: readonly TimelineClip[] = []): Timeline {
   const segments: Segment[] = [];
   const points: { start: number; end: number }[] = [];
+  const lastWithBeats = presentation.points.reduce((last, point, index) => (point.beats.length > 0 ? index : last), -1);
   let clock = 0;
   let current: number | null = null;
   presentation.points.forEach((point, pointIndex) => {
     const start = clock;
+    const steps = point.scene?.visual.steps.length ?? 0;
+    let visualStep: number | null = point.scene ? -1 : null;
     point.beats.forEach((beat, beatIndex) => {
-      const length = beat.kind === "do" ? DO_MS : Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);
+      const found = beat.kind === "say" ? clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex) : undefined;
+      const clip: SegmentClip | null = found ? { file: found.file, durationMs: found.durationMs } : null;
+      if (clip && found?.words && found.words.length > 0) clip.words = found.words;
+      const length = beatLength(point, beat, clip);
       const taken = snapshots.find((snapshot) => snapshot.pointIndex === pointIndex && snapshot.beatIndex === beatIndex);
       if (taken) current = taken.id;
+      if (visualStep !== null && beat.kind === "show" && beat.step !== undefined && beat.step >= 0 && beat.step < steps) visualStep = beat.step;
       const failed = failures.some((failure) => failure.pointIndex === pointIndex && failure.beatIndex === beatIndex);
-      segments.push({ pointIndex, beatIndex, kind: beat.kind, start: clock, end: clock + length, snapshotId: current, failed });
+      const segment: Segment = { pointIndex, beatIndex, kind: beat.kind, start: clock, end: clock + length, snapshotId: current, failed, visualStep };
+      if (clip) segment.clip = clip;
+      segments.push(segment);
       clock += length;
     });
+    if (point.beats.length > 0 && pointIndex < lastWithBeats) clock += POINT_GAP_MS;
     points.push({ start, end: clock });
   });
   return { duration: clock, viewport: { ...VIEWPORT }, segments, points };

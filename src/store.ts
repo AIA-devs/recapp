@@ -4,6 +4,23 @@ import { join } from "node:path";
 import type { SessionRef } from "./agents/types.js";
 import type { Recap, RecapOptions } from "./recap.js";
 
+const RESTARTED = "RECAPP was restarted before this step finished";
+
+export function markInterrupted(recap: Recap): boolean {
+  const running = recap.stages.filter((stage) => stage.status === "running");
+  for (const stage of running) {
+    stage.status = "failed";
+    stage.error = RESTARTED;
+  }
+  if (running.length > 0) return true;
+  if (recap.stages.some((stage) => stage.status === "failed")) return false;
+  const next = recap.stages.find((stage) => stage.status === "pending");
+  if (!next) return false;
+  next.status = "failed";
+  next.error = RESTARTED;
+  return true;
+}
+
 export class RecapStore {
   private readonly recaps = new Map<string, Recap>();
 
@@ -22,13 +39,7 @@ export class RecapStore {
       } catch {
         continue;
       }
-      let interrupted = false;
-      for (const stage of recap.stages) {
-        if (stage.status !== "running" && stage.status !== "pending") continue;
-        stage.status = "failed";
-        stage.error = "RECAPP was restarted before this step finished";
-        interrupted = true;
-      }
+      const interrupted = markInterrupted(recap);
       this.recaps.set(recap.id, recap);
       if (interrupted) await this.save(recap);
     }
@@ -54,6 +65,7 @@ export class RecapStore {
       brief: null,
       copyId: null,
       presentation: null,
+      product: null,
       snapshots: [],
       failures: [],
       timeline: null,

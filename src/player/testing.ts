@@ -1,0 +1,172 @@
+import { buildTimeline, type ActionName, type Beat, type Box, type Failure, type Presentation, type Segment, type Snapshot, type Timeline } from "../presentation.js";
+import type { Clock, FrameScheduler } from "./clock.js";
+import { showOf, type Show, type ShowSource } from "./frame.js";
+
+export class TestFrames implements FrameScheduler {
+  private current = 1000;
+  private nextHandle = 1;
+  private readonly pending = new Map<number, (now: number) => void>();
+
+  now(): number {
+    return this.current;
+  }
+
+  request(callback: (now: number) => void): number {
+    const handle = this.nextHandle++;
+    this.pending.set(handle, callback);
+    return handle;
+  }
+
+  cancel(handle: number): void {
+    this.pending.delete(handle);
+  }
+
+  get waiting(): number {
+    return this.pending.size;
+  }
+
+  advance(ms: number, step = 16): void {
+    let left = ms;
+    while (left > 0) {
+      const delta = Math.min(step, left);
+      left -= delta;
+      this.current += delta;
+      const callbacks = [...this.pending.values()];
+      this.pending.clear();
+      for (const callback of callbacks) callback(this.current);
+    }
+  }
+
+  idle(ms: number): void {
+    this.current += ms;
+  }
+}
+
+const quiet = { kind: "none", source: "", caption: "" } as const;
+
+function act(text: string, action: ActionName, value = ""): Beat {
+  return { kind: "do", text, action, find: action === "goto" ? "" : "role", role: "button", query: text, value };
+}
+
+export const VOTE_BOX: Box = { x: 100, y: 200, width: 40, height: 20 };
+export const NAME_BOX: Box = { x: 500, y: 100, width: 200, height: 30 };
+export const DIAGRAM = "flowchart LR\n  A --> B";
+
+export interface SampleOptions {
+  failFill?: boolean;
+  noBefore?: boolean;
+}
+
+export function sampleSource(options: SampleOptions = {}): ShowSource {
+  const presentation: Presentation = {
+    points: [
+      { title: "Open the board", relatesTo: [1], beats: [act("Open the board", "goto", "/"), say("Here is the board.")], visual: quiet },
+      {
+        title: "Vote",
+        relatesTo: [1],
+        beats: [say("I will vote for the first idea."), act("Vote", "click"), say("It moved up."), act("Type a name", "fill", "Ann"), say("Done.")],
+        visual: quiet,
+      },
+      { title: "How it works", relatesTo: [2], beats: [say("The vote goes to the server and back.")], visual: { kind: "mermaid", source: DIAGRAM, caption: "One vote" } },
+    ],
+  };
+  const snapshots: Snapshot[] = [
+    { id: 0, pointIndex: 0, beatIndex: 0, file: "0000.png", url: "http://localhost:4000/", status: 200, box: null, before: null },
+    {
+      id: 1,
+      pointIndex: 1,
+      beatIndex: 1,
+      file: "0001.png",
+      url: "http://localhost:4000/",
+      status: 200,
+      box: VOTE_BOX,
+      before: options.noBefore ? null : { file: "0001-before.png", url: "http://localhost:4000/#ideas" },
+    },
+  ];
+  if (!options.failFill) {
+    snapshots.push({
+      id: 2,
+      pointIndex: 1,
+      beatIndex: 3,
+      file: "0002.png",
+      url: "http://localhost:4000/?name=Ann",
+      status: 200,
+      box: NAME_BOX,
+      before: options.noBefore ? null : { file: "0002-before.png", url: "http://localhost:4000/" },
+    });
+  }
+  const failures: Failure[] = options.failFill ? [{ pointIndex: 1, beatIndex: 3, message: "No textbox named Type a name" }] : [];
+  return { presentation, timeline: buildTimeline(presentation, snapshots, failures), snapshots, failures };
+}
+
+export function sampleShow(options: SampleOptions = {}): Show {
+  return showOf(sampleSource(options));
+}
+
+export function segmentOf(show: Show, pointIndex: number, beatIndex: number): Segment {
+  const segment = show.timeline.segments.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex);
+  if (!segment) throw new Error(`No segment for ${pointIndex}.${beatIndex}`);
+  return segment;
+}
+
+export function at(segment: Segment, progress: number): number {
+  return segment.start + (segment.end - segment.start) * progress;
+}
+
+export function say(text: string): Beat {
+  return { kind: "say", text, action: "", find: "", role: "", query: "", value: "" };
+}
+
+export function timelineOf(points: Presentation["points"]): Timeline {
+  return buildTimeline({ points }, [], []);
+}
+
+export class ManualClock implements Clock {
+  private time = 0;
+  private running = false;
+  refuse = false;
+  private readonly ticks = new Set<(time: number) => void>();
+  private readonly stops = new Set<() => void>();
+
+  now(): number {
+    return this.time;
+  }
+
+  playing(): boolean {
+    return this.running;
+  }
+
+  play(): void {
+    if (!this.refuse) this.running = true;
+  }
+
+  pause(): void {
+    const was = this.running;
+    this.running = false;
+    if (was) for (const listener of [...this.stops]) listener();
+  }
+
+  seek(time: number): void {
+    this.time = time;
+  }
+
+  tick(listener: (time: number) => void): () => void {
+    this.ticks.add(listener);
+    return () => this.ticks.delete(listener);
+  }
+
+  stopped(listener: () => void): () => void {
+    this.stops.add(listener);
+    return () => this.stops.delete(listener);
+  }
+
+  runOn(ms: number, ticking = true): void {
+    if (!this.running) return;
+    this.time += ms;
+    if (ticking) for (const listener of [...this.ticks]) listener(this.time);
+  }
+
+  stopByItself(): void {
+    this.pause();
+  }
+}

@@ -5,21 +5,35 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { withoutSessionVars } from "../env.js";
-import type { AgentAdapter, AskOptions, AskResult, SessionRef, UserRequest } from "./types.js";
+import { isAutomatic } from "./automatic.js";
+import { ClaudeStreamParser } from "./claude-stream.js";
+import { WORK_TOOLS, workPermissions } from "./claude-work.js";
+import { isMarked, markPrompt } from "./mark.js";
+import { ENVELOPE_SCHEMA, enveloped, schemaProblems, shapeRepairPrompt, withShape } from "./schema.js";
+import type { AgentAdapter, AskOptions, AskResult, SessionRef, StreamOptions, StreamResult, ToolServer, UserRequest } from "./types.js";
 
 const CONVERSATION_LINE = /"type"\s*:\s*"(user|assistant)"/;
+const BOUNDARY_LINE = /"subtype"\s*:\s*"compact_boundary"/;
 const WRAPPER_BLOCKS =
   /<(system-reminder|local-command-caveat|local-command-stdout|local-command-stderr|command-name|command-message|command-args|task-notification)>[\s\S]*?<\/\1>/g;
 const INTERRUPTED = /^\[Request interrupted by user/;
 const FINISHED_STOP_REASONS = new Set(["end_turn", "stop_sequence", "max_tokens", "refusal"]);
 const READ_ONLY_TOOLS = ["Read", "Grep", "Glob"];
 const NO_MCP_SERVERS = JSON.stringify({ mcpServers: {} });
+export const CONFINED = ["--permission-mode", "dontAsk", "--permission-prompts", "none"];
+export const workFlags = (mode: string) => ["--permission-mode", mode, "--permission-prompts", "none"];
 const QUIET_MS = 2000;
 const POLL_MS = 1000;
-const DEFAULT_ASK_TIMEOUT_MS = 15 * 60 * 1000;
+const DEFAULT_ASK_TIMEOUT_MS = 45 * 60 * 1000;
+const DEFAULT_STREAM_TIMEOUT_MS = 15 * 60 * 1000;
+const MAX_SHAPE_REPAIRS = 2;
+const STOP_GRACE_MS = 3000;
+const RESULT_GRACE_MS = 1500;
+const CLOSE_GRACE_MS = 2000;
 
 interface Entry {
   type?: string;
+  subtype?: string;
   isMeta?: boolean;
   isSidechain?: boolean;
   isCompactSummary?: boolean;
@@ -35,7 +49,7 @@ interface ResultMessage {
   session_id?: string;
 }
 
-function configDir(): string {
+export function configDir(): string {
   return process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
 }
 
@@ -63,18 +77,23 @@ function isToolResult(entry: Entry): boolean {
 function requestText(entry: Entry): string | null {
   if (entry.type !== "user" || entry.isMeta || entry.isCompactSummary || isToolResult(entry)) return null;
   const text = plainText(entry.message?.content).replace(WRAPPER_BLOCKS, "").trim();
-  if (text === "" || INTERRUPTED.test(text)) return null;
+  if (text === "" || INTERRUPTED.test(text) || isMarked(text) || isAutomatic(text)) return null;
   return text;
 }
 
-async function* conversationEntries(path: string): AsyncGenerator<Entry> {
+async function* conversationEntries(path: string, boundaries = false): AsyncGenerator<Entry> {
   const lines = createInterface({ input: createReadStream(path, { encoding: "utf8" }), crlfDelay: Infinity });
   for await (const line of lines) {
-    if (!CONVERSATION_LINE.test(line)) continue;
+    const boundary = boundaries && BOUNDARY_LINE.test(line);
+    if (!boundary && !CONVERSATION_LINE.test(line)) continue;
     let entry: Entry;
     try {
       entry = JSON.parse(line) as Entry;
     } catch {
+      continue;
+    }
+    if (boundary && entry.type === "system" && entry.subtype === "compact_boundary") {
+      yield entry;
       continue;
     }
     if (entry.type !== "user" && entry.type !== "assistant") continue;
@@ -130,8 +149,12 @@ interface ProcessOutput {
   timedOut: boolean;
 }
 
-function run(bin: string, args: string[], cwd: string, input: string, timeoutMs: number): Promise<ProcessOutput> {
+function run(bin: string, args: string[], cwd: string, input: string, timeoutMs: number, signal?: AbortSignal): Promise<ProcessOutput> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("Claude Code was stopped before it started"));
+      return;
+    }
     const child = spawn(bin, args, { cwd, env: withoutSessionVars(process.env), stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
@@ -140,15 +163,20 @@ function run(bin: string, args: string[], cwd: string, input: string, timeoutMs:
       timedOut = true;
       child.kill("SIGTERM");
     }, timeoutMs);
+    const onAbort = () => child.kill("SIGTERM");
+    signal?.addEventListener("abort", onAbort, { once: true });
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => (stdout += chunk));
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk));
     child.on("error", (error) => {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       reject(new Error(`Could not run ${bin}: ${error.message}`));
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      resolve({ stdout, stderr, code, timedOut });
+      signal?.removeEventListener("abort", onAbort);
+      if (signal?.aborted) reject(new Error("Claude Code was stopped"));
+      else resolve({ stdout, stderr, code, timedOut });
     });
     child.stdin.on("error", () => {});
     child.stdin.end(input);
@@ -176,6 +204,169 @@ function structuredData(result: ResultMessage): unknown {
   }
 }
 
+function claudeBin(session: SessionRef): string {
+  return process.env.RECAPP_CLAUDE_BIN ?? session.agentBin ?? "claude";
+}
+
+export function toolServerConfig(servers: Record<string, ToolServer>): string {
+  const mcpServers: Record<string, object> = {};
+  for (const [name, server] of Object.entries(servers)) mcpServers[name] = { type: "stdio", command: server.command, args: server.args };
+  return JSON.stringify({ mcpServers });
+}
+
+export function streamArgs(options: Omit<StreamOptions, "onText">): string[] {
+  const args = [
+    "-p",
+    "--resume",
+    options.copyId,
+    "--output-format",
+    "stream-json",
+    "--include-partial-messages",
+    "--verbose",
+    "--tools",
+    (options.tools ?? (options.work ? WORK_TOOLS : READ_ONLY_TOOLS)).join(","),
+    "--strict-mcp-config",
+    "--mcp-config",
+    toolServerConfig(options.toolServers ?? {}),
+    ...(options.work ? workFlags(options.work.mode) : CONFINED),
+  ];
+  if (options.allowedTools && options.allowedTools.length > 0) args.push("--allowedTools", options.allowedTools.join(","));
+  if (options.model) args.push("--model", options.model);
+  return args;
+}
+
+function signalRun(child: ReturnType<typeof spawn>, group: boolean, signal: NodeJS.Signals): void {
+  try {
+    if (group && child.pid !== undefined) process.kill(-child.pid, signal);
+    else child.kill(signal);
+  } catch {}
+}
+
+function streamRun(session: SessionRef, prompt: string, options: StreamOptions): Promise<StreamResult> {
+  const what = options.work ? "work" : "answer";
+  return new Promise((resolve, reject) => {
+    if (options.signal?.aborted) {
+      reject(new Error(`The ${what} was stopped`));
+      return;
+    }
+    const bin = claudeBin(session);
+    const started = Date.now();
+    const group = options.work !== undefined;
+    const child = spawn(bin, streamArgs(options), {
+      cwd: session.cwd,
+      env: { ...withoutSessionVars(process.env), ...options.env },
+      stdio: ["pipe", "pipe", "pipe"],
+      detached: group,
+    });
+    if (child.pid !== undefined) options.onSpawn?.(child.pid);
+    const parser = new ClaudeStreamParser();
+    let streamed = "";
+    let result: { text: string; isError: boolean; sessionId: string | null } | null = null;
+    let stderr = "";
+    let stopped: string | null = null;
+    let killTimer: NodeJS.Timeout | null = null;
+    let endTimer: NodeJS.Timeout | null = null;
+    const end = () => {
+      if (killTimer) return;
+      signalRun(child, group, "SIGTERM");
+      killTimer = setTimeout(() => signalRun(child, group, "SIGKILL"), STOP_GRACE_MS);
+    };
+    const stop = (reason: string) => {
+      if (stopped) return;
+      stopped = reason;
+      end();
+    };
+    const timeoutMs = options.timeoutMs ?? DEFAULT_STREAM_TIMEOUT_MS;
+    const timer = setTimeout(() => stop(`Claude Code did not finish the ${what} within ${Math.round(timeoutMs / 1000)} s`), timeoutMs);
+    const onAbort = () => stop(`The ${what} was stopped`);
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    const cleanup = () => {
+      clearTimeout(timer);
+      if (killTimer) clearTimeout(killTimer);
+      if (endTimer) clearTimeout(endTimer);
+      options.signal?.removeEventListener("abort", onAbort);
+      if (group) signalRun(child, true, "SIGTERM");
+    };
+    const lines = createInterface({ input: child.stdout.setEncoding("utf8"), crlfDelay: Infinity });
+    lines.on("line", (line) => {
+      for (const event of parser.line(line)) {
+        if (event.type === "text") {
+          streamed += event.delta;
+          options.onText(event.delta);
+        } else if (event.type === "tool") {
+          options.onTool?.(event.name);
+        } else if (event.type === "result") {
+          result = event;
+          if (group && !endTimer) endTimer = setTimeout(end, RESULT_GRACE_MS);
+        }
+      }
+    });
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr = (stderr + chunk).slice(-4000)));
+    child.on("exit", () => {
+      if (!group) return;
+      setTimeout(() => {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+      }, CLOSE_GRACE_MS).unref();
+    });
+    child.on("error", (error) => {
+      cleanup();
+      reject(new Error(`Could not run ${bin}: ${error.message}`));
+    });
+    child.on("close", (code) => {
+      cleanup();
+      lines.close();
+      const durationMs = Date.now() - started;
+      if (stopped) return reject(new Error(stopped));
+      const final = result as { text: string; isError: boolean; sessionId: string | null } | null;
+      if (!final) return reject(new Error(`Claude Code exited with code ${code} and no result. ${stderr.trim().slice(-600)}`));
+      if (final.isError) return reject(new Error(`Claude Code reported an error: ${final.text.slice(0, 600)}`));
+      if (streamed === "" && final.text !== "") {
+        streamed = final.text;
+        options.onText(final.text);
+      }
+      resolve({ text: streamed, copyId: final.sessionId ?? options.copyId, durationMs });
+    });
+    child.stdin.on("error", () => {});
+    child.stdin.end(markPrompt(prompt));
+  });
+}
+
+async function askOnce(session: SessionRef, prompt: string, schema: object, options: AskOptions): Promise<AskResult<unknown>> {
+  const bin = claudeBin(session);
+  const args = [
+    "-p",
+    "--resume",
+    ...(options.copyId ? [options.copyId] : [session.sessionId, "--fork-session"]),
+    "--output-format",
+    "json",
+    "--json-schema",
+    JSON.stringify(schema),
+    "--tools",
+    (options.tools ?? READ_ONLY_TOOLS).join(","),
+    "--strict-mcp-config",
+    "--mcp-config",
+    NO_MCP_SERVERS,
+    ...CONFINED,
+  ];
+  if (options.model) args.push("--model", options.model);
+  const started = Date.now();
+  const output = await run(bin, args, session.cwd, markPrompt(prompt), options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS, options.signal);
+  const durationMs = Date.now() - started;
+  if (output.timedOut) throw new Error(`Claude Code did not answer within ${Math.round(durationMs / 1000)} s`);
+  const result = parseResult(output.stdout);
+  if (!result) {
+    const detail = (output.stderr || output.stdout).trim().slice(-600);
+    throw new Error(`Claude Code exited with code ${output.code} and no result. ${detail}`);
+  }
+  if (result.is_error) throw new Error(`Claude Code reported an error: ${String(result.result ?? "").slice(0, 600)}`);
+  const data = structuredData(result);
+  if (data === undefined) throw new Error("Claude Code answered without the structured recap");
+  const copyId = result.session_id ?? options.copyId;
+  if (!copyId) throw new Error("Claude Code did not say which session the copy is");
+  return { data, copyId, durationMs };
+}
+
 export const claudeCode: AgentAdapter = {
   name: "claude-code",
 
@@ -195,12 +386,17 @@ export const claudeCode: AgentAdapter = {
   async userRequests(session) {
     const path = await findTranscript(session.sessionId);
     const requests: UserRequest[] = [];
-    for await (const entry of conversationEntries(path)) {
+    let compacted = 0;
+    for await (const entry of conversationEntries(path, true)) {
+      if (entry.type === "system") {
+        compacted = requests.length;
+        continue;
+      }
       const text = requestText(entry);
       if (text === null) continue;
       requests.push({ index: requests.length + 1, text, timestamp: entry.timestamp ?? null });
     }
-    return requests;
+    return requests.map((request, position) => (position < compacted ? { ...request, summarized: true } : request));
   },
 
   async waitUntilIdle(session, timeoutMs) {
@@ -224,36 +420,31 @@ export const claudeCode: AgentAdapter = {
   },
 
   async ask<T>(session: SessionRef, prompt: string, schema: object, options: AskOptions = {}): Promise<AskResult<T>> {
-    const bin = process.env.RECAPP_CLAUDE_BIN ?? session.agentBin ?? "claude";
-    const args = [
-      "-p",
-      "--resume",
-      ...(options.copyId ? [options.copyId] : [session.sessionId, "--fork-session"]),
-      "--output-format",
-      "json",
-      "--json-schema",
-      JSON.stringify(schema),
-      "--tools",
-      (options.tools ?? READ_ONLY_TOOLS).join(","),
-      "--strict-mcp-config",
-      "--mcp-config",
-      NO_MCP_SERVERS,
-    ];
-    if (options.model) args.push("--model", options.model);
+    if (!enveloped(schema)) return (await askOnce(session, prompt, schema, options)) as AskResult<T>;
     const started = Date.now();
-    const output = await run(bin, args, session.cwd, prompt, options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS);
-    const durationMs = Date.now() - started;
-    if (output.timedOut) throw new Error(`Claude Code did not answer within ${Math.round(durationMs / 1000)} s`);
-    const result = parseResult(output.stdout);
-    if (!result) {
-      const detail = (output.stderr || output.stdout).trim().slice(-600);
-      throw new Error(`Claude Code exited with code ${output.code} and no result. ${detail}`);
+    const deadline = started + (options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS);
+    let copyId = options.copyId;
+    let text = withShape(prompt, schema);
+    for (let attempt = 0; ; attempt++) {
+      const left = deadline - Date.now();
+      if (left <= 0) throw new Error(`Claude Code did not give an answer that fits within ${Math.round((deadline - started) / 1000)} s`);
+      const reply = await askOnce(session, text, ENVELOPE_SCHEMA, { ...options, copyId, timeoutMs: left });
+      copyId = reply.copyId;
+      const answer = (reply.data as { answer?: unknown } | null)?.answer;
+      const problems = schemaProblems(answer, schema);
+      if (problems.length === 0) return { data: answer as T, copyId, durationMs: Date.now() - started };
+      if (attempt >= MAX_SHAPE_REPAIRS) {
+        throw new Error(`The copy's answer did not fit its schema after ${attempt + 1} tries: ${problems.slice(0, 5).join("; ")}`);
+      }
+      text = shapeRepairPrompt(problems);
     }
-    if (result.is_error) throw new Error(`Claude Code reported an error: ${String(result.result ?? "").slice(0, 600)}`);
-    const data = structuredData(result);
-    if (data === undefined) throw new Error("Claude Code answered without the structured recap");
-    const copyId = result.session_id ?? options.copyId;
-    if (!copyId) throw new Error("Claude Code did not say which session the copy is");
-    return { data: data as T, copyId, durationMs };
+  },
+
+  stream(session, prompt, options) {
+    return streamRun(session, prompt, options);
+  },
+
+  workPermissions(session) {
+    return workPermissions(session.cwd);
   },
 };
