@@ -220,10 +220,20 @@ export class Viewer {
     this.marqueeRect = null;
   }
 
+  private endHover(): void {
+    if (!this.hover) return;
+    this.hover = null;
+    this.hooks.invalidate();
+  }
+
+  hovered(): string | null {
+    return this.hover?.id ?? null;
+  }
+
   afterStep(sceneChanged: boolean): void {
+    this.endHover();
     if (sceneChanged) {
       this.selection = [];
-      this.hover = null;
       this.focus = null;
     }
     this.prune();
@@ -243,6 +253,7 @@ export class Viewer {
     if (this.open !== undefined) {
       this.openMove = { from: this.effectiveOpen(), start: now };
       this.open = undefined;
+      this.endHover();
       this.prune();
       this.sync();
     }
@@ -253,7 +264,10 @@ export class Viewer {
   private setOpen(open: string | null, camera: CameraTarget): void {
     const from = this.effectiveOpen();
     this.open = open;
-    if (from !== open) this.openMove = { from, start: this.now() };
+    if (from !== open) {
+      this.openMove = { from, start: this.now() };
+      this.endHover();
+    }
     this.prune();
     this.sync();
     this.moveCamera(camera);
@@ -598,7 +612,10 @@ export class Viewer {
     if (opened) {
       const from = this.effectiveOpen();
       this.open = opened.before;
-      if (from !== this.effectiveOpen()) this.openMove = { from, start: this.now() };
+      if (from !== this.effectiveOpen()) {
+        this.openMove = { from, start: this.now() };
+        this.endHover();
+      }
       this.prune();
       this.sync();
     }
