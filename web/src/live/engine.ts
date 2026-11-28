@@ -182,7 +182,8 @@ export class LiveEngine {
     if (this.embedded()) {
       const segment = attached.show.timeline.segments[frame.segmentIndex];
       const own = segment?.kind === "do" ? (segment.snapshotId ?? null) : null;
-      const target = actingTarget({ acting: frame.acting, progress: frame.progress, own }, restoreTarget(frame.picture, attached.steps));
+      const action = attached.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "";
+      const target = actingTarget({ acting: frame.acting, progress: frame.progress, own, action }, restoreTarget(frame.picture, attached.steps));
       this.embed.follow(target, state.status === "playing");
       if (frame.acting && own !== null && frame.progress < ACT_AT) this.embed.aimAt(own);
       return;
