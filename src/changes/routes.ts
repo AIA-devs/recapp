@@ -74,8 +74,8 @@ export function changeTextFrom(body: Record<string, unknown>): string {
   return cleanText(body.text);
 }
 
-export function reviewedFrom(body: Record<string, unknown>): { reviewed: Reviewed[]; mode: string } {
-  const { ids, texts, mode } = body;
+export function reviewedFrom(body: Record<string, unknown>): { reviewed: Reviewed[]; mode: string; prompt: string } {
+  const { ids, texts, mode, prompt } = body;
   if (!Array.isArray(ids) || ids.length === 0) throw new RequestError(400, 'Send "ids", the change requests to carry out');
   if (ids.length > MAX_SEND) throw new RequestError(400, `At most ${MAX_SEND} change requests can be sent at once`);
   if (!ids.every((id): id is string => typeof id === "string" && CHANGE_ID.test(id))) throw new RequestError(400, '"ids" must list change request ids');
@@ -83,7 +83,8 @@ export function reviewedFrom(body: Record<string, unknown>): { reviewed: Reviewe
     throw new RequestError(400, 'Send "texts", the text of each listed request as it was reviewed');
   }
   if (typeof mode !== "string" || mode === "") throw new RequestError(400, 'Send "mode", the permission mode the review showed');
-  return { reviewed: ids.map((id, index) => ({ id, text: texts[index] as string })), mode };
+  if (typeof prompt !== "string" || prompt === "") throw new RequestError(400, 'Send "prompt", exactly what the review showed would go to the copy');
+  return { reviewed: ids.map((id, index) => ({ id, text: texts[index] as string })), mode, prompt };
 }
 
 export function changeRoutes(options: ChangeRoutesOptions): ChangeRoutes {
@@ -135,7 +136,7 @@ export function changeRoutes(options: ChangeRoutesOptions): ChangeRoutes {
         if (notReady(recap)) throw new RequestError(409, "Change requests can be noted once the show of this recap is ready.");
         const text = changeTextFrom(body);
         const { at } = parseQuestion({ text, at: body.at }, recap);
-        sendJson(res, 201, await service.add(recap.id, text, at));
+        sendJson(res, 201, await service.add(recap.id, text, at, body.live === true));
         return true;
       }
       throw new RequestError(405, "Use GET or POST");
@@ -146,8 +147,8 @@ export function changeRoutes(options: ChangeRoutesOptions): ChangeRoutes {
       if (method !== "POST") throw new RequestError(405, "Use POST");
       const recap = recapFor(send[1] ?? "");
       mayConfirm(req);
-      const { reviewed, mode } = reviewedFrom(await readJson(req, MAX_SEND_BYTES));
-      sendJson(res, 202, { runId: await service.send(recap.id, reviewed, mode) });
+      const { reviewed, mode, prompt } = reviewedFrom(await readJson(req, MAX_SEND_BYTES));
+      sendJson(res, 202, { runId: await service.send(recap.id, reviewed, mode, prompt) });
       return true;
     }
 

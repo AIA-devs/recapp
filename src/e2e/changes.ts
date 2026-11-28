@@ -4,7 +4,8 @@ import { chromium, type Browser, type BrowserContext, type Locator, type Page } 
 import type { Moment, Question } from "../ask/types.js";
 import { PROMPT_MARK } from "../agents/mark.js";
 import { CONFIRM_HERE } from "../changes/routes.js";
-import type { ChangeRequest } from "../changes/types.js";
+import { markedProcesses, markOf } from "../changes/processes.js";
+import type { ChangeRequest, WorkRun } from "../changes/types.js";
 import { momentOf } from "../conversation/moment.js";
 import { frameAt, showOf } from "../player/frame.js";
 import type { Recap } from "../recap.js";
@@ -336,6 +337,18 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     await page.waitForTimeout(400);
     const landed = Number(await page.locator('[data-testid="player"]').getAttribute("data-time"));
     expect(Math.abs(landed - target) < 300, `clicking the moment of the change request left the player at ${landed} ms, not ${target}`);
+    const backs = page.locator('[data-testid="back-to-show"]:visible');
+    const backCount = await backs.count();
+    if (expect(backCount === 1, `after a card's moment, ${backCount} "Back to the show" controls are on screen instead of one`)) {
+      const inTab = (await page.locator('[data-testid="panel-changes"] [data-testid="back-to-show"]:visible').count()) === 1;
+      log(`changes: one "Back to the show" control is on screen, ${inTab ? "in the Changes tab" : "in the live frame"}`);
+      await shoot(page, "changes-06-back-to-show.png");
+      await backs.click();
+      await page.waitForTimeout(600);
+      const resumed = await page.locator('[data-testid="player"]').getAttribute("data-status");
+      expect(resumed === "playing", `"Back to the show" from the Changes tab left the show ${resumed}`);
+      if (resumed === "playing") await page.click('[data-testid="play"]');
+    }
 
     await item.locator('[data-testid="change-edit"]').click();
     await item.locator('[data-testid="change-field"]').fill(EDITED);
@@ -417,6 +430,13 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     await page.locator(`[data-testid="change"][data-id="${noted.id}"]:is([data-status="done"], [data-status="failed"])`).waitFor({ timeout: WORK_TIMEOUT_MS });
     await page.locator('[data-testid="work"][data-phase="finished"]').waitFor({ timeout: 30_000 });
     const tookMs = Date.now() - sent;
+    const record = JSON.parse(await readFile(join(check.home, "recaps", recap.id, "changes.json"), "utf8")) as { runs: WorkRun[] };
+    const ran = record.runs[record.runs.length - 1];
+    expect(ran?.mode === shownMode, `the copy ran in ${ran?.mode} mode while the confirmation showed ${shownMode}`);
+    expect(ran?.prompt === prompt, "what the copy received is not the text the confirmation showed");
+    const leftOver = ran ? markedProcesses(markOf(recap.id, ran.id)) : [];
+    expect(leftOver.length === 0, `${leftOver.length} processes still carry the mark of the work: ${leftOver.map((found) => found.pid).join(", ")}`);
+    log(`changes: the copy ran in ${ran?.mode} mode with exactly the text the confirmation showed, and no process carries its mark`);
     const final = (await api<ChangeRequest[]>(base, `${prefix}/changes`)).body.find((change) => change.id === noted.id);
     const report = ((await page.locator('[data-testid="work-text"]').textContent().catch(() => "")) ?? "").trim();
     const summary = ((await page.locator('[data-testid="work-summary"]').textContent().catch(() => "")) ?? "").trim();

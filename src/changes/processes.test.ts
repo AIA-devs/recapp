@@ -28,7 +28,9 @@ test("finds what a run started by its mark, even after it left the run's process
     );
     assert.deepEqual(groupsOf(found), [{ group: escaped.pid, startTime: startTimeOf(escaped.pid ?? 0) }]);
     assert.equal(await stopMarked(mark, [], 2000), 1);
-    assert.equal(alive(escaped.pid ?? 0), false);
+    const gone = Date.now() + 3000;
+    while (startTimeOf(escaped.pid ?? 0) !== null && Date.now() < gone) await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(startTimeOf(escaped.pid ?? 0), null, "the marked process is gone or only waits to be reaped");
     assert.equal(alive(other.pid ?? 0), true);
   } finally {
     try {

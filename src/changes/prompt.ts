@@ -10,10 +10,11 @@ export interface PromptRecap {
 }
 
 const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const RESERVED = /^(?:RECAPP_.*|PATH|HOME|NODE_OPTIONS|LD_.*|CLAUDE_.*|CLAUDECODE|ANTHROPIC_.*)$/i;
 
 export function portVariable(recap: PromptRecap): string | null {
   const name = recap.brief?.run.portEnv.trim() ?? "";
-  return VARIABLE.test(name) ? name : null;
+  return VARIABLE.test(name) && !RESERVED.test(name) ? name : null;
 }
 
 export interface PromptChange {

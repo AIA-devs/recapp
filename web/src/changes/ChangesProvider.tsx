@@ -8,6 +8,7 @@ import type { ChangeRequest, Mismatch } from "../../../src/changes/types.js";
 import { momentOf } from "../../../src/conversation/moment.js";
 import type { RecapView } from "../../../src/recap.js";
 import { useConversation } from "../ask/ConversationProvider";
+import { useLive } from "../live/LiveProvider";
 import { useReturnToShow, type ReturnToShow } from "../player/ReturnToShow";
 import { useMoment, useShowControls, type Moment, type ShowControls } from "../player/ShowProvider";
 
@@ -90,6 +91,9 @@ export function ChangesProvider({ recap, children }: { recap: RecapView; childre
   const momentRef = useRef<Moment | null>(moment);
   momentRef.current = moment;
   const returnToShow = useReturnToShow();
+  const live = useLive();
+  const onLiveRef = useRef(false);
+  onLiveRef.current = live?.view === "live";
   const returnRef = useRef<ReturnToShow | null>(returnToShow);
   returnRef.current = returnToShow;
 
@@ -135,7 +139,7 @@ export function ChangesProvider({ recap, children }: { recap: RecapView; childre
       const at = momentOf(show.show, shown.frame);
       if (returnRef.current) returnRef.current.leave(at.time);
       else show.player.pause();
-      return keep(await call<ChangeRequest>(changesUrl(recapId), "POST", { text: text.trim(), at }));
+      return keep(await call<ChangeRequest>(changesUrl(recapId), "POST", { text: text.trim(), at, live: onLiveRef.current }));
     },
     [recapId, keep],
   );
@@ -171,6 +175,7 @@ export function ChangesProvider({ recap, children }: { recap: RecapView; childre
         ids: frozen.items.map((item) => item.id),
         texts: frozen.items.map((item) => item.text),
         mode: frozen.mode,
+        prompt: frozen.prompt,
       });
       if (!done.ok) return done.status === 409 ? { ...done, refused: refusedOf(done.body) } : done;
       return { ok: true, value: typeof done.value?.runId === "string" ? done.value.runId : "" };
