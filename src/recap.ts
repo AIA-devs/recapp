@@ -62,6 +62,19 @@ export interface Recap {
   timeline: Timeline | null;
 }
 
+export type RecapStatus = "preparing" | "ready" | "failed";
+
+export type RecapView = Recap & { status: RecapStatus };
+
+export interface RecapSummary {
+  id: string;
+  createdAt: string;
+  agent: string;
+  cwd: string;
+  title: string | null;
+  status: RecapStatus;
+}
+
 const text = { type: "string" } as const;
 const numbers = { type: "array", items: { type: "integer" } } as const;
 

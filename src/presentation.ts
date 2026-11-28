@@ -36,6 +36,11 @@ export interface Box {
   height: number;
 }
 
+export interface Shot {
+  file: string;
+  url: string;
+}
+
 export interface Snapshot {
   id: number;
   pointIndex: number;
@@ -44,6 +49,11 @@ export interface Snapshot {
   url: string;
   status: number | null;
   box: Box | null;
+  before: Shot | null;
+}
+
+export function beforeFileFor(file: string): string {
+  return file.replace(/\.png$/, "-before.png");
 }
 
 export interface Failure {

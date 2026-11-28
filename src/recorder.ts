@@ -1,7 +1,7 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
-import { VIEWPORT, type Beat, type Box, type Snapshot } from "./presentation.js";
+import { beforeFileFor, VIEWPORT, type Beat, type Box, type Shot, type Snapshot } from "./presentation.js";
 
 const TARGET_TIMEOUT_MS = 4000;
 const ACTION_TIMEOUT_MS = 6000;
@@ -45,24 +45,35 @@ function locate(page: Page, beat: Beat): Locator {
   }
 }
 
-async function target(page: Page, beat: Beat): Promise<{ locator: Locator; box: Box | null }> {
+export function insideProduct(value: string, productUrl: string): string {
+  const product = new URL(productUrl);
+  const wanted = URL.canParse(value || "/", product) ? new URL(value || "/", product) : null;
+  if (!wanted || wanted.origin !== product.origin) {
+    throw new Error(`Only addresses of the product at ${product.origin} can be opened, and "${value}" is not one of them`);
+  }
+  return wanted.toString();
+}
+
+async function target(page: Page, beat: Beat): Promise<Locator> {
   const locator = locate(page, beat).first();
   await locator.waitFor({ state: "visible", timeout: TARGET_TIMEOUT_MS });
   await locator.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS });
-  return { locator, box: await locator.boundingBox() };
+  return locator;
 }
 
-async function perform(page: Page, beat: Beat, baseUrl: string): Promise<Box | null> {
+async function perform(page: Page, beat: Beat, baseUrl: string, onTarget?: () => Promise<void>): Promise<Box | null> {
   const options = { timeout: ACTION_TIMEOUT_MS };
   if (beat.action === "goto") {
-    await page.goto(new URL(beat.value || "/", baseUrl).toString(), { waitUntil: "load", timeout: NAVIGATION_TIMEOUT_MS });
+    await page.goto(insideProduct(beat.value, baseUrl), { waitUntil: "load", timeout: NAVIGATION_TIMEOUT_MS });
     return null;
   }
   if (beat.action === "press") {
     await page.keyboard.press(beat.value);
     return null;
   }
-  const { locator, box } = await target(page, beat);
+  const locator = await target(page, beat);
+  await onTarget?.();
+  const box = await locator.boundingBox();
   if (beat.action === "click") await locator.click(options);
   else if (beat.action === "fill") await locator.fill(beat.value, options);
   else if (beat.action === "select") await locator.selectOption(beat.value, options);
@@ -88,9 +99,9 @@ export function ariaFileOf(snapshotFile: string): string {
   return snapshotFile.replace(/\.png$/, ".aria.yml");
 }
 
-export async function runBeat(page: Page, beat: Beat, baseUrl: string): Promise<Box | null> {
+export async function runBeat(page: Page, beat: Beat, baseUrl: string, onTarget?: () => Promise<void>): Promise<Box | null> {
   try {
-    const box = await perform(page, beat, baseUrl);
+    const box = await perform(page, beat, baseUrl, onTarget);
     await settle(page);
     return box;
   } catch (error) {
@@ -134,12 +145,20 @@ export class Recorder {
   }
 
   async run(pointIndex: number, beatIndex: number, beat: Beat, baseUrl: string): Promise<Snapshot> {
-    const box = await runBeat(this.page, beat, baseUrl);
+    const beforeFile = beforeFileFor(`${String(this.count).padStart(4, "0")}.png`);
+    const taken: { before: Shot | null } = { before: null };
+    const box = await runBeat(this.page, beat, baseUrl, async () => {
+      await this.page.screenshot({ path: join(this.dir, beforeFile), type: "png" });
+      taken.before = { file: beforeFile, url: this.page.url() };
+    }).catch(async (error: unknown) => {
+      await rm(join(this.dir, beforeFile), { force: true });
+      throw error;
+    });
     const id = this.count++;
     const file = `${String(id).padStart(4, "0")}.png`;
     await this.page.screenshot({ path: join(this.dir, file), type: "png" });
     const aria = await ariaOf(this.page);
     if (aria !== "") await writeFile(join(this.dir, ariaFileOf(file)), aria);
-    return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box };
+    return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box, before: taken.before };
   }
 }

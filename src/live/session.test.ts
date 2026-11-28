@@ -118,7 +118,7 @@ test("the page is restored exactly, continued without starting over, and says wh
 
   await live.restore(1);
   const first = live.status();
-  assert.deepEqual([first.state, first.snapshotId, first.offScript, first.error], ["ready", 1, false, null]);
+  assert.deepEqual([first.state, first.snapshotId, first.offScript, first.warning, first.error], ["ready", 1, false, null, null]);
   assert.equal(new URL(first.url ?? "").pathname, "/");
   const origin = new URL(first.url ?? "").origin;
   const seen = await live.look();
@@ -133,7 +133,7 @@ test("the page is restored exactly, continued without starting over, and says wh
   assert.equal(live.status().offScript, false, "looking and taking a picture keep the page on the script");
 
   await live.restore(2);
-  assert.deepEqual([live.status().snapshotId, live.status().error], [2, null]);
+  assert.deepEqual([live.status().snapshotId, live.status().warning], [2, null]);
   assert.equal(await (await fetch(`${origin}/count`)).text(), "2", "going one snapshot on plays one action, not the whole show again");
 
   await live.restore(2);
@@ -148,8 +148,9 @@ test("the page is restored exactly, continued without starting over, and says wh
   await live.restore(0);
   const back = live.status();
   assert.deepEqual([back.state, back.snapshotId, back.offScript], ["ready", 0, false]);
-  assert.match(back.error ?? "", /not exactly at snapshot 0: its content is not what was recorded/);
-  assert.match(back.error ?? "", /cannot undo changes to the data/);
+  assert.match(back.warning ?? "", /not exactly at snapshot 0: its content is not what was recorded/);
+  assert.match(back.warning ?? "", /cannot undo changes to the data/);
+  assert.equal(back.error, null);
 
   await assert.rejects(live.act(act("Press a button that is not there", "click", { find: "role", role: "button", query: "Remove" })), StepError);
   await assert.rejects(live.restore(9), /no snapshot 9/);
@@ -165,7 +166,7 @@ test("restore, act, look and screenshot each wake a sleeping session and wait un
   assert.deepEqual([live.status().state, live.status().snapshotId, live.status().offScript], ["ready", null, true]);
 
   for (const value of ["//127.0.0.1:1/", "/\\127.0.0.1:1/", "http://localhost:1/", "file:///etc/hostname"]) {
-    await assert.rejects(live.act(act("Open another service", "goto", { value })), /only opens addresses of the product/, value);
+    await assert.rejects(live.act(act("Open another service", "goto", { value })), /Only addresses of the product/, value);
   }
   assert.equal((await live.look()).url, done.url, "a refused address leaves the page where it was");
 

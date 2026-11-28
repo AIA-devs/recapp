@@ -125,9 +125,12 @@ interface LiveStatus {
   snapshotId: number | null;
   offScript: boolean;
   url: string | null;
+  warning: string | null;
   error: string | null;
 }
 ```
+
+`warning` is set when the page is ready but may not be exactly what the snapshot recorded, with the reason in plain words. `error` is set only when the session failed.
 
 `snapshotId` is the snapshot whose state the page was last brought to. `offScript` turns true when the viewer or the copy acts on the page after that.
 
@@ -142,6 +145,8 @@ interface LiveStatus {
     - `{ "type": "key", "action": "down" | "up", "key": "Enter", "code": "Enter", "shift": false, "control": false, "alt": false, "meta": false }`
     - `{ "type": "text", "text": "hello" }` for typed or pasted text.
 - The session sleeps after preparation and after ten idle minutes. Nothing of it runs while asleep.
+- Replaying the show cannot undo what earlier actions changed in the product's data. The brief may name a `reset` command: one that puts the product's data back to a known state, given only when the project already has such a command. RECAPP runs it before recording the show and before a replay from a clean browser, and only when the person allowed it with `recapp start --reset` or `RECAPP_ALLOW_RESET=1`. Without that the page is brought as close as replay allows and `warning` says so.
+- Every `goto`, in the show, in a replay and in `act`, stays on the product's own origin.
 
 For code inside the local process, `src/live/index.ts` exports:
 
@@ -151,12 +156,22 @@ interface LivePage {
   restore(snapshotId: number): Promise<void>;
   act(beat: Beat): Promise<{ url: string; status: number | null }>;
   look(): Promise<{ url: string; title: string; aria: string }>;
+  screenshot(): Promise<Buffer>;
 }
 
 function livePage(recapId: string): LivePage;
 ```
 
-`act` takes the same action fields as a `do` beat of the show and wakes the session if needed.
+`act` takes the same action fields as a `do` beat of the show. `restore`, `act`, `look` and `screenshot` each wake a sleeping session and wait until it is ready. A `goto` in `act` stays on the product's own origin: the value is resolved against the product's address, and another origin is refused. `screenshot` returns a PNG of the page as it is.
+
+### Access (decided by the core orchestrator on 2026-11-27 at 23:50 UTC)
+
+- The local process listens on 127.0.0.1 unless the person sets another address.
+- A request from this machine needs nothing more than a known `Host`.
+- A request from another machine needs the viewer key. `recapp start` prints the link with the key in it, the page keeps it as a cookie, and every `/api` route and the live stream check it. Without the key a remote request gets 403.
+- Starting a recap and stopping the process stay possible from this machine only.
+- The `Host` header must be one the process knows: localhost, 127.0.0.1, the machine's host name, or the configured public address.
+- The copy reads files of the project only, and is told not to quote secrets.
 
 ### Ask interface (S5a provides, S5b uses)
 
@@ -189,6 +204,9 @@ interface Question {
   - `player`: `{ "seek": 63500 }`, when the copy points the viewer at a moment of the show.
 - Moments inside an answer are written as `m:ss`, and the web app turns them into links that seek.
 - One question is answered at a time per recap. Others wait in order.
+- When a client connects to the event stream, every stored question is sent as a `question` event first, so a client updates questions by `id` and loses nothing on reconnect.
+- `POST` answers 201 on success, 409 when the recap is not ready for questions, and 400, 413 or 415 for bad input.
+- Questions and answers go into the copy's own session, so the copy remembers the conversation when it later carries out change requests.
 - While answering, the copy has read-only tools for the project and three tools from RECAPP: look at the live page, act on it (the same action fields as a `do` beat), and point the viewer at a moment. S6 adds a tool that records a change request.
 
 ## Core stages

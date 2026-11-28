@@ -19,6 +19,7 @@ function recapOf(beats: Beat[], boxes: (Box | null)[] = []): Recap {
     url: "http://localhost:4000/",
     status: 200,
     box: boxes[index] === undefined ? BOX : (boxes[index] ?? null),
+    before: null,
   }));
   const presentation = { points: [{ title: "Voting", relatesTo: [], beats, visual: { kind: "none" as const, source: "", caption: "" } }] };
   return { presentation, snapshots } as unknown as Recap;

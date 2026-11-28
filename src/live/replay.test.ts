@@ -8,7 +8,7 @@ function beat(kind: Beat["kind"], text: string): Beat {
 }
 
 function snapshot(id: number, pointIndex: number, beatIndex: number): Snapshot {
-  return { id, pointIndex, beatIndex, file: `${String(id).padStart(4, "0")}.png`, url: "http://localhost:4000/", status: 200, box: null };
+  return { id, pointIndex, beatIndex, file: `${String(id).padStart(4, "0")}.png`, url: "http://localhost:4000/", status: 200, box: null, before: null };
 }
 
 const show: Presentation = {

@@ -238,13 +238,14 @@ async function waitForRecap(recapp: RecappProcess, id: string): Promise<{ recap:
 
 async function snapshotFileProblems(recap: Recap): Promise<string[]> {
   const problems: string[] = [];
-  for (const snapshot of recap.snapshots) {
-    const path = join(home, "recaps", recap.id, "snapshots", snapshot.file);
+  const files = recap.snapshots.flatMap((snapshot) => (snapshot.before ? [snapshot.file, snapshot.before.file] : [snapshot.file]));
+  for (const file of files) {
+    const path = join(home, "recaps", recap.id, "snapshots", file);
     const size = await stat(path).then(
       (info) => info.size,
       () => 0,
     );
-    if (size === 0) problems.push(`Snapshot ${snapshot.file} is missing or empty at ${path}`);
+    if (size === 0) problems.push(`Snapshot ${file} is missing or empty at ${path}`);
   }
   return problems;
 }

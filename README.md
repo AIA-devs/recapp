@@ -53,10 +53,32 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 ## Development
 
 ```sh
+npm install
+npm run build
 npm test
 npm run e2e
 ```
 
-`npm run e2e` runs the whole pipeline on a real Claude Code thread that builds a feature in the demo project. See [demo/README.md](demo/README.md).
+`npm run build` compiles the local process into `dist/` and builds the web app from `web/` into `dist/web/`, which the local process serves at `/` and `/r/<id>`. `npm test` builds everything and runs the unit tests. `npm run e2e` runs the whole pipeline on a real Claude Code thread that builds a feature in the demo project. See [demo/README.md](demo/README.md).
 
 The show is recorded with Playwright. If its browser is missing, run `npx playwright install chromium`.
+
+### Web app
+
+The page is a React app in `web/`, built with Vite. The logic of the player is not in React: `src/player/` decides what is on screen at any moment of the timeline (the frame before or after an action, the cursor, the outline, the click ring, the sentence of narration), steps between beats and points, stops at the end of every point, and maps keys to actions. It takes its time from a clock with `now`, `playing`, `play`, `pause`, `seek`, `tick` and `stopped`, and narration from a cue source that today estimates sentence times from their length. It has unit tests next to it.
+
+`ShowProvider` in `web/src/player/ShowProvider.tsx` holds the player for the whole recap page, so the side panel and the stage share it. A tab reads and drives the show with two hooks, both `null` while there is no show yet:
+
+- `useMoment()` returns `{ state, frame }`: the time and status (`loading`, `paused`, `playing`, `waiting`, `ended`), and what is on screen: point, beat, caption, picture, address. It changes on every frame.
+- `useShowControls()` returns `{ player, show, images, suspendKeys }`. `player.pause()`, `player.seek(ms)`, `player.playFrom(ms)` and `player.playPoint(index)` drive the show. `suspendKeys()` turns the show's keyboard shortcuts off until the function it returns is called, for a tab or a live page that takes typing.
+
+To work on the page with live reload, run a RECAPP process and point the dev server at it:
+
+```sh
+RECAPP_PORT=4900 node dist/cli.js serve
+RECAPP_PORT=4900 npm run dev:web
+```
+
+The dev server listens on port 5173 on all addresses (`RECAPP_WEB_PORT` and `RECAPP_WEB_HOST` change that), answers to this machine's name and `localhost`, reads only `web/`, `src/` and `node_modules/`, and sends `/api` to the RECAPP process at `RECAPP_URL`, or on `RECAPP_PORT`, 4821 by default. RECAPP refuses to start a recap or stop through it, since a proxied request would otherwise look local.
+
+Colours, type sizes, spacing, radii and shadows, in light and dark, are CSS variables in `web/src/theme.css`. Restyling the product means editing that file only.

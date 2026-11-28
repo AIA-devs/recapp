@@ -5,8 +5,7 @@ import { chromium, type Browser, type BrowserContext, type CDPSession, type Page
 import { freePort, planLaunch, startApp, type RunningApp } from "../app.js";
 import { VIEWPORT, type Beat } from "../presentation.js";
 import type { Recap } from "../recap.js";
-import { ariaFileOf, ariaOf, runBeat } from "../recorder.js";
-import { insideProduct } from "./access.js";
+import { ariaFileOf, ariaOf, insideProduct, runBeat } from "../recorder.js";
 import { IdleTimer } from "./idle.js";
 import { keyPlan, leavesScript, modifierChanges, nextPress, queueInput, type Button, type Input, type KeyInput, type PointerInput, type Press } from "./input.js";
 import { exactness, planReplay, replaySteps } from "./replay.js";
@@ -183,13 +182,13 @@ export class LiveSession {
           this.position = id;
           this.apply({ type: "reached", snapshotId: id }, run);
         }
-        const note = this.position === snapshotId ? await this.compare(run, recap, snapshotId) : null;
-        this.apply({ type: "restored", note }, run);
+        const warning = this.position === snapshotId ? await this.compare(run, recap, snapshotId) : null;
+        this.apply({ type: "restored", warning }, run);
       } catch (error) {
         const reached = this.position;
         this.position = null;
         const where = reached === null ? "from the start of the show" : `after snapshot ${reached}`;
-        this.apply({ type: "restored", note: `The live page could not be brought to snapshot ${snapshotId}. Replaying stopped ${where}: ${messageOf(error)}` }, run);
+        this.apply({ type: "restored", warning: `The live page could not be brought to snapshot ${snapshotId}. Replaying stopped ${where}: ${messageOf(error)}` }, run);
         void this.checkProduct(run);
         throw error;
       }
@@ -199,11 +198,11 @@ export class LiveSession {
   act(beat: Beat): Promise<{ url: string; status: number | null }> {
     this.wake();
     return this.job(async (run) => {
-      const step = beat.action === "goto" ? { ...beat, value: insideProduct(beat.value, run.app.url) } : beat;
+      if (beat.action === "goto") insideProduct(beat.value, run.app.url);
       await this.releaseInputs(run.view);
       this.leaveScript(run);
       try {
-        await runBeat(run.view.page, step, run.app.url);
+        await runBeat(run.view.page, beat, run.app.url);
       } catch (error) {
         void this.checkProduct(run);
         throw error;
@@ -294,7 +293,8 @@ export class LiveSession {
   private prepared(): Recap {
     const recap = this.recap();
     if (!recap) throw new Error("This recap no longer exists");
-    if (recap.stages.some((stage) => stage.status === "pending" || stage.status === "running")) {
+    const failed = recap.stages.some((stage) => stage.status === "failed");
+    if (recap.stages.some((stage) => stage.status === "running" || (stage.status === "pending" && !failed))) {
       throw new Error("The recap is still being prepared, so its live page cannot be started yet");
     }
     if (recap.snapshots.length === 0) throw new Error("The show of this recap has no browser steps, so there is no live page");

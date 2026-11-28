@@ -3,6 +3,7 @@ export interface LiveStatus {
   snapshotId: number | null;
   offScript: boolean;
   url: string | null;
+  warning: string | null;
   error: string | null;
 }
 
@@ -12,12 +13,12 @@ export type LiveEvent =
   | { type: "failed"; error: string }
   | { type: "restoring"; fresh: boolean }
   | { type: "reached"; snapshotId: number }
-  | { type: "restored"; note: string | null }
+  | { type: "restored"; warning: string | null }
   | { type: "acted" }
   | { type: "moved"; url: string | null }
   | { type: "slept" };
 
-export const ASLEEP: LiveStatus = Object.freeze({ state: "asleep", snapshotId: null, offScript: false, url: null, error: null });
+export const ASLEEP: LiveStatus = Object.freeze({ state: "asleep", snapshotId: null, offScript: false, url: null, warning: null, error: null });
 
 export function advance(status: LiveStatus, event: LiveEvent): LiveStatus {
   switch (event.type) {
@@ -35,12 +36,13 @@ export function advance(status: LiveStatus, event: LiveEvent): LiveStatus {
         snapshotId: event.fresh ? null : status.snapshotId,
         offScript: false,
         url: event.fresh ? null : status.url,
+        warning: null,
         error: null,
       };
     case "reached":
       return status.state === "restoring" ? { ...status, snapshotId: event.snapshotId } : status;
     case "restored":
-      return status.state === "restoring" ? { ...status, state: "ready", error: event.note } : status;
+      return status.state === "restoring" ? { ...status, state: "ready", warning: event.warning } : status;
     case "acted":
       return status.state === "ready" && !status.offScript ? { ...status, offScript: true } : status;
     case "moved":

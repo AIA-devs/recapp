@@ -1,0 +1,64 @@
+import { useEffect, useRef, useState } from "react";
+
+export type Loaded<T> = { state: "loading" } | { state: "ready"; data: T } | { state: "missing"; message: string };
+
+const RETRY_MS = 3000;
+
+function errorOf(text: string): string {
+  try {
+    const body = JSON.parse(text) as { error?: unknown };
+    return typeof body.error === "string" ? body.error : "Not found";
+  } catch {
+    return "Not found";
+  }
+}
+
+export function snapshotUrl(recapId: string, file: string): string {
+  return `/api/recaps/${encodeURIComponent(recapId)}/snapshots/${encodeURIComponent(file)}`;
+}
+
+export function usePolled<T>(url: string, everyMs: number, until?: (data: T) => boolean): Loaded<T> {
+  const [loaded, setLoaded] = useState<Loaded<T>>({ state: "loading" });
+  const untilRef = useRef(until);
+  untilRef.current = until;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let seen = "";
+    setLoaded({ state: "loading" });
+
+    const later = (ms: number) => {
+      if (!controller.signal.aborted) timer = setTimeout(poll, ms);
+    };
+
+    async function poll(): Promise<void> {
+      try {
+        const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
+        const text = await response.text();
+        if (response.status === 404) {
+          setLoaded({ state: "missing", message: errorOf(text) });
+          return;
+        }
+        if (!response.ok) return later(RETRY_MS);
+        const data = JSON.parse(text) as T;
+        if (text !== seen) {
+          seen = text;
+          setLoaded({ state: "ready", data });
+        }
+        if (untilRef.current?.(data)) return;
+        later(everyMs);
+      } catch {
+        later(RETRY_MS);
+      }
+    }
+
+    void poll();
+    return () => {
+      controller.abort();
+      if (timer) clearTimeout(timer);
+    };
+  }, [url, everyMs]);
+
+  return loaded;
+}

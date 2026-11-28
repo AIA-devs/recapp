@@ -338,7 +338,7 @@ export async function checkLive(
     expect(stream.statuses.some((seen) => seen.state === "restoring"), "The stream never reported the restoring state");
     expect(!status.offScript, `Right after the restore to snapshot ${before.id} the session is off the script`);
     expect(placeOf(status.url) === placeOf(before.url), `After the restore to snapshot ${before.id} the page is at ${status.url}, the snapshot was taken at ${before.url}`);
-    expect(status.error === null, `The restore to snapshot ${before.id} on a freshly reset product is reported as not exact: ${status.error}`);
+    expect(status.warning === null, `The restore to snapshot ${before.id} on a freshly reset product is reported as not exact: ${status.warning}`);
     await sleep(SETTLE_MS);
     const restored = stream.frame ?? first;
     await save(`08-live-restored-to-${before.id}.jpg`, restored);
@@ -386,8 +386,8 @@ export async function checkLive(
     times[`restore to snapshot ${earlier.id} after the viewer acted`] = Date.now() - began;
     log(`live: restored to the earlier snapshot ${earlier.id} in ${Date.now() - began} ms`);
     expect(placeOf(status.url) === placeOf(earlier.url), `After the restore to snapshot ${earlier.id} the page is at ${status.url}, the snapshot was taken at ${earlier.url}`);
-    expect(status.error !== null, `The vote stayed in the product, so the restore to snapshot ${earlier.id} cannot be exact, but the status reports no limit`);
-    log(`live: the status says why that restore is not exact: ${status.error}`);
+    expect(status.warning !== null && status.error === null, `The vote stayed in the product, so the restore to snapshot ${earlier.id} cannot be exact, but the status gives no warning: ${JSON.stringify(status)}`);
+    log(`live: the status warns that this restore is not exact: ${status.warning}`);
     await sleep(SETTLE_MS);
     await save(`10-live-restored-to-${earlier.id}-after-vote.jpg`, stream.frame ?? afterVote);
 
