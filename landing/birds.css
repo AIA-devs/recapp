@@ -57,14 +57,12 @@
   border-radius: 8px;
 }
 
-.cta-watch,
-.cta-install:hover {
+.cta-install {
   color: var(--lime);
   background: var(--bg);
 }
 
-.cta-install,
-.cta-watch:hover {
+.cta-install:hover {
   color: var(--bg);
   background: var(--lime);
 }
