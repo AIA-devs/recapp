@@ -3,7 +3,9 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from "playwright";
 import { freePort, planLaunch, runReset, startApp, type LaunchPlan, type RunningApp } from "../app.js";
-import type { EmbedProxy, EmbedStarter } from "../embed/index.js";
+import { daemonHost } from "../config.js";
+import { localEmbedOrigin, openHeadlessFrame, renderPage, type EmbedProxy, type EmbedStarter, type HeadlessFrame } from "../embed/index.js";
+import type { Acted, SerializedPage, Step } from "../embed/protocol.js";
 import { manyPorts } from "../embed/ports.js";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "../guard.js";
 import { VIEWPORT, type Beat } from "../presentation.js";
@@ -11,9 +13,10 @@ import type { Recap } from "../recap.js";
 import { ariaFileOf, ariaOf, PageHung, runBeat, settle, STEP_LIMIT_MS, within } from "../recorder.js";
 import { IdleTimer } from "./idle.js";
 import { forPlatform, keyPlan, leavesScript, modifierChanges, nextPress, queueInput, type Button, type Input, type KeyInput, type PointerInput, type Press } from "./input.js";
-import { exactness, matchesRecording, planReplay, replaySteps } from "./replay.js";
+import { exactness, matchesRecording, placeOf, planReplay, replaySteps } from "./replay.js";
 import type { Watcher } from "./routes.js";
 import { advance, ASLEEP, type LiveEvent, type LiveStatus } from "./status.js";
+import { FrameRoom } from "./frames.js";
 
 export type { Watcher } from "./routes.js";
 
@@ -130,7 +133,19 @@ async function settleReplay(page: Page, recorded: string, recordedUrl: string): 
   await Promise.race([full, matched]);
 }
 
+interface Headless {
+  run: Running;
+  frame: HeadlessFrame;
+  at: number | null;
+}
+
+function stepOf(beat: Beat): Step {
+  return { text: beat.text, action: beat.action, find: beat.find, role: beat.role, query: beat.query, value: beat.value };
+}
+
 export class LiveSession {
+  readonly frames = new FrameRoom();
+  private headless: Headless | null = null;
   private current: LiveStatus = ASLEEP;
   private running: Running | null = null;
   private power: Promise<void> = Promise.resolve();
@@ -335,32 +350,137 @@ export class LiveSession {
 
   act(beat: Beat): Promise<{ url: string; status: number | null }> {
     this.lastActAt = Date.now();
+    return this.use((run) => this.actHere(run, beat), { doing: `"${beat.text}" was being done on it`, limitMs: this.stepLimitMs + this.quickLimitMs });
+  }
+
+  private async actHere(run: Running, beat: Beat): Promise<{ url: string; status: number | null }> {
+    this.settle(run);
+    const step = this.onProduct(beat, run, this.recap());
+    await this.releaseInputs(run.view);
+    this.leaveScript(run);
+    const before = this.refusals;
+    run.view.navigationStatus = null;
+    await runBeat(run.view.page, step, run.app.url, { limitMs: this.stepLimitMs });
+    const refused = this.heard.find((refusal) => refusal.breaks && refusal.at > before);
+    if (refused) throw new Error(refused.text);
+    return { url: run.view.page.url(), status: run.view.navigationStatus };
+  }
+
+  private async lookHere(run: Running): Promise<{ url: string; title: string; aria: string }> {
+    this.settle(run);
+    const page = run.view.page;
+    return { url: page.url(), title: await page.title(), aria: await ariaOf(page) };
+  }
+
+  private async headlessFrame(run: Running, path = "/"): Promise<HeadlessFrame> {
+    const embed = run.embed;
+    if (!embed) throw new Error("The product is not embedded, so it has no headless frame");
+    if (this.headless?.run === run) return this.headless.frame;
+    await this.closeHeadless();
+    const frame = await openHeadlessFrame(run.browser, localEmbedOrigin(embed.port, daemonHost()), { path });
+    if (this.running !== run) {
+      await frame.close();
+      throw new Error("The live page was put to sleep");
+    }
+    this.headless = { run, frame, at: null };
+    return frame;
+  }
+
+  private async closeHeadless(): Promise<void> {
+    const open = this.headless;
+    this.headless = null;
+    await open?.frame.close().catch(() => {});
+  }
+
+  private async headlessAct(run: Running, beat: Beat): Promise<Acted> {
+    const frame = await this.headlessFrame(run);
+    if (this.headless) this.headless.at = null;
+    const before = new Set(frame.refusals());
+    const acted = await frame.act(stepOf(beat), "fast");
+    const refused = frame.refusals().find((refusal) => refusal.breaks && !before.has(refusal));
+    if (refused) throw new Error(refused.text);
+    return acted;
+  }
+
+  private async headlessAt(run: Running, snapshotId: number): Promise<void> {
+    if (this.headless?.run === run && this.headless.at === snapshotId) return;
+    const recap = this.recap();
+    if (!recap) throw new Error("This recap no longer exists");
+    const steps = replaySteps(recap.presentation, recap.snapshots);
+    const upTo = steps.findIndex((step) => step.snapshotId === snapshotId);
+    if (upTo < 0) throw new Error(`The show has no snapshot ${snapshotId}`);
+    await this.closeHeadless();
+    await this.resetData(run, recap);
+    const first = steps[0];
+    const opens = first?.beat.action === "goto";
+    const frame = await this.headlessFrame(run, opens && first ? placeOf(first.beat.value) : "/");
+    for (const step of steps.slice(opens ? 1 : 0, upTo + 1)) await frame.act(stepOf(step.beat), "fast");
+    if (this.headless?.frame === frame) this.headless.at = snapshotId;
+  }
+
+
+  copyStatus(): LiveStatus {
+    const status = this.status();
+    return this.running?.embed ? { ...status, snapshotId: null, offScript: false } : status;
+  }
+
+  async copyRestore(snapshotId: number): Promise<void> {
+    if (!this.running) await this.use(async () => undefined, { doing: "it was being woken", limitMs: this.quickLimitMs });
+    const run = this.running;
+    if (!run || !run.embed) {
+      if (this.current.offScript || this.current.snapshotId === snapshotId) return;
+      return this.restore(snapshotId);
+    }
+    if (this.frames.current()) return;
+    await this.use((awake) => (awake.embed && !this.frames.current() ? this.headlessAt(awake, snapshotId) : Promise.resolve()), {
+      doing: `the page for the copy was being brought to snapshot ${snapshotId}`,
+      limitMs: this.quickLimitMs + RESTART_LIMIT_MS + this.stepLimitMs * 4,
+    });
+  }
+
+  copyAct(beat: Beat): Promise<{ url: string; status: number | null }> {
+    if (this.running && !this.running.embed) return this.act(beat);
+    this.lastActAt = Date.now();
     return this.use(
       async (run) => {
-        this.settle(run);
-        const step = this.onProduct(beat, run, this.recap());
-        await this.releaseInputs(run.view);
-        this.leaveScript(run);
-        const before = this.refusals;
-        run.view.navigationStatus = null;
-        await runBeat(run.view.page, step, run.app.url, { limitMs: this.stepLimitMs });
-        const refused = this.heard.find((refusal) => refusal.breaks && refusal.at > before);
-        if (refused) throw new Error(refused.text);
-        return { url: run.view.page.url(), status: run.view.navigationStatus };
+        if (!run.embed) return this.actHere(run, beat);
+        const host = this.frames.current();
+        const acted: Acted = host ? await this.frames.act(host, stepOf(beat), "show") : await this.headlessAct(run, beat);
+        return { url: new URL(acted.url || "/", run.app.url).href, status: null };
       },
       { doing: `"${beat.text}" was being done on it`, limitMs: this.stepLimitMs + this.quickLimitMs },
     );
   }
 
-  look(): Promise<{ url: string; title: string; aria: string }> {
+  copyLook(): Promise<{ url: string; title: string; aria: string }> {
+    if (this.running && !this.running.embed) return this.look();
     return this.use(
       async (run) => {
-        this.settle(run);
-        const page = run.view.page;
-        return { url: page.url(), title: await page.title(), aria: await ariaOf(page) };
+        if (!run.embed) return this.lookHere(run);
+        const host = this.frames.current();
+        const seen = host ? await this.frames.look(host) : await (await this.headlessFrame(run)).look();
+        return { url: new URL(seen.url || "/", run.app.url).href, title: seen.title, aria: seen.aria };
       },
       { doing: "it was being read", limitMs: this.quickLimitMs },
     );
+  }
+
+  copyPicture(): Promise<Buffer> {
+    if (this.running && !this.running.embed) return this.screenshot();
+    return this.use(
+      async (run) => {
+        const embed = run.embed;
+        if (!embed) return run.view.page.screenshot({ type: "png", scale: "css" });
+        const host = this.frames.current();
+        const page: SerializedPage = host ? await this.frames.serialize(host) : await (await this.headlessFrame(run)).serialize();
+        return renderPage(run.browser, page, localEmbedOrigin(embed.port, daemonHost()));
+      },
+      { doing: "a picture of it was being taken", limitMs: this.quickLimitMs },
+    );
+  }
+
+  look(): Promise<{ url: string; title: string; aria: string }> {
+    return this.use((run) => this.lookHere(run), { doing: "it was being read", limitMs: this.quickLimitMs });
   }
 
   screenshot(): Promise<Buffer> {
@@ -422,6 +542,8 @@ export class LiveSession {
 
   private forget(): void {
     this.idle.stop();
+    void this.closeHeadless();
+    this.frames.drop("The live page was put to sleep");
     this.frame = null;
     this.position = null;
     this.changes = 0;
