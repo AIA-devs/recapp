@@ -5,6 +5,7 @@ import { app } from "./app.js";
 import { brief } from "./brief.js";
 import { script } from "./script.js";
 import { snapshots } from "./snapshots.js";
+import { visuals } from "./visuals.js";
 
 export interface Runtime {
   dir: string;
@@ -24,7 +25,7 @@ export interface Stage {
   run(context: StageContext): Promise<void>;
 }
 
-export const stages: Stage[] = [brief, script, app, snapshots];
+export const stages: Stage[] = [brief, script, visuals, app, snapshots];
 
 export async function runPipeline(
   recap: Recap,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { clock, momentText, outline, parseClock, questionPrompt, quoted } from "./context.js";
+import { buildTimeline } from "../presentation.js";
 import { sampleRecap } from "./testing.js";
 import type { LiveStatus } from "./live.js";
 import type { Moment } from "./types.js";
@@ -84,4 +85,19 @@ test("keeps what the viewer typed inside the question tags", () => {
   const prompt = questionPrompt(sampleRecap(), sneaky, at, null, { outline: false });
   assert.equal(prompt.match(/<\/question>/g)?.length, 1);
   assert.equal(prompt.match(/<question>/g)?.length, 1);
+});
+
+test("names the steps of a visual in the outline and the element the viewer selected in it", () => {
+  const recap = sampleRecap();
+  const point = recap.presentation?.points[1];
+  if (!point || !recap.presentation) throw new Error("The sample has no second point");
+  point.beats.splice(1, 0, { kind: "show", text: "The vote travels back", action: "", find: "", role: "", query: "", value: "", step: 1 });
+  point.scene = { visual: { template: "flow", data: {}, steps: [{}, {}] }, stepMs: [800, 2400] };
+  const timeline = buildTimeline(recap.presentation, [], []);
+  assert.match(outline(recap.presentation, timeline, []), /\d:\d\d show step 2 of the visual: The vote travels back/);
+  const asked: Moment = { ...at, beatIndex: 1, selected: { id: "votes", label: "votes.json", type: "node", text: "File \"votes.json\" (id votes).\nNote: Holds every vote." } };
+  const text = momentText(recap, asked, null);
+  assert.match(text, /during this step of the animated visual: "The vote travels back"/);
+  assert.match(text, /they had selected the node "votes\.json"\. The visual describes it so: File "votes\.json" \(id votes\)\. Note: Holds every vote\./);
+  assert.doesNotMatch(momentText(recap, at, null), /selected/);
 });

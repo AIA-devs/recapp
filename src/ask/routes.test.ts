@@ -703,3 +703,15 @@ test("answers from memory when a broken questions file cannot be moved aside", a
   assert.match(String(errors[0]), /could not be moved aside .* kept in memory only/);
   assert.equal(await readFile(file, "utf8"), "{ half written");
 });
+
+test("carries the element selected in the visual of the point, and refuses one where the point has no visual", () => {
+  const recap = sampleRecap();
+  const selected = { id: "limit", label: "Rate limit", type: "node", text: "The viewer selected 1 object." };
+  assert.equal(parseQuestion({ text: "Why?", at }, recap).at.selected, undefined);
+  assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected } }, recap), /"at.selected"/);
+  const point = recap.presentation?.points[1];
+  if (point) point.scene = { visual: { template: "flow", data: {}, steps: [{}] }, stepMs: [800] };
+  assert.deepEqual(parseQuestion({ text: "Why?", at: { ...at, selected: { ...selected, payload: { items: [] } } } }, recap).at, { ...at, selected });
+  assert.equal(parseQuestion({ text: "Why?", at: { ...at, selected: null } }, recap).at.selected, undefined);
+  assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected: { id: "limit" } } }, recap), /"at.selected"/);
+});

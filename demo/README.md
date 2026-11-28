@@ -3,7 +3,7 @@
 The product RECAPP is tested and shown on, and the thread that builds a feature in it.
 
 - `app/` is the idea board before the feature: a plain Node server with no dependencies, a page, and ideas kept in `data/ideas.json`. Run it with `npm start` inside `app/` (port 4870, or `PORT`), and put the seed back with `npm run reset`.
-- `thread.json` is what the person asks for in the thread: voting with three votes per visitor, a "Top idea" badge, taking a vote back, new ideas that can win the badge, and a reset that clears votes.
+- `thread.json` is what the person asks for in the thread: voting with three votes per visitor, a "Top idea" badge, taking a vote back, new ideas that can win the badge, a reset that clears votes, and a limit of three new ideas per visitor per minute, answered with 429, which happens on the server only and so is explained with an animated visual.
 
 Tests never run in `app/`. They work on a copy under `.recapp/`.
 
