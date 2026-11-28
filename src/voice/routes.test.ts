@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, test } from "node:test";
+import { readFileSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -343,6 +344,32 @@ test("every line about the visuals is made once when the page asks for them all,
     const picked = (await (await fetch(`${base}/abcd1234/voice/guide?point=1&pick=queue`)).json()) as { line: { file: string } };
     assert.equal(picked.line.file, all.lines[2]?.file);
     assert.equal(said.length, 4);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("a pick in a sequence or a table is said in a line the server works out from the stored visual with the library", async () => {
+  const home = await mkdtemp(join(tmpdir(), "recapp-guide-library-"));
+  try {
+    const visualOf = (template: string) => {
+      const { example } = JSON.parse(readFileSync(new URL(`../../visuals/catalog/${template}.json`, import.meta.url), "utf8")) as { example: { data: Record<string, unknown>; steps: Record<string, unknown>[] } };
+      return { visual: { template, data: example.data, steps: example.steps }, stepMs: example.steps.map(() => 800) };
+    };
+    const recap = visualRecap(true);
+    const points = recap.presentation?.points ?? [];
+    assert.ok(points[0] && points[1]);
+    points[0].scene = visualOf("sequence") as never;
+    points[1].scene = visualOf("table") as never;
+    const { base } = await setup(async () => null, undefined, { home }, recap, { voiceFor: async (voiceId) => fakeVoice({}, voiceId), store: { get: (id) => (id === "abcd1234" ? recap : null), save: async () => {} } });
+    const ask = async (query: string) => fetch(`${base}/abcd1234/voice/guide?${query}`);
+    assert.equal(((await (await ask("point=0&pick=auth")).json()) as { line: { text: string } }).line.text, "You picked Auth service. What do you want to know about it?");
+    assert.equal(((await (await ask("point=1&pick=orders.customer")).json()) as { line: { text: string } }).line.text, "You picked customer. What do you want to know about it?");
+    assert.equal(((await (await ask("point=1&pick=orders%23r3")).json()) as { line: { text: string } }).line.text, "You picked orders row 3. What do you want to know about it?");
+    assert.equal((await ask("point=0&pick=nobody")).status, 400);
+    const all = (await (await fetch(`${base}/abcd1234/voice/guide`)).json()) as { lines: { text: string }[] };
+    const texts = all.lines.map((line) => line.text);
+    for (const text of ["You picked Auth service. What do you want to know about it?", "You picked orders row 3. What do you want to know about it?", "You picked orders row 2, total. What do you want to know about it?"]) assert.ok(texts.includes(text), text);
   } finally {
     await rm(home, { recursive: true, force: true });
   }

@@ -1,6 +1,6 @@
 import type { SpokenPart } from "../../../src/ask/types.js";
 import type { SpokenWord } from "../../../src/voice/types.js";
-import { GUIDE_HOLD_MS, GUIDE_LIMIT_MS, GUIDE_TEXT_MS, GUIDE_WAIT_MS, guideQuery, type GuideTarget } from "../../../src/voice/guide.js";
+import { GUIDE_HOLD_MS, GUIDE_LIMIT_MS, GUIDE_TEXT_MS, GUIDE_WAIT_MS, guideQuery, spokenLabel, type GuideTarget } from "../../../src/voice/guide.js";
 import { recordingUrl, voiceUrl } from "../api";
 import { getSound, loudness } from "./sound";
 
@@ -50,7 +50,7 @@ export class GuideController {
     this.show({ line: { file: "", durationMs: 0, text } });
     this.hideIn(GUIDE_TEXT_MS, turn);
     if (!this.deps.voiced() || loudness(getSound()) <= 0) return;
-    const ready = this.known.get(text);
+    const ready = this.known.get(text) ?? this.known.get(spokenLabel(text));
     if (ready) this.play(ready, turn);
     else void this.speak(pointIndex, target, turn, Date.now());
   };

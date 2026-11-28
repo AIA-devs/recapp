@@ -11,6 +11,7 @@ import type { Recap, RecapView } from "../recap.js";
 import { BRIDGE_LINES, bridgeKept, bridgeSpoken } from "../voice/bridge.js";
 import { CACHE_FOLDER, speechHash } from "../voice/cache.js";
 import type { SpokenWord } from "../voice/types.js";
+import { libraryDescribe } from "../ask/visual.js";
 import { keptOwnLines, guideTexts } from "../voice/own.js";
 import { THINKING_LINES } from "../voice/thinking.js";
 import { BRIDGE_FILE, LINES_FILE, DATA_FOLDER, DEMO_FOLDER, LIBRARY_PATH, RECAP_FILE, SNAPSHOTS_FOLDER, VOICE_FOLDER } from "./static/paths.js";
@@ -193,7 +194,7 @@ export async function ownLines(home: string, recap: Recap): Promise<OwnLines> {
     }
   };
   await take(THINKING_LINES, found.thinking);
-  await take(guideTexts(recap.presentation), found.guide);
+  await take(guideTexts(recap.presentation, await libraryDescribe()), found.guide);
   return found;
 }
 
