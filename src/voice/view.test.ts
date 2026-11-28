@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { conversationCaption, initialVoice, listening, micBadge, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
+import { ACTIVITY_LABELS, conversationCaption, initialVoice, listening, micBadge, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
 
 function play(state: VoiceState, ...events: VoiceEvent[]): { state: VoiceState; effects: VoiceEffect[] } {
   const effects: VoiceEffect[] = [];
@@ -219,4 +219,28 @@ test("the small microphone says in a word or two what is happening", () => {
   assert.deepEqual(micBadge(voiceStep(initialVoice(), { type: "service", service: "off" }).state), { text: "No voice", look: "off", problem: true });
   assert.equal(micBadge(initialVoice()).text, "Opening…");
   assert.equal(micBadge(idle, false).look, "off");
+});
+
+test("while the copy uses a tool the label says what it is doing, from the start of the call", () => {
+  const thinking = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "Make it blue" }, { type: "asked", turn: 1, id: "q1" }).state;
+  assert.equal(micBadge(thinking, true, "change").text, "Writing down your change");
+  assert.equal(micBadge(thinking, true, "page").text, "Trying it on the page");
+  assert.equal(micBadge(thinking, true, "code").text, "Checking the code");
+  assert.equal(micBadge(thinking, true, "thinking").text, "Thinking");
+  assert.equal(micBadge(thinking, true, null).text, "Thinking");
+  const answering = voiceStep(thinking, { type: "answerStarted", id: "q1" }).state;
+  assert.equal(micBadge(answering, true, "change").text, "Writing down your change");
+  assert.equal(micBadge(answering, true, null).text, "Answering");
+  assert.equal(micBadge(ready(), true, "change").text, "Listening");
+  assert.equal(micBadge(play(ready(), { type: "speechStart" }, { type: "speechEnd" }).state).text, "Transcribing");
+  assert.equal(Object.keys(ACTIVITY_LABELS).length, 4);
+});
+
+test("a recorded change shows in the line for a moment, before the sentence being spoken", () => {
+  const thinking = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "Make it blue" }, { type: "asked", turn: 1, id: "q1" }).state;
+  const question = { status: "answering", answer: "Noted.", error: null, speech: [{}] };
+  assert.deepEqual(conversationCaption({ state: thinking, saying: "Noted.", noted: "Make the vote button blue", question }), { kind: "note", text: "Noted: Make the vote button blue" });
+  assert.deepEqual(conversationCaption({ state: thinking, saying: "Noted.", noted: null, question }), { kind: "answer", text: "Noted." });
+  const hearing = voiceStep(thinking, { type: "speechStart" }).state;
+  assert.deepEqual(conversationCaption({ state: hearing, saying: null, noted: "Make the vote button blue", question: null }), { kind: "hearing", text: "" });
 });

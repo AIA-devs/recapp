@@ -53,7 +53,7 @@ export function Player() {
   const { state, frame } = moment;
   const viewport = controls.show.timeline.viewport;
   const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
-  const spoken = voice ? conversationCaption({ state: voice.state, saying: voice.saying, question: asked }) : null;
+  const spoken = voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
 
   return (
     <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} aria-label="Show">

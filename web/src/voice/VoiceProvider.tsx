@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import type { Question, SpokenPart } from "../../../src/ask/types.js";
 import type { RecapView } from "../../../src/recap.js";
 import { endsHold, startsHold } from "../../../src/voice/keys.js";
-import { initialVoice, type VoiceState } from "../../../src/voice/view.js";
+import { ACTIVITY_LABELS, initialVoice, type ActivityKind, type VoiceState } from "../../../src/voice/view.js";
 import { useConversation, type ConversationValue } from "../ask/ConversationProvider";
 import { useLive, type LiveControls } from "../live/LiveProvider";
 import { useReturnPoint } from "../player/ReturnToShow";
@@ -20,6 +20,8 @@ export interface VoiceValue {
   state: VoiceState;
   spoken: readonly string[];
   saying: string | null;
+  activity: ActivityKind | null;
+  noted: string | null;
   panelOpen: boolean;
   setPanelOpen(open: boolean): void;
   setHandsFree(on: boolean): void;
@@ -64,6 +66,26 @@ function speechPart(data: string): { id: string; index: number; part: SpokenPart
     const parsed = JSON.parse(data) as { id?: unknown; index?: unknown; file?: unknown; durationMs?: unknown; text?: unknown };
     if (typeof parsed.id !== "string" || typeof parsed.index !== "number" || typeof parsed.file !== "string") return null;
     return { id: parsed.id, index: parsed.index, part: { file: parsed.file, durationMs: typeof parsed.durationMs === "number" ? parsed.durationMs : 0, text: typeof parsed.text === "string" ? parsed.text : "" } };
+  } catch {
+    return null;
+  }
+}
+
+function activityFrom(data: string): { id: string; kind: ActivityKind } | null {
+  try {
+    const parsed = JSON.parse(data) as { id?: unknown; kind?: unknown };
+    if (typeof parsed.id !== "string" || typeof parsed.kind !== "string" || !(parsed.kind in ACTIVITY_LABELS)) return null;
+    return { id: parsed.id, kind: parsed.kind as ActivityKind };
+  } catch {
+    return null;
+  }
+}
+
+function changeFrom(data: string): { id: string; text: string; questionId: string | null; status: string; removed?: boolean } | null {
+  try {
+    const parsed = JSON.parse(data) as { id?: unknown; text?: unknown; questionId?: unknown; status?: unknown; removed?: unknown };
+    if (typeof parsed.id !== "string" || typeof parsed.text !== "string" || typeof parsed.status !== "string") return null;
+    return { id: parsed.id, text: parsed.text, questionId: typeof parsed.questionId === "string" ? parsed.questionId : null, status: parsed.status, removed: parsed.removed === true };
   } catch {
     return null;
   }
@@ -131,16 +153,28 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   const state = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getState ?? (() => idle));
   const spoken = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSpoken ?? (() => NOTHING_SPOKEN));
   const saying = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSaying ?? (() => null));
+  const activity = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getActivity ?? (() => null));
+  const noted = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getNoted ?? (() => null));
 
   const tap = conversation?.tap;
   const questions = conversation?.conversation;
   useEffect(() => {
     if (!engine || !tap || !questions) return;
     const untap = tap({
-      events: ["speech", "player"],
+      events: ["speech", "player", "activity", "change"],
       onOpen: () => {},
       onMessage: (event, data) => {
         if (event === "player") return engine.onPointer();
+        if (event === "activity") {
+          const activity = activityFrom(data);
+          if (activity) engine.onActivity(activity.id, activity.kind);
+          return;
+        }
+        if (event === "change") {
+          const change = changeFrom(data);
+          if (change) engine.onChange(change);
+          return;
+        }
         const found = speechPart(data);
         if (found) engine.onSpeech(found.id, found.index, found.part);
       },
@@ -199,6 +233,8 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       state,
       spoken,
       saying,
+      activity,
+      noted,
       panelOpen,
       setPanelOpen,
       setHandsFree: (on) => engine?.dispatch({ type: "handsFree", on }),
@@ -206,7 +242,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       hold: () => engine?.dispatch({ type: "hold" }),
       release: () => engine?.dispatch({ type: "release" }),
     }),
-    [engine, state, spoken, saying, panelOpen],
+    [engine, state, spoken, saying, activity, noted, panelOpen],
   );
 
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;
