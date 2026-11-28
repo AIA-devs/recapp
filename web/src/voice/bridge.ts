@@ -10,6 +10,7 @@ export interface BridgeDeps {
   player: PlayerController;
   titleAt(time: number): string;
   sounding(on: boolean): void;
+  silence(): void;
 }
 
 export interface BridgeView {
@@ -135,6 +136,8 @@ export class BridgeController {
 
   private run(effect: BridgeEffect): void {
     switch (effect.type) {
+      case "silence":
+        return this.deps.silence();
       case "coverFor":
         return this.after(effect.ms, { type: "covered", turn: effect.turn });
       case "holdFor":

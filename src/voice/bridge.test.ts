@@ -20,7 +20,7 @@ test("going back covers the stage, changes the picture under the cover, says the
   const covering = bridgeStep(NO_BRIDGE, back);
   assert.equal(covering.state.phase, "covering");
   assert.equal(covering.state.title, "Taking a vote back");
-  assert.deepEqual(covering.effects, [{ type: "coverFor", ms: COVER_MS, turn: 1 }]);
+  assert.deepEqual(covering.effects, [{ type: "silence" }, { type: "coverFor", ms: COVER_MS, turn: 1 }]);
   const speaking = bridgeStep(covering.state, { type: "covered", turn: 1 });
   assert.equal(speaking.state.phase, "speaking");
   assert.deepEqual(speaking.effects, [
@@ -51,7 +51,7 @@ test("the lines vary from one return to the next and come round again", () => {
 test("without a spoken line the stage is still covered for a moment before the show plays", () => {
   const step = play(NO_BRIDGE, { ...back, lines: 0 }, { type: "covered", turn: 1 });
   assert.equal(step.state.line, null);
-  assert.deepEqual(step.effects.slice(1), [
+  assert.deepEqual(step.effects.slice(2), [
     { type: "seek", target: 4200 },
     { type: "holdFor", ms: SILENT_HOLD_MS, turn: 1 },
   ]);
@@ -103,4 +103,14 @@ test("lines kept with the recap are used only for the voice of its narration", (
   recap.narration.voiceId = "river";
   recap.bridge = { provider: "fake", voiceId: "river", lines: lines.slice(1) };
   assert.equal(bridgeKept(recap), null);
+});
+
+test("going back silences an answer or the thinking line before anything else, with a spoken line or without one", () => {
+  for (const lines of [BRIDGE_LINES.length, 0]) {
+    const effects: BridgeEffect[] = bridgeStep(NO_BRIDGE, { ...back, lines }).effects;
+    assert.deepEqual(effects[0], { type: "silence" });
+    assert.equal(effects.findIndex((effect: BridgeEffect) => effect.type === "say" || effect.type === "play"), -1);
+  }
+  const busy = bridgeStep(NO_BRIDGE, back).state;
+  assert.deepEqual(bridgeStep(busy, back).effects, []);
 });
