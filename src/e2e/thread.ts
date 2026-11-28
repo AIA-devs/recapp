@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { cp, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { claudeCode, findTranscript } from "../agents/claude-code.js";
-import { DEMO_APP, DEMO_SCRIPT, THREAD_STATE, THREADS } from "./paths.js";
+import { IDEA_BOARD, type Demo } from "./paths.js";
 import { childEnv, freePort, portFree, processesInFolder, runProcess, stopOwnedProcesses } from "./processes.js";
 
 export interface ToolRules {
@@ -179,16 +179,16 @@ function describeDenial(denial: { tool_name?: string; tool_input?: unknown }): s
   return `${denial.tool_name ?? "tool"}${target ? `: ${target}` : ""}`.slice(0, 300);
 }
 
-export async function readScript(): Promise<ThreadScript> {
-  const script = JSON.parse(await readFile(DEMO_SCRIPT, "utf8")) as ThreadScript;
+export async function readScript(path = IDEA_BOARD.script): Promise<ThreadScript> {
+  const script = JSON.parse(await readFile(path, "utf8")) as ThreadScript;
   if (typeof script.system !== "string" || !Array.isArray(script.messages) || script.messages.length === 0) {
-    throw new Error(`${DEMO_SCRIPT} needs "system" and a non-empty "messages" list`);
+    throw new Error(`${path} needs "system" and a non-empty "messages" list`);
   }
   return script;
 }
 
-async function readState(): Promise<ThreadState | null> {
-  const raw = await readFile(THREAD_STATE, "utf8").catch(() => null);
+async function readState(path: string): Promise<ThreadState | null> {
+  const raw = await readFile(path, "utf8").catch(() => null);
   if (raw === null) return null;
   try {
     return JSON.parse(raw) as ThreadState;
@@ -197,11 +197,11 @@ async function readState(): Promise<ThreadState | null> {
   }
 }
 
-async function saveState(state: ThreadState): Promise<void> {
-  await mkdir(dirname(THREAD_STATE), { recursive: true });
-  const temporary = `${THREAD_STATE}.${process.pid}.tmp`;
+async function saveState(path: string, state: ThreadState): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  const temporary = `${path}.${process.pid}.tmp`;
   await writeFile(temporary, JSON.stringify(state, null, 2) + "\n");
-  await rename(temporary, THREAD_STATE);
+  await rename(temporary, path);
 }
 
 async function isDirectory(path: string): Promise<boolean> {
@@ -220,10 +220,10 @@ async function requestsInTranscript(state: ThreadState): Promise<number | null> 
   }
 }
 
-function threadFolder(cwd: string): string | null {
-  const inside = relative(THREADS, cwd);
+export function threadFolder(threads: string, cwd: string): string | null {
+  const inside = relative(threads, cwd);
   if (inside === "" || inside.startsWith("..") || inside.startsWith(sep)) return null;
-  return join(THREADS, inside.split(sep)[0] ?? "");
+  return join(threads, inside.split(sep)[0] ?? "");
 }
 
 async function git(cwd: string, args: string[]): Promise<string> {
@@ -232,11 +232,15 @@ async function git(cwd: string, args: string[]): Promise<string> {
   return output.stdout;
 }
 
-async function createWorkingCopy(sessionId: string): Promise<string> {
-  const cwd = join(THREADS, sessionId.slice(0, 8), "idea-board");
+export function workingCopyPath(demo: Demo, sessionId: string): string {
+  return join(demo.threads, sessionId.slice(0, 8), demo.folder);
+}
+
+async function createWorkingCopy(demo: Demo, sessionId: string): Promise<string> {
+  const cwd = workingCopyPath(demo, sessionId);
   await rm(dirname(cwd), { recursive: true, force: true });
   await mkdir(dirname(cwd), { recursive: true });
-  await cp(DEMO_APP, cwd, {
+  await cp(demo.app, cwd, {
     recursive: true,
     filter: (source) => {
       const name = basename(source);
@@ -247,15 +251,15 @@ async function createWorkingCopy(sessionId: string): Promise<string> {
   await git(cwd, ["add", "-A"]);
   await git(cwd, [
     "-c",
-    "user.name=Idea Board",
+    `user.name=${demo.author}`,
     "-c",
-    "user.email=team@idea-board.local",
+    `user.email=team@${demo.folder}.local`,
     "-c",
     "commit.gpgsign=false",
     "commit",
     "-q",
     "-m",
-    "Idea board",
+    demo.title,
   ]);
   return cwd;
 }
@@ -365,12 +369,14 @@ export interface EnsureOptions {
   model: string;
   fresh: boolean;
   log: (line: string) => void;
+  demo?: Demo;
 }
 
 export async function ensureDemoThread(options: EnsureOptions): Promise<ThreadState> {
   const { log } = options;
-  const script = await readScript();
-  let state = await readState();
+  const demo = options.demo ?? IDEA_BOARD;
+  const script = await readScript(demo.script);
+  let state = await readState(demo.state);
   const facts: ThreadFacts = {
     folderExists: state ? await isDirectory(state.cwd) : false,
     requestsInTranscript: state ? await requestsInTranscript(state) : null,
@@ -380,13 +386,13 @@ export async function ensureDemoThread(options: EnsureOptions): Promise<ThreadSt
   if (plan.action === "reuse" && state) {
     log(`Reusing demo thread ${state.sessionId} in ${state.cwd}`);
     const changed = state.system !== script.system || JSON.stringify(state.messages) !== JSON.stringify(script.messages);
-    if (changed) log(`${DEMO_SCRIPT} changed since this thread was made. Run with --fresh to make it again.`);
+    if (changed) log(`${demo.script} changed since this thread was made. Run with --fresh to make it again.`);
     return state;
   }
 
   if (plan.action === "create" || !state) {
     log(`Making a new demo thread: ${plan.action === "create" ? plan.reason : "there is no demo thread yet"}`);
-    const previous = state ? threadFolder(state.cwd) : null;
+    const previous = state ? threadFolder(demo.threads, state.cwd) : null;
     if (previous) {
       const busy = processesInFolder(previous);
       if (busy.length > 0) {
@@ -398,7 +404,7 @@ export async function ensureDemoThread(options: EnsureOptions): Promise<ThreadSt
     const sessionId = randomUUID();
     state = {
       sessionId,
-      cwd: await createWorkingCopy(sessionId),
+      cwd: await createWorkingCopy(demo, sessionId),
       port: await freePort(),
       model: options.model,
       system: script.system,
@@ -407,8 +413,8 @@ export async function ensureDemoThread(options: EnsureOptions): Promise<ThreadSt
       createdAt: new Date().toISOString(),
       turns: [],
     };
-    await saveState(state);
-    log(`Working copy of demo/app: ${state.cwd}, port ${state.port}`);
+    await saveState(demo.state, state);
+    log(`Working copy of ${relative(dirname(dirname(demo.app)), demo.app)}: ${state.cwd}, port ${state.port}`);
   } else {
     log(`Continuing demo thread ${state.sessionId} from message ${state.sent + 1}`);
   }
@@ -417,7 +423,7 @@ export async function ensureDemoThread(options: EnsureOptions): Promise<ThreadSt
     const turn = await sendMessage(state, state.sent, log);
     state.turns.push(turn);
     state.sent++;
-    await saveState(state);
+    await saveState(demo.state, state);
   }
 
   const found = await requestsInTranscript(state);
