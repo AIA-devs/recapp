@@ -26,6 +26,7 @@ import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
 import { BackToShowButton, useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
+import { AheadVisual } from "./AheadVisual";
 import { Stage, StageSwitch } from "./Stage";
 import { StageLoading } from "./StageLoading";
 import { TOGGLE_EVENT } from "./toggle";
@@ -159,6 +160,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const spoken = caption && caption.kind === "answer" && said !== null && caption.text === said.text ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
+  const invite = !onLive && !ended && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true;
   const current = chapters.find((chapter) => chapter.pointIndex === frame.pointIndex) ?? null;
   const project = projectName(recap.session.cwd);
   const use = { pageInUse: onLive, chosen, time: state.time, playing: state.status === "playing" };
@@ -178,6 +180,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
       <OutroScreen view={outroClosed ? NO_OUTRO : outroView} onToggle={() => toggleShow.current()} onClose={() => setOutroClosed(true)} onReplay={() => player.playFrom(0)} />
       <Stage
         layout={layout}
+        ahead={<AheadVisual show={controls.show} time={state.time} />}
         switcher={swap ? <StageSwitch to={swap} onClick={choose} /> : null}
         viewport={viewport}
         dimmed={ended}
@@ -212,6 +215,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         <Timeline player={player} time={state.time} marks={marks} chapters={chapters} current={current} />
         <VoiceRow
           speaking={state.status === "playing"}
+          invite={invite}
           lead={
             <Transport
               player={player}

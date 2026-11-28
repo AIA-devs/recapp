@@ -120,6 +120,42 @@ test("the outro is the closing say beats of the last point, and the flag reaches
   assert.equal(first?.beats.some((beat) => "outro" in beat), false);
 });
 
+test("a line that asks the viewer to speak lights the microphone, and the flag reaches the recap's show, also on a point with a visual", async () => {
+  const base = JSON.parse(JSON.stringify(small())) as { points: { beats: Record<string, unknown>[] }[] } & Record<string, unknown>;
+  const [page, picture] = base.points;
+  const asking = [
+    { ...page, beats: [{ goto: "/a/", text: "Open a" }, { say: "Ask me anything.", mic: true }, { say: "Hello." }] },
+    { ...picture, beats: [{ say: "From A.", mic: true }, { show: 0, text: "A sends to B" }, { say: "To B.", mic: false }] },
+  ];
+  const tour = parseTour({ ...base, points: asking });
+  assert.deepEqual(
+    tour.points.map((point) => point.beats.map((beat) => beat.mic ?? false)),
+    [
+      [false, true, false],
+      [true, false, false],
+    ],
+  );
+  assert.throws(() => parseTour({ ...base, points: [{ ...page, beats: [{ say: "Ask.", mic: "yes" }] }] }), /points\[0\]\.beats\[0\]\.mic must be true or left out/);
+
+  const recap = recapWith(["brief", "script", "visuals"]);
+  await runPipeline(recap, tourAdapter(tour, "copy"), tmpdir(), async () => {});
+  assert.deepEqual(
+    recap.presentation?.points.map((point) => point.beats.map((beat) => beat.mic ?? false)),
+    [
+      [false, true, false],
+      [true, false, false],
+    ],
+  );
+});
+
+test("the Hollow Oak show lights the microphone on the lines that ask the viewer to speak", async () => {
+  const tour = await loadTour(fileURLToPath(new URL("../../landing/demos/support-inbox/show.json", import.meta.url)));
+  assert.deepEqual(
+    tour.points.flatMap((point) => point.beats.filter((beat) => beat.mic).map((beat) => beat.text)),
+    ["Stop me any time to ask, by voice or by typing.", "Want something changed? In your own project, tell me, and I hand it to a copy of the agent that built it."],
+  );
+});
+
 test("the landing demo's show definition loads and its visuals pass the library's check", async () => {
   const tour = await loadTour(SHOW);
   assert.equal(tour.points.length, 8);

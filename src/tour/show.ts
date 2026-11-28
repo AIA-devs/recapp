@@ -63,13 +63,17 @@ function blank(): Pick<Beat, "action" | "find" | "role" | "query" | "value"> {
   return { action: "", find: "", role: "", query: "", value: "" };
 }
 
+function flag<Name extends "muted" | "outro" | "mic">(beat: Raw, name: Name, where: string): Partial<Record<Name, true>> {
+  const value = beat[name];
+  if (value === undefined || value === false) return {};
+  if (value !== true) throw new TourError(`${where}.${name} must be true or left out`);
+  return { [name]: true } as Partial<Record<Name, true>>;
+}
+
 export function beatOf(raw: unknown, where: string): Beat {
   const beat = record(raw, where);
   if ("say" in beat) {
-    const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank() };
-    if (beat.muted !== undefined && beat.muted !== false && beat.muted !== true) throw new TourError(`${where}.muted must be true or left out`);
-    if (beat.outro !== undefined && beat.outro !== false && beat.outro !== true) throw new TourError(`${where}.outro must be true or left out`);
-    return { ...said, ...(beat.muted === true ? { muted: true as const } : {}), ...(beat.outro === true ? { outro: true as const } : {}) };
+    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where) };
   }
   if (beat.outro !== undefined && beat.outro !== false) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can be part of the outro`);
   if ("show" in beat) {
