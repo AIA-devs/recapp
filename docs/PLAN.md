@@ -138,7 +138,7 @@ interface LiveStatus {
 - `POST /api/recaps/:id/live/wake` starts the product and the browser if they are not running and returns `LiveStatus` at once.
 - `POST /api/recaps/:id/live/sleep` stops them and returns `LiveStatus`.
 - WebSocket `/api/recaps/:id/live/stream`. Connecting wakes the session.
-  - Server to client, text: `{ "type": "status", ...LiveStatus }` on every change and once on connect, and `{ "type": "refused", "request": "restore", "reason": "..." }` when a request from the client cannot be carried out. Binary: one JPEG of the page, the latest one sent on connect.
+  - Server to client, text: `{ "type": "status", ...LiveStatus }` on every change and once on connect, and `{ "type": "refused", "request": "restore" | "pointer" | "key" | "text" | "unknown", "reason": "..." }` when a request from the client cannot be carried out; pointer moves are not answered. Binary: one JPEG of the page, the latest one sent on connect.
   - Client to server, text:
     - `{ "type": "restore", "snapshotId": 4 }` brings the page to the state right after that snapshot, by replaying the show's actions.
     - `{ "type": "pointer", "action": "move" | "down" | "up" | "wheel", "x": 0, "y": 0, "button": 0, "deltaX": 0, "deltaY": 0 }`
@@ -164,6 +164,12 @@ interface LivePage {
 
 function livePage(recapId: string): LivePage;
 ```
+
+- `findLivePage(recapId): LivePage | null` returns null when the live routes are not registered or the recap does not exist. `livePage(recapId)` is the same but throws `NoLivePage` in those two cases.
+- A `restore` that a newer `restore` replaces before it is done rejects with `Replaced` when it came from code, and ends quietly when it came from the viewer.
+- `act` rejects when the action was refused by the guard (it tried to leave the product or open another window), and its `status` is null when the action opened no page.
+- `RECAPP_LIVE_IDLE_MS` (default 600000) sets how long a live session may go unused before it sleeps. Connecting to the stream wakes a sleeping session but does not count as use.
+- Each RECAPP process lists the process groups it starts in `<RECAPP_HOME>/running/<pid>.json`. A new process stops the groups a dead one left there.
 
 `act` takes the same action fields as a `do` beat of the show. `restore`, `act`, `look` and `screenshot` each wake a sleeping session and wait until it is ready. A `goto` in `act` stays on the product's own origin: the value is resolved against the product's address, and another origin is refused. `screenshot` returns a PNG of the page as it is.
 
@@ -233,7 +239,7 @@ interface ChangeRequest {
 
 - While it answers, the copy records a change the viewer asks for with one more tool from RECAPP, `record_change`. It does not carry the change out: its file tools stay read-only until the viewer confirms. `picture` is a picture of the page at that moment, served like the pictures of an answer.
 - `GET /api/recaps/:id/changes` returns `ChangeRequest[]`, oldest first. `POST /api/recaps/:id/changes` with `{ "text": "...", "at": Moment }` lets the viewer add one by hand. `PATCH /api/recaps/:id/changes/:changeId` with `{ "text": "..." }` edits one that is still `noted`, and `DELETE` removes it.
-- `POST /api/recaps/:id/changes/send` with `{ "ids": ["..."] }` is the confirmation. Only then the listed requests go to the copy, in its own session, now with the tools to change the project. It answers 202 with `{ "runId": "..." }`. By default it is accepted from this machine only; `RECAPP_REMOTE_CHANGES=1` lets a viewer with the key confirm from another machine.
+- `POST /api/recaps/:id/changes/send` with the listed requests and the text the viewer reviewed is the confirmation; the server answers 409 when a request's text is no longer what was reviewed. The copy then works with the person's own permission mode when that is `auto` or `acceptEdits`, with `acceptEdits` otherwise, and never with `bypassPermissions`. Only then the listed requests go to the copy, in its own session, now with the tools to change the project. It answers 202 with `{ "runId": "..." }`. By default it is accepted from this machine only; `RECAPP_REMOTE_CHANGES=1` lets a viewer with the key confirm from another machine.
 - The same event stream carries: `change`, the whole `ChangeRequest` whenever one is created or changes, with `"removed": true` when it was deleted; `work`, `{ "runId": "...", "delta": "..." }`, what the copy reports while it works; and `workdone`, `{ "runId": "...", "ok": true, "summary": "..." }`.
 - While the copy carries out changes, questions wait.
 - `POST /api/recaps/:id/changes/recap` starts a new recap of the copy's session, so the viewer can watch what was changed, and returns `{ "id": "...", "url": "..." }`.
