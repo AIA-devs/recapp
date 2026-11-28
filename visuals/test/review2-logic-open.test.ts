@@ -82,7 +82,7 @@ describe("review 2: what the open action carries (3.8)", () => {
 
   it("an object shown at the step a node closes has no appear, and its packet does not wait for one", () => {
     const input = scene([{ hide: ["x"] }, { open: "api" }, { open: null, show: ["x"], send: [{ path: ["web", "x"] }] }]);
-    expect(rows(input, 2)).toEqual(["camera [] 0+800", "open [api] 0+800", "packet:0 [web,x] 800+2000"]);
+    expect(rows(input, 2)).toEqual(["camera [] 0+800", "open [api] 0+800", "packet:0 [web,x] 800+2400"]);
   });
 
   it("the object hidden as the node opens fades out in the first half, with everything else that stops being drawn", () => {
@@ -132,10 +132,10 @@ describe("review 2: the hand tables of V0 round 4 under 0.19", () => {
       "camera [api] 0+800",
       "open [api] 0+800",
       "focus [] 800+800",
-      "packet:0 [handler,validate] 800+2000",
-      "packet:1 [handler,save] 2800+2000",
-      "packet:2 [handler,publish] 4800+2000",
-      "pulse:publish [publish] 6800+300",
+      "packet:0 [handler,validate] 800+2400",
+      "packet:1 [handler,save] 3200+2400",
+      "packet:2 [handler,publish] 5600+2400",
+      "pulse:publish [publish] 8000+300",
     ]);
     expect(rows(input, 4)).toEqual([
       "camera [] 0+800",
@@ -143,9 +143,9 @@ describe("review 2: the hand tables of V0 round 4 under 0.19", () => {
       "set:api [api] 800+800",
       "focus [api,queue,web] 800+800",
       "callout:0 [api] 800+300",
-      "packet:0 [api,queue] 800+2000",
-      "set:queue [queue] 2800+300",
-      "packet:1 [api,web] 2800+2000",
+      "packet:0 [api,queue] 800+2400",
+      "set:queue [queue] 3200+300",
+      "packet:1 [api,web] 3200+2400",
     ]);
   });
 
