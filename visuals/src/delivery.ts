@@ -1,3 +1,4 @@
+import { jsonKey } from "./core/json-key.js";
 import { formatPath, VizValidationError, type Issue } from "./core/issues.js";
 import { describeAt, type SelectedElement } from "./core/selection.js";
 import { programOf, validateScene, type ValidationResult } from "./scenes.js";
@@ -88,7 +89,37 @@ function mapIssues(issues: readonly Issue[]): Issue[] {
   return issues.map((issue) => ({ ...issue, path: visualPath(issue.path) }));
 }
 
+interface Checked {
+  key: string;
+  result: ValidationResult;
+}
+
+const CHECKED = new WeakMap<object, Checked>();
+
+function copyResult(result: ValidationResult): ValidationResult {
+  const warnings = result.warnings.map((issue) => ({ ...issue }));
+  if (!result.ok) return { ok: false, issues: result.issues.map((issue) => ({ ...issue })), warnings };
+  return { ok: true, value: structuredClone(result.value), warnings };
+}
+
 export function validateVisual(visual: unknown): ValidationResult {
+  if (typeof visual !== "object" || visual === null) return checkVisual(visual);
+  const key = jsonKey(visual);
+  if (key === null) return checkVisual(visual);
+  const known = CHECKED.get(visual);
+  if (known && known.key === key) return copyResult(known.result);
+  const result = checkVisual(visual);
+  let kept: ValidationResult;
+  try {
+    kept = copyResult(result);
+  } catch {
+    return result;
+  }
+  CHECKED.set(visual, { key, result: kept });
+  return result;
+}
+
+function checkVisual(visual: unknown): ValidationResult {
   const shape = shapeIssues(visual);
   if (shape.length > 0) return { ok: false, issues: shape, warnings: [] };
   const result = validateScene(sceneOf(visual as Visual));
