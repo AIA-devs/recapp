@@ -272,15 +272,17 @@ export function parseServerMessage(raw: string): ServerMessage | null {
   }
   if (message.type !== "status" || typeof message.state !== "string" || !STATES.has(message.state)) return null;
   const snapshotId = typeof message.snapshotId === "number" && Number.isInteger(message.snapshotId) ? message.snapshotId : null;
-  return {
-    type: "status",
-    status: {
-      state: message.state as LiveStatus["state"],
-      snapshotId,
-      offScript: message.offScript === true,
-      url: textOrNull(message.url),
-      warning: textOrNull(message.warning),
-      error: textOrNull(message.error),
-    },
+  const status: LiveStatus = {
+    state: message.state as LiveStatus["state"],
+    snapshotId,
+    offScript: message.offScript === true,
+    url: textOrNull(message.url),
+    warning: textOrNull(message.warning),
+    error: textOrNull(message.error),
   };
+  const embed = message.embed as { port?: unknown } | null | undefined;
+  if (embed && typeof embed.port === "number" && Number.isInteger(embed.port) && embed.port > 0 && embed.port < 65536) status.embed = { port: embed.port };
+  const problem = textOrNull(message.embedProblem);
+  if (problem) status.embedProblem = problem;
+  return { type: "status", status };
 }
