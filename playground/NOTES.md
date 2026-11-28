@@ -69,6 +69,51 @@ and one more entry in the list "One place for each fact", after selection:
 
 **Tests changed for this rule.** `visuals/test/review3-logic-packet.test.ts` ("where a packet is on its path at a time" is replaced by "a packet passes through the node in the middle of its path softly"), `visuals/test/picture.test.ts` ("a packet is plainly visible for its whole flight": full opacity through the middle half of the flight, fades only at the ends). Added: `visuals/test/passage.test.ts`, two cases in `visuals/test/frame.test.ts` (the light at the start and after the arrival, in the run and in a repeat).
 
+### A packet takes 2 s for each edge (2026-11-28)
+
+Ivan, watching a diagram in the live product: the packets fly too fast. Only the speed changes. Built on this branch: `TIMING.packetPerEdge` in `visuals/src/core/timeline.ts` goes from 1200 to 2000; it is the one place the number lives (flow's `state.ts` reads it, nothing else does). The 1200 of `TIMING.loop` (a pulse ring, the busy dots) is another thing and stays.
+
+**3.8, the packet sentence.** Today:
+
+> A packet takes 1200 ms for each edge of its path, whatever the length of the edge on screen.
+
+Proposed:
+
+> A packet takes 2000 ms for each edge of its path, whatever the length of the edge on screen.
+
+Everything else in 3.8 stays as written and follows by itself: a group starts when every packet of the group before it has arrived (so a group that starts at T1 and flies k edges arrives at T1 + 2000 k), a waiting change starts at the arrival, the repeats are counted from P1 − P0 + 1500 with the new times, and `minMs` is the latest end. Not changed: 800 ms of a camera move, an `appear` and an ordinary action, 500 ms of a message, 800 ms of the pipeline token, 300 ms of a callout, a pulse and a title and of a waiting change, the 1500 ms before a repeat, reduced motion (packets do not move; they fade in 200 ms at their start, and a start in a later group is later too: with two groups of one edge a packet of the second group now fades in at 2800, not at 2000).
+
+**3.8, the example.** Today:
+
+> Example: `deck-catalog-cache.json` flat step 3 is `scene` (0, 800), `packet:0` (800, 2400), `set:cache` (3200, 300), with `minMs` 3500.
+
+Proposed:
+
+> Example: `deck-catalog-cache.json` flat step 3 is `scene` (0, 800), `packet:0` (800, 4000), `set:cache` (4800, 300), with `minMs` 5100.
+
+**Other sentences that state a time that changes.** `visuals/SPEC.md`, `visuals/INTEGRATION.md`, `visuals/STATUS.md` and `visuals/spec/composition.md`; the other `visuals/spec/*.md` files speak of their own movers (`move` of states, `now` of timeline, 1200 ms each) and do not change.
+
+- SPEC section 12 (the bullet on `fullLength: true`) and INTEGRATION (the bullet on `fullLength: true`): "often 2 to 5 seconds" becomes "often 2 to 7 seconds". The steps of `flow-order-emails` now run from 2.3 to 7.1 s (a step with a path of two edges and a pulse after it is the long one).
+- STATUS ("Length of an animated `goTo`"): "A step of a visual often needs 2 to 5 seconds: a packet takes 1.2 seconds per edge." becomes "A step of a visual often needs 2 to 7 seconds: a packet takes 2 seconds per edge." The 900 ms bound of `goTo` is not a time of the packet and stays; only the rate it plays at, `max(r, minMs / 900)`, is now higher for the same step (for the step that ran 4700 ms: 7100 / 900, about 7.9, not 5.2).
+- `spec/composition.md`, section 11.4: "arrives at T1 + 1200 k" becomes "arrives at T1 + 2000 k". Section 17, rule 4: "1200 ms for each edge (3.8)" becomes "2000 ms for each edge (3.8)".
+- `spec/composition.md`, the hand tables (composition is not built yet, so no test states them; the numbers follow from the rule):
+  - `composition-mailer-retry.json` steps[3]: `packet:0` (800, 2000, ends 2800), `tie:0` unchanged, `packet:1` (2800, 2000, ends 4800), `set:mailer` (4800, 300, ends 5100), `minMs` 5100; "arrives at `mailer` at 3200" becomes 4800.
+  - `composition-refund-rows.json` steps[3]: `packet:0` (0, 2000, ends 2000), `insert:refunds#r3` (2000, 800, ends 2800), `tie:0` (2800, 300, ends 3100), `minMs` 3100; "arrives at 1200" becomes 2000. If the core moves `packet:0` to 1000, the packet runs 1000 to 3000, the insert 3000 to 3800, the tie 3800 to 4100.
+  - `composition-refund-rows.json` steps[5]: `packet:0` (800, 2000, ends 2800), `update:refunds#r3.status` (2800, 800, ends 3600), `minMs` 3600; "arrives at 2000" becomes 2800.
+  - `flow-webhook-signature-code.json` steps[5]: `packet:0` (800, 2000, ends 2800), `set:hooks` (2800, 300, ends 3100), `minMs` 3100.
+
+**What was tuned to the old time in the passage of a node, and what was decided for each.**
+
+- The fades of an end node that is too small to hide the packet (`fadeIn`, `fadeOut`) and the half weight of the part inside a node: these are lengths on the track, not times. They move with the flight. Unchanged.
+- The 8 % of the time (`PASSAGE.settle`) that the track is made to spend inside an end node: a share of the flight, not milliseconds. Unchanged; it is now 160 ms, not 96 ms.
+- The light of a node that is passed, and of the first node while the packet leaves it: a function of where the packet is, not of the clock. It rises and falls as the packet slides in and out, so it is slower now, with the packet. Unchanged.
+- The 300 ms rise of the light of the first node (`PASSAGE.lead`): stays at 300 ms. It only keeps the light from switching on at the first frame; the light itself follows the packet's position and takes its time from there, so stretching the ramp would only delay the first node's light.
+- The 300 ms fall of the light of the last node after the arrival (`PASSAGE.tail`): stays at 300 ms. A `set`, a `mark` or a `pulse` on the node where a packet arrives starts at the arrival and lasts 300 ms; the light now falls in step with that change. If the light lasted longer than the change that comes with it, the node would stay lit after what the packet brought has been drawn. The landing window (`duration + 300`) follows the new duration by itself.
+
+**Tests.** 162 lines of expectations that follow from the packet's time were changed, in 10 files of `visuals/test/` (54 in `actions.test.ts`, 43 in `review-logic-time.test.ts`, 25 in `frame.test.ts`, 17 in `review3-logic-time.test.ts`, 8 each in `review2-logic-open.test.ts` and `viz.test.ts`, 3 in `review3-logic-delivery.test.ts`, 2 in `review2-logic-delivery.test.ts`, 1 each in `review-logic-api.test.ts` and `review3-logic-state.test.ts`). 75 tests failed in the first run on the new number: 63 were edited, 1 (the built module in Node without a DOM) passed after `npm run build`, and 11 were only timeouts of the loaded machine and passed unchanged. Where a test looked at a moment that depended on the old time (a frame of a flight, a moment between the run and a repeat, a wait for the end of a run), the moment was moved to the same place of the new schedule; the thing it checks was not changed.
+
+**Playground.** The notes of the tiles A06 ("2 s for one line") and A12 ("2 s for each") state the new time. The tile "A packet repeats while the step is shown" (A15) holds 8100 ms after the run instead of 6500: with a flight of 2 s and 1.5 s of pause, the second repeat ends 7000 ms after the run, so the tile now ends 1.1 s after it, as it did after the old second repeat (5400 + 1100).
+
 ## Found while building the playground
 
 None yet.
