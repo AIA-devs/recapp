@@ -40,8 +40,10 @@ describe("review V4: validation of section 7", () => {
     if (!result.ok) expect(result.issues.map((issue) => issue.path)).toContain("stages[2].id");
   });
 
-  it("the cursor named \"at\": \"end\" has no target, even when a stage is called end (3.8, targets of token)", () => {
-    expect(rows(review("stage-named-start"), 2).rows).toEqual(["token [] 0+800"]);
+  it("a scene whose stages are called start and end is refused, so \"at\": \"end\" can only mean the place (contract 0.29, section 7)", () => {
+    const result = validateScene(review("stage-named-start"));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.issues.map((i) => i.path)).toEqual(["stages[0].id", "stages[2].id"]);
   });
 
   it("at a lane, show or hide of a stage, and empty lanes each give one error with a hint that repairs the scene", () => {
@@ -60,12 +62,12 @@ describe("review V4: validation of section 7", () => {
 describe("review V4: time (3.8, section 7)", () => {
   const routes = review("cursor-routes");
 
-  it("cursor-routes, by hand: a camera step puts the token at T1 = 800; a step with title, focus, set and mark lists them at T0 = 800 before the token", () => {
+  it("cursor-routes, by hand: a camera step puts the token at T1 = 800; title, focus and mark start at T0 = 800, and the set on the stage where the token arrives waits for it (contract 0.29)", () => {
     expect(rows(routes, 1)).toEqual({ rows: ["token [fraud] 0+800"], minMs: 800 });
     expect(rows(routes, 2)).toEqual({ rows: ["token [] 0+800"], minMs: 800 });
     expect(rows(routes, 3)).toEqual({ rows: ["token [] 0+800"], minMs: 800 });
     expect(rows(routes, 4)).toEqual({ rows: ["camera [limits,fraud] 0+800", "token [limits] 800+800"], minMs: 1600 });
-    expect(rows(routes, 5)).toEqual({ rows: ["camera [] 0+800", "set:bank [bank] 800+800", "mark:ledger [ledger] 800+800", "focus [bank] 800+800", "title [] 800+300", "token [bank] 800+800"], minMs: 1600 });
+    expect(rows(routes, 5)).toEqual({ rows: ["camera [] 0+800", "mark:ledger [ledger] 800+800", "focus [bank] 800+800", "title [] 800+300", "token [bank] 800+800", "set:bank [bank] 1600+300"], minMs: 1900 });
     expect(rows(routes, 6)).toEqual({ rows: ["set:bank [bank] 0+800", "focus [] 0+800"], minMs: 800 });
     expect(rows(routes, 7)).toEqual({ rows: ["token [request] 0+800"], minMs: 800 });
     expect(rows(routes, 8)).toEqual({ rows: ["mark:notify [notify] 0+800", "pulse:notify [notify] 0+300", "token [] 0+800"], minMs: 800 });
