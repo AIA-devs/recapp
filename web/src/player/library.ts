@@ -7,6 +7,7 @@ export interface LibrarySelection {
   label: string;
   type: string;
   text: string;
+  payload?: unknown;
 }
 
 export interface Viz {
@@ -17,6 +18,8 @@ export interface Viz {
   seek(step: number, ms: number): void;
   setTheme(theme: Scheme): void;
   on(event: string, handler: (payload: unknown) => void): () => void;
+  getSelection?(): unknown;
+  getPlace?(): unknown;
 }
 
 export interface MountedVisual {

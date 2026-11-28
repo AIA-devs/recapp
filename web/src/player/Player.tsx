@@ -78,8 +78,8 @@ export function Player() {
   const { state, frame } = moment;
   const viewport = controls.show.timeline.viewport;
   const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
-  const bridgeLine = voice?.bridgeView.line ?? null;
-  const caption = bridgeLine ? { kind: "answer" as const, text: bridgeLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
+  const ownLine = voice?.bridgeView.line ?? voice?.guideView.line ?? null;
+  const caption = ownLine ? { kind: "answer" as const, text: ownLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
   const spoken = caption && caption.kind === "answer" && said !== null && caption.text === said.text ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
   const veil = voice?.bridgeView ?? null;
 
