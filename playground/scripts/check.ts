@@ -120,6 +120,33 @@ async function clicks(page: Page): Promise<void> {
   expect("Space on an object the picture's keyboard focus is on selects it and does not play", !(await playing(page)) && (await attr(page, '[data-testid="player"]', "data-step")) === step && (await page.locator('[data-testid="ask"]').count()) === 1);
 }
 
+const TEMPLATE_CLICKS: { scene: string; id: string; label: string }[] = [
+  { scene: "#/s/sequence/login?step=2&theme=light&size=fit", id: "api", label: "API" },
+  { scene: "#/s/pipeline/recapp?step=2&theme=light&size=fit", id: "context", label: "Pull context" },
+  { scene: "#/s/table/order-status?step=2&theme=light&size=fit", id: "orders#r2.customer", label: "orders row 2, customer" },
+];
+
+async function templateClicks(page: Page): Promise<void> {
+  for (const { scene, id, label } of TEMPLATE_CLICKS) {
+    const name = scene.slice(4, scene.indexOf("?"));
+    await open(page, scene);
+    await page.click('[data-testid="play"]');
+    await page.waitForTimeout(300);
+    expect(`${name}: the scene plays before the click`, await playing(page));
+    const at = await centre(page, id);
+    await page.mouse.move(at.x, at.y);
+    await page.waitForTimeout(100);
+    expect(`${name}: an object shows on hover that it answers a click`, (await page.locator(".rv-root").first().evaluate((root) => (root as HTMLElement).style.cursor)) === "pointer");
+    await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(300);
+    expect(`${name}: a click on an object pauses playback`, !(await playing(page)));
+    const asked = await text(page, '[data-testid="ask"]');
+    expect(`${name}: a click on an object shows the question with its name`, asked.includes(`What do you want to know about “${label}”?`), asked.slice(0, 120).replace(/\n/g, " "));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(100);
+  }
+}
+
 async function main(): Promise<void> {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -149,6 +176,7 @@ async function main(): Promise<void> {
   expect("left arrow goes one step back", Number(await attr(page, '[data-testid="player"]', "data-step")) === playedStep - 1);
 
   await clicks(page);
+  await templateClicks(page);
 
   await open(page, "#/s/flow/order-emails?step=4&t=1500");
   expect("a link opens the step and the moment", (await text(page, '[data-testid="ref"]')).includes("flow/order-emails step 4") && (await text(page, '[data-testid="clock"]')).startsWith("1.50s"));

@@ -1,6 +1,6 @@
 import type { CameraRegion } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
-import type { CameraState, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
+import type { CameraState, Framing, Obstacles, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, union, type Point } from "../../layout/geometry.js";
 import { TEXT } from "../../render/fonts.js";
 import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, RingSet, weight, type RingShape } from "../../render/facts.js";
@@ -13,8 +13,9 @@ import type { SequenceEngine } from "./engine.js";
 import type { ObjectFrame, SequenceFrame } from "./frame.js";
 import { computeSequenceLayout, layoutAspect, type PlacedHead, type PlacedMessage, type SequenceLayout } from "./layout.js";
 import type { SequenceModel } from "./model.js";
-import { HEAD, shapePaths, type ShapePaths } from "./shapes.js";
+import { HEAD, headTextTop, shapePaths, type ShapePaths } from "./shapes.js";
 import type { SequenceState } from "./state.js";
+import { sequenceShapes } from "./select.js";
 
 const GLYPH_R = 9;
 const OBSTACLE = { head: 6, label: 3, glyph: GLYPH_R } as const;
@@ -118,7 +119,7 @@ class HeadView {
       setOpacity(outline.el, share);
     });
     const textHeight = Math.max(1, this.lines(f.label.to)) * TEXT.label.line;
-    const top = box.textTop + (box.textBottom - box.textTop - textHeight) / 2;
+    const top = headTextTop(box, textHeight);
     const anchor = box.centred ? "middle" : "start";
     pair(f.label).forEach(([value, share], i) => {
       const block = this.labels[i];
@@ -360,6 +361,21 @@ export class SequenceView implements SceneView<SequenceFrame> {
       const f = frame.objects.get(id);
       if (f) view.draw(f, frame.drawing.get(id));
     }
+  }
+
+  shapes(at: ViewAt<SequenceFrame>): Shape[] {
+    return sequenceShapes(
+      this.engine,
+      (id) => {
+        const head = this.heads.get(id);
+        return head ? { rect: head.placed.rect, radius: HEAD.radius } : undefined;
+      },
+      (id) => {
+        const view = this.messages.get(id);
+        return view ? { points: view.line.geometry.samples, label: (status) => view.labelRect(status) } : undefined;
+      },
+      at,
+    );
   }
 
   destroy(): void {

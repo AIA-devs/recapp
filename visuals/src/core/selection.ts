@@ -77,6 +77,7 @@ export interface ItemFacts {
   told?: readonly string[];
   packets?: readonly PacketNote[];
   relations: readonly Relation[];
+  mark?: Mark | null;
   sentences?: readonly string[];
   after?: readonly string[];
 }
@@ -225,7 +226,7 @@ function itemOf(scope: SelectionScope, id: string): { item: SelectionItem; facts
   ordered["state"] = {
     status: object.status,
     badge: object.badge,
-    mark: object.mark,
+    mark: facts.mark !== undefined ? facts.mark : object.mark,
     emphasis: at.state.emphasis.get(id) ?? "normal",
     packets: (facts.packets ?? []).map((packet) => ({ ...packet })),
     callouts: at.state.callouts.filter((callout) => callout.at === id).map((callout) => callout.text),

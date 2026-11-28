@@ -195,6 +195,7 @@ Selection, the payload of section 10, `onSelect`, `select`, `point`, `fit`, Tab,
 | `extra` | The extra item fields of the type: edge and message `style`, `from`, `to`; cell `value`, `previous`; row `cells` |
 | `relations` | The roles of section 10, each `{ role, id, label, via?, viaLabel? }`. List a target only when `at.drawn` has it |
 | `packets` | What moves along or through the object at this step: `{ label, tone }[]`. A template with no packets leaves it out |
+| `mark` | Optional: the mark the object is drawn with, when that is not its own (a table cell takes its row's or its column's, section 8); `state.mark` of the item |
 | `noun`, `where`, `sentences`, `told`, `after` | The text pattern (3.10 point 10). The first sentence is `<noun> "<label>" (id <id>), "<sublabel>", <where…>.`; the core adds status, badge, mark and focus, then the note, the code, the facts, the template's `sentences`, one sentence per relation role not named in `told`, the packets, the callouts, and last the lines of `after` |
 
 Status, badge, mark, emphasis, callouts, `sublabel`, the header and the narration come from the state and the scene, so the template does not repeat them.
@@ -207,7 +208,7 @@ A scene of several templates (`visuals/spec/composition.md`, a later stage) need
 |---|---|---|
 | `{ form: "body", rect, radius }` | Bodies and frames: nodes, groups, participants, stages, lanes, tables | Rings and brackets outside the rect |
 | `{ form: "line", points, areas }` | Lines: edges, messages. `areas` are extra rects that select the line, such as its label | Halos along the points, brackets across the ends |
-| `{ form: "inset", rect }` | Table parts: rows, columns, cells | Rings inside the rect |
+| `{ form: "inset", rect }` | Table parts: rows, columns, cells | Rings inside the rect: selection and hover 4 picture units in, between a cell's own mark outline (2 in) and its value; focus and pointing at the edge |
 
 A frame of the template that carries `objects: Map<id, { visible }>` (every frame built on `machine.objectFrames` does) fades the signs with the object. The signs, the rectangle, the hover note, the pointing bubble and the back control are drawn by the runtime (`render/signs.ts`), so every template looks the same.
 
@@ -215,7 +216,7 @@ A frame of the template that carries `objects: Map<id, { visible }>` (every fram
 
 **Flow as the model** (`templates/flow/select.ts`): `flowSelection(engine)` with `order` (levels by depth, then groups, nodes, edges), `labelOf`, and one facts function per object type (`nodeFacts`, `edgeFacts`, `groupFacts`); `flowShapes(engine, layout, at)` reads the layout's rects, frames, group parts, edge routes and stubs; `FlowViewer` is the drill. The engine sets `this.selection = flowSelection(this)` and the view adds `shapes(at) { return flowShapes(this.engine, this.layout, at); }`.
 
-For a template without a drill, such as `sequence`, the whole hook is about this much:
+`sequence`, `pipeline` and `table` each have their `select.ts` the same way, without a drill. The table lists for each table its body, then its columns, rows and cells as inset shapes, so a value selects its cell, the header its column, the left gutter its row and the title bar the table. For a template without a drill, such as `sequence`, the whole hook is about this much:
 
 ```ts
 readonly selection: SelectionSource = {
@@ -230,7 +231,7 @@ shapes(at: ViewAt): Shape[] {
 }
 ```
 
-Tests: `test/selection.test.ts` shows the payload of every object type and the Tab order without a DOM; `test/viewer.test.ts` drives the gestures in happy-dom and checks that `describeElement` and `onSelect` give the same element for every object.
+Tests: `test/selection.test.ts` shows the payload of every object type of flow and the Tab order without a DOM, `test/selection-sequence.test.ts`, `selection-pipeline.test.ts` and `selection-table.test.ts` the same for those templates with their gestures (helpers in `test/selection-rig.ts`); `test/viewer.test.ts` drives the gestures in happy-dom and checks that `describeElement` and `onSelect` give the same element for every object.
 
 ### 4.3 Adding a template, step by step
 
