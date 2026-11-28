@@ -232,7 +232,7 @@ class VizImpl implements Viz {
       () => host.now(),
       () => this.motion,
       {
-        placeNote: (text, anchor, view, step, camera, viewport) => this.placeNote(text, anchor, view, step, camera, viewport),
+        placeNote: (text, anchor, view, step, camera, viewport, size) => this.placeNote(text, anchor, view, step, camera, viewport, size),
         emitSelect: (payload) => this.emit("select", payload),
         emitInteract: (kind) => this.emit("interact", { kind }),
         emitError: (error) => this.emit("error", error),
@@ -808,10 +808,10 @@ class VizImpl implements Viz {
     return obstacles;
   }
 
-  private placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport): Placement {
+  private placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport, size?: { width: number; height: number }): Placement {
     const scene = this.program.sceneOf(this.current).index;
     const bounds = { x: 8, y: 8, width: this.width - 16, height: this.height - 16 };
-    return this.hud.place(text, anchor, this.screenObstacles(view, step, camera, viewport, scene), [], bounds);
+    return this.hud.place(text, anchor, this.screenObstacles(view, step, camera, viewport, scene), [], bounds, [], size);
   }
 
   private drawNotes(notes: Note[]): void {

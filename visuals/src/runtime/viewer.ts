@@ -45,7 +45,7 @@ export interface NotePlace {
 }
 
 export interface ViewerHooks {
-  placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport): NotePlace;
+  placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport, size?: { width: number; height: number }): NotePlace;
   emitSelect(payload: SelectionPayload | null): void;
   emitInteract(kind: InteractKind): void;
   emitError(error: Error): void;
@@ -120,6 +120,7 @@ export class Viewer {
   private readonly pointTip: Tip;
   private marqueeRect: Rect | null = null;
   private pointPlace: { key: string; place: NotePlace } | null = null;
+  private notePlace: { key: string; place: NotePlace } | null = null;
   onSelect: ((element: SelectedElement) => void) | null = null;
 
   constructor(
@@ -243,6 +244,7 @@ export class Viewer {
   relayout(): void {
     if (this.move?.to.kind === "view") this.move = null;
     this.pointPlace = null;
+    this.notePlace = null;
     if (this.last) this.last.shapes = null;
   }
 
@@ -678,7 +680,20 @@ export class Viewer {
     const hover = this.hover;
     const note = hover && this.now() - hover.since >= HOVER_MS ? this.noteOf(hover.id) : null;
     const hoverBox = hover && note ? boxOf(hover.id) : null;
-    this.noteTip.draw(note?.title ?? null, hoverBox ? (note?.text ?? null) : null, hoverBox && note ? this.noteTip.place(hoverBox, this.noteTip.measureText(note.title, note.text), bounds) : null);
+    if (!hover || !note || !hoverBox) {
+      this.notePlace = null;
+      this.noteTip.draw(null, null, null);
+    } else {
+      const size = this.noteTip.measureText(note.title, note.text);
+      const noteKey = [hover.id, note.title, note.text, viewport.width, viewport.height, at.step, Math.round(camera.cx), Math.round(camera.cy), Math.round(camera.zoom * 200)].join("|");
+      if (!this.notePlace || (this.notePlace.key !== noteKey && settled)) this.notePlace = { key: noteKey, place: this.hooks.placeNote(`${note.title}\n${note.text}`, hoverBox, view, at.step, camera, viewport, size) };
+      const place = this.notePlace.place;
+      const cx = hoverBox.x + hoverBox.width / 2;
+      const cy = hoverBox.y + hoverBox.height / 2;
+      const x = Math.max(bounds.x, Math.min(bounds.x + bounds.width - size.width, cx + place.dx));
+      const y = Math.max(bounds.y, Math.min(bounds.y + bounds.height - size.height, cy + place.dy));
+      this.noteTip.draw(note.title, note.text, { x, y });
+    }
     const first = this.pointing?.ids[0];
     const pointText = this.pointing?.text ?? null;
     const pointBox = first !== undefined && pointText !== null ? boxOf(first) : null;
