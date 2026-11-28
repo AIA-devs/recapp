@@ -10,6 +10,8 @@ const CLI = join(ROOT, "dist", "cli.js");
 const HOME = process.env.RECAPP_HOME ?? "/home/ivan_zhukau_work/.recapp-visuals-demo";
 const PORT = Number(process.env.RECAPP_PORT ?? 4830);
 const PUBLIC_URL = process.env.RECAPP_PUBLIC_URL ?? `http://100.70.248.69:${PORT}`;
+// The live product frame gets a fixed port, so a laptop can reach it (Tailscale) or tunnel it next to 4830.
+const EMBED_PORT = process.env.RECAPP_EMBED_PORT ?? String(PORT + 1);
 const LIBRARY_BRANCH = process.env.VISUALS_BRANCH ?? "refs/heads/playground";
 const LIBRARY_FILES = ["visuals/dist/visuals.js", "visuals/catalog.json"];
 
@@ -32,7 +34,7 @@ interface LibraryModule {
 function env(): NodeJS.ProcessEnv {
   const clean = withoutSessionVars(process.env);
   for (const key of Object.keys(clean)) if (key.startsWith("RECAPP_")) delete clean[key];
-  return { ...clean, RECAPP_HOME: HOME, RECAPP_PORT: String(PORT), RECAPP_HOST: "0.0.0.0", RECAPP_PUBLIC_URL: PUBLIC_URL };
+  return { ...clean, RECAPP_HOME: HOME, RECAPP_PORT: String(PORT), RECAPP_HOST: "0.0.0.0", RECAPP_PUBLIC_URL: PUBLIC_URL, RECAPP_EMBED_PORT: EMBED_PORT };
 }
 
 async function healthy(): Promise<boolean> {
