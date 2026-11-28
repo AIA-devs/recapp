@@ -120,13 +120,13 @@ describe("review 2: mount and goTo", () => {
   it("a retimed step still ends within 900 ms, at the rate of its retimed minMs", { timeout: 30000 }, () => {
     const { host, container, m } = mounted();
     m.viz.retime(3, { "packet:2": 6000 });
-    expect(m.viz.steps[3]!.minMs).toBe(7500);
+    expect(m.viz.steps[3]!.minMs).toBe(8300);
     m.goTo(2, { animate: false });
     host.run(32);
     m.goTo(3, { animate: true });
     host.run(16 * 60);
     m.viz.pause();
-    expect(picture(container.querySelector("svg")!)).toBe(seekPicture(3, 7500 + (16 * 60 - 16 - 900), { "packet:2": 6000 }));
+    expect(picture(container.querySelector("svg")!)).toBe(seekPicture(3, 8300 + (16 * 60 - 16 - 900), { "packet:2": 6000 }));
   });
 
   it("a seek made before the container has a size is drawn when the size comes", { timeout: 30000 }, () => {

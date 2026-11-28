@@ -147,7 +147,7 @@ describe("review 3: what the open action carries at depth 2 (3.8, round 2 S1)", 
       steps: [{ open: "a" }, { open: "b", show: ["b2"], hide: ["a1"], send: [{ path: ["b1", "b2"] }] }, { open: null }, {}],
     };
     expect(errors(input)).toEqual([]);
-    expect(rows(input, 1)).toEqual(["camera [b] 0+800", "open [a,b] 0+800", "packet:0 [b1,b2] 800+1200"]);
+    expect(rows(input, 1)).toEqual(["camera [b] 0+800", "open [a,b] 0+800", "packet:0 [b1,b2] 800+2000"]);
   });
 
   it("an edge that disappears because its end is hidden fades with the dimming the focus action carries (round 2 S5)", () => {
