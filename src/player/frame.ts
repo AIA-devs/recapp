@@ -1,10 +1,9 @@
 import type { Box, Failure, Point, PointScene, Presentation, Segment, Snapshot, Timeline } from "../presentation.js";
 import { estimateCues, splitSentences, type Cue, type CueSource } from "./sentences.js";
 import { spokenCount, timeTokens, tokensOf, type TimedToken } from "./words.js";
-import { segmentIndexAt, SWAP_AT } from "./timeline.js";
+import { actionPace, clickShare, travelled, typedAt, type ActionPace } from "./pace.js";
+import { segmentIndexAt } from "./timeline.js";
 
-export const MOVE_UNTIL = 0.6;
-export const RING_UNTIL = 0.9;
 export const RING_SCALE_FROM = 0.4;
 export const RING_SCALE_GROWTH = 0.9;
 
@@ -95,6 +94,8 @@ export interface Frame {
   pointIndex: number;
   beatIndex: number;
   progress: number;
+  elapsed: number;
+  pace: ActionPace | null;
   cueIndex: number;
   caption: string;
   spokenWords: number | null;
@@ -105,6 +106,7 @@ export interface Frame {
   cursor: Position | null;
   target: Box | null;
   ring: Ring | null;
+  typed: string | null;
   failure: string | null;
   diagram: Diagram | null;
   scene: SceneFrame | null;
@@ -118,10 +120,6 @@ function beatKey(pointIndex: number, beatIndex: number): string {
 
 function center(box: Box): Position {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-
-function ease(value: number): number {
-  return value < 0.5 ? 2 * value * value : 1 - Math.pow(-2 * value + 2, 2) / 2;
 }
 
 function clamp01(value: number): number {
@@ -165,7 +163,7 @@ export function showOf(source: ShowSource, cueSource: CueSource = estimateCues):
     }
     const found = cueSource(text, segment.start, end);
     const list = found.length > 0 ? found : [{ text, start: segment.start, end }];
-    for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" });
+    for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" && !segment.clip });
   });
   const { layouts, mixed } = layoutsOf(timeline, points);
   return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue, stepSince: stepSinceOf(timeline), layouts, mixed };
@@ -290,8 +288,10 @@ export function frameAt(show: Show, time: number): Frame {
 
   const acting = segment.kind === "do";
   const progress = clamp01((time - segment.start) / (segment.end - segment.start));
+  const elapsed = Math.min(segment.end - segment.start, Math.max(0, time - segment.start));
+  const pace = acting ? actionPace(beat, segment.end - segment.start) : null;
   const own = show.own[segmentIndex] ?? null;
-  const beforeAction = acting && progress < SWAP_AT;
+  const beforeAction = pace !== null && elapsed < pace.swapAt;
   let picture: Picture | null = null;
   const before = own?.before ?? null;
   if (beforeAction && own && before) {
@@ -308,12 +308,12 @@ export function frameAt(show: Show, time: number): Frame {
   if (box) {
     const goal = center(box);
     const from = resting ?? { x: timeline.viewport.width / 2, y: timeline.viewport.height / 2 };
-    const moved = ease(Math.min(1, progress / MOVE_UNTIL));
+    const moved = pace ? travelled(pace, elapsed) : 1;
     cursor = { x: from.x + (goal.x - from.x) * moved, y: from.y + (goal.y - from.y) * moved };
   }
-  const clicking = box !== null && beat.action === "click" && progress >= MOVE_UNTIL && progress < RING_UNTIL;
-  const grown = (progress - MOVE_UNTIL) / (RING_UNTIL - MOVE_UNTIL);
-  const ring = clicking ? { ...center(box), scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } : null;
+  const grown = box !== null && pace !== null && beat.action === "click" ? clickShare(pace, elapsed) : null;
+  const ring = box !== null && grown !== null ? { ...center(box), scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } : null;
+  const typed = box !== null && pace !== null && beat.action === "fill" ? typedAt(pace, beat.value, elapsed) : null;
 
   const diagram = diagramOf(point, segment.pointIndex);
   const scene = sceneFrameAt(show, segmentIndex);
@@ -326,6 +326,8 @@ export function frameAt(show: Show, time: number): Frame {
     pointIndex: segment.pointIndex,
     beatIndex: segment.beatIndex,
     progress,
+    elapsed,
+    pace,
     cueIndex,
     caption: show.cues[cueIndex]?.text ?? beat.text,
     spokenWords: spokenWordsAt(show.cues[cueIndex], time),
@@ -336,6 +338,7 @@ export function frameAt(show: Show, time: number): Frame {
     cursor: onScreen ? cursor : null,
     target: onScreen && box && beforeAction ? box : null,
     ring: onScreen ? ring : null,
+    typed: onScreen ? typed : null,
     failure: show.failures.get(beatKey(segment.pointIndex, segment.beatIndex)) ?? null,
     diagram,
     scene,

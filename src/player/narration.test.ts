@@ -25,7 +25,7 @@ test("lists the recordings in the order they are heard, each file once for loadi
     clips.map((clip) => [clip.segmentIndex, clip.file, clip.start, clip.durationMs]),
     [
       [0, file("a"), 0, 1000],
-      [2, file("b"), 1250 + 1200, 2000],
+      [2, file("b"), timeline.segments[2]?.start, 2000],
       [3, file("c"), timeline.segments[3]?.start, 1500],
       [4, file("a"), timeline.segments[4]?.start, 1000],
     ],

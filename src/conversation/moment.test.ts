@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { buildTimeline, type Presentation } from "../presentation.js";
 import { frameAt, showOf } from "../player/frame.js";
 import { at, sampleShow, say, segmentOf } from "../player/testing.js";
-import { SWAP_AT } from "../player/timeline.js";
+import { swapTime } from "../player/timeline.js";
 import { aboutOf, momentOf, placeOf } from "./moment.js";
 
 test("a moment on a line of narration carries the snapshot on screen", () => {
@@ -16,10 +16,11 @@ test("a moment on a line of narration carries the snapshot on screen", () => {
 test("a moment before an action happens carries the page as it was before it", () => {
   const show = sampleShow();
   const fill = segmentOf(show, 1, 3);
-  const before = momentOf(show, frameAt(show, at(fill, SWAP_AT / 2)));
+  const swap = swapTime(show.points, fill);
+  const before = momentOf(show, frameAt(show, (fill.start + swap) / 2));
   assert.equal(before.snapshotId, 1);
   assert.equal(before.url, "http://localhost:4000/");
-  const after = momentOf(show, frameAt(show, at(fill, (1 + SWAP_AT) / 2)));
+  const after = momentOf(show, frameAt(show, (swap + fill.end) / 2));
   assert.equal(after.snapshotId, 2);
   assert.equal(after.url, "http://localhost:4000/?name=Ann");
 });

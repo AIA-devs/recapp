@@ -1,4 +1,5 @@
-import { MOVE_UNTIL, RING_SCALE_FROM, RING_SCALE_GROWTH, RING_UNTIL, type Position, type Ring } from "../player/frame.js";
+import { RING_SCALE_FROM, RING_SCALE_GROWTH, type Position, type Ring } from "../player/frame.js";
+import { acted, clickShare, travelled, type ActionPace } from "../player/pace.js";
 import type { Beat } from "../presentation.js";
 import type { StageMode } from "./machine.js";
 import type { Size } from "./point.js";
@@ -42,24 +43,39 @@ export interface Aim {
 
 export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, broken: false, typed: null, aim: null, rest: null, copy: null, list: null, ended: null, offered: false });
 
-export const ACT_AT = MOVE_UNTIL;
 export const TYPED_SHOWN = 18;
 
 export interface Moment {
-  acting: boolean;
-  progress: number;
+  pace: ActionPace | null;
+  elapsed: number;
   own: number | null;
   action?: string;
 }
 
-export const LIST_OPEN_AT = MOVE_UNTIL;
-export const LIST_PICK_AT = 0.78;
-export const LIST_ACT_AT = 0.88;
-export const LIST_CLOSE_AT = 0.92;
+export const LIST_ACT_SHARE = 0.7;
 
 export function actingTarget(moment: Moment, shown: number | null): number | null {
-  const at = moment.action === "select" ? LIST_ACT_AT : ACT_AT;
-  return moment.acting && moment.own !== null && moment.progress >= at ? moment.own : shown;
+  return moment.pace !== null && moment.own !== null && actedOn(moment) ? moment.own : shown;
+}
+
+export function aimingAt(moment: Moment): number | null {
+  return moment.pace !== null && moment.own !== null && !actedOn(moment) ? moment.own : null;
+}
+
+function actedOn(moment: Moment): boolean {
+  if (moment.pace === null) return false;
+  return moment.action === "select" ? moment.elapsed >= listTimes(moment.pace).act : acted(moment.pace, moment.elapsed);
+}
+
+export interface ListTimes {
+  open: number;
+  pick: number;
+  act: number;
+  close: number;
+}
+
+export function listTimes(pace: ActionPace): ListTimes {
+  return { open: pace.moveUntil, pick: pace.actAt, act: pace.actAt + (pace.actUntil - pace.actAt) * LIST_ACT_SHARE, close: pace.actUntil };
 }
 
 export type FramePlan = { kind: "none" } | { kind: "fresh" } | { kind: "step"; index: number };
@@ -145,8 +161,8 @@ export function centerOf(box: { x: number; y: number; width: number; height: num
 }
 
 export interface CursorMoment {
-  acting: boolean;
-  progress: number;
+  pace: ActionPace | null;
+  elapsed: number;
   action: string;
   step: number | null;
   aim: Aim | null;
@@ -162,17 +178,17 @@ export interface DrawnCursor {
 
 export function drawnCursor(moment: CursorMoment): DrawnCursor {
   const aim = moment.aim !== null && moment.aim.snapshotId === moment.step ? moment.aim : null;
-  if (!moment.acting) return { cursor: moment.rest ?? moment.recorded.cursor, ring: null };
+  const { pace } = moment;
+  if (!pace) return { cursor: moment.rest ?? moment.recorded.cursor, ring: null };
   if (!aim) return moment.recorded;
   const goal = centerOf(aim);
-  const listed = moment.action === "select" && aim.options && moment.progress >= LIST_OPEN_AT ? listedAt(aim, moment.progress, moment.page) : null;
+  const listed = moment.action === "select" && aim.options && moment.elapsed >= listTimes(pace).open ? listedAt(aim, pace, moment.elapsed, moment.page) : null;
   if (listed) return listed.cursor;
   const from = moment.rest ?? moment.recorded.cursor ?? { x: moment.page.width / 2, y: moment.page.height / 2 };
-  const moved = ease(Math.min(1, Math.max(0, moment.progress / MOVE_UNTIL)));
+  const moved = travelled(pace, moment.elapsed);
   const cursor = { x: from.x + (goal.x - from.x) * moved, y: from.y + (goal.y - from.y) * moved };
-  const clicking = moment.action === "click" && moment.progress >= MOVE_UNTIL && moment.progress < RING_UNTIL;
-  const grown = (moment.progress - MOVE_UNTIL) / (RING_UNTIL - MOVE_UNTIL);
-  return { cursor, ring: clicking ? { ...goal, scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } : null };
+  const grown = moment.action === "click" ? clickShare(pace, moment.elapsed) : null;
+  return { cursor, ring: grown !== null ? { ...goal, scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } : null };
 }
 
 export const COPY_MOVE_FLOOR_MS = 260;
@@ -325,19 +341,20 @@ export function currentOption(outline: string, query: string, options: readonly 
   return index >= 0 ? index : null;
 }
 
-export function listedAt(aim: Aim, progress: number, page: Size): { list: DrawnList | null; cursor: DrawnCursor } {
+export function listedAt(aim: Aim, pace: ActionPace, elapsed: number, page: Size): { list: DrawnList | null; cursor: DrawnCursor } {
   const options = aim.options ?? [];
   const box = { x: aim.x, y: aim.y, width: aim.width, height: aim.height };
   const opened = centerOf(box);
   const wanted = aim.wanted ?? null;
   const place = listPlace(box, options.length, page);
   const pick = wanted === null ? opened : optionPoint(place, wanted);
-  if (progress < LIST_OPEN_AT) return { list: null, cursor: { cursor: null, ring: null } };
-  const moved = ease(Math.min(1, Math.max(0, (progress - LIST_OPEN_AT) / (LIST_PICK_AT - LIST_OPEN_AT))));
+  const times = listTimes(pace);
+  if (elapsed < times.open) return { list: null, cursor: { cursor: null, ring: null } };
+  const moved = times.pick > times.open ? ease(Math.min(1, Math.max(0, (elapsed - times.open) / (times.pick - times.open)))) : 1;
   const cursor = { x: opened.x + (pick.x - opened.x) * moved, y: opened.y + (pick.y - opened.y) * moved };
-  const ringing = progress >= LIST_PICK_AT && progress < LIST_CLOSE_AT;
-  const grown = (progress - LIST_PICK_AT) / (LIST_CLOSE_AT - LIST_PICK_AT);
+  const ringing = elapsed >= times.pick && elapsed < times.close;
+  const grown = times.close > times.pick ? (elapsed - times.pick) / (times.close - times.pick) : 1;
   const ring = ringing ? { ...pick, scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } : null;
-  const list = progress < LIST_CLOSE_AT ? { box, options, current: aim.current ?? null, marked: progress >= LIST_PICK_AT ? wanted : (aim.current ?? null) } : null;
-  return { list, cursor: { cursor: progress < LIST_CLOSE_AT ? cursor : pick, ring } };
+  const list = elapsed < times.close ? { box, options, current: aim.current ?? null, marked: elapsed >= times.pick ? wanted : (aim.current ?? null) } : null;
+  return { list, cursor: { cursor: elapsed < times.close ? cursor : pick, ring } };
 }

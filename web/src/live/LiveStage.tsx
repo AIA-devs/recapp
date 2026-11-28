@@ -103,8 +103,8 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   const own = frame.acting ? (segment?.snapshotId ?? null) : null;
   const drawn: DrawnCursor | null = realShown
     ? drawnCursor({
-        acting: frame.acting,
-        progress: frame.progress,
+        pace: frame.pace,
+        elapsed: frame.elapsed,
         action: controls?.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "",
         step: own,
         aim: embedState.aim,
@@ -115,7 +115,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
     : null;
   const aimed = realShown && frame.target !== null && embedState.aim !== null && embedState.aim.snapshotId === own ? embedState.aim : null;
   const stepAction = controls?.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "";
-  const showList = realShown && frame.acting && stepAction === "select" && embedState.aim?.snapshotId === own && embedState.aim.options ? listedAt(embedState.aim, frame.progress, VIEWPORT).list : null;
+  const showList = realShown && frame.pace && stepAction === "select" && embedState.aim?.snapshotId === own && embedState.aim.options ? listedAt(embedState.aim, frame.pace, frame.elapsed, VIEWPORT).list : null;
   const drawnList = framed ? embedState.list : showList;
   const framePill = embed ? embedPill(embedState, stage.mode) : null;
   const pill: Pill | null = framePill ? { ...framePill, action: "open" } : view.pill;

@@ -59,7 +59,7 @@ export function Player() {
     () => (show ? playablePoints(show.timeline).map((pointIndex, index) => ({ pointIndex, number: index + 1, title: show.points[pointIndex]?.title ?? "" })) : []),
     [show],
   );
-  const marks = useMemo(() => (show ? marksOf(show.timeline) : null), [show]);
+  const marks = useMemo(() => (show ? marksOf(show.timeline, show.points) : null), [show]);
   const lines = useMemo<CaptionLine[]>(() => show?.cues.map((cue) => ({ text: cue.text, acting: cue.acting, words: cue.words?.map((word) => word.text) })) ?? [], [show]);
 
   useEffect(() => {
