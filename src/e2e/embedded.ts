@@ -126,8 +126,8 @@ class Recapp {
     readonly child: ChildProcess,
   ) {}
 
-  static async start(home: string, logPath: string, extra: Record<string, string> = {}): Promise<Recapp> {
-    const port = await freePort();
+  static async start(home: string, logPath: string, extra: Record<string, string> = {}, onPort: number | null = null): Promise<Recapp> {
+    const port = onPort ?? (await freePort());
     const output = openSync(logPath, "a");
     let child: ChildProcess;
     try {
@@ -349,15 +349,70 @@ async function checkDemo(browser: Browser, recapp: Recapp, built: Built, options
       expect(ended !== null && /cannot be shown live/.test(ended.pill), `with the product's address answering 502 the stage does not say it shows the recording: ${ended?.pill}`);
       await shoot(failing, "fallback");
       await clickStage(failing, 0.5);
+      const retried = await until(failing, CONTROL_LIMIT_MS, (seen) => /open it the other way/.test(seen.ended ?? ""));
+      expect(retried !== null, `a click on the failed frame did not try it again and then offer the other way: ${JSON.stringify(await look(failing))}`);
+      await clickStage(failing, 0.5);
       const streamed = await until(failing, CONTROL_LIMIT_MS + 60_000, (seen) => seen.mode === "live" && seen.frames > 0);
-      expect(streamed !== null, `after the frame failed, a click did not open the live page the other way: ${JSON.stringify(await look(failing))}`);
-      if (ended && streamed) log("with the product's address answering 502 the wait ended with the reason and Back, and a second click opened the live page the other way");
+      expect(streamed !== null, `after the frame failed again, a click did not open the live page the other way: ${JSON.stringify(await look(failing))}`);
+      if (ended && retried && streamed) log("with the product's address answering 502 the wait ended with the reason and Back, a click tried the frame again, and the next click opened the live page the other way");
     }
   } finally {
     await broken.close();
   }
 
   expect(errors.length === 0, `the recap page threw: ${errors.slice(0, 3).join(" | ")}`);
+}
+
+async function checkRestart(browser: Browser, home: string, runDir: string, built: Built, options: EmbeddedOptions): Promise<string[]> {
+  const problems: string[] = [];
+  const { recap, demo } = built;
+  let recapp = await Recapp.start(home, join(runDir, "recapp-restart-1.log"));
+  const port = recapp.port;
+  let starts = 1;
+  const restart = async (): Promise<void> => {
+    await recapp.stop();
+    await sleep(1500);
+    recapp = await Recapp.start(home, join(runDir, `recapp-restart-${++starts}.log`), {}, port);
+  };
+  try {
+    for (const playing of [false, true]) {
+      const context = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
+      try {
+        const page = await context.newPage();
+        await page.goto(recapp.url(`/r/${recap.id}?t=${Math.round((doSegments(recap)[2]?.start ?? 0) - 500)}`), { waitUntil: "load" });
+        const ready = await until(page, READY_LIMIT_MS, (seen) => seen.shown);
+        if (!ready) {
+          problems.push(`before the restart the real page did not come on the stage: ${JSON.stringify(await look(page))}`);
+          continue;
+        }
+        const before = await page.locator(FRAME).getAttribute("src");
+        if (playing) await page.click('[data-testid="play"]');
+        await restart();
+        const back = Date.now();
+        if (playing) {
+          const shown = await until(page, READY_LIMIT_MS, (seen) => seen.shown);
+          if (!shown) {
+            problems.push(`after RECAPP was stopped and started under the page with the show playing, the real page did not come back: ${JSON.stringify(await look(page))}`);
+            continue;
+          }
+          options.log(`embedded ${demo.name}: RECAPP was stopped and started under the playing show, and the real page was back ${Date.now() - back} ms later`);
+        } else {
+          await sleep(1000);
+        }
+        const clicked = Date.now();
+        await clickStage(page);
+        const taken = await until(page, CONTROL_LIMIT_MS, (seen) => seen.framed || seen.ended !== null);
+        const after = await page.locator(FRAME).getAttribute("src");
+        if (taken?.framed !== true) problems.push(`after RECAPP was stopped and started under the page${playing ? " with the show playing" : ""}, a click did not give the real page: ${JSON.stringify(await look(page))}`);
+        else options.log(`embedded ${demo.name}: after a restart of RECAPP${playing ? " under the playing show" : ""} a click gave the real page in ${Date.now() - clicked} ms, the frame moved from ${before} to ${after}`);
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await recapp.stop();
+  }
+  return problems.map((problem) => `${demo.name}: ${problem}`);
 }
 
 async function checkSwitchedOff(browser: Browser, recapp: Recapp, built: Built, options: EmbeddedOptions): Promise<string[]> {
@@ -404,6 +459,7 @@ export async function checkEmbeddedStage(options: EmbeddedOptions): Promise<stri
     }
     const first = built[0];
     if (first) {
+      problems.push(...(await checkRestart(browser, home, options.runDir, first, options).catch((error: unknown) => [`${first.demo.name}: ${message(error)}`])));
       recapp = await Recapp.start(home, join(options.runDir, "recapp-embedded-off.log"), { RECAPP_EMBED: "off" });
       try {
         problems.push(...(await checkSwitchedOff(browser, recapp, first, options).catch((error: unknown) => [`${first.demo.name}: ${message(error)}`])));

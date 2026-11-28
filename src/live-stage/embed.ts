@@ -252,3 +252,9 @@ export function withinLimit<T>(work: Promise<T>, limitMs: number, what: string):
   work.catch(() => {});
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
+
+export const REVIVE_AFTER_MS: readonly number[] = [10_000, 30_000, 60_000];
+
+export function reviveDelay(revived: number): number | null {
+  return REVIVE_AFTER_MS[revived] ?? null;
+}
