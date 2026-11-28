@@ -1,4 +1,3 @@
-import type { LiveStatus } from "../live/status.js";
 import type { Presentation, Snapshot } from "../presentation.js";
 
 export interface ShownPicture {
@@ -9,11 +8,6 @@ export interface ShownPicture {
 export interface ShowStep {
   id: number;
   opensPage: boolean;
-}
-
-export interface RestoreProgress {
-  done: number;
-  total: number;
 }
 
 function ordered(steps: readonly ShowStep[]): ShowStep[] {
@@ -34,15 +28,6 @@ export function restoreTarget(picture: ShownPicture | null, steps: readonly Show
   if (!own) return start(ids);
   if (!picture.before || own.id !== picture.snapshotId) return own.id;
   return atOrBefore[atOrBefore.length - 2]?.id ?? null;
-}
-
-export function restoreProgress(status: LiveStatus | null, target: number | null, steps: readonly ShowStep[]): RestoreProgress | null {
-  if (status?.state !== "restoring" || target === null) return null;
-  const ids = ordered(steps).map((step) => step.id);
-  const total = ids.indexOf(target) + 1;
-  if (total === 0) return null;
-  const done = status.snapshotId === null ? 0 : ids.indexOf(status.snapshotId) + 1;
-  return { done: Math.min(Math.max(done, 0), total), total };
 }
 
 export function stepsOf(snapshots: readonly Snapshot[], presentation: Presentation): ShowStep[] {

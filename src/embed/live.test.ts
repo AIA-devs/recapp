@@ -86,28 +86,36 @@ test("the product's frame address appears with the live page and goes away with 
   await assert.rejects(fetch(`http://127.0.0.1:${port}/`));
 });
 
-test("a product that uses more than one port gets no frame address, and the live page says why", { skip: noBrowser }, async () => {
+test("a product that uses more than one port is not started, and the live page says why", { skip: noBrowser }, async () => {
   notes = "The page calls its API at http://localhost:3000/api.";
   session.wake();
   await until("the live page", () => session.status().state === "ready" || session.status().state === "failed");
   const status = session.status();
   notes = "";
-  assert.equal(status.state, "ready", status.error ?? "");
+  assert.equal(status.state, "failed");
   assert.equal(status.embed, undefined);
-  assert.match(status.embedProblem ?? "", /more than one port \(3000 and 4999\)/);
+  assert.match(status.error ?? "", /more than one port \(3000 and 4999\)/);
   await session.sleep();
-  assert.equal(session.status().embedProblem, undefined);
 });
 
-test("a proxy that cannot start leaves the live page working and says what went wrong", { skip: noBrowser }, async () => {
+test("a proxy that cannot start fails the live page with the reason", { skip: noBrowser }, async () => {
   const failing = new LiveSession(dir, recap, { embed: () => Promise.reject(new Error("no port is free")) });
   failing.wake();
   await until("the live page", () => failing.status().state === "ready" || failing.status().state === "failed");
   const status = failing.status();
   await failing.close();
-  assert.equal(status.state, "ready", status.error ?? "");
+  assert.equal(status.state, "failed");
   assert.equal(status.embed, undefined);
-  assert.equal(status.embedProblem, "The product could not be put in a frame: no port is free");
+  assert.equal(status.error, "The product could not be put in a frame: no port is free");
+});
+
+test("without a proxy the live page does not start", { skip: noBrowser }, async () => {
+  const bare = new LiveSession(dir, recap);
+  bare.wake();
+  await until("the live page", () => bare.status().state === "failed");
+  const error = bare.status().error;
+  await bare.close();
+  assert.match(error ?? "", /no proxy/);
 });
 
 test("the copy is told that a native list did not open, with its options, when it clicks one", { skip: noBrowser }, async () => {

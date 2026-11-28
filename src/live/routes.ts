@@ -2,35 +2,22 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
 import { accessProblem, type Gate } from "./access.js";
-import { Budget, parseMessage, requestOf, type Input } from "./input.js";
 import { readPageAnswer, type FrameHost, type FrameRoom } from "./frames.js";
 import type { LiveStatus } from "./status.js";
 
-const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|stream|follow|keep|reset|paged))?$/;
+const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|frame|keep|reset|paged))?$/;
 const MAX_MESSAGE_BYTES = 64 * 1024;
 const MAX_PAGED_BYTES = 8 * 1024 * 1024;
-const MAX_BYTES_PER_SECOND = 256 * 1024;
-const MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
-const RESEND_MS = 100;
 const HEARTBEAT_MS = 30_000;
 const REASONS: Record<number, string> = { 403: "Forbidden", 404: "Not Found" };
-
-export interface Watcher {
-  status(status: LiveStatus): void;
-  frame(frame: Buffer): void;
-}
 
 export interface Watched {
   status(): LiveStatus;
   wake(): LiveStatus;
   sleep(): Promise<LiveStatus>;
-  watch(watcher: Watcher): () => void;
-  restore(snapshotId: number, fromViewer: boolean): Promise<void>;
-  follow(snapshotId: number): LiveStatus;
   keep(): LiveStatus;
   putBack(): Promise<string | null>;
-  readonly frames?: FrameRoom;
-  input(input: Input): string | null;
+  readonly frames: FrameRoom;
 }
 
 export interface SessionSource {
@@ -85,13 +72,8 @@ async function answer(req: IncomingMessage, res: ServerResponse, sessions: Sessi
     if (method !== "GET") return sendJson(res, 405, { error: "The live status is read with GET" });
     return sendJson(res, 200, session.status());
   }
-  if (action === "stream") return sendJson(res, 426, { error: "The live stream is a WebSocket" });
+  if (action === "frame") return sendJson(res, 426, { error: "The frame channel is a WebSocket" });
   if (method !== "POST") return sendJson(res, 405, { error: `Send ${action} as a POST` });
-  if (action === "follow") {
-    const snapshotId = followed(req);
-    if (snapshotId === null) return sendJson(res, 400, { error: "Say which snapshot to follow as ?snapshot=<id>" });
-    return sendJson(res, 200, session.follow(snapshotId));
-  }
   if (action === "keep") return sendJson(res, 200, session.keep());
   if (action === "paged") {
     const raw = await body;
@@ -102,7 +84,7 @@ async function answer(req: IncomingMessage, res: ServerResponse, sessions: Sessi
     } catch {}
     const paged = readPageAnswer(parsed);
     if (!paged) return sendJson(res, 400, { error: "This is not an answer of the page" });
-    return sendJson(res, 200, { taken: session.frames?.answer(paged) ?? false });
+    return sendJson(res, 200, { taken: session.frames.answer(paged) });
   }
   if (action === "reset") {
     const note = await session.putBack().catch((error: unknown) => {
@@ -113,51 +95,6 @@ async function answer(req: IncomingMessage, res: ServerResponse, sessions: Sessi
     return;
   }
   return sendJson(res, 200, action === "wake" ? session.wake() : await session.sleep());
-}
-
-export function followed(req: IncomingMessage): number | null {
-  const raw = new URL(req.url ?? "/", "http://recapp.local").searchParams.get("snapshot");
-  if (raw === null || !/^\d{1,6}$/.test(raw)) return null;
-  return Number(raw);
-}
-
-export interface FrameSocket {
-  readonly open: boolean;
-  readonly bufferedAmount: number;
-  send(frame: Buffer): void;
-}
-
-export class FrameSender {
-  private waiting: Buffer | null = null;
-  private timer: NodeJS.Timeout | null = null;
-
-  constructor(
-    private readonly socket: FrameSocket,
-    private readonly maxBuffered: number = MAX_BUFFERED_BYTES,
-    private readonly resendMs: number = RESEND_MS,
-  ) {}
-
-  send(frame: Buffer): void {
-    if (!this.socket.open) return;
-    if (this.socket.bufferedAmount > this.maxBuffered) {
-      this.waiting = frame;
-      this.timer ??= setTimeout(() => {
-        this.timer = null;
-        const latest = this.waiting;
-        this.waiting = null;
-        if (latest) this.send(latest);
-      }, this.resendMs);
-      return;
-    }
-    this.waiting = null;
-    this.socket.send(frame);
-  }
-
-  stop(): void {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-    this.waiting = null;
-  }
 }
 
 function connectFrame(socket: WebSocket, room: FrameRoom): void {
@@ -188,51 +125,6 @@ function connectFrame(socket: WebSocket, room: FrameRoom): void {
   socket.on("close", leave);
 }
 
-function connect(socket: WebSocket, session: Watched): void {
-  const frames = new FrameSender({
-    get open() {
-      return socket.readyState === WebSocket.OPEN;
-    },
-    get bufferedAmount() {
-      return socket.bufferedAmount;
-    },
-    send: (frame) => socket.send(frame, { binary: true }),
-  });
-  const budget = new Budget(MAX_BYTES_PER_SECOND);
-  let floodedAt = 0;
-  const say = (body: object): void => {
-    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(body));
-  };
-  const refused = (request: string, reason: string): void => say({ type: "refused", request, reason });
-  const leave = session.watch({
-    status: (status) => say({ type: "status", ...status }),
-    frame: (frame) => frames.send(frame),
-  });
-  socket.on("message", (data, isBinary) => {
-    const size = Array.isArray(data) ? data.reduce((sum, part) => sum + part.length, 0) : data.byteLength;
-    if (!budget.take(size)) {
-      if (Date.now() - floodedAt >= 1000) refused("unknown", "Too much is being sent to the live page at once, so some of it was dropped");
-      floodedAt = Date.now();
-      return;
-    }
-    if (isBinary) return refused("unknown", "The live stream takes text messages only");
-    const raw = data.toString();
-    const message = parseMessage(raw);
-    if (!message) return refused(requestOf(raw), "This is not a request the live stream understands");
-    if (message.type === "restore") {
-      session.restore(message.snapshotId, true).catch((error: unknown) => refused("restore", error instanceof Error ? error.message : String(error)));
-      return;
-    }
-    const reason = session.input(message);
-    if (reason !== null && !(message.type === "pointer" && message.action === "move")) refused(message.type, reason);
-  });
-  socket.on("error", () => socket.terminate());
-  socket.on("close", () => {
-    frames.stop();
-    leave();
-  });
-}
-
 export function attachLive(server: Server, sessions: SessionSource, gate: Gate): () => void {
   const others = server.listeners("request") as Listener[];
   server.removeAllListeners("request");
@@ -253,7 +145,7 @@ export function attachLive(server: Server, sessions: SessionSource, gate: Gate):
   const alive = new WeakSet<WebSocket>();
   server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const match = ROUTE.exec(pathOf(req));
-    if (!match || match[2] !== "stream") {
+    if (!match || match[2] !== "frame") {
       if (server.listenerCount("upgrade") === 1) refuse(socket, 404, "Not found");
       return;
     }
@@ -261,12 +153,10 @@ export function attachLive(server: Server, sessions: SessionSource, gate: Gate):
     if (problem) return refuse(socket, 403, problem);
     const session = sessions.find(match[1] ?? "");
     if (!session) return refuse(socket, 404, "No such recap");
-    const frames = new URL(req.url ?? "/", "http://recapp.local").searchParams.get("role") === "frame" ? (session.frames ?? null) : null;
     sockets.handleUpgrade(req, socket, head, (client) => {
       alive.add(client);
       client.on("pong", () => alive.add(client));
-      if (frames) connectFrame(client, frames);
-      else connect(client, session);
+      connectFrame(client, session.frames);
     });
   });
 

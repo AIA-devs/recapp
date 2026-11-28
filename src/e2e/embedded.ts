@@ -10,7 +10,7 @@ import { buildTimeline, type Beat, type Presentation, type Snapshot } from "../p
 import type { Recap } from "../recap.js";
 import { Recorder } from "../recorder.js";
 import { CLI, E2E_RUNS, ROOT } from "./paths.js";
-import { childEnv, RUN_ID, sleep, spawnOwned, signalGroup, stopOwnedProcesses } from "./processes.js";
+import { childEnv, ownedProcesses, processesInFolder, RUN_ID, sleep, spawnOwned, signalGroup, stopOwnedProcesses } from "./processes.js";
 
 const DESKTOP = { width: 1440, height: 820 };
 const READY_LIMIT_MS = 45_000;
@@ -39,15 +39,17 @@ interface Built {
 
 interface Seen {
   embed: string | null;
+  live: string | null;
   shown: boolean;
   framed: boolean;
   waiting: boolean;
   ended: string | null;
-  mode: string | null;
+  lines: number;
+  retry: boolean;
+  back: boolean;
   iframe: boolean;
   pill: string;
   pillTitle: string;
-  frames: number;
   player: string | null;
   time: number;
   cursor: boolean;
@@ -165,17 +167,21 @@ function look(page: Page): Promise<Seen> {
     const surface = document.querySelector<HTMLElement>('[data-testid="live-surface"]');
     const player = document.querySelector<HTMLElement>('[data-testid="player"]');
     const pill = document.querySelector<HTMLElement>('[data-testid="live-pill"]');
+    const ended = document.querySelector('[data-testid="live-embed-ended"]');
+    const reason = ended?.querySelector<HTMLElement>('[data-testid="live-embed-reason"]') ?? null;
     return {
       embed: surface?.dataset.embed ?? null,
+      live: surface?.dataset.liveState ?? null,
       shown: surface?.dataset.shown === "frame",
       framed: surface?.dataset.framed === "true",
       waiting: surface?.dataset.embedWaiting === "true",
-      ended: document.querySelector('[data-testid="live-embed-ended"] span')?.textContent ?? null,
-      mode: surface?.dataset.mode ?? null,
+      ended: reason?.textContent ?? null,
+      lines: reason ? Math.round(reason.getBoundingClientRect().height / (parseFloat(getComputedStyle(reason).lineHeight) || 20)) : 0,
+      retry: ended?.querySelector('[data-testid="live-retry"]') !== null && ended !== null,
+      back: ended?.querySelector('[data-testid="back-to-show"]') !== null && ended !== null && document.querySelectorAll('[data-testid="back-to-show"]').length === 1,
       iframe: document.querySelector('[data-testid="live-embed"]') !== null,
       pill: pill?.textContent ?? "",
       pillTitle: pill?.getAttribute("title") ?? "",
-      frames: Number(document.querySelector<HTMLElement>('[data-testid="live-frame"]')?.dataset.frames ?? "0"),
       player: player?.dataset.status ?? null,
       time: Number(player?.dataset.time ?? "0"),
       cursor: document.querySelector('[data-testid="live-drawn-cursor"]') !== null,
@@ -213,6 +219,13 @@ async function pause(page: Page): Promise<void> {
   if ((await look(page)).player === "playing") await page.click('[data-testid="play"]');
 }
 
+function serverBrowsers(): string[] {
+  return ownedProcesses()
+    .filter((found) => /chrom|headless_shell/i.test(found.command))
+    .map((found) => `${found.pid} ${found.command.slice(0, 120)}`);
+}
+
+
 async function checkDemo(browser: Browser, recapp: Recapp, built: Built, options: EmbeddedOptions, problems: string[]): Promise<void> {
   const { demo, recap } = built;
   const expect = (ok: boolean, problem: string): boolean => {
@@ -232,7 +245,9 @@ async function checkDemo(browser: Browser, recapp: Recapp, built: Built, options
   const context = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
   const page = await context.newPage();
   const errors: string[] = [];
+  const sockets: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("websocket", (socket) => sockets.push(socket.url()));
   try {
     const opened = Date.now();
     await page.goto(pageUrl, { waitUntil: "load" });
@@ -258,6 +273,8 @@ async function checkDemo(browser: Browser, recapp: Recapp, built: Built, options
     expect(failedStep === "", `a step of the show did not work on the real page: ${failedStep}`);
     expect(left <= 3, `while the show played the stage left the real page for the recording ${left} times`);
     expect(cursorSeen, "no drawn cursor was seen over the real page while the show acted");
+    const browsers = serverBrowsers();
+    expect(browsers.length === 0, `while the show played on the real page RECAPP ran a browser of its own:\n${browsers.join("\n")}`);
     await shoot(page, "played");
     log(`the show played on the real page to its end${cursorSeen ? " with the drawn cursor" : ""}`);
 
@@ -339,6 +356,7 @@ async function checkDemo(browser: Browser, recapp: Recapp, built: Built, options
     const port = status.embed?.port;
     if (expect(port !== undefined, `the live status has no frame address: ${JSON.stringify(status)}`) && port !== undefined) {
       const failing = await broken.newPage();
+      failing.on("websocket", (socket) => sockets.push(socket.url()));
       await failing.route(`http://127.0.0.1:${port}/**`, (route) => route.fulfill({ status: 502, contentType: "text/plain", body: "The product did not answer" }));
       await failing.goto(pageUrl, { waitUntil: "load" });
       await failing.waitForSelector(SURFACE, { timeout: 20_000 });
@@ -346,19 +364,65 @@ async function checkDemo(browser: Browser, recapp: Recapp, built: Built, options
       await clickStage(failing);
       const ended = await until(failing, CONTROL_LIMIT_MS, (seen) => seen.ended !== null);
       expect(ended !== null && /without RECAPP's driver/.test(ended.ended ?? ""), `with the product's address answering 502 the wait did not end with the reason: ${JSON.stringify(await look(failing))}`);
-      expect(ended !== null && /cannot be shown live/.test(ended.pill), `with the product's address answering 502 the stage does not say it shows the recording: ${ended?.pill}`);
-      await shoot(failing, "fallback");
+      expect(ended !== null && ended.lines === 1, `the reason does not take one line: ${JSON.stringify(ended)}`);
+      expect(ended !== null && ended.retry && ended.back, `the reason is not offered with Try again and Back to the show: ${JSON.stringify(ended)}`);
+      expect(ended !== null && !/other way|cannot be shown live|Click the page/.test(`${ended.ended} ${ended.pill} ${ended.pillTitle}`), `the stage still offers another way: ${JSON.stringify(ended)}`);
+      expect(ended?.player !== "playing", `while the reason is shown the show is ${ended?.player}`);
+      await shoot(failing, "cannot-open");
       await clickStage(failing, 0.5);
-      const retried = await until(failing, CONTROL_LIMIT_MS, (seen) => /open it the other way/.test(seen.ended ?? ""));
-      expect(retried !== null, `a click on the failed frame did not try it again and then offer the other way: ${JSON.stringify(await look(failing))}`);
-      await clickStage(failing, 0.5);
-      const streamed = await until(failing, CONTROL_LIMIT_MS + 60_000, (seen) => seen.mode === "live" && seen.frames > 0);
-      expect(streamed !== null, `after the frame failed again, a click did not open the live page the other way: ${JSON.stringify(await look(failing))}`);
-      if (ended && retried && streamed) log("with the product's address answering 502 the wait ended with the reason and Back, a click tried the frame again, and the next click opened the live page the other way");
+      await sleep(300);
+      const ignored = await look(failing);
+      expect(ignored.ended !== null && !ignored.waiting, `a click on the stage beside the reason did something else than wait for Try again or Back: ${JSON.stringify(ignored)}`);
+      await failing.click('[data-testid="live-retry"]');
+      const retrying = await until(failing, 3000, (seen) => seen.waiting || seen.ended === null);
+      expect(retrying !== null, `Try again did not start bringing the real page to the moment: ${JSON.stringify(await look(failing))}`);
+      const again = await until(failing, CONTROL_LIMIT_MS, (seen) => seen.ended !== null && !seen.waiting);
+      expect(again !== null && again.retry && again.back, `after Try again with the product still answering 502 the stage did not say why once more: ${JSON.stringify(await look(failing))}`);
+      await failing.click('[data-testid="live-embed-ended"] [data-testid="back-to-show"]');
+      const resumed = await until(failing, 3000, (seen) => seen.ended === null && !seen.framed && seen.player === "playing");
+      expect(resumed !== null, `Back to the show beside the reason did not play the show again: ${JSON.stringify(await look(failing))}`);
+      if (ended && again && resumed) log("with the product's address answering 502 the stage said why in one line with Try again and Back, Try again loaded the frame again and said why again, and Back played the show");
     }
   } finally {
     await broken.close();
   }
+
+  const stopped = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
+  try {
+    const stoppedPage = await stopped.newPage();
+    stoppedPage.on("websocket", (socket) => sockets.push(socket.url()));
+    await stoppedPage.goto(`${pageUrl}?t=${Math.round((acting[1]?.start ?? 0) - 500)}`, { waitUntil: "load" });
+    const shown = await until(stoppedPage, READY_LIMIT_MS, (seen) => seen.shown);
+    if (expect(shown !== null, `the real page did not come on the stage before the product was stopped: ${JSON.stringify(await look(stoppedPage))}`)) {
+      await clickStage(stoppedPage);
+      const taken = await until(stoppedPage, CONTROL_LIMIT_MS, (seen) => seen.framed);
+      expect(taken !== null, `a click did not give the real page before the product was stopped: ${JSON.stringify(await look(stoppedPage))}`);
+      const product = processesInFolder(recap.session.cwd);
+      expect(product.length > 0, `no process of the product runs in ${recap.session.cwd}`);
+      for (const found of product) {
+        try {
+          process.kill(found.pid, "SIGKILL");
+        } catch {}
+      }
+      const ended = await until(stoppedPage, 15_000, (seen) => seen.ended !== null);
+      expect(ended !== null && /^The product stopped on its own/.test(ended.ended ?? ""), `with the product stopped the stage did not say why: ${JSON.stringify(await look(stoppedPage))}`);
+      expect(ended !== null && ended.lines === 1 && ended.retry && ended.back && !ended.framed, `with the product stopped the stage does not show one line with Try again and Back: ${JSON.stringify(ended)}`);
+      await shoot(stoppedPage, "product-stopped");
+      await stoppedPage.click('[data-testid="live-retry"]');
+      const back = await until(stoppedPage, CONTROL_LIMIT_MS + 20_000, (seen) => seen.framed || (seen.ended !== null && !seen.waiting && seen.live === "failed"));
+      expect(back?.framed === true, `Try again after the product was stopped did not start it again and give the real page: ${JSON.stringify(await look(stoppedPage))}`);
+      if (ended && back?.framed) log(`with the product stopped the stage said "${ended.ended}", and Try again started it and gave the real page back`);
+      await stoppedPage.click('[data-testid="back-to-show"]').catch(() => undefined);
+    }
+  } finally {
+    await stopped.close();
+  }
+
+  const streams = sockets.filter((url) => !/\/live\/frame$/.test(new URL(url).pathname));
+  expect(streams.length === 0, `the recap page opened WebSockets other than the frame channel: ${streams.join(", ")}`);
+  expect(sockets.some((url) => /\/live\/frame$/.test(new URL(url).pathname)), "the recap page never opened the frame channel");
+  const gone = await fetch(recapp.url(`/api/recaps/${recap.id}/live/stream`));
+  expect(gone.status === 404, `the old stream route still answers ${gone.status}`);
 
   expect(errors.length === 0, `the recap page threw: ${errors.slice(0, 3).join(" | ")}`);
 }
@@ -415,27 +479,6 @@ async function checkRestart(browser: Browser, home: string, runDir: string, buil
   return problems.map((problem) => `${demo.name}: ${problem}`);
 }
 
-async function checkSwitchedOff(browser: Browser, recapp: Recapp, built: Built, options: EmbeddedOptions): Promise<string[]> {
-  const problems: string[] = [];
-  const context = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
-  try {
-    const page = await context.newPage();
-    await page.goto(recapp.url(`/r/${built.recap.id}`), { waitUntil: "load" });
-    await page.waitForSelector(SURFACE, { timeout: 20_000 });
-    const settled = await until(page, READY_LIMIT_MS, (seen) => /Live ready/.test(seen.pill));
-    const seen = settled ?? (await look(page));
-    if (seen.iframe) problems.push("with embedding switched off the stage still has a frame element");
-    if (/Recording|cannot be shown/.test(seen.pill)) problems.push(`with embedding switched off the stage still speaks of embedding: "${seen.pill}"`);
-    await clickStage(page, 0.5);
-    const streamed = await until(page, READY_LIMIT_MS + 60_000, (state) => state.mode === "live" && state.frames > 0);
-    if (!streamed) problems.push(`with embedding switched off a click did not open the live page: ${JSON.stringify(await look(page))}`);
-    if (problems.length === 0) options.log("embedded: with embedding switched off there is no frame and no note, and a click opens the live page the other way");
-  } finally {
-    await context.close();
-  }
-  return problems.map((problem) => `${built.demo.name}: ${problem}`);
-}
-
 export async function checkEmbeddedStage(options: EmbeddedOptions): Promise<string[]> {
   const home = join(options.runDir, "embedded-home");
   await mkdir(options.screensDir, { recursive: true });
@@ -451,22 +494,14 @@ export async function checkEmbeddedStage(options: EmbeddedOptions): Promise<stri
   if (built.length === 0) return problems;
   const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
   try {
-    let recapp = await Recapp.start(home, join(options.runDir, "recapp-embedded.log"));
+    const recapp = await Recapp.start(home, join(options.runDir, "recapp-embedded.log"));
     try {
       for (const one of built) await checkDemo(browser, recapp, one, options, problems).catch((error: unknown) => problems.push(`${one.demo.name}: ${message(error)}`));
     } finally {
       await recapp.stop();
     }
     const first = built[0];
-    if (first) {
-      problems.push(...(await checkRestart(browser, home, options.runDir, first, options).catch((error: unknown) => [`${first.demo.name}: ${message(error)}`])));
-      recapp = await Recapp.start(home, join(options.runDir, "recapp-embedded-off.log"), { RECAPP_EMBED: "off" });
-      try {
-        problems.push(...(await checkSwitchedOff(browser, recapp, first, options).catch((error: unknown) => [`${first.demo.name}: ${message(error)}`])));
-      } finally {
-        await recapp.stop();
-      }
-    }
+    if (first) problems.push(...(await checkRestart(browser, home, options.runDir, first, options).catch((error: unknown) => [`${first.demo.name}: ${message(error)}`])));
   } finally {
     await browser.close();
   }

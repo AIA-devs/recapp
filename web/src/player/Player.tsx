@@ -63,7 +63,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
 
   const fallbackState = useMemo(() => ({ time: 0, status: "loading" as const }), []);
   const state = moment?.state ?? fallbackState;
-  const away = live?.view === "going" || live?.view === "live" || back?.at != null;
+  const away = live?.view === "live" || back?.at != null;
   const narration = useNarration(audioBox, controls?.show.timeline ?? EMPTY_TIMELINE, controls?.recordings ?? NO_RECORDINGS, state, away);
   const start = useEmbedStart(embed, controls?.player ?? null, state.status);
   useEndedNotice(embed, state.status);
@@ -98,7 +98,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const { player, images } = controls;
   const { frame } = moment;
   const viewport = controls.show.timeline.viewport;
-  const onLive = live?.view === "going" || live?.view === "live";
+  const onLive = live?.view === "live";
   const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
   const bridgeLine = voice?.bridgeView.line ?? null;
   const caption = bridgeLine ? { kind: "answer" as const, text: bridgeLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
@@ -151,7 +151,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               images={images}
               recordings={controls.recordings}
               onToggle={() => toggleShow.current()}
-              lead={<BackToShowButton hidden={onLive} />}
+              lead={<BackToShowButton hidden={onLive || live?.reason != null} />}
             />
           }
           after={
