@@ -220,6 +220,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
         back.back(exact);
       },
       acted: (question: Question) => question.actions.length > 0 || taking(),
+      goOn: () => conversationRef.current?.goOn(),
       stopBridge: () => {
         bridgeRef.current?.cancel();
         guideRef.current?.cancel();

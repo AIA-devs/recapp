@@ -25,9 +25,20 @@ function tools(live: FakeLivePage | null, moment: Moment = at) {
 test("offers the answer tools under the recapp server", () => {
   assert.deepEqual(
     TOOLS.map((tool) => tool.name),
-    ["look_at_page", "act_on_page", "point_at_moment", "point_at_visual", "record_change"],
+    ["look_at_page", "act_on_page", "point_at_moment", "point_at_visual", "continue_show", "record_change"],
   );
-  assert.deepEqual(allowedToolNames(), ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__record_change"]);
+  assert.deepEqual(allowedToolNames(), ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__continue_show", "mcp__recapp__record_change"]);
+});
+
+test("continue_show lets the show go on once the reply is said, and is refused where nobody can go on", async () => {
+  let goneOn = 0;
+  const answer = new AnswerTools({ live: null, at, duration: 9800, productUrl: PRODUCT, onAction: () => {}, onSeek: () => {}, onGoOn: () => void goneOn++ });
+  const result = await answer.call("continue_show", {});
+  assert.equal(result.isError, false);
+  assert.match(result.text, /at most a word or two/);
+  assert.equal(goneOn, 1);
+  const { tools: without } = tools(null);
+  assert.equal((await without.call("continue_show", {})).isError, true);
 });
 
 test("says the live page is not available when none is plugged in", async () => {

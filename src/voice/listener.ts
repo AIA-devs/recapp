@@ -37,7 +37,7 @@ export class Listener {
     if (open || this.held) return;
     const wasMaybe = this.detector.state === "maybe";
     const wasSpeaking = this.recorded !== null;
-    this.detector.reset();
+    this.detector.clear();
     this.forget();
     if (wasMaybe || wasSpeaking) this.emit({ type: "dropped" });
   }

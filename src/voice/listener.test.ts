@@ -20,7 +20,7 @@ function setup() {
 test("the recording begins before the first sound that counted and ends shortly after the last", () => {
   const { events, listener, feed } = setup();
   listener.setOpen(true);
-  feed(0.001, 1000);
+  feed(0.001, DETECTOR.settleMs + 100);
   feed(0.2, 1000);
   feed(0.001, 1200);
   assert.deepEqual(events.map((event) => event.type), ["maybe", "start", "end"]);
@@ -63,6 +63,7 @@ test("a press that was too short is dropped", () => {
 test("closing the microphone in the middle drops what was being recorded", () => {
   const { events, listener, feed } = setup();
   listener.setOpen(true);
+  feed(0.001, DETECTOR.settleMs + 100);
   feed(0.2, 600);
   listener.setOpen(false);
   feed(0.2, 600);
@@ -73,9 +74,10 @@ test("closing the microphone in the middle drops what was being recorded", () =>
 test("the page's own sound needs a louder voice to start a recording", () => {
   const { events, listener, feed } = setup();
   listener.setOpen(true);
-  feed(0.04, 2000, true);
+  feed(0.001, DETECTOR.settleMs + 100);
+  feed(0.05, 2000, true);
   assert.equal(events.length, 0);
-  feed(0.04, 400, false);
+  feed(0.12, 400, false);
   assert.deepEqual(
     events.map((event) => event.type),
     ["maybe", "start"],

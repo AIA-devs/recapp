@@ -213,7 +213,7 @@ test("answers a question as a stream and keeps it with the recap", async () => {
   assert.equal(call.options.copyId, "copy-session");
   assert.equal(call.options.model, "sonnet");
   assert.deepEqual(call.options.toolServers, { recapp: { command: process.execPath, args: ["/opt/recapp/cli.js", "mcp"] } });
-  assert.deepEqual(call.options.allowedTools, ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__record_change"]);
+  assert.deepEqual(call.options.allowedTools, ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__continue_show", "mcp__recapp__record_change"]);
   assert.match(call.options.env?.[TOKEN_VARIABLE] ?? "", /^[a-f0-9]{64}$/);
   assert.equal(call.options.env?.[ENDPOINT_VARIABLE], `http://127.0.0.1:${(servers[servers.length - 1]?.address() as AddressInfo).port}/internal/recaps/abcd1234/questions/${id}/tools`);
   stream.close();
@@ -411,6 +411,23 @@ test("marks a question failed when the copy cannot answer, and goes on with the 
       ["done", null],
     ],
   );
+  stream.close();
+});
+
+test("a wish to go on with the show is marked on the question, which may then have no words", async () => {
+  const { adapter, ask, events, list } = await setup();
+  adapter.script = async (_prompt, options) => {
+    const endpoint = options.env?.[ENDPOINT_VARIABLE] ?? "";
+    const token = options.env?.[TOKEN_VARIABLE] ?? "";
+    await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ name: "continue_show", arguments: {} }) });
+  };
+  const stream = await events();
+  const id = await ask("That's enough about this, carry on with the story.");
+  await stream.until(() => stream.finished(id));
+  const [question] = await list();
+  assert.equal(question?.status, "done");
+  assert.equal(question?.error, null);
+  assert.equal(question?.goOn, true);
   stream.close();
 });
 
