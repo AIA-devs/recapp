@@ -14,6 +14,7 @@ import type { FlowEngine } from "./engine.js";
 import type { FlowFrame, ObjectFrame, PacketFrame } from "./frame.js";
 import { CLOUD, computeFlowLayout, FRAME, layoutAspect, PACKET, packetWidth, PATH_JOIN, PERSON, STUB_NAME, type FlowLayout, type OpenFrame, type Stub } from "./layout.js";
 import type { FlowModel } from "./model.js";
+import { buildPassage, passageAt, type PassageTrack } from "./passage.js";
 import { flowBack, flowShapes } from "./select.js";
 import { NODE, textBlockHeight, type NodeBox } from "./sizing.js";
 import { innermostOpen, isStub, type FlowState } from "./state.js";
@@ -25,6 +26,8 @@ const GLYPH_R = 9;
 const TRACK = { probe: 6 } as const;
 const OBSTACLE = { node: 6, label: 3, glyph: GLYPH_R } as const;
 const CAMERA_ROOM = { node: 10, edge: 6 } as const;
+const LIGHT = { body: 0.24, person: 0.4, labelPad: 2, reach: 600 } as const;
+const MASK_REACH = 1e5;
 
 interface ShapePaths {
   body: string;
@@ -138,6 +141,7 @@ class NodeView {
   readonly root: SVGGElement;
   private readonly rings: RingSet;
   private readonly fill: SVGPathElement;
+  private readonly light: SVGPathElement;
   private readonly openFill: SVGPathElement | null = null;
   private readonly hatch: SVGPathElement;
   private readonly outlines: { closed: SVGPathElement; open: SVGPathElement | null; mark: Mark | null | undefined }[] = [];
@@ -178,6 +182,7 @@ class NodeView {
     const ringLayer = make(doc, "g", {}, this.root);
     this.rings = new RingSet(doc, ringLayer);
     this.fill = make(doc, "path", { class: "rv-body", d: this.paths.body }, this.root);
+    this.light = make(doc, "path", { class: "rv-pass", d: this.paths.body, opacity: 0 }, this.root);
     if (frame) this.openFill = make(doc, "path", { class: "rv-open-body" }, this.root);
     this.hatch = make(doc, "path", { class: "rv-hatch-fill", d: this.paths.body, fill: hatchFill }, this.root);
     if (this.paths.detail) this.detail = make(doc, "path", { class: "rv-detail", d: this.paths.detail }, this.root);
@@ -232,11 +237,14 @@ class NodeView {
     return { x: mix(0, l.x, m), y: mix(0, l.y, m), width: mix(this.rect.width, l.width, m), height: mix(this.rect.height, l.height, m) };
   }
 
-  draw(f: ObjectFrame, openValue: number, busyPhase: number, prefix: string): void {
-    const opacity = f.visible * dimOpacity(f);
+  draw(f: ObjectFrame, openValue: number, busyPhase: number, prefix: string, light: number): void {
+    const dim = dimOpacity(f);
+    const opacity = f.visible * dim;
     setOpacity(this.root, opacity);
     if (opacity <= 0) return;
     const m = this.local ? clamp01(openValue) : 0;
+    const strength = this.box.shape === "person" ? LIGHT.person : LIGHT.body;
+    setOpacity(this.light, clamp01((light * (1 - m) * strength) / Math.max(dim, 1e-3)));
     const box = this.box;
     const off = weight(f.status, "off");
     const error = weight(f.status, "error");
@@ -340,6 +348,36 @@ class NodeView {
     const badgeOpen = l ? { x: l.x + l.width - FRAME.badgeInset, y: titleY } : p.badge;
     this.badge.draw(f.badge, { x: mix(p.badge.x, badgeOpen.x, m), y: mix(p.badge.y, badgeOpen.y, m), scale: 1, align: m > 0.5 ? "end" : p.badgeAlign });
     this.rings.draw(f.pulses, (grow) => (m > 0 ? { d: rectPath(morph.x - grow, morph.y - grow, morph.width + 2 * grow, morph.height + 2 * grow, FRAME.radius + grow) } : silhouetteRing(p, grow)));
+  }
+
+  hideRects(): Rect[] {
+    const r = this.rect;
+    if (this.box.shape !== "person") return [r];
+    const ring = this.paths.ring;
+    const width = Math.max(this.box.textWidth, ring.width);
+    const top = this.box.textTop - LIGHT.labelPad;
+    return [
+      { x: r.x + ring.x, y: r.y + ring.y, width: ring.width, height: ring.height },
+      { x: r.x + (r.width - width) / 2, y: r.y + top, width, height: r.height - top },
+    ];
+  }
+
+  maskInto(doc: Document, parent: Element): void {
+    if (this.box.shape === "person") {
+      for (const rect of this.hideRects()) make(doc, "rect", { ...rect, fill: "black" }, parent);
+      return;
+    }
+    make(doc, "path", { d: this.paths.body, transform: translate(this.rect.x, this.rect.y), fill: "black" }, parent);
+  }
+
+  room(from: Point, inward: Point): number {
+    const rects = this.hideRects();
+    const inside = (p: Point) => rects.some((r) => p.x >= r.x - 0.5 && p.x <= r.x + r.width + 0.5 && p.y >= r.y - 0.5 && p.y <= r.y + r.height + 0.5);
+    const at = (depth: number) => ({ x: from.x + inward.x * depth, y: from.y + inward.y * depth });
+    let depth = 0;
+    while (depth < LIGHT.labelPad * 4 && !inside(at(depth))) depth += 1;
+    while (depth < LIGHT.reach && inside(at(depth + 1))) depth += 1;
+    return depth;
   }
 
   badgeRect(badge: string | null): Rect | null {
@@ -470,7 +508,10 @@ class StubView {
 }
 
 class PacketView {
+  readonly holder: SVGGElement;
   readonly root: SVGGElement;
+  private mask: SVGMaskElement | null = null;
+  private maskKey = "";
   private readonly halo: SVGPathElement;
   private readonly shape: SVGPathElement;
   private readonly text: SVGTextElement;
@@ -484,11 +525,38 @@ class PacketView {
     parent: Element,
     private readonly env: ViewEnv,
   ) {
-    this.root = make(doc, "g", { class: "rv-packet" }, parent);
+    this.holder = make(doc, "g", {}, parent);
+    this.root = make(doc, "g", { class: "rv-packet" }, this.holder);
     this.halo = make(doc, "path", { class: "rv-packet-halo" }, this.root);
     this.shape = make(doc, "path", { class: "rv-packet-shape" }, this.root);
     this.cross = make(doc, "path", { class: "rv-packet-cross" }, this.root);
     this.text = make(doc, "text", { "text-anchor": "middle", y: baselineOffset(TEXT.packet.size) }, this.root);
+  }
+
+  hideIn(key: string, defs: Element, id: string, nodes: readonly NodeView[]): void {
+    if (this.maskKey === key) return;
+    this.maskKey = key;
+    const doc = this.holder.ownerDocument;
+    this.mask?.remove();
+    const mask = make(doc, "mask", { id, maskUnits: "userSpaceOnUse", x: -MASK_REACH, y: -MASK_REACH, width: 2 * MASK_REACH, height: 2 * MASK_REACH }, defs);
+    make(doc, "rect", { x: -MASK_REACH, y: -MASK_REACH, width: 2 * MASK_REACH, height: 2 * MASK_REACH, fill: "white" }, mask);
+    for (const node of nodes) node.maskInto(doc, mask);
+    this.mask = mask;
+    setAttr(this.holder, "mask", `url(#${id})`);
+  }
+
+  hide(): void {
+    setOpacity(this.root, 0);
+    this.clearMask();
+    setAttr(this.holder, "visibility", "hidden");
+  }
+
+  clearMask(): void {
+    if (this.maskKey === "") return;
+    this.maskKey = "";
+    this.mask?.remove();
+    this.mask = null;
+    setAttr(this.holder, "mask", null);
   }
 
   setup(tone: string, label: string | null): void {
@@ -536,6 +604,7 @@ class LevelView {
     doc: Document,
     parent: Element,
     readonly owner: string | null,
+    readonly index: number,
   ) {
     this.root = make(doc, "g", { class: "rv-level" }, parent);
     this.groups = make(doc, "g", {}, this.root);
@@ -545,6 +614,10 @@ class LevelView {
     this.stubs = make(doc, "g", {}, this.root);
     this.packets = make(doc, "g", {}, this.root);
   }
+}
+
+function packetIndex(key: string): number {
+  return Number(key.slice(key.indexOf(":") + 1));
 }
 
 interface TrackHop {
@@ -558,6 +631,8 @@ interface Track {
   hops: TrackHop[];
   total: number;
   width: number;
+  passage: PassageTrack | null;
+  nodes: NodeView[];
 }
 
 export class FlowView implements SceneView<FlowFrame> {
@@ -573,6 +648,7 @@ export class FlowView implements SceneView<FlowFrame> {
   private readonly stubs = new Map<string, Map<string, StubView>>();
   private readonly groups = new Map<string, GroupView>();
   private readonly pattern: SVGPatternElement;
+  private readonly defs: SVGDefsElement;
   private readonly tracks = new Map<string, Track | null>();
   private readonly obstacleCache = new Map<number, Obstacles>();
   private zoom = NaN;
@@ -587,6 +663,7 @@ export class FlowView implements SceneView<FlowFrame> {
     this.layout = computeFlowLayout(engine.model, env.measure, this.aspect);
     this.element = make(doc, "g", { class: "rv-scene rv-flow" });
     const defs = make(doc, "defs", {}, this.element);
+    this.defs = defs;
     const hatchId = `${env.idPrefix}-hatch`;
     this.pattern = make(doc, "pattern", { id: hatchId, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
     make(doc, "line", { x1: 0, y1: 0, x2: 0, y2: 6, class: "rv-hatch-line" }, this.pattern);
@@ -599,7 +676,7 @@ export class FlowView implements SceneView<FlowFrame> {
     const info = this.model.level(owner);
     if (!info) return;
     const doc = this.env.document;
-    const level = new LevelView(doc, this.content, owner);
+    const level = new LevelView(doc, this.content, owner, this.levels.size);
     this.levels.set(owner, level);
     const placed = this.layout.levels.get(owner === null ? "" : owner);
     for (const id of info.groups) {
@@ -800,21 +877,33 @@ export class FlowView implements SceneView<FlowFrame> {
       out.push({ line, lo, hi, start: total });
       total += hi - lo;
     }
-    const track: Track = { hops: out, total, width };
+    const path = hops.length > 0 ? [hops[0]?.from ?? "", ...hops.map((hop) => hop.to)] : [];
+    const nodes: NodeView[] = [];
+    for (const id of new Set(path)) {
+      const node = this.nodes.get(id);
+      if (node) nodes.push(node);
+    }
+    const passage = buildPassage({
+      path,
+      lines: out.map((hop) => hop.line.points),
+      width,
+      height: h,
+      room: (id, from, inward) => this.nodes.get(id)?.room(from, inward) ?? 0,
+    });
+    const track: Track = { hops: out, total, width, passage, nodes };
     this.tracks.set(cacheKey, track);
     return track;
   }
 
-  private placePacket(track: Track, packet: PacketFrame): { point: Point; opacity: number } | null {
+  private placePacket(track: Track, packet: PacketFrame): { point: Point; opacity: number; lights: Map<string, number> } | null {
     const last = track.hops[track.hops.length - 1];
     if (!last) return null;
-    const at = (hop: TrackHop, s: number): Point => hop.line.at(hop.line.length > 0 ? s / hop.line.length : 0).point;
-    if (packet.still) return { point: at(last, last.hi), opacity: packet.opacity };
-    const d = packet.fraction * track.total;
-    let hop = track.hops[0] as TrackHop;
-    for (const candidate of track.hops) if (d >= candidate.start - 0.001) hop = candidate;
-    const s = Math.min(hop.hi, hop.lo + Math.max(0, d - hop.start));
-    return { point: at(hop, s), opacity: packet.opacity };
+    if (packet.still || !track.passage) {
+      const s = last.hi;
+      return { point: last.line.at(last.line.length > 0 ? s / last.line.length : 0).point, opacity: packet.opacity, lights: new Map() };
+    }
+    const at = passageAt(track.passage, packet.fraction, packet.lead, packet.tail);
+    return { point: at.point, opacity: at.opacity * packet.opacity, lights: at.lights };
   }
 
   private prefixOf(id: string, frame: FlowFrame): string {
@@ -845,32 +934,45 @@ export class FlowView implements SceneView<FlowFrame> {
         stub.draw(f, form?.stubs.get(owner) ?? 0, frame.objects.get(other)?.label.to ?? this.model.get(other)?.label ?? other);
       }
     }
-    for (const [id, view] of this.nodes) {
-      const f = frame.objects.get(id);
-      if (f) view.draw(f, frame.open.get(id) ?? 0, frame.busyPhase, view.frame ? this.prefixOf(id, frame) : "");
-    }
-    for (const [owner, level] of this.levels) {
-      if (owner === null) continue;
-      setAttr(level.root, "visibility", (frame.open.get(owner) ?? 0) > 0 ? null : "hidden");
-    }
+    const lights = new Map<string, number>();
+    const placed: { view: PacketView; point: Point; opacity: number }[] = [];
     const used = new Set<PacketView>();
-    for (const packet of frame.packets) {
+    for (const packet of [...frame.packets, ...frame.landings]) {
       const level = this.levels.get(packet.level);
       if (!level) continue;
       let view = level.packetViews.get(packet.key);
       if (!view) {
         view = new PacketView(this.env.document, level.packets, this.env);
+        const index = packetIndex(packet.key);
+        const after = [...level.packetViews].filter(([key]) => packetIndex(key) > index).sort((x, y) => packetIndex(x[0]) - packetIndex(y[0]))[0];
+        if (after) level.packets.insertBefore(view.holder, after[1].holder);
         level.packetViews.set(packet.key, view);
       }
       view.setup(packet.tone, packet.label);
       const track = this.trackFor(frame.step, packet.key, packet.hops, view.width);
-      const placed = track ? this.placePacket(track, packet) : null;
-      if (!placed) continue;
-      setAttr(view.root, "transform", translate(placed.point.x, placed.point.y));
-      setOpacity(view.root, placed.opacity);
+      const at = track ? this.placePacket(track, packet) : null;
+      if (!track || !at) continue;
+      for (const [id, value] of at.lights) lights.set(id, Math.max(lights.get(id) ?? 0, value));
+      if (at.opacity <= 0) continue;
+      if (packet.still) view.clearMask();
+      else view.hideIn(`${String(frame.step)}|${packet.key}`, this.defs, `${this.env.idPrefix}-pass-${String(level.index)}-${packet.key.replace(/[^\w-]/g, "-")}`, track.nodes);
+      placed.push({ view, point: at.point, opacity: at.opacity });
+    }
+    for (const [id, view] of this.nodes) {
+      const f = frame.objects.get(id);
+      if (f) view.draw(f, frame.open.get(id) ?? 0, frame.busyPhase, view.frame ? this.prefixOf(id, frame) : "", lights.get(id) ?? 0);
+    }
+    for (const [owner, level] of this.levels) {
+      if (owner === null) continue;
+      setAttr(level.root, "visibility", (frame.open.get(owner) ?? 0) > 0 ? null : "hidden");
+    }
+    for (const { view, point, opacity } of placed) {
+      setAttr(view.holder, "visibility", null);
+      setAttr(view.root, "transform", translate(point.x, point.y));
+      setOpacity(view.root, opacity);
       used.add(view);
     }
-    for (const level of this.levels.values()) for (const view of level.packetViews.values()) if (!used.has(view)) setOpacity(view.root, 0);
+    for (const level of this.levels.values()) for (const view of level.packetViews.values()) if (!used.has(view)) view.hide();
   }
 
   shapes(at: ViewAt<FlowFrame>): Shape[] {
