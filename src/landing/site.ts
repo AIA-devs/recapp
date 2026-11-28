@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { SpokenPart } from "../ask/types.js";
 import type { Timeline } from "../presentation.js";
 import { imageFiles } from "../player/frame.js";
@@ -35,6 +35,7 @@ export interface SiteOptions {
   repoRoot: string;
   web?: (repoRoot: string) => Promise<void>;
   functions?: BuildFunctions | null;
+  project?: string | null;
 }
 
 export interface Built {
@@ -182,7 +183,8 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
   if (options.functions) await rm(join(landing, FUNCTIONS_FOLDER), { recursive: true, force: true });
   await (options.web ?? viteBuild)(repoRoot);
   await copyAll(copies);
-  const view: RecapView = { ...recap, status: "ready" };
+  const project = options.project?.trim() || basename(recap.session.cwd);
+  const view: RecapView = { ...recap, session: { ...recap.session, sessionId: "", cwd: project }, status: "ready" };
   await writeFile(join(data, RECAP_FILE), `${JSON.stringify(view, null, 2)}\n`);
   await writeFile(join(data, BRIDGE_FILE), `${JSON.stringify({ lines: bridge }, null, 2)}\n`);
   const functions = options.functions ? await options.functions({ home, recapId, repoRoot, outDir: join(landing, FUNCTIONS_FOLDER) }) : [];
