@@ -36,6 +36,7 @@ import {
 } from "./processes.js";
 import { ensureDemoThread, type ThreadState } from "./thread.js";
 import { checkVisuals, visualProblems } from "./visuals.js";
+import { checkVoice } from "./voice.js";
 
 const KEEP_RUNS = 5;
 const POLL_MS = 2000;
@@ -143,7 +144,7 @@ class RecappProcess {
   }
 
   static env(port: number): NodeJS.ProcessEnv {
-    return childEnv({ RECAPP_HOME: home, RECAPP_PORT: String(port), RECAPP_HOST: "127.0.0.1" });
+    return childEnv({ RECAPP_HOME: home, RECAPP_PORT: String(port), RECAPP_HOST: "127.0.0.1", RECAPP_VOICE: "fake" });
   }
 
   static async start(port: number, logPath: string): Promise<RecappProcess> {
@@ -358,6 +359,7 @@ async function main(summary: Summary): Promise<void> {
     problems.push(...drawn.problems);
     warnings.push(...drawn.warnings);
     log(drawn.problems.length === 0 ? "The visual is drawn, plays its step, and seeking puts it at the right step" : "The visual check found problems");
+    problems.push(...(await checkVoice({ base: recapp.url(""), recap, runDir, screensDir, screenshots: summary.screenshots, log })));
     problems.push(...(await checkAccess(recapp.port, home, id, log)));
     problems.push(...(await checkChanges({ base: recapp.url(""), home, recap, cwd: thread.cwd, screensDir, screenshots: summary.screenshots, newRecap: values["new-recap"] === true, log })));
   } catch (error) {
