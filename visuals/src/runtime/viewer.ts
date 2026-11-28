@@ -27,6 +27,7 @@ import { fitView, interpolateView, toScreen, viewTransform, type CameraView, typ
 export type InteractKind = "select" | "pan" | "zoom" | "open";
 
 export const VIEW_MS = 400;
+export const OPEN_MS = 800;
 export const HOVER_MS = 400;
 const ZOOM_OUT = 0.5;
 const KEEP_VISIBLE = 80;
@@ -59,7 +60,14 @@ type CameraTarget = { kind: "step" } | { kind: "view"; view: CameraView } | { ki
 interface CameraMove {
   from: CameraView;
   to: CameraTarget;
-  start: number;
+  start: number | null;
+  duration: number;
+}
+
+interface OpenMove {
+  from: string | null;
+  start: number | null;
+  offset: number;
   duration: number;
 }
 
@@ -114,7 +122,7 @@ export class Viewer {
   private pointing: { ids: string[]; text: string | null } | null = null;
   private pointOpened: { before: string | null | undefined } | null = null;
   private open: string | null | undefined = undefined;
-  private openMove: { from: string | null; start: number } | null = null;
+  private openMove: OpenMove | null = null;
   private move: CameraMove | null = null;
   private last: Drawn | null = null;
   private signs: SignLayer | null = null;
@@ -272,13 +280,12 @@ export class Viewer {
   }
 
   returnToStep(): void {
-    const now = this.now();
     this.pointing = null;
     this.pointOpened = null;
     if (this.open !== undefined) {
-      this.openMove = { from: this.effectiveOpen(), start: now };
+      const from = this.effectiveOpen();
       this.open = undefined;
-      this.endHover();
+      this.beginOpening(from, this.effectiveOpen(), VIEW_MS);
       this.prune();
       this.sync();
     }
@@ -286,26 +293,36 @@ export class Viewer {
     this.hooks.invalidate();
   }
 
+  private progress(move: OpenMove): number {
+    if (this.motion() === "reduced") return 1;
+    return move.start === null ? move.offset : Math.min(1, move.offset + (this.now() - move.start) / move.duration);
+  }
+
+  private beginOpening(from: string | null, to: string | null, duration = OPEN_MS): number {
+    const running = this.openMove;
+    const offset = running && from !== to && running.from === to ? Math.max(0, 1 - this.progress(running)) : 0;
+    this.openMove = { from, start: null, offset, duration };
+    this.endHover();
+    return (1 - offset) * duration;
+  }
+
   private setOpen(open: string | null, camera: CameraTarget): void {
     const from = this.effectiveOpen();
     this.open = open;
-    if (from !== open) {
-      this.openMove = { from, start: this.now() };
-      this.endHover();
-    }
+    const duration = from !== open ? this.beginOpening(from, open) : VIEW_MS;
     this.prune();
     this.sync();
-    this.moveCamera(camera);
+    this.moveCamera(camera, duration);
   }
 
-  private moveCamera(to: CameraTarget): void {
+  private moveCamera(to: CameraTarget, duration = VIEW_MS): void {
     const from = this.last?.camera ?? null;
     if (!from) {
-      this.move = to.kind === "step" ? null : { from: { cx: 0, cy: 0, zoom: 1 }, to, start: this.now(), duration: 0 };
+      this.move = to.kind === "step" ? null : { from: { cx: 0, cy: 0, zoom: 1 }, to, start: null, duration: 0 };
       this.hooks.invalidate();
       return;
     }
-    this.move = { from, to, start: this.now(), duration: this.motion() === "reduced" ? 0 : VIEW_MS };
+    this.move = { from, to, start: null, duration: this.motion() === "reduced" ? 0 : duration };
     this.hooks.invalidate();
   }
 
@@ -320,7 +337,8 @@ export class Viewer {
     let p = 1;
     let from = to;
     if (this.openMove) {
-      p = this.motion() === "reduced" ? 1 : Math.min(1, (this.now() - this.openMove.start) / VIEW_MS);
+      if (this.openMove.start === null) this.openMove.start = this.now();
+      p = this.progress(this.openMove);
       from = this.openMove.from;
       if (p >= 1) this.openMove = null;
     }
@@ -337,6 +355,7 @@ export class Viewer {
   camera(stepCamera: CameraView, view: SceneView, at: ViewAt, viewport: Viewport): CameraView {
     const move = this.move;
     if (!move) return stepCamera;
+    if (move.start === null) move.start = this.now();
     const target = move.to.kind === "view" ? move.to.view : move.to.kind === "region" ? fitView(view.bounds(move.to.region, at), viewport) : stepCamera;
     const p = move.duration > 0 ? Math.min(1, (this.now() - move.start) / move.duration) : 1;
     if (p >= 1) {
@@ -644,13 +663,10 @@ export class Viewer {
       this.pointOpened = null;
       this.pointPlace = null;
       this.open = undefined;
-      if (from !== this.effectiveOpen()) {
-        this.openMove = { from, start: this.now() };
-        this.endHover();
-      }
+      const duration = from !== this.effectiveOpen() ? this.beginOpening(from, this.effectiveOpen()) : VIEW_MS;
       this.prune();
       this.sync();
-      if (had || this.move) this.moveCamera({ kind: "step" });
+      if (had || this.move) this.moveCamera({ kind: "step" }, duration);
       return { applied: [], skipped: [] };
     }
     if (!this.known(id)) return { applied: [], skipped: [{ id: String(id), reason: "unknown" }] };
@@ -671,17 +687,15 @@ export class Viewer {
     this.pointing = null;
     const opened = this.pointOpened;
     this.pointOpened = null;
+    let duration = VIEW_MS;
     if (opened) {
       const from = this.effectiveOpen();
       this.open = opened.before;
-      if (from !== this.effectiveOpen()) {
-        this.openMove = { from, start: this.now() };
-        this.endHover();
-      }
+      if (from !== this.effectiveOpen()) duration = this.beginOpening(from, this.effectiveOpen());
       this.prune();
       this.sync();
     }
-    this.moveCamera({ kind: "step" });
+    this.moveCamera({ kind: "step" }, duration);
   }
 
   fit(ids: readonly unknown[] | undefined): Resolved {
