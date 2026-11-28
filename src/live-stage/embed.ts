@@ -102,27 +102,9 @@ export function placeIn(url: string): string {
   return address.pathname + address.search + address.hash;
 }
 
-function withoutHash(place: string): string {
-  const at = place.indexOf("#");
-  return at < 0 ? place : place.slice(0, at);
-}
-
-export function reloadsPage(current: string | null, target: string): boolean {
-  if (current === null) return true;
-  if (withoutHash(current) !== withoutHash(target)) return true;
-  return !target.includes("#");
-}
-
 export function frameScale(box: Size, page: Size): number {
   if (!(box.width > 0 && box.height > 0 && page.width > 0 && page.height > 0)) return 1;
   return Math.min(box.width / page.width, box.height / page.height);
-}
-
-export function embedOriginFrom(search: string, protocol: string, hostname: string): string | null {
-  const port = new URLSearchParams(search).get("embed");
-  if (port === null || !/^\d{2,5}$/.test(port) || Number(port) > 65535) return null;
-  const host = hostname.includes(":") && !hostname.startsWith("[") ? `[${hostname}]` : hostname;
-  return `${protocol}//${host}:${Number(port)}`;
 }
 
 export function productAddress(place: string | null, productUrl: string | null): string {

@@ -9,7 +9,6 @@ import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
 import type { ReplayStep } from "../../../src/live/replay.js";
 import { ACT_AT, actingTarget } from "../../../src/live-stage/embed.js";
-import { embedOrigin } from "./driver";
 import { EmbeddedFrame } from "./embedded";
 import { LiveStream, streamUrl } from "./stream";
 
@@ -54,23 +53,20 @@ export class LiveEngine {
   private drawFrom = 0;
   private looks = new Map<number, boolean>();
   private readonly follower = new Follower();
-  readonly embed: EmbeddedFrame | null;
+  readonly embed: EmbeddedFrame;
   private keeping: ReturnType<typeof setInterval> | null = null;
 
   constructor(readonly recapId: string) {
-    const origin = embedOrigin();
-    this.embed = origin
-      ? new EmbeddedFrame(origin, {
-          leave: () => {
-            const attached = this.attached;
-            if (attached) this.command({ type: "leave", time: attached.player.getState().time });
-          },
-          back: () => this.command({ type: "back" }),
-          wake: () => void fetch(this.url("/wake"), { method: "POST", cache: "no-store" }).catch(() => null),
-          putBack: () => this.putBack(),
-        })
-      : null;
-    this.embed?.subscribe(() => this.syncKeep());
+    this.embed = new EmbeddedFrame({
+      leave: () => {
+        const attached = this.attached;
+        if (attached) this.command({ type: "leave", time: attached.player.getState().time });
+      },
+      back: () => this.command({ type: "back" }),
+      wake: () => void fetch(this.url("/wake"), { method: "POST", cache: "no-store" }).catch(() => null),
+      putBack: () => this.putBack(),
+    });
+    this.embed.subscribe(() => this.syncKeep());
     document.addEventListener("visibilitychange", this.sync);
     window.addEventListener("pagehide", this.hide);
     window.addEventListener("pageshow", this.sync);
@@ -114,14 +110,14 @@ export class LiveEngine {
   attach(player: PlayerController, show: Show, steps: ShowStep[], returnPoint: ReturnPoint, beats: ReplayStep[] | null = null): () => void {
     const attached: Attached = { player, show, steps, returnPoint };
     this.attached = attached;
-    this.embed?.setShow(beats);
+    this.embed.setShow(beats);
     const stop = player.subscribe(() => {
       const state = player.getState();
-      if (state.status === "playing") this.embed?.release();
+      if (state.status === "playing") this.embed.release();
       this.dispatch({ type: "show", time: state.time, playing: state.status === "playing" });
       this.followShow();
     });
-    this.embed?.update(this.state.status);
+    this.embed.update(this.state.status);
     this.followShow();
     return () => {
       stop();
@@ -130,7 +126,7 @@ export class LiveEngine {
   }
 
   private embedded(): boolean {
-    return this.embed?.usable === true;
+    return this.embed.usable;
   }
 
   private async putBack(): Promise<string | null> {
@@ -141,11 +137,11 @@ export class LiveEngine {
   }
 
   private syncKeep(): void {
-    const wanted = this.embed?.ready === true && !this.destroyed;
+    const wanted = this.embed.ready && !this.destroyed;
     if (wanted && this.keeping === null) {
       this.keeping = setInterval(() => {
         const playing = this.attached?.player.getState().status === "playing";
-        if (visible() && (this.embed?.getState().control || playing)) void fetch(this.url("/keep"), { method: "POST", cache: "no-store" }).catch(() => null);
+        if (visible() && (this.embed.getState().control || playing)) void fetch(this.url("/keep"), { method: "POST", cache: "no-store" }).catch(() => null);
       }, KEEP_MS);
     } else if (!wanted && this.keeping !== null) {
       clearInterval(this.keeping);
@@ -158,7 +154,7 @@ export class LiveEngine {
     if (!attached) return;
     const state = attached.player.getState();
     const frame = frameAt(attached.show, state.time);
-    if (this.embed && this.embedded()) {
+    if (this.embedded()) {
       const segment = attached.show.timeline.segments[frame.segmentIndex];
       const own = segment?.kind === "do" ? (segment.snapshotId ?? null) : null;
       const target = actingTarget({ acting: frame.acting, progress: frame.progress, own }, restoreTarget(frame.picture, attached.steps));
@@ -209,8 +205,8 @@ export class LiveEngine {
     if (step.player) this.command(step.player);
     if (step.wake) void fetch(this.url("/wake"), { method: "POST", cache: "no-store" }).catch(() => null);
     if (this.state.mode === "returning") this.state = stepStage(this.state, { type: "returned" }, NOWHERE).state;
-    if (this.state.mode === "going" || this.state.mode === "live") this.embed?.release();
-    if (this.state.status !== before.status) this.embed?.update(this.state.status);
+    if (this.state.mode === "going" || this.state.mode === "live") this.embed.release();
+    if (this.state.status !== before.status) this.embed.update(this.state.status);
     if (this.state !== before) {
       this.sync();
       for (const listener of [...this.listeners]) listener();
@@ -229,7 +225,7 @@ export class LiveEngine {
     this.deadline = null;
     this.listeners.clear();
     this.frameListeners.clear();
-    this.embed?.destroy();
+    this.embed.destroy();
     if (this.keeping !== null) clearInterval(this.keeping);
     this.keeping = null;
     this.attached = null;
@@ -358,11 +354,11 @@ export class LiveEngine {
   }
 
   takeControl(): boolean {
-    return this.embed?.takeControl() ?? false;
+    return this.embed.takeControl();
   }
 
   giveBack(): void {
-    this.embed?.giveBack();
+    this.embed.giveBack();
   }
 
   private command(command: PlayerCommand): void {
