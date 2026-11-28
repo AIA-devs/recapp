@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "id": "mailer-retry-code",
+  "template": "code",
+  "title": "The mailer tries three times",
+  "summary": "The single call to the email provider became a loop with three attempts and a growing pause, covered by two new tests.",
+  "panes": [
+    {
+      "id": "mailer",
+      "label": "worker/src/mailer.ts",
+      "sublabel": "sendConfirmation",
+      "start": 1,
+      "change": "changed",
+      "ref": [{"file": "worker/src/mailer.ts", "line": 22, "symbol": "sendConfirmation"}],
+      "lines": [
+        "import { provider } from \"./provider\"",
+        {"id": "import-timing", "text": "import { sleep, backoff } from \"./timing\"", "change": "added", "hidden": true},
+        "",
+        {"skip": 18},
+        "export async function sendConfirmation(order: Order) {",
+        {"id": "old-send", "text": "  await provider.send(order.email, body(order))", "note": "The old call: one try, and the email is lost if it throws."},
+        {"id": "retry", "label": "retry loop", "change": "added", "hidden": true, "note": "Up to three attempts with a growing pause between them.", "lines": [
+          "  for (let attempt = 1; attempt <= 3; attempt++) {",
+          "    try {",
+          {"id": "try-send", "text": "      return await provider.send(order.email, body(order))"},
+          "    } catch (err) {",
+          {"id": "on-error", "label": "on failure", "lines": [
+            {"id": "give-up", "text": "      if (attempt === 3) throw err", "note": "The third failure is thrown, so the queue keeps the message and retries later."},
+            {"id": "wait", "text": "      await sleep(backoff(attempt))"}
+          ]},
+          "    }",
+          "  }"
+        ]},
+        "}"
+      ]
+    },
+    {
+      "id": "test",
+      "label": "worker/src/mailer.test.ts",
+      "sublabel": "new file",
+      "start": 1,
+      "change": "added",
+      "hidden": true,
+      "ref": [{"file": "worker/src/mailer.test.ts"}],
+      "lines": [
+        "import { sendConfirmation } from \"./mailer\"",
+        "",
+        {"id": "t-retries", "label": "retries, then sends", "lines": [
+          "test(\"retries twice, then sends\", async () => {",
+          "  provider.failTimes(2)",
+          "  await sendConfirmation(order)",
+          "  expect(provider.calls).toBe(3)",
+          "})"
+        ]},
+        "",
+        {"id": "t-gives-up", "label": "gives up after three", "lines": [
+          "test(\"throws after three failures\", async () => {",
+          "  provider.failTimes(5)",
+          "  await expect(sendConfirmation(order)).rejects.toThrow()",
+          "  expect(provider.calls).toBe(3)",
+          "})"
+        ]}
+      ]
+    }
+  ],
+  "steps": [
+    {"part": "Before", "say": "This is the function that sends the confirmation email, as it was before the change. It calls the email provider once.", "focus": ["old-send"]},
+    {"say": "If the provider is down for a moment, this call throws, and the customer never gets the email.", "pulse": ["old-send"], "callout": [{"at": "old-send", "text": "One try. If it throws, the email is lost"}]},
+    {"part": "The change", "title": "One call becomes a loop", "say": "The single call is replaced by a loop that tries up to three times.", "show": ["retry", "import-timing"], "mark": {"old-send": "removed"}, "focus": ["retry", "old-send"]},
+    {"say": "Between attempts it waits, a little longer each time.", "focus": ["wait"], "callout": [{"at": "wait", "text": "1 second, then 4"}]},
+    {"say": "After the third failure it gives up and throws, so the queue keeps the message and tries again later.", "focus": ["on-error"], "callout": [{"at": "give-up", "text": "The queue retries the whole job"}]},
+    {"part": "Tests", "say": "Two new tests cover the loop: one where the provider fails twice, and one where it never recovers.", "show": ["test"], "camera": ["test"]},
+    {"say": "Both tests pass.", "set": {"t-retries": {"status": "ok"}, "t-gives-up": {"status": "ok"}, "test": {"badge": "2 passed"}}, "camera": "all"}
+  ]
+}
