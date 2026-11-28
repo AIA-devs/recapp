@@ -147,7 +147,7 @@ test("a question is answered from the stream of /api/ask, with the events the se
   assert.equal(done?.answer, "It takes the vote back.");
   assert.equal(done?.error, null);
 
-  assert.deepEqual(asked, [{ recapId: "abcd1234", question: { text: "What happens on a second click?", at, spoken: true }, history: [] }]);
+  assert.deepEqual(asked, [{ recapId: "abcd1234", question: { text: "What happens on a second click?", at, spoken: true }, history: [], changes: [] }]);
   assert.deepEqual(received[3]?.data, { id, delta: "It takes the vote " });
   assert.deepEqual(received[2]?.data, { id, kind: "thinking" });
   assert.deepEqual(received[5]?.data, { seek: sampleRecap().timeline?.duration });
@@ -196,6 +196,55 @@ test("the next question carries the answered ones before it, and the stream repl
       ["question", "Second?", "done"],
     ],
   );
+});
+
+test("each question carries the current list of changes, and the answer's edits and removals are applied to it", async () => {
+  let edits: { event: string; data: unknown }[] = [];
+  const { backend, asked, call, recap } = setup(() => streamed([sse([...edits, { event: "answer", data: { delta: "Done." } }, { event: "done", data: { answer: "Done." } }])]));
+  const { received } = await listen(backend, "abcd1234");
+  const blue = (await call("POST", "/api/recaps/abcd1234/changes", { text: "Make the button blue\n\nUnderstood: The vote button turns blue", at })).body as ChangeRequest;
+  const title = (await call("POST", "/api/recaps/abcd1234/changes", { text: "Bigger title", at })).body as ChangeRequest;
+  const gone = (await call("POST", "/api/recaps/abcd1234/changes", { text: "Hide the footer", at })).body as ChangeRequest;
+  const frozen = freeze(recap, [title], new Set(), { mode: COLLECT_MODE, summary: COLLECT_SUMMARY, port: 0 });
+  assert.equal((await call("POST", "/api/recaps/abcd1234/changes/send", { ids: [title.id], texts: [title.text], mode: frozen.mode, prompt: frozen.prompt })).status, 202);
+
+  edits = [
+    { event: "activity", data: { kind: "edit" } },
+    { event: "change", data: { id: blue.id, understood: "The vote button turns green" } },
+    { event: "activity", data: { kind: "remove" } },
+    { event: "change", data: { id: gone.id, removed: true } },
+    { event: "change", data: { id: title.id, request: "Even bigger title" } },
+    { event: "change", data: { id: "ffffffffffff", removed: true } },
+  ];
+  const first = (await call("POST", "/api/recaps/abcd1234/questions", { text: "Green, not blue, and drop the footer one", at })).body as { id: string };
+  await until(() => settled(received, first.id));
+  assert.deepEqual(asked[0]?.changes, [
+    { id: blue.id, request: "Make the button blue", understood: "The vote button turns blue", status: "noted" },
+    { id: title.id, request: "Bigger title", understood: "", status: "collected" },
+    { id: gone.id, request: "Hide the footer", understood: "", status: "noted" },
+  ]);
+  const listed = (await call("GET", "/api/recaps/abcd1234/changes")).body as ChangeRequest[];
+  assert.deepEqual(
+    listed.map((change) => [change.id, change.text, change.status]),
+    [
+      [blue.id, "Make the button blue\n\nUnderstood: The vote button turns green", "noted"],
+      [title.id, "Bigger title", "collected"],
+    ],
+  );
+  const updates = received.filter((item) => item.event === "change").map((item) => item.data as ChangeUpdate);
+  assert.deepEqual(updates.slice(-2).map((update) => [update.id, update.removed === true]), [
+    [blue.id, false],
+    [gone.id, true],
+  ]);
+  assert.deepEqual(received.filter((item) => item.event === "activity").map((item) => (item.data as { kind: string }).kind), ["edit", "remove"]);
+
+  edits = [];
+  const second = (await call("POST", "/api/recaps/abcd1234/questions", { text: "What is in my list?", at })).body as { id: string };
+  await until(() => settled(received, second.id));
+  assert.deepEqual(asked[1]?.changes.map((change) => [change.id, change.understood]), [
+    [blue.id, "The vote button turns green"],
+    [title.id, ""],
+  ]);
 });
 
 test("a failed answer settles the question as failed with a short error", async () => {

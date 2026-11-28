@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pointingTime } from "../../ask/visual.js";
-import { NOTED_RESULT } from "../../changes/tool.js";
-import { askHandler, DECLINED, FALLBACK_BETA, MAX_TOOL_ROUNDS, NO_KEY, UNAVAILABLE } from "./ask.js";
+import { EDITED_RESULT, noSuchChange, NOTED_RESULT, REMOVED_RESULT, SENT_CHANGE } from "../../changes/tool.js";
+import { askHandler, DECLINED, FALLBACK_BETA, MAX_BODY_BYTES, MAX_TOOL_ROUNDS, NO_KEY, UNAVAILABLE } from "./ask.js";
 import { askBody, claudeStream, fakeServer, framesOf, postJson, testAskData, textBlock, thinkingBlock, toolBlock, turn, type ClaudeEvent, type FakeServer, type Frame } from "./testing.js";
 
 interface SentBody {
@@ -94,6 +94,8 @@ test("streams a tool round then text, runs the tools itself and sends their resu
         ["point_at_moment", true],
         ["point_at_visual", true],
         ["record_change", true],
+        ["edit_change", true],
+        ["remove_change", true],
       ],
     );
     assert.equal(first.messages?.length, 1);
@@ -167,6 +169,92 @@ test("earlier questions of the page go in as earlier turns", async () => {
   }
 });
 
+test("the question carries their current list of changes, and the answer edits and removes only changes in it that were not sent", async () => {
+  const data = await testAskData();
+  const blue = "a1a1a1a1a1a1";
+  const footer = "b2b2b2b2b2b2";
+  const sentOne = "c3c3c3c3c3c3";
+  const changes = [
+    { id: blue, request: "Make the button blue", understood: "The vote button turns blue", status: "noted" },
+    { id: footer, request: "Hide the footer", understood: "", status: "failed" },
+    { id: sentOne, request: "Bigger title", understood: "", status: "collected" },
+  ];
+  const api = await claude([
+    turn(
+      [
+        toolBlock(0, "toolu_1", "edit_change", { id: blue, understood: "The vote button turns green" }),
+        toolBlock(1, "toolu_2", "remove_change", { id: footer }),
+        toolBlock(2, "toolu_3", "edit_change", { id: sentOne, request: "Even bigger" }),
+        toolBlock(3, "toolu_4", "remove_change", { id: "ffffffffffff" }),
+        toolBlock(4, "toolu_5", "remove_change", { id: footer }),
+        toolBlock(5, "toolu_6", "edit_change", { id: blue }),
+      ],
+      "tool_use",
+    ),
+    turn([textBlock(0, "Changed and removed.")], "end_turn"),
+  ]);
+  try {
+    const history = [{ text: "What is the API?", at: { time: 0, pointIndex: 0, beatIndex: 0, snapshotId: null, url: null }, answer: "It takes the votes." }];
+    const frames = await framesOf(await askHandler(data, env(api)).fetch(postJson(askBody({ history, changes }))));
+    const first = sent(api, 0);
+    const messages = first.messages ?? [];
+    assert.doesNotMatch(String(messages[0]?.content), /Their list of changes right now/);
+    const asked = String(messages[2]?.content);
+    assert.match(asked, /Their list of changes right now, one change per line/);
+    assert.match(asked, /This is the truth, even where it differs from what was said or done earlier in this conversation: they may have edited or removed changes by hand\./);
+    assert.ok(asked.includes(`- ${blue}, not sent yet: Make the button blue Understood: The vote button turns blue`));
+    assert.ok(asked.includes(`- ${footer}, not sent yet: Hide the footer`));
+    assert.ok(asked.includes(`- ${sentOne}, already sent: Bigger title`));
+    assert.match(asked, /call edit_change with the id of that change/);
+
+    assert.deepEqual(
+      frames.filter((frame) => frame.event === "activity").map((frame) => (frame.data as { kind: string }).kind),
+      ["edit", "remove", "edit", "remove", "remove", "edit"],
+    );
+    assert.deepEqual(
+      frames.filter((frame) => frame.event === "change").map((frame) => frame.data),
+      [
+        { id: blue, understood: "The vote button turns green" },
+        { id: footer, removed: true },
+      ],
+    );
+    const results = (sent(api, 1).messages?.[messages.length + 1]?.content ?? []) as { tool_use_id: string; content: string; is_error?: boolean }[];
+    assert.deepEqual(
+      results.map((result) => [result.content, result.is_error === true]),
+      [
+        [EDITED_RESULT, false],
+        [REMOVED_RESULT, false],
+        [SENT_CHANGE, true],
+        [noSuchChange("ffffffffffff"), true],
+        [noSuchChange(footer), true],
+        ['Give the new "request" or the new "understood", or both', true],
+      ],
+    );
+  } finally {
+    await api.close();
+  }
+});
+
+test("without a list of changes nothing in it can be edited, and an empty list is said to be empty", async () => {
+  const data = await testAskData();
+  const api = await claude([turn([toolBlock(0, "toolu_1", "remove_change", { id: "a1a1a1a1a1a1" })], "tool_use"), turn([textBlock(0, "No.")], "end_turn")]);
+  try {
+    await framesOf(await askHandler(data, env(api)).fetch(postJson(askBody())));
+    assert.doesNotMatch(String(sent(api, 0).messages?.[0]?.content), /Their list of changes/);
+    const results = (sent(api, 1).messages?.[2]?.content ?? []) as { content: string; is_error?: boolean }[];
+    assert.deepEqual(results.map((result) => [result.content, result.is_error]), [[noSuchChange("a1a1a1a1a1a1"), true]]);
+  } finally {
+    await api.close();
+  }
+  const empty = await claude([turn([textBlock(0, "Empty.")], "end_turn")]);
+  try {
+    await framesOf(await askHandler(data, env(empty)).fetch(postJson(askBody({ changes: [] }))));
+    assert.match(String(sent(empty, 0).messages?.[0]?.content), /Their list of changes right now is empty\. This is the truth/);
+  } finally {
+    await empty.close();
+  }
+});
+
 test("after the last tool round the copy must answer without tools", async () => {
   const data = await testAskData();
   const seek = turn([toolBlock(0, "toolu_1", "point_at_moment", { moment: "0:01" })], "tool_use");
@@ -227,7 +315,7 @@ test("refuses bad requests before calling the API", async () => {
   try {
     assert.equal(await status(new Request("http://landing.test/api/ask")), 405);
     assert.equal(await status(postJson(askBody(), { "content-type": "text/plain" })), 415);
-    assert.equal(await status(postJson(JSON.stringify({ ...askBody(), padding: "x".repeat(64 * 1024) }))), 413);
+    assert.equal(await status(postJson(JSON.stringify({ ...askBody(), padding: "x".repeat(MAX_BODY_BYTES) }))), 413);
     assert.equal(await status(postJson("{not json")), 400);
     assert.equal(await status(postJson([])), 400);
     assert.equal(await status(postJson(askBody({ recapId: "ffff0000" }))), 404);
@@ -245,6 +333,14 @@ test("refuses bad requests before calling the API", async () => {
     assert.equal(await status(postJson(askBody({ history: [{ ...earlier, text: "x".repeat(2001) }] }))), 400);
     assert.equal(await status(postJson(askBody({ history: [{ ...earlier, answer: 3 }] }))), 400);
     assert.equal(await status(postJson(askBody({ history: {} }))), 400);
+    const listed = { id: "a1a1a1a1a1a1", request: "Blue", understood: "", status: "noted" };
+    assert.equal(await status(postJson(askBody({ changes: {} }))), 400);
+    assert.equal(await status(postJson(askBody({ changes: [{ ...listed, id: "x" }] }))), 400);
+    assert.equal(await status(postJson(askBody({ changes: [{ ...listed, status: "lost" }] }))), 400);
+    assert.equal(await status(postJson(askBody({ changes: [{ ...listed, understood: 3 }] }))), 400);
+    assert.equal(await status(postJson(askBody({ changes: [{ ...listed, request: "x".repeat(301) }] }))), 400);
+    assert.equal(await status(postJson(askBody({ changes: [listed, listed] }))), 400);
+    assert.equal(await status(postJson(askBody({ changes: Array.from({ length: 51 }, (_, index) => ({ ...listed, id: index.toString(16).padStart(12, "0") })) }))), 400);
     assert.equal(api.received.length, 0);
   } finally {
     await api.close();

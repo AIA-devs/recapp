@@ -3,10 +3,12 @@ import { COLLECT_MODE, COLLECT_SUMMARY, COLLECTED_RESULT, feedbackText } from ".
 import { MAX_CHANGES, MAX_SEND } from "../../changes/request.js";
 import { differences, type Reviewed, type WorkSettings } from "../../changes/review.js";
 import { isSendable } from "../../changes/shape.js";
-import { recordArguments } from "../../changes/tool.js";
+import { currentChanges, type CurrentChange } from "../../changes/current.js";
+import { editedText, recordArguments } from "../../changes/tool.js";
 import type { ChangeRequest, ChangeUpdate } from "../../changes/types.js";
 import type { Recap } from "../../recap.js";
 import { randomHex, Refused } from "./http.js";
+import type { ChangeCall } from "./protocol.js";
 import type { Sent } from "./stream.js";
 
 export const COLLECT_SETTINGS: WorkSettings = { mode: COLLECT_MODE, summary: COLLECT_SUMMARY, port: 0 };
@@ -70,6 +72,22 @@ export class StaticChanges {
     if (this.changes.some((change) => change.questionId === question.id && change.text === text)) return null;
     try {
       return this.add(recap, text, question.at, question.id);
+    } catch {
+      return null;
+    }
+  }
+
+  current(): CurrentChange[] {
+    return currentChanges(this.changes);
+  }
+
+  answered(recap: Recap, question: Question, call: ChangeCall): ChangeRequest | null {
+    if (call.kind === "record") return this.record(recap, question, { request: call.request, understood: call.understood });
+    if (question.status !== "answering") return null;
+    try {
+      if (call.kind === "remove") return this.remove(call.id);
+      const change = this.get(call.id);
+      return change ? this.edit(call.id, editedText(change.text, call)) : null;
     } catch {
       return null;
     }

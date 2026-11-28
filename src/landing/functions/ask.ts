@@ -4,8 +4,12 @@ import { sseMessage } from "../../ask/events.js";
 import { parseQuestion, RequestError } from "../../ask/question.js";
 import { AnswerTools, TOOL_SERVER, TOOLS, type ToolResult } from "../../ask/tools.js";
 import type { Moment } from "../../ask/types.js";
-import { RECORD_CHANGE } from "../../changes/rule.js";
-import { ALREADY_NOTED, NOTED_RESULT, recordArguments } from "../../changes/tool.js";
+import { currentChange, LISTED_CHANGE_CHARS, LISTED_CHANGES, type CurrentChange } from "../../changes/current.js";
+import { EDIT_CHANGE, RECORD_CHANGE, REMOVE_CHANGE } from "../../changes/rule.js";
+import { isSendable, isStatus } from "../../changes/shape.js";
+import { ALREADY_NOTED, changeId, EDITED_RESULT, editArguments, editedText, noSuchChange, NOTED_RESULT, recordArguments, REMOVED_RESULT, SENT_CHANGE } from "../../changes/tool.js";
+import { recordedText } from "../../changes/text.js";
+import { changeEventOf } from "../static/protocol.js";
 import { elevenLabs } from "../../voice/elevenlabs.js";
 import { spokenLimit } from "../../voice/speech.js";
 import type { AskData, FunctionHandler } from "./data.js";
@@ -26,7 +30,7 @@ export const MODEL = "claude-sonnet-5-5";
 export const MAX_TOKENS = 16000;
 export const MAX_TOOL_ROUNDS = 4;
 export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
-export const MAX_BODY_BYTES = 64 * 1024;
+export const MAX_BODY_BYTES = 256 * 1024;
 export const MAX_TEXT_CHARS = 2000;
 export const MAX_HISTORY = 6;
 export const MAX_ANSWER_CHARS = 4000;
@@ -35,7 +39,8 @@ export const ANSWER_TIMEOUT_MS = 90_000;
 export const SPEECH_TAIL_MS = 20_000;
 const JSON_RETRIES = 2;
 const BLOCK_SEPARATOR = "\n\n";
-const OFFERED = new Set(["point_at_moment", "point_at_visual", RECORD_CHANGE]);
+const OFFERED = new Set(["point_at_moment", "point_at_visual", RECORD_CHANGE, EDIT_CHANGE, REMOVE_CHANGE]);
+const CHANGE_ID = /^[a-f0-9]{12}$/;
 const BEFORE_FALLBACK = new Set(["thinking", "redacted_thinking", "tool_use"]);
 
 export const NO_KEY = "Questions cannot be answered on this page right now.";
@@ -63,6 +68,7 @@ interface Asked {
   at: Moment;
   spoken: boolean;
   history: Earlier[];
+  changes: CurrentChange[] | null;
 }
 
 interface Round {
@@ -108,7 +114,27 @@ export function parseAsk(body: unknown, data: AskData): Asked {
     at: question.at,
     spoken: question.spoken === true,
     history: history.map((entry) => earlierOf(entry, data)).filter((entry) => entry.answer !== ""),
+    changes: changesOf(raw.changes),
   };
+}
+
+function listedOf(raw: unknown): CurrentChange {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new RequestError(400, 'Each entry of "changes" must be a change with its "id", "request", "understood" and "status"');
+  const { id, request, understood, status } = raw as Record<string, unknown>;
+  if (typeof id !== "string" || !CHANGE_ID.test(id)) throw new RequestError(400, 'Each entry of "changes" needs the "id" of the change');
+  if (typeof request !== "string" || typeof understood !== "string") throw new RequestError(400, 'Each entry of "changes" needs its "request" and "understood"');
+  if (request.length > LISTED_CHANGE_CHARS || understood.length > LISTED_CHANGE_CHARS) throw new RequestError(400, `A change in "changes" is longer than ${LISTED_CHANGE_CHARS} characters`);
+  if (!isStatus(status)) throw new RequestError(400, 'Each entry of "changes" needs its "status"');
+  return currentChange({ id, request, understood, status });
+}
+
+function changesOf(raw: unknown): CurrentChange[] | null {
+  if (raw === undefined || raw === null) return null;
+  if (!Array.isArray(raw)) throw new RequestError(400, '"changes" must be their list of changes');
+  if (raw.length > LISTED_CHANGES) throw new RequestError(400, `"changes" can hold at most ${LISTED_CHANGES} changes`);
+  const changes = raw.map(listedOf);
+  if (new Set(changes.map((change) => change.id)).size !== changes.length) throw new RequestError(400, 'A change is listed twice in "changes"');
+  return changes;
 }
 
 export function conversation(data: AskData, asked: Asked): MessageParam[] {
@@ -116,7 +142,7 @@ export function conversation(data: AskData, asked: Asked): MessageParam[] {
   for (const earlier of asked.history) {
     messages.push({ role: "user", content: questionMessage(data, earlier.text, earlier.at) }, { role: "assistant", content: earlier.answer });
   }
-  messages.push({ role: "user", content: questionMessage(data, asked.text, asked.at) });
+  messages.push({ role: "user", content: questionMessage(data, asked.text, asked.at, asked.changes) });
   return messages;
 }
 
@@ -153,6 +179,7 @@ class Answer {
   constructor(
     data: AskData,
     at: Moment,
+    private changes: CurrentChange[] | null,
     private readonly send: (event: string, body: unknown) => void,
     private readonly speech: SpokenAnswer | null,
   ) {
@@ -171,6 +198,8 @@ class Answer {
         return { call, state: "pointed", applied: pointing.ids, skipped: [] };
       },
       onRecordChange: async (args) => this.record(args),
+      onEditChange: async (args) => this.edit(args),
+      onRemoveChange: async (args) => this.remove(args),
     });
   }
 
@@ -213,8 +242,39 @@ class Answer {
     }
     if (this.noted.has(text)) return { text: ALREADY_NOTED, isError: false };
     this.noted.add(text);
-    this.send("change", { request: args.request, understood: typeof args.understood === "string" ? args.understood : "" });
+    this.send("change", changeEventOf({ kind: "record", request: args.request as string, understood: typeof args.understood === "string" ? args.understood : "" }));
     return { text: NOTED_RESULT, isError: false };
+  }
+
+  private listed(id: string): CurrentChange {
+    const change = this.changes?.find((candidate) => candidate.id === id);
+    if (!change) throw new Error(noSuchChange(id));
+    if (!isSendable(change)) throw new Error(SENT_CHANGE);
+    return change;
+  }
+
+  private edit(args: Record<string, unknown>): ToolResult {
+    try {
+      const edit = editArguments(args);
+      const change = this.listed(edit.id);
+      editedText(recordedText(change.request, change.understood), edit);
+      this.send("change", changeEventOf({ kind: "edit", ...edit }));
+      Object.assign(change, edit.request === null ? {} : { request: edit.request }, edit.understood === null ? {} : { understood: edit.understood });
+    } catch (error) {
+      return { text: message(error), isError: true };
+    }
+    return { text: EDITED_RESULT, isError: false };
+  }
+
+  private remove(args: Record<string, unknown>): ToolResult {
+    try {
+      const change = this.listed(changeId(args));
+      this.send("change", changeEventOf({ kind: "remove", id: change.id }));
+      this.changes = (this.changes ?? []).filter((candidate) => candidate !== change);
+    } catch (error) {
+      return { text: message(error), isError: true };
+    }
+    return { text: REMOVED_RESULT, isError: false };
   }
 }
 
@@ -306,7 +366,7 @@ async function answer(request: Request, data: AskData, env: NodeJS.ProcessEnv): 
         onFailure: (error) => console.error("Speaking a part of the answer failed:", message(error)),
       })
     : null;
-  const state = new Answer(data, asked.at, send, speech);
+  const state = new Answer(data, asked.at, asked.changes, send, speech);
 
   const consume = async (): Promise<Anthropic.Beta.BetaMessage> => {
     for (let attempt = 0; ; attempt++) {

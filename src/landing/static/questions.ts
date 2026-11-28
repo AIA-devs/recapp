@@ -1,10 +1,11 @@
 import { SseReader, type SseFrame } from "../../ask/events.js";
 import { SerialQueues } from "../../ask/queue.js";
 import type { Moment, Question, SpokenPart } from "../../ask/types.js";
+import type { CurrentChange } from "../../changes/current.js";
 import type { Recap } from "../../recap.js";
 import { base64Bytes, randomHex, Refused } from "./http.js";
 import { ASK_PATH } from "./paths.js";
-import { ASK_ANSWER_LIMIT, ASK_HISTORY, ASK_TEXT_LIMIT, answerEvent, type AnsweredQuestion, type AnswerEvent, type AskRequest, type SpeechPart } from "./protocol.js";
+import { ASK_ANSWER_LIMIT, ASK_HISTORY, ASK_TEXT_LIMIT, answerEvent, type AnsweredQuestion, type AnswerEvent, type AskRequest, type ChangeCall, type SpeechPart } from "./protocol.js";
 import type { Sent } from "./stream.js";
 
 export const MAX_WAITING = 8;
@@ -20,7 +21,8 @@ export interface StaticQuestionsOptions {
   fetch: Fetch;
   objectUrl(bytes: Uint8Array, type: string): string;
   publish(sent: Sent): void;
-  onChange(question: Question, args: { request: string; understood: string }): void;
+  onChange(question: Question, call: ChangeCall): void;
+  changes(): CurrentChange[];
   now?(): Date;
 }
 
@@ -105,6 +107,7 @@ export class StaticQuestions {
       recapId: this.options.recap.id,
       question: { text: question.text, at: question.at, spoken: question.speech !== undefined },
       history: this.history(question),
+      changes: this.options.changes(),
     };
     let response: Response;
     try {

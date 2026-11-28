@@ -82,7 +82,8 @@ export class StaticBackend {
       fetch: this.options.fetch,
       objectUrl: this.options.objectUrl,
       publish: (sent) => hub.publish(sent),
-      onChange: (question, args) => changes.record(recap, question, args),
+      onChange: (question, call) => changes.answered(recap, question, call),
+      changes: () => changes.current(),
       now: this.options.now,
     });
     return { recap, raw, hub, questions, changes };

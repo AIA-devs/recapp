@@ -1,5 +1,6 @@
 import { elementLine, label, outline, questionPrompt } from "../../ask/context.js";
 import type { Moment } from "../../ask/types.js";
+import type { CurrentChange } from "../../changes/current.js";
 import type { ShowVisual } from "../../ask/visual.js";
 import { visitorPrompt, type KnowledgeFile } from "../../tour/knowledge.js";
 import type { AskData } from "./data.js";
@@ -23,6 +24,6 @@ export function systemPrompt(data: AskData, brief: string | null): string {
   return parts.join("\n\n");
 }
 
-export function questionMessage(data: AskData, text: string, at: Moment): string {
-  return questionPrompt(data.show, text, at, null, { outline: false, visuals: data.visuals, documentsOnly: true });
+export function questionMessage(data: AskData, text: string, at: Moment, changes: readonly CurrentChange[] | null = null): string {
+  return questionPrompt(data.show, text, at, null, { outline: false, visuals: data.visuals, documentsOnly: true, changes });
 }
