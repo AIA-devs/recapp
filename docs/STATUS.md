@@ -18,17 +18,21 @@ Edited only by the core orchestrator. Times are UTC.
 | S9 A second demo: a request form on a mock landing page | accepted and merged on 2026-11-28 | S9 · Demo: request form on a landing page | on `core` | "Clean Home", an invented cleaning service in English, whose request form, requests page and spam limit a demo thread builds: `npm run demo:thread -- --demo landing` |
 | S10 Embedded stage | accepted and merged on 2026-11-28 | Embedded stage: proxy and driver; S4b · Live page in the web app | on `core` | The real product is shown in a frame through RECAPP's own proxy (`src/embed/`), with a driver script in every page; the frame follows the show, RECAPP draws the cursor, the typing and the options of a native list, and the viewer can take over at any moment. Falls back to the recording, then to the stream; survives a restart of RECAPP. `RECAPP_EMBED=off` switches it off, `RECAPP_EMBED_PORT` fixes the frame's port |
 | Visuals v2 and the table template | merged on 2026-11-28 | visuals side | 97428fc | `origin/visuals` (table) and `origin/visuals-v2` (the viewer pans, zooms, opens and selects; pointing for the agent). The bundle is rebuilt from the merged sources |
-| V1 Zoom, open and marks in the base show | building since 13:00 on 2026-11-28 | V1 · Zoom, open and marks in the base show | | The copy never used `camera`, `open`, `mark`, `pulse` or `hide`; prove they play in the player and make the copy use them where they help |
-| V2 The copy points at the visual while answering | building since 13:00 on 2026-11-28 | V2 · The copy points at the visual while answering | | A tool for the copy that zooms to elements of a visual and puts a pointer on them during an answer |
+| V1 Zoom, open and marks in the base show | accepted and merged 14:10 on 2026-11-28 | V1 · Zoom, open and marks in the base show | a65aeb8 | One hand-made visual per template uses every step field and is played in the player (`npm run e2e:visual-fields`, also inside `npm run e2e`); the copy is told when to use `camera`, `inside` with `open`, `mark`, `pulse` and `hide`; Play returns a visual from the viewer's own view to the show. In the two demos the real copy had no reason to zoom or open and used neither |
+| V2 The copy points at the visual while answering | accepted and merged 14:00 on 2026-11-28 | V2 · The copy points at the visual while answering | 84e2e94 | Tool `point_at_visual` (ids, text, point): the page moves to the visual when needed, calls the library's `point` with zoom and reports what was pointed at; cleared on Play, seek and a new question. Checked with the real copy on the Clean Home recap |
 
 ## Orchestrator notes, 2026-11-28 13:00 UTC
 
 `core` and `main` are the same commit and are pushed together after every accepted part.
 
-In work now: V1 and V2 above, each in its own worktree, to be merged into `core` after a check in the player.
+No thread is in work.
 
 Open:
 
+- Pointing works for `flow` visuals only: the other templates of the library have no selection, so `describeElement` and `point` do nothing there. The library caps the camera at scale 1.35, so on a desktop stage `camera` and pointing mostly pan. Catalog examples have no `camera` and no `open`; `pipeline` offers `show` and `hide` in its schema but refuses them.
+- The copy sometimes writes `camera: "all"` in the first step, which changes nothing.
+- `npm run e2e` fails on the final tree in the older checks of the return to the show and of the stream (five checks); the visual checks in it pass.
+- A long-running RECAPP must be started as its own systemd user unit: a process started from an agent session's shell is stopped with that session.
 - Answers of the copy are sometimes longer than the two sentences the rules ask for.
 - Asked to show what a list offers, the copy tries the options and leaves the last one chosen.
 - The full `npm run e2e` has not been confirmed on the final tree; `npm run e2e:embedded` passes. The older checks press keys in the stream, which is no longer the first choice of the stage.
