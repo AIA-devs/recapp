@@ -193,8 +193,8 @@ Colours, type sizes, spacing, radii and shadows are CSS variables in `web/src/th
 
 The recap page opened with `?embed=landing` is meant to sit in a frame on another page, such as the project's landing page:
 
-- Before anything plays, a veil over the stage shows one big Play button. A click on it starts the show with sound, since the click happens inside the page.
-- The page in the frame can also be started by the page around it: `postMessage({ type: "recapp:play" })` to the frame's window starts the show with sound when the browser allows sound there, and leaves the veil with its Play button when it does not. The message is accepted only from the page's own origin or an origin listed in `RECAPP_EMBED_ORIGINS`, which the page reads from `GET /api/embed`.
+- Nothing covers the stage before the show plays. While the show's snapshots and narration load, the middle of the stage counts how many of them are in, as in the ordinary player; once they are, the stage shows the show's first moment and the player's own Play button or Space starts it. The first start turns the narration's sound on, since the click happens inside the page.
+- The page in the frame can also be started by the page around it: `postMessage({ type: "recapp:play" })` to the frame's window starts the show with sound when the browser allows sound there, as soon as the show has loaded. When the browser does not allow sound, the message does nothing and the show waits at its start for the viewer to press Play in the player rather than playing silently. `{ type: "recapp:toggle" }` does the same before the first start, and pauses or resumes the show after it. Both messages are accepted only from the page's own origin or an origin listed in `RECAPP_EMBED_ORIGINS`, which the page reads from `GET /api/embed`.
 - The microphone does not ask the browser for permission when the page opens; it asks only when the viewer clicks the microphone button, and what the viewer chose there is not kept for later visits. Typed questions work without it.
 - When the show ends, the page posts `{ type: "recapp:ended" }` to the page around it.
 

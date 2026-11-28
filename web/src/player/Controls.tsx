@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { PlayerController, PlayerState } from "../../../src/player/controller.js";
+import { loadingView } from "../../../src/player/loading.js";
 import { Icon } from "../Icon";
 import { keepFocus } from "./focus";
 import type { Recordings } from "./useRecordings";
@@ -48,7 +49,7 @@ export function Transport({
       {lead}
       {status === "loading" && (
         <span className="controls-note" data-testid="loading-note">
-          {images.ready && recordings.total > 0 ? `Loading the narration ${recordings.settled} of ${recordings.total}` : `Loading snapshots ${images.settled} of ${images.total}`}
+          {loadingView(images, recordings).text}
         </span>
       )}
     </div>

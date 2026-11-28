@@ -682,51 +682,20 @@ pre {
   overflow-wrap: anywhere;
 }
 
-.embed-veil {
+.stage-loading {
   position: absolute;
   inset: 0;
   z-index: 6;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: var(--space-8);
-  background: var(--color-veil-strong);
-  backdrop-filter: blur(var(--size-veil-blur-strong));
-  -webkit-backdrop-filter: blur(var(--size-veil-blur-strong));
-}
-
-.stage:has(.embed-veil) .title-card {
-  color: transparent;
-}
-
-.embed-play {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-4);
-  height: var(--size-embed-play);
-  padding: 0 var(--space-9) 0 var(--space-8);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-title);
-  box-shadow: var(--shadow-raised);
-  transition: background-color var(--motion-fast), transform var(--motion-fast);
-}
-
-.embed-play:hover:not(:disabled) {
-  background: var(--color-accent-hover);
-}
-
-.embed-play:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.embed-play .glyph {
-  width: var(--space-8);
-  height: var(--space-8);
+  background: var(--color-veil);
+  color: var(--color-ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  pointer-events: none;
 }
 
 .end-card {
@@ -861,20 +830,6 @@ pre {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-raised);
   font-size: var(--text-md);
-}
-
-.screen-loading {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  background: var(--color-veil);
-  color: var(--color-ink);
-  font-size: var(--text-md);
-  font-weight: var(--weight-strong);
 }
 
 .diagram {
