@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { Timeline } from "../../../src/presentation.js";
-import type { PlayerState } from "../../../src/player/controller.js";
-import { audible, audioStep, clipAt, clipsOf, FIRST_LEAD_MS, learnedLead, nudgedTo, SETTLE_MS } from "../../../src/player/narration.js";
+import type { PlayerController, PlayerState } from "../../../src/player/controller.js";
+import { clipsOf, Narrator, type NarrationNote, type Voice } from "../../../src/player/narration.js";
+import type { LogValue } from "../../../src/player/narrationLog.js";
+import { segmentIndexAt } from "../../../src/player/timeline.js";
 import { useSound } from "../voice/sound";
+import { narrationDebugOn, startNarrationDebug, type NarrationDebug } from "./narrationDebug";
 import type { Recordings } from "./useRecordings";
 
 export interface NarrationSound {
@@ -15,22 +17,49 @@ function refused(error: unknown): boolean {
   return error instanceof DOMException && error.name === "NotAllowedError";
 }
 
-let lead = FIRST_LEAD_MS;
-const SETTLED_WITHIN_MS = 60;
-const MAX_NUDGES = 2;
+function noteFields(note: NarrationNote): Record<string, LogValue> {
+  const base = { file: note.clip.file.slice(0, 12), clipStart: note.clip.start };
+  switch (note.kind) {
+    case "begin":
+      return { ...base, offset: Math.round(note.offset), placed: note.placed, why: note.why };
+    case "place":
+      return { ...base, from: Math.round(note.from), to: Math.round(note.to), why: note.why };
+    default:
+      return { ...base, position: Math.round(note.position) };
+  }
+}
 
-export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Timeline, recordings: Recordings, state: PlayerState, away: boolean): NarrationSound {
+export function useNarration(box: RefObject<HTMLDivElement | null>, player: PlayerController, recordings: Recordings, state: PlayerState, away: boolean): NarrationSound {
   const sound = useSound();
-  const clips = useMemo(() => clipsOf(timeline), [timeline]);
+  const clips = useMemo(() => clipsOf(player.timeline), [player.timeline]);
   const elements = useRef(new Map<string, HTMLAudioElement>());
-  const current = useRef<HTMLAudioElement | null>(null);
-  const changedAt = useRef(0);
-  const measure = useRef(false);
-  const nudges = useRef(0);
-  const learning = useRef(false);
+  const narrator = useRef<Narrator | null>(null);
+  const debug = useRef<NarrationDebug | null>(null);
   const [blocked, setBlocked] = useState(false);
-  const latest = useRef({ state, clips });
-  latest.current = { state, clips };
+  const allowed = !away && !blocked;
+  const allowedNow = useRef(allowed);
+  allowedNow.current = allowed;
+
+  useEffect(() => {
+    const container = box.current;
+    if (!container || !narrationDebugOn()) return;
+    const started = startNarrationDebug(container, () => {
+      const { time, status } = player.getState();
+      const clip = narrator.current?.current() ?? null;
+      const audio = clip ? elements.current.get(clip.file) : undefined;
+      return {
+        clock: Math.round(time),
+        status,
+        clip: clip ? clip.file.slice(0, 12) : null,
+        sound: clip && audio ? Math.round(clip.start + audio.currentTime * 1000) : null,
+      };
+    });
+    debug.current = started;
+    return () => {
+      started.stop();
+      if (debug.current === started) debug.current = null;
+    };
+  }, [box, player]);
 
   useEffect(() => {
     const container = box.current;
@@ -51,7 +80,6 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Ti
         audio.remove();
       }
       elements.current = new Map();
-      current.current = null;
     };
   }, [box, recordings.urls]);
 
@@ -62,74 +90,69 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Ti
     }
   }, [sound.muted, sound.volume, recordings.urls]);
 
-  const start = useCallback((file: string, at: number, clipStart: number) => {
-    const audio = elements.current.get(file);
-    if (!audio) return;
-    current.current?.pause();
-    audio.currentTime = at / 1000;
-    audio.dataset.start = String(Math.round(clipStart));
-    current.current = audio;
-    changedAt.current = performance.now();
-    measure.current = true;
-    learning.current = true;
-    nudges.current = 0;
-    audio.play().then(
-      () => setBlocked(false),
-      (error: unknown) => {
-        if (current.current === audio) current.current = null;
-        if (refused(error)) setBlocked(true);
+  useEffect(() => {
+    if (clips.length === 0) return;
+    const voices = new Map<string, Voice>();
+    for (const [file, audio] of elements.current) {
+      voices.set(file, {
+        position: () => audio.currentTime * 1000,
+        paused: () => audio.paused,
+        ended: () => audio.ended,
+        play: () => {
+          audio.play().then(
+            () => setBlocked(false),
+            (error: unknown) => {
+              if (refused(error)) setBlocked(true);
+            },
+          );
+        },
+        pause: () => audio.pause(),
+        place: (ms) => {
+          audio.currentTime = ms / 1000;
+        },
+      });
+    }
+    const made = new Narrator(
+      clips,
+      (file) => voices.get(file) ?? null,
+      (note) => {
+        if (note.kind === "begin") {
+          const audio = elements.current.get(note.clip.file);
+          if (audio) audio.dataset.start = String(Math.round(note.clip.start));
+        }
+        debug.current?.log(note.kind, { ...noteFields(note), clock: Math.round(player.getState().time) });
+        if (note.kind === "stopped") player.pause();
       },
     );
-  }, []);
+    made.allow(allowedNow.current);
+    narrator.current = made;
+    player.follow(made);
+    return () => {
+      player.follow(null);
+      made.stop();
+      if (narrator.current === made) narrator.current = null;
+    };
+  }, [player, clips, recordings.urls]);
 
   useEffect(() => {
-    const playing = current.current && !current.current.paused ? current.current : null;
-    const last = current.current;
-    const finished = last && last.ended ? { file: last.dataset.file ?? "", start: Number(last.dataset.start), position: last.currentTime * 1000 } : null;
-    const heard = { file: playing?.dataset.file ?? null, position: playing ? playing.currentTime * 1000 : 0, playing: playing !== null, finished };
-    const wanted = { time: state.time, audible: audible({ playing: state.status === "playing", live: away, leftShow: false, blocked }) };
-    const since = performance.now() - changedAt.current;
-    const now = clipAt(clips, state.time);
-    if (measure.current && playing && wanted.audible && since >= SETTLE_MS && now && heard.file === now.clip.file) {
-      measure.current = false;
-      const behind = now.offset - heard.position;
-      if (learning.current) lead = learnedLead(lead, behind);
-      learning.current = false;
-      if (box.current) box.current.dataset.lead = String(lead);
-      if (Math.abs(behind) > SETTLED_WITHIN_MS && nudges.current < MAX_NUDGES) {
-        nudges.current++;
-        measure.current = true;
-        playing.currentTime = nudgedTo(now.offset, behind, now.clip.durationMs) / 1000;
-        changedAt.current = performance.now();
-        return;
-      }
-    }
-    const step = audioStep(clips, wanted, heard, since, lead);
-    if (step.kind === "stop") {
-      playing?.pause();
-      current.current = null;
-    } else if (step.kind === "start") {
-      start(step.file, step.at, step.start);
-    } else if (step.kind === "correct" && playing) {
-      playing.currentTime = step.at / 1000;
-      changedAt.current = performance.now();
-      measure.current = true;
-    }
-  }, [box, state.time, state.status, away, blocked, clips, recordings.urls, start]);
+    narrator.current?.allow(allowed);
+    debug.current?.log("allowed", { allowed, away, blocked });
+  }, [allowed, away, blocked]);
 
-  useEffect(
-    () => () => {
-      current.current?.pause();
-    },
-    [],
-  );
+  const segment = segmentIndexAt(player.timeline, state.time);
+  useEffect(() => {
+    const at = player.timeline.segments[segment];
+    debug.current?.log("beat", { segment, point: at?.pointIndex ?? null, beat: at?.beatIndex ?? null, beatKind: at?.kind ?? null, clip: at?.clip?.file.slice(0, 12) ?? null, status: state.status });
+  }, [player, segment, state.status]);
 
   const enable = useCallback(() => {
     setBlocked(false);
-    const { state: now, clips: list } = latest.current;
-    const target = now.status === "playing" ? clipAt(list, now.time + lead) : null;
-    if (target) start(target.clip.file, target.offset, target.clip.start);
-  }, [start]);
+    const made = narrator.current;
+    if (!made) return;
+    made.allow(true);
+    const { time, status } = player.getState();
+    if (status === "playing") made.wake(time, performance.now());
+  }, [player]);
 
   return { present: clips.length > 0, blocked, enable };
 }

@@ -1,5 +1,5 @@
 import type { Timeline } from "../presentation.js";
-import type { Clock } from "./clock.js";
+import type { Clock, Leader } from "./clock.js";
 import { clampTime, nextBeatTime, nextPointTime, previousBeatTime, previousPointTime } from "./timeline.js";
 
 export type PlayerStatus = "loading" | "paused" | "playing" | "ended";
@@ -57,6 +57,10 @@ export class PlayerController {
   pause(): void {
     this.clock.pause();
     this.update();
+  }
+
+  follow(leader: Leader | null): void {
+    this.clock.follow(leader);
   }
 
   toggle(): void {

@@ -1,5 +1,5 @@
 import { buildTimeline, type ActionName, type Beat, type Box, type Failure, type Presentation, type Segment, type Snapshot, type Timeline } from "../presentation.js";
-import type { Clock, FrameScheduler } from "./clock.js";
+import type { Clock, FrameScheduler, Leader } from "./clock.js";
 import { showOf, type Show, type ShowSource } from "./frame.js";
 
 export class TestFrames implements FrameScheduler {
@@ -125,6 +125,7 @@ export class ManualClock implements Clock {
   private time = 0;
   private running = false;
   refuse = false;
+  leader: Leader | null = null;
   private readonly ticks = new Set<(time: number) => void>();
   private readonly stops = new Set<() => void>();
 
@@ -164,6 +165,10 @@ export class ManualClock implements Clock {
     if (!this.running) return;
     this.time += ms;
     if (ticking) for (const listener of [...this.ticks]) listener(this.time);
+  }
+
+  follow(leader: Leader | null): void {
+    this.leader = leader;
   }
 
   stopByItself(): void {
