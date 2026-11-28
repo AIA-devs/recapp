@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { Moment as AskedMoment, Question } from "../../../src/ask/types.js";
+import type { Moment as AskedMoment, PointingReport, Question, VisualPointing } from "../../../src/ask/types.js";
 import { ActingFollower } from "../../../src/conversation/acting.js";
-import { Conversation, followsPointer, parseStreamMessage } from "../../../src/conversation/conversation.js";
+import { answering, Conversation, followsPointer, parseStreamMessage } from "../../../src/conversation/conversation.js";
 import { questionProblem } from "../../../src/conversation/field.js";
 import { momentOf } from "../../../src/conversation/moment.js";
 import { crossSite, readinessOf, refusalOf, type Readiness } from "../../../src/conversation/readiness.js";
+import { visualOnScreen } from "../../../src/player/visual.js";
 import type { RecapView } from "../../../src/recap.js";
-import { eventsUrl, questionsUrl } from "../api";
+import { eventsUrl, pointedUrl, questionsUrl } from "../api";
 import { useLive } from "../live/LiveProvider";
 import { useReturnToShow, type ReturnToShow } from "../player/ReturnToShow";
 import { useMoment, useShowControls, type Moment, type ShowControls } from "../player/ShowProvider";
@@ -50,7 +51,7 @@ export interface ConversationValue {
 
 const ConversationContext = createContext<ConversationValue | null>(null);
 
-const STREAM_EVENTS = ["question", "answer", "player", "closed"] as const;
+const STREAM_EVENTS = ["question", "answer", "player", "visual", "closed"] as const;
 const RETRY_FIRST_MS = 1000;
 const RETRY_MOST_MS = 15_000;
 const RESYNC_GAP_MS = 2000;
@@ -126,7 +127,7 @@ function attachTap(source: EventSource, tap: StreamTap, taps: Set<StreamTap>): v
   for (const name of tap.events) source.addEventListener(name, (event) => taps.has(tap) && tap.onMessage(event.type, (event as MessageEvent<string>).data));
 }
 
-function useEventStream(recapId: string, conversation: Conversation, onPointer: (ms: number) => void): Stream {
+function useEventStream(recapId: string, conversation: Conversation, onPointer: (ms: number) => void, onVisual: (pointing: VisualPointing) => void): Stream {
   const taps = useRef(new Set<StreamTap>());
   const current = useRef<EventSource | null>(null);
   const tap = useCallback((added: StreamTap) => {
@@ -140,6 +141,8 @@ function useEventStream(recapId: string, conversation: Conversation, onPointer: 
   const [denial, setDenial] = useState<Denial | null>(null);
   const pointerRef = useRef(onPointer);
   pointerRef.current = onPointer;
+  const visualRef = useRef(onVisual);
+  visualRef.current = onVisual;
   const reopen = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -170,6 +173,7 @@ function useEventStream(recapId: string, conversation: Conversation, onPointer: 
       const message = parseStreamMessage(event.type, event.data);
       if (!message) return;
       if (message.event === "player") return pointerRef.current(message.data.seek);
+      if (message.event === "visual") return visualRef.current(message.data);
       if (message.event === "closed") {
         source?.close();
         source = null;
@@ -296,7 +300,42 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
     },
     [conversation],
   );
-  const { connection, denial, deny, reconnect, tap } = useEventStream(recapId, conversation, onPointer);
+  const onVisual = useCallback(
+    (pointing: VisualPointing) => {
+      const now = controlsRef.current;
+      const current = answering(conversation.getQuestions());
+      if (!now || !current || current.id !== pointing.id || !asked.current.has(pointing.id)) return;
+      const { player, show, pointer } = now;
+      const report = (state: PointingReport["state"], applied: string[] = [], skipped: PointingReport["skipped"] = []) => {
+        const body: PointingReport = { call: pointing.call, state, applied, skipped };
+        void fetch(pointedUrl(recapId, pointing.id), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
+      };
+      if (player.getState().status === "playing") return report("playing");
+      const go = (ms: number) => {
+        if (returnRef.current) returnRef.current.seek(ms);
+        else player.seek(ms);
+      };
+      let moved = false;
+      const bring = () => {
+        if (pointing.time === null || moved || player.getState().time === pointing.time) return false;
+        moved = true;
+        go(pointing.time);
+        return true;
+      };
+      const place = () => {
+        pointer.show(pointing, (result) => {
+          if (!result.drawn) return report("failed");
+          if (result.applied.length === 0 && bring()) return place();
+          report("pointed", result.applied, result.skipped);
+        });
+      };
+      if (!visualOnScreen(show, player.getState().time, pointing.pointIndex) && !bring()) return report("failed");
+      place();
+      revealPlayer();
+    },
+    [conversation, recapId],
+  );
+  const { connection, denial, deny, reconnect, tap } = useEventStream(recapId, conversation, onPointer, onVisual);
   const readiness = readinessOf(recap, controls !== null, denial !== null);
   const ready = readiness.ready;
   const reason = readiness.ready ? "" : readiness.reason;
@@ -304,6 +343,7 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
 
   const leaveShow = useCallback((): AskedMoment | null => {
     const at = momentNow(controlsRef.current, momentRef.current);
+    controlsRef.current?.pointer.clear();
     if (!at) return null;
     if (returnRef.current) returnRef.current.leave(at.time);
     else controlsRef.current?.player.pause();
@@ -315,6 +355,7 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   const leave = useCallback(
     (at: AskedMoment | null): AskedMoment | null => {
       if (!at) return leaveShow();
+      controlsRef.current?.pointer.clear();
       if (returnRef.current) returnRef.current.leave(at.time);
       else controlsRef.current?.player.pause();
       return at;
@@ -339,6 +380,7 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
       const at = given ?? draft.current ?? leaveShow();
       if (!at) return { ok: false, status: null, error: "The show is loading." };
       if (!given) draft.current = at;
+      controlsRef.current?.pointer.clear();
       let response: Response;
       try {
         response = await fetch(questionsUrl(recapId), {

@@ -58,6 +58,29 @@ export interface PlayerSeek {
   seek: number;
 }
 
+export interface VisualPointing {
+  id: string;
+  call: number;
+  pointIndex: number;
+  ids: string[];
+  text: string;
+  time: number | null;
+}
+
+export interface SkippedElement {
+  id: string;
+  reason: string;
+}
+
+export type PointingState = "pointed" | "playing" | "failed";
+
+export interface PointingReport {
+  call: number;
+  state: PointingState;
+  applied: string[];
+  skipped: SkippedElement[];
+}
+
 export interface StreamClosed {
   reason: "replaced";
 }
@@ -66,6 +89,7 @@ export type AskEvent =
   | { event: "question"; data: Question }
   | { event: "answer"; data: AnswerDelta }
   | { event: "player"; data: PlayerSeek }
+  | { event: "visual"; data: VisualPointing }
   | { event: "speech"; data: SpeechEvent }
   | { event: "activity"; data: Activity }
   | { event: "closed"; data: StreamClosed };
