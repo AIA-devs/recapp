@@ -14,7 +14,6 @@ export interface Viewport {
 
 interface StageProps {
   layout: StageLayout;
-  mixed: boolean;
   viewport: Viewport;
   screen: ReactNode;
   side: ReactNode;
@@ -22,17 +21,15 @@ interface StageProps {
   switcher?: ReactNode;
 }
 
-export function Stage({ layout, mixed, viewport, screen, side, veil = null, switcher = null }: StageProps) {
+export function Stage({ layout, viewport, screen, side, veil = null, switcher = null }: StageProps) {
   const style = { "--frame-ratio": viewport.width / viewport.height } as CSSProperties;
   const screenOff = layout !== "browser";
   const sideOff = layout !== "diagram";
   return (
     <div className="stage" data-layout={layout} style={style} data-testid="stage">
-      {(!screenOff || mixed) && (
-        <div className="stage-cell stage-screen" data-off={screenOff || undefined} aria-hidden={screenOff || undefined}>
-          {screen}
-        </div>
-      )}
+      <div className="stage-cell stage-screen" data-off={screenOff || undefined} aria-hidden={screenOff || undefined}>
+        {screen}
+      </div>
       {side !== null && (
         <div className="stage-cell stage-side" data-off={sideOff || undefined} aria-hidden={sideOff || undefined}>
           {side}
@@ -44,10 +41,10 @@ export function Stage({ layout, mixed, viewport, screen, side, veil = null, swit
   );
 }
 
-export function StageSwitch({ layout, onClick }: { layout: StageLayout; onClick: () => void }) {
-  const label = layout === "browser" ? "Show the diagram" : "Show the page";
+export function StageSwitch({ to, onClick }: { to: StageLayout; onClick: () => void }) {
+  const label = to === "diagram" ? "Show the diagram" : "Show the page";
   return (
-    <button type="button" className="stage-switch" data-testid="stage-switch" data-to={layout === "browser" ? "diagram" : "browser"} title={`${label}, and pause the show`} onMouseDown={keepFocus} onClick={onClick}>
+    <button type="button" className="stage-switch" data-testid="stage-switch" data-to={to} title={`${label}; the show stays paused`} onMouseDown={keepFocus} onClick={onClick}>
       {label}
     </button>
   );

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DriverFailure, DriverLink, PROTOCOL, embedOrigin, embedUrl, fromFrame, isAnswer, isCommand, isDriverEvent, type Command } from "./protocol.js";
+import { DriverFailure, DriverLink, PROTOCOL, embedOrigin, embedUrl, fromFrame, isAnswer, isCommand, isDriverEvent, viewerPressOf, type Command } from "./protocol.js";
 
 const target = { find: "label", role: "", query: "Your name" } as const;
 
@@ -90,4 +90,15 @@ test("dropping the link fails everything that waits", async () => {
   const waiting = link.send("quiet", { limitMs: 1000 });
   link.drop();
   await assert.rejects(waiting, (error: unknown) => error instanceof DriverFailure && error.code === "gone");
+});
+
+test("takes a key the viewer pressed in the page only with its key and its modifiers", () => {
+  const press = { key: " ", shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, repeat: false };
+  assert.deepEqual(viewerPressOf(press), press);
+  assert.deepEqual(viewerPressOf({ ...press, extra: "x" }), press);
+  assert.equal(viewerPressOf({ ...press, key: "" }), null);
+  assert.equal(viewerPressOf({ ...press, key: "x".repeat(41) }), null);
+  assert.equal(viewerPressOf({ ...press, repeat: "no" }), null);
+  assert.equal(viewerPressOf(null), null);
+  assert.equal(viewerPressOf("Space"), null);
 });

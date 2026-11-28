@@ -85,6 +85,28 @@ test("a moment carries the element selected in the visual on screen, and only th
   assert.equal("openPath" in momentOf(plain, frameAt(plain, 100), null, inside), false);
 });
 
+test("a question asked while the page has the stage is about the page, not about what was selected or opened in the diagram behind it", () => {
+  const presentation: Presentation = {
+    points: [
+      {
+        title: "Limit",
+        relatesTo: [1],
+        beats: [say("Look."), { kind: "show", text: "Refused", action: "", find: "", role: "", query: "", value: "", step: 0 }],
+        visual: { kind: "none", source: "", caption: "" },
+        scene: { visual: { template: "flow", data: {}, steps: [{}] }, stepMs: [800] },
+      },
+    ],
+  };
+  const drawn = showOf({ presentation, timeline: buildTimeline(presentation, [], []), snapshots: [], failures: [] });
+  const selected = { id: "limit", label: "Rate limit", type: "node", text: "The viewer selected 1 object." };
+  const inside = { openPath: [{ id: "api", label: "Orders API" }], byViewer: true };
+  const frame = frameAt(drawn, 2000);
+  assert.deepEqual(momentOf(drawn, frame, selected, inside, "browser"), { time: 2000, pointIndex: 0, beatIndex: 1, snapshotId: null, url: null });
+  assert.deepEqual(momentOf(drawn, frame, selected, inside, "diagram"), { time: 2000, pointIndex: 0, beatIndex: 1, snapshotId: null, url: null, openPath: ["api"], selected });
+  assert.deepEqual(momentOf(drawn, frame, selected, inside, "browser", true), { time: 2000, pointIndex: 0, beatIndex: 1, snapshotId: null, url: null, onPage: true }, "the viewer is in the page they used");
+  assert.deepEqual(momentOf(drawn, frame, selected, inside, "diagram", true), { time: 2000, pointIndex: 0, beatIndex: 1, snapshotId: null, url: null, openPath: ["api"], selected }, "back on the diagram with the page still changed, the question is about the diagram");
+});
+
 test("names in a few words what a question is about in the visual", () => {
   const mailer = { id: "mailer", label: "Mailer", type: "node", text: "" };
   const api = { id: "api", label: "Orders API", type: "node", text: "" };

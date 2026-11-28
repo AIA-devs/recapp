@@ -1,4 +1,4 @@
-import type { Acted, Pace, Step } from "../../../src/embed/protocol.js";
+import type { Acted, Pace, Step, ViewerPress } from "../../../src/embed/protocol.js";
 import type { PageCommand } from "../../../src/live/frames.js";
 import type { LiveStatus } from "../../../src/live/status.js";
 import type { Position } from "../../../src/player/frame.js";
@@ -9,6 +9,7 @@ import {
   copyMoveMs,
   EMBED_OFF,
   frameKeepsFocus,
+  passesKeyOn,
   inStep,
   onFrameFailure,
   listPlace,
@@ -48,6 +49,7 @@ export interface EmbedHost {
   wake(): void;
   putBack(): Promise<string | null>;
   otherWay(): void;
+  key(press: ViewerPress): void;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -626,6 +628,7 @@ export class EmbeddedFrame {
       }
       if (!frameKeepsFocus(this.state)) {
         this.keepFocusOutside();
+        if (event.press && passesKeyOn(event.press)) this.host.key(event.press);
         return;
       }
       if (this.state.control) {

@@ -9,6 +9,7 @@ export interface Moment {
   url: string | null;
   openPath?: string[];
   selected?: SelectedElement;
+  onPage?: true;
 }
 
 export type QuestionStatus = "waiting" | "answering" | "done" | "failed";
