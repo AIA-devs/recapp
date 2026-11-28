@@ -778,6 +778,10 @@ pre {
   overflow-wrap: break-word;
 }
 
+.outro .intro-text {
+  text-align: center;
+}
+
 .intro-line {
   display: block;
 }

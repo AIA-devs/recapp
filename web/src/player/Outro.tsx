@@ -1,0 +1,46 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { INTRO_FADE_MS } from "../../../src/player/intro.js";
+import type { OutroView } from "../../../src/player/outro.js";
+import { keepFocus } from "./focus";
+import { only, Pieces } from "./Intro";
+
+export function OutroScreen({ view, onToggle, onClose, onReplay }: { view: OutroView; onToggle: () => void; onClose: () => void; onReplay: () => void }) {
+  const last = useRef(view);
+  if (view.shown) last.current = view;
+  const [wasShown, setWasShown] = useState(view.shown);
+  const [leaving, setLeaving] = useState(false);
+  if (wasShown !== view.shown) {
+    setWasShown(view.shown);
+    setLeaving(!view.shown);
+  }
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(() => setLeaving(false), INTRO_FADE_MS);
+    return () => clearTimeout(timer);
+  }, [leaving]);
+  if (!view.shown && !leaving) return null;
+  const shown = view.shown ? view : last.current;
+
+  return createPortal(
+    <section className="intro outro" data-testid="outro" data-leaving={leaving || undefined} data-ended={shown.ended || undefined} aria-label="Outro" onClick={shown.ended ? onClose : onToggle}>
+      <p className="intro-text" data-testid="outro-text" data-text={shown.text}>
+        {shown.lines.map((line, index) => (
+          <span key={index} className="intro-line">
+            <Pieces pieces={line.said} />
+            {line.caret && <span className="intro-caret" aria-hidden="true" />}
+            <span className="intro-rest" aria-hidden="true">
+              <Pieces pieces={line.rest} />
+            </span>
+          </span>
+        ))}
+      </p>
+      {shown.ended && (
+        <button type="button" className="intro-skip" data-testid="outro-replay" onMouseDown={keepFocus} onClick={only(onReplay)}>
+          Replay
+        </button>
+      )}
+    </section>,
+    document.body,
+  );
+}

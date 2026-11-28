@@ -63,7 +63,7 @@ function blank(): Pick<Beat, "action" | "find" | "role" | "query" | "value"> {
   return { action: "", find: "", role: "", query: "", value: "" };
 }
 
-function flag<Name extends "muted" | "mic">(beat: Raw, name: Name, where: string): Partial<Record<Name, true>> {
+function flag<Name extends "muted" | "outro" | "mic">(beat: Raw, name: Name, where: string): Partial<Record<Name, true>> {
   const value = beat[name];
   if (value === undefined || value === false) return {};
   if (value !== true) throw new TourError(`${where}.${name} must be true or left out`);
@@ -73,8 +73,9 @@ function flag<Name extends "muted" | "mic">(beat: Raw, name: Name, where: string
 export function beatOf(raw: unknown, where: string): Beat {
   const beat = record(raw, where);
   if ("say" in beat) {
-    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "mic", where) };
+    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where) };
   }
+  if (beat.outro !== undefined && beat.outro !== false) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can be part of the outro`);
   if ("show" in beat) {
     const step = beat.show;
     if (typeof step !== "number" || !Number.isInteger(step) || step < 0) throw new TourError(`${where}.show must be the number of a step of the visual, counted from 0`);
@@ -113,6 +114,12 @@ function pointOf(raw: unknown, index: number): TourPoint {
   if (!visual && beats.some((beat) => beat.kind === "show")) throw new TourError(`${where} shows steps of a visual but has none`);
   const title = text(point.title, `${where}.title`);
   const muted = beats.findIndex((beat) => beat.muted);
+  const outro = beats.findIndex((beat) => beat.outro);
+  if (outro >= 0) {
+    if (point.intro === true) throw new TourError(`${where}.beats[${outro}] is part of the outro, but an intro cannot hold the outro`);
+    const after = beats.findIndex((beat, at) => at > outro && !beat.outro);
+    if (after >= 0) throw new TourError(`${where}.beats[${after}] follows the outro, but the outro must be the last beats of the show`);
+  }
   if (point.intro === undefined || point.intro === false) {
     if (muted >= 0) throw new TourError(`${where}.beats[${muted}] is muted, but only the lines of an intro can be`);
     return { title, beats, visual };
@@ -157,6 +164,8 @@ export function parseTour(raw: unknown): Tour {
   const points = list(tour.points, "points").map(pointOf);
   if (points.length === 0) throw new TourError("points must not be empty");
   if (points.length === 1 && points[0]?.intro) throw new TourError("points[0] is an intro, so the show needs at least one point after it");
+  const early = points.findIndex((point, index) => index < points.length - 1 && point.beats.some((beat) => beat.outro));
+  if (early >= 0) throw new TourError(`points[${early}] has beats of the outro, but only the last point of the show may end with an outro`);
   const requests = texts(tour.requests, "requests");
   if (requests.length === 0) throw new TourError("requests must not be empty");
   return {
