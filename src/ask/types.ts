@@ -35,6 +35,7 @@ export interface Question {
   actions: QuestionAction[];
   error: string | null;
   speech?: SpokenPart[];
+  goOn?: boolean;
 }
 
 export interface AnswerDelta {

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { goOnAction } from "../../../src/conversation/goOn.js";
 import type { Moment as AskedMoment, PointingReport, Question, VisualPointing } from "../../../src/ask/types.js";
 import { ActingFollower } from "../../../src/conversation/acting.js";
 import { answering, Conversation, followsPointer, parseStreamMessage } from "../../../src/conversation/conversation.js";
@@ -45,6 +46,7 @@ export interface ConversationValue {
   mark(): AskedMoment | null;
   leave(at: AskedMoment | null): AskedMoment | null;
   seek(ms: number): void;
+  goOn(): void;
   reconnect(): void;
   tap(tap: StreamTap): () => void;
 }
@@ -404,6 +406,38 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
     [recapId, stableReadiness, leaveShow, deny],
   );
 
+  const goOn = useCallback(() => {
+    draft.current = null;
+    const player = controlsRef.current?.player;
+    if (!player) return;
+    const back = returnRef.current;
+    const action = goOnAction(back?.at ?? null, player.getState().status);
+    if (action === "none") return;
+    const live = liveRef.current;
+    if (live?.view === "live" || live?.view === "going") live.showSnapshots();
+    if (action === "back") back?.back();
+    else player.play();
+  }, []);
+
+  const goOnRef = useRef(goOn);
+  goOnRef.current = goOn;
+  useEffect(() => {
+    const seen = new Map<string, string>();
+    const handled = new Set<string>();
+    const check = () => {
+      for (const question of conversation.getQuestions()) {
+        const before = seen.get(question.id);
+        seen.set(question.id, question.status);
+        if (question.status !== "done" || question.goOn !== true || question.speech !== undefined || before === undefined || before === "done") continue;
+        if (!asked.current.has(question.id) || handled.has(question.id)) continue;
+        handled.add(question.id);
+        goOnRef.current();
+      }
+    };
+    check();
+    return conversation.subscribe(check);
+  }, [conversation]);
+
   const seek = useCallback((ms: number) => {
     const back = returnRef.current;
     if (back) back.seek(ms);
@@ -412,8 +446,8 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   }, []);
 
   const value = useMemo<ConversationValue>(
-    () => ({ recapId, conversation, connection, denial, readiness: stableReadiness, begin, cancel, ask, mark, leave, seek, reconnect, tap }),
-    [recapId, conversation, connection, denial, stableReadiness, begin, cancel, ask, mark, leave, seek, reconnect, tap],
+    () => ({ recapId, conversation, connection, denial, readiness: stableReadiness, begin, cancel, ask, mark, leave, seek, goOn, reconnect, tap }),
+    [recapId, conversation, connection, denial, stableReadiness, begin, cancel, ask, mark, leave, seek, goOn, reconnect, tap],
   );
 
   return <ConversationContext.Provider value={value}>{children}</ConversationContext.Provider>;
