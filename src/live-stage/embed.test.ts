@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACT_AT, actingTarget, fieldValues, onFrameFailure, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
+import { ACT_AT, actingTarget, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -180,4 +180,10 @@ test("nothing the stage waits for may take longer than its limit", async () => {
 
 test("with embedding switched off the stage says nothing about it", () => {
   assert.equal(embedPill({ ...EMBED_OFF, frame: "none" }, "show"), null);
+});
+
+test("a frame that failed is tried again by itself after a while, a few times, then left until something changes", () => {
+  assert.deepEqual([0, 1, 2].map(reviveDelay), [...REVIVE_AFTER_MS]);
+  assert.equal(reviveDelay(3), null);
+  assert.ok(REVIVE_AFTER_MS.every((ms, index) => index === 0 || ms > (REVIVE_AFTER_MS[index - 1] ?? 0)), "each try waits longer than the one before");
 });
