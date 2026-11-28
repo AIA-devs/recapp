@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { isGoOn } from "../../../src/conversation/goOn.js";
 import type { Question, QuestionAction } from "../../../src/ask/types.js";
 import { aheadOf, answering } from "../../../src/conversation/conversation.js";
 import { aboutOf, placeOf } from "../../../src/conversation/moment.js";
@@ -257,6 +258,7 @@ export function AskTab() {
   const questions = useQuestions();
   const { end, follow, unfollow } = useFollowNewest(questions.map((question) => `${question.status}:${question.answer.length}:${question.actions.length}`).join(","));
   const ask = value?.ask;
+  const goOn = value?.goOn;
   const seekTo = value?.seek;
   const seek = useCallback(
     (ms: number) => {
@@ -268,11 +270,15 @@ export function AskTab() {
   const send = useCallback(
     async (text: string): Promise<AskOutcome> => {
       if (!ask) return { ok: false, status: null, error: "The page is still loading." };
+      if (isGoOn(text) && goOn) {
+        goOn();
+        return { ok: true, id: "" };
+      }
       const outcome = await ask(text);
       if (outcome.ok) follow();
       return outcome;
     },
-    [ask, follow],
+    [ask, goOn, follow],
   );
   if (!value) return null;
   const show = controls?.show ?? null;

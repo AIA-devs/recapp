@@ -1,3 +1,5 @@
+import { isGoOn } from "../conversation/goOn.js";
+
 export type MicState = "starting" | "ready" | "blocked" | "insecure" | "unsupported" | "denied" | "missing" | "failed";
 export type ServiceState = "unknown" | "ready" | "off" | "unreachable";
 export type Phase = "idle" | "hearing" | "transcribing" | "thinking" | "answering" | "answered";
@@ -34,7 +36,7 @@ export type VoiceEvent =
   | { type: "asked"; turn: number; id: string }
   | { type: "askFailed"; turn: number; reason: string }
   | { type: "answerStarted"; id: string }
-  | { type: "answerFinished"; id: string; failed: boolean; moved: boolean }
+  | { type: "answerFinished"; id: string; failed: boolean; moved: boolean; goOn?: boolean }
   | { type: "showPlaying" }
   | { type: "stay" }
   | { type: "resume" };
@@ -47,7 +49,8 @@ export type VoiceEffect =
   | { type: "ask"; turn: number; text: string }
   | { type: "resumeIn"; ms: number }
   | { type: "cancelResume" }
-  | { type: "backToShow"; exact: boolean };
+  | { type: "backToShow"; exact: boolean }
+  | { type: "goOn" };
 
 export interface Step {
   state: VoiceState;
@@ -119,9 +122,10 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
       return { state: { ...state, phase: "transcribing" }, effects: [{ type: "transcribe", turn: state.turn }] };
     case "transcript": {
       const text = event.text.trim();
-      if (event.turn !== state.turn) return { state, effects: text === "" ? [] : [{ type: "ask", turn: event.turn, text }] };
+      if (event.turn !== state.turn) return { state, effects: text === "" || isGoOn(text) ? [] : [{ type: "ask", turn: event.turn, text }] };
       if (state.phase !== "transcribing") return { state, effects: [] };
       if (text === "") return { state: { ...state, phase: "idle", note: NOTHING_HEARD }, effects: [{ type: "backToShow", exact: true }] };
+      if (isGoOn(text)) return { state: { ...state, phase: "idle", said: text }, effects: [{ type: "goOn" }] };
       return { state: { ...state, phase: "thinking", said: text }, effects: [{ type: "ask", turn: event.turn, text }] };
     }
     case "transcribeFailed":
@@ -138,6 +142,7 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
       return { state: { ...state, phase: "answering" }, effects: [] };
     case "answerFinished":
       if (event.id !== state.questionId || (state.phase !== "thinking" && state.phase !== "answering")) return { state, effects: [] };
+      if (event.goOn && !event.failed) return { state: { ...state, phase: "idle" }, effects: [{ type: "goOn" }] };
       if (event.failed || event.moved) return { state: { ...state, phase: "idle" }, effects: [] };
       return { state: { ...state, phase: "answered" }, effects: [{ type: "resumeIn", ms: RESUME_AFTER_MS }] };
     case "showPlaying":

@@ -25,6 +25,7 @@ export interface VoiceDeps {
   showPlaying(): boolean;
   back(exact: boolean): void;
   stopBridge(): void;
+  goOn(): void;
   acted(question: Question): boolean;
 }
 
@@ -327,6 +328,9 @@ export class VoiceEngine {
       case "backToShow":
         if (this.interrupted) this.deps.back(effect.exact);
         return;
+      case "goOn":
+        this.interrupted = false;
+        return this.deps.goOn();
     }
   }
 
@@ -396,7 +400,7 @@ export class VoiceEngine {
     const question = this.deps.find(id);
     if (!question || (question.status !== "done" && question.status !== "failed")) return;
     this.current = null;
-    this.dispatch({ type: "answerFinished", id, failed: question.status === "failed", moved: this.pointed === id || this.deps.acted(question) });
+    this.dispatch({ type: "answerFinished", id, failed: question.status === "failed", moved: this.pointed === id || this.deps.acted(question), goOn: question.goOn === true });
   }
 
   private play(id: string, part: SpokenPart): void {
