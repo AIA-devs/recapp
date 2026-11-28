@@ -8,22 +8,35 @@ RECAPP is a local process that sits above your coding agent. You start it from a
 
 Status: early. Claude Code is the first supported agent.
 
-## Try it
+## Install and use
+
+You need Node 20 or newer and Claude Code. RECAPP is not on npm yet, so it is installed from this repository:
 
 ```sh
+git clone https://github.com/akireev13/recapp.git
+cd recapp
 npm install
 npm run build
 npm link
-cp -r skills/recapp ~/.claude/skills/
+recapp install
 ```
 
-Then type `/recapp` in a Claude Code thread, or run `recapp start` from it, and open the address it prints.
+`npm link` puts the `recapp` command on your PATH. `recapp install` puts the `/recapp` skill into your Claude Code skills folder (`~/.claude/skills/recapp`, or under `CLAUDE_CONFIG_DIR` when that is set) and says where it went. `recapp install --project` puts it into the current project's `.claude/skills` instead, for that project only. Running it again changes nothing, or updates the skill after you pull a new RECAPP. `recapp uninstall` (with `--project` for the project's copy) removes it again. If the skill does not show up in a thread that was already open, start a new thread.
+
+To recap a thread:
+
+1. In the Claude Code thread you want to look back on, type `/recapp`.
+2. The agent runs `recapp start` and gives you a link such as `http://localhost:4821/r/1a2b3c4d`. Open it in your browser. The page follows the preparation by itself: the agent's thread has to finish its turn first, then a copy of the thread reads it. On a long thread, reading takes ten minutes or more, and the page shows how long each step has been running.
+3. When it is ready, the show plays like a video: the narration tells what you asked for and what you got, and the screen shows the real product, with a cursor clicking through it, or a diagram where there is nothing to click. It stops at the end of every point; Space plays and pauses, and the timeline seeks.
+4. Beside it, the Brief tab lists each thing you asked for with its status (done, done differently, partly done, not done, not checked), what was decided without you, how to run the result, and the risks. The Ask tab takes questions about the work at any moment of the show.
+
+Your thread is not changed: RECAPP works on a copy of it. Recaps stay in `~/.recapp`, and `recapp status` lists them.
 
 ## How it works
 
 1. `recapp start` runs inside the thread. It learns which thread called it from the agent's environment and hands that thread to the local RECAPP process, starting the process if it is not running.
 2. When the thread finishes its turn, RECAPP makes a copy of it. The original thread is left untouched. The copy holds the whole context, so everything else is asked of the copy.
-3. The copy writes the brief: each request and what came of it, the decisions made along the way, how to run the result, likely questions with answers, and the risks.
+3. The copy writes the brief: each request and what came of it, the decisions made along the way, how to run the result, likely questions with answers, and the risks. Only what the person wrote counts as a request. User turns a harness sends are left out: those RECAPP can recognise by how they start (a delegated task's report in T3 Code, a pull request update, a context handoff, RECAPP's own prompts) before the copy sees the list, and the others, such as scheduled prompts, by the copy, which names them. Each message is listed for the copy by its beginning only, since the copy holds the whole thread already, and every call to the copy uses one answer schema, so the cached thread is not written again for each step.
 4. The copy writes the show: a few points, each a list of things to say and actions to take in the browser, with a diagram where there is nothing to click.
 5. When the show has browser steps, RECAPP starts the product, drives a real browser through the show and takes a snapshot after every action. The copy gives the command that starts the product in the foreground and the variable that sets its port; RECAPP picks a free port itself, checks that the process answering there is the one it started, and never records anything else. Products served over https are not supported yet. A step that fails goes back to the copy with what the page contains, and the corrected steps are run again. Then the whole product is stopped.
 6. The page plays the show like a video: captions, snapshots with a moving cursor, a timeline you can seek on, and a pause at the end of every point.
@@ -36,6 +49,8 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 
 | Command | What it does |
 | --- | --- |
+| `recapp install` | Put the `/recapp` skill where Claude Code finds it. `--project` puts it in the current project only. |
+| `recapp uninstall` | Remove the skill again. |
 | `recapp start` | Prepare a recap of the thread it is run from. `--session <id>` picks another thread, `--model` and `--language` set how the brief is written. |
 | `recapp status` | List recaps and where they stand. |
 | `recapp serve` | Run the RECAPP process in the foreground. |
@@ -66,6 +81,10 @@ npm run e2e
 ```
 
 `npm run build` compiles the local process into `dist/` and builds the web app from `web/` into `dist/web/`, which the local process serves at `/` and `/r/<id>`. `npm test` builds everything and runs the unit tests. `npm run e2e` runs the whole pipeline on a real Claude Code thread that builds a feature in the demo project. See [demo/README.md](demo/README.md).
+
+`npm run e2e` recaps a copy of the demo thread with two turns the person did not write added to it, a delegated task's report and a scheduled prompt, and fails if either reaches the brief. `npm run e2e:install` installs the skill into a temporary project, runs Claude Code there headlessly with the prompt `/recapp` and a stand-in `recapp` on the PATH, and fails unless the skill made it run `recapp start` from inside the session.
+
+`npm run showcase` prepares `.recapp/showcase/`, a RECAPP home that holds a finished recap of the demo thread, making the thread and the recap first if they are missing, and prints the command that serves that home on the port in `PORT` and the path of the recap page. It is the product to show when RECAPP itself is recapped. It checks that the command serves the recap while a RECAPP process on port 4821, if one runs, keeps running untouched.
 
 The show is recorded with Playwright. If its browser is missing, run `npx playwright install chromium`.
 
