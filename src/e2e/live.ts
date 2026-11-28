@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { WebSocket } from "ws";
 import type { LiveStatus } from "../live/status.js";
+import { SAME_LOOK } from "../live-stage/look.js";
 import { VIEWPORT, type Snapshot } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { CLI } from "./paths.js";
@@ -31,7 +32,7 @@ export interface VoteClick {
   earlier: Snapshot;
 }
 
-export function voteClick(recap: Recap): VoteClick | null {
+export function voteClick(recap: Recap, usable: (found: VoteClick) => boolean = () => true): VoteClick | null {
   const snapshots = [...recap.snapshots].sort((a, b) => a.id - b.id);
   const candidates = snapshots.flatMap((snapshot, index) => {
     const beat = recap.presentation?.points[snapshot.pointIndex]?.beats[snapshot.beatIndex];
@@ -39,7 +40,7 @@ export function voteClick(recap: Recap): VoteClick | null {
     const earlier = snapshots[Math.max(0, index - 2)];
     if (!beat || beat.action !== "click" || !snapshot.box || !before || !earlier) return [];
     const words = `${beat.text} ${beat.query}`;
-    if (!VOTE.test(words) || NOT_A_VOTE.test(words)) return [];
+    if (!VOTE.test(words) || NOT_A_VOTE.test(words) || !usable({ click: snapshot, before, earlier })) return [];
     return [{ index, found: { click: snapshot, before, earlier } }];
   });
   return (candidates.find((candidate) => candidate.index >= 2) ?? candidates[0])?.found ?? null;
@@ -406,7 +407,15 @@ export async function checkLive(
 
   try {
     await mkdir(screensDir, { recursive: true });
-    const plan = voteClick(recap);
+    const unscrolled = new Set<number>();
+    for (const found of [...recap.snapshots].flatMap((click) => (click.before ? [click] : []))) {
+      const shown = recap.snapshots.filter((snapshot) => snapshot.id < found.id).sort((a, b) => b.id - a.id)[0];
+      eye ??= await Eye.open();
+      if (shown && found.before && (await eye.difference(await readFile(join(snapshotsDir, found.before.file)), await readFile(join(snapshotsDir, shown.file)))) <= SAME_LOOK) {
+        unscrolled.add(found.id);
+      }
+    }
+    const plan = voteClick(recap, (found) => unscrolled.has(found.click.id)) ?? voteClick(recap);
     if (!plan?.click.box) return ["The show has no click on a vote button that the live check could repeat by hand"];
     const { click, before, earlier } = plan;
     const box = plan.click.box;

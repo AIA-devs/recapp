@@ -53,15 +53,24 @@ export interface KeyPressLike {
   isComposing?: boolean;
 }
 
-export type PressPlan = { kind: "send"; message: KeyMessage } | { kind: "paste" } | { kind: "ignore" };
+export interface TypedInput {
+  inputType: string;
+  data: string | null;
+}
 
-export const MAX_TEXT = 20_000;
+export type PressPlan = { kind: "send"; message: KeyMessage } | { kind: "paste" } | { kind: "browser" } | { kind: "ignore" };
+
+export const MAX_TEXT = 10_000;
 export const LINE_PX = 40;
 export const TAP_SLOP_PX = 8;
 export const ESCAPE_TWICE_MS = 600;
 const MAX_KEY = 40;
 const MAX_WHEEL = 20_000;
 const UNSENT_KEYS = new Set(["Unidentified", "Process", "Dead"]);
+const BROWSER_KEYS = new Set(["F5", "F6", "F11", "F12"]);
+const BROWSER_CODES = new Set(["KeyR", "KeyF", "KeyG", "KeyP", "KeyS", "KeyL", "KeyT", "KeyN", "KeyW", "KeyH", "KeyJ", "KeyD", "KeyO", "KeyU", "KeyQ"]);
+const BROWSER_SHIFT_CODES = new Set(["KeyR", "KeyG", "KeyT", "KeyN", "KeyW", "KeyI", "KeyJ", "KeyC", "KeyB", "Delete"]);
+const BROWSER_SYMBOLS = new Set(["+", "=", "-", "_", "0", "[", "]", ",", "Tab", "PageUp", "PageDown", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
 
 function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value));
@@ -103,9 +112,20 @@ export function isPaste(press: KeyPressLike): boolean {
   return press.shiftKey && !press.ctrlKey && !press.metaKey && press.key === "Insert";
 }
 
+export function isBrowserShortcut(press: KeyPressLike): boolean {
+  if (BROWSER_KEYS.has(press.key)) return true;
+  const primary = press.ctrlKey || press.metaKey;
+  if (press.altKey && !primary && !press.shiftKey && press.key.toLowerCase() === "d") return true;
+  if (!primary) return false;
+  if (press.altKey) return press.metaKey && (press.code === "KeyI" || press.code === "KeyJ" || press.code === "KeyC");
+  if (press.shiftKey) return BROWSER_SHIFT_CODES.has(press.code) || BROWSER_SYMBOLS.has(press.key);
+  return BROWSER_CODES.has(press.code) || BROWSER_SYMBOLS.has(press.key);
+}
+
 export function planPress(press: KeyPressLike, action: "down" | "up"): PressPlan {
   if (press.isComposing || press.key === "" || press.key.length > MAX_KEY || UNSENT_KEYS.has(press.key)) return { kind: "ignore" };
   if (isPaste(press)) return { kind: "paste" };
+  if (isBrowserShortcut(press)) return { kind: "browser" };
   return {
     kind: "send",
     message: {
@@ -134,6 +154,35 @@ export function textMessages(text: string): TextMessage[] {
   }
   if (chunk !== "") messages.push({ type: "text", text: chunk });
   return messages;
+}
+
+export function keyPress(key: string, code: string): KeyMessage[] {
+  const down: KeyMessage = { type: "key", action: "down", key, code, shift: false, control: false, alt: false, meta: false };
+  return [down, { ...down, action: "up" }];
+}
+
+export function planTyped(input: TypedInput): InputMessage[] {
+  switch (input.inputType) {
+    case "insertText":
+    case "insertReplacementText":
+      return textMessages(input.data ?? "");
+    case "insertLineBreak":
+    case "insertParagraph":
+      return keyPress("Enter", "Enter");
+    case "deleteContentBackward":
+    case "deleteWordBackward":
+    case "deleteSoftLineBackward":
+      return keyPress("Backspace", "Backspace");
+    case "deleteContentForward":
+    case "deleteWordForward":
+      return keyPress("Delete", "Delete");
+    default:
+      return [];
+  }
+}
+
+export function bytesOf(message: ClientMessage): number {
+  return new TextEncoder().encode(JSON.stringify(message)).length;
 }
 
 export function touches(message: InputMessage): boolean {

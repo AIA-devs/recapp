@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ASLEEP, type LiveStatus } from "../live/status.js";
-import { INITIAL_STAGE, stepStage, type ShowMoment, type StageEvent, type StageState, type StageStep } from "./machine.js";
+import { INITIAL_STAGE, NOT_SENT, REPLACED, SLEPT, stepStage, TOO_LONG, type ShowMoment, type StageEvent, type StageState, type StageStep } from "./machine.js";
 import { clickMessages, pointerMessage, type InputMessage } from "./messages.js";
 
 const AT = { x: 600, y: 300, inside: true };
-const PLAYING: ShowMoment = { time: 12_000, playing: true, target: 2 };
+const PLAYING: ShowMoment = { time: 12_000, playing: true, target: 2, exact: true };
 const CLICK = clickMessages(AT);
 const MOVE = pointerMessage("move", AT);
 const DOWN = pointerMessage("down", AT);
 const UP = pointerMessage("up", AT);
+const RESTORE_2 = { type: "restore", snapshotId: 2 };
 
 function status(state: LiveStatus["state"], extra: Partial<LiveStatus> = {}): LiveStatus {
   return { ...ASLEEP, state, ...extra };
@@ -44,48 +45,59 @@ class Stage {
   }
 }
 
-function connected(now: ShowMoment = PLAYING, live: LiveStatus = status("ready", { snapshotId: 0 })): Stage {
+function watching(now: ShowMoment = PLAYING, polled: LiveStatus = status("ready", { snapshotId: 0 })): Stage {
   const stage = new Stage(now);
-  stage.on({ type: "connected" });
-  stage.on({ type: "status", status: live });
+  stage.on({ type: "status", status: polled });
   stage.take();
   return stage;
 }
 
-test("the stage starts on the show and only connects in the background", () => {
+function going(now: ShowMoment = PLAYING, polled?: LiveStatus): Stage {
+  const stage = watching(now, polled);
+  stage.input(MOVE, DOWN);
+  stage.input(UP);
+  stage.on({ type: "connected" });
+  stage.take();
+  return stage;
+}
+
+function live(now: ShowMoment = PLAYING): Stage {
+  const stage = going(now);
+  stage.status("restoring");
+  stage.status("ready", { snapshotId: 2 });
+  stage.take();
+  return stage;
+}
+
+test("the stage starts on the show and a polled status changes nothing on screen", () => {
   const stage = new Stage();
   assert.equal(stage.state.mode, "show");
-  const step = stage.on({ type: "connected" });
-  assert.deepEqual(step.send, []);
-  stage.status("waking");
-  stage.status("ready");
+  for (const state of ["waking", "ready", "restoring", "asleep", "failed"] as const) stage.status(state);
   assert.equal(stage.state.mode, "show");
   assert.deepEqual(stage.take(), []);
 });
 
 test("a move over the show does not leave it", () => {
-  const stage = connected();
-  const step = stage.input(MOVE);
+  const stage = watching();
+  assert.equal(stage.input(MOVE).player, null);
   assert.equal(stage.state.mode, "show");
-  assert.equal(step.player, null);
-  assert.deepEqual(stage.take(), []);
 });
 
-test("a click on the show pauses it, asks for a restore and holds the click until the page is there", () => {
-  const stage = connected();
+test("a click on the show leaves it at that moment and holds the click until the stream is open and the page is there", () => {
+  const stage = watching();
   const step = stage.input(MOVE, DOWN);
   assert.equal(stage.state.mode, "going");
-  assert.deepEqual(step.player, { type: "pause" });
-  assert.deepEqual(stage.take(), [{ type: "restore", snapshotId: 2 }]);
-  assert.deepEqual(stage.state.left, PLAYING);
-
+  assert.equal(stage.state.phase, "connecting");
+  assert.deepEqual(step.player, { type: "leave", time: 12_000 });
+  assert.deepEqual(stage.take(), []);
   stage.input(UP);
+  stage.on({ type: "connected" });
+  assert.deepEqual(stage.take(), [RESTORE_2]);
   stage.status("restoring", { snapshotId: null });
   stage.status("restoring", { snapshotId: 0 });
   stage.status("restoring", { snapshotId: 1 });
   assert.equal(stage.state.mode, "going");
   assert.deepEqual(stage.take(), []);
-
   stage.status("ready", { snapshotId: 2 });
   assert.equal(stage.state.mode, "live");
   assert.equal(stage.state.cause, "viewer");
@@ -93,151 +105,161 @@ test("a click on the show pauses it, asks for a restore and holds the click unti
 });
 
 test("input that arrives while going live is kept in order, with moves folded", () => {
-  const stage = connected();
-  stage.input(DOWN);
-  stage.input(UP);
+  const stage = going();
   stage.input(pointerMessage("move", { x: 1, y: 1, inside: true }));
   stage.input(pointerMessage("move", { x: 2, y: 2, inside: true }));
   stage.input({ type: "text", text: "hello" });
-  stage.take();
   stage.status("restoring");
   stage.status("ready", { snapshotId: 2 });
-  assert.deepEqual(stage.take(), [DOWN, UP, pointerMessage("move", { x: 2, y: 2, inside: true }), { type: "text", text: "hello" }]);
+  assert.deepEqual(stage.take(), [MOVE, DOWN, UP, pointerMessage("move", { x: 2, y: 2, inside: true }), { type: "text", text: "hello" }]);
 });
 
-test("a status left over from waking does not count as the restore being done", () => {
-  const stage = connected(PLAYING, status("asleep"));
-  stage.input(...CLICK);
-  assert.deepEqual(stage.take(), [{ type: "restore", snapshotId: 2 }]);
+test("the status sent on connecting and a ready left over from waking are not arrival", () => {
+  const stage = going();
+  stage.status("ready", { snapshotId: 4 });
   stage.status("waking");
   stage.status("ready", { snapshotId: null });
   assert.equal(stage.state.mode, "going");
-  stage.status("restoring");
-  stage.status("ready", { snapshotId: 2 });
-  assert.equal(stage.state.mode, "live");
-  assert.deepEqual(stage.take(), CLICK);
-});
-
-test("someone else's restore finishing first is waited out", () => {
-  const stage = connected();
-  stage.input(...CLICK);
-  stage.take();
-  stage.status("restoring", { snapshotId: 0 });
-  stage.status("ready", { snapshotId: 4 });
-  assert.equal(stage.state.mode, "going");
-  stage.status("restoring", { snapshotId: 1 });
-  stage.status("ready", { snapshotId: 2 });
-  assert.equal(stage.state.mode, "live");
-  assert.deepEqual(stage.take(), CLICK);
-});
-
-test("when the page is already at the snapshot the click goes straight through", () => {
-  const stage = connected(PLAYING, status("ready", { snapshotId: 2 }));
-  const step = stage.input(MOVE, DOWN);
-  assert.equal(stage.state.mode, "live");
-  assert.deepEqual(step.player, { type: "pause" });
-  assert.deepEqual(stage.take(), [{ type: "restore", snapshotId: 2 }, MOVE, DOWN]);
-  stage.input(UP);
-  assert.deepEqual(stage.take(), [UP]);
-});
-
-test("a page that is at the snapshot but was acted on is restored first", () => {
-  const stage = connected(PLAYING, status("ready", { snapshotId: 2, offScript: true }));
-  stage.input(DOWN);
-  assert.equal(stage.state.mode, "going");
-  assert.deepEqual(stage.take(), [{ type: "restore", snapshotId: 2 }]);
-});
-
-test("a restore that stops short goes live but does not send the held click", () => {
-  const stage = connected();
-  stage.input(...CLICK);
-  stage.take();
-  stage.status("restoring", { snapshotId: 0 });
-  stage.status("ready", { snapshotId: 0, warning: "The live page could not be brought to snapshot 2" });
-  assert.equal(stage.state.mode, "live");
-  assert.equal(stage.state.dropped, true);
   assert.deepEqual(stage.take(), []);
-  stage.on({ type: "dismiss" });
-  assert.equal(stage.state.dropped, false);
 });
 
-test("a restore that ends with a warning at the snapshot still sends the click", () => {
-  const stage = connected();
-  stage.input(...CLICK);
-  stage.take();
-  stage.status("restoring");
-  stage.status("ready", { snapshotId: 2, warning: "The live page may not be exactly at snapshot 2" });
+test("a page that is already at the snapshot arrives at once, and its restore is a no-op", () => {
+  const stage = going();
+  stage.status("ready", { snapshotId: 2 });
   assert.equal(stage.state.mode, "live");
-  assert.equal(stage.state.dropped, false);
-  assert.deepEqual(stage.take(), CLICK);
+  assert.deepEqual(stage.take(), [MOVE, DOWN, UP]);
+});
+
+test("only a ready at the target counts as arrival: a warning after restoring elsewhere is not", () => {
+  const stage = going();
+  stage.status("restoring", { snapshotId: 0 });
+  stage.status("ready", { snapshotId: 4, warning: "The live page is not exactly at snapshot 4" });
+  assert.equal(stage.state.mode, "going");
+  assert.deepEqual(stage.take(), [RESTORE_2]);
+  stage.status("restoring");
+  stage.status("ready", { snapshotId: 2, warning: "The live page is not exactly at snapshot 2" });
+  assert.equal(stage.state.mode, "live");
+  assert.deepEqual(stage.take(), [MOVE, DOWN, UP]);
+});
+
+test("a restore replaced by someone else's is asked for once more, then the click goes through", () => {
+  const stage = going();
+  stage.status("restoring", { snapshotId: 0 });
+  stage.status("ready", { snapshotId: 5 });
+  assert.equal(stage.state.phase, "asked");
+  assert.deepEqual(stage.take(), [RESTORE_2]);
+  stage.status("ready", { snapshotId: 5 });
+  assert.equal(stage.state.mode, "going");
+  stage.status("restoring");
+  stage.status("ready", { snapshotId: 2 });
+  assert.equal(stage.state.mode, "live");
+  assert.deepEqual(stage.take(), [MOVE, DOWN, UP]);
+});
+
+test("a restore replaced twice stops with the reason instead of hanging", () => {
+  const stage = going();
+  stage.status("restoring");
+  stage.status("ready", { snapshotId: 5 });
+  stage.status("restoring");
+  stage.status("ready", { snapshotId: 7 });
+  assert.equal(stage.state.mode, "going");
+  assert.equal(stage.state.phase, "stopped");
+  assert.equal(stage.state.problem, REPLACED);
+  assert.deepEqual(stage.state.held, []);
+  assert.deepEqual(stage.take(), [RESTORE_2]);
+  stage.input(...CLICK);
+  stage.status("ready", { snapshotId: 2 });
+  assert.equal(stage.state.mode, "going");
+  assert.deepEqual(stage.take(), []);
+});
+
+test("a failed restore stops with the server's words, and its refusal replaces them", () => {
+  const stage = going();
+  stage.status("restoring", { snapshotId: 0 });
+  stage.status("ready", { snapshotId: 0, offScript: true, warning: "The live page could not be brought to snapshot 2. Replaying stopped after snapshot 0." });
+  assert.equal(stage.state.phase, "stopped");
+  assert.match(stage.state.problem ?? "", /could not be brought to snapshot 2/);
+  assert.deepEqual(stage.take(), []);
+  stage.on({ type: "refused", request: "restore", reason: "The product stopped answering" });
+  assert.equal(stage.state.problem, "The product stopped answering");
+  assert.equal(stage.state.mode, "going");
 });
 
 test("a refused restore stops going live, drops the click and can be tried again", () => {
-  const stage = connected();
-  stage.input(...CLICK);
-  stage.take();
+  const stage = going();
   stage.on({ type: "refused", request: "restore", reason: "This recap has no snapshot 2" });
-  assert.equal(stage.state.mode, "going");
   assert.equal(stage.state.phase, "stopped");
-  assert.equal(stage.state.refused, "This recap has no snapshot 2");
+  assert.equal(stage.state.problem, "This recap has no snapshot 2");
   stage.input(...CLICK);
   assert.deepEqual(stage.state.held, []);
   stage.on({ type: "retry" });
-  assert.equal(stage.state.refused, null);
-  assert.deepEqual(stage.take(), [{ type: "restore", snapshotId: 2 }]);
-  stage.status("ready", { snapshotId: 2 });
-  assert.equal(stage.state.mode, "live");
-  assert.deepEqual(stage.take(), []);
-});
-
-test("a session that fails while going live says so and wakes again on retry", () => {
-  const stage = connected();
-  stage.input(...CLICK);
-  stage.take();
-  stage.status("failed", { error: "The product exited" });
-  assert.equal(stage.state.phase, "stopped");
-  assert.deepEqual(stage.state.held, []);
-  stage.on({ type: "retry" });
-  assert.deepEqual(stage.take(), [{ type: "restore", snapshotId: 2 }]);
-  stage.status("waking");
-  stage.status("ready");
+  assert.equal(stage.state.problem, null);
+  assert.deepEqual(stage.take(), [RESTORE_2]);
   stage.status("restoring");
   stage.status("ready", { snapshotId: 2 });
   assert.equal(stage.state.mode, "live");
+  assert.deepEqual(stage.take(), []);
 });
 
-test("a click before the stream is open is held until it opens and the page is restored", () => {
-  const stage = new Stage();
-  const step = stage.input(...CLICK);
+test("a refusal of input while going live does not stop it", () => {
+  const stage = going();
+  stage.on({ type: "refused", request: "key", reason: "The live page is being brought to a snapshot" });
+  assert.equal(stage.state.phase, "asked");
+});
+
+test("going live that makes no progress times out with a reason, and only the latest timer counts", () => {
+  const stage = going();
+  const armed = stage.state.progress;
+  stage.status("restoring", { snapshotId: 0 });
+  stage.on({ type: "timeout", progress: armed });
+  assert.equal(stage.state.phase, "asked");
+  stage.on({ type: "timeout", progress: stage.state.progress });
+  assert.equal(stage.state.phase, "stopped");
+  assert.equal(stage.state.problem, TOO_LONG);
+  assert.deepEqual(stage.state.held, []);
+  stage.status("ready", { snapshotId: 2 });
   assert.equal(stage.state.mode, "going");
-  assert.equal(stage.state.phase, "connecting");
-  assert.deepEqual(step.player, { type: "pause" });
   assert.deepEqual(stage.take(), []);
+});
+
+test("a click before the stream connects also times out", () => {
+  const stage = watching();
+  stage.input(...CLICK);
+  stage.on({ type: "timeout", progress: stage.state.progress });
+  assert.equal(stage.state.phase, "stopped");
   stage.on({ type: "connected" });
-  assert.deepEqual(stage.take(), [{ type: "restore", snapshotId: 2 }]);
+  assert.deepEqual(stage.take(), []);
+});
+
+test("a session that fails or sleeps while going live says so and wakes again on retry", () => {
+  const stage = going();
+  stage.status("failed", { error: "The product exited" });
+  assert.equal(stage.state.problem, "The product exited");
+  stage.on({ type: "retry" });
+  assert.deepEqual(stage.take(), [RESTORE_2]);
   stage.status("waking");
   stage.status("ready");
   stage.status("restoring");
   stage.status("ready", { snapshotId: 2 });
-  assert.deepEqual(stage.take(), CLICK);
+  assert.equal(stage.state.mode, "live");
+
+  const slept = going();
+  slept.status("asleep");
+  assert.equal(slept.state.problem, SLEPT);
 });
 
 test("a stream that drops while going live asks again when it is back", () => {
-  const stage = connected();
-  stage.input(...CLICK);
-  stage.take();
+  const stage = going();
   stage.on({ type: "disconnected" });
   assert.equal(stage.state.phase, "connecting");
   stage.on({ type: "connected" });
-  assert.deepEqual(stage.take(), [{ type: "restore", snapshotId: 2 }]);
+  assert.deepEqual(stage.take(), [RESTORE_2]);
   stage.status("ready", { snapshotId: 2 });
-  assert.deepEqual(stage.take(), CLICK);
+  assert.deepEqual(stage.take(), [MOVE, DOWN, UP]);
 });
 
 test("while live, input goes straight to the page, and nothing is sent while it is restoring, asleep or cut off", () => {
-  const stage = connected(PLAYING, status("ready", { snapshotId: 2 }));
-  stage.input(...CLICK);
-  stage.take();
+  const stage = live();
   stage.input({ type: "text", text: "a" });
   assert.deepEqual(stage.take(), [{ type: "text", text: "a" }]);
   stage.status("restoring");
@@ -248,18 +270,26 @@ test("while live, input goes straight to the page, and nothing is sent while it 
   assert.equal(stage.state.mode, "live");
 });
 
-test("a live page that fell asleep wakes and returns to the moment that was left when touched", () => {
-  const stage = connected(PLAYING, status("ready", { snapshotId: 2 }));
-  stage.input(...CLICK);
-  stage.status("ready", { snapshotId: 2, offScript: true });
-  stage.take();
+test("refused input while live is noted once, and not when the warning already says it", () => {
+  const stage = live();
+  stage.on({ type: "refused", request: "pointer", reason: "Too much input" });
+  assert.equal(stage.state.notice, "Too much input");
+  stage.on({ type: "dismiss" });
+  assert.equal(stage.state.notice, null);
+  stage.status("ready", { snapshotId: 2, warning: "A dialog was answered with Cancel" });
+  stage.on({ type: "refused", request: "key", reason: "A dialog was answered with Cancel" });
+  assert.equal(stage.state.notice, null);
+});
+
+test("a live page that fell asleep wakes and goes back to the moment that was left when touched", () => {
+  const stage = live();
   stage.status("asleep");
-  stage.now = { time: 12_000, playing: false, target: 2 };
+  stage.now = { time: 12_000, playing: false, target: 2, exact: true };
   const step = stage.input(...CLICK);
   assert.equal(stage.state.mode, "going");
   assert.equal(step.player, null);
   assert.deepEqual(stage.state.left, PLAYING);
-  assert.deepEqual(stage.take(), [{ type: "restore", snapshotId: 2 }]);
+  assert.deepEqual(stage.take(), [RESTORE_2]);
   stage.status("waking");
   stage.status("ready");
   stage.status("restoring");
@@ -268,124 +298,124 @@ test("a live page that fell asleep wakes and returns to the moment that was left
   assert.deepEqual(stage.take(), []);
 });
 
-test("returning continues the show from the moment it was left", () => {
-  const stage = connected(PLAYING, status("ready", { snapshotId: 2 }));
+test("Back always continues the show, also when it was paused before the page was touched", () => {
+  const paused = { time: 5000, playing: false, target: 1, exact: true };
+  const stage = watching(paused);
   stage.input(...CLICK);
   const back = stage.on({ type: "back" });
   assert.equal(stage.state.mode, "returning");
-  assert.deepEqual(back.player, { type: "resume", time: 12_000, playing: true });
+  assert.deepEqual(back.player, { type: "back" });
   stage.input(...CLICK);
   assert.equal(stage.state.mode, "returning");
   stage.on({ type: "returned" });
   assert.equal(stage.state.mode, "show");
 });
 
-test("returning to a paused show leaves it paused where it was", () => {
-  const paused = { time: 5000, playing: false, target: 1 };
-  const stage = connected(paused, status("ready", { snapshotId: 1 }));
-  stage.input(...CLICK);
-  assert.deepEqual(stage.on({ type: "back" }).player, { type: "resume", time: 5000, playing: false });
-});
-
-test("leaving while going live drops the held click", () => {
-  const stage = connected();
-  stage.input(...CLICK);
-  stage.take();
+test("Back while going live drops the click, and the page ending off the show later does not pull the viewer out", () => {
+  const stage = going();
   stage.on({ type: "back" });
   stage.on({ type: "returned" });
-  stage.status("restoring");
-  stage.status("ready", { snapshotId: 2 });
+  stage.on({ type: "disconnected" });
+  stage.status("ready", { snapshotId: 1, offScript: true, warning: "The live page could not be brought to snapshot 2" });
+  stage.on({ type: "refused", request: "restore", reason: "The live page could not be brought to snapshot 2" });
   assert.equal(stage.state.mode, "show");
   assert.deepEqual(stage.take(), []);
+});
+
+test("the page going off the show without the viewer never takes over the stage", () => {
+  const stage = watching(PLAYING, status("ready", { snapshotId: 2 }));
+  const step = stage.status("ready", { snapshotId: 2, offScript: true });
+  assert.equal(stage.state.mode, "show");
+  assert.equal(step.player, null);
 });
 
 test("playing or seeking the show while live goes back to the snapshots", () => {
-  const stage = connected(PLAYING, status("ready", { snapshotId: 2 }));
-  stage.input(...CLICK);
+  const stage = live();
   assert.equal(stage.on({ type: "show", time: 12_000, playing: false }).state.mode, "live");
   assert.equal(stage.on({ type: "show", time: 30_000, playing: false }).state.mode, "show");
-
-  stage.input(...CLICK);
-  assert.equal(stage.state.mode, "live");
-  assert.equal(stage.on({ type: "show", time: 12_000, playing: true }).state.mode, "show");
+  const again = live();
+  assert.equal(again.on({ type: "show", time: 12_000, playing: true }).state.mode, "show");
 });
 
-test("the page going off the show without the viewer brings the live page up", () => {
-  const stage = connected(PLAYING, status("ready", { snapshotId: 2 }));
-  const step = stage.status("ready", { snapshotId: 2, offScript: true });
+test("the viewer can open the live page at the moment on screen without clicking into it", () => {
+  const stage = watching();
+  const step = stage.on({ type: "open" });
+  assert.equal(stage.state.mode, "going");
+  assert.deepEqual(step.player, { type: "leave", time: 12_000 });
+  stage.on({ type: "connected" });
+  assert.deepEqual(stage.take(), [RESTORE_2]);
+  stage.status("restoring");
+  stage.status("ready", { snapshotId: 2 });
   assert.equal(stage.state.mode, "live");
-  assert.equal(stage.state.cause, "outside");
-  assert.deepEqual(step.player, { type: "pause" });
   assert.deepEqual(stage.take(), []);
 });
 
-test("the viewer's own input going through after returning does not count as someone else acting", () => {
-  const stage = connected(PLAYING, status("ready", { snapshotId: 2 }));
-  stage.input(...CLICK);
-  stage.on({ type: "back" });
-  stage.on({ type: "returned" });
-  stage.status("ready", { snapshotId: 2, offScript: true });
-  assert.equal(stage.state.mode, "show");
-});
-
-test("a page that was already off the show when the stream opened does not take over", () => {
-  const stage = new Stage();
-  stage.on({ type: "connected" });
-  stage.status("ready", { snapshotId: 3, offScript: true });
-  assert.equal(stage.state.mode, "show");
-});
-
-test("the viewer touching a page someone else is acting on takes over without a restore", () => {
-  const stage = connected(PLAYING, status("ready", { snapshotId: 2 }));
-  stage.status("ready", { snapshotId: 2, offScript: true });
-  stage.input(...CLICK);
-  assert.equal(stage.state.cause, "viewer");
-  assert.deepEqual(stage.take(), CLICK);
-});
-
-test("the app can show the live page as it is and go back to the snapshots", () => {
-  const stage = connected(PLAYING, status("ready", { snapshotId: 4, offScript: true }));
+test("the app can show an awake live page as it is and go back to the snapshots", () => {
+  const stage = watching(PLAYING, status("ready", { snapshotId: 4, offScript: true }));
   const step = stage.on({ type: "showLive" });
   assert.equal(stage.state.mode, "live");
   assert.equal(stage.state.cause, "app");
-  assert.deepEqual(step.player, { type: "pause" });
+  assert.deepEqual(step.player, { type: "leave", time: 12_000 });
+  stage.on({ type: "connected" });
   assert.deepEqual(stage.take(), []);
+  stage.input(...CLICK);
+  assert.equal(stage.state.cause, "viewer");
+  assert.deepEqual(stage.take(), CLICK);
   const back = stage.on({ type: "showSnapshots" });
   assert.equal(stage.state.mode, "show");
   assert.equal(back.player, null);
 });
 
 test("the app asking for a sleeping live page brings it to the moment on screen first", () => {
-  const stage = connected(PLAYING, status("asleep"));
+  const stage = watching(PLAYING, status("asleep"));
   stage.on({ type: "showLive" });
   assert.equal(stage.state.mode, "going");
-  assert.deepEqual(stage.take(), [{ type: "restore", snapshotId: 2 }]);
+  assert.equal(stage.state.cause, "app");
+  stage.on({ type: "connected" });
+  assert.deepEqual(stage.take(), [RESTORE_2]);
 });
 
 test("a failed session can be woken from the show", () => {
-  const stage = connected(PLAYING, status("failed", { error: "No browser" }));
+  const stage = watching(PLAYING, status("failed", { error: "No browser" }));
   assert.equal(stage.on({ type: "retry" }).wake, true);
-  const ready = connected(PLAYING);
-  assert.equal(ready.on({ type: "retry" }).wake, false);
+  assert.equal(watching().on({ type: "retry" }).wake, false);
 });
 
-test("a show without snapshots never leaves the show", () => {
-  const stage = connected({ time: 0, playing: true, target: null });
+test("a moment with nothing to restore to never leaves the show", () => {
+  const stage = watching({ time: 0, playing: true, target: null, exact: false });
   stage.input(...CLICK);
+  stage.on({ type: "open" });
+  stage.on({ type: "showLive" });
   assert.equal(stage.state.mode, "show");
   assert.deepEqual(stage.take(), []);
 });
 
-test("the viewer can open the live page at the moment on screen without clicking into it", () => {
-  const stage = connected(PLAYING, status("ready", { snapshotId: 0 }));
-  const step = stage.on({ type: "open" });
-  assert.equal(stage.state.mode, "going");
-  assert.equal(stage.state.cause, "viewer");
-  assert.deepEqual(step.player, { type: "pause" });
-  assert.deepEqual(stage.take(), [{ type: "restore", snapshotId: 2 }]);
+test("held input is capped", () => {
+  const stage = going();
+  for (let index = 0; index < 400; index++) stage.input({ type: "text", text: "x" });
+  assert.equal(stage.state.held.length, 200);
+});
+
+test("a click on a picture the live page cannot match goes live but is not sent", () => {
+  const stage = watching({ time: 9000, playing: true, target: 1, exact: false });
+  stage.input(...CLICK);
+  stage.on({ type: "connected" });
+  stage.take();
+  stage.input({ type: "text", text: "typed while going" });
   stage.status("restoring");
-  stage.status("ready", { snapshotId: 2 });
+  stage.status("ready", { snapshotId: 1 });
   assert.equal(stage.state.mode, "live");
+  assert.equal(stage.state.notice, NOT_SENT);
   assert.deepEqual(stage.take(), []);
-  assert.equal(stage.on({ type: "open" }).state.mode, "live");
+  stage.input(...CLICK);
+  assert.deepEqual(stage.take(), CLICK);
+});
+
+test("opening a live page whose picture cannot be matched leaves no note when nothing was clicked", () => {
+  const stage = watching({ time: 9000, playing: true, target: 1, exact: false });
+  stage.on({ type: "open" });
+  stage.on({ type: "connected" });
+  stage.status("ready", { snapshotId: 1 });
+  assert.equal(stage.state.mode, "live");
+  assert.equal(stage.state.notice, null);
 });

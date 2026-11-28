@@ -83,3 +83,10 @@ test("the size of a JPEG is read from its header", () => {
   assert.equal(jpegSize(Buffer.from("not a picture")), null);
   assert.equal(jpegSize(Buffer.from([0xff, 0xd8, 0x00, 0x00])), null);
 });
+
+test("a vote whose button the show had to scroll to is passed over when another one is usable", () => {
+  const recap = recapOf([open, click("Vote for dark mode"), click("Vote for export")]);
+  assert.equal(voteClick(recap)?.click.id, 2);
+  assert.equal(voteClick(recap, (candidate) => candidate.click.id !== 2)?.click.id, 1);
+  assert.equal(voteClick(recap, () => false), null);
+});

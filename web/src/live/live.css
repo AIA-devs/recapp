@@ -13,13 +13,36 @@
   outline: none;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: pan-y;
+  touch-action: manipulation;
   cursor: pointer;
 }
 
 .live-surface[data-mode="live"] {
-  touch-action: none;
+  touch-action: pinch-zoom;
   cursor: default;
+}
+
+.live-surface[data-mode="live"] :is(.cursor, .target, .ring, .screen-notice) {
+  display: none;
+}
+
+.live-keyboard {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--line-width);
+  height: var(--line-width);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  resize: none;
+  opacity: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: var(--text-base);
+  pointer-events: none;
 }
 
 .live-surface[data-keys]::after {
@@ -74,8 +97,11 @@
 }
 
 .live-pill {
+  flex: 0 1 auto;
+  max-width: 70%;
   margin-left: auto;
   min-width: 0;
+  overflow: hidden;
   border: var(--line-width) solid var(--color-line);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
@@ -90,6 +116,12 @@ button.live-pill {
 
 button.live-pill:hover {
   border-color: var(--color-line-strong);
+}
+
+.live-pill-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .live-pill[data-tone="busy"] .live-dot,
@@ -208,10 +240,6 @@ button.live-pill:hover {
   line-height: var(--leading-snug);
 }
 
-.live-toast[data-kind="refused"] {
-  border-color: var(--color-bad);
-}
-
 .live-toast-text {
   flex: 1;
   min-width: 0;
@@ -322,12 +350,12 @@ button.live-pill:hover {
 
 @container (max-width: 640px) {
   .browser .lights,
-  .live-wide,
-  .live-keys {
+  .live-wide {
     display: none;
   }
 
-  .live-narrow {
+  .live-narrow,
+  .live-medium {
     display: inline;
   }
 

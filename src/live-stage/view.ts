@@ -1,6 +1,6 @@
-import type { StageState } from "./machine.js";
+import { NOT_THERE, type StageState } from "./machine.js";
 import { touches } from "./messages.js";
-import { restoreProgress, type RestoreProgress } from "./target.js";
+import { restoreProgress, type RestoreProgress, type ShowStep } from "./target.js";
 
 export type Tone = "ok" | "warn" | "bad" | "idle" | "busy";
 
@@ -8,7 +8,7 @@ export interface Pill {
   text: string;
   short: string;
   tone: Tone;
-  action: "try" | "retry" | null;
+  action: "open" | "show" | null;
   title: string;
 }
 
@@ -22,12 +22,12 @@ export interface Cover {
 }
 
 export interface Banner {
-  kind: "offline" | "busy" | "outside";
+  kind: "offline" | "busy";
   text: string;
 }
 
 export interface Toast {
-  kind: "warning" | "refused" | "dropped";
+  kind: "warning" | "notice";
   text: string;
 }
 
@@ -42,25 +42,29 @@ const STARTING = "Starting the product and a browser for it…";
 
 function pillOf(state: StageState): Pill | null {
   if (state.mode === "live") return null;
-  if (state.mode === "going" && state.phase === "stopped") return { text: "Live page could not be opened", short: "Failed", tone: "bad", action: null, title: "The live page could not be opened" };
-  if (state.mode === "going") return { text: "Opening the live page", short: "Opening", tone: "busy", action: null, title: "The live page is being brought to this moment of the show" };
-  const status = state.status;
-  if (!state.connected) {
-    const text = status === null ? "Live page: connecting" : "Live page: reconnecting";
-    return { text, short: "Live", tone: "idle", action: null, title: "Connecting to the live page" };
+  if (state.mode === "going") {
+    if (state.phase === "stopped") return { text: "Live page could not be opened", short: "Not opened", tone: "bad", action: null, title: state.problem ?? NOT_THERE };
+    return { text: "Opening the live page", short: "Opening", tone: "busy", action: null, title: "The live page is being brought to this moment of the show" };
   }
+  const status = state.status;
   switch (status?.state) {
     case undefined:
+      return { text: "Live page: checking", short: "Live", tone: "idle", action: null, title: "Asking RECAPP about the live page" };
     case "waking":
-      return { text: "Live page starting", short: "Starting", tone: "busy", action: null, title: "The product and a browser are starting in the background" };
-    case "ready":
-      return { text: "Live page ready · click the page to try it", short: "Live ready", tone: "ok", action: "try", title: "Click the page to use the real product from this moment" };
+      return { text: "Live page starting", short: "Starting", tone: "busy", action: "open", title: "The product and a browser are starting in the background" };
     case "restoring":
-      return { text: "Live page restoring", short: "Restoring", tone: "busy", action: null, title: "The live page is being brought to a moment of the show" };
+      return { text: "Live page restoring", short: "Restoring", tone: "busy", action: "open", title: "The live page is being brought to a moment of the show" };
+    case "ready":
+      if (status.offScript) {
+        return { text: "The live page is off the show · show it", short: "Off the show", tone: "idle", action: "show", title: "The live page was changed after the show's last snapshot. Click to see it as it is." };
+      }
+      return { text: "Live page ready · click the page to try it", short: "Live ready", tone: "ok", action: "open", title: "Click the page to use the real product from this moment" };
     case "asleep":
-      return { text: "Live page asleep · click the page to wake it", short: "Asleep", tone: "idle", action: "try", title: "The live page sleeps after ten minutes without use" };
-    case "failed":
-      return { text: "Live page failed · try again", short: "Failed", tone: "bad", action: "retry", title: status.error ?? "The live page failed" };
+      return { text: "Live page asleep · click the page to wake it", short: "Asleep", tone: "idle", action: "open", title: "The live page sleeps after ten minutes without use" };
+    case "failed": {
+      const reason = status.error ?? "it did not say why";
+      return { text: `Live page did not start: ${reason}`, short: "Not started", tone: "idle", action: "open", title: `The live page did not start: ${reason}. Click the page to try again.` };
+    }
   }
 }
 
@@ -76,18 +80,17 @@ function goingDetail(state: StageState): string {
   }
 }
 
-function coverOf(state: StageState, snapshotIds: readonly number[]): Cover | null {
+function coverOf(state: StageState, steps: readonly ShowStep[]): Cover | null {
   const status = state.status;
   if (state.mode === "going") {
     if (state.phase === "stopped") {
-      const reason = state.refused ?? (status?.state === "failed" ? status.error : null) ?? (status?.state === "asleep" ? "It was put to sleep before it was ready." : null);
-      return { kind: "stopped", title: "The live page could not be opened", detail: reason ?? "Something went wrong while it was opening.", progress: null, note: null, action: "Try again" };
+      return { kind: "stopped", title: "The live page could not be opened", detail: state.problem ?? NOT_THERE, progress: null, note: null, action: "Try again" };
     }
     return {
       kind: "going",
       title: "Opening the live page",
       detail: goingDetail(state),
-      progress: restoreProgress(status, state.target, snapshotIds),
+      progress: restoreProgress(status, state.target, steps),
       note: state.held.some(touches) ? "Your click goes through as soon as the page is there." : null,
       action: null,
     };
@@ -110,23 +113,20 @@ function coverOf(state: StageState, snapshotIds: readonly number[]): Cover | nul
 function bannerOf(state: StageState): Banner | null {
   if (state.mode !== "live") return null;
   if (!state.connected) return { kind: "offline", text: "The connection to the live page was lost. Reconnecting…" };
-  const status = state.status;
-  if (status?.state === "waking") return { kind: "busy", text: "The live page is starting…" };
-  if (status?.state === "restoring") return { kind: "busy", text: "The page is being brought to a moment of the show…" };
-  if (status?.state === "ready" && state.cause === "outside") return { kind: "outside", text: "The page is being changed by the agent or another viewer. Click it to take over." };
+  if (state.status?.state === "waking") return { kind: "busy", text: "The live page is starting…" };
+  if (state.status?.state === "restoring") return { kind: "busy", text: "The page is being brought to a moment of the show…" };
   return null;
 }
 
 function toastsOf(state: StageState, dismissed: string | null): Toast[] {
   if (state.mode !== "live") return [];
   const toasts: Toast[] = [];
-  const warning = state.status?.warning ?? null;
-  if (warning !== null && warning !== dismissed && state.status?.state === "ready") toasts.push({ kind: "warning", text: warning });
-  if (state.refused !== null) toasts.push({ kind: "refused", text: `The live page refused that: ${state.refused}` });
-  if (state.dropped) toasts.push({ kind: "dropped", text: "Your click was not sent, because the page could not be brought to this moment of the show." });
+  const warning = state.status?.state === "ready" ? state.status.warning : null;
+  if (warning !== null && warning !== dismissed) toasts.push({ kind: "warning", text: warning });
+  if (state.notice !== null && state.notice !== warning) toasts.push({ kind: "notice", text: state.notice });
   return toasts;
 }
 
-export function stageView(state: StageState, snapshotIds: readonly number[], dismissedWarning: string | null): StageView {
-  return { pill: pillOf(state), cover: coverOf(state, snapshotIds), banner: bannerOf(state), toasts: toastsOf(state, dismissedWarning) };
+export function stageView(state: StageState, steps: readonly ShowStep[], dismissedWarning: string | null): StageView {
+  return { pill: pillOf(state), cover: coverOf(state, steps), banner: bannerOf(state), toasts: toastsOf(state, dismissedWarning) };
 }

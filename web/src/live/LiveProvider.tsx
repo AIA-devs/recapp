@@ -1,10 +1,12 @@
 import { createContext, memo, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { LiveStatus } from "../../../src/live/status.js";
 import { INITIAL_STAGE, type StageMode, type StageState } from "../../../src/live-stage/machine.js";
+import { stepsOf } from "../../../src/live-stage/target.js";
 import type { PlayerController } from "../../../src/player/controller.js";
 import type { Show } from "../../../src/player/frame.js";
-import type { RecapView } from "../../../src/recap.js";
+import type { RecapStatus, RecapView } from "../../../src/recap.js";
 import { LiveEngine } from "./engine";
+import { playerReturnPoint, type ReturnPoint } from "./returnPoint";
 
 export interface LiveControls {
   status: LiveStatus | null;
@@ -16,6 +18,7 @@ export interface LiveControls {
 
 const EngineContext = createContext<LiveEngine | null>(null);
 const LiveContext = createContext<LiveControls | null>(null);
+const READY_POLL_MS = 3000;
 
 export function useLive(): LiveControls | null {
   return useContext(LiveContext);
@@ -33,6 +36,42 @@ export function useStage(engine: LiveEngine | null): StageState {
   return useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getState ?? (() => INITIAL_STAGE));
 }
 
+function useRecapStatus(recapId: string | null): RecapStatus | null {
+  const [status, setStatus] = useState<{ id: string; status: RecapStatus } | null>(null);
+  useEffect(() => {
+    if (recapId === null) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const controller = new AbortController();
+    const later = () => {
+      if (!controller.signal.aborted) timer = setTimeout(check, READY_POLL_MS);
+    };
+    const check = async (): Promise<void> => {
+      timer = null;
+      if (document.visibilityState !== "visible") return;
+      try {
+        const response = await fetch(`/api/recaps/${encodeURIComponent(recapId)}`, { cache: "no-store", signal: controller.signal });
+        const recap = response.ok ? ((await response.json()) as Pick<RecapView, "status">) : null;
+        if (recap) setStatus({ id: recapId, status: recap.status });
+        if (recap?.status !== "preparing") return;
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      later();
+    };
+    const onVisible = () => {
+      if (timer === null && document.visibilityState === "visible") void check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    void check();
+    return () => {
+      controller.abort();
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [recapId]);
+  return status?.id === recapId ? status.status : null;
+}
+
 function useEngine(recapId: string | null): LiveEngine | null {
   const [engine, setEngine] = useState<LiveEngine | null>(null);
   useEffect(() => {
@@ -42,26 +81,32 @@ function useEngine(recapId: string | null): LiveEngine | null {
     }
     const created = new LiveEngine(recapId);
     setEngine(created);
+    created.start();
     return () => created.destroy();
   }, [recapId]);
   return engine?.recapId === recapId ? engine : null;
 }
 
 interface LiveProviderProps {
-  recap: Pick<RecapView, "id" | "snapshots"> | null;
+  recap: Pick<RecapView, "id" | "snapshots" | "presentation"> | null;
   player: PlayerController | null;
   show: Show | null;
+  returnPoint?: ReturnPoint;
   children: ReactNode;
 }
 
-export const LiveProvider = memo(function LiveProvider({ recap, player, show, children }: LiveProviderProps) {
-  const engine = useEngine(recap && recap.snapshots.length > 0 ? recap.id : null);
+export const LiveProvider = memo(function LiveProvider({ recap, player, show, returnPoint, children }: LiveProviderProps) {
+  const withPage = recap !== null && recap.snapshots.length > 0 ? recap.id : null;
+  const ready = useRecapStatus(withPage) === "ready";
+  const engine = useEngine(ready ? withPage : null);
   const stage = useStage(engine);
+  const steps = useMemo(() => (recap?.presentation ? stepsOf(recap.snapshots, recap.presentation) : []), [recap]);
+  const back = useMemo(() => returnPoint ?? (player ? playerReturnPoint(player) : null), [returnPoint, player]);
 
   useEffect(() => {
-    if (!engine || !player || !show) return;
-    return engine.attach(player, show);
-  }, [engine, player, show]);
+    if (!engine || !player || !show || !back) return;
+    return engine.attach(player, show, steps, back);
+  }, [engine, player, show, steps, back]);
 
   const live = useMemo<LiveControls | null>(
     () =>

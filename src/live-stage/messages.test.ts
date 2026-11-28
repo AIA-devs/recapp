@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseMessage } from "../live/input.js";
 import {
+  bytesOf,
   clickMessages,
+  isBrowserShortcut,
+  keyPress,
+  planTyped,
   collapse,
   isEscapeTwice,
   parseServerMessage,
@@ -182,4 +186,67 @@ test("status and refusal messages from the server are read, anything else is ign
   assert.equal(parseServerMessage(JSON.stringify({ type: "frame" })), null);
   assert.equal(parseServerMessage("[1,2]"), null);
   assert.equal(parseServerMessage("not json"), null);
+});
+
+test("the browser keeps its own shortcuts: reload, find, print, save, zoom, the address bar and devtools", () => {
+  const browser = [
+    press("F5", "F5"),
+    press("r", "KeyR", { ctrlKey: true }),
+    press("r", "KeyR", { metaKey: true }),
+    press("R", "KeyR", { ctrlKey: true, shiftKey: true }),
+    press("f", "KeyF", { ctrlKey: true }),
+    press("p", "KeyP", { metaKey: true }),
+    press("s", "KeyS", { ctrlKey: true }),
+    press("=", "Equal", { ctrlKey: true }),
+    press("-", "Minus", { metaKey: true }),
+    press("0", "Digit0", { ctrlKey: true }),
+    press("l", "KeyL", { ctrlKey: true }),
+    press("d", "KeyD", { altKey: true }),
+    press("F6", "F6"),
+    press("I", "KeyI", { ctrlKey: true, shiftKey: true }),
+    press("ˆ", "KeyI", { metaKey: true, altKey: true }),
+    press("к", "KeyR", { ctrlKey: true }),
+  ];
+  for (const shortcut of browser) {
+    assert.equal(isBrowserShortcut(shortcut), true, `${shortcut.key} with ${JSON.stringify(shortcut)}`);
+    assert.deepEqual(planPress(shortcut, "down"), { kind: "browser" });
+  }
+  const page = [
+    press("a", "KeyA", { ctrlKey: true }),
+    press("c", "KeyC", { metaKey: true }),
+    press("z", "KeyZ", { ctrlKey: true }),
+    press("b", "KeyB", { ctrlKey: true }),
+    press("k", "KeyK", { metaKey: true }),
+    press("∂", "KeyD", { altKey: true }),
+    press("ArrowLeft", "ArrowLeft", { altKey: true }),
+    press("Enter", "Enter"),
+    press("Tab", "Tab"),
+    press("r", "KeyR"),
+  ];
+  for (const key of page) assert.equal(planPress(key, "down").kind, "send", `${key.key} with ${JSON.stringify(key)}`);
+});
+
+test("what an on-screen keyboard or a text field types becomes text or a key, never both", () => {
+  assert.deepEqual(planTyped({ inputType: "insertText", data: "é" }), [{ type: "text", text: "é" }]);
+  assert.deepEqual(planTyped({ inputType: "insertReplacementText", data: "their" }), [{ type: "text", text: "their" }]);
+  assert.deepEqual(planTyped({ inputType: "insertLineBreak", data: null }), keyPress("Enter", "Enter"));
+  assert.deepEqual(planTyped({ inputType: "deleteContentBackward", data: null }), keyPress("Backspace", "Backspace"));
+  assert.deepEqual(planTyped({ inputType: "deleteContentForward", data: null }), keyPress("Delete", "Delete"));
+  assert.deepEqual(planTyped({ inputType: "insertCompositionText", data: "に" }), []);
+  assert.deepEqual(planTyped({ inputType: "insertFromPaste", data: "pasted" }), []);
+  assert.deepEqual(planTyped({ inputType: "insertText", data: null }), []);
+  assert.deepEqual(
+    keyPress("Enter", "Enter").map((message) => message.action),
+    ["down", "up"],
+  );
+});
+
+test("a pasted text piece fits the server's limit on characters and on bytes per message", () => {
+  const worst = textMessages("\u0001".repeat(MAX_TEXT + 5));
+  assert.equal(worst.length, 2);
+  for (const piece of worst) {
+    assert.ok(parseMessage(JSON.stringify(piece)), "the server refused a piece");
+    assert.ok(bytesOf(piece) <= 64 * 1024, `a piece is ${bytesOf(piece)} bytes`);
+  }
+  assert.equal(parseMessage(JSON.stringify({ type: "text", text: "a".repeat(MAX_TEXT + 1) })), null);
 });

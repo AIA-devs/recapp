@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { isEscapeTwice, planPress, pointerMessage, textMessages, TouchGesture, wheelMessage, type KeyMessage, type KeyPressLike } from "../../../src/live-stage/messages.js";
+import { useEffect, useRef, useState, type ClipboardEvent, type CompositionEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { isEscapeTwice, planPress, planTyped, pointerMessage, textMessages, TouchGesture, wheelMessage, type KeyMessage, type KeyPressLike } from "../../../src/live-stage/messages.js";
 import { scaleOf, toPage, type PagePoint } from "../../../src/live-stage/point.js";
 import { stageView, type Cover, type Pill, type Toast } from "../../../src/live-stage/view.js";
 import type { Frame } from "../../../src/player/frame.js";
@@ -12,9 +12,11 @@ import type { SnapshotImages } from "../player/useSnapshots";
 import type { LiveEngine } from "./engine";
 import { BackIcon, CloseIcon, KeyboardIcon } from "./icons";
 import { useLiveEngine, useStage } from "./LiveProvider";
+import { beforeLooks } from "./looks";
 import "./live.css";
 
 const CONTROL = "[data-live-control]";
+const KEEP_KEYS_WHEN_SEEN = 0.25;
 
 interface StageProps {
   frame: Frame;
@@ -42,7 +44,7 @@ function pressOf(event: KeyboardEvent): KeyPressLike {
     ctrlKey: event.ctrlKey,
     altKey: event.altKey,
     metaKey: event.metaKey,
-    isComposing: event.nativeEvent.isComposing,
+    isComposing: event.nativeEvent.isComposing || event.keyCode === 229,
   };
 }
 
@@ -50,14 +52,25 @@ function fromControl(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(CONTROL) !== null;
 }
 
+function pageAt(element: HTMLElement, clientX: number, clientY: number): PagePoint | null {
+  return toPage(clientX, clientY, element.getBoundingClientRect(), VIEWPORT);
+}
+
+function byTouch(event: MouseEvent): boolean {
+  return (event.nativeEvent as { pointerType?: string }).pointerType === "touch";
+}
+
 function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine: LiveEngine }) {
   const stage = useStage(engine);
   const controls = useShowControls();
   const surface = useRef<HTMLDivElement>(null);
+  const keyboard = useRef<HTMLTextAreaElement>(null);
   const gesture = useRef<{ id: number; gesture: TouchGesture } | null>(null);
   const buttons = useRef(new Map<number, number>());
   const keys = useRef(new Map<string, KeyMessage>());
   const lastEscape = useRef<number | null>(null);
+  const composing = useRef(false);
+  const composed = useRef<string | null>(null);
   const moving = useRef<{ at: PagePoint; frame: number } | null>(null);
   const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -66,21 +79,46 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   const onLive = mode === "live";
   const taking = mode === "going" || mode === "live";
   const captured = focused && taking;
-  const view = stageView(stage, engine.snapshots, dismissed);
+  const view = stageView(stage, engine.steps, dismissed);
 
   useEffect(() => {
     if (captured && controls) return controls.suspendKeys();
   }, [captured, controls]);
 
   useEffect(() => {
-    if (!taking) surface.current?.blur();
+    if (!taking) keyboard.current?.blur();
   }, [taking]);
+
+  const show = controls?.show ?? null;
+  useEffect(() => {
+    if (!show || !images.ready) return;
+    let current = true;
+    void beforeLooks(show, images.urls).then((looks) => {
+      if (current) engine.setLooks(looks);
+    });
+    return () => {
+      current = false;
+    };
+  }, [engine, show, images.ready, images.urls]);
+
+  useEffect(() => {
+    const element = surface.current;
+    if (!element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) if (entry.intersectionRatio < KEEP_KEYS_WHEN_SEEN) keyboard.current?.blur();
+      },
+      { threshold: [0, KEEP_KEYS_WHEN_SEEN, 1] },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const element = surface.current;
     if (!element) return;
     const onWheel = (event: WheelEvent) => {
-      if (engine.getState().mode === "returning" || fromControl(event.target)) return;
+      if (engine.getState().mode !== "live" || event.ctrlKey || fromControl(event.target)) return;
       const at = pageAt(element, event.clientX, event.clientY);
       if (!at?.inside) return;
       event.preventDefault();
@@ -98,19 +136,24 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
     [],
   );
 
-  const take = () => surface.current?.focus({ preventScroll: true });
-  const giveBack = () => surface.current?.blur();
+  const take = () => keyboard.current?.focus({ preventScroll: true });
+  const giveBack = () => keyboard.current?.blur();
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (fromControl(event.target) || engine.getState().mode === "returning") return;
     const at = pageAt(event.currentTarget, event.clientX, event.clientY);
     if (!at?.inside) return;
-    take();
     if (event.pointerType === "touch") {
+      if (gesture.current) {
+        gesture.current = null;
+        return;
+      }
       const rect = event.currentTarget.getBoundingClientRect();
       gesture.current = { id: event.pointerId, gesture: new TouchGesture(event.clientX, event.clientY, at, scaleOf(rect, VIEWPORT)) };
       return;
     }
+    event.preventDefault();
+    take();
     event.currentTarget.setPointerCapture(event.pointerId);
     buttons.current.set(event.pointerId, event.button);
     engine.input([pointerMessage("move", at), pointerMessage("down", at, event.button)]);
@@ -142,6 +185,18 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
     };
   };
 
+  const release = (event: PointerEvent<HTMLDivElement>) => {
+    const button = buttons.current.get(event.pointerId);
+    if (button === undefined) return;
+    buttons.current.delete(event.pointerId);
+    const at = pageAt(event.currentTarget, event.clientX, event.clientY);
+    if (moving.current) {
+      cancelAnimationFrame(moving.current.frame);
+      moving.current = null;
+    }
+    if (at) engine.input([pointerMessage("up", at, button)]);
+  };
+
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const touch = gesture.current;
     if (touch && touch.id === event.pointerId) {
@@ -149,25 +204,16 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
       engine.input(touch.gesture.end());
       return;
     }
-    const button = buttons.current.get(event.pointerId);
-    if (button === undefined) return;
-    buttons.current.delete(event.pointerId);
-    const at = pageAt(event.currentTarget, event.clientX, event.clientY);
-    if (!at) return;
-    if (moving.current) {
-      cancelAnimationFrame(moving.current.frame);
-      moving.current = null;
-    }
-    engine.input([pointerMessage("up", at, button)]);
+    release(event);
   };
 
   const onPointerCancel = (event: PointerEvent<HTMLDivElement>) => {
     if (gesture.current?.id === event.pointerId) gesture.current = null;
-    onPointerUp(event);
+    release(event);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!taking || fromControl(event.target)) return;
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!taking) return;
     const press = pressOf(event);
     const now = performance.now();
     if (isEscapeTwice(press, lastEscape.current, now)) {
@@ -177,6 +223,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
       return;
     }
     lastEscape.current = press.key === "Escape" ? now : null;
+    if (composing.current) return;
     const plan = planPress(press, "down");
     if (plan.kind !== "send") return;
     event.preventDefault();
@@ -184,23 +231,50 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
     engine.input([plan.message]);
   };
 
-  const onKeyUp = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!taking || fromControl(event.target)) return;
+  const onKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    const id = event.code || event.key;
+    if (!taking || !keys.current.has(id)) return;
     const plan = planPress(pressOf(event), "up");
     if (plan.kind !== "send") return;
     event.preventDefault();
-    keys.current.delete(event.code || event.key);
+    keys.current.delete(id);
     engine.input([plan.message]);
   };
 
-  const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
-    if (!taking) return;
+  const clear = () => {
+    if (keyboard.current) keyboard.current.value = "";
+  };
+
+  const onInput = (event: FormEvent<HTMLTextAreaElement>) => {
+    const native = event.nativeEvent as InputEvent;
+    if (composing.current || native.isComposing) return;
+    const just = composed.current;
+    composed.current = null;
+    clear();
+    if (!taking || (just !== null && native.data === just)) return;
+    engine.input(planTyped({ inputType: native.inputType, data: native.data }));
+  };
+
+  const onCompositionEnd = (event: CompositionEvent<HTMLTextAreaElement>) => {
+    composing.current = false;
+    const text = event.data;
+    composed.current = text;
+    setTimeout(() => {
+      if (composed.current === text) composed.current = null;
+    });
+    clear();
+    if (taking && text) engine.input(textMessages(text));
+  };
+
+  const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     event.preventDefault();
-    engine.input(textMessages(event.clipboardData.getData("text/plain")));
+    if (taking) engine.input(textMessages(event.clipboardData.getData("text/plain")));
   };
 
   const onBlur = () => {
     setFocused(false);
+    composing.current = false;
+    clear();
     const held = [...keys.current.values()];
     keys.current.clear();
     engine.input(held.map((message) => ({ ...message, action: "up" as const })));
@@ -209,9 +283,9 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   const back = () => engine.dispatch({ type: "back" });
   const retry = () => engine.dispatch({ type: "retry" });
   const dismiss = (toast: Toast) => (toast.kind === "warning" ? setDismissed(toast.text) : engine.dispatch({ type: "dismiss" }));
-  const tryLive = () => {
-    engine.dispatch({ type: "open" });
-    take();
+  const onPill = (pill: Pill, event: MouseEvent) => {
+    engine.dispatch({ type: pill.action === "show" ? "showLive" : "open" });
+    if (!byTouch(event)) take();
   };
 
   const address = onLive ? (stage.status?.url ?? "") : frame.address;
@@ -220,7 +294,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
     <BrowserFrame
       address={address}
       live={onLive}
-      before={onLive ? <LiveMarker outside={stage.cause === "outside"} /> : null}
+      before={onLive ? <LiveMarker /> : null}
       after={
         onLive ? (
           <span className="live-actions">
@@ -232,7 +306,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
             </button>
           </span>
         ) : (
-          view.pill && <LivePill pill={view.pill} onTry={tryLive} onRetry={retry} />
+          view.pill && <LivePill pill={view.pill} onClick={onPill} />
         )
       }
     >
@@ -246,26 +320,41 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         data-connected={stage.connected}
         data-target={stage.target ?? undefined}
         data-keys={captured || undefined}
-        tabIndex={-1}
         role="application"
-        aria-label={onLive ? "The live product. Keys and clicks go to it." : "The show. Click the page to use the live product."}
+        aria-label={onLive ? "The live product. Clicks go to it, and keys once you click into it." : "The show. Click the page to use the live product."}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
-        onMouseDown={(event) => event.preventDefault()}
+        onLostPointerCapture={release}
         onContextMenu={(event) => event.preventDefault()}
-        onKeyDown={onKeyDown}
-        onKeyUp={onKeyUp}
-        onPaste={onPaste}
-        onFocus={() => setFocused(true)}
-        onBlur={onBlur}
       >
+        <textarea
+          ref={keyboard}
+          className="live-keyboard"
+          data-testid="live-keyboard"
+          aria-label="Keys for the live product"
+          autoCapitalize="off"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          tabIndex={-1}
+          onKeyDown={onKeyDown}
+          onKeyUp={onKeyUp}
+          onInput={onInput}
+          onCompositionStart={() => {
+            composing.current = true;
+          }}
+          onCompositionEnd={onCompositionEnd}
+          onPaste={onPaste}
+          onFocus={() => setFocused(true)}
+          onBlur={onBlur}
+        />
         <SnapshotScreen frame={frame} viewport={viewport} images={images} />
         {onLive && <LiveCanvas engine={engine} />}
         {view.banner && (
           <div className="live-banner" data-testid="live-banner" data-kind={view.banner.kind} role="status">
-            {view.banner.kind !== "outside" && <span className="spinner" aria-hidden="true" />}
+            <span className="spinner" aria-hidden="true" />
             <span>{view.banner.text}</span>
           </div>
         )}
@@ -289,31 +378,20 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   );
 }
 
-function pageAt(element: HTMLElement, clientX: number, clientY: number): PagePoint | null {
-  return toPage(clientX, clientY, element.getBoundingClientRect(), VIEWPORT);
-}
-
-function LiveMarker({ outside }: { outside: boolean }) {
+function LiveMarker() {
   return (
     <span className="live-marker" data-testid="live-marker" title="This is the real product, not the show">
       <i className="live-dot" aria-hidden="true" />
       Live
-      <span className="live-long live-marker-note">{outside ? "· changed for you" : "· the real product"}</span>
+      <span className="live-long live-marker-note">· the real product</span>
     </span>
   );
 }
 
 function KeysChip({ captured, onTake, onGiveBack }: { captured: boolean; onTake: () => void; onGiveBack: () => void }) {
+  const label = captured ? "Your keys go to the page. Press Esc twice, or click here, to give them back to the show" : "Type into the page";
   return (
-    <button
-      type="button"
-      className="live-keys"
-      data-testid="live-keys"
-      data-captured={captured || undefined}
-      title={captured ? "Your keys go to the page. Press Esc twice, or click here, to use them for the show again" : "Send your keys to the page"}
-      onMouseDown={keepFocus}
-      onClick={captured ? onGiveBack : onTake}
-    >
+    <button type="button" className="live-keys" data-testid="live-keys" data-captured={captured || undefined} aria-label={label} title={label} onMouseDown={keepFocus} onClick={captured ? onGiveBack : onTake}>
       <KeyboardIcon />
       <span className="live-long">{captured ? "Keys go to the page · Esc Esc to stop" : "Type into the page"}</span>
       <span className="live-medium">{captured ? "Esc Esc" : "Type"}</span>
@@ -321,11 +399,11 @@ function KeysChip({ captured, onTake, onGiveBack }: { captured: boolean; onTake:
   );
 }
 
-function LivePill({ pill, onTry, onRetry }: { pill: Pill; onTry: () => void; onRetry: () => void }) {
+function LivePill({ pill, onClick }: { pill: Pill; onClick: (pill: Pill, event: MouseEvent) => void }) {
   const content = (
     <>
       <i className="live-dot" aria-hidden="true" />
-      <span className="live-wide">{pill.text}</span>
+      <span className="live-wide live-pill-text">{pill.text}</span>
       <span className="live-narrow">{pill.short}</span>
     </>
   );
@@ -337,7 +415,7 @@ function LivePill({ pill, onTry, onRetry }: { pill: Pill; onTry: () => void; onR
     );
   }
   return (
-    <button type="button" className="live-pill" data-testid="live-pill" data-tone={pill.tone} title={pill.title} onMouseDown={keepFocus} onClick={pill.action === "retry" ? onRetry : onTry}>
+    <button type="button" className="live-pill" data-testid="live-pill" data-tone={pill.tone} data-action={pill.action} title={pill.title} onMouseDown={keepFocus} onClick={(event) => onClick(pill, event)}>
       {content}
     </button>
   );
@@ -345,37 +423,34 @@ function LivePill({ pill, onTry, onRetry }: { pill: Pill; onTry: () => void; onR
 
 function LiveCover({ cover, onRetry, onBack }: { cover: Cover; onRetry: () => void; onBack: () => void }) {
   const busy = cover.kind === "going";
-  const card: ReactNode = (
-    <div className="live-card" role={busy ? "status" : "alert"} onClick={(event) => event.stopPropagation()}>
-      <div className="live-card-title">
-        {busy && <span className="spinner" aria-hidden="true" />}
-        {cover.title}
-      </div>
-      <p className="live-card-detail">
-        {cover.detail}
-        {cover.progress && cover.progress.total > 0 && `: step ${cover.progress.done} of ${cover.progress.total}`}
-      </p>
-      {cover.progress && (
-        <span className="loading-bar live-progress" aria-hidden="true">
-          <span style={{ width: percent(cover.progress.total === 0 ? 0 : cover.progress.done / cover.progress.total) }} />
-        </span>
-      )}
-      {cover.note && <p className="live-card-note">{cover.note}</p>}
-      <div className="live-card-actions">
-        {cover.action && (
-          <button type="button" className="control live-primary" data-testid="live-retry" onMouseDown={keepFocus} onClick={onRetry}>
-            {cover.action}
-          </button>
-        )}
-        <button type="button" className="control" data-testid="live-cancel" onMouseDown={keepFocus} onClick={onBack}>
-          Back to the show
-        </button>
-      </div>
-    </div>
-  );
   return (
     <div className="live-cover" data-testid={`live-${cover.kind}`} data-kind={cover.kind} data-live-control onClick={cover.kind === "asleep" ? onRetry : undefined}>
-      {card}
+      <div className="live-card" role={busy ? "status" : "alert"} onClick={(event) => event.stopPropagation()}>
+        <div className="live-card-title">
+          {busy && <span className="spinner" aria-hidden="true" />}
+          {cover.title}
+        </div>
+        <p className="live-card-detail">
+          {cover.detail}
+          {cover.progress && cover.progress.total > 0 && `: step ${cover.progress.done} of ${cover.progress.total}`}
+        </p>
+        {cover.progress && (
+          <span className="loading-bar live-progress" aria-hidden="true">
+            <span style={{ width: percent(cover.progress.total === 0 ? 0 : cover.progress.done / cover.progress.total) }} />
+          </span>
+        )}
+        {cover.note && <p className="live-card-note">{cover.note}</p>}
+        <div className="live-card-actions">
+          {cover.action && (
+            <button type="button" className="control live-primary" data-testid="live-retry" onMouseDown={keepFocus} onClick={onRetry}>
+              {cover.action}
+            </button>
+          )}
+          <button type="button" className="control" data-testid="live-cancel" onMouseDown={keepFocus} onClick={onBack}>
+            Back to the show
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -387,29 +462,44 @@ function LiveCanvas({ engine }: { engine: LiveEngine }) {
     const element = canvas.current;
     const context = element?.getContext("2d");
     if (!element || !context) return;
-    let asked = 0;
-    let drawn = 0;
-    let count = 0;
+    let request = 0;
+    let decoding = false;
+    let again = false;
     let stopped = false;
-    const draw = (blob: Blob) => {
-      const ticket = ++asked;
-      createImageBitmap(blob).then(
-        (bitmap) => {
-          if (stopped || ticket < drawn) return bitmap.close();
-          drawn = ticket;
-          context.drawImage(bitmap, 0, 0, element.width, element.height);
-          bitmap.close();
-          count++;
-          element.dataset.frames = String(count);
-        },
-        () => {},
-      );
+    let count = 0;
+    let drawn: Blob | null = null;
+    const schedule = () => {
+      if (request === 0 && !stopped) request = requestAnimationFrame(() => void draw());
     };
-    if (engine.frame) draw(engine.frame);
-    const stop = engine.onFrame(draw);
+    const draw = async (): Promise<void> => {
+      request = 0;
+      if (decoding) {
+        again = true;
+        return;
+      }
+      const blob = engine.frame;
+      if (stopped || !blob || blob === drawn) return;
+      decoding = true;
+      const bitmap = await createImageBitmap(blob).catch(() => null);
+      drawn = blob;
+      decoding = false;
+      if (bitmap && !stopped) {
+        context.drawImage(bitmap, 0, 0, element.width, element.height);
+        count++;
+        element.dataset.frames = String(count);
+      }
+      bitmap?.close();
+      if (again) {
+        again = false;
+        schedule();
+      }
+    };
+    schedule();
+    const stop = engine.onFrame(schedule);
     return () => {
       stopped = true;
       stop();
+      if (request !== 0) cancelAnimationFrame(request);
     };
   }, [engine]);
 
