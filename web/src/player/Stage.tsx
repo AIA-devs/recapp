@@ -20,18 +20,20 @@ export function Stage({ layout, viewport, screen, side }: { layout: StageLayout;
   );
 }
 
-export function BrowserFrame({ address, children }: { address: string; children: ReactNode }) {
+export function BrowserFrame({ address, live, before, after, children }: { address: string; live?: boolean; before?: ReactNode; after?: ReactNode; children: ReactNode }) {
   return (
-    <div className="browser">
+    <div className="browser" data-live={live || undefined}>
       <div className="address">
         <span className="lights" aria-hidden="true">
           <i />
           <i />
           <i />
         </span>
+        {before}
         <span className="address-text" data-testid="address">
           {address}
         </span>
+        {after}
       </div>
       {children}
     </div>

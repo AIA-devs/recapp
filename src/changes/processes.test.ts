@@ -19,7 +19,8 @@ test("finds what a run started by its mark, even after it left the run's process
   escaped.unref();
   other.unref();
   try {
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const deadline = Date.now() + 5000;
+    while (markedProcesses(mark).length === 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
     const found = markedProcesses(mark);
     assert.deepEqual(
       found.map((item) => item.pid),

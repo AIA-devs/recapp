@@ -683,7 +683,7 @@ test("starts the recap of the changes once, scoped to the confirmed requests, an
   );
   assert.deepEqual(made.body, { id: "ffff0001", url: `http://localhost:${port}/r/ffff0001` });
   assert.deepEqual(twice.body, made.body);
-  assert.deepEqual(started, [{ session: { agent: "claude-code", sessionId: "copy-now", cwd: recap.session.cwd }, options: { model: "sonnet", language: null }, scope: { kind: "changes", from: "abcd1234", requests: ["Green"] } }]);
+  assert.deepEqual(started, [{ session: { agent: "claude-code", sessionId: "copy-now", cwd: recap.session.cwd }, options: { ...recap.options }, scope: { kind: "changes", from: "abcd1234", requests: ["Green"] } }]);
   assert.equal((await json("/changes/recap", "POST", {})).status, 200);
   const first = recaps.get("ffff0001") as Recap;
   first.stages = [{ name: "brief", status: "failed", note: null, error: "RECAPP was restarted before this step finished", startedAt: null, finishedAt: null }];
