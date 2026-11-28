@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { IssueSink } from "./issues.js";
 import type { CameraRegion, CommonFrame, Motion } from "./frame.js";
+import type { SelectionSource } from "./selection.js";
 import type { ActionSeed, StepTimeline } from "./timeline.js";
 
 export interface StepBase {
@@ -74,6 +75,16 @@ export interface CameraState {
   p: number;
 }
 
+export interface Spot {
+  x: number;
+  y: number;
+}
+
+export type Shape =
+  | { id: string; form: "body"; rect: Rect; radius: number }
+  | { id: string; form: "line"; points: readonly Spot[]; areas: readonly Rect[] }
+  | { id: string; form: "inset"; rect: Rect };
+
 export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   readonly element: SVGGElement;
   readonly world: SVGGElement;
@@ -83,6 +94,8 @@ export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   obstacles(step: number): Obstacles;
   fits(aspect: number): boolean;
   draw(frame: F, camera: CameraState): void;
+  shapes?(at: ViewAt<F>): Shape[];
+  back?(at: ViewAt<F>): Spot | null;
   destroy(): void;
 }
 
@@ -94,6 +107,7 @@ export interface SceneEngine<F extends TemplateFrame = TemplateFrame> {
   frame(step: number, t: number, timeline: StepTimeline, motion: Motion): F;
   leaving(step: number, t: number, motion: Motion): F;
   createView(env: ViewEnv): SceneView<F>;
+  readonly selection?: SelectionSource<F>;
 }
 
 export interface TemplateDefinition {
