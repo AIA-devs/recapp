@@ -3,7 +3,8 @@ import type { SpokenPart } from "../ask/types.js";
 import type { Recap } from "../recap.js";
 import { BRIDGE_LINES, bridgeKept, bridgeSpoken } from "./bridge.js";
 import { spoken } from "./cache.js";
-import { guideTargetOf, guideTextOf, keptGuideLine, withGuideLine } from "./guide.js";
+import { guideTargetOf, guideTextOf } from "./guide.js";
+import { guideTexts, keptOwnLines, recordBridgeLines, recordOwnLines } from "./own.js";
 import { voiceProvider } from "./config.js";
 import { debugging, keepHeard } from "./heard.js";
 import { recapLanguage } from "./language.js";
@@ -94,31 +95,20 @@ export function voiceRoutes(options: VoiceRoutesOptions): VoiceRoutes {
   async function ownLines(recap: Recap, texts: readonly string[], what: string): Promise<SpokenPart[]> {
     const narration = recap.narration;
     if (!narration || narration.clips.length === 0) return [];
-    const owner = { provider: narration.provider, voiceId: narration.voiceId };
-    const kept = texts.map((text) => keptGuideLine(recap.guide, owner, text));
+    const kept = keptOwnLines(recap, texts);
     if (kept.every((line) => line !== null)) return kept as SpokenPart[];
     const voice = await (options.voiceFor ?? ((voiceId: string) => voiceProvider({ ...process.env, RECAPP_VOICE_ID: voiceId })))(narration.voiceId).catch(() => null);
-    if (!voice || voice.name !== narration.provider) return [];
+    if (!voice) return [];
     try {
-      const lines: SpokenPart[] = [];
-      for (const [index, text] of texts.entries()) {
-        const found = kept[index];
-        if (found) {
-          lines.push(found);
-          continue;
-        }
-        const made = await spoken(voice, text, { language: "en", home: options.home });
-        const line = { file: made.file, durationMs: made.durationMs, text, ...(made.words && made.words.length > 0 ? { words: made.words } : {}) };
-        recap.guide = withGuideLine(recap.guide, owner, line);
-        lines.push(line);
-      }
-      await options.store.save?.(recap);
-      return lines;
+      const recorded = await recordOwnLines(recap, voice, texts, { home: options.home });
+      if (recorded.made > 0) await options.store.save?.(recap);
+      return recorded.lines;
     } catch (error) {
       console.error(`${what} of recap ${recap.id} could not be spoken:`, error instanceof Error ? error.message : error);
       return [];
     }
   }
+
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     const address = new URL(req.url ?? "/", "http://recapp.local");
@@ -156,12 +146,7 @@ export function voiceRoutes(options: VoiceRoutesOptions): VoiceRoutes {
         return true;
       }
       try {
-        const lines = [];
-        for (const text of BRIDGE_LINES) {
-          const made = await spoken(voice, text, { language: "en", home: options.home });
-          lines.push({ file: made.file, durationMs: made.durationMs, text, ...(made.words && made.words.length > 0 ? { words: made.words } : {}) });
-        }
-        recap.bridge = { provider: voice.name, voiceId: narration.voiceId, lines };
+        const { lines } = await recordBridgeLines(recap, voice, { home: options.home });
         await options.store.save?.(recap);
         sendJson(res, 200, { lines });
       } catch (error) {
@@ -176,6 +161,10 @@ export function voiceRoutes(options: VoiceRoutesOptions): VoiceRoutes {
       const recap = options.store.get(guide[1] ?? "");
       if (!recap) throw new Refusal(404, "No such recap");
       if (method !== "GET") throw new Refusal(405, "Use GET");
+      if (!address.searchParams.has("point")) {
+        sendJson(res, 200, { lines: await ownLines(recap, guideTexts(recap.presentation), "The lines about the visuals") });
+        return true;
+      }
       const asked = guideTargetOf(address.searchParams);
       if (!asked) throw new Refusal(400, 'Name a "point" and either the "open" nodes or the "pick"ed element');
       const text = guideTextOf(recap.presentation?.points[asked.pointIndex]?.scene?.visual.data, asked.target);
