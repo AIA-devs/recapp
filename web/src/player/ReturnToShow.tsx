@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { resumeMoment } from "../../../src/player/resume.js";
 import { ReturnPoint } from "../../../src/player/returnPoint.js";
 import { clock } from "../format";
 import { keepFocus } from "./focus";
@@ -38,22 +39,24 @@ function store(recapId: string, at: number | null): void {
 }
 
 export function ReturnProvider({ recapId, children }: { recapId: string; children: ReactNode }) {
-  const player = useShowControls()?.player ?? null;
+  const controls = useShowControls();
+  const player = controls?.player ?? null;
+  const show = controls?.show ?? null;
   const [point, setPoint] = useState<ReturnPoint | null>(null);
 
   useEffect(() => {
-    if (!player) {
+    if (!player || !show) {
       setPoint(null);
       return;
     }
-    const created = new ReturnPoint(player, stored(recapId));
+    const created = new ReturnPoint(player, stored(recapId), (time) => resumeMoment(show, time));
     const stop = created.subscribe(() => store(recapId, created.get()));
     setPoint(created);
     return () => {
       stop();
       created.destroy();
     };
-  }, [player, recapId]);
+  }, [player, show, recapId]);
 
   return <ReturnContext.Provider value={point}>{children}</ReturnContext.Provider>;
 }
