@@ -110,10 +110,6 @@ pre {
   color: var(--color-ink);
 }
 
-.sphere[data-tone="accent"] {
-  color: var(--color-accent);
-}
-
 .brand {
   display: inline-flex;
   flex: none;

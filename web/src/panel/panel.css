@@ -12,9 +12,9 @@
 
 .recap-page {
   --panel-open-time: 420ms;
-  --panel-close-time: 340ms;
-  --panel-open-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --panel-close-ease: cubic-bezier(0.45, 0, 0.15, 1);
+  --panel-close-time: 320ms;
+  --panel-open-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --panel-close-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --panel-fade-time: 160ms;
   --panel-slide: 100%;
 }
