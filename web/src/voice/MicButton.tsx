@@ -240,7 +240,7 @@ export function PanelToggle() {
   const changes = useChangesState();
   if (!voice) return null;
   const waiting = voice.panelOpen ? 0 : waitingCount(changes.changes);
-  const label = voice.panelOpen ? "Hide the panel" : `Show the brief, the questions and the changes${waiting > 0 ? `, ${waiting} waiting to be sent` : ""}`;
+  const label = voice.panelOpen ? "Hide the panel" : `Show the questions and the changes${waiting > 0 ? `, ${waiting} waiting to be sent` : ""}`;
   return (
     <button
       type="button"

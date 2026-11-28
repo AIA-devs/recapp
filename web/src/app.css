@@ -1048,6 +1048,7 @@ pre {
   gap: var(--space-0);
   min-width: 0;
   max-width: var(--size-position);
+  transition: max-width 320ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .position-point {
@@ -1216,6 +1217,7 @@ pre {
 .volume {
   --volume-fill: 100%;
   width: var(--size-volume);
+  transition: width 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease, visibility 0s linear 0s;
   height: var(--size-track);
   margin: 0;
   background: transparent;
@@ -1373,7 +1375,11 @@ pre {
 
 @container bar (max-width: 1180px) {
   .volume {
-    display: none;
+    width: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: width 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 160ms ease, visibility 0s linear 320ms;
   }
 
   .position {

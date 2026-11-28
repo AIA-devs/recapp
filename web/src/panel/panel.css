@@ -25,13 +25,17 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 0px;
   grid-template-rows: minmax(0, 1fr);
-  overflow: hidden;
+  overflow: clip;
   transition: grid-template-columns var(--panel-close-time) var(--panel-close-ease);
 }
 
 .recap-page[data-playable][data-panel="open"] > .recap-split {
   grid-template-columns: minmax(0, 1fr) var(--size-panel);
   transition: grid-template-columns var(--panel-open-time) var(--panel-open-ease);
+}
+
+.recap-page:not([data-playable]) {
+  overflow-x: clip;
 }
 
 .recap-page:not([data-playable]) > .recap-split {
