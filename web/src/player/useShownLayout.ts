@@ -17,6 +17,6 @@ export function useShownLayout(): StageLayout | null {
   const live = useLive();
   const chosen = useSyncExternalStore(controls?.stage.subscribe ?? noSubscription, controls?.stage.get ?? noChoice);
   if (!moment) return null;
-  const pageInUse = live?.view === "going" || live?.view === "live";
+  const pageInUse = live?.view === "live";
   return shownLayout(moment.frame.layout, { pageInUse, chosen, time: moment.state.time, playing: moment.state.status === "playing" });
 }

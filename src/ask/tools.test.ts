@@ -56,7 +56,7 @@ test("brings the page to the moment of the question before the first look", asyn
   assert.match(result.text, /^Address: http:\/\/localhost:4870\/\nTitle: Idea board\n/);
   assert.match(result.text, /button "Vote for Dark mode"/);
   await answer.call("look_at_page", {});
-  assert.deepEqual(live.calls, ["status", "restore 1", "look", "look"]);
+  assert.deepEqual(live.calls, ["restore 1", "look", "look"]);
 });
 
 test("does not act while the page is still being brought to the moment", async () => {
@@ -74,43 +74,29 @@ test("does not act while the page is still being brought to the moment", async (
     answer.call("act_on_page", { action: "click", find: "role", role: "button", query: "Vote for Dark mode", text: "Vote" }),
   ]);
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.deepEqual(live.calls, ["status", "restore 1"]);
+  assert.deepEqual(live.calls, ["restore 1"]);
   release();
   await both;
-  assert.equal(live.calls.indexOf("restored"), 2);
+  assert.equal(live.calls.indexOf("restored"), 1);
   assert.equal(live.calls.filter((call) => call.startsWith("restore ")).length, 1);
 });
 
-test("goes on with the page when its status cannot be read", async () => {
+test("goes on with the page when it cannot be brought to the moment", async () => {
   const live = new FakeLivePage();
-  let broken = true;
-  const status = live.status.bind(live);
-  live.status = () => {
-    if (broken) throw new Error("The session is closing");
-    return status();
-  };
+  live.restore = () => Promise.reject(new Error("The session is closing"));
   const { tools: answer } = tools(live);
   const first = await answer.call("look_at_page", {});
   assert.equal(first.isError, false);
   assert.match(first.text, /^The page could not be brought to the moment of the question: The session is closing\nAddress:/);
-  broken = false;
   const second = await answer.call("act_on_page", { action: "press", value: "Enter", text: "Press Enter" });
   assert.equal(second.isError, false);
   assert.match(second.text, /^Done: Press Enter\./);
 });
 
-test("leaves the page alone when the viewer has used it since, or it is already there", async () => {
-  const touched = new FakeLivePage();
-  touched.current = { ...touched.current, snapshotId: 0, offScript: true };
-  await tools(touched).tools.call("look_at_page", {});
-  assert.deepEqual(touched.calls, ["status", "look"]);
-  const there = new FakeLivePage();
-  there.current = { ...there.current, snapshotId: 1 };
-  await tools(there).tools.call("look_at_page", {});
-  assert.deepEqual(there.calls, ["status", "look"]);
+test("leaves the page where it is when the question was asked at no snapshot of the show", async () => {
   const before = new FakeLivePage();
   await tools(before, { ...at, snapshotId: null }).tools.call("look_at_page", {});
-  assert.deepEqual(before.calls, ["status", "look"]);
+  assert.deepEqual(before.calls, ["look"]);
 });
 
 test("acts on the page with the fields of a do beat, and keeps a picture of the page after it", async () => {
@@ -120,7 +106,7 @@ test("acts on the page with the fields of a do beat, and keeps a picture of the 
   assert.equal(result.isError, false);
   assert.match(result.text, /^Done: Vote for Dark mode\. The page is at http:\/\/localhost:4870\/\.\n\nAddress:/);
   assert.deepEqual(live.acted, [{ kind: "do", text: "Vote for Dark mode", action: "click", find: "role", role: "button", query: "Vote for Dark mode", value: "" }]);
-  assert.deepEqual(live.calls, ["status", "restore 1", "act click", "screenshot", "look"]);
+  assert.deepEqual(live.calls, ["restore 1", "act click", "screenshot", "look"]);
   assert.deepEqual(actions, [{ text: "Vote for Dark mode", picture: Buffer.from("picture 1") }]);
   const opened = await answer.call("act_on_page", { action: "goto", value: "/ideas?sort=new#top", text: "" });
   assert.match(opened.text, /^Done: goto \/ideas\?sort=new#top\. The page is at http:\/\/localhost:4870\/, which answered 200\./);
