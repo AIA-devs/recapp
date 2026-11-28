@@ -1,4 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
+import type { LocalAgent } from "../../../src/agents/types.js";
+import { COLLECT_MODE } from "../../../src/changes/feedback.js";
+import type { Plan, PlannedRoute } from "../../../src/changes/handoff.js";
 import { CHANGE_EVENTS, ChangeList, parseChangeMessage, type ChangesState } from "../../../src/changes/list.js";
 import { refusalOf } from "../../../src/changes/refusal.js";
 import type { Frozen, WorkSettings } from "../../../src/changes/review.js";
@@ -17,6 +20,7 @@ export type Done<T = null> = { ok: true; value: T } | { ok: false; status: numbe
 export interface Refused {
   changed: Mismatch[];
   mode: string | null;
+  agents: LocalAgent[] | null;
 }
 
 export interface ChangesValue {
@@ -26,6 +30,7 @@ export interface ChangesValue {
   edit(id: string, text: string): Promise<Done<ChangeRequest>>;
   remove(id: string): Promise<Done>;
   settings(): Promise<Done<WorkSettings>>;
+  plan(ids: string[]): Promise<Done<Plan>>;
   send(frozen: Frozen): Promise<Done<string> & { refused?: Refused }>;
   newRecap(): Promise<Done<string>>;
 }
@@ -67,12 +72,36 @@ async function call<T>(url: string, method: string, body?: unknown): Promise<Don
   return { ok: false, status: response.status, error: refusalOf(response.status, (parsed as { error?: unknown } | null)?.error), body: parsed };
 }
 
+function isAgent(value: unknown): value is LocalAgent {
+  const raw = (typeof value === "object" && value !== null ? value : {}) as Partial<LocalAgent>;
+  return (
+    typeof raw.id === "string" &&
+    typeof raw.name === "string" &&
+    (raw.kind === "running" || raw.kind === "thread" || raw.kind === "new") &&
+    typeof raw.origin === "boolean" &&
+    typeof raw.status === "string" &&
+    typeof raw.holds === "boolean" &&
+    (raw.problem === null || typeof raw.problem === "string") &&
+    (raw.where === null || typeof raw.where === "string") &&
+    (raw.cwd === null || typeof raw.cwd === "string")
+  );
+}
+
+function agentsOf(value: unknown): LocalAgent[] | null {
+  return Array.isArray(value) && value.every(isAgent) ? value.map((agent) => ({ ...agent, requests: Array.isArray(agent.requests) ? agent.requests : [] })) : null;
+}
+
+function isRoute(value: unknown): value is PlannedRoute {
+  const raw = (typeof value === "object" && value !== null ? value : {}) as Partial<PlannedRoute>;
+  return typeof raw.id === "string" && typeof raw.agent === "string" && typeof raw.reason === "string" && typeof raw.brief === "string";
+}
+
 function refusedOf(body: unknown): Refused {
-  const raw = (typeof body === "object" && body !== null ? body : {}) as { changed?: unknown; mode?: unknown };
+  const raw = (typeof body === "object" && body !== null ? body : {}) as { changed?: unknown; mode?: unknown; agents?: unknown };
   const changed = Array.isArray(raw.changed)
     ? raw.changed.filter((item): item is Mismatch => typeof item === "object" && item !== null && typeof (item as Mismatch).id === "string" && typeof (item as Mismatch).reason === "string")
     : [];
-  return { changed, mode: typeof raw.mode === "string" ? raw.mode : null };
+  return { changed, mode: typeof raw.mode === "string" ? raw.mode : null, agents: agentsOf(raw.agents) };
 }
 
 function isSettings(value: unknown): value is WorkSettings {
@@ -166,16 +195,29 @@ export function ChangesProvider({ recap, children }: { recap: RecapView; childre
   const settings = useCallback(async (): Promise<Done<WorkSettings>> => {
     const done = await call<unknown>(changesUrl(recapId, "/permissions"), "GET");
     if (!done.ok) return done;
-    return isSettings(done.value) ? { ok: true, value: done.value } : { ok: false, status: null, error: "RECAPP did not say how the copy would work." };
+    return isSettings(done.value) ? { ok: true, value: done.value } : { ok: false, status: null, error: "RECAPP did not say how the agents would work." };
   }, [recapId]);
+
+  const plan = useCallback(
+    async (ids: string[]): Promise<Done<Plan>> => {
+      const done = await call<{ agents?: unknown; routes?: unknown }>(changesUrl(recapId, "/plan"), "POST", { ids });
+      if (!done.ok) return done;
+      const agents = agentsOf(done.value?.agents);
+      const routes = done.value?.routes;
+      if (!agents || !Array.isArray(routes) || !routes.every(isRoute)) return { ok: false, status: null, error: "RECAPP did not say which agent gets each change." };
+      return { ok: true, value: { agents, routes } };
+    },
+    [recapId],
+  );
 
   const send = useCallback(
     async (frozen: Frozen): Promise<Done<string> & { refused?: Refused }> => {
+      const shown = frozen.mode === COLLECT_MODE ? { prompt: frozen.prompt } : { routes: frozen.routes, prompts: frozen.prompts };
       const done = await call<{ runId?: unknown }>(changesUrl(recapId, "/send"), "POST", {
         ids: frozen.items.map((item) => item.id),
         texts: frozen.items.map((item) => item.text),
         mode: frozen.mode,
-        prompt: frozen.prompt,
+        ...shown,
       });
       if (!done.ok) return done.status === 409 ? { ...done, refused: refusedOf(done.body) } : done;
       return { ok: true, value: typeof done.value?.runId === "string" ? done.value.runId : "" };
@@ -190,7 +232,7 @@ export function ChangesProvider({ recap, children }: { recap: RecapView; childre
     return typeof id === "string" ? { ok: true, value: id } : { ok: false, status: null, error: "RECAPP did not say which recap it started." };
   }, [recapId]);
 
-  const value = useMemo<ChangesValue>(() => ({ recap, list, add, edit, remove, settings, send, newRecap }), [recap, list, add, edit, remove, settings, send, newRecap]);
+  const value = useMemo<ChangesValue>(() => ({ recap, list, add, edit, remove, settings, plan, send, newRecap }), [recap, list, add, edit, remove, settings, plan, send, newRecap]);
 
   return <ChangesContext.Provider value={value}>{children}</ChangesContext.Provider>;
 }
