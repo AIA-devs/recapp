@@ -104,6 +104,7 @@ class SlowClient {
   readonly written: string[] = [];
   writableLength = 0;
   destroyed = false;
+  ended = false;
   keepAlive: number | null = null;
   readonly socket = { setKeepAlive: (_enable: boolean, delay: number) => void (this.keepAlive = delay) };
   private onClose: (() => void) | null = null;
@@ -117,6 +118,7 @@ class SlowClient {
     return false;
   }
   end() {
+    this.ended = true;
     this.onClose?.();
   }
   destroy() {
@@ -155,7 +157,9 @@ test("lets a new stream of a recap replace its oldest one, and keeps its socket 
   assert.equal(hub.open("recap", two, []), true);
   assert.equal(hub.open("other", other, []), true);
   assert.equal(hub.open("recap", three, []), true);
-  assert.equal(one.destroyed, true);
+  assert.equal(one.ended, true);
+  assert.equal(one.written[one.written.length - 1], 'event: closed\ndata: {"reason":"replaced"}\n\n');
+  assert.equal(two.ended, false);
   assert.equal(two.destroyed, false);
   assert.equal(other.destroyed, false);
   assert.equal(hub.count("recap"), 2);

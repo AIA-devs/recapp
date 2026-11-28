@@ -512,6 +512,10 @@ test("limits the questions waiting, and lets a new event stream replace the olde
   assert.equal(second.response.status, 200);
   assert.equal(third.response.status, 200);
   await first.until(() => first.ended());
+  assert.deepEqual(
+    first.frames.filter((frame) => frame.event === "closed").map((frame) => frame.data),
+    [{ reason: "replaced" }],
+  );
   release();
   second.close();
   third.close();

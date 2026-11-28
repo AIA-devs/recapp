@@ -3,7 +3,7 @@ import type { AskEvent } from "./types.js";
 
 const HEARTBEAT_MS = 15_000;
 const RETRY_MS = 2000;
-export const STREAMS_PER_RECAP = 6;
+export const STREAMS_PER_RECAP = 12;
 export const MAX_STREAMS = 64;
 export const MAX_BUFFERED_BYTES = 1024 * 1024;
 const KEEPALIVE_MS = 30_000;
@@ -84,7 +84,8 @@ export class EventHub {
       if (oldest) {
         own.delete(oldest);
         this.total--;
-        oldest.destroy();
+        oldest.write(sseMessage({ event: "closed", data: { reason: "replaced" } }));
+        oldest.end();
       }
     }
     if (this.total >= this.maxStreams) return false;

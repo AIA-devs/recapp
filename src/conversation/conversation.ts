@@ -1,6 +1,11 @@
-import type { AnswerDelta, PlayerSeek, Question, QuestionStatus } from "../ask/types.js";
+import type { AnswerDelta, PlayerSeek, Question, QuestionStatus, StreamClosed } from "../ask/types.js";
+import type { PlayerStatus } from "../player/controller.js";
 
-export type StreamMessage = { event: "question"; data: Question } | { event: "answer"; data: AnswerDelta } | { event: "player"; data: PlayerSeek };
+export type StreamMessage =
+  | { event: "question"; data: Question }
+  | { event: "answer"; data: AnswerDelta }
+  | { event: "player"; data: PlayerSeek }
+  | { event: "closed"; data: StreamClosed };
 
 export type AnswerChange =
   | { kind: "text"; id: string; added: string; answer: string }
@@ -60,6 +65,7 @@ export function parseStreamMessage(event: string, data: string): StreamMessage |
   if (event === "player") {
     return isObject(parsed) && typeof parsed.seek === "number" && Number.isFinite(parsed.seek) ? { event, data: { seek: parsed.seek } } : null;
   }
+  if (event === "closed") return isObject(parsed) && parsed.reason === "replaced" ? { event, data: { reason: "replaced" } } : null;
   return null;
 }
 
@@ -69,6 +75,11 @@ export function isOpen(question: Question): boolean {
 
 export function answering(questions: readonly Question[]): Question | null {
   return questions.find((question) => question.status === "answering") ?? null;
+}
+
+export function followsPointer(questions: readonly Question[], asked: ReadonlySet<string>, status: PlayerStatus): boolean {
+  const current = answering(questions);
+  return current !== null && asked.has(current.id) && status !== "playing";
 }
 
 export function aheadOf(questions: readonly Question[], id: string): number {

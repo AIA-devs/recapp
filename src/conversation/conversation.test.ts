@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Question } from "../ask/types.js";
-import { aheadOf, answering, Conversation, isQuestion, parseStreamMessage, type AnswerChange } from "./conversation.js";
+import { aheadOf, answering, Conversation, followsPointer, isQuestion, parseStreamMessage, type AnswerChange } from "./conversation.js";
 
 function question(id: string, overrides: Partial<Question> = {}): Question {
   return {
@@ -28,6 +28,8 @@ test("reads the three kinds of event and refuses malformed ones", () => {
   assert.deepEqual(parseStreamMessage("question", JSON.stringify(sample)), { event: "question", data: sample });
   assert.deepEqual(parseStreamMessage("answer", '{"id":"a1","delta":"Hi"}'), { event: "answer", data: { id: "a1", delta: "Hi" } });
   assert.deepEqual(parseStreamMessage("player", '{"seek":63500}'), { event: "player", data: { seek: 63500 } });
+  assert.deepEqual(parseStreamMessage("closed", '{"reason":"replaced"}'), { event: "closed", data: { reason: "replaced" } });
+  assert.equal(parseStreamMessage("closed", '{"reason":"bored"}'), null);
   assert.equal(parseStreamMessage("question", "{not json"), null);
   assert.equal(parseStreamMessage("question", JSON.stringify({ ...sample, status: "lost" })), null);
   assert.equal(parseStreamMessage("question", JSON.stringify({ ...sample, at: null })), null);
@@ -142,4 +144,21 @@ test("knows which question is being answered and how many are ahead", () => {
   assert.equal(aheadOf(list, "c"), 1);
   assert.equal(aheadOf(list, "d"), 2);
   assert.equal(aheadOf(list, "missing"), 0);
+});
+
+test("follows the copy's pointer only for a question this tab asked, and only while the show is not playing", () => {
+  const list = [question("a", { status: "done" }), question("b", { status: "answering" }), question("c")];
+  assert.equal(followsPointer(list, new Set(["b"]), "paused"), true);
+  assert.equal(followsPointer(list, new Set(["b"]), "waiting"), true);
+  assert.equal(followsPointer(list, new Set(["b"]), "ended"), true);
+  assert.equal(followsPointer(list, new Set(["b"]), "playing"), false);
+  assert.equal(followsPointer(list, new Set(["a", "c"]), "paused"), false);
+  assert.equal(followsPointer(list, new Set(), "paused"), false);
+  assert.equal(followsPointer([question("a", { status: "done" })], new Set(["a"]), "paused"), false);
+});
+
+test("a closed stream is not a change to the list", () => {
+  const conversation = new Conversation();
+  assert.equal(conversation.receive({ event: "closed", data: { reason: "replaced" } }), "ignored");
+  assert.equal(conversation.getQuestions().length, 0);
 });
