@@ -235,31 +235,22 @@
         },
         {
           "show": 0,
-          "text": "Search and filters: done"
-        },
-        {
-          "say": "Search and filters: done, checked on the server with curl."
+          "text": "Search and filters: done, checked on the server with curl."
         },
         {
           "show": 1,
-          "text": "Assignment: done"
-        },
-        {
-          "say": "Assignment: done. A test caught a bug, and it got fixed."
+          "text": "Assignment: done. A test caught a bug, and it got fixed."
         },
         {
           "show": 2,
-          "text": "Overdue: partly done"
-        },
-        {
-          "say": "Overdue: partly done. A ticket exactly at its limit was never tested."
+          "text": "Overdue: partly done. A ticket exactly at its limit was never tested."
         },
         {
           "show": 3,
-          "text": "Not opened in a browser"
+          "text": "And no page was opened in a browser."
         },
         {
-          "say": "And no page was opened in a browser. So let's look."
+          "say": "So let's look."
         }
       ]
     },
@@ -268,37 +259,37 @@
       "beats": [
         {
           "goto": "/",
-          "text": "Open the inbox"
+          "text": "Here's your inbox."
         },
         {
-          "say": "Here's your inbox. Stop me any time to ask, by voice or by typing."
+          "say": "Stop me any time to ask, by voice or by typing."
         },
         {
           "fill": {
             "placeholder": "Search subject, customer or conversation"
           },
           "value": "refund",
-          "text": "Search for refund"
+          "text": "I search for refund."
         },
         {
-          "say": "Refund finds three tickets, by subject or by conversation. The tabs count them: two open, one solved."
+          "say": "Three tickets, by subject or by conversation. The tabs count them: two open, one solved."
         },
         {
           "select": {
             "label": "Priority"
           },
           "value": "urgent",
-          "text": "Choose Urgent"
+          "text": "I pick Urgent,"
         },
         {
           "click": {
             "role": "button",
             "name": "Open"
           },
-          "text": "Click the Open tab"
+          "text": "then the Open tab."
         },
         {
-          "say": "Urgent and open: two. It's all in the address, so a link shows a teammate exactly this."
+          "say": "Two left. It's all in the address, so a link shows a teammate exactly this."
         }
       ]
     },
@@ -310,17 +301,17 @@
             "role": "link",
             "name": "#1054 Charged twice for my November box"
           },
-          "text": "Open Priya's ticket"
+          "text": "Here's Priya's ticket."
         },
         {
-          "say": "Priya was charged twice, and nobody has her ticket. Give it to Maya: that's you."
+          "say": "She was charged twice, and nobody has it. Give it to Maya: that's you."
         },
         {
           "select": {
             "label": "Assignee"
           },
           "value": "maya",
-          "text": "Assign it to Maya"
+          "text": "I assign it to Maya."
         },
         {
           "say": "Saved on the server, which refuses anyone who isn't on the team."
@@ -330,14 +321,14 @@
             "role": "link",
             "name": "Back to inbox"
           },
-          "text": "Back to the inbox"
+          "text": "Back to the inbox,"
         },
         {
           "click": {
             "role": "button",
             "name": "Mine"
           },
-          "text": "Show Mine"
+          "text": "and Mine."
         },
         {
           "say": "Mine has four now: Priya's on top, with your initials in the Owner column."
@@ -352,13 +343,13 @@
             "role": "button",
             "name": "All tickets"
           },
-          "text": "Show all tickets"
+          "text": "Back to all tickets."
         },
         {
           "hover": {
             "css": ".overdue-badge"
           },
-          "text": "Point at the first overdue badge"
+          "text": "Look at the top row."
         },
         {
           "say": "Broken promises come first, with how long the customer has waited."
@@ -368,7 +359,7 @@
             "role": "button",
             "name": "Overdue"
           },
-          "text": "Turn on the Overdue filter"
+          "text": "I turn on the Overdue filter."
         },
         {
           "say": "Five are overdue. In the thread, a reply to one cleared its mark: five became four."
@@ -728,52 +719,31 @@
         },
         {
           "show": 0,
-          "text": "One request, the file read fresh"
-        },
-        {
-          "say": "Each filter change is one request, and the server reads the tickets fresh from its file."
+          "text": "Each filter change is one request, and the server reads the tickets fresh from its file."
         },
         {
           "show": 1,
-          "text": "All in one endpoint"
-        },
-        {
-          "say": "All of the work happens in one place, the list endpoint. Let's look inside."
+          "text": "All the work happens in the list endpoint. Let's look inside."
         },
         {
           "show": 2,
-          "text": "Inside the list endpoint"
-        },
-        {
-          "say": "Inside, it keeps tickets that match the priority and every search word, then applies status, view and overdue."
+          "text": "Inside, it keeps tickets that match the priority and every search word, then applies status, view and overdue."
         },
         {
           "show": 3,
-          "text": "Counting the tabs"
-        },
-        {
-          "say": "Each row of tabs is counted with every filter but its own, so a tab shows what it would list."
+          "text": "Each row of tabs is counted with every filter but its own, so a tab shows what it would list."
         },
         {
           "show": 4,
-          "text": "Overdue, worked out every time"
-        },
-        {
-          "say": "Overdue is worked out on every request, never stored: open, the customer wrote last, and waiting past the limit for its priority."
+          "text": "Overdue is worked out on every request, never stored: open, the customer wrote last, and waiting past the limit for its priority."
         },
         {
           "show": 5,
-          "text": "Back to the page"
-        },
-        {
-          "say": "The page gets two tickets back, with the overdue one on top."
+          "text": "The page gets two tickets back, with the overdue one on top."
         },
         {
           "show": 6,
-          "text": "The other branch: assigning"
-        },
-        {
-          "say": "The other branch is assigning: one POST, checked against the team, saved to the same file."
+          "text": "The other branch is assigning: one POST, checked against the team, saved to the same file."
         }
       ]
     },

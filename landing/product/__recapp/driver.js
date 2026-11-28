@@ -1,4 +1,4 @@
-(function driver(config, planScroll, scrollOf) {
+(function driver(config, view) {
     const scope = window;
     if (scope.__recappDriver)
         return;
@@ -368,17 +368,87 @@
     function locate(target) {
         return matches(target)[0] ?? null;
     }
-    let scrolling = Promise.resolve();
-    function reveal(el, smooth) {
-        const run = scrolling.then(async () => {
-            const page = scrollOf(el);
-            for (const move of planScroll(page.view(), config.scroll, smooth))
-                await page.move(move);
-        });
-        scrolling = run.catch(() => { });
-        return run;
+    function shift(start, size, shownStart, shownSize) {
+        const end = start + size;
+        const shownEnd = shownStart + shownSize;
+        const seen = Math.min(end, shownEnd) - Math.max(start, shownStart);
+        if (seen >= size - 0.5 || seen >= shownSize - 0.5)
+            return 0;
+        if (seen <= 0)
+            return start + size / 2 - (shownStart + shownSize / 2);
+        const farEdge = (end > shownEnd && size < shownSize) || (end < shownEnd && size > shownSize);
+        return farEdge ? end - shownEnd : start - shownStart;
     }
-    async function waitFor(target, what, smooth) {
+    function reveal(el) {
+        const native = el.scrollIntoViewIfNeeded;
+        if (typeof native === "function") {
+            native.call(el, true);
+            return;
+        }
+        let pinned = styleOf(el).position === "fixed";
+        for (let box = el.parentElement; box && box !== document.documentElement && box !== document.body; box = box.parentElement) {
+            const style = styleOf(box);
+            if (/^(auto|scroll|hidden)$/.test(style.overflowX) || /^(auto|scroll|hidden)$/.test(style.overflowY)) {
+                const rect = el.getBoundingClientRect();
+                const around = box.getBoundingClientRect();
+                box.scrollBy({
+                    left: shift(rect.left, rect.width, around.left + box.clientLeft, box.clientWidth),
+                    top: shift(rect.top, rect.height, around.top + box.clientTop, box.clientHeight),
+                    behavior: "instant",
+                });
+            }
+            if (style.position === "fixed")
+                pinned = true;
+        }
+        if (pinned)
+            return;
+        const rect = el.getBoundingClientRect();
+        window.scrollBy({
+            left: shift(rect.left, rect.width, 0, document.documentElement.clientWidth),
+            top: shift(rect.top, rect.height, 0, document.documentElement.clientHeight),
+            behavior: "instant",
+        });
+    }
+    const FALLBACK_SCROLL_MS = 700;
+    let gliding = 0;
+    function pageView() {
+        return { scroll: window.scrollY, height: window.innerHeight, page: Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0) };
+    }
+    function glide(to, durationMs) {
+        const ticket = ++gliding;
+        const from = window.scrollY;
+        if (Math.abs(to - from) < 1)
+            return Promise.resolve();
+        const length = durationMs > 0 ? durationMs : FALLBACK_SCROLL_MS;
+        const started = performance.now();
+        return new Promise((resolve) => {
+            const frame = () => {
+                if (ticket !== gliding)
+                    return resolve();
+                const share = Math.min(1, (performance.now() - started) / length);
+                window.scrollTo({ top: view.eased(from, to, share), left: window.scrollX, behavior: "instant" });
+                if (share >= 1)
+                    resolve();
+                else
+                    requestAnimationFrame(frame);
+            };
+            requestAnimationFrame(frame);
+        });
+    }
+    async function centre(el, durationMs) {
+        const rect = el.getBoundingClientRect();
+        const now = pageView();
+        await glide(view.aimScroll({ top: rect.top + now.scroll, height: rect.height }, now), durationMs);
+    }
+    function followResult(plan, startedAt, near) {
+        const span = view.changedSpan(near);
+        const now = pageView();
+        const wanted = view.resultScroll(span, now);
+        if (Math.abs(wanted - now.scroll) < 1)
+            return;
+        setTimeout(() => void glide(wanted, plan.durationMs), Math.max(0, startedAt + plan.afterMs - performance.now()));
+    }
+    async function waitFor(target, what, reveals = true) {
         if (target.query === "")
             throw fail("failed", `The step "${what}" does not say what to act on`);
         const started = performance.now();
@@ -393,9 +463,9 @@
                 throw fail("failed", `"${target.query}" is not something the page can be searched for: ${error instanceof Error ? error.message : String(error)}`);
             }
             if (el && visible(el)) {
-                await reveal(el, smooth);
-                if (el.isConnected)
-                    return el;
+                if (reveals)
+                    reveal(el);
+                return el;
             }
             if (performance.now() - started > config.targetTimeoutMs) {
                 const how = target.find === "role" ? `${target.role} "${target.query}"` : `${target.find} "${target.query}"`;
@@ -652,7 +722,7 @@
     function shortly(text) {
         return text.length > 80 ? `${text.slice(0, 80)}…` : text;
     }
-    async function fill(el, value, id, pace) {
+    async function fill(el, value, id, gap) {
         const field = controlOf(el);
         if (field instanceof HTMLSelectElement)
             throw fail("unsupported", "A list is chosen from, not typed into: the step should select");
@@ -676,9 +746,9 @@
             if (textIn(field) !== "")
                 throw fail("failed", `The field could not be emptied before typing: it still holds "${shortly(textIn(field))}"`);
             tell({ event: "typed", id, key: "Backspace" });
-            if (pace === "show")
-                await sleep(config.keyGapMs * 3);
         }
+        if (gap > 0)
+            await sleep(gap * 3);
         for (const char of value) {
             const chord = plain(char === "\n" ? "Enter" : char);
             if (key(field, "keydown", chord)) {
@@ -688,8 +758,8 @@
             }
             key(field, "keyup", chord);
             tell({ event: "typed", id, key: char });
-            if (pace === "show")
-                await sleep(config.keyGapMs);
+            if (gap > 0)
+                await sleep(gap);
         }
         if (typable(field)) {
             const wanted = field instanceof HTMLInputElement ? value.replace(/[\r\n]/g, "") : value.replace(/\r\n?/g, "\n");
@@ -975,12 +1045,17 @@
         const out = lines.join("\n");
         return out.length > config.outlineLimit ? `${out.slice(0, config.outlineLimit)}\n… (the page goes on)` : out;
     }
-    async function act(step, pace, id) {
+    async function act(step, pace, id, keyGapMs, result) {
+        const startedAt = performance.now();
+        if (result)
+            view.watchChanges();
+        const gap = pace !== "show" ? 0 : typeof keyGapMs === "number" && Number.isFinite(keyGapMs) && keyGapMs >= 0 ? Math.min(keyGapMs, 1000) : config.keyGapMs;
         if (step.action === "goto") {
             go(insideProduct(step.value));
             return { box: null, quiet: false, navigating: true, chosen: null, ...place() };
         }
         let box = null;
+        let near = null;
         let chosen = null;
         let limit = null;
         let list = null;
@@ -996,8 +1071,9 @@
                 list = listOf(at);
         }
         else {
-            const el = await waitFor(step, step.text, pace === "show");
+            const el = await waitFor(step, step.text);
             box = boxOf(el);
+            near = { top: box.y + window.scrollY, height: box.height };
             const control = controlOf(el);
             if (step.action === "click") {
                 const hit = topAt(el);
@@ -1005,7 +1081,7 @@
                 limit = limitOf(hit.closest("select, input")) ?? (control instanceof HTMLInputElement && control.type === "file" ? limitOf(control) : null);
             }
             else if (step.action === "fill")
-                await fill(el, step.value, id, pace);
+                await fill(el, step.value, id, gap);
             else if (step.action === "select")
                 chosen = choose(el, step.value);
             else if (step.action === "hover") {
@@ -1021,6 +1097,8 @@
         lastLimit = limit;
         changed();
         const settled = await quiet(config.settleLimitMs);
+        if (result)
+            followResult(result, startedAt, near);
         return { box, quiet: settled, navigating: leavingSoon(), chosen, list: list ?? limit?.list ?? null, limit, ...place() };
     }
     async function run(command) {
@@ -1029,13 +1107,15 @@
         }
         switch (command.type) {
             case "find": {
-                const el = await waitFor(command.target, command.target.query, true);
+                const el = await waitFor(command.target, command.target.query, command.centreMs === undefined);
+                if (command.centreMs !== undefined)
+                    await centre(el, command.centreMs);
                 const control = controlOf(el);
                 const found = { box: boxOf(el), options: control instanceof HTMLSelectElement ? optionsOf(control) : null, list: control instanceof HTMLSelectElement ? listOf(control) : null };
                 return found;
             }
             case "act":
-                return act(command.step, command.pace, command.id);
+                return act(command.step, command.pace, command.id, command.keyGapMs, command.result);
             case "look": {
                 const seen = { ...place(), viewport: { width: innerWidth, height: innerHeight }, scroll: { x: scrollX, y: scrollY }, aria: outline(), limit: lastLimit };
                 lastLimit = null;
@@ -1181,8 +1261,10 @@
     const VIEWER_INPUTS = { pointerdown: "pointer", keydown: "key", wheel: "wheel" };
     for (const type of Object.keys(VIEWER_INPUTS)) {
         window.addEventListener(type, (event) => {
-            if (event.isTrusted)
-                tell({ event: "viewer", input: VIEWER_INPUTS[type] });
+            if (!event.isTrusted)
+                return;
+            const press = event instanceof KeyboardEvent ? { key: event.key, shiftKey: event.shiftKey, altKey: event.altKey, ctrlKey: event.ctrlKey, metaKey: event.metaKey, repeat: event.repeat } : undefined;
+            tell({ event: "viewer", input: VIEWER_INPUTS[type], ...(press ? { press } : {}) });
         }, { capture: true, passive: true });
     }
     let lastPlace = "";
@@ -1240,119 +1322,98 @@
         announced = false;
         ready();
     });
-})({"protocol":1,"freshPrefixes":["hollow-oak:"],"targetTimeoutMs":4000,"keyGapMs":45,"quietMs":120,"settleLimitMs":2500,"outlineLimit":6000,"stalledMark":"data-recapp-stalled","alivePath":"/__recapp/alive","aliveGapMs":400,"leavingLimitMs":30000,"scroll":{"band":0.6,"stride":0.7,"most":6,"moveMs":180,"msPerPx":0.3,"longestMs":420,"pauseMs":180},"stageOrigin":null}, function scrollMoves(view, pace, smooth) {
-    const goal = (start, size, from, length, at, min, max) => {
-        const edge = (length * (1 - pace.band)) / 2;
-        if (start >= from + edge - 0.5 && start + size <= from + length - edge + 0.5)
-            return at;
-        const wanted = Math.round(at + start + size / 2 - (from + length / 2));
-        const to = Math.min(Math.max(wanted, min), max);
-        return Math.abs(to - at) < 1 ? at : to;
-    };
-    if (view.target.width <= 0 && view.target.height <= 0)
-        return [];
-    const target = { ...view.target };
-    const planned = [];
-    view.areas.forEach((area, index) => {
-        const left = goal(target.x, target.width, area.x, area.width, area.left, area.minLeft, area.maxLeft);
-        const top = goal(target.y, target.height, area.y, area.height, area.top, area.minTop, area.maxTop);
-        target.x -= left - area.left;
-        target.y -= top - area.top;
-        if (left !== area.left || top !== area.top)
-            planned.push({ index, area, left, top });
-    });
-    const counts = planned.reverse().map(({ area, left, top }) => {
-        const wide = Math.ceil(Math.abs(left - area.left) / Math.max(1, area.width * pace.stride));
-        const tall = Math.ceil(Math.abs(top - area.top) / Math.max(1, area.height * pace.stride));
-        return smooth ? Math.max(1, wide, tall) : 1;
-    });
-    while (counts.reduce((sum, count) => sum + count, 0) > pace.most && counts.some((count) => count > 1)) {
-        const most = counts.indexOf(Math.max(...counts));
-        counts[most] = (counts[most] ?? 1) - 1;
-    }
-    const moves = [];
-    for (const [order, { index, area, left, top }] of planned.entries()) {
-        const count = counts[order] ?? 1;
-        const ms = Math.round(Math.min(pace.longestMs, pace.moveMs + (Math.hypot(left - area.left, top - area.top) / count) * pace.msPerPx));
-        for (let step = 1; step <= count; step++) {
-            moves.push({
-                area: index,
-                left: step === count ? left : Math.round(area.left + ((left - area.left) * step) / count),
-                top: step === count ? top : Math.round(area.top + ((top - area.top) * step) / count),
-                ms: smooth ? ms : 0,
-                pauseMs: smooth ? pace.pauseMs : 0,
-            });
-        }
-    }
-    return moves.map((move, at) => (at === moves.length - 1 ? { ...move, pauseMs: 0 } : move));
-}, function pageScroll(el) {
-    const html = document.documentElement;
-    const root = document.scrollingElement ?? html;
-    const scrolls = /^(auto|scroll|hidden)$/;
-    const rootStyle = getComputedStyle(html);
-    const bodyOwn = rootStyle.overflowX !== "visible" || rootStyle.overflowY !== "visible";
-    const boxes = [];
-    let pinned = getComputedStyle(el).position === "fixed";
-    for (let box = el.parentElement; box && box !== html && !pinned; box = box.parentElement) {
-        const style = getComputedStyle(box);
-        if (box !== root && (box !== document.body || bodyOwn) && (scrolls.test(style.overflowX) || scrolls.test(style.overflowY)))
-            boxes.push(box);
-        if (style.position === "fixed")
-            pinned = true;
-    }
-    if (!pinned)
-        boxes.push(null);
-    const areaOf = (box) => {
-        const holder = box ?? root;
-        const rtl = getComputedStyle(box ?? html).direction === "rtl";
-        const wide = Math.max(0, holder.scrollWidth - holder.clientWidth);
-        const tall = Math.max(0, holder.scrollHeight - holder.clientHeight);
-        const around = box ? box.getBoundingClientRect() : null;
-        return {
-            x: around && box ? around.left + box.clientLeft : 0,
-            y: around && box ? around.top + box.clientTop : 0,
-            width: holder.clientWidth,
-            height: holder.clientHeight,
-            left: box ? box.scrollLeft : window.scrollX,
-            top: box ? box.scrollTop : window.scrollY,
-            minLeft: rtl ? -wide : 0,
-            maxLeft: rtl ? 0 : wide,
-            minTop: 0,
-            maxTop: tall,
-        };
-    };
-    const frame = () => new Promise((resolve) => {
-        const timer = setTimeout(resolve, 50);
-        requestAnimationFrame(() => {
-            clearTimeout(timer);
-            resolve();
-        });
-    });
-    return {
-        view() {
-            const rect = el.getBoundingClientRect();
-            return { target: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, areas: boxes.map(areaOf) };
-        },
-        async move(move) {
-            const box = boxes[move.area];
-            if (box === undefined)
-                return;
-            const from = box ? { left: box.scrollLeft, top: box.scrollTop } : { left: window.scrollX, top: window.scrollY };
-            const started = performance.now();
-            for (;;) {
-                const done = move.ms > 0 ? Math.min(1, (performance.now() - started) / move.ms) : 1;
-                const eased = done < 0.5 ? 2 * done * done : 1 - Math.pow(-2 * done + 2, 2) / 2;
-                const to = { left: from.left + (move.left - from.left) * eased, top: from.top + (move.top - from.top) * eased, behavior: "instant" };
-                if (box)
-                    box.scrollTo(to);
-                else
-                    window.scrollTo(to);
-                if (done >= 1)
-                    break;
-                await frame();
+})({"protocol":1,"freshPrefixes":["hollow-oak:"],"targetTimeoutMs":4000,"keyGapMs":45,"quietMs":120,"settleLimitMs":2500,"outlineLimit":6000,"stalledMark":"data-recapp-stalled","alivePath":"/__recapp/alive","aliveGapMs":400,"leavingLimitMs":30000,"stageOrigin":null}, { aimScroll: function aimScroll(target, view) {
+    const margin = view.height * 0.15;
+    const last = Math.max(0, view.page - view.height);
+    const top = target.top - view.scroll;
+    if (top >= margin && top + target.height <= view.height - margin)
+        return Math.min(last, Math.max(0, view.scroll));
+    const centred = Math.round(Math.min(last, Math.max(0, target.top + target.height / 2 - view.height / 2)));
+    return Math.abs(centred - view.scroll) < 24 ? Math.min(last, Math.max(0, view.scroll)) : centred;
+}, resultScroll: function resultScroll(result, view) {
+    const last = Math.max(0, view.page - view.height);
+    const now = Math.min(last, Math.max(0, view.scroll));
+    if (!result || result.height <= 0)
+        return now;
+    const margin = Math.min(40, view.height * 0.05);
+    const top = result.top - margin;
+    const bottom = result.top + result.height + margin;
+    let wanted = now;
+    if (bottom - top > view.height)
+        wanted = top;
+    else if (top < now)
+        wanted = top;
+    else if (bottom > now + view.height)
+        wanted = bottom - view.height;
+    const scroll = Math.round(Math.min(last, Math.max(0, wanted)));
+    return Math.abs(scroll - now) < 24 ? now : scroll;
+}, watchChanges: function watchChanges() {
+    const holder = window;
+    holder.__recappChanges?.observer.disconnect();
+    const seen = new Set();
+    const markup = (nodes) => Array.from(nodes)
+        .map((node) => (node.nodeType === 1 ? node.outerHTML : (node.textContent ?? "")))
+        .join("");
+    const observer = new MutationObserver((records) => {
+        for (const record of records) {
+            if (record.type === "childList") {
+                if (markup(record.addedNodes) === markup(record.removedNodes))
+                    continue;
+                record.addedNodes.forEach((node) => seen.add(node));
+                if (record.addedNodes.length === 0)
+                    seen.add(record.target);
             }
-            if (move.pauseMs > 0)
-                await new Promise((resolve) => setTimeout(resolve, move.pauseMs));
-        },
-    };
-});
+            else if (record.type === "attributes") {
+                if (record.target.nodeType === 1 && record.target.getAttribute(record.attributeName ?? "") === record.oldValue)
+                    continue;
+                seen.add(record.target);
+            }
+            else if (record.target.textContent !== record.oldValue)
+                seen.add(record.target);
+        }
+    });
+    observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true, characterDataOldValue: true });
+    holder.__recappChanges = { seen, observer };
+}, changedSpan: function changedSpan(near) {
+    const holder = window;
+    const watch = holder.__recappChanges;
+    if (!watch)
+        return null;
+    watch.observer.disconnect();
+    holder.__recappChanges = undefined;
+    const page = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+    const around = near ?? { top: window.scrollY, height: window.innerHeight };
+    const reach = window.innerHeight;
+    const spans = [];
+    watch.seen.forEach((node) => {
+        const element = node.nodeType === 1 ? node : node.parentElement;
+        if (!element || !element.isConnected || element === document.documentElement || element === document.body)
+            return;
+        const rect = element.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0 || rect.height >= page * 0.9)
+            return;
+        const style = getComputedStyle(element);
+        if (style.visibility === "hidden" || style.position === "fixed")
+            return;
+        const from = rect.top + window.scrollY;
+        const to = rect.bottom + window.scrollY;
+        const gap = to < around.top ? around.top - to : from > around.top + around.height ? from - around.top - around.height : 0;
+        if (gap <= reach)
+            spans.push({ from, to, gap });
+    });
+    spans.sort((one, other) => one.gap - other.gap);
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (const span of spans) {
+        const wider = { top: Math.min(top, span.from), bottom: Math.max(bottom, span.to) };
+        if (top !== Infinity && wider.bottom - wider.top > reach - 80)
+            continue;
+        top = wider.top;
+        bottom = wider.bottom;
+    }
+    return top === Infinity ? null : { top, height: bottom - top };
+}, eased: function eased(from, to, share) {
+    const value = Math.min(1, Math.max(0, share));
+    const curve = value < 0.5 ? 2 * value * value : 1 - Math.pow(-2 * value + 2, 2) / 2;
+    return from + (to - from) * curve;
+} });
