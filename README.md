@@ -168,6 +168,8 @@ The voice conversation is checked in `npm run e2e` with the fake voice and Chrom
 
 The first point of a show may be an intro: `"intro": true` on a point with only `say` beats and no visual, and a show that has a point after it. The player covers the whole page with a black screen while the intro plays and types its narration in large text in step with the voice, each `say` beat on its own line (`"muted": true` on a beat greys its line) and the word recapp marked. Before the show starts the screen holds the loading count and then Play; a click on it plays or pauses, Skip intro goes to the next point, and the screen fades into the player once the next point has its page or visual on screen. `src/player/intro.ts` decides what the screen shows at a moment.
 
+The show may also close with an outro: `"outro": true` on the last `say` beats of the last point. From the first of them the player covers the whole page with the same black screen and types those lines in the same large text, centred, with recapp marked, and the screen stays after the show ends. A click on it pauses or resumes while it plays; once the show has ended, Replay plays the show again and a click elsewhere uncovers the player and its end card. In a frame, the page holds `recapp:ended` for 2.5 seconds after a show with an outro ends. `src/player/outro.ts` decides what the screen shows at a moment.
+
 The show is recorded with Playwright. If its browser is missing, run `npx playwright install chromium`.
 
 ### Web app

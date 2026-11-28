@@ -756,7 +756,8 @@
           "mic": true
         },
         {
-          "say": "That's recapp."
+          "say": "That's recapp.",
+          "outro": true
         }
       ]
     }
