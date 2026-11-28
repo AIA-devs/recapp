@@ -1,0 +1,308 @@
+import type { ReplayStep } from "../../../src/live/replay.js";
+import type { LiveStatus } from "../../../src/live/status.js";
+import type { Position } from "../../../src/player/frame.js";
+import { centerOf, EMBED_OFF, inStep, placeIn, planFrame, shownLive, targetIndex, typedTail, type Aim, type EmbedState, type FrameAt } from "../../../src/live-stage/embed.js";
+import { FrameDriver, type FrameEvent } from "./driver";
+
+const LOAD_LIMIT_MS = 10_000;
+const TYPED_KEPT_MS = 900;
+const START_PLACE = "/";
+
+export interface EmbedHost {
+  leave(): void;
+  back(): void;
+  wake(): void;
+  putBack(): Promise<string | null>;
+}
+
+function messageOf(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error)).replace(/[.\s]+$/, "");
+}
+
+export class EmbeddedFrame {
+  private state: EmbedState = EMBED_OFF;
+  private readonly driver: FrameDriver;
+  private frame: HTMLIFrameElement | null = null;
+  private readonly listeners = new Set<() => void>();
+  private loads = 0;
+  private up = false;
+  private steps: ReplayStep[] = [];
+  private order: number[] = [];
+  private at: number | null = null;
+  private target: number | null = null;
+  private dirty = false;
+  private broken: number | null = null;
+  private doing: number | null = null;
+  private playing = false;
+  private typing = "";
+  private typedTimer: ReturnType<typeof setTimeout> | null = null;
+  private aim: Aim | null = null;
+  private aiming: number | null = null;
+  private rest: Position | null = null;
+  private working = false;
+  private readonly stopEvents: () => void;
+
+  constructor(
+    origin: string,
+    private readonly host: EmbedHost,
+  ) {
+    this.driver = new FrameDriver(origin);
+    this.stopEvents = this.driver.on(this.onEvent);
+  }
+
+  readonly getState = (): EmbedState => this.state;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  readonly attach = (frame: HTMLIFrameElement | null): void => {
+    if (frame === this.frame) return;
+    this.frame = frame;
+    this.driver.attach(frame);
+    this.loads++;
+    this.at = null;
+    this.set({ ...this.state, frame: "off", control: false, waiting: false, place: null });
+    this.pump();
+  };
+
+  get ready(): boolean {
+    return this.state.frame === "ready";
+  }
+
+  get usable(): boolean {
+    return this.state.frame !== "failed" && this.steps.length > 0;
+  }
+
+  setShow(steps: ReplayStep[] | null): void {
+    this.steps = steps ?? [];
+    this.order = this.steps.map((step) => step.snapshotId);
+    this.at = null;
+    this.pump();
+  }
+
+  update(status: LiveStatus | null): void {
+    const up = status?.state === "ready" || status?.state === "restoring";
+    if (up === this.up) return;
+    this.up = up;
+    if (!up) {
+      this.loads++;
+      this.at = null;
+      this.publish();
+      if (this.state.frame !== "off" && this.state.frame !== "failed") {
+        this.driver.unload();
+        this.set({ ...this.state, frame: "off", place: null });
+      }
+    }
+    this.pump();
+  }
+
+  follow(target: number | null, playing: boolean): void {
+    this.playing = playing;
+    const index = targetIndex(this.order, target);
+    if (index === this.target) return;
+    this.target = index;
+    this.publish();
+    this.pump();
+  }
+
+  aimAt(snapshotId: number): void {
+    const index = targetIndex(this.order, snapshotId);
+    const step = index === null ? null : this.steps[index];
+    if (!step || this.aiming === snapshotId || this.aim?.snapshotId === snapshotId) return;
+    const before = (index ?? 0) - 1;
+    if (this.state.frame !== "ready" || this.state.control || (this.at !== before && this.doing !== before) || step.beat.action === "goto" || step.beat.action === "press") return;
+    this.aiming = snapshotId;
+    const ticket = this.loads;
+    void this.driver
+      .locate(step.beat)
+      .then(
+        (found) => {
+          if (ticket !== this.loads) return;
+          this.aim = { snapshotId, ...found.box };
+          this.set(this.state);
+        },
+        () => {},
+      )
+      .finally(() => {
+        if (this.aiming === snapshotId) this.aiming = null;
+      });
+  }
+
+  takeControl(): boolean {
+    if (!this.usable || this.state.control || this.state.waiting) return this.state.control || this.state.waiting;
+    if (!this.up) this.host.wake();
+    this.host.leave();
+    if (inStep(this.seen()) && this.state.frame === "ready") this.set({ ...this.state, control: true });
+    else this.set({ ...this.state, waiting: true });
+    this.pump();
+    return true;
+  }
+
+  giveBack(): void {
+    if (!this.state.control && !this.state.waiting) return;
+    this.set({ ...this.state, control: false, waiting: false });
+    this.host.back();
+    this.pump();
+  }
+
+  release(): void {
+    if (!this.state.control && !this.state.waiting) return;
+    this.set({ ...this.state, control: false, waiting: false });
+    this.pump();
+  }
+
+  destroy(): void {
+    this.loads++;
+    if (this.typedTimer) clearTimeout(this.typedTimer);
+    this.stopEvents();
+    this.driver.destroy();
+    this.listeners.clear();
+    this.frame = null;
+  }
+
+  private seen(): FrameAt {
+    return { at: this.at, target: this.target, dirty: this.dirty, broken: this.broken, doing: this.doing };
+  }
+
+  private pump(): void {
+    if (this.working) return;
+    this.working = true;
+    void this.run().finally(() => {
+      this.working = false;
+      this.publish();
+    });
+  }
+
+  private async run(): Promise<void> {
+    for (;;) {
+      if (!this.frame || !this.up || this.state.control || this.state.frame === "failed" || this.steps.length === 0) return;
+      const plan = planFrame(this.seen());
+      if (plan.kind === "none") return;
+      if (plan.kind === "fresh") await this.fresh();
+      else await this.step(plan.index);
+      this.publish();
+    }
+  }
+
+  private async fresh(): Promise<void> {
+    const ticket = ++this.loads;
+    this.at = null;
+    this.dirty = false;
+    this.broken = null;
+    this.aim = null;
+    this.rest = null;
+    this.set({ ...this.state, frame: "loading", problem: null, note: null });
+    let note: string | null;
+    try {
+      note = await this.host.putBack();
+    } catch (error) {
+      note = `The product's data was not put back before this replay: ${messageOf(error)}.`;
+    }
+    if (ticket !== this.loads || !this.up) return;
+    const first = this.steps[0];
+    const opens = first?.beat.action === "goto";
+    try {
+      const page = await this.driver.load(opens && first ? placeIn(first.beat.value) : START_PLACE, LOAD_LIMIT_MS);
+      if (ticket !== this.loads) return;
+      this.at = opens ? 0 : -1;
+      this.set({ ...this.state, frame: "ready", place: page.place, note });
+    } catch (error) {
+      if (ticket !== this.loads) return;
+      this.set({ ...this.state, frame: "failed", control: false, waiting: false, problem: messageOf(error) });
+    }
+  }
+
+  private async step(index: number): Promise<void> {
+    const step = this.steps[index];
+    if (!step) return;
+    const ticket = this.loads;
+    const shown = this.playing && index === this.target;
+    this.doing = index;
+    this.typing = "";
+    this.set(this.state);
+    try {
+      const done = await this.driver.perform(step.beat, !shown);
+      if (ticket !== this.loads) return;
+      this.at = index;
+      const aimed = this.aim?.snapshotId === step.snapshotId ? this.aim : null;
+      if (aimed) this.rest = centerOf(aimed);
+      else if (done.box) this.rest = centerOf(done.box);
+      this.set({ ...this.state, place: done.page.place });
+    } catch (error) {
+      if (ticket !== this.loads) return;
+      this.broken = index;
+      this.set({ ...this.state, note: `The show's step "${step.beat.text}" could not be done on the real page: ${messageOf(error)}.` });
+    } finally {
+      if (this.doing === index) this.doing = null;
+      this.fadeTyped();
+    }
+  }
+
+  private fadeTyped(): void {
+    if (this.typedTimer) clearTimeout(this.typedTimer);
+    this.typedTimer = setTimeout(() => {
+      this.typedTimer = null;
+      this.typing = "";
+      this.set(this.state);
+    }, TYPED_KEPT_MS);
+  }
+
+  private publish(): void {
+    const settled = !this.working && this.state.frame === "ready";
+    if (this.state.waiting && settled && (inStep(this.seen()) || this.broken !== null)) {
+      this.set({ ...this.state, waiting: false, control: true });
+      return;
+    }
+    this.set(this.state);
+  }
+
+  private readonly onEvent = (event: FrameEvent): void => {
+    if (event.kind === "typed" && this.doing !== null) {
+      this.typing += event.char;
+      this.set(this.state);
+      return;
+    }
+    if (event.kind === "viewer" && event.input !== "wheel") {
+      if (!this.state.control && shownLive(this.state, "show")) {
+        this.dirty = true;
+        this.set({ ...this.state, control: true });
+        this.host.leave();
+        return;
+      }
+      if (this.state.control) {
+        this.dirty = true;
+        this.set(this.state);
+      }
+    }
+    if (event.kind === "ready" && this.state.control) {
+      this.dirty = true;
+      this.set({ ...this.state, place: event.page.place });
+    }
+  };
+
+  private set(next: EmbedState): void {
+    const state = { ...next, inStep: next.frame === "ready" && inStep(this.seen()), broken: this.broken !== null, typed: this.typing === "" ? null : typedTail(this.typing), aim: this.aim, rest: this.rest };
+    const before = this.state;
+    if (
+      state.frame === before.frame &&
+      state.control === before.control &&
+      state.problem === before.problem &&
+      state.place === before.place &&
+      state.inStep === before.inStep &&
+      state.waiting === before.waiting &&
+      state.note === before.note &&
+      state.broken === before.broken &&
+      state.typed === before.typed &&
+      state.aim === before.aim &&
+      state.rest === before.rest
+    ) {
+      return;
+    }
+    this.state = state;
+    for (const listener of [...this.listeners]) listener();
+  }
+}

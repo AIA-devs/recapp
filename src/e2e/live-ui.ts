@@ -77,7 +77,7 @@ async function look(page: Page): Promise<Seen> {
       keysChip: chip !== null && chip.getBoundingClientRect().width > 0,
       frames: Number(canvas?.dataset.frames ?? "0"),
       picture: document.querySelector('img[data-testid="snapshot"]')?.getAttribute("src") ?? "",
-      address: document.querySelector('[data-testid="address"]')?.textContent ?? "",
+      address: document.querySelector<HTMLElement>('[data-testid="address"]')?.dataset.url ?? "",
       scrollWidth: document.documentElement.scrollWidth,
     };
   });

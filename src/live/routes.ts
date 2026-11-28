@@ -5,7 +5,7 @@ import { accessProblem, type Gate } from "./access.js";
 import { Budget, parseMessage, requestOf, type Input } from "./input.js";
 import type { LiveStatus } from "./status.js";
 
-const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|stream))?$/;
+const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|stream|follow|keep|reset))?$/;
 const MAX_MESSAGE_BYTES = 64 * 1024;
 const MAX_BYTES_PER_SECOND = 256 * 1024;
 const MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
@@ -24,6 +24,9 @@ export interface Watched {
   sleep(): Promise<LiveStatus>;
   watch(watcher: Watcher): () => void;
   restore(snapshotId: number, fromViewer: boolean): Promise<void>;
+  follow(snapshotId: number): LiveStatus;
+  keep(): LiveStatus;
+  putBack(): Promise<string | null>;
   input(input: Input): string | null;
 }
 
@@ -62,7 +65,27 @@ async function answer(req: IncomingMessage, res: ServerResponse, sessions: Sessi
   }
   if (action === "stream") return sendJson(res, 426, { error: "The live stream is a WebSocket" });
   if (method !== "POST") return sendJson(res, 405, { error: `Send ${action} as a POST` });
+  if (action === "follow") {
+    const snapshotId = followed(req);
+    if (snapshotId === null) return sendJson(res, 400, { error: "Say which snapshot to follow as ?snapshot=<id>" });
+    return sendJson(res, 200, session.follow(snapshotId));
+  }
+  if (action === "keep") return sendJson(res, 200, session.keep());
+  if (action === "reset") {
+    const note = await session.putBack().catch((error: unknown) => {
+      sendJson(res, 409, { error: error instanceof Error ? error.message : String(error) });
+      return undefined;
+    });
+    if (note !== undefined) sendJson(res, 200, { note, status: session.status() });
+    return;
+  }
   return sendJson(res, 200, action === "wake" ? session.wake() : await session.sleep());
+}
+
+export function followed(req: IncomingMessage): number | null {
+  const raw = new URL(req.url ?? "/", "http://recapp.local").searchParams.get("snapshot");
+  if (raw === null || !/^\d{1,6}$/.test(raw)) return null;
+  return Number(raw);
 }
 
 export interface FrameSocket {

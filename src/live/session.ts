@@ -7,10 +7,10 @@ import type { EmbedProxy, EmbedStarter } from "../embed/index.js";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "../guard.js";
 import { VIEWPORT, type Beat } from "../presentation.js";
 import type { Recap } from "../recap.js";
-import { ariaFileOf, ariaOf, PageHung, runBeat, STEP_LIMIT_MS, within } from "../recorder.js";
+import { ariaFileOf, ariaOf, PageHung, runBeat, settle, STEP_LIMIT_MS, within } from "../recorder.js";
 import { IdleTimer } from "./idle.js";
 import { forPlatform, keyPlan, leavesScript, modifierChanges, nextPress, queueInput, type Button, type Input, type KeyInput, type PointerInput, type Press } from "./input.js";
-import { exactness, planReplay, replaySteps } from "./replay.js";
+import { exactness, matchesRecording, planReplay, replaySteps } from "./replay.js";
 import type { Watcher } from "./routes.js";
 import { advance, ASLEEP, type LiveEvent, type LiveStatus } from "./status.js";
 
@@ -111,6 +111,23 @@ function sentences(...parts: (string | null)[]): string | null {
   return said.length > 0 ? said.join(" ") : null;
 }
 
+export const COPY_ACTING_MS = 30_000;
+const REPLAY_CHECK_MS = 60;
+
+async function settleReplay(page: Page, recorded: string, recordedUrl: string): Promise<void> {
+  let settled = false;
+  const full = settle(page).finally(() => {
+    settled = true;
+  });
+  const matched = (async () => {
+    while (!settled) {
+      if (matchesRecording(recorded, recordedUrl, await ariaOf(page), page.url())) return;
+      await new Promise((resolve) => setTimeout(resolve, REPLAY_CHECK_MS));
+    }
+  })();
+  await Promise.race([full, matched]);
+}
+
 export class LiveSession {
   private current: LiveStatus = ASLEEP;
   private running: Running | null = null;
@@ -129,6 +146,8 @@ export class LiveSession {
   private changes = 0;
   private dataChanged = false;
   private restores = 0;
+  private lastActAt = 0;
+  private readonly recordings = new Map<string, Promise<string | null>>();
   private replaying = false;
   private restoreNote: string | null = null;
   private heard: Heard[] = [];
@@ -245,7 +264,10 @@ export class LiveSession {
           if (replaced()) return handOver();
           const step = steps.find((candidate) => candidate.snapshotId === id);
           if (!step) throw new Error(`The show has no snapshot ${id}`);
-          await runBeat(run.view.page, this.onProduct(step.beat, run, recap), run.app.url, { limitMs: this.stepLimitMs });
+          const shot = recap.snapshots.find((snapshot) => snapshot.id === id);
+          const recorded = shot ? await this.recording(shot.file) : null;
+          const settle = shot && recorded ? (page: Page) => settleReplay(page, recorded, shot.url) : undefined;
+          await runBeat(run.view.page, this.onProduct(step.beat, run, recap), run.app.url, { limitMs: this.stepLimitMs, settle });
           if (this.running !== run) throw new Error("The live page was put to sleep");
           this.position = id;
           this.apply({ type: "reached", snapshotId: id }, run);
@@ -268,7 +290,48 @@ export class LiveSession {
     }, { doing: `it was being brought to snapshot ${snapshotId}`, limitMs });
   }
 
+  follow(snapshotId: number): LiveStatus {
+    if (this.closed || this.watchers.size > 0 || Date.now() - this.lastActAt < COPY_ACTING_MS) return this.status();
+    if (!this.recap()?.snapshots.some((snapshot) => snapshot.id === snapshotId)) return this.status();
+    if (this.current.state === "ready" && !this.current.offScript && this.position === snapshotId) {
+      this.idle.touch();
+      return this.status();
+    }
+    void this.restore(snapshotId, true).catch(() => {});
+    return this.status();
+  }
+
+  putBack(): Promise<string | null> {
+    this.restores++;
+    return this.use(
+      async (run) => {
+        const recap = this.recap();
+        if (!recap) throw new Error("This recap no longer exists");
+        this.restoreNote = null;
+        this.heard = [];
+        this.apply({ type: "restoring", fresh: true }, run);
+        try {
+          const reset = await this.resetData(run, recap);
+          if (reset.restarted || !run.view.pristine) await this.replaceView(run);
+          this.position = null;
+          this.dataChanged = false;
+          this.restoreNote = reset.note;
+          return reset.note;
+        } finally {
+          this.apply({ type: "restored", warning: this.warning() }, run);
+        }
+      },
+      { doing: "the product's data was being put back", limitMs: this.quickLimitMs + RESTART_LIMIT_MS },
+    );
+  }
+
+  keep(): LiveStatus {
+    if (!this.closed && this.running) this.idle.touch();
+    return this.status();
+  }
+
   act(beat: Beat): Promise<{ url: string; status: number | null }> {
+    this.lastActAt = Date.now();
     return this.use(
       async (run) => {
         this.settle(run);
@@ -562,6 +625,15 @@ export class LiveSession {
     if (this.running?.view !== view || !view.casting || this.frame !== null) return;
     const picture = await view.page.screenshot({ type: "jpeg", quality: FRAME_QUALITY, scale: "css", timeout: this.quickLimitMs }).catch(() => null);
     if (picture && this.running?.view === view && view.casting && this.frame === null) this.pushFrame(picture);
+  }
+
+  private recording(file: string): Promise<string | null> {
+    let known = this.recordings.get(file);
+    if (!known) {
+      known = readFile(join(this.dir, "snapshots", ariaFileOf(file)), "utf8").catch(() => null);
+      this.recordings.set(file, known);
+    }
+    return known;
   }
 
   private async compare(run: Running, recap: Recap, snapshotId: number): Promise<string | null> {

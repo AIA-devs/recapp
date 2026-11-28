@@ -22,6 +22,7 @@ export interface StepOptions {
   onTarget?: () => Promise<void>;
   alsoKnownAs?: string[];
   limitMs?: number;
+  settle?: (page: Page) => Promise<void>;
 }
 
 export class StepError extends Error {
@@ -85,7 +86,7 @@ async function perform(page: Page, beat: Beat, baseUrl: string, step: StepOption
   return box;
 }
 
-async function settle(page: Page): Promise<void> {
+export async function settle(page: Page): Promise<void> {
   await page.waitForLoadState("load", { timeout: NAVIGATION_TIMEOUT_MS }).catch(() => {});
   await page.waitForLoadState("networkidle", { timeout: NETWORK_QUIET_MS }).catch(() => {});
   await page.waitForTimeout(SETTLE_MS);
@@ -120,7 +121,7 @@ export async function runBeat(page: Page, beat: Beat, baseUrl: string, step: Ste
     return await within(
       (async () => {
         const box = await perform(page, beat, baseUrl, step);
-        await settle(page);
+        await (step.settle ?? settle)(page);
         return box;
       })(),
       limitMs,

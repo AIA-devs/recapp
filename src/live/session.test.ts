@@ -267,6 +267,30 @@ test("with permission the product is stopped, its data put back and it is starte
   await live.sleep();
 });
 
+test("the page in a frame has the product's data put back with permission, and is told why not without it", { skip }, async () => {
+  await writeFile(join(project, "count.txt"), "7");
+  const allowed = recapWith(recap.snapshots, { reset: "rm -f count.txt", allowed: true });
+  const live = session(() => allowed);
+  await live.restore(1);
+  await live.act(ADD);
+  const origin = originOf(live);
+  const before = productPids();
+  assert.equal(await live.putBack(), null);
+  assert.deepEqual([live.status().state, live.status().snapshotId, live.status().warning], ["ready", null, null]);
+  assert.notDeepEqual(productPids(), before, "the product was started again on clean data");
+  assert.equal(await count(origin), 0);
+  await live.sleep();
+
+  await writeFile(join(project, "count.txt"), "7");
+  const careful = session(() => recapWith(recap.snapshots, { reset: "rm -f count.txt", allowed: false }));
+  await careful.restore(0);
+  const kept = originOf(careful);
+  assert.match((await careful.putBack()) ?? "", /^The product's data was not put back before this replay: the project has a command for that, "rm -f count\.txt", but RECAPP was not allowed/);
+  assert.match(careful.status().warning ?? "", /not allowed/);
+  assert.equal(await count(kept), 7);
+  await careful.sleep();
+});
+
 test("without permission nothing is reset, and the warning says so even when the page matches", { skip }, async () => {
   const refused = recapWith(recap.snapshots, { reset: "rm -f count.txt", allowed: false });
   const careful = session(() => refused);
@@ -293,6 +317,39 @@ test("a reset that fails is told with its exit code, never with what it printed,
   assert.deepEqual([unlucky.status().state, unlucky.status().snapshotId], ["ready", 1]);
   assert.equal(await count(originOf(unlucky)), 1);
   await unlucky.sleep();
+});
+
+test("following the show wakes the session and keeps the page at the snapshot on screen, one step at a time", { skip }, async () => {
+  const live = session();
+  const asked = live.follow(1);
+  assert.notEqual(asked.state, "asleep", "following wakes a sleeping session");
+  await until("the page at snapshot 1", () => live.status().state === "ready" && live.status().snapshotId === 1);
+  const origin = originOf(live);
+  assert.equal(await count(origin), 1);
+  live.follow(2);
+  await until("the page at snapshot 2", () => live.status().state === "ready" && live.status().snapshotId === 2);
+  assert.equal(await count(origin), 2, "following one snapshot on plays one action");
+  assert.equal(live.follow(2).snapshotId, 2, "following the snapshot the page is at plays nothing");
+  assert.equal(await count(origin), 2);
+  live.follow(9);
+  await pause(200);
+  assert.equal(live.status().snapshotId, 2, "a snapshot the show does not have is not followed");
+  await live.sleep();
+});
+
+test("following leaves the page alone while somebody watches it or the copy has just acted on it", { skip }, async () => {
+  const live = session();
+  await live.restore(1);
+  const watcher = watching(live);
+  live.follow(2);
+  await pause(400);
+  assert.equal(live.status().snapshotId, 1, "a page somebody watches is not moved by the show");
+  watcher.leave();
+  await live.act(ADD);
+  live.follow(2);
+  await pause(400);
+  assert.deepEqual([live.status().snapshotId, live.status().offScript], [1, true], "a page the copy just acted on is not moved by the show");
+  await live.sleep();
 });
 
 test("restore, act, look and screenshot each wake a sleeping session and wait until it is ready", { skip }, async () => {
@@ -454,6 +511,14 @@ test("a session nobody uses goes to sleep even with a client connected, and tell
   }
   assert.equal(live.status().state, "ready");
   await until("the session to fall asleep again", () => live.status().state === "asleep", 5000);
+
+  await live.restore(0);
+  for (let turn = 0; turn < 6; turn++) {
+    await pause(250);
+    assert.equal(live.keep().state, "ready", "the page in a frame keeps the session awake while it is used");
+  }
+  await until("the session to fall asleep once nobody keeps it", () => live.status().state === "asleep", 5000);
+  assert.equal(live.keep().state, "asleep", "keeping does not wake a sleeping session");
   leave();
 });
 
