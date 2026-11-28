@@ -10,43 +10,39 @@ function press(key: string, extra: Partial<KeyPress> = {}): KeyPress {
 }
 
 test("Space and k play and pause", () => {
-  assert.equal(actionForKey(press(" "), "page", "paused"), "toggle");
-  assert.equal(actionForKey(press(" "), "page", "playing"), "toggle");
-  assert.equal(actionForKey(press("k"), "page", "paused"), "toggle");
-  assert.equal(actionForKey(press("K", { shiftKey: true }), "page", "playing"), "toggle");
+  assert.equal(actionForKey(press(" "), "page"), "toggle");
+  assert.equal(actionForKey(press("k"), "page"), "toggle");
+  assert.equal(actionForKey(press("K", { shiftKey: true }), "page"), "toggle");
 });
 
 test("Space and Enter on a focused control are left to the control", () => {
-  assert.equal(actionForKey(press(" "), "control", "paused"), null);
-  assert.equal(actionForKey(press("Enter"), "control", "waiting"), null);
-  assert.equal(actionForKey(press("k"), "control", "paused"), "toggle");
-  assert.equal(actionForKey(press("ArrowRight"), "control", "paused"), "nextBeat");
+  assert.equal(actionForKey(press(" "), "control"), null);
+  assert.equal(actionForKey(press("Enter"), "control"), null);
+  assert.equal(actionForKey(press("k"), "control"), "toggle");
+  assert.equal(actionForKey(press("ArrowRight"), "control"), "nextBeat");
 });
 
-test("Enter continues at the end of a point and plays otherwise", () => {
-  assert.equal(actionForKey(press("Enter"), "page", "waiting"), "proceed");
-  assert.equal(actionForKey(press("Enter"), "page", "paused"), "play");
+test("Enter plays, and there is nothing to continue at the end of a point", () => {
+  assert.equal(actionForKey(press("Enter"), "page"), "play");
 });
 
-test("arrows step between beats, and between points with Shift or at the end of a point", () => {
-  assert.equal(actionForKey(press("ArrowRight"), "page", "paused"), "nextBeat");
-  assert.equal(actionForKey(press("ArrowLeft"), "page", "paused"), "previousBeat");
-  assert.equal(actionForKey(press("ArrowRight", { shiftKey: true }), "page", "playing"), "nextPoint");
-  assert.equal(actionForKey(press("ArrowLeft", { shiftKey: true }), "page", "playing"), "previousPoint");
-  assert.equal(actionForKey(press("ArrowRight"), "page", "waiting"), "nextPoint");
-  assert.equal(actionForKey(press("ArrowLeft"), "page", "waiting"), "previousBeat");
+test("arrows step between beats, and between points with Shift", () => {
+  assert.equal(actionForKey(press("ArrowRight"), "page"), "nextBeat");
+  assert.equal(actionForKey(press("ArrowLeft"), "page"), "previousBeat");
+  assert.equal(actionForKey(press("ArrowRight", { shiftKey: true }), "page"), "nextPoint");
+  assert.equal(actionForKey(press("ArrowLeft", { shiftKey: true }), "page"), "previousPoint");
 });
 
 test("typing, held keys, shortcuts with modifiers and other keys do nothing", () => {
-  assert.equal(actionForKey(press(" "), "text", "paused"), null);
-  assert.equal(actionForKey(press("ArrowLeft"), "text", "paused"), null);
-  assert.equal(actionForKey(press(" ", { repeat: true }), "page", "paused"), null);
-  assert.equal(actionForKey(press("ArrowRight", { repeat: true }), "page", "paused"), null);
-  assert.equal(actionForKey(press("ArrowLeft", { metaKey: true }), "page", "paused"), null);
-  assert.equal(actionForKey(press("k", { ctrlKey: true }), "page", "paused"), null);
-  assert.equal(actionForKey(press("ArrowRight", { altKey: true }), "page", "paused"), null);
-  assert.equal(actionForKey(press("j"), "page", "paused"), null);
-  assert.equal(actionForKey(press("Escape"), "page", "playing"), null);
+  assert.equal(actionForKey(press(" "), "text"), null);
+  assert.equal(actionForKey(press("ArrowLeft"), "text"), null);
+  assert.equal(actionForKey(press(" ", { repeat: true }), "page"), null);
+  assert.equal(actionForKey(press("ArrowRight", { repeat: true }), "page"), null);
+  assert.equal(actionForKey(press("ArrowLeft", { metaKey: true }), "page"), null);
+  assert.equal(actionForKey(press("k", { ctrlKey: true }), "page"), null);
+  assert.equal(actionForKey(press("ArrowRight", { altKey: true }), "page"), null);
+  assert.equal(actionForKey(press("j"), "page"), null);
+  assert.equal(actionForKey(press("Escape"), "page"), null);
 });
 
 test("each action drives the player", () => {
@@ -65,7 +61,5 @@ test("each action drives the player", () => {
   runAction(player, "previousPoint");
   assert.equal(player.getState().time, 0);
   runAction(player, "play");
-  assert.equal(player.getState().status, "playing");
-  runAction(player, "proceed");
   assert.equal(player.getState().status, "playing");
 });

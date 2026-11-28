@@ -455,9 +455,9 @@ test("right after the app shows the live page, an old asleep status cannot turn 
   assert.deepEqual(stage.take(), CLICK);
 });
 
-test("a click while the show waits at the end of a point goes live, and Back continues from there", () => {
-  const waiting = { time: 48_289, playing: false, target: 2, exact: true };
-  const stage = watching(waiting);
+test("a click in the pause between two points goes live, and Back continues from there", () => {
+  const between = { time: 48_289, playing: true, target: 2, exact: true };
+  const stage = watching(between);
   const step = stage.input(...CLICK);
   assert.equal(stage.state.mode, "going");
   assert.deepEqual(step.player, { type: "leave", time: 48_289 });

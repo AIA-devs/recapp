@@ -1,18 +1,8 @@
 import type { Timeline } from "../presentation.js";
 import type { Clock } from "./clock.js";
-import {
-  clampTime,
-  nextBeatTime,
-  nextPlayablePoint,
-  nextPointTime,
-  pointIndexAt,
-  pointWaitingAt,
-  previousBeatTime,
-  previousPointTime,
-  restMoment,
-} from "./timeline.js";
+import { clampTime, nextBeatTime, nextPointTime, previousBeatTime, previousPointTime } from "./timeline.js";
 
-export type PlayerStatus = "loading" | "paused" | "playing" | "waiting" | "ended";
+export type PlayerStatus = "loading" | "paused" | "playing" | "ended";
 
 export interface PlayerState {
   time: number;
@@ -27,7 +17,6 @@ export interface PlayerOptions {
 export class PlayerController {
   private state: PlayerState;
   private loading: boolean;
-  private from: number;
   private readonly listeners = new Set<() => void>();
   private readonly unsubscribe: (() => void)[];
 
@@ -39,7 +28,6 @@ export class PlayerController {
     this.loading = options.loading ?? false;
     clock.pause();
     clock.seek(clampTime(timeline, options.time ?? 0));
-    this.from = clock.now();
     this.unsubscribe = [clock.tick((time) => this.onTick(time)), clock.stopped(() => this.onStopped())];
     this.state = this.compute();
   }
@@ -61,12 +49,7 @@ export class PlayerController {
 
   play(): void {
     if (this.loading || this.clock.playing()) return;
-    const waiting = pointWaitingAt(this.timeline, this.clock.now());
-    const next = waiting === null ? null : nextPlayablePoint(this.timeline, waiting);
-    const range = next === null ? undefined : this.timeline.points[next];
-    if (range) this.clock.seek(range.start);
-    else if (this.clock.now() >= this.timeline.duration) this.clock.seek(0);
-    this.from = this.clock.now();
+    if (this.clock.now() >= this.timeline.duration) this.clock.seek(0);
     this.clock.play();
     this.update();
   }
@@ -81,13 +64,8 @@ export class PlayerController {
     else this.play();
   }
 
-  proceed(): void {
-    if (this.state.status === "waiting") this.play();
-  }
-
   seek(time: number): void {
     this.clock.seek(clampTime(this.timeline, time));
-    this.from = this.clock.now();
     this.update();
   }
 
@@ -126,19 +104,15 @@ export class PlayerController {
   }
 
   private onStopped(): void {
-    this.from = this.clock.now();
     this.update();
   }
 
   private onTick(time: number): void {
     if (!this.clock.playing()) return;
-    const pointIndex = pointIndexAt(this.timeline, this.from);
-    const range = this.timeline.points[pointIndex];
-    if (range && time >= range.end) {
-      this.clock.seek(restMoment(this.timeline, pointIndex));
+    if (time >= this.timeline.duration) {
+      this.clock.seek(this.timeline.duration);
       this.clock.pause();
     }
-    this.from = this.clock.now();
     this.update();
   }
 
@@ -147,7 +121,6 @@ export class PlayerController {
     let status: PlayerStatus = "paused";
     if (this.clock.playing()) status = "playing";
     else if (this.loading) status = "loading";
-    else if (pointWaitingAt(this.timeline, time) !== null) status = "waiting";
     else if (time >= this.timeline.duration) status = "ended";
     return { time, status };
   }

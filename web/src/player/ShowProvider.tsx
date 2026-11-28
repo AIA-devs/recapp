@@ -8,7 +8,9 @@ import { queryWithTime, timeFromQuery } from "../../../src/player/timeline.js";
 import { VisualSelection } from "../../../src/player/visual.js";
 import type { RecapView } from "../../../src/recap.js";
 import { animationFrames } from "./frames";
+import { useRecordings, type Recordings } from "./useRecordings";
 import { useSnapshots, type SnapshotImages } from "./useSnapshots";
+import { takeResume } from "./voiceSwitch";
 
 export interface PlayableRecap extends RecapView {
   presentation: NonNullable<RecapView["presentation"]>;
@@ -16,9 +18,11 @@ export interface PlayableRecap extends RecapView {
 }
 
 export interface ShowControls {
+  recapId: string;
   player: PlayerController;
   show: Show;
   images: SnapshotImages;
+  recordings: Recordings;
   selection: VisualSelection;
   suspendKeys(): () => void;
 }
@@ -67,26 +71,33 @@ function keyTarget(target: EventTarget | null): KeyTarget {
   return target.closest(CONTROLS) ? "control" : "page";
 }
 
-function useController(timeline: Timeline | null, ready: boolean): PlayerController | null {
+function useController(recapId: string, timeline: Timeline | null, ready: boolean): PlayerController | null {
   const [player, setPlayer] = useState<PlayerController | null>(null);
   const readyNow = useRef(ready);
   readyNow.current = ready;
+  const playWhenReady = useRef(false);
 
   useEffect(() => {
     if (!timeline) {
       setPlayer(null);
       return;
     }
+    const resume = takeResume(recapId, timeline);
+    playWhenReady.current = resume?.playing ?? false;
     const created = new PlayerController(timeline, new FrameClock(animationFrames()), {
-      time: timeFromQuery(window.location.search, timeline),
+      time: resume ? resume.time : timeFromQuery(window.location.search, timeline),
       loading: !readyNow.current,
     });
     setPlayer(created);
     return () => created.destroy();
-  }, [timeline]);
+  }, [recapId, timeline]);
 
   useEffect(() => {
     player?.setLoading(!ready);
+    if (player && ready && playWhenReady.current) {
+      playWhenReady.current = false;
+      player.play();
+    }
   }, [player, ready]);
 
   return player;
@@ -97,7 +108,7 @@ function useKeyboard(player: PlayerController | null, holds: { current: number }
     if (!player) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || holds.current > 0) return;
-      const action = actionForKey(event, keyTarget(event.target), player.getState().status);
+      const action = actionForKey(event, keyTarget(event.target));
       if (!action) return;
       event.preventDefault();
       runAction(player, action);
@@ -156,7 +167,8 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
   const show = useMemo(() => (recap ? showOf(recap) : null), [recap]);
   const selection = useMemo(() => new VisualSelection(), [show]);
   const images = useSnapshots(recap?.id ?? "", recap?.snapshots ?? NO_SNAPSHOTS);
-  const player = useController(show?.timeline ?? null, images.ready);
+  const recordings = useRecordings(recap?.id ?? "", show?.timeline ?? null);
+  const player = useController(recap?.id ?? "", show?.timeline ?? null, images.ready && recordings.ready);
   const live = player !== null && show !== null && player.timeline === show.timeline ? player : null;
   const holds = useRef(0);
   useKeyboard(live, holds);
@@ -169,10 +181,13 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
   const controls = useMemo<ShowControls | null>(
     () =>
       live &&
-      show && {
+      show &&
+      recap && {
+        recapId: recap.id,
         player: live,
         show,
         images,
+        recordings,
         selection,
         suspendKeys: () => {
           holds.current++;
@@ -184,7 +199,7 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
           };
         },
       },
-    [live, show, images, selection],
+    [recap, live, show, images, recordings, selection],
   );
   const moment = useMemo<Moment | null>(() => (live && frame ? { state, frame } : null), [live, state, frame]);
 

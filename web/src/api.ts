@@ -74,3 +74,7 @@ export function usePolled<T>(url: string, everyMs: number, until?: (data: T) => 
 
   return loaded;
 }
+
+export function recordingUrl(recapId: string, file: string): string {
+  return `/api/recaps/${encodeURIComponent(recapId)}/voice/${encodeURIComponent(file)}`;
+}
