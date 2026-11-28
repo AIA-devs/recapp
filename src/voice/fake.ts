@@ -1,5 +1,6 @@
 import type { VoiceProvider } from "./types.js";
 import { DEFAULT_VOICE_ID, VOICES } from "./voices.js";
+import { evenWords } from "./words.js";
 
 const SAMPLE_RATE = 8000;
 const TONE_HZ = 220;
@@ -49,7 +50,8 @@ export function fakeVoice(env: NodeJS.ProcessEnv = process.env, voiceId: string 
     async speak(text) {
       const durationMs = fakeDurationMs(text, voiceId);
       const audio = toneWav(durationMs, TONE_HZ + place * 55);
-      return { audio, format: "wav", durationMs: wavDurationMs(audio) };
+      const length = wavDurationMs(audio);
+      return { audio, format: "wav", durationMs: length, words: evenWords(text, length) };
     },
     async transcribe() {
       return { text: env.RECAPP_FAKE_TRANSCRIPT?.trim() || FAKE_TRANSCRIPT, language: "en" };
