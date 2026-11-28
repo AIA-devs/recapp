@@ -3,10 +3,11 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { isAbsolute, join } from "node:path";
 import { Access } from "./access.js";
 import { adapterFor, agentNames } from "./agents/index.js";
-import { killAllAppsNow, stopAllApps } from "./app.js";
+import { keepProductRegistry, killAllAppsNow, stopAllApps, stopLeftProducts } from "./app.js";
 import { askRoutes } from "./ask/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
+import { closeAllLive, registerLiveRoutes } from "./live/index.js";
 import { runPipeline, stages } from "./pipeline/index.js";
 import type { Recap, RecapOptions, RecapStatus, RecapSummary, RecapView } from "./recap.js";
 import { closeAllRecorders } from "./recorder.js";
@@ -61,6 +62,21 @@ function optionalString(value: unknown, name: string): string | null {
   return value;
 }
 
+export function optionsFrom(body: unknown): RecapOptions {
+  const asked = (body ?? {}) as { model?: unknown; language?: unknown; reset?: unknown };
+  return {
+    model: optionalString(asked.model, "model"),
+    language: optionalString(asked.language, "language"),
+    reset: optionalFlag(asked.reset, "reset"),
+  };
+}
+
+export function optionalFlag(value: unknown, name: string): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== "boolean") throw new HttpError(400, `"${name}" must be true or false`);
+  return value;
+}
+
 async function sessionFrom(body: unknown): Promise<SessionRef> {
   const raw = (body as { session?: Record<string, unknown> } | null)?.session;
   if (typeof raw !== "object" || raw === null) throw new HttpError(400, 'The request needs a "session"');
@@ -111,7 +127,7 @@ async function shutdown(): Promise<void> {
     killAllAppsNow();
     process.exit(1);
   }, SHUTDOWN_LIMIT_MS);
-  await Promise.allSettled([stopAllApps(), closeAllRecorders()]);
+  await Promise.allSettled([stopAllApps(), closeAllRecorders(), closeAllLive()]);
   process.exit(0);
 }
 
@@ -140,10 +156,7 @@ export async function serve(): Promise<void> {
       requireLocal(req, access);
       const body = await readJson(req);
       const session = await sessionFrom(body);
-      const options: RecapOptions = {
-        model: optionalString((body as { model?: unknown }).model, "model"),
-        language: optionalString((body as { language?: unknown }).language, "language"),
-      };
+      const options = optionsFrom(body);
       const adapter = adapterFor(session.agent);
       if (!adapter) throw new HttpError(400, "Unknown agent");
       const recap = store.create(
@@ -207,6 +220,13 @@ export async function serve(): Promise<void> {
     });
   });
 
+  registerLiveRoutes(server, store, access);
+  keepProductRegistry(join(recappHome(), "running"));
+  const left = await stopLeftProducts();
+  for (const product of left.stopped) {
+    console.log(`${new Date().toISOString()} Stopped a product an earlier RECAPP process left running: ${product.pid} ${product.command}`);
+  }
+  if (left.skipped) console.log(`${new Date().toISOString()} ${left.skipped}`);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, host, resolve);

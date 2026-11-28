@@ -1,13 +1,14 @@
 import { useEffect, useMemo } from "react";
 import { diagramOf } from "../../../src/player/frame.js";
 import { marksOf, nextPlayablePoint, playablePoints } from "../../../src/player/timeline.js";
+import { LiveStage } from "../live/LiveStage";
 import { Captions, type CaptionLine } from "./Captions";
 import { Chapters, type Chapter } from "./Chapters";
 import { Controls } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { drawDiagram } from "./mermaid";
 import { useMoment, useShowControls } from "./ShowProvider";
-import { BrowserFrame, SnapshotScreen, Stage } from "./Stage";
+import { Stage } from "./Stage";
 import { Timeline } from "./Timeline";
 import { useScheme } from "./useScheme";
 
@@ -45,11 +46,7 @@ export function Player() {
       <Stage
         layout={frame.layout}
         viewport={viewport}
-        screen={
-          <BrowserFrame address={frame.address}>
-            <SnapshotScreen frame={frame} viewport={viewport} images={images} />
-          </BrowserFrame>
-        }
+        screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
         side={frame.diagram ? <DiagramView key={frame.diagram.pointIndex} diagram={frame.diagram} /> : null}
       />
       <Captions lines={lines} current={frame.cueIndex} />

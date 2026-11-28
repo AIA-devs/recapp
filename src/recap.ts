@@ -27,7 +27,7 @@ export interface Brief {
   summary: string;
   items: BriefItem[];
   decisions: { decision: string; reason: string }[];
-  run: { kind: "web_app" | "api" | "cli" | "library" | "none"; install: string; start: string; url: string; portEnv: string; notes: string };
+  run: { kind: "web_app" | "api" | "cli" | "library" | "none"; install: string; start: string; url: string; portEnv: string; reset: string; notes: string };
   demo: { title: string; shows: number[]; steps: string[] }[];
   questions: { question: string; answer: string }[];
   risks: string[];
@@ -36,6 +36,7 @@ export interface Brief {
 export interface RecapOptions {
   model: string | null;
   language: string | null;
+  reset: boolean;
 }
 
 export interface Product {
@@ -112,13 +113,14 @@ export const BRIEF_SCHEMA = {
     run: {
       type: "object",
       additionalProperties: false,
-      required: ["kind", "install", "start", "url", "portEnv", "notes"],
+      required: ["kind", "install", "start", "url", "portEnv", "reset", "notes"],
       properties: {
         kind: { type: "string", enum: ["web_app", "api", "cli", "library", "none"] },
         install: text,
         start: text,
         url: text,
         portEnv: text,
+        reset: text,
         notes: text,
       },
     },

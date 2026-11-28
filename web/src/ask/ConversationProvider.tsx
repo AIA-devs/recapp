@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Moment as AskedMoment, Question } from "../../../src/ask/types.js";
+import { actionsSeen } from "../../../src/conversation/acting.js";
 import { Conversation, followsPointer, parseStreamMessage } from "../../../src/conversation/conversation.js";
 import { questionProblem } from "../../../src/conversation/field.js";
 import { momentOf } from "../../../src/conversation/moment.js";
 import { crossSite, readinessOf, refusalOf, type Readiness } from "../../../src/conversation/readiness.js";
 import type { RecapView } from "../../../src/recap.js";
 import { eventsUrl, questionsUrl } from "../api";
+import { useLive } from "../live/LiveProvider";
 import { useReturnToShow, type ReturnToShow } from "../player/ReturnToShow";
 import { useMoment, useShowControls, type Moment, type ShowControls } from "../player/ShowProvider";
 
@@ -235,6 +237,20 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
     asked.current = storedAsked(recapId);
     draft.current = null;
   }, [recapId]);
+
+  const live = useLive();
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  useEffect(() => {
+    let seen = new Map<string, number>();
+    const check = () => {
+      const result = actionsSeen(seen, conversation.getQuestions(), asked.current);
+      seen = result.seen;
+      if (result.acted) liveRef.current?.showLive();
+    };
+    check();
+    return conversation.subscribe(check);
+  }, [conversation]);
 
   const onPointer = useCallback(
     (ms: number) => {
