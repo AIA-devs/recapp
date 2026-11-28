@@ -301,7 +301,7 @@ expectText(send, 6, "I send it too");
 expectText(send, 11, "I send the large parcel");
 expectText(send, 14, "The large one took A5");
 expectText(outbox, 11, "There are two catches");
-expectText(tracking, 3, "Both stages have times");
+expectText(tracking, 3, "Dropped off and Code texted");
 expectText(tracking, 6, "This one went out right behind the first");
 expectText(tracking, 9, "For the unreachable number");
 expectText(upgrade, 9, "Four upgraded, two deleted");
