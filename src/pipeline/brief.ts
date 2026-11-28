@@ -9,7 +9,8 @@ export const CHANGES_SCOPE =
   "This recap covers only the changes they asked for while watching an earlier recap of this thread, which you carried out at the end of this thread after they confirmed the list. The rest of the thread was recapped before, so leave it out: the items are these change requests, and the demo shows only what they changed.";
 
 export function prompt(requests: UserRequest[], language: string | null, scope: RecapScope | null = null): string {
-  const messages = requests.map((request) => `[${request.index}] ${request.text}`).join("\n\n");
+  const fenced = (text: string) => (scope ? text.replace(/<(\/?)(user_messages)/gi, "&lt;$1$2") : text);
+  const messages = requests.map((request) => `[${request.index}] ${fenced(request.text)}`).join("\n\n");
   const opening = scope
     ? `${CHANGES_SCOPE}
 
