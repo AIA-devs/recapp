@@ -55,6 +55,7 @@ export class VoiceEngine {
   private wasPlaying = false;
   private destroyed = false;
   private spoken: readonly string[] = [];
+  private pointed: string | null = null;
 
   constructor(
     public deps: VoiceDeps,
@@ -143,6 +144,12 @@ export class VoiceEngine {
   onQuestions(questions: readonly Question[]): void {
     for (const question of questions) if (question.speech && question.speech.length > 0) this.queue.fill(question.id, question.speech);
     this.follow();
+  }
+
+  onPointer(): void {
+    const id = this.state.questionId;
+    if (!id || this.deps.showPlaying() || this.deps.find(id)?.status !== "answering") return;
+    if (this.state.phase === "thinking" || this.state.phase === "answering") this.pointed = id;
   }
 
   onVolume(): void {
@@ -314,7 +321,7 @@ export class VoiceEngine {
     const question = this.deps.find(id);
     if (!question || (question.status !== "done" && question.status !== "failed")) return;
     this.current = null;
-    this.dispatch({ type: "answerFinished", id, failed: question.status === "failed", acted: this.deps.acted(question) });
+    this.dispatch({ type: "answerFinished", id, failed: question.status === "failed", moved: this.pointed === id || this.deps.acted(question) });
   }
 
   private play(id: string, part: SpokenPart): void {

@@ -138,9 +138,10 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   useEffect(() => {
     if (!engine || !tap || !questions) return;
     const untap = tap({
-      events: ["speech"],
+      events: ["speech", "player"],
       onOpen: () => {},
-      onMessage: (_event, data) => {
+      onMessage: (event, data) => {
+        if (event === "player") return engine.onPointer();
         const found = speechPart(data);
         if (found) engine.onSpeech(found.id, found.index, found.part);
       },
