@@ -2,6 +2,7 @@ import { buildTimeline, type Presentation } from "../presentation.js";
 import type { Narration, NarrationClip, Recap } from "../recap.js";
 import { spoken } from "../voice/cache.js";
 import { voiceProvider } from "../voice/config.js";
+import { recordAllOwnLines } from "../voice/own.js";
 import type { VoiceProvider } from "../voice/types.js";
 import type { Stage } from "./index.js";
 
@@ -146,6 +147,10 @@ export function narrationNote(result: Narrated): string {
   return `${made}, ${from}, ${spokenOut}${rest}`;
 }
 
+export function ownNote(own: { made: number; characters: number }): string {
+  return `${plural(own.made, "line", "lines")} of the agent's own recorded, ${own.characters} characters spoken`;
+}
+
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -173,7 +178,11 @@ export async function addNarration(recap: Recap, options: VoiceOptions = {}): Pr
     });
     recap.narration = result.narration;
     recap.timeline = buildTimeline(presentation, recap.snapshots, recap.failures, result.narration.clips);
-    return narrationNote(result);
+    const own = await recordAllOwnLines(recap, provider, { home: options.home, signal: options.signal }).catch((error: unknown) => {
+      if (options.signal?.aborted) throw error;
+      return message(error);
+    });
+    return `${narrationNote(result)}; ${typeof own === "string" ? `the agent's own lines could not be spoken: ${own}` : ownNote(own)}`;
   } catch (error) {
     if (options.signal?.aborted) throw error;
     recap.narration ??= null;

@@ -30,6 +30,7 @@ export class GuideController {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private turn = 0;
   private destroyed = false;
+  private known = new Map<string, SpokenPart>();
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly deps: GuideDeps) {}
@@ -48,8 +49,27 @@ export class GuideController {
     const turn = this.stop();
     this.show({ line: { file: "", durationMs: 0, text } });
     this.hideIn(GUIDE_TEXT_MS, turn);
-    if (this.deps.voiced() && loudness(getSound()) > 0) void this.speak(pointIndex, target, turn, Date.now());
+    if (!this.deps.voiced() || loudness(getSound()) <= 0) return;
+    const ready = this.known.get(text);
+    if (ready) this.play(ready, turn);
+    else void this.speak(pointIndex, target, turn, Date.now());
   };
+
+  async load(): Promise<void> {
+    try {
+      const response = await fetch(`${voiceUrl(this.deps.recapId)}/guide`, { cache: "no-store" });
+      const lines = response.ok ? (((await response.json()) as { lines?: unknown } | null)?.lines ?? []) : [];
+      if (this.destroyed || !Array.isArray(lines)) return;
+      const known = new Map<string, SpokenPart>();
+      for (const raw of lines) {
+        const line = lineFrom({ line: raw });
+        if (line) known.set(line.text, line);
+      }
+      this.known = known;
+    } catch {
+      return;
+    }
+  }
 
   readonly cancel = (): void => {
     if (this.view.line === null && this.audio === null) return;
@@ -80,6 +100,10 @@ export class GuideController {
       return;
     }
     if (!line || this.destroyed || turn !== this.turn || Date.now() - started > GUIDE_WAIT_MS || !this.deps.allowed() || loudness(getSound()) <= 0) return;
+    this.play(line, turn);
+  }
+
+  private play(line: SpokenPart, turn: number): void {
     const audio = new Audio(recordingUrl(this.deps.recapId, line.file));
     audio.volume = loudness(getSound());
     this.audio = audio;
