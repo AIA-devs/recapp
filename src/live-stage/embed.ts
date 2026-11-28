@@ -1,9 +1,10 @@
 import { MOVE_UNTIL, RING_SCALE_FROM, RING_SCALE_GROWTH, RING_UNTIL, type Position, type Ring } from "../player/frame.js";
+import type { Beat } from "../presentation.js";
 import type { StageMode } from "./machine.js";
 import type { Size } from "./point.js";
 
 export interface EmbedState {
-  frame: "off" | "loading" | "ready" | "failed";
+  frame: "off" | "loading" | "ready" | "failed" | "none";
   control: boolean;
   problem: string | null;
   place: string | null;
@@ -15,6 +16,8 @@ export interface EmbedState {
   aim: Aim | null;
   rest: Position | null;
   copy: CopyCursor | null;
+  ended: string | null;
+  offered: boolean;
 }
 
 export interface CopyCursor {
@@ -33,7 +36,7 @@ export interface Aim {
   height: number;
 }
 
-export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, broken: false, typed: null, aim: null, rest: null, copy: null });
+export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, broken: false, typed: null, aim: null, rest: null, copy: null, ended: null, offered: false });
 
 export const ACT_AT = MOVE_UNTIL;
 export const TYPED_SHOWN = 18;
@@ -84,7 +87,7 @@ export interface EmbedPill {
 }
 
 export function embedPill(state: EmbedState, mode: StageMode): EmbedPill | null {
-  if (mode !== "show" || state.control || state.waiting) return null;
+  if (mode !== "show" || state.control || state.waiting || state.frame === "none") return null;
   if (state.frame === "failed") {
     return { text: "Recording · the product cannot be shown live here", short: "Recording", tone: "warn", title: `${(state.problem ?? "The product's page did not load in a frame").replace(/[.\s]+$/, "")}. Click the page to open it the other way.` };
   }
@@ -176,4 +179,76 @@ export function copyCursorAt(copy: CopyCursor, now: number): DrawnCursor {
   if (copy.ringAt === null || now < copy.ringAt || now - copy.ringAt >= COPY_RING_MS) return { cursor, ring: null };
   const grown = (now - copy.ringAt) / COPY_RING_MS;
   return { cursor, ring: { ...copy.to, scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } };
+}
+
+export interface FrameStep {
+  snapshotId: number;
+  beat: Beat;
+  url: string;
+}
+
+export interface StepSeen {
+  place: string;
+  outline: string | null;
+}
+
+const FIELD_LINE = /^\s*- (textbox|searchbox|spinbutton|combobox) ("(?:[^"\\]|\\.)*")((?: \[[^\]]*\])*)(?:: (.*))?$/;
+
+export function fieldValues(outline: string, query: string): string[] {
+  const wanted = query.replace(/\s+/g, " ").trim().toLowerCase();
+  if (wanted === "") return [];
+  const values: string[] = [];
+  for (const line of outline.split("\n")) {
+    const match = FIELD_LINE.exec(line);
+    if (!match) continue;
+    let name = "";
+    try {
+      name = String(JSON.parse(match[2] ?? '""'));
+    } catch {
+      continue;
+    }
+    if (name.replace(/\s+/g, " ").trim().toLowerCase().includes(wanted)) values.push(match[4] ?? "");
+  }
+  return values;
+}
+
+function shown(value: string): string {
+  return value.length > 60 ? `${value.slice(0, 59)}…` : value;
+}
+
+export function stepMismatch(step: FrameStep, seen: StepSeen): string | null {
+  if (step.url !== "") {
+    const wanted = placeIn(step.url);
+    if (seen.place !== wanted) return `the page is at ${seen.place} instead of ${wanted}`;
+  }
+  if (step.beat.action === "fill" && step.beat.find !== "css" && seen.outline !== null) {
+    const values = fieldValues(seen.outline, step.beat.query);
+    const masked = (value: string) => /^•+$/.test(value) && value.length === [...step.beat.value].length;
+    if (values.length > 0 && !values.some((value) => value === step.beat.value || masked(value))) {
+      return `the field "${step.beat.query}" holds "${shown(values[0] ?? "")}" instead of "${shown(step.beat.value)}"`;
+    }
+  }
+  return null;
+}
+
+export const FRAME_RETRIES = 1;
+
+export type FailureOutcome = "step" | "reload" | "fallback";
+
+export function onFrameFailure(code: string | null, strikes: number): FailureOutcome {
+  if (code !== null && code !== "timeout" && code !== "gone") return "step";
+  return strikes < FRAME_RETRIES ? "reload" : "fallback";
+}
+
+export class TimedOut extends Error {
+  readonly code = "timeout";
+}
+
+export function withinLimit<T>(work: Promise<T>, limitMs: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new TimedOut(`${what} took longer than ${Math.round(limitMs / 1000)} s`)), limitMs);
+  });
+  work.catch(() => {});
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }

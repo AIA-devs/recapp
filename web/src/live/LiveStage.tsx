@@ -399,11 +399,12 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         onLostPointerCapture={release}
         onContextMenu={(event) => event.preventDefault()}
       >
-        {embed && (
+        {embed && embedState.offered && embedState.frame !== "none" && (
           <div className="live-embed-box" data-testid="live-embed-box">
             <iframe
               ref={embed.attach}
               sandbox="allow-scripts allow-same-origin allow-forms allow-modals"
+              allow="focus-without-user-activation"
               className="live-embed"
               data-testid="live-embed"
               title="The product, live"
@@ -457,6 +458,15 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
           <div className="live-banner" data-testid="live-banner" data-kind={view.banner.kind} role="status">
             <span className="spinner" aria-hidden="true" />
             <span>{view.banner.text}</span>
+          </div>
+        )}
+        {embedState.ended !== null && !handed && stage.mode === "show" && (
+          <div className="live-banner live-ended" data-testid="live-embed-ended" data-kind="bad" data-live-control role="status">
+            <span>{embedState.ended}</span>
+            <button type="button" className="live-back" data-testid="live-embed-back" onMouseDown={keepFocus} onClick={() => engine.giveBack()}>
+              <BackIcon />
+              <span>Back to the show{returnAt === null ? "" : ` at ${clock(returnAt)}`}</span>
+            </button>
           </div>
         )}
         {embedState.waiting && (
