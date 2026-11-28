@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "settings-page-layout",
+  "template": "layout",
+  "title": "Settings: a new section, a folding sidebar, a fixed save bar",
+  "summary": "A new Notifications section sits between Profile and Billing, the sidebar can fold to an icon rail, and the save bar stays at the bottom of the screen.",
+  "screen": {"id": "settings", "label": "Settings", "sublabel": "SettingsPage", "arrange": "column", "ref": [{"file": "web/src/pages/SettingsPage.tsx"}], "children": [
+    {"id": "body", "label": "Body", "arrange": "row", "children": [
+      {"id": "sidebar", "label": "Sidebar", "sublabel": "SettingsNav", "arrange": "stack", "change": "changed", "ref": [{"file": "web/src/settings/SettingsNav.tsx"}], "children": [
+        {"id": "nav-open", "label": "Section links", "children": [
+          {"id": "collapse", "kind": "button", "label": "Collapse", "hidden": true, "change": "added"},
+          {"id": "link-profile", "kind": "button", "label": "Profile"},
+          {"id": "link-notifications", "kind": "button", "label": "Notifications", "hidden": true, "change": "added"},
+          {"id": "link-billing", "kind": "button", "label": "Billing"}
+        ]},
+        {"id": "nav-rail", "label": "Icon rail", "hidden": true, "change": "added", "children": [
+          {"id": "expand", "kind": "button", "label": "Expand"},
+          {"id": "rail-icons", "kind": "image", "label": "Section icons"}
+        ]}
+      ]},
+      {"id": "sections", "label": "Sections", "children": [
+        {"id": "profile", "label": "Profile", "sublabel": "ProfileForm", "children": [
+          {"id": "name", "kind": "input", "label": "Name"},
+          {"id": "email", "kind": "input", "label": "Email"}
+        ]},
+        {"id": "notifications", "label": "Notifications", "sublabel": "NotificationPrefs", "hidden": true, "change": "added", "ref": [{"file": "web/src/settings/NotificationPrefs.tsx"}], "children": [
+          {"id": "email-alerts", "kind": "input", "label": "Email alerts"},
+          {"id": "push-alerts", "kind": "input", "label": "Push alerts"}
+        ]},
+        {"id": "billing", "label": "Billing", "sublabel": "BillingForm", "children": [
+          {"id": "plan", "kind": "text", "label": "Plan and card"}
+        ]}
+      ]}
+    ]},
+    {"id": "save-bar", "label": "Save bar", "sublabel": "SaveBar", "arrange": "row", "change": "changed", "note": "Now fixed to the bottom of the viewport while the sections scroll.", "children": [
+      {"id": "unsaved", "kind": "text", "label": "Unsaved changes"},
+      {"id": "save", "kind": "button", "label": "Save"}
+    ]}
+  ]},
+  "steps": [
+    {"part": "The page", "say": "This is the settings page: a sidebar with links to the sections, the sections themselves, and a bar with the save button."},
+    {"part": "Notifications", "title": "A new Notifications section", "say": "The page gets a new Notifications section between Profile and Billing, with its own link in the sidebar.", "show": ["notifications", "link-notifications"], "focus": ["notifications", "link-notifications"]},
+    {"part": "Sidebar", "say": "The sidebar can now be collapsed. A new button at its top folds it away.", "show": ["collapse"], "focus": ["sidebar"], "pulse": ["collapse"]},
+    {"title": "Folded to an icon rail", "say": "Folded, the sidebar shows only the section icons and a button to open it again, and the sections get the room.", "show": ["nav-rail"], "hide": ["nav-open"], "focus": ["sidebar"], "callout": [{"at": "nav-rail", "text": "Much narrower on the real page"}]},
+    {"say": "Opening it again brings the links back.", "show": ["nav-open"], "hide": ["nav-rail"], "focus": ["sidebar"]},
+    {"part": "Save bar", "title": "The save bar stays in view", "say": "The save bar now stays at the bottom of the screen while the sections scroll, so the save button is always in reach.", "set": {"save-bar": {"badge": "sticky"}}, "focus": ["save-bar"], "callout": [{"at": "save-bar", "text": "Fixed to the bottom while the page scrolls"}]},
+    {"say": "Those are the three changes: the new section, the sidebar that folds, and the save bar that stays in view.", "pulse": ["notifications", "sidebar", "save-bar"]}
+  ]
+}

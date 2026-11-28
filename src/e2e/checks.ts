@@ -219,9 +219,15 @@ export function seekTargets(recap: Recap): SeekTarget[] {
   const { presentation, timeline, snapshots } = recap;
   if (!presentation || !timeline) return [];
   const byId = new Map(snapshots.map((snapshot) => [snapshot.id, snapshot]));
+  const hidden = new Set(
+    presentation.points.flatMap((point, index) => {
+      const picture = Boolean(point.scene) || (point.visual.kind === "mermaid" && point.visual.source.trim() !== "");
+      return picture && !point.beats.some((beat) => beat.kind === "do") ? [index] : [];
+    }),
+  );
   const targets = (kind: "say" | "do", at: number): SeekTarget[] =>
     timeline.segments.flatMap((segment, segmentIndex) => {
-      if (segment.kind !== kind || segment.failed || segment.snapshotId === null) return [];
+      if (segment.kind !== kind || segment.failed || segment.snapshotId === null || hidden.has(segment.pointIndex)) return [];
       const snapshot = byId.get(segment.snapshotId);
       const beat = presentation.points[segment.pointIndex]?.beats[segment.beatIndex];
       if (!snapshot || !beat) return [];

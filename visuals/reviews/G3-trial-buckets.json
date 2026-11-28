@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "id": "geocoder-limits",
+  "template": "buckets",
+  "title": "A burst of lookups now waits instead of failing",
+  "summary": "The geocoding proxy's upstream queue grows from 8 to 64 lookups, next to its rate window and its cache.",
+  "buckets": [
+    {
+      "id": "window",
+      "kind": "window",
+      "label": "Rate window",
+      "sublabel": "100 a minute",
+      "holds": ["r1"],
+      "note": "Counts the requests of one API key in the last minute and refuses the rest with 429.",
+      "data": { "limit": 100, "per": "API key and minute" },
+      "ref": [{ "file": "src/limits/rate-window.ts", "line": 14, "symbol": "RateWindow" }]
+    },
+    {
+      "id": "cache",
+      "kind": "cache",
+      "label": "Geo cache",
+      "sublabel": "1000 entries",
+      "holds": ["c1", "c2", "c3"],
+      "note": "Answered addresses, most recently used first; when full it evicts the one used longest ago.",
+      "data": { "size": 1000, "policy": "LRU" },
+      "ref": [{ "file": "src/geo/cache.ts", "line": 9, "symbol": "geoCache" }]
+    },
+    {
+      "id": "queue",
+      "kind": "queue",
+      "label": "Upstream",
+      "sublabel": "8 lookups",
+      "holds": ["q1", "q2", "q3"],
+      "note": "Lookups the cache missed, waiting for the provider. A full queue answered 503.",
+      "data": { "limit before": 8, "limit now": 64 },
+      "ref": [{ "file": "src/geo/upstream.ts", "line": 22, "symbol": "upstreamQueue" }]
+    },
+    { "id": "refused", "kind": "list", "label": "Refused" },
+    { "id": "evicted", "kind": "list", "label": "Evicted" }
+  ],
+  "items": [
+    { "id": "r1", "label": "Request 100" },
+    { "id": "r2", "label": "Request 101" },
+    { "id": "c1", "label": "Berlin" },
+    { "id": "c2", "label": "Paris" },
+    { "id": "c3", "label": "Lisbon" },
+    { "id": "q1", "label": "Porto" },
+    { "id": "q2", "label": "Lyon" },
+    { "id": "q3", "label": "Graz" },
+    { "id": "q4", "label": "Bern" },
+    { "id": "q5", "label": "Turin" },
+    { "id": "q6", "label": "Ghent" },
+    { "id": "q7", "label": "Malmo" },
+    { "id": "q8", "label": "Split" },
+    { "id": "q9", "label": "Cork" },
+    { "id": "q10", "label": "Riga" }
+  ],
+  "steps": [
+    {
+      "part": "Before",
+      "capacity": { "queue": 8 },
+      "set": { "window": { "badge": "100 used" }, "cache": { "badge": "full" } },
+      "say": "For each API key the proxy allows a hundred requests a minute, and this key has used them all. Answered addresses are kept in a cache of a thousand, which is full, and three lookups wait for the provider."
+    },
+    {
+      "holds": { "refused": ["r2"] },
+      "set": { "window": { "status": "error", "badge": "full" }, "r2": { "status": "error", "badge": "429" } },
+      "pulse": ["window"],
+      "focus": ["window", "refused"],
+      "say": "The hundred and first request of the minute is refused with 429. That is the limit the customer's plan sets."
+    },
+    {
+      "holds": { "cache": ["q1", "c1", "c2"], "evicted": ["c3"], "queue": ["q2", "q3"] },
+      "focus": ["cache", "evicted"],
+      "say": "The provider answers Porto, and the address goes to the top of the cache. The cache is full, so Lisbon, used longest ago, is evicted to make room. That is how it is meant to work."
+    },
+    {
+      "holds": { "queue": ["q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9"] },
+      "focus": ["queue"],
+      "say": "Then a burst of lookups for new addresses fills the queue to its old limit of eight."
+    },
+    {
+      "holds": { "refused": ["r2", "q10"] },
+      "set": { "queue": { "status": "error" }, "q10": { "status": "error", "badge": "503" } },
+      "pulse": ["queue"],
+      "focus": ["queue", "refused"],
+      "say": "The ninth lookup finds the queue full and is refused with 503, although the provider would have answered it seconds later."
+    },
+    {
+      "part": "After",
+      "capacity": { "queue": null },
+      "set": { "queue": { "sublabel": "64 lookups", "status": null }, "window": { "status": null, "badge": null } },
+      "mark": { "queue": "changed" },
+      "focus": ["queue"],
+      "say": "The work raises the queue's limit to sixty-four lookups."
+    },
+    {
+      "holds": { "queue": ["q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10"] },
+      "set": { "q10": { "status": null, "badge": null } },
+      "focus": ["queue"],
+      "say": "The same ninth lookup now waits in line, and the provider answers it in its turn."
+    },
+    {
+      "camera": "all",
+      "say": "A burst of new addresses now waits for the provider instead of failing. The only refusal left is the rate window's, which the customer's plan sets."
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "Four groups, all connected, right",
+ "direction": "right",
+ "nodes": [
+  {
+   "id": "g0n0",
+   "kind": "user",
+   "label": "Zone A node 1",
+   "group": "g0"
+  },
+  {
+   "id": "g0n1",
+   "kind": "client",
+   "label": "Zone A node 2",
+   "group": "g0"
+  },
+  {
+   "id": "g1n0",
+   "kind": "service",
+   "label": "Zone B node 1",
+   "group": "g1"
+  },
+  {
+   "id": "g1n1",
+   "kind": "function",
+   "label": "Zone B node 2",
+   "group": "g1"
+  },
+  {
+   "id": "g2n0",
+   "kind": "worker",
+   "label": "Zone C node 1",
+   "group": "g2"
+  },
+  {
+   "id": "g2n1",
+   "kind": "agent",
+   "label": "Zone C node 2",
+   "group": "g2"
+  },
+  {
+   "id": "g3n0",
+   "kind": "database",
+   "label": "Zone D node 1",
+   "group": "g3"
+  },
+  {
+   "id": "g3n1",
+   "kind": "cache",
+   "label": "Zone D node 2",
+   "group": "g3"
+  }
+ ],
+ "edges": [
+  {
+   "from": "g0n1",
+   "to": "g1n0",
+   "label": "A to B"
+  },
+  {
+   "from": "g0n0",
+   "to": "g2n0",
+   "label": "A to C"
+  },
+  {
+   "from": "g0n1",
+   "to": "g3n0",
+   "label": "A to D"
+  },
+  {
+   "from": "g1n1",
+   "to": "g0n0",
+   "label": "B to A"
+  },
+  {
+   "from": "g1n1",
+   "to": "g2n0",
+   "label": "B to C"
+  },
+  {
+   "from": "g1n0",
+   "to": "g3n1",
+   "label": "B to D"
+  },
+  {
+   "from": "g2n0",
+   "to": "g0n0",
+   "label": "C to A"
+  },
+  {
+   "from": "g2n1",
+   "to": "g1n0",
+   "label": "C to B"
+  },
+  {
+   "from": "g2n1",
+   "to": "g3n0",
+   "label": "C to D"
+  },
+  {
+   "from": "g3n1",
+   "to": "g0n0",
+   "label": "D to A"
+  },
+  {
+   "from": "g3n0",
+   "to": "g1n1",
+   "label": "D to B"
+  },
+  {
+   "from": "g3n1",
+   "to": "g2n0",
+   "label": "D to C"
+  }
+ ],
+ "groups": [
+  {
+   "id": "g0",
+   "label": "Zone A"
+  },
+  {
+   "id": "g1",
+   "label": "Zone B"
+  },
+  {
+   "id": "g2",
+   "label": "Zone C"
+  },
+  {
+   "id": "g3",
+   "label": "Zone D"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Groups."
+  },
+  {
+   "say": "Cross.",
+   "focus": [
+    "g0",
+    "g3"
+   ],
+   "send": [
+    {
+     "path": [
+      "g0n1",
+      "g3n0"
+     ],
+     "label": "cross"
+    }
+   ],
+   "set": {
+    "g0": {
+     "badge": "hot"
+    }
+   },
+   "mark": {
+    "g3": "changed"
+   }
+  }
+ ]
+}

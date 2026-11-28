@@ -1,0 +1,145 @@
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { loadCatalog, templateNames, type Catalog, type TemplateDoc } from "../src/catalog.js";
+import { measureLimits } from "../src/limits.js";
+import { runPipeline } from "../src/pipeline.js";
+import { guideSection, offeredOnly, outlineSchema } from "../src/stages.js";
+import { KIT_TEMPLATES, limitsText, preparesText, reachedText, sizesText } from "../src/templates.js";
+import type { CheckLog } from "../src/types.js";
+import { packageRoot, readJson } from "../src/util.js";
+import { standInValidator } from "../src/validator.js";
+import { CHECK_FULL, OBJECTS, OUTLINE_VISUAL, STEPS, ScriptedModel, SpyModel, sampleContext, sampleRepo, tempDir } from "./helpers.js";
+
+const standIn = await loadCatalog({ root: join(packageRoot(), "stand-in"), source: "stand-in" });
+const flowDoc = standIn.templates.get("flow") as TemplateDoc;
+
+function only(name: string): Catalog {
+  const doc = standIn.templates.get(name) ?? { ...flowDoc, name };
+  return { ...standIn, templates: new Map([[name, doc]]) };
+}
+
+function section(prompt: string, heading: string): string {
+  const start = prompt.indexOf(`## ${heading}`);
+  const end = prompt.indexOf("\n## ", start + 3);
+  return prompt.slice(start, end === -1 ? undefined : end);
+}
+
+describe("a catalog that offers fewer templates than the kit knows", () => {
+  it("knows all thirteen templates, whatever the catalog lists", () => {
+    expect([...KIT_TEMPLATES].sort()).toEqual(["buckets", "chart", "checklist", "code", "flow", "layout", "pipeline", "schema", "sequence", "states", "table", "timeline", "tree"]);
+    expect(standIn.known).toEqual([...KIT_TEMPLATES].sort());
+  });
+
+  it.each([...KIT_TEMPLATES])("never names another template in the guidance for a catalog of only %s", (name) => {
+    const catalog = only(name);
+    const others = standIn.known.filter((item) => item !== name);
+    expect(templateNames(guideSection(catalog, "Choosing visuals"), others)).toEqual([]);
+    for (const part of ["Objects", "Steps", "Narration"]) expect(templateNames(guideSection(catalog, part, name), others), part).toEqual([]);
+    expect(templateNames(sizesText([name]), others)).toEqual([]);
+    expect(templateNames(limitsText(name), others)).toEqual([]);
+    expect(guideSection(catalog, "Choosing visuals")).toContain(`\`${name}\``);
+  });
+
+  it("keeps the rules of every template in the guidance for the full set", () => {
+    const all: Catalog = { ...standIn, templates: new Map(KIT_TEMPLATES.map((name) => [name, standIn.templates.get(name) ?? { ...flowDoc, name }])) };
+    const choosing = guideSection(all, "Choosing visuals");
+    for (const name of KIT_TEMPLATES) expect(choosing, name).toContain(`: \`${name}\``);
+    expect(guideSection(all, "Steps", "code")).toContain("never a line by its number");
+    expect(guideSection(all, "Steps", "flow")).not.toContain("never a line by its number");
+    expect(guideSection(all, "Choosing visuals")).toContain("Most templates have no time axis of their own");
+    expect(guideSection(only("flow"), "Choosing visuals")).toContain("Most templates have no time axis of their own");
+  });
+
+  it("shows the outline only the offered template, says the others are not available, and allows no other in the answer", async () => {
+    const catalog = only("flow");
+    const model = new SpyModel(new ScriptedModel({ outline: { visuals: [OUTLINE_VISUAL], skipped: "" } }));
+    await runPipeline({ runDir: await tempDir(), model, context: sampleContext(await sampleRepo()), validator: standInValidator, catalog, to: "outline" });
+    const prompt = model.prompts.get("outline") ?? "";
+    const others = standIn.known.filter((item) => item !== "flow");
+    const templates = section(prompt, "The templates");
+    expect(templates).toContain("- `flow`: Things that send requests");
+    expect(templates).toContain("not available here");
+    for (const name of others) expect(templates).toContain(`\`${name}\``);
+    expect(templateNames(section(prompt, "How to cut work into visuals"), others)).toEqual([]);
+    expect(templateNames(section(prompt, "Your task"), others)).toEqual([]);
+    expect(section(prompt, "Your task")).toContain("twelve nodes for a `flow`");
+    const schema = outlineSchema(catalog) as { properties: { visuals: { items: { properties: { template: { enum: string[] } } } } } };
+    expect(schema.properties.visuals.items.properties.template.enum).toEqual(["flow"]);
+  });
+
+  it("says nothing about other templates when the catalog offers all the kit knows", async () => {
+    const all: Catalog = { ...standIn, templates: new Map(KIT_TEMPLATES.map((name) => [name, standIn.templates.get(name) ?? { ...flowDoc, name }])) };
+    const model = new SpyModel(new ScriptedModel({ outline: { visuals: [OUTLINE_VISUAL], skipped: "" } }));
+    await runPipeline({ runDir: await tempDir(), model, context: sampleContext(await sampleRepo()), validator: standInValidator, catalog: all, to: "outline" });
+    expect(model.prompts.get("outline")).not.toContain("not available here");
+  });
+
+  it("asks again when the outline picks a template the catalog does not offer, and fails the stage if it insists", async () => {
+    const outside = { ...OUTLINE_VISUAL, template: "sequence" };
+    const model = new ScriptedModel({ outline: { visuals: [outside], skipped: "" }, "outline/retry": { visuals: [outside], skipped: "" } });
+    const result = await runPipeline({ runDir: await tempDir(), model, context: sampleContext(await sampleRepo()), validator: standInValidator, catalog: only("flow") });
+    expect(model.keys()).toEqual(["outline", "outline/retry"]);
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result.failures)).toContain('template \\"sequence\\" is not in the catalog');
+  });
+
+  it("makes a repair or an improvement that switches to a template not offered an issue the repair loop must fix", async () => {
+    const flowOnly = only("flow");
+    const issue = offeredOnly({ ok: true, value: {}, warnings: [] }, { template: "sequence" }, flowOnly, "flow");
+    expect(issue.ok ? [] : issue.issues[0]).toMatchObject({ path: "template", message: expect.stringContaining('"sequence" is not offered') });
+    expect(offeredOnly({ ok: true, value: {}, warnings: [] }, { template: "flow" }, flowOnly, "flow").ok).toBe(true);
+    const switched = { version: 1, id: "main", template: "sequence", title: "t", participants: [], messages: [], steps: STEPS.steps };
+    const fixed = { version: 1, id: "main", template: "flow", ...OBJECTS, steps: STEPS.steps };
+    const model = new ScriptedModel({
+      outline: { visuals: [OUTLINE_VISUAL], skipped: "" },
+      "objects/main": OBJECTS,
+      "steps/main": STEPS,
+      "check/main": { ...CHECK_FULL, verdicts: CHECK_FULL.verdicts.map((verdict, index) => (index === 0 ? { ...verdict, verdict: "fail", reason: "x" } : verdict)) },
+      "improve/main": { improved: switched, changes: ["told it as a sequence"] },
+      "improve-repair/main/1": { fixed, changes: ["back to the flow"] },
+    });
+    const runDir = await tempDir();
+    await runPipeline({ runDir, model, context: sampleContext(await sampleRepo()), validator: standInValidator, catalog: flowOnly });
+    const check = await readJson<CheckLog>(join(runDir, "visuals/main/check.json"));
+    expect(check.improveValidation?.rounds[0]?.issues[0]?.message).toContain('"sequence" is not offered');
+    expect(model.keys()).toContain("improve-repair/main/1");
+  });
+});
+
+describe("what the kit tells the model per template", () => {
+  it("names the fields that may prepare hidden objects and how a step shows where the story is", () => {
+    expect(preparesText("flow")).toBe("`show`, `hide`, `set` and `mark`");
+    expect(preparesText("buckets")).toBe("`show`, `hide`, `set`, `mark`, `holds` and `capacity`");
+    expect(reachedText("timeline")).toContain("passed by the now line");
+    expect(reachedText("flow")).toBe("in focus, moving, pulsing or called out");
+    expect(limitsText("states")).toContain("up to 16 characters");
+    expect(sizesText(["flow", "code"])).toBe("twelve nodes for a `flow`, two panes of thirty lines for `code`");
+  });
+});
+
+describe("the limits of the nine templates", () => {
+  const soft = (scene: unknown) => measureLimits(scene).soft.map((issue) => issue.message);
+  const hard = (scene: unknown) => measureLimits(scene).hard.map((issue) => issue.message);
+
+  it.each([
+    ["a states label over 16 characters", { template: "states", states: [{ id: "a", label: "Awaiting the payment" }, { id: "b", label: "B" }, { id: "c", label: "C" }] }, "The label is 20 characters; up to 16"],
+    ["a tree label over 20 characters in the tree look", { template: "tree", look: "tree", nodes: [{ id: "a", label: "OrderHistoryContainer" }] }, "The label is 21 characters; up to 20"],
+    ["a detail over 48 characters", { template: "checklist", asks: [{ id: "a", label: "A", details: ["x".repeat(49)] }] }, "A detail is 49 characters"],
+    ["a unit over 6 characters", { template: "chart", tiles: [{ id: "t", label: "T", value: 1, unit: "seconds" }] }, "The unit is 7 characters"],
+    ["a line of code over 80 characters", { template: "code", panes: [{ id: "p", label: "f.ts", lines: ["\t".repeat(2) + "x".repeat(75)] }] }, "A line of code is 83 characters wide"],
+    ["a field type over 24 characters", { template: "schema", entities: [{ id: "a", label: "a", fields: [{ id: "f", label: "f", type: "x".repeat(25) }] }, { id: "b", label: "b", fields: [{ id: "g", label: "g" }] }] }, "The type is 25 characters"],
+    ["a bucket with nine slots", { template: "buckets", buckets: [{ id: "q", label: "Q", capacity: 9 }, { id: "w", label: "W" }] }, "9 slots of bucket q"],
+    ["three modals", { template: "layout", screen: { id: "s", label: "S", children: [1, 2, 3].map((n) => ({ id: `m${n}`, kind: "modal", label: "M" })) } }, "3 modals"],
+    ["five spans in one lane", { template: "timeline", unit: "ms", lanes: [{ id: "l", label: "L" }], spans: [0, 1, 2, 3, 4].map((n) => ({ id: `s${n}`, lane: "l", label: "S", start: n, end: n + 1 })) }, "5 spans in lane l"],
+    ["two states", { template: "states", states: [{ id: "a", label: "A" }, { id: "b", label: "B" }] }, "2 states; 3 to 8 reads best"],
+    ["a span under a hundredth of the axis", { template: "timeline", unit: "ms", lanes: [{ id: "l", label: "L" }], spans: [{ id: "big", lane: "l", label: "B", start: 0, end: 900 }, { id: "tiny", lane: "l", label: "T", start: 900, end: 909 }] }, 'Span "tiny" is shorter than a hundredth of the axis (1000 ms) at step -1'],
+    ["a span that times make too short", { template: "timeline", unit: "min", lanes: [{ id: "l", label: "L" }], spans: [{ id: "job", lane: "l", label: "J", start: 0, end: 330 }, { id: "load", lane: "l", label: "L", start: 330, end: 340 }], steps: [{ say: "x", times: { load: { end: 333 } } }] }, 'Span "load" is shorter than a hundredth of the axis (360 min) at step 0'],
+  ])("warns about %s", (_what, scene, message) => {
+    expect(soft(scene).join("\n")).toContain(message);
+  });
+
+  it("treats blocks nested three deep and more than three panes as errors", () => {
+    expect(hard({ template: "code", panes: [{ id: "p", label: "f", lines: [{ id: "a", lines: [{ id: "b", lines: [{ id: "c", lines: ["x"] }] }] }] }] }).join()).toContain("nested more than two deep");
+    expect(hard({ template: "code", panes: [1, 2, 3, 4].map((n) => ({ id: `p${n}`, label: "f", lines: ["x"] })) }).join()).toContain("4 panes; the limit is 3");
+  });
+});

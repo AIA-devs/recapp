@@ -1,6 +1,7 @@
 import { join } from "node:path";
-import { BEATS_SCHEMA, buildTimeline, type Beat } from "../presentation.js";
+import { BEATS_SCHEMA, buildTimeline, type Beat, type Point } from "../presentation.js";
 import { Recorder, StepError } from "../recorder.js";
+import { beatIssues } from "../visuals/fill.js";
 import type { Stage, StageContext } from "./index.js";
 
 const MAX_REPAIRS_PER_POINT = 2;
@@ -28,6 +29,21 @@ async function repair(context: StageContext, pointNumber: number, title: string,
     })
     .catch(() => null);
   return answer && answer.data.beats.length > 0 ? answer.data.beats : null;
+}
+
+export function repairBeats(point: Point, beatIndex: number, fixed: Beat[]): number[] {
+  const shows = point.beats.slice(beatIndex).filter((beat) => beat.kind === "show");
+  point.beats.splice(beatIndex, point.beats.length - beatIndex, ...fixed.filter((beat) => beat.kind !== "show"), ...shows);
+  if (!point.scene || beatIssues(point.beats, point.scene.visual.steps.length).length === 0) return [];
+  point.scene = null;
+  const removed = point.beats.flatMap((beat, index) => (beat.kind === "show" && index < beatIndex ? [index] : []));
+  const kept = point.beats.filter((beat) => beat.kind !== "show");
+  point.beats.splice(0, point.beats.length, ...kept);
+  return removed;
+}
+
+export function shiftedIndex(index: number, removed: number[]): number {
+  return index - removed.filter((gone) => gone < index).length;
 }
 
 export const snapshots: Stage = {
@@ -63,8 +79,11 @@ export const snapshots: Stage = {
                 repairs++;
                 const fixed = await repair(context, pointIndex + 1, point.title, beat, error);
                 if (fixed) {
-                  point.beats.splice(beatIndex, point.beats.length - beatIndex, ...fixed);
-                  beatIndex--;
+                  const removed = repairBeats(point, beatIndex, fixed);
+                  for (const taken of [...recap.snapshots, ...recap.failures]) {
+                    if (taken.pointIndex === pointIndex) taken.beatIndex = shiftedIndex(taken.beatIndex, removed);
+                  }
+                  beatIndex = shiftedIndex(beatIndex, removed) - 1;
                   continue;
                 }
               }

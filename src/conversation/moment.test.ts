@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { frameAt } from "../player/frame.js";
-import { at, sampleShow, segmentOf } from "../player/testing.js";
+import { buildTimeline, type Presentation } from "../presentation.js";
+import { frameAt, showOf } from "../player/frame.js";
+import { at, sampleShow, say, segmentOf } from "../player/testing.js";
 import { SWAP_AT } from "../player/timeline.js";
 import { momentOf, placeOf } from "./moment.js";
 
@@ -55,4 +56,25 @@ test("names the point a moment is in the way the chapters do", () => {
   const show = sampleShow();
   assert.deepEqual(placeOf(show, 1), { number: 2, title: "Vote" });
   assert.deepEqual(placeOf(show, 7), { number: null, title: "" });
+});
+
+test("a moment carries the element selected in the visual on screen, and only then", () => {
+  const presentation: Presentation = {
+    points: [
+      {
+        title: "Limit",
+        relatesTo: [1],
+        beats: [say("Look."), { kind: "show", text: "Refused", action: "", find: "", role: "", query: "", value: "", step: 0 }],
+        visual: { kind: "none", source: "", caption: "" },
+        scene: { visual: { template: "flow", data: {}, steps: [{}] }, stepMs: [800] },
+      },
+    ],
+  };
+  const drawn = showOf({ presentation, timeline: buildTimeline(presentation, [], []), snapshots: [], failures: [] });
+  const selected = { id: "limit", label: "Rate limit", type: "node", text: "The viewer selected 1 object." };
+  const frame = frameAt(drawn, 2000);
+  assert.deepEqual(momentOf(drawn, frame, selected), { time: 2000, pointIndex: 0, beatIndex: 1, snapshotId: null, url: null, selected });
+  assert.equal("selected" in momentOf(drawn, frame), false);
+  const plain = sampleShow();
+  assert.equal("selected" in momentOf(plain, frameAt(plain, 100), selected), false);
 });

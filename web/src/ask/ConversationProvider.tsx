@@ -239,7 +239,7 @@ function useEventStream(recapId: string, conversation: Conversation, onPointer: 
 }
 
 function momentNow(controls: ShowControls | null, shown: Moment | null): AskedMoment | null {
-  return controls && shown ? momentOf(controls.show, shown.frame) : null;
+  return controls && shown ? momentOf(controls.show, shown.frame, controls.selection.at(shown.frame.pointIndex)) : null;
 }
 
 export function ConversationProvider({ recap, children }: { recap: RecapView; children: ReactNode }) {

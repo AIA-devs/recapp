@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "post-tags-schema",
+  "template": "schema",
+  "title": "Tags get tables of their own",
+  "summary": "A text column of comma-separated tags on posts is replaced by a tags table and a join table, so a post has many tags and a tag many posts.",
+  "entities": [
+    {"id": "posts", "label": "posts", "sublabel": "Postgres", "ref": [{"file": "blog/models.py", "line": 20, "symbol": "Post"}], "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "title", "label": "title", "type": "text"},
+      {"id": "tags", "label": "tags", "type": "text", "nullable": true, "note": "Every tag of the post in one string, separated by commas.", "ref": [{"file": "blog/models.py", "line": 24, "symbol": "Post"}]}
+    ]},
+    {"id": "tags", "label": "tags", "sublabel": "Postgres", "hidden": true, "change": "added", "ref": [{"file": "blog/migrations/0017_tags.py", "line": 11, "symbol": "upgrade"}], "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "name", "label": "name", "type": "citext", "key": "unique", "note": "Compared without case, so Go and go are one tag."}
+    ]},
+    {"id": "post-tags", "label": "post_tags", "sublabel": "Postgres", "hidden": true, "change": "added", "note": "One row for each tag on a post.", "ref": [{"file": "blog/migrations/0017_tags.py", "line": 18, "symbol": "upgrade"}], "fields": [
+      {"id": "post-id", "label": "post_id", "type": "uuid", "key": "primary"},
+      {"id": "tag-id", "label": "tag_id", "type": "uuid", "key": "primary"}
+    ]}
+  ],
+  "relations": [
+    {"id": "tag-post", "from": "post-tags.post-id", "to": "posts.id", "cardinality": "many-to-one", "label": "tags", "hidden": true, "change": "added"},
+    {"id": "tag-of", "from": "post-tags.tag-id", "to": "tags.id", "cardinality": "many-to-one", "label": "uses", "hidden": true, "change": "added"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "Before this work, a post kept all its tags in one text column, as a list separated by commas.", "focus": ["posts.tags"], "callout": [{"at": "posts.tags", "text": "For example: go,web,Go"}]},
+    {"part": "New tables", "title": "A table of tags", "say": "Tags now have a table of their own. Each name is unique, whatever its case.", "show": ["tags"], "focus": ["tags"]},
+    {"say": "A join table links posts and tags, with one row for each tag on a post.", "show": ["post-tags", "tag-post", "tag-of"], "focus": ["post-tags"]},
+    {"say": "So a post can carry many tags, and one tag can be on many posts.", "focus": ["tag-post", "tag-of"]},
+    {"part": "The old column", "say": "The migration fills the join table from the old comma lists.", "focus": ["post-tags", "posts.tags"], "callout": [{"at": "post-tags", "text": "Filled once, inside the migration"}]},
+    {"say": "Then it drops the old column.", "mark": {"posts.tags": "removed"}, "focus": ["posts.tags"]},
+    {"title": "Tags can be counted and renamed in one place", "say": "Code that lists the posts of a tag now joins these tables instead of searching text.", "camera": "all", "pulse": ["post-tags"]}
+  ]
+}

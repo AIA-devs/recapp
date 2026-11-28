@@ -1,16 +1,18 @@
 import { useEffect, useMemo } from "react";
-import { diagramOf } from "../../../src/player/frame.js";
+import { diagramOf, sceneOfPoint } from "../../../src/player/frame.js";
 import { marksOf, nextPlayablePoint, playablePoints } from "../../../src/player/timeline.js";
 import { LiveStage } from "../live/LiveStage";
 import { Captions, type CaptionLine } from "./Captions";
 import { Chapters, type Chapter } from "./Chapters";
 import { Controls } from "./Controls";
 import { DiagramView } from "./Diagram";
+import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
 import { useMoment, useShowControls } from "./ShowProvider";
 import { Stage } from "./Stage";
 import { Timeline } from "./Timeline";
 import { useScheme } from "./useScheme";
+import { VisualBoundary, VisualView } from "./Visual";
 
 export function Player() {
   const controls = useShowControls();
@@ -32,6 +34,10 @@ export function Player() {
     });
   }, [show, scheme]);
 
+  useEffect(() => {
+    if (show?.points.some((point) => sceneOfPoint(point) !== null)) loadLibrary().catch(() => {});
+  }, [show]);
+
   if (!controls || !moment || !marks) return <section className="player" data-testid="player" data-status="loading" aria-label="Show" />;
 
   const { player, images } = controls;
@@ -47,7 +53,15 @@ export function Player() {
         layout={frame.layout}
         viewport={viewport}
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
-        side={frame.diagram ? <DiagramView key={frame.diagram.pointIndex} diagram={frame.diagram} /> : null}
+        side={
+          frame.scene ? (
+            <VisualBoundary key={`visual-${frame.scene.pointIndex}`}>
+              <VisualView scene={frame.scene} time={state.time} playing={state.status === "playing"} />
+            </VisualBoundary>
+          ) : frame.diagram ? (
+            <DiagramView key={frame.diagram.pointIndex} diagram={frame.diagram} />
+          ) : null
+        }
       />
       <Captions lines={lines} current={frame.cueIndex} />
       <Timeline player={player} time={state.time} marks={marks} chapters={chapters} />

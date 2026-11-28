@@ -1,0 +1,36 @@
+{
+  "name": "@recapp/visuals-gen",
+  "version": "0.1.0",
+  "description": "Generation kit and simulator for RECAPP visuals: prompts, staged generation, repair, evaluation on real repositories.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "sim": "tsx src/cli/sim.ts",
+    "gen": "tsx src/cli/gen.ts",
+    "validate": "tsx src/cli/validate.ts",
+    "browser": "playwright install chromium --only-shell",
+    "lint": "cd .. && eslint --no-ignore --max-warnings 0 gen/src gen/test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "ajv": "^8.20.0",
+    "playwright": "^1.65.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

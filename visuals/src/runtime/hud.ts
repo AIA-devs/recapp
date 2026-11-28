@@ -1,0 +1,245 @@
+import type { CalloutFrame, TitleFrame } from "../core/frame.js";
+import type { Measure, Obstacles, Rect } from "../core/template.js";
+import { overlapArea, segmentHitsRect } from "../layout/geometry.js";
+import { TEXT } from "../render/fonts.js";
+import { wrap } from "../render/measure.js";
+import { HUD, titleWidth } from "../render/hud-layout.js";
+
+export { HUD, titleHeight, titleWidth } from "../render/hud-layout.js";
+import { make, setAttr, setOpacity } from "../render/svg.js";
+import { TextBlock } from "../render/text.js";
+
+const PLACE = {
+  rings: [0, 22, 52, 96, 150],
+  angles: [90, 270, 0, 180, 45, 135, 315, 225, 60, 120, 300, 240, 30, 150, 330, 210],
+  grid: 32,
+  order: 2,
+  hard: 1e6,
+  line: 900,
+  length: 2,
+} as const;
+
+export interface PlacedNote {
+  bubble: Rect;
+  leader: [number, number, number, number];
+}
+
+interface TitleView {
+  root: SVGGElement;
+  rule: SVGRectElement;
+  text: TextBlock;
+}
+
+interface NoteView {
+  root: SVGGElement;
+  box: SVGRectElement;
+  leader: SVGLineElement;
+  dot: SVGCircleElement;
+  text: TextBlock;
+  size: { width: number; height: number } | null;
+  value: string;
+}
+
+export interface Placement {
+  dx: number;
+  dy: number;
+  width: number;
+  height: number;
+}
+
+export class Hud {
+  readonly root: SVGGElement;
+  private readonly titles = new Map<string, TitleView>();
+  private readonly notes = new Map<string, NoteView>();
+  private readonly titleLayer: SVGGElement;
+  private readonly noteLayer: SVGGElement;
+
+  constructor(
+    private readonly doc: Document,
+    parent: Element,
+    private readonly measure: Measure,
+  ) {
+    this.root = make(doc, "g", { class: "rv-hud" }, parent);
+    this.noteLayer = make(doc, "g", {}, this.root);
+    this.titleLayer = make(doc, "g", {}, this.root);
+  }
+
+  drawTitles(frames: readonly TitleFrame[], viewportWidth: number): void {
+    const used = new Set<string>();
+    const width = titleWidth(viewportWidth);
+    for (const frame of frames) {
+      used.add(frame.key);
+      let view = this.titles.get(frame.key);
+      if (!view) {
+        const root = make(this.doc, "g", {}, this.titleLayer);
+        const rule = make(this.doc, "rect", { class: "rv-title-rule", x: HUD.titleX, y: HUD.titleY + 2, width: 3, rx: 1.5 }, root);
+        view = { root, rule, text: new TextBlock(this.doc, root, "rv-title-text", TEXT.title, this.measure) };
+        this.titles.set(frame.key, view);
+      }
+      view.text.set(frame.text, { x: HUD.titleX + 13, y: HUD.titleY, anchor: "start", width, line: TEXT.title.line });
+      setAttr(view.rule, "height", Math.max(1, view.text.lineCount()) * TEXT.title.line - 4);
+      setOpacity(view.root, frame.opacity);
+    }
+    for (const [key, view] of this.titles) {
+      if (used.has(key)) continue;
+      view.root.remove();
+      this.titles.delete(key);
+    }
+  }
+
+  noteSize(text: string): { width: number; height: number; lines: string[] } {
+    const lines = wrap(text, TEXT.callout, HUD.noteMax, this.measure);
+    let widest = 0;
+    for (const line of lines) widest = Math.max(widest, this.measure.width(line, TEXT.callout));
+    return { width: Math.ceil(widest) + 2 * HUD.notePadX, height: lines.length * TEXT.callout.line + 2 * HUD.notePadY, lines };
+  }
+
+  place(text: string, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect): Placement {
+    const size = this.noteSize(text);
+    const w = size.width;
+    const h = size.height;
+    const cx = anchor.x + anchor.width / 2;
+    const cy = anchor.y + anchor.height / 2;
+    const clampX = (x: number) => Math.max(bounds.x, Math.min(bounds.x + bounds.width - w, x));
+    const clampY = (y: number) => Math.max(bounds.y, Math.min(bounds.y + bounds.height - h, y));
+    const candidates: [number, number][] = [];
+    for (const extra of PLACE.rings) {
+      const gap = HUD.noteGap + extra;
+      for (const angle of PLACE.angles) {
+        const dx = Math.cos((angle * Math.PI) / 180);
+        const dy = -Math.sin((angle * Math.PI) / 180);
+        const scale = Math.min(
+          Math.abs(dx) > 1e-6 ? (anchor.width / 2 + gap + w / 2) / Math.abs(dx) : Infinity,
+          Math.abs(dy) > 1e-6 ? (anchor.height / 2 + gap + h / 2) / Math.abs(dy) : Infinity,
+        );
+        candidates.push([clampX(cx + dx * scale - w / 2), clampY(cy + dy * scale - h / 2)]);
+      }
+    }
+    for (let y = bounds.y; y <= bounds.y + bounds.height - h; y += PLACE.grid) {
+      for (let x = bounds.x; x <= bounds.x + bounds.width - w; x += PLACE.grid) candidates.push([x, y]);
+    }
+    const own = (o: Rect) => overlapArea(o, anchor) >= 0.5 * Math.min(o.width * o.height, anchor.width * anchor.height);
+    const texts = obstacles.rects.filter((o) => !own(o));
+    const segments: [number, number, number, number][] = [];
+    for (const line of obstacles.lines) {
+      for (let i = 0; i + 1 < line.length; i++) {
+        const a = line[i] as { x: number; y: number };
+        const b = line[i + 1] as { x: number; y: number };
+        segments.push([a.x, a.y, b.x, b.y]);
+      }
+    }
+    let best: [number, number] = candidates[0] ?? [cx, cy];
+    let bestScore = Infinity;
+    candidates.forEach(([x, y], index) => {
+      const rect = { x, y, width: w, height: h };
+      const bx = Math.max(x, Math.min(cx, x + w));
+      const by = Math.max(y, Math.min(cy, y + h));
+      const ax = Math.max(anchor.x, Math.min(bx, anchor.x + anchor.width));
+      const ay = Math.max(anchor.y, Math.min(by, anchor.y + anchor.height));
+      let score = index * PLACE.order + Math.hypot(bx - ax, by - ay) * PLACE.length;
+      if (overlapArea(rect, anchor) > 0) score += PLACE.hard;
+      for (const other of placed) {
+        if (score >= bestScore) return;
+        if (overlapArea(rect, other.bubble) > 0) score += PLACE.hard;
+        if (segmentHitsRect(bx, by, ax, ay, other.bubble)) score += PLACE.hard;
+        const [x0, y0, x1, y1] = other.leader;
+        if (segmentHitsRect(x0, y0, x1, y1, rect)) score += PLACE.hard;
+      }
+      for (const o of texts) {
+        if (score >= bestScore) return;
+        if (overlapArea(rect, o) > 0) score += PLACE.hard;
+        if (segmentHitsRect(bx, by, ax, ay, o)) score += PLACE.hard;
+      }
+      for (const [x0, y0, x1, y1] of segments) {
+        if (score >= bestScore) return;
+        if (segmentHitsRect(x0, y0, x1, y1, rect)) score += PLACE.line;
+      }
+      if (score < bestScore) {
+        bestScore = score;
+        best = [x, y];
+      }
+    });
+    return { dx: best[0] - cx, dy: best[1] - cy, width: w, height: h };
+  }
+
+  leader(anchor: Rect, placement: Placement): [number, number, number, number] {
+    const cx = anchor.x + anchor.width / 2;
+    const cy = anchor.y + anchor.height / 2;
+    const x = cx + placement.dx;
+    const y = cy + placement.dy;
+    const bx = Math.max(x, Math.min(cx, x + placement.width));
+    const by = Math.max(y, Math.min(cy, y + placement.height));
+    const ax = Math.max(anchor.x, Math.min(bx, anchor.x + anchor.width));
+    const ay = Math.max(anchor.y, Math.min(by, anchor.y + anchor.height));
+    return [bx, by, ax, ay];
+  }
+
+  drawNote(frame: CalloutFrame, anchor: Rect, placement: Placement): Rect {
+    let view = this.notes.get(frame.key);
+    if (!view) {
+      const root = make(this.doc, "g", { class: "rv-note" });
+      let before: SVGGElement | null = null;
+      for (const [key, known] of this.notes) if (noteOrder(key, frame.key) > 0 && (before === null || noteOrder(key, this.keyOf(before)) < 0)) before = known.root;
+      this.noteLayer.insertBefore(root, before);
+      const leader = make(this.doc, "line", { class: "rv-note-leader" }, root);
+      const dot = make(this.doc, "circle", { class: "rv-note-dot", r: 3.2 }, root);
+      const box = make(this.doc, "rect", { class: "rv-note-box", rx: 8 }, root);
+      view = { root, box, leader, dot, text: new TextBlock(this.doc, root, "rv-note-text", TEXT.callout, this.measure), size: null, value: "" };
+      this.notes.set(frame.key, view);
+    }
+    const cx = anchor.x + anchor.width / 2;
+    const cy = anchor.y + anchor.height / 2;
+    const x = cx + placement.dx;
+    const y = cy + placement.dy;
+    setAttr(view.box, "x", x);
+    setAttr(view.box, "y", y);
+    setAttr(view.box, "width", placement.width);
+    setAttr(view.box, "height", placement.height);
+    view.text.set(frame.text, { x: x + HUD.notePadX, y: y + HUD.notePadY, anchor: "start", width: HUD.noteMax + 1, line: TEXT.callout.line });
+    const bx = Math.max(x, Math.min(cx, x + placement.width));
+    const by = Math.max(y, Math.min(cy, y + placement.height));
+    const ax = Math.max(anchor.x, Math.min(bx, anchor.x + anchor.width));
+    const ay = Math.max(anchor.y, Math.min(by, anchor.y + anchor.height));
+    setAttr(view.leader, "x1", bx);
+    setAttr(view.leader, "y1", by);
+    setAttr(view.leader, "x2", ax);
+    setAttr(view.leader, "y2", ay);
+    setAttr(view.dot, "cx", ax);
+    setAttr(view.dot, "cy", ay);
+    setOpacity(view.root, frame.opacity);
+    return { x, y, width: placement.width, height: placement.height };
+  }
+
+  private keyOf(root: SVGGElement): string {
+    for (const [key, view] of this.notes) if (view.root === root) return key;
+    return "";
+  }
+
+  retainNotes(keys: ReadonlySet<string>): void {
+    for (const [key, view] of this.notes) {
+      if (keys.has(key)) continue;
+      view.root.remove();
+      this.notes.delete(key);
+    }
+  }
+
+  clear(): void {
+    this.drawTitles([], 0);
+    this.retainNotes(new Set());
+  }
+}
+
+function noteOrder(a: string, b: string): number {
+  const pa = a.split(":").map((part) => (/^\d+$/.test(part) ? Number(part) : part));
+  const pb = b.split(":").map((part) => (/^\d+$/.test(part) ? Number(part) : part));
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i];
+    const y = pb[i];
+    if (x === y) continue;
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    if (typeof x === "number" && typeof y === "number") return x - y;
+    return String(x) < String(y) ? -1 : 1;
+  }
+  return 0;
+}
