@@ -14,6 +14,7 @@ export interface TourPoint {
   title: string;
   beats: Beat[];
   visual: SceneVisual | null;
+  intro?: true;
 }
 
 export type TourBrief = Omit<Brief, "run" | "demo"> & { install: string; notes: string };
@@ -64,7 +65,12 @@ function blank(): Pick<Beat, "action" | "find" | "role" | "query" | "value"> {
 
 export function beatOf(raw: unknown, where: string): Beat {
   const beat = record(raw, where);
-  if ("say" in beat) return { kind: "say", text: text(beat.say, `${where}.say`), ...blank() };
+  if ("say" in beat) {
+    const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank() };
+    if (beat.muted === undefined || beat.muted === false) return said;
+    if (beat.muted !== true) throw new TourError(`${where}.muted must be true or left out`);
+    return { ...said, muted: true };
+  }
   if ("show" in beat) {
     const step = beat.show;
     if (typeof step !== "number" || !Number.isInteger(step) || step < 0) throw new TourError(`${where}.show must be the number of a step of the visual, counted from 0`);
@@ -101,7 +107,18 @@ function pointOf(raw: unknown, index: number): TourPoint {
   if (beats.length === 0) throw new TourError(`${where}.beats must not be empty`);
   const visual = visualOf(point.visual, `${where}.visual`);
   if (!visual && beats.some((beat) => beat.kind === "show")) throw new TourError(`${where} shows steps of a visual but has none`);
-  return { title: text(point.title, `${where}.title`), beats, visual };
+  const title = text(point.title, `${where}.title`);
+  const muted = beats.findIndex((beat) => beat.muted);
+  if (point.intro === undefined || point.intro === false) {
+    if (muted >= 0) throw new TourError(`${where}.beats[${muted}] is muted, but only the lines of an intro can be`);
+    return { title, beats, visual };
+  }
+  if (point.intro !== true) throw new TourError(`${where}.intro must be true or left out`);
+  if (index !== 0) throw new TourError(`${where} is an intro, but only the first point of the show may be one`);
+  if (visual) throw new TourError(`${where} is an intro, which is spoken over a black screen, so it cannot have a visual`);
+  const other = beats.findIndex((beat) => beat.kind !== "say");
+  if (other >= 0) throw new TourError(`${where}.beats[${other}] is not a "say" beat, but an intro only speaks: give it "say" beats alone`);
+  return { title, beats, visual, intro: true };
 }
 
 function briefOf(raw: unknown): TourBrief {
@@ -135,6 +152,7 @@ export function parseTour(raw: unknown): Tour {
   const product = record(tour.product, "product");
   const points = list(tour.points, "points").map(pointOf);
   if (points.length === 0) throw new TourError("points must not be empty");
+  if (points.length === 1 && points[0]?.intro) throw new TourError("points[0] is an intro, so the show needs at least one point after it");
   const requests = texts(tour.requests, "requests");
   if (requests.length === 0) throw new TourError("requests must not be empty");
   return {
@@ -186,6 +204,7 @@ export function showAnswer(tour: Tour): ShowAnswer {
       beats: point.beats.map((beat) => ({ ...beat })),
       visual: { kind: "none", source: "", caption: "" },
       template: point.visual?.template ?? "",
+      ...(point.intro ? { intro: true as const } : {}),
     })),
     visuals: tour.points.flatMap((point, index) =>
       point.visual ? [{ point: index + 1, template: point.visual.template, data: point.visual.data, steps: point.visual.steps, beats: point.beats.map((beat) => ({ ...beat, step: beat.step ?? 0 })) }] : [],

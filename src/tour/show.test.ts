@@ -68,6 +68,32 @@ test("the shorthand of a beat becomes the beat the pipeline plays", () => {
   assert.throws(() => parseTour({ ...JSON.parse(JSON.stringify(small())), points: [{ title: "x", beats: [{ show: 0, text: "x" }] }] }), /shows steps of a visual but has none/);
 });
 
+test("only the first point may be an intro, it only speaks, and the flag reaches the recap's show", async () => {
+  const base = JSON.parse(JSON.stringify(small())) as Record<string, unknown>;
+  const intro = { title: "Hello", intro: true, beats: [{ say: "Hi, I'm recapp." }, { say: "Watch.", muted: true }] };
+  const page = { title: "Page", beats: [{ goto: "/a/", text: "Open a" }, { say: "Hello." }] };
+  const tour = parseTour({ ...base, points: [intro, page] });
+  assert.equal(tour.points[0]?.intro, true);
+  assert.equal(tour.points[0]?.beats[1]?.muted, true);
+  assert.equal("intro" in (tour.points[1] ?? {}), false);
+  assert.throws(() => parseTour({ ...base, points: [page, intro] }), /points\[1\] is an intro, but only the first point/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, beats: [{ say: "Hi." }, { goto: "/", text: "Open" }] }, page] }), /points\[0\]\.beats\[1\] is not a "say" beat/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, visual: { template: "flow", data: {}, steps: [] } }, page] }), /points\[0\] is an intro.*cannot have a visual/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, intro: "yes" }, page] }), /points\[0\]\.intro must be true or left out/);
+  assert.throws(() => parseTour({ ...base, points: [intro] }), /needs at least one point after it/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...page, beats: [{ say: "Hi.", muted: true }] }] }), /only the lines of an intro can be/);
+
+  const recap = recapWith(["brief", "script", "visuals"]);
+  await runPipeline(recap, tourAdapter(tour, "copy"), tmpdir(), async () => {});
+  const [opening, next] = recap.presentation?.points ?? [];
+  assert.equal(opening?.intro, true);
+  assert.deepEqual(
+    opening?.beats.map((beat) => beat.muted ?? false),
+    [false, true],
+  );
+  assert.equal(next && "intro" in next, false);
+});
+
 test("the landing demo's show definition loads and its visuals pass the library's check", async () => {
   const tour = await loadTour(SHOW);
   assert.equal(tour.points.length, 8);

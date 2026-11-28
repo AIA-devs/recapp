@@ -19,6 +19,9 @@
   --text-title-card-narrow: var(--text-lg);
   --text-embed: 22px;
   --text-embed-narrow: var(--text-base);
+  --text-intro: clamp(36px, 4.7vw, 64px);
+  --text-intro-play: 20px;
+  --text-intro-skip: 15px;
 
   --leading-tight: 1.2;
   --leading-snug: 1.35;
@@ -31,6 +34,7 @@
   --leading-title: 28px;
   --leading-heading: 24px;
   --leading-display: 32px;
+  --leading-intro: 1.1;
 
   --weight-normal: 400;
   --weight-medium: 500;
@@ -43,6 +47,7 @@
   --tracking-title: -0.2px;
   --tracking-heading: -0.08px;
   --tracking-display: -0.56px;
+  --tracking-intro: -0.035em;
 
   --space-0: 2px;
   --space-1: 4px;
@@ -59,6 +64,9 @@
   --space-page-top: 20px;
   --space-page-bottom: 12px;
   --space-column: 20px;
+  --space-intro: 48px;
+  --space-intro-narrow: 16px;
+  --space-intro-skip: 28px;
 
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -68,6 +76,7 @@
   --radius-pill: 999px;
   --radius-round: 50%;
   --radius-window: 8px;
+  --radius-mark: 6px;
 
   --line-width: 1px;
   --stroke-icon: 1.5;
@@ -134,6 +143,8 @@
   --size-mic-icon: 20px;
   --size-mic-status-narrow: 120px;
   --size-end-card: 520px;
+  --size-intro: 1240px;
+  --size-intro-play-icon: 22px;
   --size-dot-grid: 24px;
   --size-grid-dot: 2px;
   --voice-halo-reach: 0.45;
@@ -150,6 +161,8 @@
   --motion-veil-out: 700ms;
   --motion-pulse: 1.1s;
   --motion-spin: 0.9s;
+  --motion-intro-out: 600ms;
+  --motion-caret: 1s;
 
   --color-bg: #090909;
   --color-surface: #111111;
@@ -179,6 +192,10 @@
   --color-cursor: #111111;
   --color-cursor-edge: #ffffff;
   --color-focus: var(--color-accent);
+  --color-intro: #0a0a0a;
+  --color-intro-muted: #8f8f8f;
+  --color-mark: #d4ff00;
+  --color-on-mark: #0a0a0a;
 
   --shadow-card: none;
   --shadow-window: 0 8px 24px rgb(0 0 0 / 0.08);
