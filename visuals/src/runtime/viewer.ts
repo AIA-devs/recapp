@@ -47,7 +47,7 @@ export interface NotePlace {
 }
 
 export interface ViewerHooks {
-  placeNote(text: string, anchor: Rect, view: SceneView, step: number, camera: CameraView, viewport: Viewport, size?: { width: number; height: number }): NotePlace;
+  placeNote(text: string, anchor: Rect, view: SceneView, at: ViewAt, camera: CameraView, viewport: Viewport, size?: { width: number; height: number }): NotePlace;
   emitSelect(payload: SelectionPayload | null): void;
   emitPlace(place: Place | null): void;
   emitInteract(kind: InteractKind): void;
@@ -760,7 +760,7 @@ export class Viewer {
     } else {
       const size = this.noteTip.measureText(note.title, note.text);
       const noteKey = [hover.id, note.title, note.text, viewport.width, viewport.height, at.step, Math.round(camera.cx), Math.round(camera.cy), Math.round(camera.zoom * 200)].join("|");
-      if (!this.notePlace || (this.notePlace.key !== noteKey && settled)) this.notePlace = { key: noteKey, place: this.hooks.placeNote(`${note.title}\n${note.text}`, hoverBox, view, at.step, camera, viewport, size) };
+      if (!this.notePlace || (this.notePlace.key !== noteKey && settled)) this.notePlace = { key: noteKey, place: this.hooks.placeNote(`${note.title}\n${note.text}`, hoverBox, view, at, camera, viewport, size) };
       const place = this.notePlace.place;
       const cx = hoverBox.x + hoverBox.width / 2;
       const cy = hoverBox.y + hoverBox.height / 2;
@@ -777,7 +777,7 @@ export class Viewer {
       return;
     }
     const key = [first, pointText, viewport.width, viewport.height, at.step, Math.round(camera.cx), Math.round(camera.cy), Math.round(camera.zoom * 200)].join("|");
-    if (!this.pointPlace || (this.pointPlace.key !== key && settled)) this.pointPlace = { key, place: this.hooks.placeNote(pointText, pointBox, view, at.step, camera, viewport) };
+    if (!this.pointPlace || (this.pointPlace.key !== key && settled)) this.pointPlace = { key, place: this.hooks.placeNote(pointText, pointBox, view, at, camera, viewport) };
     const place = this.pointPlace.place;
     const cx = pointBox.x + pointBox.width / 2;
     const cy = pointBox.y + pointBox.height / 2;

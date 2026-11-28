@@ -204,6 +204,20 @@ Against `visuals/SPEC.md` 0.31 these sentences would have to change:
 
 Not done: a visual mounted into a container that is not rendered keeps the canvas widths for its node and head labels until a resize lays it out again (callouts are measured when drawn, so they are always right). The product's page needs no change for this fix.
 
+### A step's callouts while the view goes into a node (2026-11-28)
+
+Seen in the demo (recap `00810b11`, the flow of point 2, step 1): the viewer enters `server.js` while the step's callout "One drop-off at a time" points at it; the callout stayed through the move and afterwards lay over the inside of the node. Built on branch `fix-callout-on-enter` in `visuals/src/templates/flow/select.ts`, `flow/view.ts`, `runtime/viz.ts`, `core/frame.ts`, `core/template.ts`, tests in `visuals/test/callout-view.test.ts`.
+
+**What the contract says.** Callouts are momentary (3.3): a step's callouts belong to it and leave at the next step over 300 ms (3.8, "What leaves"). They may name only objects that are visible once the step's lasting fields are applied (3.6), so a step that opens a node can carry callouts only on that node or on what is drawn inside it, and the show's own `open` never has a callout on an object that stops being drawn. Section 13: callouts do not cover the object they point at and lie wholly inside the picture. Section 10, "The view": what is drawn is the step's state plus the viewer's view, and section 5 says that everything that stops being drawn while a node is open counts as not visible. Nothing says where a callout goes when the view, not the step, opens or closes a node.
+
+**What the code did.** The view already faded out a callout whose object stops being drawn, with the other objects, and faded it back in on the way out. But it placed every callout as the step's own picture places it: its offset was computed once per step from the step's state and the step's camera, and when the object stayed drawn (the entered node itself, now its frame) the bubble kept that offset from the middle of the frame's title bar, which put it over the inside.
+
+**What it does now.** A callout of the step whose object is drawn both before and after the move (the entered node, or an object inside a node the view leaves for an outer one that still draws it) fades out at its old place in the first half of the move and fades in at its new place in the second half, like the objects that leave and come. Its new place is found as section 13 says, in the picture the view shows at the end of the move: with the nodes, labels and lines of the opened node as obstacles and the camera that fits it. When the view goes back to the step's own picture, the callout returns to the place the step gives it. The hover note and the agent's bubble are placed against what the view draws too, not against the step's picture. With reduced motion the end is drawn at once.
+
+Proposed, in section 10, "The view", after the sentence on `openPath`: "A callout of the step whose object stops being drawn when the view opens or closes a node fades out with the objects that leave, and fades in again when it is drawn again. A callout whose object stays drawn fades out in the first half of the move and fades in, in the second half, at a place found by section 13 in the picture the view shows, so it never covers the inside of the opened node."
+
+**Checked, unchanged:** a badge, a status glyph and a mark belong to their node and fade with it; the step title is not tied to an object and stays, on its clear ground at the top; the selection ring of an object that stops being drawn goes at the click, since the id is dropped from the selection then (section 10), so it never lingers; packets are drawn only on the level that is drawn, as before.
+
 ## Found while building the playground
 
 None yet.
