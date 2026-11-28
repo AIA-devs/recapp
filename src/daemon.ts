@@ -2,6 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { isAbsolute, join } from "node:path";
 import { Access } from "./access.js";
+import { embedProxies } from "./embed/index.js";
 import { adapterFor, agentNames } from "./agents/index.js";
 import { keepProductRegistry, killAllAppsNow, stopAllApps, stopLeftProducts } from "./app.js";
 import { askRoutes } from "./ask/index.js";
@@ -272,7 +273,7 @@ export async function serve(): Promise<void> {
     });
   });
 
-  registerLiveRoutes(server, store, access);
+  registerLiveRoutes(server, store, access, embedProxies({ gate: access, host, port }));
   keepProductRegistry(join(recappHome(), "running"));
   const left = await stopLeftProducts();
   for (const product of left.stopped) {
