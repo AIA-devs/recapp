@@ -29,12 +29,15 @@
     "e2e": "npm run build && node dist/e2e/run.js",
     "showcase": "npm run build && node dist/e2e/showcase.js",
     "tour": "npm run build && node dist/tour/build.js",
+    "landing:build": "npm run build && node dist/landing/build.js",
+    "landing:preview": "npm run build:server && node dist/landing/preview.js",
     "e2e:install": "npm run build && node dist/e2e/install.js",
     "e2e:embedded": "npm run build && node dist/e2e/embedded.js",
     "e2e:visual-fields": "npm run build && node dist/e2e/visual-fields-run.js",
     "e2e:voice": "npm run build && node dist/e2e/run.js --voice real"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@types/node": "^22.0.0",

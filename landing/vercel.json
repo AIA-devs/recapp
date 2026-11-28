@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/r/:id",
+      "destination": "/demo/index.html"
+    }
+  ],
+  "functions": {
+    "api/ask.mjs": {
+      "maxDuration": 120
+    },
+    "api/transcribe.mjs": {
+      "maxDuration": 30
+    }
+  }
+}

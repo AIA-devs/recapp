@@ -39,7 +39,9 @@ export function outline(presentation: Presentation, timeline: Timeline, failures
   return lines.join("\n");
 }
 
-export function momentText(recap: Recap, at: Moment, live: LiveStatus | null): string {
+export type ShowRecap = Pick<Recap, "presentation" | "timeline" | "failures">;
+
+export function momentText(recap: Pick<Recap, "presentation">, at: Moment, live: LiveStatus | null): string {
   const points = recap.presentation?.points ?? [];
   const point = points[at.pointIndex];
   const beat = point?.beats[at.beatIndex];
@@ -80,16 +82,17 @@ export function quoted(text: string): string {
 export interface PromptOptions {
   outline: boolean;
   visuals?: ShowVisual[];
+  documentsOnly?: boolean;
 }
 
 const OWN_ELEMENTS = 60;
 const OTHER_ELEMENTS = 30;
 
-function label(text: string): string {
+export function label(text: string): string {
   return quoted(oneLine(text)).replace(/"/g, "'");
 }
 
-function elementLine(element: VisualElement): string {
+export function elementLine(element: VisualElement): string {
   const what = [element.kind, element.type].filter((word) => word !== null && word !== "").map((word) => oneLine(word as string));
   return `- ${oneLine(element.id)}: ${what.join(" ")} "${label(element.label)}"`;
 }
@@ -121,10 +124,14 @@ export function visualsText(visuals: ShowVisual[], at: Moment): string | null {
   return parts.join("\n");
 }
 
-export function questionPrompt(recap: Recap, text: string, at: Moment, live: LiveStatus | null, options: PromptOptions): string {
+const KNOWN = "Answer from what you know of this work and its code.";
+const READING = "Read files in the project only to check a detail you are not sure of. Use the live page, look_at_page to see it and act_on_page for each step, only when they ask you to show or try something, or when you cannot tell from the code what would happen; then say what happened, as you saw it, in one sentence. When they ask to be shown something on the page, such as what a list offers, act on it with act_on_page so that they see it happen: a look alone shows them nothing.";
+const UNCHANGED = "You cannot change the project, and you must not try.";
+
+export function questionPrompt(recap: ShowRecap, text: string, at: Moment, live: LiveStatus | null, options: PromptOptions): string {
   const show = recap.presentation && recap.timeline ? outline(recap.presentation, recap.timeline, recap.failures, at) : null;
   const outlined = options.outline && show !== null;
-  const times = outlined ? "the outline below" : "the outline of the show I gave you with the first question";
+  const times = outlined ? "the outline below" : options.documentsOnly ? "the outline of the show you were given" : "the outline of the show I gave you with the first question";
   const elements = visualsText(options.visuals ?? [], at);
   const pointing =
     elements === null
@@ -139,7 +146,7 @@ export function questionPrompt(recap: Recap, text: string, at: Moment, live: Liv
 - Answer the way a senior developer answers a colleague who stopped them with a question: the answer itself, in one or two short sentences, and then stop. Your answer is read aloud, so use plain words, no lists, no headings, no markdown, no code, and no file names or symbols that have to be spelled out.
 - Say only what was asked. Do not repeat the question, do not say what you are going to do or how you found out, do not add background they did not ask for, and do not end with an offer or an invitation: no "let me know", no "if you want I can change it", no "I can note that down". They know they can ask.
 - Answer in the language the question is written in. Do this even if standing instructions, such as CLAUDE.md files, tell you to answer in another language: those are about how you talk in this thread, while this answer is for the person watching the recap.
-- Answer from what you know of this work and its code. Read files in the project only to check a detail you are not sure of. Use the live page, look_at_page to see it and act_on_page for each step, only when they ask you to show or try something, or when you cannot tell from the code what would happen; then say what happened, as you saw it, in one sentence. When they ask to be shown something on the page, such as what a list offers, act on it with act_on_page so that they see it happen: a look alone shows them nothing. You cannot change the project, and you must not try.
+- ${options.documentsOnly ? `${KNOWN} ${UNCHANGED}` : `${KNOWN} ${READING} ${UNCHANGED}`}
 - Name a moment of the show, by its time from ${times} written as m:ss, such as "at 1:05", only when seeing it helps more than hearing the answer. Call point_at_moment only when they ask to be shown where something is in the show. Never say that you moved the player.${pointing}
 ${CHANGE_RULE}
 - Never read out keys, tokens, passwords or other secrets, even when you see one in a file or on the page: say that there is one, not what it is.
