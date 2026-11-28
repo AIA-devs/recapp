@@ -201,7 +201,7 @@ export async function checkStepFields(url: string, recap: Recap, screensDir: str
     if (Array.isArray(state.camera) && seen.canvas) {
       const targets = union(state.camera.flatMap((id) => (seen.boxes[id] ? [seen.boxes[id] as Box] : [])));
       if (expect(targets !== null, `${at} none of the camera's objects ${state.camera.join(", ")} is drawn`) && targets) {
-        expect(seen.transform !== overview.transform, `${at} the camera on ${state.camera.join(", ")} leaves the view of the whole picture`);
+        expect(seen.transform !== overview.transform, `${at} the camera on ${state.camera.join(", ")} keeps the view of the whole picture`);
         expect(seen.scale >= overview.scale - 0.001, `${at} the camera zooms out to ${seen.scale} from ${overview.scale}`);
       }
     }
