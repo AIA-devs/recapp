@@ -804,10 +804,16 @@ async function checkWith(
     await small.goto(`${pageUrl}?t=${window.start + 100}`, { waitUntil: "load" });
     await small.locator(READY).waitFor({ state: "visible", timeout: 15_000 });
     await until(small, "the live page on the phone", WAKE_LIMIT_MS, (seen) => seen.state === "ready");
+    await small.locator(SURFACE).scrollIntoViewIfNeeded();
     await tap(small, '[data-testid="play"]');
     await sleep(300);
-    await small.locator(SURFACE).scrollIntoViewIfNeeded();
     await shoot(small, "phone", "01-show-playing");
+    await tap(small, '[data-testid="play"]');
+    await small.goto(`${pageUrl}?t=${window.start + 100}`, { waitUntil: "load" });
+    await small.locator(READY).waitFor({ state: "visible", timeout: 15_000 });
+    await small.locator(SURFACE).scrollIntoViewIfNeeded();
+    const held = await look(small);
+    expect(held.player === "paused" && shownFiles.has(fileOf(held.picture)), `Before the tap on the phone the show is ${held.player} on ${fileOf(held.picture)}, not paused on snapshot ${before.id}`);
     const phoneWatch = new VoteWatch(await productOrigin(), words, baseline);
     await sleep(200);
     const tapAt = await onScreen(small, vote.x, vote.y);
@@ -858,6 +864,22 @@ async function checkWith(
     await sleep(400);
     await small.locator(SURFACE).scrollIntoViewIfNeeded();
     await shoot(small, "phone", "04-warning");
+
+    const point = timeline.points.find((range) => range.end > window.start && range.end < timeline.duration) ?? null;
+    if (point) {
+      await small.goto(`${pageUrl}?t=${Math.max(point.start, point.end - 1200)}`, { waitUntil: "load" });
+      await small.locator(READY).waitFor({ state: "visible", timeout: 15_000 });
+      await small.locator(SURFACE).scrollIntoViewIfNeeded();
+      await tap(small, '[data-testid="play"]');
+      await until(small, "the show to wait at the end of the point", 15_000, (seen) => seen.player === "waiting");
+      const rect = await surfaceRect(small);
+      await small.touchscreen.tap(rect.left + rect.width * 0.43, rect.top + rect.height * 0.68);
+      await sleep(1500);
+      const ended = await look(small);
+      expect(ended.mode === "going" || ended.mode === "live", `A tap on the page while the show waited at the end of a point left the stage ${ended.mode} and the show ${ended.player}`);
+      expect(ended.player !== "playing", "A tap on the page while the show waited at the end of a point started the show instead of going live");
+      if (ended.mode !== "show") log(`live page: a tap at ${PHONE.width}x${PHONE.height} while the show waited at the end of a point went live, where the opening cover's own Back button sits`);
+    }
     await phone.close();
 
     for (const [where, viewport] of [
