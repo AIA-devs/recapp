@@ -47,7 +47,7 @@ export const DETECTOR: DetectorSettings = {
   voiceTurns: 3,
   voiceSpeechMs: 600,
   voiceForgetMs: 180_000,
-  settleMs: 1000,
+  settleMs: 2000,
 };
 
 export type DetectorEvent = { type: "maybe" } | { type: "start"; leadMs: number } | { type: "dropped" } | { type: "end"; reason: "silence" | "limit"; quietMs: number };
