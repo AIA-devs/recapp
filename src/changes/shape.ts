@@ -29,7 +29,17 @@ export function isChange(value: unknown): value is ChangeRequest {
     (value.questionId === null || typeof value.questionId === "string") &&
     typeof value.notedAt === "string" &&
     STATUSES.has(value.status as ChangeStatus) &&
-    (value.result === null || typeof value.result === "string")
+    (value.result === null || typeof value.result === "string") &&
+    (value.attempts === undefined || (typeof value.attempts === "number" && Number.isInteger(value.attempts) && value.attempts >= 0)) &&
+    (value.uncertain === undefined || typeof value.uncertain === "boolean")
   );
 }
 
+export function changeOf(value: ChangeRequest): ChangeRequest {
+  const { id, text, at, picture, questionId, notedAt, status, result } = value;
+  return { id, text, at, picture, questionId, notedAt, status, result, attempts: value.attempts ?? 0, uncertain: value.uncertain ?? false };
+}
+
+export function isSendable(change: ChangeRequest): boolean {
+  return change.status === "noted" || change.status === "failed";
+}

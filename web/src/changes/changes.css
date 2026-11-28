@@ -280,3 +280,34 @@
     flex: 1;
   }
 }
+
+.changes-mode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  font-size: var(--text-md);
+}
+
+.changes-stale {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid currentColor;
+  border-radius: var(--radius-md);
+}
+
+.changes-option-note {
+  flex: none;
+  color: var(--color-warn);
+  font-size: var(--text-xs);
+}
+
+.change-item[data-uncertain] .change-card {
+  border-color: var(--color-warn);
+}

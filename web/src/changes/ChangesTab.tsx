@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { hasDone, inProgress, isSendable, waitingCount, workPhase } from "../../../src/changes/list.js";
+import { hasDone, inProgress, unknownCount, waitingCount, workPhase } from "../../../src/changes/list.js";
 import { fieldKeyAction } from "../../../src/conversation/field.js";
 import { useConversation, useQuestions } from "../ask/ConversationProvider";
 import { clock } from "../format";
@@ -226,8 +226,8 @@ function Dock({ onReview }: { onReview: () => void }) {
   const state = useChangesState();
   const conversation = useConversation();
   const busy = inProgress(state.changes);
-  const ready = state.changes.filter(isSendable);
   const waiting = waitingCount(state.changes);
+  const unknown = unknownCount(state.changes);
   const working = busy.length > 0;
   return (
     <div className="ask-dock changes-dock" data-testid="changes-dock">
@@ -237,7 +237,9 @@ function Dock({ onReview }: { onReview: () => void }) {
         </p>
       ) : (
         <p className="ask-notice" role="status" data-testid="changes-waiting">
-          {waiting === 0 ? (ready.length > 0 ? "Nothing new is waiting. A failed change can be sent again." : "Nothing is waiting to be sent.") : `${waiting === 1 ? "One change is" : `${waiting} changes are`} waiting to be sent.`}
+          {waiting === 0
+            ? "Nothing is waiting to be sent."
+            : `${waiting === 1 ? "One change is" : `${waiting} changes are`} waiting to be sent${unknown === 0 ? "." : `, and ${unknown === waiting ? (waiting === 1 ? "it" : "all of them") : unknown === 1 ? "one of them" : `${unknown} of them`} may be done already.`}`}
         </p>
       )}
       {conversation?.connection === "lost" && (
@@ -255,8 +257,8 @@ function Dock({ onReview }: { onReview: () => void }) {
       )}
       <BackToShow />
       <AddChange />
-      <button type="button" className="control control-continue changes-review" data-testid="changes-review" onClick={onReview} disabled={working || ready.length === 0}>
-        {ready.length === 0 ? "Review and send" : `Review and send ${ready.length === 1 ? "1 change" : `${ready.length} changes`}`}
+      <button type="button" className="control control-continue changes-review" data-testid="changes-review" onClick={onReview} disabled={working || waiting === 0}>
+        {waiting === 0 ? "Review and send" : `Review and send ${waiting === 1 ? "1 change" : `${waiting} changes`}`}
       </button>
     </div>
   );

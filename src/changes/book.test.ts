@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Moment } from "../ask/types.js";
-import { ChangeBook, CHANGES_FILE, parseStoredChanges, STOPPED, STOPPED_RUN } from "./book.js";
+import { ChangeBook, CHANGES_FILE, parseStoredChanges, STOPPED_QUEUED, STOPPED_RUN, STOPPED_WORKING } from "./book.js";
 
 const at: Moment = { time: 7300, pointIndex: 1, beatIndex: 1, snapshotId: 1, url: "http://localhost:4870/" };
 const roots: string[] = [];
@@ -27,7 +27,7 @@ test("keeps change requests with the recap, oldest first", async () => {
   const second = book.add("Bigger title", { ...at, snapshotId: null, url: null }, null, new Date("2026-11-28T01:01:00Z"));
   assert.match(first.id, /^[a-f0-9]{12}$/);
   assert.notEqual(first.id, second.id);
-  assert.deepEqual(first, { id: first.id, text: "Make the button green", at, picture: null, questionId: "aaaaaaaaaaaa", notedAt: "2026-11-28T01:00:00.000Z", status: "noted", result: null });
+  assert.deepEqual(first, { id: first.id, text: "Make the button green", at, picture: null, questionId: "aaaaaaaaaaaa", notedAt: "2026-11-28T01:00:00.000Z", status: "noted", result: null, attempts: 0, uncertain: false });
   await book.save();
   const again = (await ChangeBook.open(dir)).book;
   assert.deepEqual(again.list(), [first, second]);
@@ -40,28 +40,35 @@ test("keeps change requests with the recap, oldest first", async () => {
   );
 });
 
-test("marks work that a stopped RECAPP left behind as failed, so it can be sent again", async () => {
+test("after a stop, a request that was only queued was not attempted, and one that was being worked on may be done in part", async () => {
   const dir = await folder();
   const { book } = await ChangeBook.open(dir);
   const noted = book.add("Stays noted", at, null);
-  const sent = book.add("Was sent", at, null);
+  const sent = book.add("Was queued", at, null);
   const working = book.add("Was being carried out", at, null);
   sent.status = "sent";
   working.status = "working";
+  working.attempts = 1;
   const run = book.startRun([sent.id, working.id], new Date("2026-11-28T01:00:00Z"));
   run.text = "I changed the";
-  run.running = { pid: 4242, copyId: "copy-1", owner: 77 };
+  run.running = { pid: 4242, startTime: "123", copyId: "copy-1", mark: "abcd1234.0badc0de", owner: { pid: 77, startTime: "9" }, groups: [{ group: 4300, startTime: "124" }] };
   assert.equal(book.active(), true);
   await book.save();
 
   const reopened = await ChangeBook.open(dir, new Date("2026-11-28T01:05:00Z"));
-  assert.deepEqual(reopened.survivor, { pid: 4242, copyId: "copy-1", owner: 77 });
+  assert.deepEqual(reopened.survivor, { pid: 4242, startTime: "123", copyId: "copy-1", mark: "abcd1234.0badc0de", owner: { pid: 77, startTime: "9" }, groups: [{ group: 4300, startTime: "124" }] });
   const after = reopened.book;
   assert.equal(after.get(noted.id)?.status, "noted");
-  for (const id of [sent.id, working.id]) {
-    assert.equal(after.get(id)?.status, "failed");
-    assert.equal(after.get(id)?.result, STOPPED);
-  }
+  assert.deepEqual(
+    [after.get(sent.id)?.status, after.get(sent.id)?.uncertain, after.get(sent.id)?.attempts, after.get(sent.id)?.result],
+    ["failed", false, 0, STOPPED_QUEUED],
+  );
+  assert.deepEqual(
+    [after.get(working.id)?.status, after.get(working.id)?.uncertain, after.get(working.id)?.attempts, after.get(working.id)?.result],
+    ["failed", true, 1, STOPPED_WORKING],
+  );
+  assert.match(STOPPED_QUEUED, /nothing was done/);
+  assert.match(STOPPED_WORKING, /may be done in whole or in part/);
   const last = after.lastRun();
   assert.equal(last?.id, run.id);
   assert.equal(last?.finishedAt, "2026-11-28T01:05:00.000Z");
@@ -76,6 +83,17 @@ test("marks work that a stopped RECAPP left behind as failed, so it can be sent 
     ["noted", "failed", "failed"],
   );
   assert.equal((await ChangeBook.open(dir)).survivor, null);
+});
+
+test("reads requests kept before attempts were counted as never attempted", async () => {
+  const dir = await folder();
+  await writeFile(
+    join(dir, CHANGES_FILE),
+    JSON.stringify({ changes: [{ id: "aaaaaaaaaaaa", text: "Green", at, picture: null, questionId: null, notedAt: "2026-11-28T01:00:00.000Z", status: "noted", result: null }], runs: [] }),
+  );
+  const { book, problem } = await ChangeBook.open(dir);
+  assert.equal(problem, null);
+  assert.deepEqual(book.get("aaaaaaaaaaaa"), { id: "aaaaaaaaaaaa", text: "Green", at, picture: null, questionId: null, notedAt: "2026-11-28T01:00:00.000Z", status: "noted", result: null, attempts: 0, uncertain: false });
 });
 
 test("moves a file it cannot read aside instead of writing over it", async () => {

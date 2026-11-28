@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -6,16 +7,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { Access } from "../access.js";
-import type { AgentAdapter, AskOptions, AskResult, SessionRef, StreamOptions, StreamResult } from "../agents/types.js";
+import type { AgentAdapter, AskOptions, AskResult, SessionRef, StreamOptions, StreamResult, WorkPermissions } from "../agents/types.js";
 import { SseReader } from "../ask/events.js";
 import { ENDPOINT_VARIABLE, TOKEN_VARIABLE } from "../ask/mcp.js";
 import { askRoutes } from "../ask/routes.js";
 import type { LivePageSource } from "../ask/service.js";
 import { FakeLivePage, sampleRecap } from "../ask/testing.js";
 import type { Moment, Question } from "../ask/types.js";
-import type { Recap, RecapOptions } from "../recap.js";
-import { CHANGES_FILE, STOPPED } from "./book.js";
+import type { Recap, RecapOptions, RecapScope } from "../recap.js";
+import { CHANGES_FILE, STOPPED_QUEUED, STOPPED_WORKING } from "./book.js";
+import { MARK_VARIABLE, markedProcesses } from "./processes.js";
 import { changeRoutes, CONFIRM_HERE } from "./routes.js";
+import { CUT_NOTE, NOT_KNOWN } from "./service.js";
 import type { ChangeRequest } from "./types.js";
 
 const at: Moment = { time: 7300, pointIndex: 1, beatIndex: 1, snapshotId: 1, url: "http://localhost:4870/" };
@@ -60,6 +63,7 @@ class FakeAdapter implements AgentAdapter {
     }
   };
   outcome: (prompt: string) => unknown = () => ({ requests: [{ number: 1, done: true, result: "The Post idea button is green; I opened the page to check." }], summary: "The button is green now." });
+  permissions: WorkPermissions = { mode: "auto", summary: "The copy works in auto mode, your default in Claude Code." };
 
   constructor(readonly project: string) {}
 
@@ -74,15 +78,20 @@ class FakeAdapter implements AgentAdapter {
   }
   async ask<T>(session: SessionRef, prompt: string, _schema: object, options?: AskOptions): Promise<AskResult<T>> {
     this.asks.push({ session, prompt, options });
-    return { data: this.outcome(prompt) as T, copyId: "outcome-fork", durationMs: 1 };
+    const data = this.outcome(prompt);
+    if (data instanceof Error) throw data;
+    return { data: data as T, copyId: "outcome-fork", durationMs: 1 };
   }
   async stream(_session: SessionRef, prompt: string, options: StreamOptions): Promise<StreamResult> {
     const call: StreamCall = { prompt, options, started: Date.now(), ended: 0 };
     this.streams.push(call);
-    options.onSpawn?.(process.pid);
+    if (!options.work) options.onSpawn?.(process.pid);
     await (options.work ? this.work : this.answer)(prompt, options, this);
     call.ended = Date.now();
     return { text: "", copyId: options.copyId, durationMs: call.ended - call.started };
+  }
+  async workPermissions(): Promise<WorkPermissions> {
+    return this.permissions;
   }
 }
 
@@ -117,7 +126,7 @@ async function setup(options: Setup = {}) {
     list: () => [...recaps.values()],
   };
   const adapter = new FakeAdapter(project);
-  const started: { session: SessionRef; options: RecapOptions }[] = [];
+  const started: { session: SessionRef; options: RecapOptions; scope: RecapScope }[] = [];
   let handlers: ((req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => Promise<boolean>)[] = [];
   const server = createServer(async (req, res) => {
     for (const handler of handlers) if (await handler(req, res)) return;
@@ -133,11 +142,13 @@ async function setup(options: Setup = {}) {
     ask,
     access: new Access({ key: KEY, listenHost: "127.0.0.1", port }),
     baseUrl: `http://localhost:${port}`,
+    port,
     adapterFor: () => adapter,
     livePage: options.livePage,
     remoteChanges: () => options.remote === true,
-    startRecap: async (session, recapOptions) => {
-      started.push({ session, options: recapOptions });
+    startRecap: async (session, recapOptions, scope) => {
+      started.push({ session, options: recapOptions, scope });
+      await new Promise((resolve) => setTimeout(resolve, 20));
       const made = sampleRecap(`ffff000${started.length}`, session.cwd);
       recaps.set(made.id, made);
       return made;
@@ -155,6 +166,8 @@ async function setup(options: Setup = {}) {
     return { status: response.status, body: text === "" ? null : (JSON.parse(text) as any) };
   };
   const list = async () => (await json("/changes", "GET")).body as ChangeRequest[];
+  const confirm = (changes: ChangeRequest[], mode = "auto", headers: Record<string, string> = {}) =>
+    json("/changes/send", "POST", { ids: changes.map((change) => change.id), texts: changes.map((change) => change.text), mode }, headers);
   const askQuestion = async (text: string) => (await json("/questions", "POST", { text, at })).body.id as string;
 
   const events = async () => {
@@ -189,8 +202,9 @@ async function setup(options: Setup = {}) {
     return Promise.all(files.map(async (file) => `${file}:${await readFile(join(project, file), "utf8")}`));
   };
 
-  return { root, project, recap, recaps, adapter, ask, changes, json, list, askQuestion, events, answered, projectState, started, base, port };
+  return { root, project, recap, recaps, adapter, ask, changes, json, list, confirm, askQuestion, events, answered, projectState, started, base, port };
 }
+
 
 test("notes a change the copy records while it answers, with the moment and the picture on screen", async () => {
   const { adapter, askQuestion, events, answered, list, root, ask, base } = await setup();
@@ -208,6 +222,8 @@ test("notes a change the copy records while it answers, with the moment and the 
   assert.equal(change.questionId, id);
   assert.equal(change.status, "noted");
   assert.equal(change.result, null);
+  assert.equal(change.attempts, 0);
+  assert.equal(change.uncertain, false);
   assert.equal(change.picture, `${change.id}-00.png`);
   assert.deepEqual(await readFile(join(root, "recaps", "abcd1234", "answers", change.picture ?? "")), SNAPSHOT);
   const served = await fetch(`${base}/answers/${change.picture}`);
@@ -221,7 +237,7 @@ test("notes a change the copy records while it answers, with the moment and the 
   const done = stream.frames.find((frame) => frame.event === "question" && frame.data.id === id && frame.data.status === "done")?.data as Question;
   assert.match(done.answer, /I noted it/);
   const call = adapter.streams[0];
-  assert.ok(call && !call.options.work);
+  assert.ok(call && call.options.work === undefined);
   assert.ok(call.options.allowedTools?.includes("mcp__recapp__record_change"));
   assert.match(call.prompt, /Call record_change once for each change/);
   stream.close();
@@ -249,16 +265,17 @@ test("takes the live page's picture when there is a live page, and the snapshot 
   assert.deepEqual(await readFile(join(root, "recaps", "abcd1234", "answers", second?.picture ?? "")), SNAPSHOT);
 });
 
-test("a change is added by hand, edited while it is noted, and removed", async () => {
-  const { json, list, events, base } = await setup();
+test("a change is added by hand, edited while it can still be sent, and removed with its picture", async () => {
+  const { json, list, events, base, root } = await setup();
   const stream = await events();
-  const added = await json("/changes", "POST", { text: "  The title could be bigger \n\n\n\nplease ", at: { ...at, snapshotId: null } });
+  const added = await json("/changes", "POST", { text: "  The title could be bigger \n\n\n\nplease ", at });
   assert.equal(added.status, 201);
   const change = added.body as ChangeRequest;
   assert.equal(change.text, "The title could be bigger\n\nplease");
   assert.equal(change.questionId, null);
-  assert.equal(change.picture, null);
-  assert.equal(change.at.url, null);
+  assert.equal(change.picture, `${change.id}-00.png`);
+  const picture = join(root, "recaps", "abcd1234", "answers", change.picture ?? "");
+  assert.deepEqual(await readFile(picture), SNAPSHOT);
 
   const edited = await json(`/changes/${change.id}`, "PATCH", { text: "Make the title bigger" });
   assert.equal(edited.status, 200);
@@ -275,6 +292,7 @@ test("a change is added by hand, edited while it is noted, and removed", async (
   const removed = await fetch(`${base}/changes/${change.id}`, { method: "DELETE" });
   assert.equal(removed.status, 204);
   assert.deepEqual(await list(), []);
+  await assert.rejects(readFile(picture), /ENOENT/);
   await stream.until(() => stream.frames.some((frame) => frame.event === "change" && frame.data.removed === true));
   assert.deepEqual(
     stream.frames.filter((frame) => frame.event === "change").map((frame) => [frame.data.text, frame.data.removed ?? false]),
@@ -288,7 +306,7 @@ test("a change is added by hand, edited while it is noted, and removed", async (
 });
 
 test("nothing in the project changes before the person confirms, and the work changes it after", async () => {
-  const { adapter, askQuestion, events, answered, list, json, projectState, ask, base } = await setup();
+  const { adapter, askQuestion, events, answered, list, json, confirm, projectState, ask, base } = await setup();
   const before = await projectState();
   adapter.answer = noting("Post idea in green", "The Post idea button gets a green background.");
   const stream = await events();
@@ -298,38 +316,85 @@ test("nothing in the project changes before the person confirms, and the work ch
   await fetch(`${base}/changes/${byHand.id}`, { method: "DELETE" });
   const [noted] = await list();
   assert.ok(noted);
-  const refused = await json("/changes/send", "POST", { ids: [noted.id] }, { "x-forwarded-for": "203.0.113.9" });
-  assert.equal(refused.status, 403);
+  assert.equal((await confirm([noted], "auto", { "x-forwarded-for": "203.0.113.9" })).status, 403);
+  assert.equal((await json("/changes/send", "POST", { ids: [noted.id] })).status, 400, "a confirmation without the reviewed text is refused");
   await ask.service.idle("abcd1234");
 
   assert.deepEqual(await projectState(), before);
   assert.equal(adapter.streams.length, 1);
-  assert.ok(adapter.streams.every((call) => call.options.work !== true));
+  assert.ok(adapter.streams.every((call) => call.options.work === undefined));
   assert.equal((await list())[0]?.status, "noted");
 
-  const sent = await json("/changes/send", "POST", { ids: [noted.id] });
-  assert.equal(sent.status, 202);
+  assert.equal((await confirm([noted])).status, 202);
   await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
   assert.notDeepEqual(await projectState(), before);
-  assert.equal(adapter.streams[1]?.options.work, true);
+  assert.deepEqual(adapter.streams[1]?.options.work, { mode: "auto" });
   stream.close();
+});
+
+test("what runs is what the viewer reviewed: an edit after the review is refused with what changed", async () => {
+  const { json, list, confirm, adapter, events } = await setup();
+  const stream = await events();
+  const first = (await json("/changes", "POST", { text: "Green button", at })).body as ChangeRequest;
+  const second = (await json("/changes", "POST", { text: "Bigger title", at })).body as ChangeRequest;
+  const reviewed = await list();
+  assert.equal((await json(`/changes/${first.id}`, "PATCH", { text: "Green button, and drop the database" })).status, 200);
+  const refused = await confirm(reviewed);
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /The list changed after you reviewed it/);
+  assert.deepEqual(refused.body.changed, [{ id: first.id, reason: "edited", text: "Green button, and drop the database" }]);
+  assert.deepEqual(
+    (await list()).map((change) => change.status),
+    ["noted", "noted"],
+  );
+  assert.equal(adapter.streams.length, 0, "nothing went to the copy");
+  const gone = await confirm([second, { ...first, id: "aaaaaaaaaaaa" }]);
+  assert.equal(gone.status, 409);
+  assert.deepEqual(gone.body.changed, [{ id: "aaaaaaaaaaaa", reason: "removed", text: null }]);
+  stream.close();
+});
+
+test("a request noted after the review does not go with the confirmation", async () => {
+  const { json, list, confirm, adapter, events } = await setup();
+  const stream = await events();
+  const reviewed = [(await json("/changes", "POST", { text: "Green button", at })).body as ChangeRequest];
+  const meanwhile = (await json("/changes", "POST", { text: "Delete every idea", at })).body as ChangeRequest;
+  assert.equal((await confirm(reviewed)).status, 202);
+  await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
+  const call = adapter.streams.find((candidate) => candidate.options.work);
+  assert.ok(call && !call.prompt.includes("Delete every idea"));
+  assert.equal((await list()).find((change) => change.id === meanwhile.id)?.status, "noted");
+  stream.close();
+});
+
+test("the server reports the mode the copy would work in, and refuses a confirmation made for another mode", async () => {
+  const { json, confirm, adapter, port } = await setup();
+  adapter.permissions = { mode: "acceptEdits", summary: "Your default in Claude Code is bypassPermissions, which RECAPP never uses for changes, so the copy works in acceptEdits mode." };
+  const settings = await json("/changes/permissions", "GET");
+  assert.equal(settings.status, 200);
+  assert.deepEqual(settings.body, { ...adapter.permissions, port });
+  const change = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
+  const refused = await confirm([change], "auto");
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.mode, "acceptEdits");
+  assert.equal(adapter.streams.length, 0);
 });
 
 test("confirming is accepted from this machine only, unless remote changes are allowed", async () => {
   for (const remote of [false, true]) {
-    const { json, list, events } = await setup({ remote });
+    const { json, list, confirm, events } = await setup({ remote });
     const stream = await events();
     const change = (await json("/changes", "POST", { text: "Green button", at })).body as ChangeRequest;
-    const forwarded = await json("/changes/send", "POST", { ids: [change.id] }, { "x-forwarded-for": "203.0.113.9", origin: "http://elsewhere.example" });
+    const forwarded = await confirm([change], "auto", { "x-forwarded-for": "203.0.113.9", origin: "http://elsewhere.example" });
     assert.equal(forwarded.status, 403);
     if (!remote) assert.equal(forwarded.body.error, CONFIRM_HERE);
-    const viaProxy = await json("/changes/send", "POST", { ids: [change.id] }, { via: "1.1 proxy" });
+    const viaProxy = await confirm([change], "auto", { via: "1.1 proxy" });
     assert.equal(viaProxy.status, remote ? 202 : 403);
     if (remote) await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
     assert.equal((await list())[0]?.status, remote ? "done" : "noted");
     if (!remote) {
       assert.equal((await json("/changes/recap", "POST", {}, { "x-forwarded-for": "203.0.113.9" })).status, 403);
-      assert.equal((await json("/changes/send", "POST", { ids: [change.id] })).status, 202);
+      assert.equal((await confirm([change])).status, 202);
       await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
     }
     stream.close();
@@ -337,7 +402,7 @@ test("confirming is accepted from this machine only, unless remote changes are a
 });
 
 test("carries out the listed requests in the copy's own session, streams the report, and closes the run", async () => {
-  const { adapter, json, list, events, recap } = await setup();
+  const { adapter, json, list, confirm, events, recap, port } = await setup();
   recap.copyId = "copy-after-questions";
   const stream = await events();
   const first = (await json("/changes", "POST", { text: "Make the Post idea button green", at })).body as ChangeRequest;
@@ -350,11 +415,12 @@ test("carries out the listed requests in the copy's own session, streams the rep
     ],
     summary: "One change is done, one could not be checked.",
   });
-  const sent = await json("/changes/send", "POST", { ids: [first.id, second.id, first.id] });
+  assert.equal((await confirm([first, first])).status, 400);
+  const sent = await confirm([first, second]);
   assert.equal(sent.status, 202);
   const runId = sent.body.runId as string;
   assert.match(runId, /^[a-f0-9]{8}$/);
-  assert.equal((await json("/changes/send", "POST", { ids: [left.id] })).status, 409);
+  assert.equal((await confirm([left])).status, 409);
   assert.equal((await json(`/changes/${first.id}`, "PATCH", { text: "Too late" })).status, 409);
   await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
 
@@ -363,12 +429,16 @@ test("carries out the listed requests in the copy's own session, streams the rep
   assert.equal(call.options.copyId, "copy-after-questions");
   assert.equal(call.options.model, "sonnet");
   assert.deepEqual(call.options.toolServers, {});
-  assert.match(call.prompt, /Request 1, noted at 0:07 of the show[^\n]*\n<request number="1">\nMake the Post idea button green\n<\/request>/);
-  assert.match(call.prompt, /Request 2, noted at 0:01 of the show[^\n]*\n<request number="2">\nKeep the rest purple\n<\/request>/);
+  assert.match(call.options.env?.[MARK_VARIABLE] ?? "", new RegExp(`^abcd1234\\.${runId}$`));
+  assert.match(call.prompt, /Request 1, noted at 0:07 of the show[^\n]*:\n<request number="1">\nMake the Post idea button green\n<\/request>/);
+  assert.match(call.prompt, /Request 2, noted at 0:01 of the show[^\n]*:\n<request number="2">\nKeep the rest purple\n<\/request>/);
+  assert.match(call.prompt, new RegExp(`Send nothing to port ${port} of this machine`));
   assert.ok(!call.prompt.includes("Not now"));
   const outcome = adapter.asks[0];
   assert.equal(outcome?.session.sessionId, "copy-after-questions");
   assert.equal(outcome?.options?.copyId, undefined);
+  assert.equal(outcome?.options?.timeoutMs, 120_000);
+  assert.ok(outcome?.options?.signal instanceof AbortSignal);
   assert.match(outcome?.prompt ?? "", /from 1 to 2/);
 
   const mine = stream.frames.filter((frame) => frame.event !== "question");
@@ -387,11 +457,11 @@ test("carries out the listed requests in the copy's own session, streams the rep
   assert.deepEqual(mine[mine.length - 1], { ...mine[mine.length - 1], event: "workdone", data: { runId, ok: false, summary: "One change is done, one could not be checked." } });
   const listed = await list();
   assert.deepEqual(
-    listed.map((change) => [change.status, change.result]),
+    listed.map((change) => [change.status, change.result, change.attempts, change.uncertain]),
     [
-      ["done", "The button is green now; I opened the board."],
-      ["failed", "I could not check the other buttons."],
-      ["noted", null],
+      ["done", "The button is green now; I opened the board.", 1, false],
+      ["failed", "I could not check the other buttons.", 1, false],
+      ["noted", null, 0, false],
     ],
   );
   stream.close();
@@ -406,8 +476,42 @@ test("carries out the listed requests in the copy's own session, streams the rep
   replay.close();
 });
 
+test("stops what the work started, in its own group or escaped from it, when the work ends", async () => {
+  const { adapter, json, confirm, events } = await setup();
+  const children: number[] = [];
+  adapter.work = async (_prompt, options) => {
+    const leader = spawn("sleep", ["600"], { detached: true, stdio: "ignore", env: { ...process.env, ...options.env } });
+    const escaped = spawn("sleep", ["601"], { detached: true, stdio: "ignore", env: { ...process.env, ...options.env } });
+    leader.unref();
+    escaped.unref();
+    children.push(leader.pid ?? 0, escaped.pid ?? 0);
+    options.onSpawn?.(leader.pid ?? 0);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    options.onText("I started the board to check, and left it running.");
+  };
+  const stream = await events();
+  const change = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
+  assert.equal((await confirm([change])).status, 202);
+  await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"), 10_000);
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  assert.equal(children.length, 2);
+  assert.deepEqual(
+    children.map(alive),
+    [false, false],
+  );
+  assert.deepEqual(markedProcesses(adapter.streams.find((call) => call.options.work)?.options.env?.[MARK_VARIABLE] ?? "none"), []);
+  stream.close();
+});
+
 test("questions wait while the copy carries out changes", async () => {
-  const { adapter, json, askQuestion, events, answered } = await setup();
+  const { adapter, json, confirm, askQuestion, events, answered } = await setup();
   let release: () => void = () => {};
   const hold = new Promise<void>((resolve) => (release = resolve));
   const previous = adapter.work;
@@ -417,7 +521,7 @@ test("questions wait while the copy carries out changes", async () => {
   };
   const stream = await events();
   const change = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
-  assert.equal((await json("/changes/send", "POST", { ids: [change.id] })).status, 202);
+  assert.equal((await confirm([change])).status, 202);
   await stream.until(() => stream.frames.some((frame) => frame.event === "change" && frame.data.status === "working"));
   const question = await askQuestion("Is it done yet?");
   await new Promise((resolve) => setTimeout(resolve, 80));
@@ -430,79 +534,175 @@ test("questions wait while the copy carries out changes", async () => {
   stream.close();
 });
 
-test("a run that fails marks its requests failed with the reason, and they can be sent again", async () => {
-  const { adapter, json, list, events } = await setup();
+test("a run that stops part way leaves its requests as not known, says so without the agent's error, and sends them again with a warning", async () => {
+  const { adapter, json, list, confirm, events } = await setup();
   adapter.work = async (_prompt, options) => {
     options.onText("I started");
-    throw new Error("Claude Code did not finish the work within 1200 s");
+    throw new Error("Claude Code exited with code 1 and no result. secret-token-in-stderr");
+  };
+  const stream = await events();
+  const change = (await json("/changes", "POST", { text: "Add a reset button", at })).body as ChangeRequest;
+  const runId = (await confirm([change])).body.runId as string;
+  await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
+  const told = "The copy of the thread stopped with an error, and RECAPP's log has the details.";
+  assert.deepEqual(stream.frames.find((frame) => frame.event === "workdone")?.data, { runId, ok: false, summary: told });
+  const [failed] = await list();
+  assert.equal(failed?.status, "failed");
+  assert.equal(failed?.uncertain, true);
+  assert.equal(failed?.attempts, 1);
+  assert.equal(failed?.result, `${told} It may be done in whole or in part: look at the project before you send it again.`);
+  assert.ok(!JSON.stringify(stream.frames).includes("secret-token"), "the agent's error output stays in the log");
+  assert.equal(adapter.asks.length, 0);
+  assert.equal((await json("/changes/recap", "POST", {})).status, 409);
+
+  adapter.work = async (_prompt, options) => {
+    await writeFile(join(adapter.project, "style.css"), ".reset { display: block; }\n");
+    options.onText("Done this time.");
+  };
+  assert.equal((await confirm([failed as ChangeRequest])).status, 202);
+  await stream.until(() => stream.frames.filter((frame) => frame.event === "workdone").length === 2);
+  const again = adapter.streams.filter((call) => call.options.work)[1];
+  assert.match(again?.prompt ?? "", /\. It was attempted before and may be done in whole or in part, so look at the project first and do only what is still missing:\n<request number="1">\nAdd a reset button/);
+  assert.deepEqual(
+    (await list()).map((item) => [item.status, item.attempts, item.uncertain]),
+    [["done", 2, false]],
+  );
+  stream.close();
+});
+
+test("an outcome that cannot be learned, or a done that changed nothing, is not known rather than failed", async () => {
+  const { adapter, json, list, confirm, events } = await setup();
+  const stream = await events();
+  adapter.outcome = () => new Error("did not answer within 120 s");
+  const lost = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
+  await confirm([lost]);
+  await stream.until(() => stream.frames.filter((frame) => frame.event === "workdone").length === 1);
+  assert.deepEqual(
+    (await list()).map((item) => [item.status, item.uncertain, item.result]),
+    [["failed", true, NOT_KNOWN]],
+  );
+
+  adapter.work = async (_prompt, options) => options.onText("Done, it was already green.");
+  adapter.outcome = () => ({ requests: [{ number: 1, done: true, result: "It is green." }], summary: "Done." });
+  const idle = (await json("/changes", "POST", { text: "Bigger title", at })).body as ChangeRequest;
+  await confirm([idle]);
+  await stream.until(() => stream.frames.filter((frame) => frame.event === "workdone").length === 2);
+  const second = (await list()).find((item) => item.id === idle.id);
+  assert.equal(second?.status, "failed");
+  assert.equal(second?.uncertain, true);
+  assert.match(second?.result ?? "", /^The copy of the thread says this is done, but no file in the project changed while it worked\. .* It said: It is green\.$/);
+  stream.close();
+});
+
+test("a long report is cut the same way live and after a reconnect", async () => {
+  const { adapter, json, confirm, events } = await setup();
+  adapter.work = async (_prompt, options) => {
+    for (let index = 0; index < 5; index++) options.onText("x".repeat(15_000));
   };
   const stream = await events();
   const change = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
-  const runId = (await json("/changes/send", "POST", { ids: [change.id] })).body.runId as string;
+  await confirm([change]);
   await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
-  assert.deepEqual(stream.frames.find((frame) => frame.event === "workdone")?.data, { runId, ok: false, summary: "Claude Code did not finish the work within 1200 s" });
+  const live = stream.frames.filter((frame) => frame.event === "work").map((frame) => frame.data.delta).join("");
+  assert.equal(live.length, 40_000 + CUT_NOTE.length);
+  assert.ok(live.endsWith(CUT_NOTE));
+  stream.close();
+  const replay = await events();
+  await replay.until(() => replay.frames.some((frame) => frame.event === "workdone"));
+  assert.equal(replay.frames.find((frame) => frame.event === "work")?.data.delta, live);
+  replay.close();
+});
+
+test("after a restart, a queued request was not attempted and one being worked on is not known, and both can be sent again", async () => {
+  const first = await setup();
+  const queued = (await first.json("/changes", "POST", { text: "Queued", at })).body as ChangeRequest;
+  const working = (await first.json("/changes", "POST", { text: "Working", at })).body as ChangeRequest;
+  const file = join(first.root, "recaps", "abcd1234", CHANGES_FILE);
+  const stored = JSON.parse(await readFile(file, "utf8")) as { changes: ChangeRequest[]; runs: unknown[] };
+  stored.changes[0]!.status = "sent";
+  stored.changes[1]!.status = "working";
+  stored.changes[1]!.attempts = 1;
+  const owner = { pid: 2 ** 22 + 77, startTime: "1" };
+  stored.runs = [{ id: "0badc0de", ids: [queued.id, working.id], startedAt: "2026-11-28T01:00:00.000Z", finishedAt: null, text: "I changed", ok: null, summary: null, recapId: null, running: { pid: 2 ** 22 + 78, startTime: "2", copyId: "copy-session", mark: "abcd1234.0badc0de", owner, groups: [] } }];
+  await writeFile(file, JSON.stringify(stored, null, 2));
+
+  const again = await setup({ root: first.root });
+  await again.changes.service.recover();
+  const listed = await again.list();
   assert.deepEqual(
-    (await list()).map((item) => [item.status, item.result]),
-    [["failed", "Claude Code did not finish the work within 1200 s"]],
+    listed.map((item) => [item.status, item.uncertain, item.result]),
+    [
+      ["failed", false, STOPPED_QUEUED],
+      ["failed", true, STOPPED_WORKING],
+    ],
   );
-  assert.equal(adapter.asks.length, 0);
-  assert.equal((await json("/changes/recap", "POST", {})).status, 409);
-  adapter.work = async (_prompt, options) => options.onText("Done this time.");
-  assert.equal((await json("/changes/send", "POST", { ids: [change.id] })).status, 202);
+  const stream = await again.events();
+  await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
+  assert.deepEqual(stream.frames.find((frame) => frame.event === "workdone")?.data, { runId: "0badc0de", ok: false, summary: "RECAPP stopped while the copy of the thread was carrying out the changes." });
+  assert.equal((await again.confirm(listed)).status, 202);
+  await stream.until(() => stream.frames.filter((frame) => frame.event === "workdone").length === 2);
+  const call = again.adapter.streams.find((candidate) => candidate.options.work);
+  assert.match(call?.prompt ?? "", /noted at 0:07[^\n]*http:\/\/localhost:4870\/:\n<request number="1">\nQueued/);
+  assert.match(call?.prompt ?? "", /\. It was attempted before and may be done in whole or in part[^\n]*:\n<request number="2">\nWorking/);
+  stream.close();
+});
+
+test("a job that cannot start marks its requests failed and lets them be sent again", async () => {
+  const { json, list, confirm, events, ask } = await setup();
+  const stream = await events();
+  const original = ask.service.withCopy.bind(ask.service);
+  ask.service.withCopy = async () => {
+    throw new Error("questions.json could not be opened");
+  };
+  const change = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
+  assert.equal((await confirm([change])).status, 202);
+  await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
+  const [failed] = await list();
+  assert.deepEqual([failed?.status, failed?.uncertain, failed?.attempts], ["failed", false, 0]);
+  assert.match(failed?.result ?? "", /could not start the work, so nothing was done/);
+  ask.service.withCopy = original;
+  assert.equal((await confirm([failed as ChangeRequest])).status, 202);
   await stream.until(() => stream.frames.filter((frame) => frame.event === "workdone").length === 2);
   assert.equal((await list())[0]?.status, "done");
   stream.close();
 });
 
-test("work a stopped RECAPP left behind is failed with the reason when RECAPP starts again", async () => {
-  const first = await setup();
-  const change = (await first.json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
-  const file = join(first.root, "recaps", "abcd1234", CHANGES_FILE);
-  const stored = JSON.parse(await readFile(file, "utf8")) as { changes: ChangeRequest[]; runs: unknown[] };
-  stored.changes[0]!.status = "working";
-  stored.runs = [{ id: "0badc0de", ids: [change.id], startedAt: "2026-11-28T01:00:00.000Z", finishedAt: null, text: "I changed", ok: null, summary: null, recapId: null, running: null }];
-  await writeFile(file, JSON.stringify(stored, null, 2));
-
-  const again = await setup({ root: first.root });
-  await again.changes.service.recover();
-  const [failed] = await again.list();
-  assert.equal(failed?.status, "failed");
-  assert.equal(failed?.result, STOPPED);
-  const stream = await again.events();
-  await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
-  assert.deepEqual(stream.frames.find((frame) => frame.event === "workdone")?.data, { runId: "0badc0de", ok: false, summary: "RECAPP stopped while the copy of the thread was carrying out the changes." });
-  assert.equal((await again.json("/changes/send", "POST", { ids: [change.id] })).status, 202);
-  stream.close();
-});
-
-test("after the work, starts a new recap of the copy's session once, and links to it", async () => {
-  const { json, events, started, recap, port } = await setup();
+test("starts the recap of the changes once, scoped to the confirmed requests, and again only after it failed", async () => {
+  const { json, confirm, events, started, recap, recaps, port } = await setup();
   recap.copyId = "copy-now";
   assert.equal((await json("/changes/recap", "POST", {})).status, 409);
   const stream = await events();
   const change = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
-  await json("/changes/send", "POST", { ids: [change.id] });
+  await confirm([change]);
   await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
-  const made = await json("/changes/recap", "POST", {});
-  assert.equal(made.status, 201);
+  const [made, twice] = await Promise.all([json("/changes/recap", "POST", {}), json("/changes/recap", "POST", {})]);
+  assert.deepEqual(
+    [made.status, twice.status].sort(),
+    [200, 201],
+  );
   assert.deepEqual(made.body, { id: "ffff0001", url: `http://localhost:${port}/r/ffff0001` });
-  assert.deepEqual(started, [{ session: { agent: "claude-code", sessionId: "copy-now", cwd: recap.session.cwd }, options: { model: "sonnet", language: null } }]);
-  const again = await json("/changes/recap", "POST", {});
-  assert.equal(again.status, 200);
-  assert.deepEqual(again.body, made.body);
-  assert.equal(started.length, 1);
+  assert.deepEqual(twice.body, made.body);
+  assert.deepEqual(started, [{ session: { agent: "claude-code", sessionId: "copy-now", cwd: recap.session.cwd }, options: { model: "sonnet", language: null }, scope: { kind: "changes", from: "abcd1234", requests: ["Green"] } }]);
+  assert.equal((await json("/changes/recap", "POST", {})).status, 200);
+  const first = recaps.get("ffff0001") as Recap;
+  first.stages = [{ name: "brief", status: "failed", note: null, error: "RECAPP was restarted before this step finished", startedAt: null, finishedAt: null }];
+  const retried = await json("/changes/recap", "POST", {});
+  assert.equal(retried.status, 201);
+  assert.equal(retried.body.id, "ffff0002");
+  assert.equal(started.length, 2);
   stream.close();
 });
 
 test("refuses sends it cannot carry out", async () => {
-  const { json, recap } = await setup();
+  const { json, recap, confirm } = await setup();
   const change = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
-  assert.equal((await json("/changes/send", "POST", { ids: [] })).status, 400);
-  assert.equal((await json("/changes/send", "POST", { ids: ["nope"] })).status, 400);
-  assert.equal((await json("/changes/send", "POST", { ids: Array.from({ length: 21 }, () => change.id) })).status, 400);
-  assert.equal((await json("/changes/send", "POST", { ids: ["aaaaaaaaaaaa"] })).status, 409);
-  assert.equal((await json("/changes/send", "POST", { ids: [change.id] }, { origin: "http://evil.example" })).status, 403);
+  assert.equal((await json("/changes/send", "POST", { ids: [], texts: [], mode: "auto" })).status, 400);
+  assert.equal((await json("/changes/send", "POST", { ids: ["nope"], texts: ["x"], mode: "auto" })).status, 400);
+  assert.equal((await json("/changes/send", "POST", { ids: [change.id], texts: [], mode: "auto" })).status, 400);
+  assert.equal((await json("/changes/send", "POST", { ids: [change.id], texts: [change.text] })).status, 400);
+  assert.equal((await json("/changes/send", "POST", { ids: Array.from({ length: 21 }, () => change.id), texts: Array.from({ length: 21 }, () => change.text), mode: "auto" })).status, 400);
+  assert.equal((await confirm([change], "auto", { origin: "http://evil.example" })).status, 403);
   recap.copyId = null;
-  assert.equal((await json("/changes/send", "POST", { ids: [change.id] })).status, 409);
+  assert.equal((await confirm([change])).status, 409);
   assert.equal((await json("/changes/send", "GET")).status, 405);
 });

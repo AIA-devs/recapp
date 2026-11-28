@@ -2,11 +2,13 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Moment } from "../ask/types.js";
-import { isChange, isObject } from "./shape.js";
+import type { Group, Owner } from "./processes.js";
+import { changeOf, isChange, isObject } from "./shape.js";
 import type { ChangeRequest, RunningWork, WorkRun } from "./types.js";
 
 export const CHANGES_FILE = "changes.json";
-export const STOPPED = "RECAPP stopped before this change was carried out, so it may be done in part. Look at the project, then send it again.";
+export const STOPPED_QUEUED = "RECAPP stopped before the copy of the thread started on this, so nothing was done. Send it again.";
+export const STOPPED_WORKING = "RECAPP stopped while the copy of the thread was working on this, so it may be done in whole or in part. Look at the project before you send it again.";
 export const STOPPED_RUN = "RECAPP stopped while the copy of the thread was carrying out the changes.";
 export const MAX_REPORT_CHARS = 40_000;
 const KEEP_RUNS = 20;
@@ -22,9 +24,26 @@ export interface OpenedBook {
   survivor: RunningWork | null;
 }
 
+function groupsFrom(value: unknown): Group[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry): entry is Group => isObject(entry) && Number.isInteger(entry.group) && (entry.group as number) > 1 && typeof entry.startTime === "string");
+}
+
+function ownerFrom(value: unknown): Owner | null {
+  if (!isObject(value) || !Number.isInteger(value.pid)) return null;
+  return { pid: value.pid as number, startTime: typeof value.startTime === "string" ? value.startTime : null };
+}
+
 function runningFrom(value: unknown): RunningWork | null {
-  if (!isObject(value) || !Number.isInteger(value.pid) || typeof value.copyId !== "string") return null;
-  return { pid: value.pid as number, copyId: value.copyId, owner: Number.isInteger(value.owner) ? (value.owner as number) : null };
+  if (!isObject(value) || !Number.isInteger(value.pid) || typeof value.copyId !== "string" || typeof value.mark !== "string") return null;
+  return {
+    pid: value.pid as number,
+    startTime: typeof value.startTime === "string" ? value.startTime : null,
+    copyId: value.copyId,
+    mark: value.mark,
+    owner: ownerFrom(value.owner),
+    groups: groupsFrom(value.groups),
+  };
 }
 
 function runFrom(value: unknown): WorkRun | null {
@@ -35,8 +54,11 @@ function runFrom(value: unknown): WorkRun | null {
     startedAt: value.startedAt,
     finishedAt: typeof value.finishedAt === "string" ? value.finishedAt : null,
     text: typeof value.text === "string" ? value.text : "",
+    cut: value.cut === true,
     ok: typeof value.ok === "boolean" ? value.ok : null,
     summary: typeof value.summary === "string" ? value.summary : null,
+    mode: typeof value.mode === "string" ? value.mode : null,
+    prompt: typeof value.prompt === "string" ? value.prompt : null,
     recapId: typeof value.recapId === "string" ? value.recapId : null,
     running: runningFrom(value.running),
   };
@@ -50,7 +72,7 @@ export function parseStoredChanges(raw: string): { stored: Stored; complete: boo
     return null;
   }
   if (!isObject(parsed) || !Array.isArray(parsed.changes)) return null;
-  const changes = parsed.changes.filter(isChange);
+  const changes = parsed.changes.filter(isChange).map(changeOf);
   const rawRuns = Array.isArray(parsed.runs) ? parsed.runs : [];
   const runs = rawRuns.map(runFrom).filter((run): run is WorkRun => run !== null);
   return { stored: { changes, runs }, complete: changes.length === parsed.changes.length && runs.length === rawRuns.length };
@@ -60,6 +82,22 @@ function newId(bytes: number, taken: (id: string) => boolean): string {
   let id = randomBytes(bytes).toString("hex");
   while (taken(id)) id = randomBytes(bytes).toString("hex");
   return id;
+}
+
+export function stoppedEarlier(change: ChangeRequest): boolean {
+  if (change.status === "sent") {
+    change.status = "failed";
+    change.uncertain = false;
+    change.result = STOPPED_QUEUED;
+    return true;
+  }
+  if (change.status === "working") {
+    change.status = "failed";
+    change.uncertain = true;
+    change.result = STOPPED_WORKING;
+    return true;
+  }
+  return false;
 }
 
 export class ChangeBook {
@@ -101,12 +139,7 @@ export class ChangeBook {
       }
     }
     let changed = saving && problem !== null;
-    for (const change of stored.changes) {
-      if (change.status !== "sent" && change.status !== "working") continue;
-      change.status = "failed";
-      change.result = STOPPED;
-      changed = true;
-    }
+    for (const change of stored.changes) if (stoppedEarlier(change)) changed = true;
     let survivor: RunningWork | null = null;
     for (const run of stored.runs) {
       if (run.running) {
@@ -148,6 +181,8 @@ export class ChangeBook {
       notedAt: now.toISOString(),
       status: "noted",
       result: null,
+      attempts: 0,
+      uncertain: false,
     };
     this.changes.push(change);
     return change;
@@ -167,8 +202,11 @@ export class ChangeBook {
       startedAt: now.toISOString(),
       finishedAt: null,
       text: "",
+      cut: false,
       ok: null,
       summary: null,
+      mode: null,
+      prompt: null,
       recapId: null,
       running: null,
     };

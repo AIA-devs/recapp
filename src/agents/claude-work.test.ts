@@ -4,23 +4,44 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { CONFINED, streamArgs } from "./claude-code.js";
-import { defaultModeOf, managedSettingsPath, settingsPaths, WORK_TOOLS, workingMode, workPermissionMode } from "./claude-work.js";
+import { defaultModeOf, managedSettingsPath, settingsPaths, validSettings, WORK_TOOLS, workingMode, workPermissions } from "./claude-work.js";
 
 const roots: string[] = [];
 after(async () => {
   await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
 });
 
-test("carries out changes with the person's own mode when it lets the agent edit, and with acceptEdits otherwise", () => {
-  assert.equal(workingMode([null, null, "auto", "bypassPermissions"]), "auto");
-  assert.equal(workingMode([null, null, null, "bypassPermissions"]), "bypassPermissions");
-  assert.equal(workingMode([null, "acceptEdits", null, "auto"]), "acceptEdits");
-  assert.equal(workingMode([null, null, null, null]), "acceptEdits");
-  for (const mode of ["default", "manual", "plan", "dontAsk", "something new"]) assert.equal(workingMode([mode, null, null, "auto"]), "acceptEdits");
+test("works in the person's mode only when it is auto or acceptEdits, never in bypassPermissions", () => {
+  assert.equal(workingMode([null, null, "auto", "bypassPermissions"]).mode, "auto");
+  assert.equal(workingMode([null, "acceptEdits", null, "auto"]).mode, "acceptEdits");
+  assert.equal(workingMode([null, null, null, null]).mode, "acceptEdits");
+  for (const mode of ["bypassPermissions", "default", "manual", "plan", "dontAsk"]) assert.equal(workingMode([mode, null, null, "auto"]).mode, "acceptEdits");
+});
+
+test("says truthfully which mode it chose, why, and what that mode lets the copy do", () => {
+  const auto = workingMode([null, null, null, "auto"]).summary;
+  assert.match(auto, /^The copy works in auto mode, your default in Claude Code\./);
+  assert.match(auto, /run commands/);
+  assert.match(auto, /refuses the ones it finds risky/);
+  assert.match(auto, /Nothing waits for an approval/);
+  const bypass = workingMode(["bypassPermissions", null, null, null]).summary;
+  assert.match(bypass, /^Your default in Claude Code is bypassPermissions, which RECAPP never uses for changes, so the copy works in acceptEdits mode\./);
+  assert.match(bypass, /only where your Claude Code settings allow that command/);
+  assert.match(workingMode(["plan", null, null, null]).summary, /^Your default in Claude Code is plan, which does not let it change files, so the copy works in acceptEdits mode\./);
+  assert.match(workingMode([null, null, null, null]).summary, /^Your Claude Code settings name no default permission mode, so the copy works in acceptEdits mode\./);
+});
+
+test("skips a settings file that Claude Code would skip because it fails validation", () => {
   assert.equal(defaultModeOf('{"permissions":{"defaultMode":"auto"}}'), "auto");
   assert.equal(defaultModeOf('{"permissions":{"allow":["Bash(npm test)"]}}'), null);
   assert.equal(defaultModeOf("not json"), null);
   assert.equal(defaultModeOf(null), null);
+  assert.equal(validSettings('{"permissions":{"defaultMode":"auto","allow":"Bash"}}'), null);
+  assert.equal(validSettings('{"permissions":{"defaultMode":"fast"}}'), null);
+  assert.equal(validSettings('{"permissions":"auto"}'), null);
+  assert.equal(validSettings("[1]"), null);
+  assert.equal(defaultModeOf('{"permissions":{"defaultMode":"auto","deny":[3]}}'), null);
+  assert.deepEqual(validSettings('{"model":"opus"}'), { model: "opus" });
 });
 
 test("reads the settings Claude Code reads, managed first, then local, project and user", async () => {
@@ -33,19 +54,19 @@ test("reads the settings Claude Code reads, managed first, then local, project a
   const paths = settingsPaths(project, config);
   assert.deepEqual(paths, [managedSettingsPath(), join(project, ".claude", "settings.local.json"), join(project, ".claude", "settings.json"), join(config, "settings.json")]);
   const own = [join(root, "managed.json"), ...paths.slice(1)];
-  assert.equal(await workPermissionMode(project, own), "acceptEdits");
-  await writeFile(join(config, "settings.json"), JSON.stringify({ permissions: { defaultMode: "bypassPermissions" } }));
-  assert.equal(await workPermissionMode(project, own), "bypassPermissions");
-  await writeFile(join(project, ".claude", "settings.json"), JSON.stringify({ permissions: { defaultMode: "auto" } }));
-  assert.equal(await workPermissionMode(project, own), "auto");
-  await writeFile(join(project, ".claude", "settings.local.json"), JSON.stringify({ permissions: { defaultMode: "plan" } }));
-  assert.equal(await workPermissionMode(project, own), "acceptEdits");
-  await writeFile(join(root, "managed.json"), JSON.stringify({ permissions: { defaultMode: "acceptEdits" } }));
-  assert.equal(await workPermissionMode(project, own), "acceptEdits");
+  assert.equal((await workPermissions(project, own)).mode, "acceptEdits");
+  await writeFile(join(config, "settings.json"), JSON.stringify({ permissions: { defaultMode: "auto" } }));
+  assert.equal((await workPermissions(project, own)).mode, "auto");
+  await writeFile(join(project, ".claude", "settings.json"), JSON.stringify({ permissions: { defaultMode: "bypassPermissions" } }));
+  assert.equal((await workPermissions(project, own)).mode, "acceptEdits");
+  await writeFile(join(project, ".claude", "settings.local.json"), JSON.stringify({ permissions: { defaultMode: "auto", allow: "everything" } }));
+  assert.equal((await workPermissions(project, own)).mode, "acceptEdits", "an invalid local file is skipped, so the project's bypassPermissions applies and is capped");
+  await writeFile(join(root, "managed.json"), JSON.stringify({ permissions: { defaultMode: "auto" } }));
+  assert.equal((await workPermissions(project, own)).mode, "auto");
 });
 
 test("the copy gets the tools to change the project only for the work, and nothing can wait for an answer", () => {
-  const work = streamArgs({ copyId: "copy-1", work: true, toolServers: {}, model: "sonnet" }, "auto");
+  const work = streamArgs({ copyId: "copy-1", work: { mode: "auto" }, toolServers: {}, model: "sonnet" });
   const value = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
   assert.equal(value(work, "--resume"), "copy-1");
   assert.ok(!work.includes("--fork-session"));
@@ -60,7 +81,7 @@ test("the copy gets the tools to change the project only for the work, and nothi
   assert.ok(!work.includes("--dangerously-skip-permissions"));
   assert.equal(value(work, "--model"), "sonnet");
 
-  const answer = streamArgs({ copyId: "copy-1", allowedTools: ["mcp__recapp__record_change"] }, "bypassPermissions");
+  const answer = streamArgs({ copyId: "copy-1", allowedTools: ["mcp__recapp__record_change"] });
   assert.equal(value(answer, "--tools"), "Read,Grep,Glob");
   assert.deepEqual(answer.slice(answer.indexOf("--permission-mode"), answer.indexOf("--permission-mode") + CONFINED.length), CONFINED);
 });

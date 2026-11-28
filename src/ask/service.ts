@@ -42,7 +42,8 @@ export interface AskServiceOptions {
 export class TooMany extends Error {}
 
 export interface AskExtension {
-  initialEvents(recapId: string): Promise<HubEvent[]>;
+  ready(recapId: string): Promise<void>;
+  initialEvents(recapId: string): HubEvent[];
   recordChange(recapId: string, question: Question, live: LivePage | null, args: Record<string, unknown>): Promise<ToolResult>;
 }
 
@@ -87,8 +88,15 @@ export class AskService {
   }
 
   async withCopy(recapId: string, job: (copyId: string | null) => Promise<string | null>): Promise<void> {
+    let failure: unknown = null;
     await this.queues.push(recapId, async () => {
-      const book = await this.book(recapId);
+      let book: QuestionBook;
+      try {
+        book = await this.book(recapId);
+      } catch (error) {
+        failure = error;
+        return;
+      }
       const recap = this.options.recaps.get(recapId);
       const next = await job(book.session.copyId ?? recap?.copyId ?? null);
       if (!next) return;
@@ -99,6 +107,7 @@ export class AskService {
         await this.options.recaps.save(recap).catch((error: unknown) => console.error(`Could not save the new copy session of recap ${recapId}:`, error));
       }
     });
+    if (failure !== null) throw failure;
   }
 
   book(recapId: string): Promise<QuestionBook> {
@@ -137,9 +146,10 @@ export class AskService {
   }
 
   async open(recapId: string, res: ServerResponse): Promise<boolean> {
-    const questions = await this.list(recapId);
-    const more = (await this.extension?.initialEvents(recapId)) ?? [];
-    return this.hub.open(recapId, res, [...questions.map((question): HubEvent => ({ event: "question", data: question })), ...more]);
+    const book = await this.book(recapId);
+    await this.extension?.ready(recapId);
+    const initial: HubEvent[] = [...book.list().map((question): HubEvent => ({ event: "question", data: question })), ...(this.extension?.initialEvents(recapId) ?? [])];
+    return this.hub.open(recapId, res, initial);
   }
 
   async callTool(recapId: string, questionId: string, token: string, name: string, args: Record<string, unknown>): Promise<ToolResult | null> {

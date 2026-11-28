@@ -1,16 +1,22 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { CHANGE_EVENTS, ChangeList, parseChangeMessage, type ChangesState } from "../../../src/changes/list.js";
 import { refusalOf } from "../../../src/changes/refusal.js";
+import type { Frozen, WorkSettings } from "../../../src/changes/review.js";
 import { isChange } from "../../../src/changes/shape.js";
 import { changeProblem } from "../../../src/changes/text.js";
-import type { ChangeRequest } from "../../../src/changes/types.js";
+import type { ChangeRequest, Mismatch } from "../../../src/changes/types.js";
 import { momentOf } from "../../../src/conversation/moment.js";
 import type { RecapView } from "../../../src/recap.js";
 import { useConversation } from "../ask/ConversationProvider";
 import { useReturnToShow, type ReturnToShow } from "../player/ReturnToShow";
 import { useMoment, useShowControls, type Moment, type ShowControls } from "../player/ShowProvider";
 
-export type Done<T = null> = { ok: true; value: T } | { ok: false; status: number | null; error: string };
+export type Done<T = null> = { ok: true; value: T } | { ok: false; status: number | null; error: string; body?: unknown };
+
+export interface Refused {
+  changed: Mismatch[];
+  mode: string | null;
+}
 
 export interface ChangesValue {
   recap: RecapView;
@@ -18,7 +24,8 @@ export interface ChangesValue {
   add(text: string): Promise<Done<ChangeRequest>>;
   edit(id: string, text: string): Promise<Done<ChangeRequest>>;
   remove(id: string): Promise<Done>;
-  send(ids: string[]): Promise<Done<string>>;
+  settings(): Promise<Done<WorkSettings>>;
+  send(frozen: Frozen): Promise<Done<string> & { refused?: Refused }>;
   newRecap(): Promise<Done<string>>;
 }
 
@@ -56,7 +63,20 @@ async function call<T>(url: string, method: string, body?: unknown): Promise<Don
   }
   const parsed = response.status === 204 ? null : ((await response.json().catch(() => null)) as unknown);
   if (response.ok) return { ok: true, value: parsed as T };
-  return { ok: false, status: response.status, error: refusalOf(response.status, (parsed as { error?: unknown } | null)?.error) };
+  return { ok: false, status: response.status, error: refusalOf(response.status, (parsed as { error?: unknown } | null)?.error), body: parsed };
+}
+
+function refusedOf(body: unknown): Refused {
+  const raw = (typeof body === "object" && body !== null ? body : {}) as { changed?: unknown; mode?: unknown };
+  const changed = Array.isArray(raw.changed)
+    ? raw.changed.filter((item): item is Mismatch => typeof item === "object" && item !== null && typeof (item as Mismatch).id === "string" && typeof (item as Mismatch).reason === "string")
+    : [];
+  return { changed, mode: typeof raw.mode === "string" ? raw.mode : null };
+}
+
+function isSettings(value: unknown): value is WorkSettings {
+  const raw = (typeof value === "object" && value !== null ? value : {}) as Partial<WorkSettings>;
+  return typeof raw.mode === "string" && typeof raw.summary === "string" && typeof raw.port === "number";
 }
 
 export function ChangesProvider({ recap, children }: { recap: RecapView; children: ReactNode }) {
@@ -139,10 +159,20 @@ export function ChangesProvider({ recap, children }: { recap: RecapView; childre
     [recapId, list],
   );
 
+  const settings = useCallback(async (): Promise<Done<WorkSettings>> => {
+    const done = await call<unknown>(changesUrl(recapId, "/permissions"), "GET");
+    if (!done.ok) return done;
+    return isSettings(done.value) ? { ok: true, value: done.value } : { ok: false, status: null, error: "RECAPP did not say how the copy would work." };
+  }, [recapId]);
+
   const send = useCallback(
-    async (ids: string[]): Promise<Done<string>> => {
-      const done = await call<{ runId?: unknown }>(changesUrl(recapId, "/send"), "POST", { ids });
-      if (!done.ok) return done;
+    async (frozen: Frozen): Promise<Done<string> & { refused?: Refused }> => {
+      const done = await call<{ runId?: unknown }>(changesUrl(recapId, "/send"), "POST", {
+        ids: frozen.items.map((item) => item.id),
+        texts: frozen.items.map((item) => item.text),
+        mode: frozen.mode,
+      });
+      if (!done.ok) return done.status === 409 ? { ...done, refused: refusedOf(done.body) } : done;
       return { ok: true, value: typeof done.value?.runId === "string" ? done.value.runId : "" };
     },
     [recapId],
@@ -155,7 +185,7 @@ export function ChangesProvider({ recap, children }: { recap: RecapView; childre
     return typeof id === "string" ? { ok: true, value: id } : { ok: false, status: null, error: "RECAPP did not say which recap it started." };
   }, [recapId]);
 
-  const value = useMemo<ChangesValue>(() => ({ recap, list, add, edit, remove, send, newRecap }), [recap, list, add, edit, remove, send, newRecap]);
+  const value = useMemo<ChangesValue>(() => ({ recap, list, add, edit, remove, settings, send, newRecap }), [recap, list, add, edit, remove, settings, send, newRecap]);
 
   return <ChangesContext.Provider value={value}>{children}</ChangesContext.Provider>;
 }

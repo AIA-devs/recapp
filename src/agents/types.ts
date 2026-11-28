@@ -17,6 +17,7 @@ export interface AskOptions {
   tools?: string[];
   timeoutMs?: number;
   copyId?: string;
+  signal?: AbortSignal;
 }
 
 export interface AskResult<T> {
@@ -37,7 +38,7 @@ export interface StreamOptions {
   toolServers?: Record<string, ToolServer>;
   allowedTools?: string[];
   env?: Record<string, string>;
-  work?: boolean;
+  work?: { mode: string };
   timeoutMs?: number;
   signal?: AbortSignal;
   onSpawn?(pid: number): void;
@@ -50,6 +51,11 @@ export interface StreamResult {
   durationMs: number;
 }
 
+export interface WorkPermissions {
+  mode: string;
+  summary: string;
+}
+
 export interface AgentAdapter {
   readonly name: string;
   detect(env: NodeJS.ProcessEnv, cwd: string): SessionRef | null;
@@ -57,4 +63,5 @@ export interface AgentAdapter {
   waitUntilIdle(session: SessionRef, timeoutMs: number): Promise<boolean>;
   ask<T>(session: SessionRef, prompt: string, schema: object, options?: AskOptions): Promise<AskResult<T>>;
   stream(session: SessionRef, prompt: string, options: StreamOptions): Promise<StreamResult>;
+  workPermissions?(session: SessionRef): Promise<WorkPermissions>;
 }

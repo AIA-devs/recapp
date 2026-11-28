@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ChangeList, chosenChanges, hasDone, inProgress, parseChangeMessage, waitingCount, workPhase, type ChangeMessage } from "./list.js";
+import { ChangeList, chosenChanges, hasDone, inProgress, parseChangeMessage, unknownCount, waitingCount, workPhase, type ChangeMessage } from "./list.js";
 import type { ChangeRequest } from "./types.js";
 
 const change = (id: string, status: ChangeRequest["status"], notedAt = `2026-11-28T01:0${id.length % 10}:00.000Z`, text = `Change ${id}`): ChangeRequest => ({
@@ -12,6 +12,8 @@ const change = (id: string, status: ChangeRequest["status"], notedAt = `2026-11-
   notedAt,
   status,
   result: null,
+  attempts: 0,
+  uncertain: false,
 });
 
 const put = (data: ChangeRequest): ChangeMessage => ({ event: "change", data });
@@ -85,6 +87,8 @@ test("does not bring back a change removed while the list was being read", () =>
 
 test("reads only well formed stream messages", () => {
   const good = change("abcdef123456", "noted");
+  const { attempts: _attempts, uncertain: _uncertain, ...older } = good;
+  assert.deepEqual(parseChangeMessage("change", JSON.stringify(older)), { event: "change", data: good }, "a request from before attempts were counted reads as never attempted");
   assert.deepEqual(parseChangeMessage("change", JSON.stringify(good)), { event: "change", data: good });
   assert.deepEqual(parseChangeMessage("change", JSON.stringify({ ...good, removed: true })), { event: "change", data: { ...good, removed: true } });
   assert.deepEqual(parseChangeMessage("change", JSON.stringify({ ...good, removed: false })), { event: "change", data: good });
@@ -101,7 +105,9 @@ test("reads only well formed stream messages", () => {
 
 test("counts what waits, picks what can be sent, and tells the phase of the work", () => {
   const changes = [change("a", "noted"), change("bb", "failed"), change("ccc", "done"), change("dddd", "noted")];
-  assert.equal(waitingCount(changes), 2);
+  assert.equal(waitingCount(changes), 3, "a failed request waits to be sent again, so it counts like a noted one");
+  assert.equal(unknownCount(changes), 0);
+  assert.equal(unknownCount([...changes, { ...change("e", "failed"), uncertain: true }]), 1);
   assert.deepEqual(
     chosenChanges(changes, new Set(["dddd"])).map((item) => item.id),
     ["a", "bb"],

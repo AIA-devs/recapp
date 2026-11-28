@@ -1,4 +1,5 @@
 import type { Moment } from "../ask/types.js";
+import type { Group, Owner } from "./processes.js";
 
 export type ChangeStatus = "noted" | "sent" | "working" | "done" | "failed";
 
@@ -11,6 +12,8 @@ export interface ChangeRequest {
   notedAt: string;
   status: ChangeStatus;
   result: string | null;
+  attempts: number;
+  uncertain: boolean;
 }
 
 export type ChangeUpdate = ChangeRequest & { removed?: true };
@@ -28,10 +31,19 @@ export interface WorkDone {
 
 export type ChangeEvent = { event: "change"; data: ChangeUpdate } | { event: "work"; data: WorkDelta } | { event: "workdone"; data: WorkDone };
 
+export interface Mismatch {
+  id: string;
+  reason: "removed" | "edited" | "sent";
+  text: string | null;
+}
+
 export interface RunningWork {
   pid: number;
+  startTime: string | null;
   copyId: string;
-  owner: number | null;
+  mark: string;
+  owner: Owner | null;
+  groups: Group[];
 }
 
 export interface WorkRun {
@@ -40,8 +52,11 @@ export interface WorkRun {
   startedAt: string;
   finishedAt: string | null;
   text: string;
+  cut: boolean;
   ok: boolean | null;
   summary: string | null;
+  mode: string | null;
+  prompt: string | null;
   recapId: string | null;
   running: RunningWork | null;
 }

@@ -1,4 +1,4 @@
-import { isChange, isObject } from "./shape.js";
+import { changeOf, isChange, isObject, isSendable } from "./shape.js";
 import type { ChangeRequest, ChangeUpdate, WorkDelta, WorkDone } from "./types.js";
 
 export const CHANGE_EVENTS = ["change", "work", "workdone"] as const;
@@ -25,7 +25,7 @@ export function parseChangeMessage(event: string, data: string): ChangeMessage |
   }
   if (event === "change") {
     if (!isChange(parsed)) return null;
-    return { event, data: (parsed as ChangeUpdate).removed === true ? { ...parsed, removed: true } : stripRemoved(parsed) };
+    return { event, data: (parsed as ChangeUpdate).removed === true ? { ...changeOf(parsed), removed: true } : changeOf(parsed) };
   }
   if (!isObject(parsed) || typeof parsed.runId !== "string" || parsed.runId === "") return null;
   if (event === "work") return typeof parsed.delta === "string" ? { event, data: { runId: parsed.runId, delta: parsed.delta } } : null;
@@ -35,17 +35,14 @@ export function parseChangeMessage(event: string, data: string): ChangeMessage |
   return null;
 }
 
-function stripRemoved(change: ChangeRequest): ChangeRequest {
-  const { id, text, at, picture, questionId, notedAt, status, result } = change;
-  return { id, text, at, picture, questionId, notedAt, status, result };
-}
+export { isSendable };
 
 export function waitingCount(changes: readonly ChangeRequest[]): number {
-  return changes.filter((change) => change.status === "noted").length;
+  return changes.filter(isSendable).length;
 }
 
-export function isSendable(change: ChangeRequest): boolean {
-  return change.status === "noted" || change.status === "failed";
+export function unknownCount(changes: readonly ChangeRequest[]): number {
+  return changes.filter((change) => isSendable(change) && change.uncertain).length;
 }
 
 export function inProgress(changes: readonly ChangeRequest[]): ChangeRequest[] {
@@ -97,7 +94,7 @@ export class ChangeList {
         this.set({ ...this.state, changes: this.state.changes.filter((change) => change.id !== message.data.id) });
       } else {
         this.removed.delete(message.data.id);
-        this.set({ ...this.state, changes: placed(this.state.changes, stripRemoved(message.data)) });
+        this.set({ ...this.state, changes: placed(this.state.changes, changeOf(message.data)) });
       }
       return;
     }
@@ -123,7 +120,7 @@ export class ChangeList {
     let changes = this.state.changes.filter((change) => !gone.has(change.id) || present.has(change.id));
     for (const change of listed) {
       if (this.removed.has(change.id) || changes.some((known) => known.id === change.id)) continue;
-      changes = placed(changes, change);
+      changes = placed(changes, changeOf(change));
     }
     if (changes.length !== this.state.changes.length || changes.some((change, index) => change !== this.state.changes[index])) this.set({ ...this.state, changes });
   }

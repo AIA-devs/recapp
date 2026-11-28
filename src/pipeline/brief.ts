@@ -1,15 +1,23 @@
 import type { UserRequest } from "../agents/types.js";
-import { BRIEF_SCHEMA, type Brief } from "../recap.js";
+import { BRIEF_SCHEMA, type Brief, type RecapScope } from "../recap.js";
 import type { Stage } from "./index.js";
 import { languageRule } from "./language.js";
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 
-function prompt(requests: UserRequest[], language: string | null): string {
+export const CHANGES_SCOPE =
+  "This recap covers only the changes they asked for while watching an earlier recap of this thread, which you carried out at the end of this thread after they confirmed the list. The rest of the thread was recapped before, so leave it out: the items are these change requests, and the demo shows only what they changed.";
+
+export function prompt(requests: UserRequest[], language: string | null, scope: RecapScope | null = null): string {
   const messages = requests.map((request) => `[${request.index}] ${request.text}`).join("\n\n");
+  const opening = scope
+    ? `${CHANGES_SCOPE}
+
+Below are the change requests they confirmed, numbered. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`
+    : `Below are the messages they wrote in this thread, numbered. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`;
   return `RECAPP is preparing a recap of this thread for the person you worked with. They started it themselves from this thread. They will go through the recap instead of reading the whole conversation, so it has to let them see what they asked for, what they got, and where the two differ.
 
-Below are the messages they wrote in this thread, numbered. Use these numbers in "sourceMessages" and "shows" to point at what they asked.
+${opening}
 
 <user_messages>
 ${messages}
@@ -37,11 +45,12 @@ export const brief: Stage = {
     const idle = await adapter.waitUntilIdle(recap.session, IDLE_TIMEOUT_MS);
     if (!idle) throw new Error("The thread is still working. Start RECAPP again when it has finished.");
 
-    recap.requests = await adapter.userRequests(recap.session);
+    const scope = recap.scope ?? null;
+    recap.requests = scope ? scope.requests.map((text, index) => ({ index: index + 1, text, timestamp: null })) : await adapter.userRequests(recap.session);
     if (recap.requests.length === 0) throw new Error("No requests from the user were found in this thread");
 
     await context.note(`Copying the thread and reading it: ${recap.requests.length} messages from the user`);
-    const answer = await adapter.ask<Brief>(recap.session, prompt(recap.requests, recap.options.language), BRIEF_SCHEMA, {
+    const answer = await adapter.ask<Brief>(recap.session, prompt(recap.requests, recap.options.language, recap.scope ?? null), BRIEF_SCHEMA, {
       model: recap.options.model ?? undefined,
     });
     recap.brief = answer.data;

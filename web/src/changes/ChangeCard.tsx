@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState, type FormEvent } from "react";
+import { isSendable } from "../../../src/changes/shape.js";
 import type { ChangeRequest, ChangeStatus } from "../../../src/changes/types.js";
 import { placeOf } from "../../../src/conversation/moment.js";
 import type { Show } from "../../../src/player/frame.js";
@@ -16,6 +17,12 @@ export const CHANGE_STATUS: Record<ChangeStatus, Label> = {
   done: { text: "Done", tone: "ok" },
   failed: { text: "Failed", tone: "bad" },
 };
+
+export const NOT_KNOWN_STATUS: Label = { text: "Not known", tone: "warn" };
+
+export function statusOf(change: ChangeRequest): Label {
+  return change.status === "failed" && change.uncertain ? NOT_KNOWN_STATUS : CHANGE_STATUS[change.status];
+}
 
 export function pointName(show: Show | null, pointIndex: number): string {
   if (!show) return `Point ${pointIndex + 1}`;
@@ -112,8 +119,7 @@ export const ChangeCard = memo(function ChangeCard({ change, show, question, onS
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recapId = value?.recap.id ?? "";
-  const changeable = change.status === "noted";
-  const removable = change.status === "noted" || change.status === "failed";
+  const changeable = isSendable(change);
 
   useEffect(() => {
     if (!changeable) setEditing(false);
@@ -128,14 +134,14 @@ export const ChangeCard = memo(function ChangeCard({ change, show, question, onS
   };
 
   return (
-    <li className="change-item" data-testid="change" data-id={change.id} data-status={change.status}>
+    <li className="change-item" data-testid="change" data-id={change.id} data-status={change.status} data-uncertain={change.uncertain || undefined}>
       <div className="ask-question change-card">
         <div className="ask-meta">
           <MomentLink time={change.at.time} onSeek={onSeek} className="ask-moment" testId="change-moment" title={`Go to ${clock(change.at.time)}, where this was noted`}>
             <span className="ask-moment-time">{clock(change.at.time)}</span>
             <span className="ask-moment-point">{pointName(show, change.at.pointIndex)}</span>
           </MomentLink>
-          <Chip label={CHANGE_STATUS[change.status]} testId="change-status" />
+          <Chip label={statusOf(change)} testId="change-status" />
         </div>
         {editing ? (
           <Editor change={change} onDone={() => setEditing(false)} />
@@ -154,13 +160,11 @@ export const ChangeCard = memo(function ChangeCard({ change, show, question, onS
             <img src={answerPictureUrl(recapId, change.picture)} alt={`The page when this was noted, at ${clock(change.at.time)}`} loading="lazy" data-testid="change-picture" />
           </a>
         )}
-        {!editing && (changeable || removable) && (
+        {!editing && changeable && (
           <div className="change-buttons">
-            {changeable && (
-              <button type="button" className="control" data-testid="change-edit" onClick={() => setEditing(true)}>
-                Edit
-              </button>
-            )}
+            <button type="button" className="control" data-testid="change-edit" onClick={() => setEditing(true)}>
+              Edit
+            </button>
             <button type="button" className="control" data-testid="change-remove" onClick={remove} disabled={removing}>
               {removing ? "Removing…" : "Remove"}
             </button>
@@ -174,7 +178,7 @@ export const ChangeCard = memo(function ChangeCard({ change, show, question, onS
       </div>
       <Progress status={change.status} />
       {change.result !== null && (change.status === "done" || change.status === "failed") && (
-        <p className="change-result" data-tone={change.status === "done" ? "ok" : "bad"} data-testid="change-result">
+        <p className="change-result" data-tone={change.status === "done" ? "ok" : change.uncertain ? "warn" : "bad"} data-testid="change-result">
           {change.result}
         </p>
       )}

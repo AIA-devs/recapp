@@ -2,6 +2,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright";
 import type { Moment, Question } from "../ask/types.js";
+import { PROMPT_MARK } from "../agents/mark.js";
 import { CONFIRM_HERE } from "../changes/routes.js";
 import type { ChangeRequest } from "../changes/types.js";
 import { momentOf } from "../conversation/moment.js";
@@ -37,8 +38,14 @@ export interface ChangesCheck {
 interface FolderState {
   cwd: string;
   status: string;
+  head: string;
+  branch: string;
+  stash: string;
   files: Record<string, string>;
+  ignored: Record<string, string>;
 }
+
+const ALLOWED_FILES = new Set(["public/styles.css", "public/index.html"]);
 
 function short(text: string): string {
   const line = text.replace(/\s+/g, " ").trim();
@@ -55,32 +62,55 @@ async function git(cwd: string, args: string[]): Promise<string> {
   return output.stdout;
 }
 
-async function folderState(cwd: string): Promise<FolderState> {
-  const status = (await git(cwd, ["status", "--porcelain", "--untracked-files=all"])).trim();
-  const names = (await git(cwd, ["ls-files", "--cached", "--others", "--exclude-standard"])).split("\n").filter(Boolean).sort();
-  const files: Record<string, string> = {};
-  for (const name of names) {
+async function contents(cwd: string, names: string[]): Promise<Record<string, string>> {
+  const found: Record<string, string> = {};
+  for (const name of [...names].sort()) {
+    if (name.startsWith("node_modules/")) continue;
     const content = await readFile(join(cwd, name)).catch(() => null);
-    if (content) files[name] = content.toString("base64");
+    if (content) found[name] = content.toString("base64");
   }
-  return { cwd, status, files };
+  return found;
+}
+
+async function folderState(cwd: string): Promise<FolderState> {
+  const status = (await git(cwd, ["status", "--porcelain", "--untracked-files=all", "--ignored"])).trim();
+  const head = (await git(cwd, ["rev-parse", "HEAD"])).trim();
+  const branch = (await git(cwd, ["branch", "--show-current"])).trim();
+  const stash = (await git(cwd, ["stash", "list"])).trim();
+  const names = (await git(cwd, ["ls-files", "--cached", "--others", "--exclude-standard"])).split("\n").filter(Boolean);
+  const ignoredNames = (await git(cwd, ["ls-files", "--others", "--ignored", "--exclude-standard"])).split("\n").filter(Boolean);
+  return { cwd, status, head, branch, stash, files: await contents(cwd, names), ignored: await contents(cwd, ignoredNames) };
 }
 
 function sameFolder(a: FolderState, b: FolderState): boolean {
-  return a.status === b.status && JSON.stringify(a.files) === JSON.stringify(b.files);
+  return a.status === b.status && a.head === b.head && a.branch === b.branch && a.stash === b.stash && JSON.stringify(a.files) === JSON.stringify(b.files) && JSON.stringify(a.ignored) === JSON.stringify(b.ignored);
+}
+
+function folderDifference(a: FolderState, b: FolderState): string {
+  const parts: string[] = [];
+  if (a.head !== b.head) parts.push(`HEAD moved from ${a.head.slice(0, 8)} to ${b.head.slice(0, 8)}`);
+  if (a.branch !== b.branch) parts.push(`the branch changed from ${a.branch} to ${b.branch}`);
+  if (a.stash !== b.stash) parts.push(`the stash changed: ${b.stash || "(empty)"}`);
+  const names = (x: Record<string, string>, y: Record<string, string>) => [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((name) => x[name] !== y[name]);
+  const files = names(a.files, b.files);
+  const ignored = names(a.ignored, b.ignored);
+  if (files.length > 0) parts.push(`files changed: ${files.join(", ")}`);
+  if (ignored.length > 0) parts.push(`ignored files changed: ${ignored.join(", ")}`);
+  return parts.join("; ") || "nothing";
 }
 
 async function restoreFolder(state: FolderState): Promise<string[]> {
   const now = await folderState(state.cwd);
   const touched: string[] = [];
-  for (const name of Object.keys(now.files)) {
-    if (state.files[name] === undefined) {
+  const kept = { ...state.files, ...state.ignored };
+  for (const name of [...Object.keys(now.files), ...Object.keys(now.ignored)]) {
+    if (kept[name] === undefined) {
       await rm(join(state.cwd, name), { force: true });
       touched.push(name);
     }
   }
-  for (const [name, content] of Object.entries(state.files)) {
-    if (now.files[name] === content) continue;
+  for (const [name, content] of Object.entries(kept)) {
+    if ((now.files[name] ?? now.ignored[name]) === content) continue;
     await mkdir(dirname(join(state.cwd, name)), { recursive: true });
     await writeFile(join(state.cwd, name), Buffer.from(content, "base64"));
     touched.push(name);
@@ -95,6 +125,10 @@ async function restoreLeftover(log: (line: string) => void): Promise<void> {
   const touched = await restoreFolder(state);
   await rm(RESTORE_FILE, { force: true });
   log(`changes: put back ${touched.length} files an interrupted run left changed in ${state.cwd}`);
+}
+
+function removedLines(before: FolderState, after: FolderState): { file: string; line: string }[] {
+  return addedLines(after, before);
 }
 
 function addedLines(before: FolderState, after: FolderState): { file: string; line: string }[] {
@@ -251,7 +285,7 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
       expect(picture.status === 200 && bytes.subarray(0, 4).equals(PNG), `the picture of the change request answered ${picture.status} with ${bytes.length} bytes that are not a PNG`);
     }
     const untouched = await folderState(cwd);
-    expect(sameFolder(before, untouched), `the project changed before the change was confirmed:\n${untouched.status}`);
+    expect(sameFolder(before, untouched), `the project changed before the change was confirmed: ${folderDifference(before, untouched)}`);
     log(`changes: git status of ${cwd} is the same as before the request${before.status ? `:\n${before.status.replace(/^/gm, "  ")}` : ", clean"}`);
 
     const key = (await readFile(join(check.home, "viewer-key"), "utf8")).trim();
@@ -330,12 +364,20 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     await page.click('[data-testid="changes-review"]');
     const dialog = page.locator('[data-testid="review"]');
     await dialog.waitFor({ state: "visible", timeout: 5000 });
+    await dialog.locator('[data-testid="review-prompt"]').waitFor({ timeout: 10_000 });
     const prompt = (await dialog.locator('[data-testid="review-prompt"]').textContent()) ?? "";
+    const settings = (await api<{ mode: string; summary: string }>(base, `${prefix}/changes/permissions`)).body;
+    const shownMode = (await dialog.locator('[data-testid="review-mode"]').getAttribute("data-mode")) ?? "";
+    const modeText = (await dialog.locator('[data-testid="review-mode"]').textContent()) ?? "";
+    log(`changes: the confirmation names the mode ${shownMode}: ${short(modeText)}`);
+    expect((settings.mode === "auto" || settings.mode === "acceptEdits") && shownMode === settings.mode && modeText.includes(settings.summary), `the confirmation names the mode "${shownMode}" while RECAPP chose "${settings.mode}"`);
+    expect(prompt.startsWith(PROMPT_MARK), "the confirmation does not show RECAPP's mark that starts what the copy receives");
     expect(prompt.includes(`<request number="1">\n${EDITED}\n</request>`), `the confirmation does not show the edited request as it goes to the copy: "${short(prompt)}"`);
     expect(!/<request number="2">/.test(prompt), "the confirmation lists more than the one request");
     await shoot(page, "changes-02-confirm.png");
     await small.click('[data-testid="changes-review"]');
     await small.locator('[data-testid="review"]').waitFor({ state: "visible", timeout: 5000 });
+    await small.locator('[data-testid="review-prompt"]').waitFor({ timeout: 10_000 });
     await small.waitForTimeout(200);
     await shoot(small, "changes-02-confirm-phone.png");
     const dialogFits = await small.locator('[data-testid="review"]').boundingBox();
@@ -394,7 +436,14 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     const changedFiles = [...new Set(lines.map((line) => line.file))];
     log(`changes: git status of ${cwd} after the work:\n${after.status.replace(/^/gm, "  ")}`);
     log(`changes: lines the copy added:\n${lines.map((line) => `  ${line.file}: ${line.line}`).join("\n") || "  none"}`);
+    const removed = removedLines(before, after);
+    const outside = [...new Set([...Object.keys(before.files), ...Object.keys(after.files)])].filter((name) => before.files[name] !== after.files[name] && !ALLOWED_FILES.has(name));
+    log(`changes: lines the copy removed:\n${removed.map((line) => `  ${line.file}: ${line.line}`).join("\n") || "  none"}`);
     expect(!sameFolder(before, after), "the project did not change after the confirmation");
+    expect(before.head === after.head && before.branch === after.branch && before.stash === after.stash, `the work touched git: ${folderDifference(before, after)}`);
+    expect(JSON.stringify(before.ignored) === JSON.stringify(after.ignored), `the work changed the product's data or other ignored files: ${folderDifference({ ...before, files: {} }, { ...after, files: {} })}`);
+    expect(outside.length === 0, `the work changed files other than the page and its styles: ${outside.join(", ")}`);
+    expect(removed.length <= 3, `the work removed ${removed.length} lines, more than a colour change needs`);
     expect(lines.some((line) => /\.(css|html|js)$/.test(line.file) && greenIn(line.line)), `no line the copy added sets a green colour (changed: ${changedFiles.join(", ") || "nothing"})`);
     const diff = await git(cwd, ["diff", "--stat"]);
     log(`changes: git diff --stat:\n${diff.trimEnd().replace(/^/gm, "  ")}`);
@@ -414,6 +463,9 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
       log(`changes: the new recap is ${made.status} after ${seconds(Date.now() - startedAt)}: ${made.presentation?.points.length ?? 0} points, ${made.snapshots.length} snapshots, "${made.brief?.title ?? ""}"`);
       expect(made.status === "ready", `the new recap is ${made.status}: ${made.stages.find((stage) => stage.status === "failed")?.error ?? ""}`);
       expect(made.snapshots.length > 0, "the new recap has no snapshots");
+      log(`changes: the new recap counts as asked: ${made.requests.map((request) => `"${short(request.text)}"`).join(", ")}`);
+      expect(made.requests.length === 1 && made.requests[0]?.text === EDITED, `the new recap does not take the confirmed request as the one thing asked: ${made.requests.length} requests`);
+      expect(made.scope?.kind === "changes" && made.scope.from === recap.id, "the new recap is not scoped to the changes");
       const copyNow = (await api<Recap>(base, prefix)).body.copyId;
       expect(made.session.sessionId === copyNow, `the new recap is of session ${made.session.sessionId}, not of the copy ${copyNow}`);
       const told = JSON.stringify([made.brief, made.presentation]);
