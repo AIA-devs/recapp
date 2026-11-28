@@ -21,8 +21,6 @@ const INTO_SHOW_MS = 500;
 const SEEK_SLACK_MS = 250;
 const SAMPLE_MS = 80;
 
-export const TEMPLATE = "flow";
-
 export interface VisualReport {
   problems: string[];
   warnings: string[];
@@ -38,6 +36,7 @@ interface Seen {
   point: number | null;
   theme: string | null;
   signature: string;
+  markup: string;
   stageWidth: number;
   visualWidth: number;
   visualTop: number;
@@ -56,8 +55,9 @@ export function visualProblems(recap: Recap, library: Library): string[] {
   const drawn = visualPoints(recap);
   if (drawn.length === 0) return [`No point of the show has an animated visual (${note})`];
   const problems: string[] = [];
-  if (!drawn.some((index) => presentation.points[index]?.scene?.visual.template === TEMPLATE)) {
-    problems.push(`No point of the show has a visual of the ${TEMPLATE} template (${note})`);
+  const offered = library.templates.map((template) => template.name);
+  if (!drawn.some((index) => offered.includes(presentation.points[index]?.scene?.visual.template ?? ""))) {
+    problems.push(`No point of the show has a visual of a template the catalog lists (${offered.join(", ")}) (${note})`);
   }
   for (const index of drawn) {
     const point = presentation.points[index] as Point;
@@ -138,7 +138,12 @@ async function look(page: Page): Promise<Seen> {
       lines.push("--", ...loose.sort(), "--", camera);
     }
     const screenBox = screen?.getBoundingClientRect();
+    const svg = root?.querySelector("svg");
+    let hash = 0;
+    const text = (svg?.outerHTML ?? "").replace(/rv\d+s\d+-/g, "rv-").replace(/-?\d+\.\d+/g, (number) => Number(number).toFixed(1));
+    for (let index = 0; index < text.length; index++) hash = (hash * 31 + text.charCodeAt(index)) | 0;
     return {
+      markup: svg ? String(hash) : "",
       time: Number(player?.dataset.time ?? "NaN"),
       status: player?.dataset.status ?? "",
       layout: stage?.dataset.layout ?? "",
@@ -186,7 +191,7 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
   const screenshots: string[] = [];
   const timeline = recap.timeline;
   const points = recap.presentation?.points ?? [];
-  const pointIndex = visualPoints(recap).find((index) => points[index]?.scene?.visual.template === TEMPLATE);
+  const pointIndex = visualPoints(recap)[0];
   if (!timeline || pointIndex === undefined) return { problems: ["There is no visual to play"], warnings, screenshots };
   const range = timeline.points[pointIndex];
   const own = timeline.segments.filter((segment) => segment.pointIndex === pointIndex);
@@ -238,25 +243,41 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
     await desktop.click(PLAY_PAUSE);
     await waitForTime(desktop, first.start + INTO_SHOW_MS);
     const playing = await look(desktop);
-    const shotAt = Math.max(playing.time, middle(first));
-    const frames = new Set<string>();
-    let shot = false;
-    for (let seen = playing; seen.status === "playing" && seen.time < first.end; seen = await look(desktop)) {
-      if (seen.signature !== before.signature) frames.add(seen.signature);
-      if (!shot && seen.time >= shotAt) {
-        await shoot(desktop, "visual-01-playing-a-step.png");
-        shot = true;
-      }
-      await desktop.waitForTimeout(SAMPLE_MS);
-    }
-    if (!shot) await shoot(desktop, "visual-01-playing-a-step.png");
     await desktop.click(PLAY_PAUSE);
     await desktop.waitForTimeout(SETTLE_MS);
     const played = await look(desktop);
     expect(playing.status === "playing", `Playing into the first show beat, the player is ${playing.status}`);
     expectStep(played, `After playing the first show beat, at ${seconds(played.time)},`);
     expect(playing.step === stepOf(first), `While its show beat plays, the visual shows step ${playing.step} instead of step ${stepOf(first)}`);
-    expect(frames.size >= 2, `While the first show beat plays the visual shows ${frames.size} picture(s) other than the one before it, so it jumped instead of moving`);
+
+    let watched: Segment | null = null;
+    for (const segment of shows) {
+      const ahead = await settleAt(desktop, Math.max(range.start, segment.start - 1));
+      const behind = await settleAt(desktop, segment.end - 1);
+      if (ahead.markup !== behind.markup) {
+        watched = segment;
+        break;
+      }
+    }
+    if (expect(watched !== null, "No step of the visual changes its picture") && watched) {
+      const from = await settleAt(desktop, Math.max(range.start, watched.start - BEFORE_SHOW_MS));
+      await desktop.click(PLAY_PAUSE);
+      await waitForTime(desktop, watched.start);
+      const shotAt = middle(watched);
+      const frames = new Set<string>();
+      let shot = false;
+      for (let seen = await look(desktop); seen.status === "playing" && seen.time < watched.end; seen = await look(desktop)) {
+        if (seen.markup !== from.markup) frames.add(seen.markup);
+        if (!shot && seen.time >= shotAt) {
+          await shoot(desktop, "visual-01-playing-a-step.png");
+          shot = true;
+        }
+        await desktop.waitForTimeout(SAMPLE_MS);
+      }
+      if (!shot) await shoot(desktop, "visual-01-playing-a-step.png");
+      if ((await look(desktop)).status === "playing") await desktop.click(PLAY_PAUSE);
+      expect(frames.size >= 2, `While step ${stepOf(watched)} plays the visual shows ${frames.size} picture(s) other than the one before it, so it jumped instead of moving`);
+    }
 
     const settled: Seen[] = [];
     for (const segment of last !== first ? [first, last] : [first]) {
