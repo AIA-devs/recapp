@@ -1,10 +1,13 @@
 import { MOVE_UNTIL, RING_SCALE_FROM, RING_SCALE_GROWTH, RING_UNTIL, type Position, type Ring } from "../player/frame.js";
 import type { Beat } from "../presentation.js";
-import type { StageMode } from "./machine.js";
-import type { Size } from "./point.js";
+
+export interface Size {
+  width: number;
+  height: number;
+}
 
 export interface EmbedState {
-  frame: "off" | "loading" | "ready" | "failed" | "none";
+  frame: "off" | "loading" | "ready" | "failed";
   control: boolean;
   problem: string | null;
   place: string | null;
@@ -88,8 +91,8 @@ export function inStep(seen: FrameAt): boolean {
   return seen.at === seen.target || (seen.doing === seen.target && seen.at === seen.target - 1);
 }
 
-export function shownLive(state: EmbedState, mode: StageMode): boolean {
-  return mode === "show" && state.frame === "ready" && state.inStep && !state.control && !state.waiting;
+export function shownLive(state: EmbedState): boolean {
+  return state.frame === "ready" && state.inStep && !state.control && !state.waiting;
 }
 
 export interface EmbedPill {
@@ -99,11 +102,8 @@ export interface EmbedPill {
   title: string;
 }
 
-export function embedPill(state: EmbedState, mode: StageMode): EmbedPill | null {
-  if (mode !== "show" || state.control || state.waiting || state.frame === "none") return null;
-  if (state.frame === "failed") {
-    return { text: "Recording · the product cannot be shown live here", short: "Recording", tone: "warn", title: `${(state.problem ?? "The product's page did not load in a frame").replace(/[.\s]+$/, "")}. Click the page to open it the other way.` };
-  }
+export function embedPill(state: EmbedState): EmbedPill | null {
+  if (state.control || state.waiting || state.frame === "failed") return null;
   if (state.broken) return { text: "Recording · a step did not work on the real page", short: "Recording", tone: "warn", title: state.note ?? "A step of the show could not be done on the real page" };
   if (state.inStep && state.frame === "ready") return { text: "The real product · use it any time", short: "Live", tone: "ok", title: "This is the product itself, following the show. Click or type in it to take over." };
   if (state.frame === "off") return null;
@@ -251,11 +251,11 @@ export function stepMismatch(step: FrameStep, seen: StepSeen): string | null {
 
 export const FRAME_RETRIES = 1;
 
-export type FailureOutcome = "step" | "reload" | "fallback";
+export type FailureOutcome = "step" | "reload" | "stop";
 
 export function onFrameFailure(code: string | null, strikes: number): FailureOutcome {
   if (code !== null && code !== "timeout" && code !== "gone") return "step";
-  return strikes < FRAME_RETRIES ? "reload" : "fallback";
+  return strikes < FRAME_RETRIES ? "reload" : "stop";
 }
 
 export class TimedOut extends Error {

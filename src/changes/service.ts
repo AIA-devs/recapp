@@ -82,18 +82,15 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   });
 }
 
-export type LiveUse = "viewer" | "acted" | "match";
+export type LiveUse = "viewer" | "acted" | "snapshot";
 
-export function livePictureFits(live: Pick<LivePage, "status">, at: Moment, use: LiveUse): boolean {
-  let status;
+export function livePictureFits(live: Pick<LivePage, "status">, use: LiveUse): boolean {
+  if (use === "snapshot") return false;
   try {
-    status = live.status();
+    return live.status().state === "ready";
   } catch {
     return false;
   }
-  if (status.state !== "ready") return false;
-  if (use === "viewer" || use === "acted") return true;
-  return !status.offScript && at.snapshotId !== null && status.snapshotId === at.snapshotId;
 }
 
 function failedRecap(recap: Recap): boolean {
@@ -175,7 +172,7 @@ export class ChangeService {
     const same = book.list().find((change) => change.questionId === question.id && change.text === text);
     if (same) return { text: ALREADY_NOTED, isError: false };
     try {
-      await this.note(recapId, book, text, question.at, question.id, live, question.actions.length > 0 ? "acted" : "match");
+      await this.note(recapId, book, text, question.at, question.id, live, question.actions.length > 0 ? "acted" : "snapshot");
     } catch (error) {
       return { text: message(error), isError: true };
     }
@@ -184,7 +181,7 @@ export class ChangeService {
 
   async add(recapId: string, text: string, at: Moment, onLive = false): Promise<ChangeRequest> {
     const book = await this.book(recapId);
-    return this.note(recapId, book, text, at, null, this.liveFor(recapId), onLive ? "viewer" : "match");
+    return this.note(recapId, book, text, at, null, this.liveFor(recapId), onLive ? "viewer" : "snapshot");
   }
 
   async edit(recapId: string, id: string, text: string): Promise<ChangeRequest> {
@@ -346,7 +343,7 @@ export class ChangeService {
   private async takePicture(recapId: string, changeId: string, at: Moment, live: LivePage | null, use: LiveUse): Promise<string | null> {
     const dir = this.options.recaps.dirFor(recapId);
     let image: Buffer | null = null;
-    if (live && livePictureFits(live, at, use)) image = await withTimeout(live.screenshot(), SCREENSHOT_TIMEOUT_MS);
+    if (live && livePictureFits(live, use)) image = await withTimeout(live.screenshot(), SCREENSHOT_TIMEOUT_MS);
     if (!image && at.snapshotId !== null) {
       const snapshot = this.options.recaps.get(recapId)?.snapshots.find((candidate) => candidate.id === at.snapshotId);
       if (snapshot) image = await readFile(join(dir, "snapshots", snapshot.file)).catch(() => null);

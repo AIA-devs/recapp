@@ -1,4 +1,4 @@
-import type { Box, Failure, Point, PointScene, Presentation, Segment, Snapshot, Timeline } from "../presentation.js";
+import type { Beat, Box, Failure, Point, PointScene, Presentation, Segment, Snapshot, Timeline } from "../presentation.js";
 import { estimateCues, splitSentences, type Cue, type CueSource } from "./sentences.js";
 import { spokenCount, timeTokens, tokensOf, type TimedToken } from "./words.js";
 import { segmentIndexAt, SWAP_AT } from "./timeline.js";
@@ -46,8 +46,24 @@ export interface ShowCue extends Cue {
 
 export type StageLayout = "browser" | "split" | "diagram";
 
-export function shownLayout(layout: StageLayout, pageInUse: boolean): StageLayout {
-  return layout === "diagram" && pageInUse ? "split" : layout;
+export type Surface = "page" | "visual";
+
+export interface SurfaceChosen {
+  surface: Surface;
+  pageInUse: boolean;
+}
+
+export function heldSurfaces(layout: StageLayout, pageInUse: boolean): Surface[] {
+  if (layout === "browser") return ["page"];
+  return layout === "split" || pageInUse ? ["page", "visual"] : ["visual"];
+}
+
+export function shownSurface(frame: Pick<Frame, "layout" | "surface">, pageInUse: boolean, chosen: SurfaceChosen | null = null, pointed = false): Surface {
+  const held = heldSurfaces(frame.layout, pageInUse);
+  if (held.length === 1) return held[0] ?? "page";
+  if (chosen && chosen.pageInUse === pageInUse) return chosen.surface;
+  if (pointed) return "visual";
+  return pageInUse ? "page" : frame.surface;
 }
 
 export interface Show {
@@ -61,6 +77,7 @@ export interface Show {
   cues: ShowCue[];
   firstCue: number[];
   stepSince: (number | null)[];
+  surfaces: Surface[];
 }
 
 export interface ShowSource {
@@ -89,6 +106,15 @@ export interface Frame {
   diagram: Diagram | null;
   scene: SceneFrame | null;
   layout: StageLayout;
+  surface: Surface;
+}
+
+export interface StageVisual {
+  pointIndex: number;
+  scene: SceneFrame | null;
+  diagram: Diagram | null;
+  time: number;
+  current: boolean;
 }
 
 function beatKey(pointIndex: number, beatIndex: number): string {
@@ -146,7 +172,38 @@ export function showOf(source: ShowSource, cueSource: CueSource = estimateCues):
     const list = found.length > 0 ? found : [{ text, start: segment.start, end }];
     for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" });
   });
-  return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue, stepSince: stepSinceOf(timeline) };
+  const byPoint = points.map(beatSurfaces);
+  const surfaces = timeline.segments.map((segment) => byPoint[segment.pointIndex]?.[segment.beatIndex] ?? "page");
+  return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue, stepSince: stepSinceOf(timeline), surfaces };
+}
+
+function pictured(point: Point): boolean {
+  return sceneOfPoint(point) !== null || diagramOf(point, 0) !== null;
+}
+
+function anchorOf(beats: Beat[], index: number): Surface | null {
+  const kind = beats[index]?.kind;
+  if (kind === "do") return "page";
+  if (kind === "show") return "visual";
+  const around = [beats[index - 1]?.kind, beats[index + 1]?.kind];
+  if (around.includes("show")) return "visual";
+  if (around.includes("do")) return "page";
+  return null;
+}
+
+export function beatSurfaces(point: Point): Surface[] {
+  const { beats } = point;
+  const visual = pictured(point);
+  if (!visual || !beats.some((beat) => beat.kind === "do")) return beats.map(() => (visual ? "visual" : "page"));
+  const anchors = beats.map((_beat, index) => anchorOf(beats, index));
+  const stepped = beats.some((beat) => beat.kind === "show");
+  const first = anchors.find((anchor) => anchor !== null) ?? "page";
+  let last: Surface | null = null;
+  return anchors.map((anchor) => {
+    if (anchor !== null) return (last = anchor);
+    if (!stepped) return "visual";
+    return last ?? first;
+  });
 }
 
 export function wordCues(text: string, start: number, end: number, words: NonNullable<NonNullable<Segment["clip"]>["words"]>): (Cue & { words: TimedToken[] })[] {
@@ -204,6 +261,26 @@ export function sceneFrameAt(show: Show, segmentIndex: number): SceneFrame | nul
   if (!scene || step === null) return null;
   const since = show.stepSince[segmentIndex] ?? segment.start;
   return { pointIndex: segment.pointIndex, scene, step: Math.min(step, scene.visual.steps.length - 1), since };
+}
+
+function frozenVisual(show: Show, segmentIndex: number): StageVisual | null {
+  const segment = show.timeline.segments[segmentIndex];
+  const point = segment ? show.points[segment.pointIndex] : undefined;
+  if (!segment || !point) return null;
+  return { pointIndex: segment.pointIndex, scene: sceneFrameAt(show, segmentIndex), diagram: diagramOf(point, segment.pointIndex), time: segment.start, current: false };
+}
+
+export function stageVisualAt(show: Show, frame: Pick<Frame, "segmentIndex" | "pointIndex" | "scene" | "diagram" | "time">): StageVisual | null {
+  if (frame.scene || frame.diagram) return { pointIndex: frame.pointIndex, scene: frame.scene, diagram: frame.diagram, time: frame.time, current: true };
+  const { segments } = show.timeline;
+  const elsewhere = (index: number): boolean => {
+    const segment = segments[index];
+    const point = segment ? show.points[segment.pointIndex] : undefined;
+    return segment !== undefined && segment.pointIndex !== frame.pointIndex && point !== undefined && pictured(point);
+  };
+  for (let index = frame.segmentIndex - 1; index >= 0; index--) if (elsewhere(index)) return frozenVisual(show, index);
+  for (let index = frame.segmentIndex + 1; index < segments.length; index++) if (elsewhere(index)) return frozenVisual(show, index);
+  return null;
 }
 
 export function cueIndexAt(show: Show, segmentIndex: number, time: number): number {
@@ -288,5 +365,6 @@ export function frameAt(show: Show, time: number): Frame {
     diagram,
     scene,
     layout,
+    surface: show.surfaces[segmentIndex] ?? "page",
   };
 }
