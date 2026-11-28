@@ -19,6 +19,7 @@ export function Transport({
   last,
   images,
   recordings,
+  onToggle,
   lead,
 }: {
   player: PlayerController;
@@ -26,6 +27,7 @@ export function Transport({
   last: boolean;
   images: SnapshotImages;
   recordings: Recordings;
+  onToggle: () => void;
   lead?: ReactNode;
 }) {
   const { status } = state;
@@ -37,7 +39,7 @@ export function Transport({
       <ControlButton label="Previous point (Shift+Left)" testId="previous-point" onClick={() => player.previousPoint()}>
         <Icon name="skip-back" />
       </ControlButton>
-      <ControlButton label={playLabel} testId="play" className="transport-play" state={status} disabled={status === "loading"} onClick={() => player.toggle()}>
+      <ControlButton label={playLabel} testId="play" className="transport-play" state={status} disabled={status === "loading"} onClick={onToggle}>
         <Icon name={playing ? "pause" : status === "ended" ? "replay" : "play"} />
       </ControlButton>
       <ControlButton label="Next point (Shift+Right)" testId="next-point" disabled={last} onClick={() => player.nextPoint()}>

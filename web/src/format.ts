@@ -1,4 +1,4 @@
-import type { ItemStatus, RecapStatus, StageStatus } from "../../src/recap.js";
+import type { RecapStatus, StageStatus } from "../../src/recap.js";
 
 export type Tone = "ok" | "warn" | "bad" | "idle" | "accent";
 
@@ -6,14 +6,6 @@ export interface Label {
   text: string;
   tone: Tone;
 }
-
-export const ITEM_STATUS: Record<ItemStatus, Label> = {
-  done: { text: "Done", tone: "ok" },
-  done_differently: { text: "Done differently", tone: "warn" },
-  partly_done: { text: "Partly done", tone: "warn" },
-  not_done: { text: "Not done", tone: "bad" },
-  not_verified: { text: "Not checked", tone: "idle" },
-};
 
 export const RECAP_STATUS: Record<RecapStatus, Label> = {
   preparing: { text: "Preparing", tone: "accent" },
@@ -46,10 +38,6 @@ export function clock(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const seconds = total % 60;
   return `${Math.floor(total / 60)}:${seconds < 10 ? "0" : ""}${seconds}`;
-}
-
-export function when(iso: string): string {
-  return new Date(iso).toLocaleString();
 }
 
 export function took(startedAt: string | null, finishedAt: string | null): string | null {

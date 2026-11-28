@@ -22,6 +22,7 @@ import { drawDiagram } from "./mermaid";
 import { BackToShowButton, useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
 import { Stage } from "./Stage";
+import { TOGGLE_EVENT } from "./toggle";
 import { SoundControl } from "./SoundControl";
 import { Position, Timeline, type Chapter } from "./Timeline";
 import { useNarration } from "./useNarration";
@@ -65,6 +66,24 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const narration = useNarration(audioBox, controls?.show.timeline ?? EMPTY_TIMELINE, controls?.recordings ?? NO_RECORDINGS, state, away);
   const start = useEmbedStart(embed, controls?.player ?? null, state.status);
   useEndedNotice(embed, state.status);
+
+  const toggleShow = useRef<() => void>(() => {});
+  toggleShow.current = () => {
+    if (!controls) return;
+    if (start.veiled) return start.play();
+    if (controls.player.getState().status !== "playing" && back && back.at !== null) return back.back();
+    controls.player.toggle();
+  };
+  useEffect(() => {
+    if (!controls) return;
+    const run = () => toggleShow.current();
+    controls.setToggle(run);
+    window.addEventListener(TOGGLE_EVENT, run);
+    return () => {
+      controls.setToggle(null);
+      window.removeEventListener(TOGGLE_EVENT, run);
+    };
+  }, [controls]);
 
   const audio = <div className="narration-audio" hidden data-testid="narration" ref={audioBox} />;
   if (!controls || !moment || !marks) {
@@ -130,6 +149,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               last={chapters[chapters.length - 1]?.pointIndex === frame.pointIndex}
               images={images}
               recordings={controls.recordings}
+              onToggle={() => toggleShow.current()}
               lead={<BackToShowButton hidden={onLive} />}
             />
           }

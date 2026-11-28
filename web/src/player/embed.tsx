@@ -3,8 +3,10 @@ import type { PlayerController, PlayerStatus } from "../../../src/player/control
 import { Icon } from "../Icon";
 import { setMuted, setVolume, getSound } from "../voice/sound";
 import { keepFocus } from "./focus";
+import { askToggle } from "./toggle";
 
 const PLAY_MESSAGE = "recapp:play";
+const TOGGLE_MESSAGE = "recapp:toggle";
 const ENDED_MESSAGE = "recapp:ended";
 const SOUND_CHECK_MS = 400;
 
@@ -59,6 +61,8 @@ export interface EmbedStart {
 
 export function useEmbedStart(embed: boolean, player: PlayerController | null, status: PlayerStatus): EmbedStart {
   const [veiled, setVeiled] = useState(embed);
+  const veiledRef = useRef(veiled);
+  veiledRef.current = veiled;
   const wanted = useRef(false);
   const busy = useRef(false);
   const playerRef = useRef(player);
@@ -98,9 +102,10 @@ export function useEmbedStart(embed: boolean, player: PlayerController | null, s
     const pending: MessageEvent[] = [];
     const accept = (event: MessageEvent) => {
       const data = event.data as { type?: unknown } | null;
-      if (!data || typeof data !== "object" || data.type !== PLAY_MESSAGE) return;
+      if (!data || typeof data !== "object" || (data.type !== PLAY_MESSAGE && data.type !== TOGGLE_MESSAGE)) return;
       if (event.origin !== window.location.origin && !(origins ?? []).includes(event.origin)) return;
-      void tryPlay();
+      if (data.type === TOGGLE_MESSAGE && !veiledRef.current) askToggle();
+      else void tryPlay();
     };
     const onMessage = (event: MessageEvent) => {
       if (origins === null) pending.push(event);
