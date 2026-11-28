@@ -94,6 +94,32 @@ test("only the first point may be an intro, it only speaks, and the flag reaches
   assert.equal(next && "intro" in next, false);
 });
 
+test("the outro is the closing say beats of the last point, and the flag reaches the recap's show", async () => {
+  const base = JSON.parse(JSON.stringify(small())) as Record<string, unknown>;
+  const page = { title: "Page", beats: [{ goto: "/a/", text: "Open a" }, { say: "Hello." }] };
+  const closing = { title: "Bye", beats: [{ say: "Want more?" }, { say: "That's recapp.", outro: true }] };
+  const tour = parseTour({ ...base, points: [page, closing] });
+  assert.deepEqual(
+    tour.points[1]?.beats.map((beat) => beat.outro ?? false),
+    [false, true],
+  );
+  assert.equal(tour.points[0]?.beats.some((beat) => "outro" in beat), false);
+  assert.throws(() => parseTour({ ...base, points: [closing, page] }), /points\[0\] has beats of the outro, but only the last point/);
+  assert.throws(() => parseTour({ ...base, points: [page, { ...closing, beats: [{ say: "That's recapp.", outro: true }, { say: "Bye." }] }] }), /points\[1\]\.beats\[1\] follows the outro/);
+  assert.throws(() => parseTour({ ...base, points: [page, { ...closing, beats: [{ say: "Bye.", outro: "yes" }] }] }), /points\[1\]\.beats\[0\]\.outro must be true or left out/);
+  assert.throws(() => parseTour({ ...base, points: [page, { ...closing, beats: [{ goto: "/", text: "Open", outro: true }] }] }), /points\[1\]\.beats\[0\] is not a "say" beat, but only a "say" beat can be part of the outro/);
+  assert.throws(() => parseTour({ ...base, points: [{ title: "Hello", intro: true, beats: [{ say: "Hi.", outro: true }] }, page] }), /an intro cannot hold the outro/);
+
+  const recap = recapWith(["brief", "script", "visuals"]);
+  await runPipeline(recap, tourAdapter(tour, "copy"), tmpdir(), async () => {});
+  const [first, last] = recap.presentation?.points ?? [];
+  assert.deepEqual(
+    last?.beats.map((beat) => beat.outro ?? false),
+    [false, true],
+  );
+  assert.equal(first?.beats.some((beat) => "outro" in beat), false);
+});
+
 test("the landing demo's show definition loads and its visuals pass the library's check", async () => {
   const tour = await loadTour(SHOW);
   assert.equal(tour.points.length, 8);

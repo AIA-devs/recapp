@@ -4,6 +4,7 @@ import type { RecapView } from "../../../src/recap.js";
 import { diagramOf, sceneOfPoint, shownLayout, stageSwitchTo, type StageChoice } from "../../../src/player/frame.js";
 import { introAt, introOf, NO_INTRO, type IntroView } from "../../../src/player/intro.js";
 import { loadingView } from "../../../src/player/loading.js";
+import { NO_OUTRO, OUTRO_HOLD_MS, outroAt, outroOf } from "../../../src/player/outro.js";
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
 import { BRIDGE_TITLE } from "../../../src/voice/bridge.js";
 import { conversationCaption } from "../../../src/voice/view.js";
@@ -20,6 +21,7 @@ import { DiagramView } from "./Diagram";
 import { useEmbedStart, useEndedNotice } from "./embed";
 import { EndCard } from "./EndCard";
 import { IntroScreen } from "./Intro";
+import { OutroScreen } from "./Outro";
 import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
 import { BackToShowButton, useReturnToShow } from "./ReturnToShow";
@@ -93,7 +95,13 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     wasTaken.current = taken;
   }, [taken, controls]);
   const start = useEmbedStart(embed, controls?.player ?? null, state.status);
-  useEndedNotice(embed, state.status);
+  const outro = useMemo(() => (show ? outroOf(show) : null), [show]);
+  useEndedNotice(embed, state.status, outro ? OUTRO_HOLD_MS : 0);
+  const outroView = useMemo(() => outroAt(outro, state.time), [outro, state.time]);
+  const [outroClosed, setOutroClosed] = useState(false);
+  useEffect(() => {
+    if (!outroView.shown) setOutroClosed(false);
+  }, [outroView.shown]);
 
   const intro = useMemo(() => (show ? introOf(show) : null), [show]);
   const [played, setPlayed] = useState(false);
@@ -167,6 +175,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   return (
     <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} data-point={frame.pointIndex} aria-label="Show" style={{ "--frame-ratio": viewport.width / viewport.height } as CSSProperties}>
       {introScreen}
+      <OutroScreen view={outroClosed ? NO_OUTRO : outroView} onToggle={() => toggleShow.current()} onClose={() => setOutroClosed(true)} onReplay={() => player.playFrom(0)} />
       <Stage
         layout={layout}
         switcher={swap ? <StageSwitch to={swap} onClick={choose} /> : null}

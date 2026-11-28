@@ -5,7 +5,7 @@ import type { LoadingView } from "../../../src/player/loading.js";
 import { percent } from "../format";
 import { keepFocus } from "./focus";
 
-function Pieces({ pieces }: { pieces: IntroPiece[] }) {
+export function Pieces({ pieces }: { pieces: IntroPiece[] }) {
   return (
     <>
       {pieces.map((piece, index) =>
@@ -21,7 +21,7 @@ function Pieces({ pieces }: { pieces: IntroPiece[] }) {
   );
 }
 
-function only(action: () => void) {
+export function only(action: () => void) {
   return (event: MouseEvent) => {
     event.stopPropagation();
     action();

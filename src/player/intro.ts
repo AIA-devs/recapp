@@ -50,7 +50,7 @@ export interface IntroView {
 
 export const NO_INTRO: IntroView = { shown: false, centre: null, typing: false, lines: [], text: "", skipTo: null };
 
-function cueTokens(cue: ShowCue): TimedToken[] {
+export function cueTokens(cue: ShowCue): TimedToken[] {
   if (cue.words && cue.words.length > 0) return cue.words;
   const tokens = tokensOf(cue.text);
   const length = tokens.reduce((sum, token) => sum + token.length + 1, 0) - 1;
@@ -114,9 +114,13 @@ export function introAt(intro: Intro | null, time: number, start: IntroStart): I
   const centre: IntroCentre = start.loading ? "loading" : start.started ? null : "play";
   const skipTo = start.loading ? null : intro.next;
   if (centre !== null) return { shown: true, centre, typing: false, lines: [], text: "", skipTo };
+  return { shown: true, centre, typing: true, ...typedLines(intro.lines, time), skipTo };
+}
+
+export function typedLines(sources: IntroSource[], time: number): { lines: IntroLine[]; text: string } {
   let caret = 0;
   const typed: string[] = [];
-  const lines = intro.lines.map((line, index): IntroLine => {
+  const lines = sources.map((line, index): IntroLine => {
     const count = spokenCount(line.tokens, time);
     const words = line.tokens.map((token) => token.text);
     const said = words.slice(0, count).join(" ");
@@ -129,5 +133,5 @@ export function introAt(intro: Intro | null, time: number, start: IntroStart): I
   });
   const last = lines[caret];
   if (last) last.caret = true;
-  return { shown: true, centre, typing: true, lines, text: typed.join("\n"), skipTo };
+  return { lines, text: typed.join("\n") };
 }
