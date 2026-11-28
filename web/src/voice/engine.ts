@@ -1,4 +1,5 @@
 import type { Moment, Question, SpokenPart } from "../../../src/ask/types.js";
+import { AnswerStops } from "../../../src/voice/answerStops.js";
 import { SpeechQueue } from "../../../src/voice/keys.js";
 import type { SpokenWord } from "../../../src/voice/types.js";
 import type { ListenerEvent } from "../../../src/voice/listener.js";
@@ -27,6 +28,7 @@ export interface VoiceDeps {
   stopBridge(): void;
   goOn(): void;
   acted(question: Question): boolean;
+  dropAnswer(id: string): void;
 }
 
 export interface VoicePreferences {
@@ -84,6 +86,7 @@ export class VoiceEngine {
   private thinkingLines: SpokenPart[] = [];
   private thinkingAudio: HTMLAudioElement | null = null;
   private thinkingTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly stops = new AnswerStops((id) => this.deps.dropAnswer(id));
 
   constructor(
     public deps: VoiceDeps,
@@ -337,6 +340,7 @@ export class VoiceEngine {
     this.say(null);
     this.setNoted(null);
     this.activity = null;
+    this.stops.drop(this.current);
     if (this.current) this.queue.skip(this.current);
     this.current = null;
     const audio = this.audio;
@@ -374,6 +378,7 @@ export class VoiceEngine {
     if (!outcome.ok) return this.dispatch({ type: "askFailed", turn, reason: outcome.error });
     this.dispatch({ type: "asked", turn, id: outcome.id });
     if (this.state.questionId === outcome.id) this.current = outcome.id;
+    else this.stops.drop(outcome.id);
     this.follow();
   }
 
@@ -478,6 +483,10 @@ export class VoiceEngine {
       case "answer":
         return this.pump();
     }
+  }
+
+  leaving(): void {
+    this.stops.drop(this.current);
   }
 
   readonly getSpoken = (): readonly string[] => this.spoken;

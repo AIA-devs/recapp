@@ -192,3 +192,62 @@ test("an answer that fails stops its speech", async () => {
   assert.equal(stored?.status, "failed");
   assert.deepEqual(events.filter((event) => event.event === "speech").map((event) => (event.data as SpeechEvent).text), ["This much was said before it broke."]);
 });
+
+async function until(done: () => boolean, ms = 5000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!done()) {
+    if (Date.now() > end) throw new Error("waited too long");
+    await pause(10);
+  }
+}
+
+test("the page stops the speech of the answer it dropped, and the text still arrives in full", async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const { service, events } = await setup(async (options) => {
+    options.onText("The first sentence is spoken as usual. ");
+    await gate;
+    options.onText("The second sentence is never spoken. ");
+  });
+  const question = await service.ask("abcd1234", "Why?", at, { spoken: true });
+  await until(() => events.some((event) => event.event === "speech"));
+  assert.equal(await service.silence("abcd1234", question.id), true);
+  assert.equal(await service.silence("abcd1234", question.id), true);
+  release();
+  await service.idle("abcd1234");
+  const speech = events.filter((event) => event.event === "speech").map((event) => (event.data as SpeechEvent).text);
+  assert.deepEqual(speech, ["The first sentence is spoken as usual."]);
+  const [stored] = await service.list("abcd1234");
+  assert.equal(stored?.answer, "The first sentence is spoken as usual. The second sentence is never spoken. ");
+  assert.equal(stored?.status, "done");
+});
+
+test("a stop keeps a waiting answer silent and never reaches a finished, unknown or newer answer", async () => {
+  const held: (() => void)[] = [];
+  let calls = 0;
+  const { service, events } = await setup(async (options) => {
+    calls += 1;
+    if (calls === 1) {
+      options.onText("Typed, and held for a while. ");
+      await new Promise<void>((resolve) => held.push(resolve));
+      return;
+    }
+    options.onText(`Answer ${calls} is spoken. `);
+  });
+  const typed = await service.ask("abcd1234", "Typed?", at);
+  const waiting = await service.ask("abcd1234", "Waiting?", at, { spoken: true });
+  assert.equal(await service.silence("abcd1234", waiting.id), true);
+  assert.equal(await service.silence("abcd1234", typed.id), false);
+  await until(() => held.length > 0);
+  held[0]?.();
+  await service.idle("abcd1234");
+  const spokenFor = (id: string) => events.filter((event) => event.event === "speech" && (event.data as SpeechEvent).id === id).map((event) => (event.data as SpeechEvent).text);
+  assert.deepEqual(spokenFor(waiting.id), []);
+  assert.equal((await service.list("abcd1234")).find((question) => question.id === waiting.id)?.answer, "Answer 2 is spoken. ");
+  assert.equal(await service.silence("abcd1234", waiting.id), false);
+  assert.equal(await service.silence("abcd1234", "ffffffffffff"), false);
+  const newer = await service.ask("abcd1234", "Newer?", at, { spoken: true });
+  assert.equal(await service.silence("abcd1234", waiting.id), false);
+  await service.idle("abcd1234");
+  assert.deepEqual(spokenFor(newer.id), ["Answer 3 is spoken."]);
+});

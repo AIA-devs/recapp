@@ -104,6 +104,7 @@ export class AskService {
   private readonly books = new Map<string, Promise<QuestionBook>>();
   private readonly queues = new SerialQueues((key, error) => console.error(`Answering a question of recap ${key} failed:`, error));
   private readonly active = new Map<string, Active>();
+  private readonly silenced = new Set<string>();
   private extension: AskExtension | null = null;
 
   constructor(private readonly options: AskServiceOptions) {
@@ -236,6 +237,19 @@ export class AskService {
     this.hub.closeAll();
   }
 
+  async silence(recapId: string, questionId: string): Promise<boolean> {
+    const active = this.active.get(questionId);
+    if (active) {
+      if (active.recapId !== recapId || !active.speech) return false;
+      active.speech.abort();
+      return true;
+    }
+    const question = (await this.book(recapId)).get(questionId);
+    if (!question || question.status !== "waiting" || !question.speech) return false;
+    this.silenced.add(questionId);
+    return true;
+  }
+
   stopSpeech(recapId: string): void {
     for (const active of this.active.values()) if (active.recapId === recapId) active.speech?.abort();
   }
@@ -343,7 +357,7 @@ export class AskService {
       });
       const token = randomBytes(32).toString("hex");
       const abort = new AbortController();
-      const speechStop = question.speech ? new AbortController() : null;
+      const speechStop = question.speech && !this.silenced.delete(questionId) ? new AbortController() : null;
       const speech = speechStop ? await this.speechFor(recapId, question, recap.timeline?.duration ?? 0, AbortSignal.any([abort.signal, speechStop.signal])) : null;
       this.active.set(questionId, { recapId, token, tools, abort, speech: speechStop, calls: 0, pointing: null });
       const outline = !book.session.outlined;

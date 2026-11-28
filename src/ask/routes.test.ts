@@ -973,3 +973,23 @@ test("a pointing at an element inside a node carries that node, and the page's r
   assert.deepEqual(stream.frames.filter((frame) => frame.event === "player"), []);
   stream.close();
 });
+
+test("the page can stop the speech of an answer by its id, only from its own origin", async () => {
+  const { ask, base, adapter } = await setup();
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  adapter.script = async (_prompt, options) => {
+    options.onText("Held. ");
+    await gate;
+  };
+  const id = await ask("Why?");
+  const stop = (question: string, headers: Record<string, string> = {}) => fetch(`${base}/questions/${question}/silence`, { method: "POST", headers });
+  const crossSite = await stop(id, { origin: "http://evil.example" });
+  assert.equal(crossSite.status, 403);
+  const typed = await stop(id);
+  assert.equal(typed.status, 200);
+  assert.deepEqual(await typed.json(), { stopped: false });
+  assert.deepEqual(await (await stop("ffffffffffff")).json(), { stopped: false });
+  assert.equal((await fetch(`${base}/questions/${id}/silence`)).status, 404);
+  release();
+});
