@@ -61,6 +61,7 @@ export class FakeLivePage implements LivePage {
   failAct: string | null = null;
   failScreenshot = false;
   aria = '- heading "Ideas" [level=1]\n- button "Vote for Dark mode"';
+  note: string | null = null;
 
   status(): LiveStatus {
     this.calls.push("status");
@@ -80,9 +81,10 @@ export class FakeLivePage implements LivePage {
     return { url: this.current.url ?? "", status: beat.action === "goto" ? 200 : null };
   }
 
-  async look(): Promise<{ url: string; title: string; aria: string }> {
+  async look(): Promise<{ url: string; title: string; aria: string; note?: string }> {
     this.calls.push("look");
-    return { url: this.current.url ?? "", title: "Idea board", aria: this.aria };
+    const page = { url: this.current.url ?? "", title: "Idea board", aria: this.aria };
+    return this.note === null ? page : { ...page, note: this.note };
   }
 
   async screenshot(): Promise<Buffer> {

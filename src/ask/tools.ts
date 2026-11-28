@@ -31,7 +31,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     name: "act_on_page",
     description:
-      'Do one action on the live page, the viewer sees it happen. The fields are the same as a "do" beat of the show. action "goto": value is the path to open, such as /signup. action "click", "fill", "select" or "hover": say how to find the element with find (prefer "role" with role such as button, link, textbox or checkbox and query as its visible name, then "label" or "placeholder" with query as that text, then "text", and "css" only when nothing else identifies it); value is what to type or which option to pick. action "press": value is the key, such as Enter. text is a few words describing the action for the viewer. Returns the page as it is after the action.',
+      'Do one action on the live page, the viewer sees it happen. The fields are the same as a "do" beat of the show. action "goto": value is the path to open, such as /signup. action "click", "fill", "select" or "hover": say how to find the element with find (prefer "role" with role such as button, link, textbox or checkbox and query as its visible name, then "label" or "placeholder" with query as that text, then "text", and "css" only when nothing else identifies it); value is what to type or which option to pick. action "press": value is the key, such as Enter. text is a few words describing the action for the viewer. Returns the page as it is after the action. Some things a script cannot do in the page: open a native list of options, a file dialog or the browser\'s calendar or colour picker, or make a menu appear that opens only under the real pointer. When an action runs into one of these, the result begins with "What the last action could not do"; tell the viewer what really happened and never say such a thing opened. The options of a list and the chosen one are in the tree; to pick an option use "select".',
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -134,9 +134,10 @@ export function beatFrom(args: Record<string, unknown>, productUrl: string | nul
   return beat;
 }
 
-function pageText(page: { url: string; title: string; aria: string }): string {
+function pageText(page: { url: string; title: string; aria: string; note?: string }): string {
   const aria = page.aria.length > ARIA_LIMIT ? `${page.aria.slice(0, ARIA_LIMIT)}\n(cut here)` : page.aria;
-  return `Address: ${page.url}\nTitle: ${page.title}\nWhat the page contains, as an accessibility tree:\n${aria || "(the page could not be read)"}`;
+  const note = page.note ? `What the last action could not do: ${page.note}\n\n` : "";
+  return `${note}Address: ${page.url}\nTitle: ${page.title}\nWhat the page contains, as an accessibility tree:\n${aria || "(the page could not be read)"}`;
 }
 
 export class AnswerTools {
