@@ -33,6 +33,7 @@ export type VoiceEvent =
   | { type: "answerStarted"; id: string }
   | { type: "answerFinished"; id: string; failed: boolean; moved: boolean; goOn?: boolean }
   | { type: "showPlaying" }
+  | { type: "goingOn" }
   | { type: "stay" }
   | { type: "resume" };
 
@@ -45,7 +46,8 @@ export type VoiceEffect =
   | { type: "resumeIn"; ms: number }
   | { type: "cancelResume" }
   | { type: "backToShow"; exact: boolean }
-  | { type: "goOn" };
+  | { type: "goOn" }
+  | { type: "silence" };
 
 export interface Step {
   state: VoiceState;
@@ -135,8 +137,9 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
       if (event.failed || event.moved) return { state: { ...state, phase: "idle" }, effects: [] };
       return { state: { ...state, phase: "answered" }, effects: [{ type: "resumeIn", ms: RESUME_AFTER_MS }] };
     case "showPlaying":
+    case "goingOn":
       if (state.phase === "hearing" || state.phase === "transcribing") return { state, effects: [{ type: "cancelResume" }] };
-      return { state: { ...state, phase: "idle", said: "", questionId: null, note: null }, effects: [{ type: "cancelResume" }, { type: "stopAnswer" }] };
+      return { state: { ...state, phase: "idle", said: "", questionId: null, note: null }, effects: [{ type: "cancelResume" }, { type: event.type === "goingOn" ? "silence" : "stopAnswer" }] };
     case "stay":
       if (state.phase !== "answered") return { state, effects: [] };
       return { state: { ...state, phase: "idle" }, effects: [{ type: "cancelResume" }] };

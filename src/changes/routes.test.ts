@@ -768,7 +768,7 @@ test("with change requests collected, Send keeps what the viewer reviewed as fee
   const change = (await json("/changes", "POST", { text: "Make the Play button bigger", at })).body as ChangeRequest;
   const settings = (await json("/changes/permissions", "GET")).body as { mode: string; summary: string; port: number };
   assert.equal(settings.mode, COLLECT_MODE);
-  assert.match(settings.summary, /recapp team/);
+  assert.match(settings.summary, /no agents behind it/);
   const frozen = freeze(recap, [change], new Set(), settings);
   assert.equal(frozen.prompt, feedbackText(recap, [change]));
   assert.match(frozen.prompt, /Make the Play button bigger/);

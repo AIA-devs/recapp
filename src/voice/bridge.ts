@@ -42,6 +42,7 @@ export type BridgeEvent =
   | { type: "cancel" };
 
 export type BridgeEffect =
+  | { type: "silence" }
   | { type: "coverFor"; ms: number; turn: number }
   | { type: "seek"; target: number }
   | { type: "say"; line: number; turn: number }
@@ -57,7 +58,7 @@ export function bridgeStep(state: BridgeState, event: BridgeEvent): { state: Bri
       if (state.phase !== "idle") return { state, effects: [] };
       const turn = state.turn + 1;
       const line = event.lines > 0 ? (state.line === null ? 0 : (state.line + 1) % event.lines) : null;
-      return { state: { phase: "covering", target: event.target, title: event.title, line, turn }, effects: [{ type: "coverFor", ms: COVER_MS, turn }] };
+      return { state: { phase: "covering", target: event.target, title: event.title, line, turn }, effects: [{ type: "silence" }, { type: "coverFor", ms: COVER_MS, turn }] };
     }
     case "covered":
       if (state.phase !== "covering" || event.turn !== state.turn) return { state, effects: [] };
