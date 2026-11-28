@@ -2,7 +2,7 @@ import { PICTURE } from "../../core/picture.js";
 import type { Measure, Rect } from "../../core/template.js";
 import type { Cubic, Point } from "../../layout/geometry.js";
 import { TEXT } from "../../render/fonts.js";
-import { widest, wrap } from "../../render/measure.js";
+import { prefetch, prefetchWraps, widest, wrap } from "../../render/measure.js";
 import type { LineRoute } from "../../render/line.js";
 import type { SequenceModel } from "./model.js";
 import { HEAD_STYLES, sizeHead, type HeadBox, type HeadStyle } from "./shapes.js";
@@ -185,6 +185,11 @@ function plan(model: SequenceModel, measure: Measure, wrapWidth: number, planSty
   const scene = model.scene;
   const style: HeadStyle = HEAD_STYLES[planStyle.name];
   const pad = planStyle.pad;
+  prefetchWraps(measure, [
+    ...scene.participants.flatMap((participant) => variants(model, participant.id).map((label) => [label, TEXT.label, style.maxText] as const)),
+    ...scene.messages.flatMap((message) => variants(model, message.id).map((label) => [label, TEXT.edgeLabel, wrapWidth] as const)),
+  ]);
+  prefetch(measure, scene.participants.flatMap((participant) => badgesOf(model, participant.id).map((badge) => [badge, TEXT.badge] as const)));
   const boxes = scene.participants.map((participant) => sizeHead(participant.kind, variants(model, participant.id), measure, style, badgesOf(model, participant.id)));
   const labels = new Map(scene.messages.map((message) => [message.id, sizeMessageLabel(model, message.id, wrapWidth, measure)]));
   const columns = new Map<string, number>();
