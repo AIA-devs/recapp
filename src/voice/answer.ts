@@ -51,7 +51,7 @@ export class AnswerSpeech {
     this.chain = this.chain.then(async () => {
       const recording = await made;
       if (!recording || signal.aborted) return;
-      const part: SpokenPart = { file: recording.file, durationMs: recording.durationMs, text };
+      const part: SpokenPart = { file: recording.file, durationMs: recording.durationMs, text, ...(recording.words && recording.words.length > 0 ? { words: recording.words } : {}) };
       try {
         this.options.onPart(part, this.index);
         this.index += 1;
