@@ -4,7 +4,7 @@ import { Polyline, union, type Point, type Rect } from "../../layout/geometry.js
 import { BADGE, badgeWidthFor } from "../../render/facts.js";
 import { isCodeLike, TEXT, type TextStyle } from "../../render/fonts.js";
 import { titleInset } from "../../render/hud-layout.js";
-import { widest, wrap } from "../../render/measure.js";
+import { prefetch, prefetchWraps, widest, wrap } from "../../render/measure.js";
 import type { PipelineModel } from "./model.js";
 
 export const STAGE = { minWidth: 120, maxText: 136, padX: 14, padY: 10, minHeight: 50, subGap: 2, radius: 9, overhang: 10, glyph: 9, badgeClear: 4 } as const;
@@ -124,6 +124,15 @@ export function sizeToken(item: string | undefined, measure: Measure): TokenBox 
 function context(model: PipelineModel, measure: Measure): Context {
   const boxes = new Map<string, StageBox>();
   let stageHeight: number = STAGE.minHeight;
+  prefetchWraps(measure, [
+    ...model.stages.flatMap((id) => [
+      ...model.variants(id, "label").map((label) => [label, TEXT.label, STAGE.maxText] as const),
+      ...model.variants(id, "sublabel").map((text) => [text, subStyleFor(model, id), STAGE.maxText] as const),
+    ]),
+    ...model.lanes.flatMap((id) => model.variants(id, "label").map((label) => [label, TEXT.groupLabel, LANE.maxText] as const)),
+    ...(model.scene.item !== undefined ? [[model.scene.item, TEXT.packet, TOKEN.maxText] as const] : []),
+  ]);
+  prefetch(measure, model.lanes.flatMap((id) => model.variants(id, "badge").map((badge) => [badge, TEXT.badge] as const)));
   for (const id of model.stages) {
     const box = sizeStage(model, id, measure);
     boxes.set(id, box);

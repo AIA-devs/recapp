@@ -4,7 +4,7 @@ import { programFrom, programOf } from "../scenes.js";
 import type { Deck, Scene } from "../core/validate.js";
 import type { Measure, Obstacles, Rect, SceneView, TemplateFrame, ViewAt } from "../core/template.js";
 import { actionProgress, leaveEnd, schedule, type StepTimeline } from "../core/timeline.js";
-import { canvasMeasure, drawnMeasure, type DrawnMeasure } from "../render/measure.js";
+import { canvasMeasure, drawnMeasure, widthStore, type DrawnMeasure } from "../render/measure.js";
 import { make, round, setAttr, setOpacity, translate, SVG_NS } from "../render/svg.js";
 import { themeCss } from "../render/theme.js";
 import { TEMPLATES } from "../templates/index.js";
@@ -225,7 +225,7 @@ class VizImpl implements Viz {
     this.svg.setAttribute("role", "img");
     this.svg.setAttribute("aria-label", this.program.title);
     this.root.appendChild(this.svg);
-    this.measure = drawnMeasure(doc, host.measure);
+    this.measure = drawnMeasure(doc, host.measure, widthStore(doc, container));
     this.root.appendChild(this.measure.element);
     this.stage = make(doc, "g", { class: "rv-stage" }, this.svg);
     this.hud = new Hud(doc, this.svg, this.measure);
@@ -262,9 +262,9 @@ class VizImpl implements Viz {
     this.motion = this.resolveMotion();
     this.root.setAttribute("data-motion", this.motion);
     container.appendChild(this.root);
+    this.cleanups.push(host.observeSize(container, (w, h) => this.resize(w, h)));
     for (const scene of this.program.scenes) this.createView(scene);
     this.enterStep(step, false);
-    this.cleanups.push(host.observeSize(container, (w, h) => this.resize(w, h)));
   }
 
   private aspect(): number {

@@ -218,6 +218,37 @@ Proposed, in section 10, "The view", after the sentence on `openPath`: "A callou
 
 **Checked, unchanged:** a badge, a status glyph and a mark belong to their node and fade with it; the step title is not tied to an object and stays, on its clear ground at the top; the selection ring of an object that stops being drawn goes at the click, since the id is dropped from the selection then (section 10), so it never lingers; packets are drawn only on the level that is drawn, as before.
 
+### Mounting a diagram: what it costs, and doing it before the show needs it (2026-11-28)
+
+Ivan sees the product's page stutter when the show changes to a diagram. A profile of the player put most of the busy stretch at that moment inside `mount`: schema validation, laying out with text measured one string at a time, and building the drawing. Built on the branch `fix-mount-cost`; measured with `visuals/scripts/mount-cost.ts` (time of `mount` per visual, with validation, text measuring, forced layouts and the first frame apart) on the four diagrams of the demo's recap `00810b11`, in headless Chromium on this machine, which was loaded far above its four cores the whole time (load 20 to 30), so absolute numbers are high and noisy; forced layouts are exact.
+
+What changed inside the library, none of it in what is drawn:
+
+- Text is measured in batches. A wrap measures all its candidate lines in one layout, and each template measures the texts it sizes (labels, sublabels, edge and message labels, cell values, column and table titles, packet labels, badges) for all its objects at once before it sizes them. Forced layouts in one `mount`: flow 102 to 18, sequence 132 to 21, pipeline 40 to 12, table 103 to 12. Widths are the same ones the page draws: the same font in a `text` of the visual's own measuring SVG.
+- The container's size is read before the drawing is built, not after it, so the read forces no layout of a full drawing, and a container whose shape is not 16:9 no longer has its scene laid out twice.
+- Widths are kept for the container and reused by the next visual mounted into it, until the page loads a font.
+- `validateVisual` remembers its result for the same visual object while the object's JSON stays the same; `mount` of that object does not check it again. An object that changed is checked again, and an invalid visual is refused with the same issues.
+
+Mount, median ms, before and after (one plain run; 4× is the CPU slowed 4×):
+
+| visual | plain before | plain after | 4× before | 4× after |
+|---|---|---|---|---|
+| flow "Where one drop-off travels" | 61 | 37 | 297 | 177 |
+| sequence | 38 | 35 | 194 | 181 |
+| pipeline | 16 | 12 | 108 | 77 |
+| table | 62 | 31 | 233 | 143 |
+
+What is left in a cold `mount` is the layout itself, building the elements, and validation (2 to 11 ms plain). On a page that is busy otherwise this is still more than one frame. Making it smaller still means making the layout algorithms faster; the right answer for the show is to do it before the moment it is needed.
+
+Against `visuals/SPEC.md` 0.31 these sentences would have to be added:
+
+- **Section 12, `validateVisual`**: "It remembers its result for the visual object it was given while the object's JSON does not change; `mount` of that object then does not check it again."
+- **Section 12, `mount`**: "A visual may be mounted ahead into a container that is rendered but not visible (`visibility: hidden`, not `display: none`); making the container visible and calling `goTo` then costs no layout of the scene."
+
+What the product's page would call (no change to the library's API): when the show knows the next point is a diagram, during the point before it, `validateVisual(visual)` and `mount(hidden, visual, options)` into a second container that has the stage's size and `visibility: hidden`; at the change, swap the containers' visibility and call `goTo(n, { animate: true })`. Measured with `visuals/scripts/mount-ahead.ts`: the reveal is under 1 ms of script plus the paint of the picture (two frames). The product's page was not changed.
+
+Not done: the library's frame callback while a diagram is shown (0.76 s per 17 s in the product's profile) was not looked at; the sequence's layout still runs once per candidate style, each with its own text batches.
+
 ## Found while building the playground
 
 None yet.
