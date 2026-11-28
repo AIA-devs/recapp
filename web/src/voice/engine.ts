@@ -2,7 +2,7 @@ import type { Moment, Question, SpokenPart } from "../../../src/ask/types.js";
 import { SpeechQueue } from "../../../src/voice/keys.js";
 import type { SpokenWord } from "../../../src/voice/types.js";
 import type { ListenerEvent } from "../../../src/voice/listener.js";
-import { initialVoice, NOTED_MS, voiceStep, type ActivityKind, type ServiceState, type VoiceEffect, type VoiceEvent, type VoiceState } from "../../../src/voice/view.js";
+import { HINT_MS, hintFor, initialVoice, NOTED_MS, voiceStep, type ActivityKind, type ServiceState, type VoiceEffect, type VoiceEvent, type VoiceState } from "../../../src/voice/view.js";
 import { uploadWav } from "../../../src/voice/wav.js";
 import { recordingUrl, transcribeUrl, voiceUrl } from "../api";
 import { MicError, Microphone } from "./capture";
@@ -59,6 +59,9 @@ export class VoiceEngine {
   private spoken: readonly string[] = [];
   private pointed: string | null = null;
   private saying: string | null = null;
+  private hint: string | null = null;
+  private hintTimer: ReturnType<typeof setTimeout> | null = null;
+  private interrupted = false;
   private sayingWords: readonly SpokenWord[] = NO_WORDS;
   private activity: { id: string; kind: ActivityKind; written: number } | null = null;
   private noted: string | null = null;
@@ -108,6 +111,7 @@ export class VoiceEngine {
     this.destroyed = true;
     if (this.resumeTimer) clearTimeout(this.resumeTimer);
     if (this.notedTimer) clearTimeout(this.notedTimer);
+    if (this.hintTimer) clearTimeout(this.hintTimer);
     this.stopAudio();
     this.mic?.close();
     this.mic = null;
@@ -115,11 +119,24 @@ export class VoiceEngine {
     this.levelListeners.clear();
   }
 
+  readonly getHint = (): string | null => this.hint;
+
+  private setHint(text: string | null): void {
+    if (this.hintTimer) clearTimeout(this.hintTimer);
+    this.hintTimer = text === null ? null : setTimeout(() => this.setHint(null), HINT_MS);
+    if (text === this.hint) return;
+    this.hint = text;
+    this.notify();
+  }
+
   dispatch(event: VoiceEvent): void {
     if (this.destroyed) return;
     const step = voiceStep(this.state, event);
     const changed = step.state !== this.state;
+    const hint = hintFor(this.state, step.state);
     this.state = step.state;
+    if (hint !== null) this.setHint(hint);
+    else if (event.type === "speechStart") this.setHint(null);
     if (changed) for (const listener of [...this.listeners]) listener();
     for (const effect of step.effects) this.run(effect);
     this.syncMic();
@@ -141,6 +158,7 @@ export class VoiceEngine {
     if (this.wasPlaying && !playing && this.deps.narrated) this.raisedUntil = performance.now() + SOUND_TAIL_MS;
     const started = playing && !this.wasPlaying;
     this.wasPlaying = playing;
+    if (started) this.interrupted = false;
     if (started) this.dispatch({ type: "showPlaying" });
     else this.pump();
   }
@@ -251,6 +269,7 @@ export class VoiceEngine {
         else this.mic.listener.release();
         return;
       case "leaveShow":
+        if (this.deps.showPlaying()) this.interrupted = true;
         this.moments.set(effect.turn, this.deps.leave(this.pending));
         this.pending = null;
         return;
@@ -272,7 +291,8 @@ export class VoiceEngine {
         this.resumeTimer = null;
         return;
       case "backToShow":
-        return this.deps.back(effect.exact);
+        if (this.interrupted) this.deps.back(effect.exact);
+        return;
     }
   }
 
