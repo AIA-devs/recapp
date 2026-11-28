@@ -1,6 +1,5 @@
 import { createContext, memo, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { LiveStatus } from "../../../src/live/status.js";
-import { INITIAL_STAGE, type StageMode, type StageState } from "../../../src/live-stage/machine.js";
 import { stepsOf } from "../../../src/live-stage/target.js";
 import { replaySteps } from "../../../src/live/replay.js";
 import type { FrameStep } from "../../../src/live-stage/embed.js";
@@ -10,10 +9,12 @@ import { useShowControls } from "../player/ShowProvider";
 import { STATIC_BASE } from "../static/mode";
 import { LiveEngine } from "./engine";
 
+export type LiveView = "show" | "live";
+
 export interface LiveControls {
   status: LiveStatus | null;
-  connected: boolean;
-  view: StageMode;
+  view: LiveView;
+  reason: string | null;
   showLive(): void;
   showSnapshots(): void;
 }
@@ -34,8 +35,12 @@ function noSubscription(): () => void {
   return () => {};
 }
 
-export function useStage(engine: LiveEngine | null): StageState {
-  return useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getState ?? (() => INITIAL_STAGE));
+function noStatus(): LiveStatus | null {
+  return null;
+}
+
+export function useLiveStatus(engine: LiveEngine | null): LiveStatus | null {
+  return useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getStatus ?? noStatus);
 }
 
 function useRecapStatus(recapId: string | null): RecapStatus | null {
@@ -98,8 +103,12 @@ export const LiveProvider = memo(function LiveProvider({ recap, children }: Live
   const withPage = STATIC_BASE === null && recap !== null && recap.snapshots.length > 0 ? recap.id : null;
   const ready = useRecapStatus(withPage) === "ready";
   const engine = useEngine(ready ? withPage : null);
-  const stage = useStage(engine);
+  const status = useLiveStatus(engine);
   const framed = useSyncExternalStore(engine?.embed.subscribe ?? noSubscription, () => engine?.embed.getState().control ?? false);
+  const reason = useSyncExternalStore(engine?.embed.subscribe ?? noSubscription, () => {
+    const state = engine?.embed.getState();
+    return state && !state.control && !state.waiting ? state.ended : null;
+  });
   const controls = useShowControls();
   const player = controls?.player ?? null;
   const show = controls?.show ?? null;
@@ -123,16 +132,13 @@ export const LiveProvider = memo(function LiveProvider({ recap, children }: Live
   const live = useMemo<LiveControls | null>(
     () =>
       engine && {
-        status: stage.status,
-        connected: stage.connected,
-        view: framed ? "live" : stage.mode,
+        status,
+        view: framed ? "live" : "show",
+        reason,
         showLive: () => engine.showLive(),
-        showSnapshots: () => {
-          engine.embed.release();
-          engine.dispatch({ type: "showSnapshots" });
-        },
+        showSnapshots: () => engine.showSnapshots(),
       },
-    [engine, stage.status, stage.connected, stage.mode, framed],
+    [engine, status, framed, reason],
   );
 
   return (

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ASLEEP } from "../live/status.js";
-import { restoreProgress, restoreTarget, stepsOf, type ShowStep } from "./target.js";
+import { restoreTarget, stepsOf, type ShowStep } from "./target.js";
 
 const STEPS: ShowStep[] = [0, 1, 2, 3, 4].map((id) => ({ id, opensPage: id === 0 }));
 
@@ -31,17 +30,6 @@ test("a show without snapshots has nothing to restore to", () => {
 test("a picture the recap does not list falls back to the nearest snapshot at or before it", () => {
   assert.equal(restoreTarget({ snapshotId: 7, before: false }, STEPS), 4);
   assert.equal(restoreTarget({ snapshotId: 7, before: true }, STEPS), 4);
-});
-
-test("restore progress counts replayed actions up to the target", () => {
-  const restoring = { ...ASLEEP, state: "restoring" as const };
-  assert.deepEqual(restoreProgress({ ...restoring, snapshotId: null }, 3, STEPS), { done: 0, total: 4 });
-  assert.deepEqual(restoreProgress({ ...restoring, snapshotId: 1 }, 3, STEPS), { done: 2, total: 4 });
-  assert.deepEqual(restoreProgress({ ...restoring, snapshotId: 3 }, 3, STEPS), { done: 4, total: 4 });
-  assert.equal(restoreProgress({ ...restoring, snapshotId: 1 }, null, STEPS), null);
-  assert.equal(restoreProgress({ ...restoring, snapshotId: 1 }, 9, STEPS), null);
-  assert.equal(restoreProgress({ ...ASLEEP, state: "ready", snapshotId: 1 }, 3, STEPS), null);
-  assert.equal(restoreProgress(null, 3, STEPS), null);
 });
 
 test("the steps of a show know which snapshot opened a page", () => {

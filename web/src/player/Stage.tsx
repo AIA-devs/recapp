@@ -1,7 +1,7 @@
-import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { shownAddress } from "../../../src/player/address.js";
-import type { Frame, Position, StageLayout } from "../../../src/player/frame.js";
+import type { Frame, Position, Surface } from "../../../src/player/frame.js";
 import { percent } from "../format";
 import { CursorIcon } from "./icons";
 import type { SnapshotImages } from "./useSnapshots";
@@ -13,8 +13,35 @@ export interface Viewport {
 
 const AddressSlot = createContext<HTMLElement | null>(null);
 
+export const SURFACE_MS = 420;
+
+function useEntering(surface: Surface): Surface | null {
+  const [last, setLast] = useState(surface);
+  const [entering, setEntering] = useState<Surface | null>(null);
+  if (surface !== last) {
+    setLast(surface);
+    setEntering(surface);
+  }
+  useEffect(() => {
+    if (entering === null) return;
+    const timer = setTimeout(() => setEntering(null), SURFACE_MS);
+    return () => clearTimeout(timer);
+  }, [entering]);
+  return entering;
+}
+
+function Layer({ surface, shown, entering, children }: { surface: Surface; shown: Surface; entering: Surface | null; children: ReactNode }) {
+  const active = surface === shown;
+  return (
+    <div className={`stage-layer stage-${surface}`} data-testid={`stage-${surface}`} data-active={active || undefined} data-entering={entering === surface || undefined} inert={!active || undefined}>
+      {children}
+    </div>
+  );
+}
+
 export function Stage({
-  layout,
+  surface,
+  surfaces,
   viewport,
   screen,
   side,
@@ -23,7 +50,8 @@ export function Stage({
   over = null,
   dimmed = false,
 }: {
-  layout: StageLayout;
+  surface: Surface;
+  surfaces: Surface[];
   viewport: Viewport;
   screen: ReactNode;
   side: ReactNode;
@@ -33,15 +61,20 @@ export function Stage({
   dimmed?: boolean;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const entering = useEntering(surface);
   const style = { "--frame-ratio": viewport.width / viewport.height } as CSSProperties;
   return (
-    <div className="window" data-testid="window" data-dimmed={dimmed || undefined} style={style}>
+    <div className="window" data-testid="window" data-dimmed={dimmed || undefined} data-surface={surface} style={style}>
       <div className="window-body">
         {chrome(setSlot)}
         <AddressSlot.Provider value={slot}>
-          <div className="stage" data-layout={layout} data-testid="stage">
-            {layout !== "diagram" && <div className="stage-cell stage-screen">{screen}</div>}
-            {side !== null && <div className="stage-cell stage-side">{side}</div>}
+          <div className="stage" data-testid="stage" data-surface={surface} data-surfaces={surfaces.join(" ")}>
+            <Layer surface="page" shown={surface} entering={entering}>
+              {screen}
+            </Layer>
+            <Layer surface="visual" shown={surface} entering={entering}>
+              {side}
+            </Layer>
             {veil}
           </div>
         </AddressSlot.Provider>
