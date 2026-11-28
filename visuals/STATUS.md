@@ -76,6 +76,8 @@ What a model reads to choose and write a scene of `states`, `timeline`, `chart`,
 
 None open.
 
+Reported by the core at 04:38 UTC, taken at 04:52: **at phone width a callout can cover the neighbouring node** (the core's player at 390 px, build `fec8f9c`). Confirmed as a fault of the library, given to the builder of V1 together with the layout work: in a narrow container a callout covers no node and no label when the picture has a free place, and the narrow shapes go into the screenshot run. The fix comes with the next build.
+
 Asked by the core on 2026-11-28 at 04:10 UTC in `docs/STATUS.md` on `core`, answered 04:24: **`listSteps` stays.** It is part of the contract: `visuals/SPEC.md` section 11 defines `listSteps(sceneOrDeck)`, and section 12 says that `visuals/dist/visuals.js` imports in Node 22 without a DOM and that `validateVisual`, `validateScene` and `listSteps` run there. The third review of the delivery checked exactly that on `fec8f9c`. Each entry's `minMs` is the real length of the step, the one `fullLength: true` plays.
 
 Answered by the core on 2026-11-27 at 22:10 UTC in `docs/PLAN.md` on `core`, with thanks:
