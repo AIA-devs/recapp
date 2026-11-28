@@ -1,4 +1,5 @@
 import type { Server } from "node:http";
+import type { EmbedStarter } from "../embed/index.js";
 import type { Beat } from "../presentation.js";
 import type { RecapStore } from "../store.js";
 import type { Gate } from "./access.js";
@@ -26,7 +27,10 @@ class LiveSessions {
   private readonly sessions = new Map<string, LiveSession>();
   private closed = false;
 
-  constructor(private readonly store: RecapStore) {}
+  constructor(
+    private readonly store: RecapStore,
+    private readonly embed?: EmbedStarter,
+  ) {}
 
   hasPage(recapId: string): boolean {
     const recap = this.store.get(recapId);
@@ -37,7 +41,7 @@ class LiveSessions {
     const known = this.sessions.get(recapId);
     if (known) return known;
     if (this.closed || !this.store.get(recapId)) return null;
-    const session = new LiveSession(this.store.dirFor(recapId), () => this.store.get(recapId), { idleMs: idleMs() });
+    const session = new LiveSession(this.store.dirFor(recapId), () => this.store.get(recapId), { idleMs: idleMs(), embed: this.embed });
     this.sessions.set(recapId, session);
     return session;
   }
@@ -51,8 +55,8 @@ class LiveSessions {
 let sessions: LiveSessions | null = null;
 let detach: (() => void) | null = null;
 
-export function registerLiveRoutes(server: Server, store: RecapStore, gate: Gate): void {
-  sessions = new LiveSessions(store);
+export function registerLiveRoutes(server: Server, store: RecapStore, gate: Gate, embed?: EmbedStarter): void {
+  sessions = new LiveSessions(store, embed);
   detach = attachLive(server, sessions, gate);
 }
 

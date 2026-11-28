@@ -1,0 +1,67 @@
+{
+  "beats": [
+    {
+      "kind": "do",
+      "text": "Open the idea board",
+      "action": "goto",
+      "find": "",
+      "role": "",
+      "query": "",
+      "value": "/"
+    },
+    {
+      "kind": "do",
+      "text": "Vote for Dark mode",
+      "action": "click",
+      "find": "role",
+      "role": "button",
+      "query": "Vote for Dark mode",
+      "value": ""
+    },
+    {
+      "kind": "do",
+      "text": "Vote for Keyboard shortcuts",
+      "action": "click",
+      "find": "role",
+      "role": "button",
+      "query": "Vote for Keyboard shortcuts",
+      "value": ""
+    },
+    {
+      "kind": "do",
+      "text": "Click the voted Keyboard shortcuts button again",
+      "action": "click",
+      "find": "role",
+      "role": "button",
+      "query": "Take back your vote for Keyboard shortcuts",
+      "value": ""
+    },
+    {
+      "kind": "do",
+      "text": "Type a new idea",
+      "action": "fill",
+      "find": "label",
+      "role": "",
+      "query": "Your idea",
+      "value": "Demo idea"
+    },
+    {
+      "kind": "do",
+      "text": "Post it",
+      "action": "click",
+      "find": "role",
+      "role": "button",
+      "query": "Post idea",
+      "value": ""
+    },
+    {
+      "kind": "do",
+      "text": "Vote for the new idea",
+      "action": "click",
+      "find": "role",
+      "role": "button",
+      "query": "Vote for Demo idea",
+      "value": ""
+    }
+  ]
+}

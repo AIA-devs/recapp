@@ -3,6 +3,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from "playwright";
 import { freePort, planLaunch, runReset, startApp, type LaunchPlan, type RunningApp } from "../app.js";
+import type { EmbedProxy, EmbedStarter } from "../embed/index.js";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "../guard.js";
 import { VIEWPORT, type Beat } from "../presentation.js";
 import type { Recap } from "../recap.js";
@@ -38,6 +39,7 @@ export interface SessionOptions {
   idleMs?: number;
   stepLimitMs?: number;
   quickLimitMs?: number;
+  embed?: EmbedStarter;
 }
 
 export class Replaced extends Error {
@@ -60,6 +62,7 @@ interface Running {
   browser: Browser;
   view: View;
   swapping: boolean;
+  embed: EmbedProxy | null;
 }
 
 interface Heard extends Refusal {
@@ -120,6 +123,7 @@ export class LiveSession {
   private readonly idle: IdleTimer;
   private readonly stepLimitMs: number;
   private readonly quickLimitMs: number;
+  private readonly embed: EmbedStarter | null;
   private frame: Buffer | null = null;
   private position: number | null = null;
   private changes = 0;
@@ -144,10 +148,12 @@ export class LiveSession {
     this.idle = new IdleTimer(options.idleMs ?? IDLE_MS, () => void this.sleep());
     this.stepLimitMs = options.stepLimitMs ?? STEP_LIMIT_MS;
     this.quickLimitMs = options.quickLimitMs ?? QUICK_LIMIT_MS;
+    this.embed = options.embed ?? null;
   }
 
   status(): LiveStatus {
-    return { ...this.current };
+    const embed = this.running?.embed;
+    return embed ? { ...this.current, embed: { port: embed.port } } : { ...this.current };
   }
 
   wake(): LiveStatus {
@@ -410,6 +416,7 @@ export class LiveSession {
   private async start(wake: number): Promise<void> {
     let app: RunningApp | null = null;
     let browser: Browser | null = null;
+    let embed: EmbedProxy | null = null;
     try {
       const recap = this.prepared();
       const plan = await this.launch(recap, recap.product?.port ?? null);
@@ -423,8 +430,9 @@ export class LiveSession {
       if (startedBrowser.status === "rejected") throw startedBrowser.reason;
       if (!app || !browser) throw new Error("The live page could not be started");
       const view = await this.openView(browser, app.url);
+      embed = this.embed ? await this.embed(app.url, () => this.idle.touch()).catch(() => null) : null;
       if (wake !== this.wakes) throw new Error("The live page was put to sleep while it was waking");
-      const running: Running = { app, browser, view, swapping: false };
+      const running: Running = { app, browser, view, swapping: false, embed };
       this.running = running;
       browser.on("disconnected", () => void this.fail(running, "The browser showing the live page stopped"));
       this.watchProduct(running, app);
@@ -432,7 +440,7 @@ export class LiveSession {
       this.apply({ type: "woken" });
       this.syncCast();
     } catch (error) {
-      await Promise.allSettled([browser?.close(), app?.stop()]);
+      await Promise.allSettled([browser?.close(), app?.stop(), embed?.close()]);
       if (wake === this.wakes) this.apply({ type: "failed", error: messageOf(error) });
     }
   }
@@ -445,7 +453,7 @@ export class LiveSession {
   }
 
   private async stop(run: Running): Promise<void> {
-    await Promise.allSettled([run.browser.close(), run.app.stop()]);
+    await Promise.allSettled([run.browser.close(), run.app.stop(), run.embed?.close()]);
   }
 
   private async fail(run: Running, message: string): Promise<void> {
@@ -479,6 +487,7 @@ export class LiveSession {
         throw new Error("The live page was put to sleep");
       }
       run.app = app;
+      run.embed?.retarget(app.url);
       this.watchProduct(run, app);
     } catch (error) {
       await this.fail(run, `The product did not start again after it was stopped to put its data back: ${messageOf(error)}`);
