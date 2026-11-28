@@ -34,6 +34,8 @@ export interface LayoutEdge {
   labelGap: number;
   statusRoom: number;
   corridor: number;
+  /** The least length of the line between the outlines of its two ends, along the main direction (packets). */
+  run?: number;
 }
 
 export interface LayoutGroup {
@@ -108,7 +110,19 @@ export const SPACING = {
   foldTie: 1.02,
   foldUnitShare: 0.6,
   bandSlack: 0.5,
-  foldTry: 3,
+  foldTry: 4,
+  foldTieClose: 1.05,
+  textMuchSmaller: 0.67,
+  balancePasses: 8,
+  lineUnit: 13,
+  scoreSamples: 6,
+  scoreLong: 40,
+  scoreCrossing: 10,
+  scoreSplit: 80,
+  scoreEmptyFrame: 0.15,
+  scoreTie: 1.05,
+  scoreTieAbs: 4,
+  frameFill: 3,
   foldTryNodes: 20,
   foldEstimateSlack: 0.85,
   readableDefault: 0.85,
@@ -141,6 +155,7 @@ interface El {
   node?: LayoutNode;
   pos: number;
   offset: number;
+  pin?: "first" | "last";
 }
 
 interface Chain {
@@ -226,12 +241,18 @@ function rankGraph(ids: readonly string[], arcs: readonly Arc[]): { rank: Map<st
     for (const p of pred.get(id) ?? []) r = Math.max(r, (rank.get(p) ?? 0) + 1);
     rank.set(id, r);
   }
-  for (let pass = 0; pass < 4; pass++) {
-    for (let i = topo.length - 1; i >= 0; i--) {
-      const id = topo[i] as string;
+  for (let pass = 0; pass < SPACING.balancePasses; pass++) {
+    const order = pass % 2 === 0 ? topo.slice().reverse() : topo;
+    for (const id of order) {
       const preds = pred.get(id) ?? [];
       const succs = succ.get(id) ?? [];
-      if (preds.length === 0 && succs.length > 0) rank.set(id, Math.min(...succs.map((s) => rank.get(s) ?? 0)) - 1);
+      if (preds.length === 0 && succs.length === 0) continue;
+      const lo = preds.length > 0 ? Math.max(...preds.map((p) => rank.get(p) ?? 0)) + 1 : -Infinity;
+      const hi = succs.length > 0 ? Math.min(...succs.map((q) => rank.get(q) ?? 0)) - 1 : Infinity;
+      if (lo > hi) continue;
+      const wanted = [...preds.map((p) => (rank.get(p) ?? 0) + 1), ...succs.map((q) => (rank.get(q) ?? 0) - 1)].sort((a, b) => a - b);
+      const median = wanted[Math.floor((wanted.length - 1) / 2)] ?? 0;
+      rank.set(id, Math.min(hi, Math.max(lo, median)));
     }
   }
   const min = Math.min(0, ...rank.values());
@@ -246,12 +267,14 @@ interface Ranking {
   maxRank: number;
 }
 
-function rankNodes(input: LayoutInput): Ranking {
+type RankMode = "units" | "global";
+
+function rankNodes(input: LayoutInput, mode: RankMode = "units"): Ranking {
   const ids = input.nodes.map((n) => n.id);
   const known = new Set(ids);
   const groupIds = new Set(input.groups.map((g) => g.id));
   const unitOf = new Map<string, string>();
-  for (const node of input.nodes) unitOf.set(node.id, node.group !== null && groupIds.has(node.group) ? `g:${node.group}` : `n:${node.id}`);
+  for (const node of input.nodes) unitOf.set(node.id, mode === "units" && node.group !== null && groupIds.has(node.group) ? `g:${node.group}` : `n:${node.id}`);
   const edges = input.edges.filter((e) => known.has(e.from) && known.has(e.to) && e.from !== e.to);
   const units: string[] = [];
   const unitSeen = new Set<string>();
@@ -315,7 +338,18 @@ function rankNodes(input: LayoutInput): Ranking {
   }
   const reversed = new Set<string>();
   for (const edge of edges) if ((rank.get(edge.from) ?? 0) > (rank.get(edge.to) ?? 0)) reversed.add(edge.id);
-  return { rank, reversed, breaks, maxRank: Math.max(0, cursor - 1) };
+  const maxRank = Math.max(0, cursor - 1);
+  if (mode === "units") return { rank, reversed, breaks, maxRank };
+  const spans = new Map<string, [number, number]>();
+  for (const node of input.nodes) {
+    if (node.group === null || !groupIds.has(node.group)) continue;
+    const r = rank.get(node.id) ?? 0;
+    const known = spans.get(node.group);
+    spans.set(node.group, known ? [Math.min(known[0], r), Math.max(known[1], r)] : [r, r]);
+  }
+  const whole: number[] = [];
+  for (let r = 1; r <= maxRank; r++) if (![...spans.values()].some(([a, b]) => a < r && r <= b)) whole.push(r);
+  return { rank, reversed, breaks: whole, maxRank };
 }
 
 function sep(a: El, b: El): number {
@@ -334,8 +368,9 @@ interface BandEdge {
 
 interface BandSpec {
   right: boolean;
+  flip?: boolean;
   nodes: { node: LayoutNode; layer: number }[];
-  anchors: { key: string; layer: number; corridor: number }[];
+  anchors: { key: string; layer: number; corridor: number; pin?: "first" | "last" }[];
   edges: BandEdge[];
   groups: LayoutGroup[];
 }
@@ -388,7 +423,7 @@ function layoutBand(spec: BandSpec): BandResult {
   }
   for (const anchor of spec.anchors) {
     const c = Math.max(SPACING.thin, SPACING.corridorShare * anchor.corridor);
-    const el: El = { key: anchor.key, kind: "anchor", layer: anchor.layer, c, m: 0, anchor: c / 2, group: null, pos: 0, offset: 0 };
+    const el: El = { key: anchor.key, kind: "anchor", layer: anchor.layer, c, m: 0, anchor: c / 2, group: null, pos: 0, offset: 0, ...(anchor.pin ? { pin: anchor.pin } : {}) };
     elements.push(el);
     byKey.set(el.key, el);
   }
@@ -454,12 +489,16 @@ function layoutBand(spec: BandSpec): BandResult {
   }
 
   const groupLabel = new Map(spec.groups.map((g) => [g.id, g.labelWidth]));
+  const flip = spec.flip === true && !right;
+  const headerAtStart = right ? 0 : flip ? 0 : SPACING.groupHeader;
+  const headerAtEnd = flip ? SPACING.groupHeader : 0;
   if (!right) {
     for (const [group, s] of span) {
-      const entering = chains.some((chain) =>
-        chain.elements.some((el, i) => i > 0 && el.layer === s.first && el.group === group && (chain.elements[i - 1] as El).group !== group),
-      );
-      if (entering) elements.push({ key: `t:${group}`, kind: "title", layer: s.first, c: groupLabel.get(group) ?? 0, m: 0, anchor: 0, group, pos: 0, offset: 0 });
+      const crossing = flip
+        ? chains.some((chain) => chain.elements.some((el, i) => i + 1 < chain.elements.length && el.layer === s.last && el.group === group && (chain.elements[i + 1] as El).group !== group))
+        : chains.some((chain) => chain.elements.some((el, i) => i > 0 && el.layer === s.first && el.group === group && (chain.elements[i - 1] as El).group !== group));
+      const layer = flip ? s.last : s.first;
+      if (crossing) elements.push({ key: `t:${group}`, kind: "title", layer, c: groupLabel.get(group) ?? 0, m: 0, anchor: 0, group, pos: 0, offset: 0 });
     }
   }
 
@@ -565,8 +604,8 @@ function layoutBand(spec: BandSpec): BandResult {
     const lanes = maxOverlap(list.map((b) => [Math.min(b.a.c, b.b.c) - SPACING.laneGap / 2, Math.max(b.a.c, b.b.c) + SPACING.laneGap / 2]));
     let need = Math.max(...list.map((b) => clearOf(b.a, "start") + clearOf(b.b, "end"))) + 2 * SPACING.corner + (lanes - 1) * SPACING.laneGap;
     for (const block of blocks.values()) {
-      if (block.last === layer) need += SPACING.groupPad + SPACING.bendClear;
-      if (block.first === layer + 1) need += SPACING.groupPad + SPACING.bendClear + (right ? 0 : SPACING.groupHeader);
+      if (block.last === layer) need += SPACING.groupPad + SPACING.bendClear + headerAtEnd;
+      if (block.first === layer + 1) need += SPACING.groupPad + SPACING.bendClear + headerAtStart;
     }
     gapNeed.set(at(layer + 1), need);
   }
@@ -575,11 +614,18 @@ function layoutBand(spec: BandSpec): BandResult {
   const padStart = new Map<string, number>();
   const padEnd = new Map<string, number>();
   for (const block of blocks.values()) {
-    padStart.set(block.group, SPACING.groupPad + (right ? 0 : SPACING.groupHeader));
-    padEnd.set(block.group, SPACING.groupPad);
+    padStart.set(block.group, SPACING.groupPad + headerAtStart);
+    padEnd.set(block.group, SPACING.groupPad + headerAtEnd);
   }
   const relBlocks = [...blocks.values()].map((b) => ({ ...b, first: at(b.first), last: at(b.last) }));
-  let positions = mainPositions(layers, layerSize, relBlocks, padStart, padEnd, right, gapNeed);
+  const runs: Run[] = [];
+  for (const chain of chains) {
+    const first = chain.elements[0] as El;
+    const last = chain.elements[chain.elements.length - 1] as El;
+    const run = chain.edge.run ?? 0;
+    if (run > 0 && first.kind === "node" && last.kind === "node") runs.push({ a: at(first.layer), b: at(last.layer), half: (first.m + last.m) / 2, run });
+  }
+  let positions = mainPositions(layers, layerSize, relBlocks, padStart, padEnd, right, gapNeed, runs);
   if (right) {
     let changed = false;
     for (const block of relBlocks) {
@@ -592,7 +638,7 @@ function layoutBand(spec: BandSpec): BandResult {
         changed = true;
       }
     }
-    if (changed) positions = mainPositions(layers, layerSize, relBlocks, padStart, padEnd, right, gapNeed);
+    if (changed) positions = mainPositions(layers, layerSize, relBlocks, padStart, padEnd, right, gapNeed, runs);
   }
   const posOf = (el: El) => positions[at(el.layer)] ?? 0;
 
@@ -610,8 +656,8 @@ function layoutBand(spec: BandSpec): BandResult {
       lo = Math.min(lo, main - el.m / 2);
       hi = Math.max(hi, main + el.m / 2);
     }
-    let start = lo === Infinity ? outerStart : lo - SPACING.groupPad - (right ? 0 : SPACING.groupHeader);
-    let end = hi === -Infinity ? outerEnd : hi + SPACING.groupPad;
+    let start = lo === Infinity ? outerStart : lo - SPACING.groupPad - headerAtStart;
+    let end = hi === -Infinity ? outerEnd : hi + SPACING.groupPad + headerAtEnd;
     const need = right ? (groupLabel.get(block.group) ?? 0) + 2 * SPACING.groupPad : 0;
     if (end - start < need) {
       const extra = (need - (end - start)) / 2;
@@ -812,6 +858,13 @@ function frameEnd(block: { last: number; group: string }, positions: number[], l
   return (positions[block.last] ?? 0) + (layerSize[block.last] ?? 0) / 2 + (padEnd.get(block.group) ?? 0);
 }
 
+interface Run {
+  a: number;
+  b: number;
+  half: number;
+  run: number;
+}
+
 function mainPositions(
   layers: El[][],
   layerSize: number[],
@@ -820,6 +873,7 @@ function mainPositions(
   padEnd: Map<string, number>,
   right: boolean,
   gapNeed: Map<number, number>,
+  runs: readonly Run[] = [],
 ): number[] {
   const positions: number[] = [];
   const minRank = right ? SPACING.minRankGapRight : SPACING.minRankGapDown;
@@ -837,6 +891,7 @@ function mainPositions(
       if (block.last === L - 1) gap = Math.max(gap, (padEnd.get(block.group) ?? 0) + SPACING.frameClear);
     }
     cursor += (layerSize[L - 1] ?? 0) / 2 + gap + (layerSize[L] ?? 0) / 2;
+    for (const r of runs) if (r.b === L && r.a < L) cursor = Math.max(cursor, (positions[r.a] ?? 0) + r.half + r.run);
     positions.push(cursor);
   }
   return positions;
@@ -965,7 +1020,7 @@ function transpose(layers: El[][], up: Map<El, El[]>, down: Map<El, El[]>): void
       for (let i = 0; i + 1 < layer.length; i++) {
         const a = layer[i] as El;
         const b = layer[i + 1] as El;
-        if (a.group !== b.group || a.kind === "title" || b.kind === "title") continue;
+        if (a.group !== b.group || a.kind === "title" || b.kind === "title" || a.pin || b.pin) continue;
         const ua = near(a, up);
         const ub = near(b, up);
         const da = near(a, down);
@@ -985,7 +1040,8 @@ function transpose(layers: El[][], up: Map<El, El[]>, down: Map<El, El[]>): void
   }
 }
 
-function arrange(layer: El[], key: (el: El) => number, groupKey: Map<string, number>): El[] {
+function arrange(layer: El[], rawKey: (el: El) => number, groupKey: Map<string, number>): El[] {
+  const key = (el: El) => (el.pin === "first" ? -1e9 : el.pin === "last" ? 1e9 : rawKey(el));
   type Entry = { key: number; els: El[]; group: string | null };
   const entries: Entry[] = [];
   const blockEntries = new Map<string, Entry>();
@@ -1410,6 +1466,29 @@ interface Assembled {
   rankExtent: Map<number, { m0: number; m1: number; c0: number; c1: number }>;
 }
 
+function mirrorBand(result: BandResult): BandResult {
+  const M = result.extent.m0 + result.extent.m1;
+  const point = (q: AP): AP => ({ m: M - q.m, c: q.c });
+  const box = (q: AR): AR => ({ ...q, m: M - q.m - q.mw });
+  const chains = new Map<string, BandChain>();
+  for (const [id, chain] of result.chains) {
+    chains.set(id, {
+      cubics: chain.cubics.map((s) => s.map(point) as ACubic),
+      first: point(chain.first),
+      last: point(chain.last),
+      label: chain.label ? box(chain.label) : null,
+      labelAside: chain.labelAside ? box(chain.labelAside) : null,
+      mid: point(chain.mid),
+    });
+  }
+  return {
+    nodes: new Map([...result.nodes].map(([id, r]) => [id, box(r)])),
+    groups: new Map([...result.groups].map(([id, r]) => [id, box(r)])),
+    chains,
+    extent: result.extent,
+  };
+}
+
 function layoutBands(input: LayoutInput, ranking: Ranking, plan: Plan): Assembled {
   const right = input.direction === "right";
   const known = new Set(input.nodes.map((n) => n.id));
@@ -1422,10 +1501,11 @@ function layoutBands(input: LayoutInput, ranking: Ranking, plan: Plan): Assemble
     return { edge, u, v, reversed, bu: bandOfRank(plan, ranking.rank.get(u) ?? 0), bv: bandOfRank(plan, ranking.rank.get(v) ?? 0) };
   });
   const wraps = oriented.filter((o) => o.bu !== o.bv);
+  const serpentineDrop = (o: Oriented) => o.bv === o.bu + 1;
   const results: BandResult[] = [];
   plan.bands.forEach(([start, end], b) => {
     const shift = wraps.some((w) => w.bv === b) ? 1 : 0;
-    const spec: BandSpec = { right, nodes: [], anchors: [], edges: [], groups: [] };
+    const spec: BandSpec = { right, flip: plan.bands.length > 1 && b % 2 === 1, nodes: [], anchors: [], edges: [], groups: [] };
     const inBand = new Set<string>();
     for (const node of input.nodes) {
       const r = ranking.rank.get(node.id) ?? 0;
@@ -1436,43 +1516,44 @@ function layoutBands(input: LayoutInput, ranking: Ranking, plan: Plan): Assemble
     const groupsHere = new Set(input.nodes.filter((n) => inBand.has(n.id) && n.group !== null).map((n) => n.group as string));
     spec.groups = input.groups.filter((g) => groupsHere.has(g.id) || (b === 0 && !input.nodes.some((n) => n.group === g.id)));
     const exitLayer = 2 * (end - start + shift + 1);
+    const layerOf = (id: string) => 2 * ((ranking.rank.get(id) ?? 0) - start + shift);
     for (const o of oriented) {
       if (o.bu === b && o.bv === b) spec.edges.push({ edge: o.edge, from: `n:${o.u}`, to: `n:${o.v}`, labelled: true });
       else if (o.bu === b) {
         const key = `x:${o.edge.id}`;
-        spec.anchors.push({ key, layer: exitLayer, corridor: o.edge.corridor });
-        spec.edges.push({ edge: o.edge, from: `n:${o.u}`, to: key, labelled: !right });
+        const drop = serpentineDrop(o);
+        spec.anchors.push({ key, layer: drop ? layerOf(o.u) + 2 : exitLayer, corridor: o.edge.corridor, ...(drop ? { pin: "last" as const } : {}) });
+        spec.edges.push({ edge: o.edge, from: `n:${o.u}`, to: key, labelled: true });
       } else if (o.bv === b) {
         const key = `e:${o.edge.id}`;
-        spec.anchors.push({ key, layer: 0, corridor: o.edge.corridor });
+        const drop = serpentineDrop(o);
+        spec.anchors.push({ key, layer: drop ? layerOf(o.v) - 2 : 0, corridor: o.edge.corridor, ...(drop ? { pin: "first" as const } : {}) });
         spec.edges.push({ edge: o.edge, from: key, to: `n:${o.v}`, labelled: false });
       }
     }
     results.push(layoutBand(spec));
   });
 
+  const serpentine = plan.bands.length > 1;
+  for (let b = 1; b < results.length; b += 2) if (serpentine) results[b] = mirrorBand(results[b] as BandResult);
+  const endSide = (b: number): "high" | "low" => (b % 2 === 0 ? "high" : "low");
+  const startSide = (b: number): "high" | "low" => (b % 2 === 0 ? "low" : "high");
+  const joining = (o: Oriented) => endSide(o.bu) === startSide(o.bv) && !serpentineDrop(o);
   const laneStep = Math.min(SPACING.gutterLaneMax, Math.max(SPACING.laneGap, ...wraps.map((w) => SPACING.corridorShare * w.edge.corridor)));
   const gutterOf = new Map<number, Oriented[]>();
   for (const w of wraps) {
+    if (joining(w)) continue;
     const k = w.bv - 1;
     gutterOf.set(k, [...(gutterOf.get(k) ?? []), w]);
   }
-  const labelRoom = (o: Oriented) => (right && o.edge.label ? o.edge.label.height + o.edge.labelGap + o.edge.statusRoom + SPACING.gutterLabelClear : 0);
-  const orderedGutter = (k: number) => (gutterOf.get(k) ?? []).slice().sort((a, b) => exitC(a) - exitC(b) || a.edge.id.localeCompare(b.edge.id));
-  const exitC = (o: Oriented) => {
-    const chain = results[o.bu]?.chains.get(o.edge.id);
-    return chain ? chain.last.c + 0 * o.bu : 0;
-  };
-  const gutterSteps = (k: number): number[] => {
-    const topDown = orderedGutter(k).slice().reverse();
-    return topDown.map((o, i) => (i === 0 ? labelRoom(o) : Math.max(laneStep, labelRoom(o))));
-  };
+  const maxMain = Math.max(0, ...results.map((r) => r.extent.m1 - r.extent.m0));
   const offsets: { dm: number; dc: number }[] = [];
   let cursor = 0;
   results.forEach((result, b) => {
-    offsets.push({ dm: -result.extent.m0, dc: cursor - result.extent.c0 });
-    const steps = gutterSteps(b);
-    cursor += result.extent.c1 - result.extent.c0 + 2 * SPACING.gutterPad + steps.reduce((sum, step) => sum + step, 0);
+    const dm = b % 2 === 1 && serpentine ? maxMain - result.extent.m1 : -result.extent.m0;
+    offsets.push({ dm, dc: cursor - result.extent.c0 });
+    const lanes = gutterOf.get(b)?.length ?? 0;
+    cursor += result.extent.c1 - result.extent.c0 + 2 * SPACING.gutterPad + Math.max(0, lanes - 1) * laneStep;
   });
   const shiftPoint = (b: number, p: AP): AP => ({ m: p.m + (offsets[b]?.dm ?? 0), c: p.c + (offsets[b]?.dc ?? 0) });
   const shiftRect = (b: number, r: AR): AR => ({ ...r, m: r.m + (offsets[b]?.dm ?? 0), c: r.c + (offsets[b]?.dc ?? 0) });
@@ -1480,24 +1561,24 @@ function layoutBands(input: LayoutInput, ranking: Ranking, plan: Plan): Assemble
     const chain = results[o.bu]?.chains.get(o.edge.id);
     return chain ? shiftPoint(o.bu, chain.last) : { m: 0, c: 0 };
   };
-  const maxMain = Math.max(0, ...results.map((r) => r.extent.m1 - r.extent.m0));
-  const byExit = [...wraps].sort((a, b) => exitOf(a).c - exitOf(b).c || a.edge.id.localeCompare(b.edge.id));
-  const rightLane = new Map<Oriented, number>();
-  const leftLane = new Map<Oriented, number>();
-  byExit.forEach((o, i) => {
-    rightLane.set(o, maxMain + SPACING.lanePad + (byExit.length - 1 - i) * SPACING.laneGap);
-    leftLane.set(o, -SPACING.lanePad - i * SPACING.laneGap);
-  });
+  const entryOf = (o: Oriented) => {
+    const chain = results[o.bv]?.chains.get(o.edge.id);
+    return chain ? shiftPoint(o.bv, chain.first) : { m: 0, c: 0 };
+  };
+  const laneOn = new Map<string, number>();
+  for (const side of ["high", "low"] as const) {
+    const users = wraps.filter((o) => !serpentineDrop(o) && (endSide(o.bu) === side || startSide(o.bv) === side));
+    const span = (o: Oriented) => (joining(o) ? Math.abs(entryOf(o).c - exitOf(o).c) : Infinity);
+    users.sort((a, b) => span(a) - span(b) || exitOf(a).c - exitOf(b).c || a.edge.id.localeCompare(b.edge.id));
+    users.forEach((o, i) => laneOn.set(`${side}|${o.edge.id}`, side === "high" ? maxMain + SPACING.lanePad + i * SPACING.laneGap : -SPACING.lanePad - i * SPACING.laneGap));
+  }
   const gutterLane = new Map<Oriented, number>();
-  for (const k of gutterOf.keys()) {
-    const topDown = orderedGutter(k).slice().reverse();
-    const steps = gutterSteps(k);
+  for (const [k, list] of gutterOf) {
+    const order = (o: Oriented) => (serpentineDrop(o) ? Math.abs(entryOf(o).m - exitOf(o).m) : 1e9 + exitOf(o).c);
+    const ordered = list.slice().sort((a, b) => order(b) - order(a) || a.edge.id.localeCompare(b.edge.id));
     const above = results[k];
-    let at = (offsets[k]?.dc ?? 0) + (above?.extent.c1 ?? 0) + SPACING.gutterPad;
-    topDown.forEach((o, i) => {
-      at += steps[i] ?? 0;
-      gutterLane.set(o, at);
-    });
+    const top = (offsets[k]?.dc ?? 0) + (above?.extent.c1 ?? 0) + SPACING.gutterPad;
+    ordered.forEach((o, j) => gutterLane.set(o, top + (ordered.length - 1 - j) * laneStep));
   }
 
   const point = (p: AP): Point => (right ? { x: p.m, y: p.c } : { x: p.c, y: p.m });
@@ -1528,27 +1609,28 @@ function layoutBands(input: LayoutInput, ranking: Ranking, plan: Plan): Assemble
     if (!own) continue;
     let cubics: ACubic[] = own.cubics.map((s) => shiftCubic(o.bu, s));
     let mid = shiftPoint(o.bu, own.mid);
-    let label = own.label ? shiftRect(o.bu, own.label) : null;
-    let labelAside = own.labelAside ? shiftRect(o.bu, own.labelAside) : null;
+    const label = own.label ? shiftRect(o.bu, own.label) : null;
+    const labelAside = own.labelAside ? shiftRect(o.bu, own.labelAside) : null;
     if (o.bu !== o.bv) {
       const entry = results[o.bv]?.chains.get(o.edge.id);
       if (!entry) continue;
       const exit = shiftPoint(o.bu, own.last);
       const start = shiftPoint(o.bv, entry.first);
-      const r = rightLane.get(o) ?? maxMain;
-      const l = leftLane.get(o) ?? 0;
-      const g = gutterLane.get(o) ?? exit.c;
-      cubics.push(...polylineCubics(simplify([exit, { m: r, c: exit.c }, { m: r, c: g }, { m: l, c: g }, { m: l, c: start.c }, start])));
-      cubics.push(...entry.cubics.map((s) => shiftCubic(o.bv, s)));
-      if (!own.label) {
-        const size = o.edge.label;
-        if (right && size) {
-          const centre = (r + l) / 2;
-          mid = { m: centre, c: g };
-          label = { m: centre - size.width / 2, c: g - o.edge.labelGap - size.height, mw: size.width, cw: size.height };
-          labelAside = { ...label, c: label.c - o.edge.statusRoom };
-        } else mid = { m: r, c: (exit.c + g) / 2 };
+      const out = laneOn.get(`${endSide(o.bu)}|${o.edge.id}`) ?? maxMain;
+      if (serpentineDrop(o)) {
+        const g = gutterLane.get(o) ?? (exit.c + start.c) / 2;
+        cubics.push(...polylineCubics(simplify([exit, { m: exit.m, c: g }, { m: start.m, c: g }, start])));
+        if (!own.label) mid = { m: (exit.m + start.m) / 2, c: g };
+      } else if (joining(o)) {
+        cubics.push(...polylineCubics(simplify([exit, { m: out, c: exit.c }, { m: out, c: start.c }, start])));
+        if (!own.label) mid = { m: out, c: (exit.c + start.c) / 2 };
+      } else {
+        const back = laneOn.get(`${startSide(o.bv)}|${o.edge.id}`) ?? 0;
+        const g = gutterLane.get(o) ?? exit.c;
+        cubics.push(...polylineCubics(simplify([exit, { m: out, c: exit.c }, { m: out, c: g }, { m: back, c: g }, { m: back, c: start.c }, start])));
+        if (!own.label) mid = { m: out, c: (exit.c + g) / 2 };
       }
+      cubics.push(...entry.cubics.map((s) => shiftCubic(o.bv, s)));
     }
     if (o.reversed) cubics = cubics.slice().reverse().map((s) => [s[3], s[2], s[1], s[0]] as ACubic);
     if (cubics.length === 0) continue;
@@ -1663,7 +1745,7 @@ function candidatePlans(ranking: Ranking, width: (a: number, b: number) => numbe
   return plans;
 }
 
-function estimatePlan(whole: Assembled, ranking: Ranking, input: LayoutInput, readable: number): Plan[] {
+function estimatePlan(whole: Assembled, ranking: Ranking, input: LayoutInput, readable: number): { plan: Plan; zoom: number }[] {
   const right = input.direction === "right";
   const aspect = input.aspect ?? 1;
   const extentOf = (a: number, b: number) => {
@@ -1725,25 +1807,163 @@ function estimatePlan(whole: Assembled, ranking: Ranking, input: LayoutInput, re
     scoredPlans.push({ plan, zoom: zoomOf(main, cross), wraps, inner });
   }
   scoredPlans.sort((a, b) => (better(a, b) ? -1 : better(b, a) ? 1 : 0));
-  const gain = singleZoom >= readable ? SPACING.foldGain : SPACING.foldTie;
-  return scoredPlans.filter((p) => p.zoom > singleZoom * gain * SPACING.foldEstimateSlack).slice(0, SPACING.foldTry).map((p) => p.plan);
+  void readable;
+  return scoredPlans.filter((p) => p.zoom > singleZoom * SPACING.foldEstimateSlack).slice(0, SPACING.foldTry).map((p) => ({ plan: p.plan, zoom: p.zoom }));
+}
+
+// Each route as the polyline through the ends of its pieces: straight runs and corners of 8 px, whose chord
+// is close enough for counting length and crossings.
+function routeLines(layout: LevelLayout): Point[][] {
+  const out: Point[][] = [];
+  for (const route of layout.edges.values()) {
+    const points: Point[] = [];
+    route.segments.forEach((segment, i) => {
+      if (i === 0) points.push({ x: segment[0].x, y: segment[0].y });
+      points.push({ x: segment[3].x, y: segment[3].y });
+    });
+    out.push(points);
+  }
+  return out;
+}
+
+function properCross(a: Point, b: Point, c: Point, d: Point): boolean {
+  const det = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x);
+  if (Math.abs(det) < 1e-9) return false;
+  const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / det;
+  const u = ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / det;
+  return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6;
+}
+
+export interface LineQuality {
+  length: number;
+  long: number;
+  crossings: number;
+  split: number;
+  emptyFrame: number;
+}
+
+export function lineQuality(layout: LevelLayout): LineQuality {
+  const lines = routeLines(layout);
+  let length = 0;
+  let long = 0;
+  const limit = (layout.width + layout.height) / 2;
+  const boxes = lines.map((line) => {
+    let len = 0;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    line.forEach((p, i) => {
+      if (i > 0) len += Math.hypot(p.x - (line[i - 1] as Point).x, p.y - (line[i - 1] as Point).y);
+      x0 = Math.min(x0, p.x);
+      y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x);
+      y1 = Math.max(y1, p.y);
+    });
+    length += len;
+    if (len > limit) long++;
+    return { x0, y0, x1, y1 };
+  });
+  let crossings = 0;
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length; j++) {
+      const bi = boxes[i] as { x0: number; y0: number; x1: number; y1: number };
+      const bj = boxes[j] as { x0: number; y0: number; x1: number; y1: number };
+      if (bi.x1 < bj.x0 || bj.x1 < bi.x0 || bi.y1 < bj.y0 || bj.y1 < bi.y0) continue;
+      const a = lines[i] as Point[];
+      const b = lines[j] as Point[];
+      for (let p = 1; p < a.length; p++) {
+        const a0 = a[p - 1] as Point;
+        const a1 = a[p] as Point;
+        const ax0 = Math.min(a0.x, a1.x);
+        const ax1 = Math.max(a0.x, a1.x);
+        const ay0 = Math.min(a0.y, a1.y);
+        const ay1 = Math.max(a0.y, a1.y);
+        for (let q = 1; q < b.length; q++) {
+          const b0 = b[q - 1] as Point;
+          const b1 = b[q] as Point;
+          if (Math.max(b0.x, b1.x) < ax0 || Math.min(b0.x, b1.x) > ax1 || Math.max(b0.y, b1.y) < ay0 || Math.min(b0.y, b1.y) > ay1) continue;
+          if (properCross(a0, a1, b0, b1)) crossings++;
+        }
+      }
+    }
+  }
+  const split = [...layout.groupParts.values()].filter((parts) => parts.length > 1).length;
+  let emptyFrame = 0;
+  for (const parts of layout.groupParts.values()) {
+    for (const part of parts) {
+      let inside = 0;
+      for (const node of layout.nodes.values()) {
+        const w = Math.min(part.x + part.width, node.x + node.width) - Math.max(part.x, node.x);
+        const h = Math.min(part.y + part.height, node.y + node.height) - Math.max(part.y, node.y);
+        if (w > 0 && h > 0) inside += w * h;
+      }
+      emptyFrame += Math.max(0, part.width * part.height - SPACING.frameFill * inside);
+    }
+  }
+  return { length: length / SPACING.lineUnit, long, crossings, split, emptyFrame: emptyFrame / (SPACING.lineUnit * SPACING.lineUnit) };
+}
+
+function lineScore(q: LineQuality): number {
+  return q.length + SPACING.scoreLong * q.long + SPACING.scoreCrossing * q.crossings + SPACING.scoreSplit * q.split + SPACING.scoreEmptyFrame * q.emptyFrame;
+}
+
+export interface Candidate {
+  layout: LevelLayout;
+  mode: RankMode;
+  bands: [number, number][];
+  zoom: number;
+  quality: LineQuality;
+  score: number;
+}
+
+export function layoutCandidates(input: LayoutInput): Candidate[] {
+  const aspect = input.aspect ?? 16 / 9;
+  const readable = input.readable ?? SPACING.readableDefault;
+  const zoomOf = (l: LevelLayout) => fitZoom(l.width, l.height, aspect);
+  // Above 20 nodes one rank mode only, so that a level at the hard limits is laid out in reasonable time.
+  const large = input.nodes.length > SPACING.foldTryNodes;
+  const modes: RankMode[] = input.groups.length === 0 ? ["global"] : large ? ["units"] : ["global", "units"];
+  const out: Candidate[] = [];
+  const add = (layout: LevelLayout, mode: RankMode, bands: [number, number][]) => {
+    const quality = lineQuality(layout);
+    out.push({ layout, mode, bands, zoom: zoomOf(layout), quality, score: lineScore(quality) });
+  };
+  for (const mode of modes) {
+    const ranking = rankNodes(input, mode);
+    const whole = layoutBands(input, ranking, { bands: [[0, ranking.maxRank]] });
+    add(whole.layout, mode, [[0, ranking.maxRank]]);
+    if (ranking.maxRank === 0) continue;
+    const single = zoomOf(whole.layout);
+    const plans = estimatePlan(whole, ranking, input, readable);
+    const tries = input.nodes.length <= SPACING.foldTryNodes ? plans : plans.slice(0, 1);
+    for (const plan of tries) {
+      if (single >= readable && plan.zoom < single / SPACING.textMuchSmaller) continue;
+      add(layoutBands(input, ranking, plan.plan).layout, mode, plan.plan.bands);
+    }
+  }
+  return out;
+}
+
+export function chooseCandidate(candidates: readonly Candidate[], readable: number): Candidate | undefined {
+  const passing = candidates.filter((c) => c.zoom >= readable);
+  if (passing.length > 0) {
+    const most = Math.max(...passing.map((c) => c.zoom));
+    const eligible = passing.filter((c) => c.zoom >= most * SPACING.textMuchSmaller);
+    // Lines that are about as easy are not easier: among those, the larger text wins.
+    const easiest = Math.min(...eligible.map((c) => c.score));
+    const near = eligible.filter((c) => c.score <= easiest * SPACING.scoreTie + SPACING.scoreTieAbs);
+    return near.slice().sort((a, b) => b.zoom - a.zoom || a.score - b.score)[0];
+  }
+  return candidates.slice().sort((a, b) => (Math.abs(a.zoom - b.zoom) <= Math.max(a.zoom, b.zoom) * (1 - 1 / SPACING.foldTieClose) ? a.score - b.score : b.zoom - a.zoom))[0];
 }
 
 export function layoutLevel(input: LayoutInput): LevelLayout {
-  const ranking = rankNodes(input);
-  const whole = layoutBands(input, ranking, { bands: [[0, ranking.maxRank]] });
-  if (input.aspect === undefined || ranking.maxRank === 0) return whole.layout;
-  const readable = input.readable ?? SPACING.readableDefault;
-  const plans = estimatePlan(whole, ranking, input, readable);
-  if (plans.length === 0) return whole.layout;
-  const zoomOf = (l: LevelLayout) => fitZoom(l.width, l.height, input.aspect ?? 1);
-  const tries = input.nodes.length <= SPACING.foldTryNodes ? plans : plans.slice(0, 1);
-  let best: LevelLayout | null = null;
-  for (const plan of tries) {
-    const folded = layoutBands(input, ranking, plan).layout;
-    if (!best || zoomOf(folded) > zoomOf(best) * SPACING.foldTie) best = folded;
+  if (input.aspect === undefined) {
+    const ranking = rankNodes(input);
+    return layoutBands(input, ranking, { bands: [[0, ranking.maxRank]] }).layout;
   }
-  const single = zoomOf(whole.layout);
-  return best && zoomOf(best) > single * (single >= readable ? SPACING.foldGain : SPACING.foldTie) ? best : whole.layout;
+  const readable = input.readable ?? SPACING.readableDefault;
+  const candidates = layoutCandidates(input);
+  return (chooseCandidate(candidates, readable) ?? (candidates[0] as Candidate)).layout;
 }
-

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { ASLEEP } from "../live/status.js";
 import { diagramOf, frameAt, showOf } from "../player/frame.js";
-import { SWAP_AT } from "../player/timeline.js";
+import { pointIndexAt, SWAP_AT } from "../player/timeline.js";
 import type { Recap } from "../recap.js";
 import { seekBackPair, seekTargets, type SeekTarget } from "./checks.js";
 
@@ -198,7 +198,8 @@ export async function checkPlayer(url: string, recap: Recap, screensDir: string)
       const after = await state();
       expect(passed, `The show did not go on from point ${index + 1} into point ${nextIndex + 1}: it is ${after.status} at ${seconds(after.time)}`);
       expect(after.status === "playing", `After the end of point ${index + 1} the player is ${after.status} instead of playing`);
-      expect(after.point === nextIndex, `After the end of point ${index + 1}, point ${after.point + 1} is current instead of point ${nextIndex + 1}`);
+      const reached = pointIndexAt(timeline, after.time);
+      expect(reached === nextIndex, `After the end of point ${index + 1}, the show is in point ${reached + 1} instead of point ${nextIndex + 1}`);
       expect(!after.waiting, `A control to continue is shown after the end of point ${index + 1}`);
       if (number === 0) await shoot("03-next-point.png");
     }

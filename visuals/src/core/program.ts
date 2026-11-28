@@ -1,10 +1,10 @@
 import type { Motion } from "./frame.js";
-import { VizValidationError } from "./issues.js";
 import type { SceneBase, SceneEngine } from "./template.js";
 import { schedule, type Action, type ActionSeed, type Retiming, type ScheduleOptions, type StepTimeline } from "./timeline.js";
-import { isDeck, validateScene, type Deck, type Scene } from "./validate.js";
-import { TEMPLATES } from "../templates/index.js";
-import { PlaceholderEngine } from "../templates/placeholder.js";
+import { isDeck, type Deck, type Scene } from "./validate.js";
+
+/** The engine that plays a scene; `src/scenes.ts` gives the one of this build's templates. */
+export type EngineFor = (scene: SceneBase) => SceneEngine;
 
 export interface StepInfo {
   index: number;
@@ -38,14 +38,16 @@ export class Program {
   readonly isDeck: boolean;
   readonly title: string;
 
-  constructor(readonly value: Scene | Deck) {
+  constructor(
+    readonly value: Scene | Deck,
+    engineFor: EngineFor,
+  ) {
     this.isDeck = isDeck(value);
     const scenes = isDeck(value) ? value.scenes : [value];
     this.title = value.title;
     let first = 0;
     scenes.forEach((scene, index) => {
-      const template = TEMPLATES.get(scene.template);
-      const engine = template ? template.engine(scene) : new PlaceholderEngine(scene);
+      const engine = engineFor(scene);
       const entry: ProgramScene = { index, scene, engine, first };
       this.scenes.push(entry);
       for (let step = 0; step < engine.stepCount; step++) this.flat.push({ index: first + step, scene: entry, step });
@@ -111,15 +113,4 @@ export class Program {
       minMs: timeline.runEnd,
     };
   }
-}
-
-export function programFrom(input: unknown): Program {
-  const result = validateScene(input);
-  if (!result.ok) throw new VizValidationError(result.issues, result.warnings);
-  return new Program(result.value);
-}
-
-export function listSteps(input: unknown): StepInfo[] {
-  const program = programFrom(input);
-  return program.flat.map((entry) => program.stepInfo(entry.index));
 }

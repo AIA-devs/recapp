@@ -2,7 +2,7 @@
 
 The plan of the visuals side of RECAPP. The shared rules for both agents are in `docs/PLAN.md` on `main`; this file adds what concerns only the visuals library. The visuals orchestrator owns it. Every builder and reviewer thread reads it first. The 30-minute check compares the real state against it.
 
-Version 3, 2026-11-27 21:57 UTC. Version 2 followed the answers of the people (section 10). Version 3 adds parallel work and the simulator, both asked for by Ivan at 21:55.
+Version 4, 2026-11-28 05:11 UTC. Version 4 follows Ivan's decisions of the morning of 2026-11-28: the templates and V2 start before V1 is accepted, and the review is one round by one reviewer (section 3, rules 3 to 5). Version 3, 2026-11-27 21:57 UTC. Version 2 followed the answers of the people (section 10). Version 3 adds parallel work and the simulator, both asked for by Ivan at 21:55.
 
 ## 1. Goal
 
@@ -31,16 +31,16 @@ From the team discussions of 2026-11-27 and from `docs/PLAN.md`. Not optional.
 
 1. **One orchestrator.** It plans, decides, accepts stages and talks to the people. It writes the contract itself. It does not write stage code, except trivial fixes.
 2. **One thread per task.** Each task is built in its own new thread. The thread reports to the orchestrator and asks it when a contract question is unclear instead of guessing.
-3. **Review after every finished part.** A separate reviewer thread, with no access to the builder's reasoning:
-   - reads the code for mistakes, edge cases, dead and duplicated code;
-   - writes its own tests for what it suspects and runs the whole test suite;
-   - runs the playground in a headless browser, takes screenshots of every example at every step in both themes, looks at them, and tries to break the interaction.
-4. **Findings go back to the thread that wrote the code.** The builder fixes, a reviewer checks again. The loop ends only when a reviewer reports no blocking findings and the orchestrator has looked at the screenshots itself.
-5. **Up to three tasks that build or test code at the same time**, builders and reviewers counted together. Tasks that only write or review contract documents run beside them while memory allows. Ivan allowed this on 2026-11-27 so that more is ready by the morning; it overrides, for this side only, the rule of `docs/PLAN.md` that stages never overlap. What keeps it from turning into a mess:
-   - a task starts only when everything it builds on is accepted, or is fixed by the contract;
-   - parallel tasks own different folders, listed in each task's brief, and never edit each other's files;
-   - threads do not commit, switch branches or stash. The orchestrator commits each task by its paths when it is accepted;
-   - every task still goes through the full review loop before anything is built on it.
+3. **One review after every finished part.** Changed on 2026-11-28 at Ivan's word: the full loop of the night, two reviewers and round after round until a clean verdict, took too long. Now one reviewer thread per delivery, one round, with no access to the builder's reasoning. It covers the code and the picture together:
+   - reads the code for what makes a picture false, a throw, a broken promise to the core, or a fault a viewer would see;
+   - writes tests only for the rules it suspects most, a few dozen and not a full suite, and runs the whole test suite;
+   - takes screenshots of the examples in both themes and in a narrow container, and looks at them.
+4. **Findings go back to the thread that wrote the code, once.** After the fix the orchestrator checks by itself: the reviewer's tests pass and are unchanged, the whole suite passes, and it has looked at the screenshots. Then it accepts. A second reviewer is called only when the first found a blocking fault in what tests cannot check, the picture, and the orchestrator cannot judge the fix itself. Small findings do not go back: the builder fixes them in passing or they are listed in `visuals/reviews/BACKLOG.md` for V8. Documents, that is contracts and guidance, get one review round, and the orchestrator decides what stays disputed. The price is known: every round of the night found real faults, so some will now show later.
+5. **As many tasks that build or test code as the machine carries**, builders and reviewers counted together: 15 GB and four cores, about five; a new one starts only with 3 GB of memory available. Tasks that only write or review documents run beside them. Since the morning of 2026-11-28, at Ivan's word, a task may start on work that has been reviewed but is not accepted yet: the templates and V2 are built on the engine of `fec8f9c`. What keeps it from turning into a mess:
+   - every builder works in a checkout of its own, commits to its own branch, and lists every file it touched outside its own folder;
+   - the orchestrator merges each branch into `visuals`, runs the whole suite on the result, and pushes;
+   - parallel tasks own different folders, listed in each task's brief;
+   - when the engine changes under a template, its builder merges the new `visuals` into its branch.
 6. **Push after every accepted stage** to the branch `visuals`, then update `visuals/STATUS.md`.
 7. **Models.** Every builder and reviewer runs on Claude Opus 5.5 at effort xhigh. Fable only for the orchestrator.
 8. **Code.** TypeScript, strict. No code comments. English only. Tests for logic.

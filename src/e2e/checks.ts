@@ -1,4 +1,4 @@
-import { beforeFileFor, type ActionName, type Snapshot } from "../presentation.js";
+import { beforeFileFor, POINT_GAP_MS, type ActionName, type Snapshot } from "../presentation.js";
 import type { Recap } from "../recap.js";
 
 export const MIN_SNAPSHOTS = 3;
@@ -68,6 +68,8 @@ export function timelineProblems(recap: Recap): string[] {
       problems.push(`Segment ${index} is for beat ${name}, expected ${beatName(beat.pointIndex, beat.beatIndex)}`);
     }
     if (beat && segment.kind !== beat.kind) problems.push(`Segment ${index} is a "${segment.kind}" but beat ${name} is a "${beat.kind}"`);
+    const previous = timeline.segments[index - 1];
+    if (previous && previous.pointIndex !== segment.pointIndex) clock += POINT_GAP_MS;
     if (segment.start !== clock) problems.push(`Segment ${index} starts at ${segment.start} ms instead of ${clock} ms`);
     if (!(segment.end > segment.start)) problems.push(`Segment ${index} has no length`);
     clock = segment.end;
@@ -97,8 +99,9 @@ export function timelineProblems(recap: Recap): string[] {
       problems.push(`Point ${pointIndex + 1} has no segments`);
       return;
     }
-    if (range.start !== first.start || range.end !== last.end) {
-      problems.push(`Point ${pointIndex + 1} spans ${range.start}-${range.end} ms but its segments span ${first.start}-${last.end} ms`);
+    const end = last === timeline.segments[timeline.segments.length - 1] ? last.end : last.end + POINT_GAP_MS;
+    if (range.start !== first.start || range.end !== end) {
+      problems.push(`Point ${pointIndex + 1} spans ${range.start}-${range.end} ms but its segments and the pause after them span ${first.start}-${end} ms`);
     }
   });
   return problems;

@@ -10,6 +10,7 @@ export class ReturnPoint {
   constructor(
     private readonly player: PlayerController,
     initial: number | null = null,
+    private readonly resumeAt: (time: number) => number = (time) => time,
   ) {
     this.at = initial;
     this.lastTime = player.getState().time;
@@ -38,7 +39,7 @@ export class ReturnPoint {
     const at = this.at;
     if (at === null) return;
     this.set(null);
-    this.player.playFrom(at);
+    this.player.playFrom(this.resumeAt(at));
   }
 
   forget(): void {
