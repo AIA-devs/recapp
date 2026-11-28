@@ -89,6 +89,14 @@
   --size-voice: 104px;
   --size-ask-field: 160px;
   --size-ask-picture: 200px;
+  --size-mic: 112px;
+  --size-mic-icon: 44px;
+  --size-voice-min: 420px;
+  --size-voice-text: 72px;
+  --size-switch-width: 36px;
+  --size-switch-height: 20px;
+  --size-switch-knob: 14px;
+  --voice-halo-reach: 0.55;
   --stage-split: 0.55;
 
   --opacity-mark: 0.55;

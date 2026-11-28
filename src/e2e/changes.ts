@@ -1,3 +1,4 @@
+import { textPanels } from "./panel.js";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright";
@@ -239,8 +240,8 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
   const browser: Browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
   const contexts: BrowserContext[] = [];
   try {
-    const desktop = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
-    const phone = await browser.newContext({ viewport: PHONE, colorScheme: "light", hasTouch: true, isMobile: true });
+    const desktop = await textPanels(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
+    const phone = await textPanels(browser.newContext({ viewport: PHONE, colorScheme: "light", hasTouch: true, isMobile: true }));
     contexts.push(desktop, phone);
     const page = await desktop.newPage();
     const small = await phone.newPage();
