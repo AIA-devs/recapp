@@ -1,0 +1,854 @@
+{
+  "version": 1,
+  "id": "time-format-path",
+  "template": "flow",
+  "title": "How the Time format choice reaches every clock",
+  "summary": "The Time format choice is saved in localStorage and set as one hour12 flag in lang.ts. That flag changes the date-fns locale every time formatter uses, and the weekly heatmap has its own branch for its hour axis.",
+  "direction": "right",
+  "nodes": [
+    {
+      "id": "preference-hosts",
+      "kind": "client",
+      "label": "Preferences UI",
+      "sublabel": "PreferenceSettings · PreferencesButton",
+      "change": "changed",
+      "note": "The two places that now mount TimeFormatSetting: Settings › Preferences and the PreferencesButton popover on shared pages.",
+      "ref": [
+        {
+          "file": "src/app/(main)/settings/preferences/PreferenceSettings.tsx",
+          "line": 10,
+          "symbol": "PreferenceSettings"
+        },
+        {
+          "file": "src/components/input/PreferencesButton.tsx",
+          "line": 9,
+          "symbol": "PreferencesButton"
+        }
+      ],
+      "inside": {
+        "direction": "down",
+        "nodes": [
+          {
+            "id": "preference-settings",
+            "kind": "client",
+            "label": "PreferenceSettings",
+            "sublabel": "Settings › Preferences",
+            "change": "changed",
+            "note": "Adds a Time format row between Timezone and Language that renders TimeFormatSetting.",
+            "ref": [
+              {
+                "file": "src/app/(main)/settings/preferences/PreferenceSettings.tsx",
+                "line": 10,
+                "symbol": "PreferenceSettings"
+              },
+              {
+                "file": "src/app/(main)/settings/preferences/PreferenceSettings.tsx",
+                "line": 30,
+                "symbol": "PreferenceSettings"
+              }
+            ]
+          },
+          {
+            "id": "preferences-button",
+            "kind": "client",
+            "label": "PreferencesButton",
+            "sublabel": "popover in ShareNav",
+            "change": "changed",
+            "note": "Its popover gets a Time format row with TimeFormatSetting. ShareNav renders this button on shared pages.",
+            "ref": [
+              {
+                "file": "src/components/input/PreferencesButton.tsx",
+                "line": 9,
+                "symbol": "PreferencesButton"
+              },
+              {
+                "file": "src/components/input/PreferencesButton.tsx",
+                "line": 27,
+                "symbol": "PreferencesButton"
+              },
+              {
+                "file": "src/app/share/[slug]/[[...path]]/ShareNav.tsx",
+                "line": 240,
+                "symbol": "ShareNav"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "time-format-setting",
+      "kind": "client",
+      "label": "TimeFormatSetting",
+      "sublabel": "Language default · 12-hour · 24-hour",
+      "change": "added",
+      "note": "A Select with three options and a Reset button. saveTimeFormat writes the value to localStorage, then calls setTimeFormat, with no server call. Nobody checked the control in a running app, and its three labels exist only in en-US.",
+      "ref": [
+        {
+          "file": "src/app/(main)/settings/preferences/TimeFormatSetting.tsx",
+          "line": 9,
+          "symbol": "TimeFormatSetting"
+        },
+        {
+          "file": "src/app/(main)/settings/preferences/TimeFormatSetting.tsx",
+          "line": 13,
+          "symbol": "saveTimeFormat"
+        }
+      ],
+      "data": {
+        "values": "auto · 12h · 24h",
+        "default": "auto",
+        "Reset saves": "DEFAULT_TIME_FORMAT",
+        "screen-verified": false,
+        "label locales": "en-US only"
+      }
+    },
+    {
+      "id": "local-storage",
+      "kind": "storage",
+      "label": "umami.timeFormat",
+      "sublabel": "browser localStorage",
+      "change": "added",
+      "note": "The browser key that keeps the choice, written by setItem. It is client-side only, like umami.timezone, with no database or schema change.",
+      "ref": [
+        {
+          "file": "src/lib/constants.ts",
+          "line": 6,
+          "symbol": "TIME_FORMAT_CONFIG"
+        }
+      ],
+      "data": {
+        "constant": "TIME_FORMAT_CONFIG",
+        "values": "auto, 12h, 24h",
+        "server call": false
+      }
+    },
+    {
+      "id": "app-store",
+      "kind": "generic",
+      "label": "app store (useApp)",
+      "sublabel": "setTimeFormat · toHour12",
+      "change": "changed",
+      "note": "setTimeFormat maps the value with toHour12, calls setHour12, then updates the store state. On page load, initialState reads umami.timeFormat and calls setHour12 once.",
+      "ref": [
+        {
+          "file": "src/store/app.ts",
+          "line": 49,
+          "symbol": "setTimeFormat"
+        },
+        {
+          "file": "src/store/app.ts",
+          "line": 33,
+          "symbol": "toHour12"
+        },
+        {
+          "file": "src/store/app.ts",
+          "line": 18,
+          "symbol": "initialState"
+        }
+      ],
+      "data": {
+        "12h": true,
+        "24h": false,
+        "auto": "undefined",
+        "state key": "timeFormat"
+      }
+    },
+    {
+      "id": "set-hour12",
+      "kind": "function",
+      "label": "setHour12",
+      "sublabel": "hour12 flag",
+      "group": "lang",
+      "change": "added",
+      "note": "Keeps the choice in the module-level hour12 variable (true, false or undefined) and clears hour12Locales, the cache of overridden locales.",
+      "ref": [
+        {
+          "file": "src/lib/lang.ts",
+          "line": 116,
+          "symbol": "setHour12"
+        },
+        {
+          "file": "src/lib/lang.ts",
+          "line": 110,
+          "symbol": "hour12"
+        },
+        {
+          "file": "src/lib/lang.ts",
+          "line": 112,
+          "symbol": "hour12Locales"
+        }
+      ],
+      "data": {
+        "flag": "boolean | undefined",
+        "cache": "hour12Locales (Map)"
+      }
+    },
+    {
+      "id": "get-date-locale",
+      "kind": "function",
+      "label": "getDateLocale",
+      "sublabel": "+ getHour12Locale",
+      "group": "lang",
+      "change": "changed",
+      "note": "With hour12 undefined, it returns the plain date-fns locale, as before. Otherwise it returns a cached copy from getHour12Locale whose formatLong.time gives 12-hour or 24-hour patterns.",
+      "ref": [
+        {
+          "file": "src/lib/lang.ts",
+          "line": 158,
+          "symbol": "getDateLocale"
+        },
+        {
+          "file": "src/lib/lang.ts",
+          "line": 125,
+          "symbol": "getHour12Locale"
+        },
+        {
+          "file": "src/lib/lang.ts",
+          "line": 133,
+          "symbol": "getHour12Locale"
+        }
+      ],
+      "data": {
+        "hour12 true": "h:mm a",
+        "hour12 false": "HH:mm",
+        "tokens": "p, pp, PPpp, PPPpp",
+        "date-only (PP)": "unchanged"
+      }
+    },
+    {
+      "id": "format-date",
+      "kind": "function",
+      "label": "formatDate",
+      "sublabel": "src/lib/date.ts",
+      "note": "Calls getDateLocale on every call, so axis labels, BarChart tooltips and annotations follow the choice. Axis labels wait, because chartOptions does not depend on timeFormat.",
+      "ref": [
+        {
+          "file": "src/lib/date.ts",
+          "line": 411,
+          "symbol": "formatDate"
+        },
+        {
+          "file": "src/lib/charts.ts",
+          "line": 15,
+          "symbol": "renderDateLabels"
+        },
+        {
+          "file": "src/components/charts/BarChart.tsx",
+          "line": 61,
+          "symbol": "chartOptions"
+        }
+      ],
+      "data": {
+        "axis labels": "renderDateLabels 'p'",
+        "tooltips": "BarChart handleTooltip",
+        "annotations": "ChartAnnotationMarkers",
+        "axis refresh": "next data render",
+        "tooltip refresh": "at hover time"
+      }
+    },
+    {
+      "id": "format-timezone-date",
+      "kind": "function",
+      "label": "formatTimezoneDate",
+      "sublabel": "useTimezone",
+      "note": "Formats with the dateLocale from useLocale. The realtime log, session activity, error page and DateDistance tooltips use it.",
+      "ref": [
+        {
+          "file": "src/components/hooks/useTimezone.ts",
+          "line": 20,
+          "symbol": "formatTimezoneDate"
+        },
+        {
+          "file": "src/components/hooks/useTimezone.ts",
+          "line": 13,
+          "symbol": "useTimezone"
+        },
+        {
+          "file": "src/app/(main)/websites/[websiteId]/realtime/RealtimeLog.tsx",
+          "line": 68,
+          "symbol": "getTime"
+        }
+      ],
+      "data": {
+        "realtime log": "RealtimeLog 'pp'",
+        "session activity": "SessionActivity 'pp'",
+        "error page": "ErrorIssuePage 'PPpp'",
+        "date tooltips": "DateDistance 'PPPpp'"
+      }
+    },
+    {
+      "id": "use-locale",
+      "kind": "function",
+      "label": "useLocale",
+      "sublabel": "timeFormat · dateLocale",
+      "change": "changed",
+      "note": "Now subscribes to timeFormat, so a toggle re-renders mounted views with a fresh dateLocale. It also returns timeFormat for components that need it.",
+      "ref": [
+        {
+          "file": "src/components/hooks/useLocale.ts",
+          "line": 17,
+          "symbol": "useLocale"
+        },
+        {
+          "file": "src/components/hooks/useLocale.ts",
+          "line": 19,
+          "symbol": "useLocale"
+        },
+        {
+          "file": "src/components/hooks/useLocale.ts",
+          "line": 22,
+          "symbol": "useLocale"
+        }
+      ],
+      "data": {
+        "subscribes to": "locale, timeFormat",
+        "returns": "dateLocale, timeFormat"
+      }
+    },
+    {
+      "id": "weekly-traffic",
+      "kind": "client",
+      "label": "WeeklyTraffic",
+      "sublabel": "heatmap hour axis",
+      "change": "changed",
+      "hidden": true,
+      "note": "Its hour axis uses no p token. It reads timeFormat from useLocale and formats with 'H' only when 24-hour is chosen; otherwise it keeps 'haaa'.",
+      "ref": [
+        {
+          "file": "src/components/metrics/WeeklyTraffic.tsx",
+          "line": 10,
+          "symbol": "WeeklyTraffic"
+        },
+        {
+          "file": "src/components/metrics/WeeklyTraffic.tsx",
+          "line": 12,
+          "symbol": "WeeklyTraffic"
+        },
+        {
+          "file": "src/components/metrics/WeeklyTraffic.tsx",
+          "line": 59,
+          "symbol": "WeeklyTraffic"
+        }
+      ],
+      "data": {
+        "24-hour": "H",
+        "12-hour / auto": "haaa"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "preference-hosts",
+      "to": "time-format-setting",
+      "label": "renders",
+      "change": "added",
+      "note": "PreferenceSettings and the PreferencesButton popover both mount the same TimeFormatSetting control.",
+      "ref": [
+        {
+          "file": "src/app/(main)/settings/preferences/PreferenceSettings.tsx",
+          "line": 30,
+          "symbol": "PreferenceSettings"
+        },
+        {
+          "file": "src/components/input/PreferencesButton.tsx",
+          "line": 27,
+          "symbol": "PreferencesButton"
+        }
+      ]
+    },
+    {
+      "from": "time-format-setting",
+      "to": "local-storage",
+      "label": "setItem",
+      "style": "data",
+      "change": "added",
+      "note": "saveTimeFormat writes 'auto', '12h' or '24h' under umami.timeFormat.",
+      "ref": [
+        {
+          "file": "src/app/(main)/settings/preferences/TimeFormatSetting.tsx",
+          "line": 14,
+          "symbol": "saveTimeFormat"
+        }
+      ]
+    },
+    {
+      "from": "time-format-setting",
+      "to": "app-store",
+      "label": "setTimeFormat(value)",
+      "change": "added",
+      "note": "Right after saving, the same value goes to the app store.",
+      "ref": [
+        {
+          "file": "src/app/(main)/settings/preferences/TimeFormatSetting.tsx",
+          "line": 15,
+          "symbol": "saveTimeFormat"
+        }
+      ]
+    },
+    {
+      "from": "app-store",
+      "to": "set-hour12",
+      "label": "setHour12(toHour12(…))",
+      "change": "added",
+      "note": "setTimeFormat calls setHour12 before the store state updates. On page load, the module calls it once with initialState.timeFormat.",
+      "ref": [
+        {
+          "file": "src/store/app.ts",
+          "line": 50,
+          "symbol": "setTimeFormat"
+        },
+        {
+          "file": "src/store/app.ts",
+          "line": 31
+        }
+      ]
+    },
+    {
+      "from": "local-storage",
+      "to": "app-store",
+      "label": "getItem on load",
+      "style": "data",
+      "change": "added",
+      "hidden": true,
+      "note": "initialState reads umami.timeFormat, falling back to 'auto', so the choice survives a reload with no server involved.",
+      "ref": [
+        {
+          "file": "src/store/app.ts",
+          "line": 22,
+          "symbol": "initialState"
+        }
+      ]
+    },
+    {
+      "from": "set-hour12",
+      "to": "get-date-locale",
+      "label": "hour12",
+      "style": "data",
+      "change": "added",
+      "note": "getDateLocale reads the module-level hour12 flag on every call.",
+      "ref": [
+        {
+          "file": "src/lib/lang.ts",
+          "line": 161,
+          "symbol": "getDateLocale"
+        }
+      ]
+    },
+    {
+      "from": "get-date-locale",
+      "to": "format-date",
+      "label": "Locale",
+      "style": "data",
+      "note": "formatDate asks getDateLocale for the locale of every format call.",
+      "ref": [
+        {
+          "file": "src/lib/date.ts",
+          "line": 417,
+          "symbol": "formatDate"
+        }
+      ]
+    },
+    {
+      "from": "get-date-locale",
+      "to": "use-locale",
+      "label": "dateLocale",
+      "style": "data",
+      "note": "useLocale gets its dateLocale from getDateLocale on each render.",
+      "ref": [
+        {
+          "file": "src/components/hooks/useLocale.ts",
+          "line": 22,
+          "symbol": "useLocale"
+        }
+      ]
+    },
+    {
+      "from": "use-locale",
+      "to": "format-timezone-date",
+      "label": "dateLocale",
+      "style": "data",
+      "note": "useTimezone takes dateLocale from useLocale and passes it to formatInTimeZone.",
+      "ref": [
+        {
+          "file": "src/components/hooks/useTimezone.ts",
+          "line": 13,
+          "symbol": "useTimezone"
+        }
+      ]
+    },
+    {
+      "from": "use-locale",
+      "to": "weekly-traffic",
+      "label": "timeFormat, dateLocale",
+      "style": "data",
+      "change": "changed",
+      "hidden": true,
+      "note": "WeeklyTraffic now also reads timeFormat to choose the pattern for its hour axis.",
+      "ref": [
+        {
+          "file": "src/components/metrics/WeeklyTraffic.tsx",
+          "line": 12,
+          "symbol": "WeeklyTraffic"
+        }
+      ]
+    },
+    {
+      "from": "app-store",
+      "to": "use-locale",
+      "label": "subscribe timeFormat",
+      "style": "async",
+      "change": "added",
+      "hidden": true,
+      "note": "useLocale selects timeFormat from the store, so a toggle re-renders every mounted consumer.",
+      "ref": [
+        {
+          "file": "src/components/hooks/useLocale.ts",
+          "line": 19,
+          "symbol": "useLocale"
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "lang",
+      "label": "lang.ts",
+      "note": "The single point every localized time token passes through: setHour12 sets the flag here and getDateLocale applies it.",
+      "ref": [
+        {
+          "file": "src/lib/lang.ts"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "part": "Overview",
+      "say": "This is the path of the new Time format preference, from the settings control to the times on screen. The choice stays in the browser, with no server call.",
+      "camera": "all"
+    },
+    {
+      "part": "Picking a format",
+      "say": "Two preference screens get a new Time format row: the Preferences page in Settings, and the preferences popover on shared pages.",
+      "open": "preference-hosts",
+      "pulse": [
+        "preference-settings",
+        "preferences-button"
+      ],
+      "callout": [
+        {
+          "at": "preference-settings",
+          "text": "New row between Timezone and Language"
+        },
+        {
+          "at": "preferences-button",
+          "text": "Rendered by ShareNav on shared pages"
+        }
+      ]
+    },
+    {
+      "say": "Both rows render the same TimeFormatSetting, with Language default, 12-hour and 24-hour. Picking 24-hour runs saveTimeFormat, which first writes the value to localStorage under umami.timeFormat. Nobody has seen this control in a running app yet, and its labels are only in English.",
+      "open": null,
+      "focus": [
+        "preference-hosts",
+        "time-format-setting",
+        "local-storage"
+      ],
+      "send": [
+        {
+          "path": [
+            "time-format-setting",
+            "local-storage"
+          ],
+          "label": "'24h'",
+          "tone": "data"
+        }
+      ],
+      "set": {
+        "time-format-setting": {
+          "status": "active"
+        },
+        "local-storage": {
+          "badge": "24h"
+        }
+      },
+      "callout": [
+        {
+          "at": "time-format-setting",
+          "text": "Not screen-verified; labels are en-US only, other locales fall back"
+        }
+      ]
+    },
+    {
+      "say": "The same value then goes to setTimeFormat in the app store. toHour12 turns 12-hour into true, 24-hour into false and Language default into undefined, and setHour12 is called before the store state changes.",
+      "focus": [
+        "time-format-setting",
+        "app-store",
+        "set-hour12"
+      ],
+      "send": [
+        {
+          "path": [
+            "time-format-setting",
+            "app-store"
+          ],
+          "label": "setTimeFormat"
+        },
+        {
+          "path": [
+            "app-store",
+            "set-hour12"
+          ],
+          "label": "setHour12(false)"
+        }
+      ],
+      "set": {
+        "time-format-setting": {
+          "status": null
+        },
+        "app-store": {
+          "status": "active",
+          "badge": "24h → false"
+        }
+      }
+    },
+    {
+      "say": "setHour12 keeps the flag in a module-level variable of the language module and empties the cache of overridden locales, so the next lookup builds a fresh copy.",
+      "focus": [
+        "set-hour12"
+      ],
+      "pulse": [
+        "set-hour12"
+      ],
+      "set": {
+        "app-store": {
+          "status": null,
+          "badge": null
+        },
+        "set-hour12": {
+          "status": "active",
+          "badge": "hour12=false"
+        }
+      },
+      "callout": [
+        {
+          "at": "set-hour12",
+          "text": "Clears hour12Locales, the cache of overridden locales"
+        }
+      ]
+    },
+    {
+      "say": "The time formatters get their locale from getDateLocale. With no flag it returns the plain date-fns locale, so Language default works exactly as before. With a flag it hands out a cached copy whose time patterns are fixed to 12-hour or 24-hour.",
+      "focus": [
+        "set-hour12",
+        "get-date-locale"
+      ],
+      "send": [
+        {
+          "path": [
+            "set-hour12",
+            "get-date-locale"
+          ],
+          "label": "hour12 = false",
+          "tone": "data"
+        }
+      ],
+      "set": {
+        "set-hour12": {
+          "status": null
+        },
+        "get-date-locale": {
+          "status": "active",
+          "badge": "HH:mm"
+        }
+      },
+      "callout": [
+        {
+          "at": "get-date-locale",
+          "text": "Language default: plain date-fns locale, unchanged"
+        }
+      ]
+    },
+    {
+      "say": "formatDate and formatTimezoneDate, which gets the locale through useLocale, both format with that copy. So chart labels and tooltips, annotations, the realtime log, session activity, error pages and date tooltips all switch to 24-hour times.",
+      "focus": [
+        "get-date-locale",
+        "format-date",
+        "use-locale",
+        "format-timezone-date"
+      ],
+      "send": [
+        {
+          "path": [
+            "get-date-locale",
+            "format-date"
+          ],
+          "label": "Locale",
+          "tone": "data"
+        },
+        {
+          "path": [
+            "get-date-locale",
+            "use-locale",
+            "format-timezone-date"
+          ],
+          "label": "dateLocale",
+          "tone": "data",
+          "with": "previous"
+        }
+      ],
+      "set": {
+        "get-date-locale": {
+          "status": null,
+          "badge": null
+        },
+        "format-date": {
+          "badge": "13:05"
+        },
+        "format-timezone-date": {
+          "badge": "13:05:09"
+        }
+      },
+      "callout": [
+        {
+          "at": "format-date",
+          "text": "Axis labels, BarChart tooltips, annotations"
+        },
+        {
+          "at": "format-timezone-date",
+          "text": "Realtime log, session activity, error page, DateDistance"
+        }
+      ]
+    },
+    {
+      "part": "The heatmap",
+      "say": "The weekly traffic heatmap takes its own branch, because its hour axis uses a fixed pattern, not a localized time. WeeklyTraffic reads timeFormat from useLocale and switches from labels like 1pm to plain hours 0 to 23 only when 24-hour is chosen.",
+      "show": [
+        "weekly-traffic",
+        "use-locale->weekly-traffic"
+      ],
+      "focus": [
+        "use-locale",
+        "weekly-traffic"
+      ],
+      "send": [
+        {
+          "path": [
+            "use-locale",
+            "weekly-traffic"
+          ],
+          "label": "timeFormat '24h'",
+          "tone": "data"
+        }
+      ],
+      "set": {
+        "format-date": {
+          "badge": null
+        },
+        "format-timezone-date": {
+          "badge": null
+        },
+        "weekly-traffic": {
+          "badge": "H"
+        }
+      },
+      "callout": [
+        {
+          "at": "weekly-traffic",
+          "text": "12-hour and Language default keep 'haaa'"
+        }
+      ]
+    },
+    {
+      "part": "After a reload",
+      "say": "On reload, the store's initial state reads umami.timeFormat back from localStorage, falling back to Language default, and calls setHour12 once. So the choice persists without any server or database.",
+      "show": [
+        "local-storage->app-store"
+      ],
+      "focus": [
+        "local-storage",
+        "app-store",
+        "set-hour12"
+      ],
+      "send": [
+        {
+          "path": [
+            "local-storage",
+            "app-store"
+          ],
+          "label": "'24h'",
+          "tone": "data"
+        },
+        {
+          "path": [
+            "app-store",
+            "set-hour12"
+          ],
+          "label": "setHour12(false)"
+        }
+      ],
+      "pulse": [
+        "set-hour12"
+      ],
+      "set": {
+        "weekly-traffic": {
+          "badge": null
+        }
+      },
+      "title": "Page load"
+    },
+    {
+      "part": "After a toggle",
+      "say": "After a toggle, useLocale's subscription to timeFormat re-renders the mounted views, and tooltips format at hover time. Chart axis labels keep the old format until the chart's data renders again, because the chart options do not depend on timeFormat.",
+      "show": [
+        "app-store->use-locale"
+      ],
+      "focus": [
+        "app-store",
+        "use-locale",
+        "weekly-traffic",
+        "format-timezone-date",
+        "format-date"
+      ],
+      "send": [
+        {
+          "path": [
+            "app-store",
+            "use-locale"
+          ],
+          "label": "timeFormat",
+          "tone": "event"
+        },
+        {
+          "path": [
+            "use-locale",
+            "weekly-traffic"
+          ],
+          "label": "re-render",
+          "tone": "event"
+        },
+        {
+          "path": [
+            "use-locale",
+            "format-timezone-date"
+          ],
+          "label": "re-render",
+          "tone": "event",
+          "with": "previous"
+        }
+      ],
+      "set": {
+        "format-date": {
+          "badge": "next render"
+        }
+      },
+      "callout": [
+        {
+          "at": "format-date",
+          "text": "Axis labels wait for the next data render; tooltips update at hover"
+        }
+      ]
+    }
+  ]
+}

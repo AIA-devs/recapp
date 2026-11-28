@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visuals playground</title>
+    <link rel="stylesheet" href="./playground.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand">Visuals <span>playground</span></div>
+      <label class="field">
+        <span>Example</span>
+        <select id="example"></select>
+      </label>
+      <div class="segmented" id="theme" role="group" aria-label="Theme">
+        <button data-value="light">Light</button>
+        <button data-value="dark">Dark</button>
+      </div>
+      <div class="segmented" id="motion" role="group" aria-label="Motion">
+        <button data-value="full">Full motion</button>
+        <button data-value="reduced">Reduced</button>
+      </div>
+    </header>
+    <main class="layout">
+      <section class="stage-wrap">
+        <div id="stage" class="stage"></div>
+        <div class="transport">
+          <button id="prev" title="Previous step">Prev</button>
+          <button id="play" title="Play or pause">Pause</button>
+          <button id="next" title="Next step">Next</button>
+          <input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Time inside the step" />
+          <span id="clock" class="mono">0 ms</span>
+          <label class="field compact">
+            <span>Rate</span>
+            <select id="rate">
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </label>
+        </div>
+        <ol id="steps" class="steps"></ol>
+      </section>
+      <aside class="side">
+        <div class="card">
+          <div class="eyebrow" id="where">Step</div>
+          <h2 id="step-title">—</h2>
+          <p id="say" class="say">—</p>
+        </div>
+        <div class="card">
+          <div class="eyebrow">Actions <span id="minms" class="mono"></span></div>
+          <table class="actions">
+            <thead><tr><th>Action</th><th>Targets</th><th class="num">Start</th><th class="num">Length</th></tr></thead>
+            <tbody id="actions"></tbody>
+          </table>
+        </div>
+        <div class="card" id="issues-card" hidden>
+          <div class="eyebrow">Validation</div>
+          <ul id="issues" class="issues"></ul>
+        </div>
+      </aside>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
