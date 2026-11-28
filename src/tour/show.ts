@@ -63,13 +63,17 @@ function blank(): Pick<Beat, "action" | "find" | "role" | "query" | "value"> {
   return { action: "", find: "", role: "", query: "", value: "" };
 }
 
+function flag<Name extends "muted" | "mic">(beat: Raw, name: Name, where: string): Partial<Record<Name, true>> {
+  const value = beat[name];
+  if (value === undefined || value === false) return {};
+  if (value !== true) throw new TourError(`${where}.${name} must be true or left out`);
+  return { [name]: true } as Partial<Record<Name, true>>;
+}
+
 export function beatOf(raw: unknown, where: string): Beat {
   const beat = record(raw, where);
   if ("say" in beat) {
-    const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank() };
-    if (beat.muted === undefined || beat.muted === false) return said;
-    if (beat.muted !== true) throw new TourError(`${where}.muted must be true or left out`);
-    return { ...said, muted: true };
+    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "mic", where) };
   }
   if ("show" in beat) {
     const step = beat.show;
