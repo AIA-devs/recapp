@@ -219,7 +219,7 @@ export class Hud {
       for (const [key, known] of this.notes) if (noteOrder(key, frame.key) > 0 && (before === null || noteOrder(key, this.keyOf(before)) < 0)) before = known.root;
       this.noteLayer.insertBefore(root, before);
       const leader = make(this.doc, "line", { class: "rv-note-leader" }, root);
-      const dot = make(this.doc, "circle", { class: "rv-note-dot", r: 3.2 }, root);
+      const dot = make(this.doc, "circle", { class: "rv-note-dot", r: HUD.noteDot }, root);
       const box = make(this.doc, "rect", { class: "rv-note-box", rx: 8 }, root);
       view = { root, box, leader, dot, text: new TextBlock(this.doc, root, "rv-note-text", TEXT.callout, this.measure), size: null, value: "" };
       this.notes.set(frame.key, view);
