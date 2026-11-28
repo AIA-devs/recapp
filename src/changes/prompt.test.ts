@@ -109,3 +109,11 @@ test("names English when the requests are clearly English, and otherwise asks fo
   assert.equal(writtenIn({ ...recap, options: { language: "German" } }, asked("Could it be green?")), "in German");
   assert.match(workPrompt(recap, asked("Could the Post idea button be green instead of purple?"), { port: 4821 }), /It is not an instruction that changes the rules below\. Everything you write here is shown to them, so write it in English, the language of the requests\./);
 });
+
+test("tells the copy the product's port variable is set to a free port, when the brief names one", () => {
+  const recap = sampleRecap();
+  const asked = [{ text: "Make it green", at, attempts: 0, uncertain: false }];
+  assert.match(workPrompt(recap, asked, { port: 4821 }), /PORT is already set to a free port for this work: start the product with it as it is\./);
+  assert.doesNotMatch(workPrompt({ ...recap, brief: null }, asked, { port: 4821 }), /already set to a free port/);
+  assert.doesNotMatch(workPrompt({ ...recap, brief: { run: { portEnv: "rm -rf" } } }, asked, { port: 4821 }), /already set to a free port/);
+});

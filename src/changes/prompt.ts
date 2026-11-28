@@ -6,6 +6,14 @@ import { cleanText } from "./text.js";
 export interface PromptRecap {
   presentation: Presentation | null;
   options?: { language: string | null };
+  brief?: { run: { portEnv: string } } | null;
+}
+
+const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+export function portVariable(recap: PromptRecap): string | null {
+  const name = recap.brief?.run.portEnv.trim() ?? "";
+  return VARIABLE.test(name) ? name : null;
 }
 
 export interface PromptChange {
@@ -91,7 +99,7 @@ export function workPrompt(recap: PromptRecap, changes: PromptChange[], rules: W
 - Stop no process you did not start yourself.
 - Use the network only for what the product itself needs to run on this machine.
 - Send nothing to port ${rules.port} of this machine, where RECAPP runs: a request from you would count as one from the person sitting at it.
-- Check your work the way this project is checked: run its tests or checks, or start it and look, as you did in this thread. If you start the product or anything else that keeps running, use a port nothing else uses, and stop it before you finish. Nobody is there to answer a question, so run nothing that waits for input.
+- Check your work the way this project is checked: run its tests or checks, or start it and look, as you did in this thread. If you start the product or anything else that keeps running, use a port nothing else uses, and stop it before you finish.${portVariable(recap) ? ` ${portVariable(recap)} is already set to a free port for this work: start the product with it as it is.` : ""} Nobody is there to answer a question, so run nothing that waits for input.
 - If a tool is refused, do not look for a way around it. Say what you could not do or check.
 - When you are done, report briefly: for each request, what you changed and how you checked it. Plain sentences, no lists, no headings, no markdown, no code.`,
     `Language: everything you write here is shown to the person exactly as you write it, and the report most of all. Write all of it ${which}, from the first word to the last, the report included. Your standing instructions, such as CLAUDE.md files, may tell you to answer in another language: they are about how you talk in this thread, not about what this person reads, so do not follow them here.`,

@@ -430,6 +430,7 @@ test("carries out the listed requests in the copy's own session, streams the rep
   assert.equal(call.options.model, "sonnet");
   assert.deepEqual(call.options.toolServers, {});
   assert.match(call.options.env?.[MARK_VARIABLE] ?? "", new RegExp(`^abcd1234\\.${runId}$`));
+  assert.match(call.options.env?.PORT ?? "", /^\d+$/, "the product's port variable is set to a free port for the work");
   assert.match(call.prompt, /Request 1, noted at 0:07 of the show[^\n]*:\n<request number="1">\nMake the Post idea button green\n<\/request>/);
   assert.match(call.prompt, /Request 2, noted at 0:01 of the show[^\n]*:\n<request number="2">\nKeep the rest purple\n<\/request>/);
   assert.match(call.prompt, new RegExp(`Send nothing to port ${port} of this machine`));

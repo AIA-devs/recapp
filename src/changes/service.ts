@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentAdapter, SessionRef } from "../agents/types.js";
+import { freePort } from "../app.js";
 import type { HubEvent } from "../ask/events.js";
 import type { LivePage } from "../ask/live.js";
 import { PICTURES, type AskService, type LivePageSource, type RecapSource } from "../ask/service.js";
@@ -10,7 +11,7 @@ import type { Recap, RecapOptions, RecapScope } from "../recap.js";
 import { ChangeBook, MAX_REPORT_CHARS } from "./book.js";
 import { projectFingerprint } from "./fingerprint.js";
 import { groupsOf, MARK_VARIABLE, markedProcesses, markOf, owner, ownerRuns, signalMarked, startTimeOf, stopMarked } from "./processes.js";
-import { OUTCOME_SCHEMA, outcomePrompt, readOutcomes } from "./prompt.js";
+import { OUTCOME_SCHEMA, outcomePrompt, portVariable, readOutcomes } from "./prompt.js";
 import { differences, sentPrompt, type Reviewed, type WorkSettings } from "./review.js";
 import { isSendable } from "./shape.js";
 import { recordArguments } from "./tool.js";
@@ -368,6 +369,9 @@ export class ChangeService {
       const adapter = this.options.adapterFor(recap.session.agent);
       if (!adapter) throw new NotStarted(`RECAPP has no adapter for the agent ${recap.session.agent}, so nothing was done.`);
       const before = await (this.options.fingerprint ?? projectFingerprint)(recap.session.cwd);
+      const variable = portVariable(recap);
+      const env: Record<string, string> = { [MARK_VARIABLE]: mark };
+      if (variable) env[variable] = String(await freePort());
       for (const change of changes) {
         change.status = "working";
         change.attempts += 1;
@@ -383,7 +387,7 @@ export class ChangeService {
           model: recap.options.model ?? undefined,
           work: { mode: run.mode ?? "acceptEdits" },
           toolServers: {},
-          env: { [MARK_VARIABLE]: mark },
+          env,
           signal: abort.signal,
           timeoutMs,
           onSpawn: (pid) => {
