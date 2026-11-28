@@ -296,7 +296,11 @@ test("reads the mark of the process that owns a product", () => {
 });
 
 function marked(mark: string, script = "setTimeout(() => {}, 30000)"): ChildProcess {
-  return spawn(process.execPath, ["-e", script], { detached: true, stdio: "ignore", env: { ...process.env, [PRODUCT_OWNER]: mark } });
+  return spawn(process.execPath, ["-e", `${script}; console.log("ready")`], { detached: true, stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, [PRODUCT_OWNER]: mark } });
+}
+
+function ready(child: ChildProcess): Promise<void> {
+  return new Promise((resolve) => child.stdout?.once("data", () => resolve()));
 }
 
 function running(child: ChildProcess): boolean {
@@ -313,7 +317,7 @@ test("stops products a dead RECAPP process left behind and leaves the others alo
   const unmarked = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { detached: true, stdio: "ignore", env: withoutSessionVars(process.env) });
   const all = [orphan, reused, stubborn, ours, unreadable, unmarked];
   try {
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await Promise.all([orphan, reused, stubborn, ours, unreadable].map(ready));
     const found = await stopLeftProducts(600);
     await new Promise((resolve) => setTimeout(resolve, 300));
     const pids = found.map((left) => left.pid);

@@ -32,7 +32,7 @@ export type Input = PointerInput | KeyInput | TextInput;
 export type ClientMessage = Input | { type: "restore"; snapshotId: number };
 
 export const MAX_QUEUED_INPUTS = 500;
-const MAX_TEXT = 20_000;
+const MAX_TEXT = 10_000;
 const MAX_KEY = 40;
 const MAX_WHEEL = 20_000;
 const BUTTONS: Button[] = ["left", "middle", "right"];
@@ -164,12 +164,53 @@ export function modifierChanges(held: { has(name: string): boolean }, input: Key
   return { press, release };
 }
 
-const UNTYPABLE = new Set(["Dead", "Unidentified", "Process"]);
+const UNTYPABLE = new Set(["Dead", "Unidentified", "Process", "AltGraph"]);
+const PLAIN = /^[a-z0-9]$/i;
+
+export function forPlatform(input: KeyInput, platform: NodeJS.Platform = process.platform): KeyInput {
+  if (platform === "darwin") return input;
+  const key = input.key === "Meta" ? "Control" : input.key;
+  const code = input.code.replace(/^Meta(Left|Right)$/, "Control$1");
+  if (!input.meta && key === input.key) return input;
+  return { ...input, key, code, control: input.control || input.meta, meta: false };
+}
 
 export function keyPlan(input: KeyInput): { names: string[]; text: string | null } {
   if (UNTYPABLE.has(input.key)) return { names: [], text: null };
   const printable = [...input.key].length === 1;
+  const composed = printable && input.control && input.alt && !input.meta && !PLAIN.test(input.key);
+  if (composed) return { names: [], text: input.key };
   const shortcut = input.control || input.meta;
   if (printable && !shortcut) return { names: [input.key], text: input.key };
   return { names: [input.key, input.code].filter((name) => name !== ""), text: null };
+}
+
+export class Budget {
+  private windowStart = 0;
+  private used = 0;
+
+  constructor(
+    private readonly bytesPerSecond: number,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  take(bytes: number): boolean {
+    const at = this.now();
+    if (at - this.windowStart >= 1000) {
+      this.windowStart = at;
+      this.used = 0;
+    }
+    if (this.used + bytes > this.bytesPerSecond) return false;
+    this.used += bytes;
+    return true;
+  }
+}
+
+export function requestOf(raw: string): string {
+  try {
+    const type = (JSON.parse(raw) as { type?: unknown } | null)?.type;
+    return typeof type === "string" && type.length <= 20 ? type : "unknown";
+  } catch {
+    return "unknown";
+  }
 }

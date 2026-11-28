@@ -76,8 +76,6 @@ export function exactness(seen: Comparison): string | null {
   if (differences.length > 0) {
     return `The live page is not exactly at ${name}: ${differences.join(", and ")}. Most likely the product's data has changed since the show was recorded. ${LIMIT}`;
   }
-  if (seen.dataChanged) {
-    return `The live page may not be exactly at ${name}: the product has taken requests that change its data since it was started. ${LIMIT}`;
-  }
-  return null;
+  const changed = seen.dataChanged ? " The product has also taken requests that change its data since it was started." : "";
+  return `The live page could not be checked against ${name}: this recap was prepared before RECAPP kept what each page contained, so it is not known whether the page is exactly as recorded.${changed} ${LIMIT}`;
 }

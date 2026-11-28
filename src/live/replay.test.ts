@@ -117,13 +117,16 @@ test("both differences are said together", () => {
 
 const unrecorded = { ...same, recordedContent: null, content: null };
 
-test("without recorded content a matching address is taken as exact while the data is untouched", () => {
-  assert.equal(exactness(unrecorded), null);
+test("without recorded content the page cannot be called exact, and that is said", () => {
+  const note = exactness(unrecorded);
+  assert.match(note ?? "", /could not be checked against snapshot 4/);
+  assert.match(note ?? "", /not known whether the page is exactly as recorded/);
+  assert.doesNotMatch(note ?? "", /requests that change its data/);
 });
 
-test("without recorded content, known changes to the product's data are said", () => {
+test("without recorded content, known changes to the product's data are said too", () => {
   const note = exactness({ ...unrecorded, dataChanged: true });
-  assert.match(note ?? "", /may not be exactly at snapshot 4/);
+  assert.match(note ?? "", /could not be checked against snapshot 4/);
   assert.match(note ?? "", /requests that change its data/);
 });
 

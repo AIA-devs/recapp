@@ -194,15 +194,10 @@ class RecappProcess {
   }
 }
 
-async function resetDemoData(thread: ThreadState): Promise<void> {
-  const output = await runProcess("npm", ["run", "reset", "--silent"], { cwd: thread.cwd, env: childEnv(), timeoutMs: 60_000 });
-  if (output.code !== 0) throw new Error(`npm run reset failed in ${thread.cwd}:\n${(output.stderr || output.stdout).trim()}`);
-}
-
 async function startRecap(recapp: RecappProcess, thread: ThreadState, model: string): Promise<string> {
-  const args = [CLI, "start", "--session", thread.sessionId, "--cwd", thread.cwd, "--model", model];
+  const args = [CLI, "start", "--session", thread.sessionId, "--cwd", thread.cwd, "--model", model, "--reset"];
   if (values.language) args.push("--language", values.language);
-  log(`recapp start --session ${thread.sessionId} --cwd ${thread.cwd} --model ${model}${values.language ? ` --language ${values.language}` : ""}`);
+  log(`recapp start --session ${thread.sessionId} --cwd ${thread.cwd} --model ${model} --reset${values.language ? ` --language ${values.language}` : ""}`);
   const output = await runProcess(process.execPath, args, { cwd: ROOT, env: RecappProcess.env(recapp.port), timeoutMs: 30_000 });
   const opened = /Open: (\S+)/.exec(output.stdout)?.[1] ?? "";
   const id = /\/r\/([a-f0-9]{8})$/.exec(opened)?.[1];
@@ -306,9 +301,6 @@ async function main(summary: Summary): Promise<void> {
     summary.seconds.thread = Math.round((Date.now() - threadStarted) / 1000);
     summary.sessionId = thread.sessionId;
     summary.cwd = thread.cwd;
-
-    await resetDemoData(thread);
-    log("Demo data reset to its seed");
 
     const port = await freePort();
     summary.port = port;

@@ -1,6 +1,7 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
+import { GUARDED_CONTEXT, guardPage, insideProduct, type Refusal } from "./guard.js";
 import { beforeFileFor, VIEWPORT, type Beat, type Box, type Shot, type Snapshot } from "./presentation.js";
 
 const TARGET_TIMEOUT_MS = 4000;
@@ -43,15 +44,6 @@ function locate(page: Page, beat: Beat): Locator {
     default:
       throw new Error(`The step "${beat.text}" does not say how to find its target`);
   }
-}
-
-export function insideProduct(value: string, productUrl: string): string {
-  const product = new URL(productUrl);
-  const wanted = URL.canParse(value || "/", product) ? new URL(value || "/", product) : null;
-  if (!wanted || wanted.origin !== product.origin) {
-    throw new Error(`Only addresses of the product at ${product.origin} can be opened, and "${value}" is not one of them`);
-  }
-  return wanted.toString();
 }
 
 async function target(page: Page, beat: Beat): Promise<Locator> {
@@ -118,6 +110,7 @@ export async function closeAllRecorders(): Promise<void> {
 export class Recorder {
   private count = 0;
   private status: number | null = null;
+  private readonly refusals: Refusal[] = [];
 
   private constructor(
     private readonly browser: Browser,
@@ -129,14 +122,20 @@ export class Recorder {
     });
   }
 
-  static async open(dir: string): Promise<Recorder> {
+  static async open(dir: string, productUrl: string): Promise<Recorder> {
     await mkdir(dir, { recursive: true });
     const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
-    const context = await browser.newContext({ viewport: { ...VIEWPORT }, deviceScaleFactor: 2 });
-    const page = await context.newPage();
-    const recorder = new Recorder(browser, page, dir);
-    openRecorders.add(recorder);
-    return recorder;
+    try {
+      const context = await browser.newContext({ viewport: { ...VIEWPORT }, deviceScaleFactor: 2, ...GUARDED_CONTEXT });
+      const page = await context.newPage();
+      const recorder = new Recorder(browser, page, dir);
+      await guardPage(context, page, productUrl, (refusal) => recorder.refusals.push(refusal));
+      openRecorders.add(recorder);
+      return recorder;
+    } catch (error) {
+      await browser.close().catch(() => {});
+      throw error;
+    }
   }
 
   async close(): Promise<void> {
@@ -145,20 +144,26 @@ export class Recorder {
   }
 
   async run(pointIndex: number, beatIndex: number, beat: Beat, baseUrl: string): Promise<Snapshot> {
-    const beforeFile = beforeFileFor(`${String(this.count).padStart(4, "0")}.png`);
+    const file = `${String(this.count).padStart(4, "0")}.png`;
+    const beforeFile = beforeFileFor(file);
     const taken: { before: Shot | null } = { before: null };
-    const box = await runBeat(this.page, beat, baseUrl, async () => {
-      await this.page.screenshot({ path: join(this.dir, beforeFile), type: "png" });
-      taken.before = { file: beforeFile, url: this.page.url() };
-    }).catch(async (error: unknown) => {
-      await rm(join(this.dir, beforeFile), { force: true });
-      throw error;
-    });
-    const id = this.count++;
-    const file = `${String(id).padStart(4, "0")}.png`;
-    await this.page.screenshot({ path: join(this.dir, file), type: "png" });
-    const aria = await ariaOf(this.page);
-    if (aria !== "") await writeFile(join(this.dir, ariaFileOf(file)), aria);
-    return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box, before: taken.before };
+    this.refusals.length = 0;
+    try {
+      const box = await runBeat(this.page, beat, baseUrl, async () => {
+        await this.page.screenshot({ path: join(this.dir, beforeFile), type: "png" });
+        taken.before = { file: beforeFile, url: this.page.url() };
+      });
+      const refused = this.refusals.find((refusal) => refusal.breaks);
+      if (refused) throw new StepError(refused.text, this.page.url(), (await ariaOf(this.page)).slice(0, ARIA_LIMIT));
+      await this.page.screenshot({ path: join(this.dir, file), type: "png" });
+      const aria = await ariaOf(this.page);
+      if (aria !== "") await writeFile(join(this.dir, ariaFileOf(file)), aria).catch(() => {});
+      const id = this.count++;
+      return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box, before: taken.before };
+    } catch (error) {
+      await Promise.all([beforeFile, file, ariaFileOf(file)].map((name) => rm(join(this.dir, name), { force: true })));
+      const refused = this.refusals.find((refusal) => refusal.breaks);
+      throw refused && error instanceof StepError ? new StepError(refused.text, error.url, error.aria) : error;
+    }
   }
 }

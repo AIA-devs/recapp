@@ -50,6 +50,7 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 | `RECAPP_HOME` | `~/.recapp` | Where recaps and the log are kept. |
 | `RECAPP_MODEL` | the agent's default | Model the copy of the thread runs on. |
 | `RECAPP_ALLOW_RESET` | not set | Set to `1` to allow the data reset for every recap, the same as `--reset`. |
+| `RECAPP_LIVE_IDLE_MS` | `600000` | How long the live page of a recap may go unused before its product and browser are stopped. |
 
 ## Development
 
