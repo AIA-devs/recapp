@@ -1,6 +1,6 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import type { SceneFrame } from "../../../src/player/frame.js";
-import { visualMove } from "../../../src/player/visual.js";
+import { selectionAfter, selectionReportOf, visualMove } from "../../../src/player/visual.js";
 import { loadLibrary, type MountedVisual } from "./library";
 import { useShowControls } from "./ShowProvider";
 import { useScheme } from "./useScheme";
@@ -77,7 +77,11 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
           lastTime.current = null;
           stops.push(
             created.viz.on("select", (payload) => {
-              if (payload === null) controlsRef.current?.selection.clear(pointIndex);
+              const selection = controlsRef.current?.selection;
+              if (!selection) return;
+              const now = selectionAfter(selection.at(pointIndex), selectionReportOf(payload));
+              if (now) selection.set(pointIndex, now);
+              else selection.clear(pointIndex);
             }),
             created.viz.on("interact", () => controlsRef.current?.player.pause()),
           );
