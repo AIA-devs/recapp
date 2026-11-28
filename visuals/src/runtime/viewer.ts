@@ -646,7 +646,7 @@ export class Viewer {
       pointed: this.pointing?.ids.includes(id) === true,
       opacity: objects?.get(id)?.visible ?? 1,
     }));
-    this.signs?.draw(entries, project);
+    this.signs?.draw(entries, project, entries.length > 0 ? (view.covers?.() ?? []) : []);
     this.signs?.drawBack(this.backCentre(), this.backHot);
     this.marquee.draw(this.marqueeRect);
     const bounds = { x: 8, y: 8, width: viewport.width - 16, height: viewport.height - 16 };
