@@ -64,15 +64,15 @@ export async function checkAccess(port: number, home: string, recapId: string, l
   const live = `/api/recaps/${recapId}/live`;
   await expect("A forwarded request to the live page without the key", 403, "GET", live, remote);
   await expect("A forwarded wake of the live page without the key", 403, "POST", `${live}/wake`, remote);
-  const refused = await upgrade(port, `${live}/stream`, remote);
-  if (refused !== 403) problems.push(`A forwarded connection to the live stream without the key was answered ${refused} instead of 403`);
+  const refused = await upgrade(port, `${live}/frame`, remote);
+  if (refused !== 403) problems.push(`A forwarded connection to the frame channel without the key was answered ${refused} instead of 403`);
   await expect("A forwarded request to the live page with the cookie", 200, "GET", live, { ...remote, cookie });
-  const opened = await upgrade(port, `${live}/stream`, { ...remote, cookie });
-  if (opened !== 101) problems.push(`A forwarded connection to the live stream with the cookie was answered ${opened} instead of opening`);
+  const opened = await upgrade(port, `${live}/frame`, { ...remote, cookie });
+  if (opened !== 101) problems.push(`A forwarded connection to the frame channel with the cookie was answered ${opened} instead of opening`);
   await expect("Putting the live page to sleep from another machine with the key", 403, "POST", `${live}/sleep`, { ...remote, cookie });
   log(
     problems.length === 0
-      ? "access: forwarded requests need the key, also on the live page and its stream, the key link sets the cookie, starting, stopping and putting the live page to sleep stay on this machine"
+      ? "access: forwarded requests need the key, also on the live page and its frame channel, the key link sets the cookie, starting, stopping and putting the live page to sleep stay on this machine"
       : "access: problems found",
   );
   return problems;
