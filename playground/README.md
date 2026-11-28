@@ -32,12 +32,35 @@ The product's show page (`web/src/player/` on `main`) loads the library with a d
 
 - `library.ts` is the product's loader, with the wider types the playground needs.
 - `VisualView.tsx` follows the product's `Visual.tsx`: the same mount call, the same container, the same theme switch.
-- `Stage.tsx` and `stage.css` are the product's stage: the visual on the whole stage (`diagram`) or beside the browser frame (`split`), with the product's frame ratio of 1280 by 800, its split of 0.55 and its phone rules.
+- `Stage.tsx` and `stage.css` are the product's stage: the visual on the whole stage (`diagram`) or beside the browser frame (`split`), with the product's frame ratio of 1280 by 800, its split of 0.55 and its phone rules. `stage.css` also holds the product's `.player-top`, `.rail` box and the rules of a window narrower than 860 px.
+- `rail.ts` is the product's `src/layout/rail.ts` as it is (the rule that decides whether a rail fits), and `PlayerTop.tsx` is the product's `useRail` and the `div.player-top` around the stage, with a placeholder in place of the rail: the product's box and one line saying it is the product's rail. The microphone, the points and the buttons are not rebuilt.
 - `theme.css` holds the product's design tokens. The product passes its paper, ink and accent to the library through the `--rv-*` variables; "Colours: Product" does the same, and "Colours: Library" shows the library's own colours.
 
-What the playground adds on top: step back, the time slider inside a step, the speed, the reduced motion switch and the fixed stage sizes. These use `mounted.viz` (`seek`, `setRate`, `setMotion`).
+The copy follows `main` at `540d38c` (the stage and the rules above come from there; `Visual.tsx`, `library.ts` and the rules of `.stage`, `.visual` and `.browser` are the same as at `8e43037`).
+
+**What the rail means for the size of a diagram.** When the container has room beside a frame of 1280 by 800 that is as tall as the container, the product draws a rail there (at least 260 px, not counting the 12 px gap), and the stage no longer takes the whole width: it is as wide as that frame. So on a 1440 by 900 window with the list of scenes closed, a diagram on the whole stage is 960 by 631 instead of 1414 by 631, and a diagram beside the browser is 425 by 356 instead of 630 by 513. With the list of scenes open there is no room for a rail and nothing changes. The size of the container is always shown above the stage. Sizes of the stage:
+
+- **Product** (the usual view, `size=fit`): the product's layout. The rail comes and goes by the rule in `rail.ts`, as the window and the list change.
+- **Wide** (`size=full-width`): the stage takes the whole width, with no rail. For looking closely.
+- **1280×720, 960×540, 640×360**: a fixed container, with no rail.
+- **Phone**: the product's narrow layout, one column, the visual above the browser frame. A window narrower than 860 px gets the same layout, as in the product.
+
+Not as in the product: the details panel here is a column beside the stage and takes width from it; in the product it lies over the rail and the stage does not move.
+
+What the playground adds on top: step back, the time slider inside a step, the speed, the reduced motion switch and the stage sizes. These use `mounted.viz` (`seek`, `setRate`, `setMotion`).
 
 Two kinds of scenes cannot be mounted the product's way and are drawn with `createViz` instead; the "Scene" tab of the panel says so: a deck (several scenes in a row), and a template this build does not draw (the library's placeholder card).
+
+## Clicks and the agent's question
+
+The playground wires the picture as the product does: `onSelect` keeps what the viewer selected, `select` with `null` clears it, and `interact` (any gesture of the viewer on the picture) pauses playback.
+
+- A click on a node that has an inner picture enters it. The cursor over such a node is a magnifier. The back control at the left of the frame title, Backspace, or a double-click on empty space goes back out.
+- A click on any other object selects it, and a stand-in for the product's agent takes the place of the narration: "What do you want to know about “Mailer”?" with a field. Enter shows what the product would send to the agent: the question and the `text` of the selection. Escape, Close or a click on empty space closes it. The real agent stops talking and asks by voice; that is the platform's part, not the playground's.
+- In `sequence`, `pipeline` and `table` selection is not built yet: a click selects nothing and asks nothing, but it still pauses playback.
+- While the picture has keyboard focus, the keys it uses (Tab, Enter, Space on a focused object, Escape, Backspace) go to the picture; Space still plays and pauses when no object of the picture has keyboard focus.
+
+`flow/playground/clickable-nodes`, first in the flow list under "Made in the playground", shows both cases: the Orders API and the Mailer were changed and can be entered; the customer, the web shop and Postgres did not change, and the new queue and the outside email service have nothing inside worth showing, so a click on them asks.
 
 ## Addresses
 

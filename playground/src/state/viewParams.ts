@@ -2,7 +2,7 @@ import type { Motion, Scheme } from "../product/library";
 import type { StageLayout } from "../product/Stage";
 import type { Skin } from "../product/VisualView";
 
-export type StageSize = "fit" | "1280x720" | "960x540" | "640x360" | "phone";
+export type StageSize = "fit" | "full-width" | "1280x720" | "960x540" | "640x360" | "phone";
 
 export interface View {
   scheme: Scheme;
@@ -16,7 +16,7 @@ export interface View {
   panel: boolean;
 }
 
-export const SIZES: readonly StageSize[] = ["fit", "1280x720", "960x540", "640x360", "phone"];
+export const SIZES: readonly StageSize[] = ["fit", "full-width", "1280x720", "960x540", "640x360", "phone"];
 export const RATES: readonly number[] = [0.25, 0.5, 1, 2];
 
 export const PHONE = { width: 366, height: 700 } as const;
@@ -61,8 +61,12 @@ export function viewQuery(view: View): Record<string, string> {
 }
 
 export function sizeBox(size: StageSize): { width: number; height: number } | null {
-  if (size === "fit") return null;
+  if (size === "fit" || size === "full-width") return null;
   if (size === "phone") return { width: PHONE.width, height: PHONE.height };
   const [width, height] = size.split("x").map(Number);
   return width && height ? { width, height } : null;
+}
+
+export function wantsRail(size: StageSize): boolean {
+  return size === "fit";
 }
