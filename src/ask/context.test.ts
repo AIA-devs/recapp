@@ -129,26 +129,26 @@ function insideRecap() {
 
 test("tells the copy which part of the visual the viewer had opened, with nothing selected in it", () => {
   const text = momentText(insideRecap(), { ...at, openPath: ["api"] }, null);
-  assert.match(text, /In the animated visual beside the page they had opened the part "Orders API" and were looking at what is inside it\. Nothing in it was selected, so the question is about that part as a whole\./);
+  assert.match(text, /They were looking at the animated visual, where they had opened the part "Orders API" to see what is inside it\. Nothing in it was selected, so the question is about that part as a whole\./);
   assert.doesNotMatch(text, /picture_element|had selected/);
   const deeper = momentText(insideRecap(), { ...at, openPath: ["api", "store"] }, null);
-  assert.match(deeper, /they had opened the part "Orders API", and inside it "votes\.json", and were looking at what is inside it\./);
+  assert.match(deeper, /they had opened the part "Orders API", and inside it "votes\.json", to see what is inside it\./);
 });
 
 test("tells the copy the part the viewer had opened before the object they selected inside it", () => {
   const selected = { id: "limit", label: "Rate limit", type: "node", text: "The picture is opened to show what is inside \"Orders API\"." };
   const text = momentText(insideRecap(), { ...at, openPath: ["api"], selected }, null);
-  assert.match(text, /they had opened the part "Orders API" and were looking at what is inside it\. Inside it they had selected the node "Rate limit"\. Between the picture_element tags/);
+  assert.match(text, /they had opened the part "Orders API" to see what is inside it\. Inside it they had selected the node "Rate limit"\. Between the picture_element tags/);
   assert.ok(text.indexOf("Orders API") < text.indexOf("Rate limit"));
   assert.doesNotMatch(text, /as a whole/);
   const itself = momentText(insideRecap(), { ...at, openPath: ["api"], selected: { id: "api", label: "Orders API", type: "node", text: "" } }, null);
-  assert.match(itself, /looking at what is inside it\. They had selected that part itself\. The live page/);
+  assert.match(itself, /to see what is inside it\. They had selected that part itself\. The live page/);
 });
 
 test("tells the copy only the moment of the show once the viewer has come back out of the part", () => {
   const selected = { id: "api", label: "Orders API", type: "node", text: "The viewer selected 1 object." };
   const text = momentText(insideRecap(), { ...at, selected }, null);
-  assert.match(text, /In the animated visual beside the page they had selected the node "Orders API"\./);
+  assert.match(text, /They were looking at the animated visual, where they had selected the node "Orders API"\./);
   assert.doesNotMatch(text, /opened|inside it|as a whole/);
   assert.doesNotMatch(momentText(insideRecap(), at, null), /opened|selected/);
   assert.doesNotMatch(momentText(insideRecap(), { ...at, openPath: ["nowhere"] }, null), /opened/);

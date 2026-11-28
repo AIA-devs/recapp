@@ -58,12 +58,12 @@ export function momentText(recap: Recap, at: Moment, live: LiveStatus | null): s
   const opened = at.openPath && typeof data === "object" && data !== null ? openedPart(data as Entry, at.openPath) : null;
   if (opened) {
     const names = opened.path.map((node, index) => (index === 0 ? `"${oneLine(node.label)}"` : `, and inside it "${oneLine(node.label)}"`)).join("");
-    lines.push(`In the animated visual beside the page they had opened the part ${names}${opened.path.length > 1 ? "," : ""} and were looking at what is inside it.`);
+    lines.push(`They were looking at the animated visual, where they had opened the part ${names}${opened.path.length > 1 ? "," : ""} to see what is inside it.`);
     if (!at.selected) lines.push("Nothing in it was selected, so the question is about that part as a whole.");
   }
   if (at.selected) {
     const inner = opened?.path[opened.path.length - 1];
-    if (!opened) lines.push(`In the animated visual beside the page they had selected the ${oneLine(at.selected.type)} "${oneLine(at.selected.label)}".`);
+    if (!opened) lines.push(`They were looking at the animated visual, where they had selected the ${oneLine(at.selected.type)} "${oneLine(at.selected.label)}".`);
     else if (inner?.id === at.selected.id) lines.push("They had selected that part itself.");
     else lines.push(`Inside it they had selected the ${oneLine(at.selected.type)} "${oneLine(at.selected.label)}".`);
     const description = at.selected.text.trim();
