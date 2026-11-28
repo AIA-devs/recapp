@@ -43,6 +43,7 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
   const mounted = useRef<MountedVisual | null>(null);
   const shown = useRef(-1);
   const lastTime = useRef<number | null>(null);
+  const wasPlaying = useRef(false);
   const controlsRef = useRef(controls);
   controlsRef.current = controls;
   const schemeRef = useRef(scheme);
@@ -110,8 +111,10 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
     const drawn = mounted.current;
     if (!drawn || state !== "drawn") return;
     const sought = !playing && lastTime.current !== null && lastTime.current !== time;
+    const resumed = playing && !wasPlaying.current;
     lastTime.current = time;
-    const move = visualMove(shown.current, scene, time, playing, sought);
+    wasPlaying.current = playing;
+    const move = visualMove(shown.current, scene, time, playing, sought, resumed);
     const worked = guarded(() => {
       if (move) {
         if (move.step !== shown.current) controlsRef.current?.selection.clear(pointIndex);

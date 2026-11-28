@@ -112,6 +112,13 @@ test("a seek while paused draws the step settled again, even when the step stays
   assert.equal(visualMove(1, frameOf(1, 9000), 12000, true, true), null);
 });
 
+test("playing again returns the visual from the viewer's own view to the step it is at", () => {
+  assert.deepEqual(visualMove(1, frameOf(1, 9000), 12000, true, false, true), { step: 1, animate: false });
+  assert.deepEqual(visualMove(-1, frameOf(-1, 3000), 3500, true, false, true), { step: -1, animate: false });
+  assert.equal(visualMove(1, frameOf(1, 9000), 12000, false, false, true), null);
+  assert.deepEqual(visualMove(0, frameOf(1, 9000), 9100, true, false, true), { step: 1, animate: true });
+});
+
 test("a selection belongs to the point whose visual it was made in", () => {
   const selection = new VisualSelection();
   let changes = 0;
