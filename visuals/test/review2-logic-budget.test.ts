@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { validateScene } from "../src/core/validate.js";
+import { validateScene } from "../src/index.js";
 import { validateVisual } from "../src/delivery.js";
 import { generateScene } from "../scripts/generate.js";
 import type { Json } from "./helpers.js";

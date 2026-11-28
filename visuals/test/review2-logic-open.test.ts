@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { listSteps, programFrom } from "../src/core/program.js";
-import { validateScene } from "../src/core/validate.js";
+import { listSteps, programFrom } from "../src/scenes.js";
+import { validateScene } from "../src/index.js";
 import type { Issue } from "../src/core/issues.js";
 import { createVizWithHost } from "../src/runtime/viz.js";
 import type { FlowEngine } from "../src/templates/flow/engine.js";
