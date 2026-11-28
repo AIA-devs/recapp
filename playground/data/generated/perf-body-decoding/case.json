@@ -1,0 +1,25 @@
+{
+  "id": "perf-body-decoding",
+  "run": "20261128-043251191Z-acrc",
+  "asked": "A profile of a JSON POST benchmark shows reading the request body taking about 6% of busy CPU, more than routing and validation together. Make reading string bodies cheaper without changing what parsers get.",
+  "done": "For string parsers, including the default JSON parser, `rawBody` called `setEncoding('utf8')`. On every request that meant:\n\n- a new StringDecoder,\n- decoding each chunk separately,\n- building the body with `body += chunk`,\n- running `Buffer.byteLength()` over every decoded chunk just to enforce `bodyLimit`.\n\nOn a JSON POST profile this came to about 6% of busy CPU, more than routing, validation and hooks combined.\n\nThis PR always reads raw Buffers and counts bytes with `chunk.length`. String bodies are decoded once at the end, with no copy when the body arrived in a single chunk. Buffer parsers still receive a `Buffer.concat` copy, so they never get a view over the shared socket read buffer. String chunks from a custom `preParsing` stream are converted with `Buffer.from`.\n\n### Bug fix\n\nThe limit and `Content-Length` checks used to count bytes after decoding. An invalid UTF-8 byte decodes to U+FFFD, which is 3 bytes when counted again. So a body with the correct `Content-Length` was rejected with `FST_ERR_CTP_INVALID_CONTENT_LENGTH`. Both checks now count the bytes actually received.\n\n### Benchmarks\n\n`autocannon -d 8`, POST `application/json`, `logger: false`. Five rounds, alternating `main` and this branch; figures are median req/s.\n\n| Body | Settings | main | PR | Change | Rounds PR won |\n|---|---|---:|---:|---:|---:|\n| `{\"hello\":\"world\"}` (18 B) | `-c 50 -p 10` | 141,572 | 147,728 | **+4.3%** | 4/5 |\n| JSON object, 888 B | `-c 100 -p 10` | 97,392 | 100,736 | **+3.4%** | 4/5 |\n| JSON with multi-byte characters, 157 KB | `-c 50 -p 1` | 1,841 | 2,263 | **+22.9%** | 5/5 |\n\nApple M5 Pro, Node v24.18.0.",
+  "repository": "https://github.com/fastify/fastify",
+  "change": "perf: decode string bodies once instead of per chunk (https://github.com/fastify/fastify/pull/7049)",
+  "files": [
+    {
+      "path": "lib/content-type-parser.js",
+      "status": "modified",
+      "additions": 21,
+      "deletions": 12
+    },
+    {
+      "path": "test/content-parser.test.js",
+      "status": "modified",
+      "additions": 60,
+      "deletions": 0
+    }
+  ],
+  "commits": [
+    "perf: decode string bodies once instead of per chunk (#7049)\n\nFor string parsers, including the default JSON parser, `rawBody` called\n`setEncoding('utf8')`. On every request that meant:\n\n- a new StringDecoder,\n- decoding each chunk separately,\n- building the body with `body += chunk`,\n- running `Buffer.byteLength()` over every decoded chunk just to enforce\n`bodyLimit`.\n\nOn a JSON POST profile this came to about 6% of busy CPU, more than\nrouting, validation and hooks combined.\n\nThis PR always reads raw Buffers and counts bytes with `chunk.length`.\nString bodies are decoded once at the end, with no copy when the body\narrived in a single chunk. Buffer parsers still receive a\n`Buffer.concat` copy, so they never get a view over the shared socket\nread buffer. String chunks from a custom `preParsing` stream are\nconverted with `Buffer.from`.\n\n### Bug fix\n\nThe limit and `Content-Length` checks used to count bytes after\ndecoding. An invalid UTF-8 byte decodes to U+FFFD, which is 3 bytes when\ncounted again. So a body with the correct `Content-Length` was rejected\nwith `FST_ERR_CTP_INVALID_CONTENT_LENGTH`. Both checks now count the\nbytes actually received.\n\n### Benchmarks\n\n`autocannon -d 8`, POST `application/json`, `logger: false`. Five\nrounds, alternating `main` and this branch; figures are median req/s.\n\n| Body | Settings | main | PR | Change | Rounds PR won |\n|---|---|---:|---:|---:|---:|\n| `{\"hello\":\"world\"}` (18 B) | `-c 50 -p 10` | 141,572 | 147,728 |\n**+4.3%** | 4/5 |\n| JSON object, 888 B | `-c 100 -p 10` | 97,392 | 100,736 | **+3.4%** |\n4/5 |\n| JSON with multi-byte characters, 157 KB | `-c 50 -p 1` | 1,841 | 2,263\n| **+22.9%** | 5/5 |\n\nApple M5 Pro, Node v24.18.0.\n\n#### Checklist\n\n- [x] run `npm run test && npm run benchmark`\n- [x] tests and/or benchmarks are included\n- [ ] documentation is changed or added\n- [x] commit message and code follows the [Developer's Certification of\nOrigin](https://developercertificate.org/) and the [Code of\nconduct](https://github.com/fastify/fastify/blob/main/CODE_OF_CONDUCT.md)\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nSigned-off-by: Gürgün Dayıoğlu <hey@gurgun.day>\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>"
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "id": "migration-uuid-ids",
+  "run": "20261128-043318696Z-yx56",
+  "asked": "Switch the ids of users and items from auto-increment integers to UUIDs, including the rows we already have, and keep the links from items to their owners working. Update the API to match.",
+  "done": "Refactored the database models to use UUIDs instead of integer ids, with an Alembic migration, and updated the routes, CRUD and tests. (The pull request has no other description.)",
+  "repository": "https://github.com/fastapi/full-stack-fastapi-template",
+  "change": "Refactor db models to use UUIDs instead of integer IDs (https://github.com/fastapi/full-stack-fastapi-template/pull/1259)",
+  "files": [
+    {
+      "path": "backend/app/alembic/versions/d98dd8ec85a3_edit_replace_id_integers_in_all_models_.py",
+      "status": "added",
+      "additions": 90,
+      "deletions": 0
+    },
+    {
+      "path": "backend/app/api/routes/items.py",
+      "status": "modified",
+      "additions": 10,
+      "deletions": 3
+    },
+    {
+      "path": "backend/app/api/routes/users.py",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 3
+    },
+    {
+      "path": "backend/app/crud.py",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 1
+    },
+    {
+      "path": "backend/app/models.py",
+      "status": "modified",
+      "additions": 9,
+      "deletions": 7
+    },
+    {
+      "path": "backend/app/tests/api/routes/test_items.py",
+      "status": "modified",
+      "additions": 9,
+      "deletions": 7
+    },
+    {
+      "path": "backend/app/tests/api/routes/test_users.py",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 3
+    },
+    {
+      "path": "backend/poetry.lock",
+      "status": "modified",
+      "additions": 617,
+      "deletions": 536
+    },
+    {
+      "path": "backend/pyproject.toml",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    }
+  ],
+  "commits": [
+    "♻️ Edit refactor db models to use UUID's instead of integer ID's (#1259)\n\nCo-authored-by: Sebastián Ramírez <tiangolo@gmail.com>"
+  ]
+}

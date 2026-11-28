@@ -1,0 +1,31 @@
+{
+  "id": "review-cli-type-union",
+  "run": "20261128-043336193Z-5dgm",
+  "asked": "fd --type executable --type symlink drops my symlinks: I only get the executables. The docs say several --type values are a union. Make it behave that way.",
+  "done": "The `executable` and `empty` --type modifiers were applied as global filters in FileTypes::should_ignore, so combining them with another type (e.g. --type executable --type symlink) dropped entries of that other type that weren't executable/empty. --type values are documented to combine as a union, so scope each modifier to the results it applies to: `executable` to regular files, `empty` to files and directories. Added integration tests for the combinations and a changelog entry.",
+  "repository": "https://github.com/sharkdp/fd",
+  "change": "fix: don't let --type executable/empty filter out other requested types (https://github.com/sharkdp/fd/pull/2100)",
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "path": "src/filetypes.rs",
+      "status": "modified",
+      "additions": 9,
+      "deletions": 2
+    },
+    {
+      "path": "tests/tests.rs",
+      "status": "modified",
+      "additions": 75,
+      "deletions": 0
+    }
+  ],
+  "commits": [
+    "fix: don't let --type executable/empty filter out other requested types\n\nThe `executable` and `empty` --type modifiers were applied as global\nfilters in FileTypes::should_ignore, so combining them with another type\n(e.g. --type executable --type symlink) dropped entries of that other\ntype that weren't executable/empty. --type values are documented to\ncombine as a union, so scope each modifier to the results it applies to:\n`executable` to regular files, `empty` to files and directories."
+  ]
+}

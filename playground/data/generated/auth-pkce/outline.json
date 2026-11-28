@@ -1,0 +1,95 @@
+{
+  "visuals": [
+    {
+      "id": "pkce-login",
+      "template": "sequence",
+      "title": "A login with PKCE, from redirect to token",
+      "question": "How does PKCE stop a stolen authorization code from being exchanged for a token?",
+      "purpose": "The viewer sees where the verifier is made, that only its challenge goes out in the redirect, that it waits in the session, and that it is sent only with the token request. Someone who steals the code from the redirect back does not have it.",
+      "mustShow": [
+        "When pkceMethod is set, authenticate makes a verifier with base64url(crypto.pseudoRandomBytes(32)) and works out code_challenge from it (lib/strategy.js:239-258).",
+        "SessionStore.store saves { handle: uid(24), verifier } under req.session[key].state, and only state.handle goes into the redirect as `state` (lib/state/session.js:44-51, lib/strategy.js:274).",
+        "The authorization redirect carries code_challenge and code_challenge_method but not the verifier.",
+        "SessionStore.verify deletes the stored state and returns the whole object to `loaded`, which sets params.code_verifier for getOAuthAccessToken (lib/state/session.js:80-89, lib/strategy.js:169-178).",
+        "If the loaded state has no verifier, the strategy fails with 403 'Unable to load stored code verifier.' and never calls the token endpoint (lib/strategy.js:171-173)."
+      ],
+      "objects": [
+        "Browser: outside system (user agent hitting the login and callback routes)",
+        "OAuth2Strategy.authenticate: lib/strategy.js:127",
+        "SessionStore.store: lib/state/session.js:38",
+        "SessionStore.verify: lib/state/session.js:67",
+        "Authorization server: outside system at options.authorizationURL and options.tokenURL, reached via this._oauth2.getOAuthAccessToken (lib/strategy.js:178)"
+      ],
+      "beats": [
+        "The browser hits the login route with no `code`. Because pkceMethod is set, authenticate makes a random verifier and a code_challenge from it.",
+        "authenticate calls SessionStore.store(req, meta, stored) with meta.verifier. The store puts { handle, verifier } into the session under the strategy's key.",
+        "The stored callback redirects the browser to the authorization URL with state = handle, code_challenge and code_challenge_method. The verifier stays on the server.",
+        "The user approves, and the authorization server sends the browser back to the callback with `code` and `state`.",
+        "SessionStore.verify checks state.handle against the query state, removes the state from the session, and passes the object with the verifier to `loaded`.",
+        "`loaded` adds code_verifier to the token params, and getOAuthAccessToken sends the code and the verifier to the token URL. A stolen code alone comes without this verifier.",
+        "If the session state has no verifier, the strategy fails with 403 'Unable to load stored code verifier.' before any token request."
+      ]
+    },
+    {
+      "id": "pkce-methods",
+      "template": "table",
+      "title": "What each pkceMethod value sends",
+      "question": "What do plain and S256 actually put in the requests, and what if pkceMethod is missing or wrong?",
+      "purpose": "The viewer compares the pkceMethod values side by side. Unset changes nothing, plain and S256 differ only in the challenge, and any other value stops the login with an error.",
+      "mustShow": [
+        "PKCE is opt-in: with pkceMethod unset, no code_challenge is added and no verifier is stored (lib/strategy.js:239).",
+        "Both methods use the same verifier, base64url of 32 random bytes (43 characters). With the RFC 7636 Appendix B bytes from the tests it is 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'.",
+        "plain sends the verifier itself as code_challenge. S256 sends base64url(sha256(verifier)), which is 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM' for that verifier.",
+        "Any other value makes authenticate error with 'Unsupported code verifier transformation method: <value>' at the authorization request, not when the strategy is built.",
+        "S256 is the preferred method, and servers that support PKCE do not have to support plain (from the agent's report)."
+      ],
+      "objects": [
+        "pkceMethod option: lib/strategy.js:100 (this._pkceMethod)",
+        "verifier generation: OAuth2Strategy.authenticate, lib/strategy.js:240",
+        "switch on this._pkceMethod: OAuth2Strategy.authenticate, lib/strategy.js:243",
+        "params.code_challenge / params.code_challenge_method: OAuth2Strategy.authenticate, lib/strategy.js:256-257",
+        "params.code_verifier: OAuth2Strategy.authenticate, lib/strategy.js:175",
+        "example values: test/oauth2.pkce.test.js:66, test/oauth2.pkce.test.js:179, test/oauth2.pkce.test.js:281"
+      ],
+      "beats": [
+        "Rows for pkceMethod unset, 'plain', 'S256' and an unknown value. Columns: code_challenge, code_challenge_method, verifier in the session, code_verifier in the token request.",
+        "Unset: the row stays empty. The redirect and the token request look as they did before, so PKCE is opt-in.",
+        "Both methods fill in the same verifier first: 32 random bytes encoded as base64url, 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk' in the tests.",
+        "plain: code_challenge is the verifier itself and code_challenge_method is 'plain'.",
+        "S256: code_challenge is the base64url SHA-256 of the verifier, 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', and the method is 'S256'. It is the preferred choice, since servers may not support plain.",
+        "Both methods send the raw verifier as code_verifier in the token request.",
+        "Unknown value: no redirect happens. authenticate errors with 'Unsupported code verifier transformation method: unknown'."
+      ]
+    },
+    {
+      "id": "session-state-shape",
+      "template": "table",
+      "title": "Session state is an object now, even without PKCE",
+      "question": "What changes for apps that already use `state: true`, and where does the verifier live?",
+      "purpose": "The viewer sees that the stored session state changed from a string to { handle, verifier } for every session-state user. They also see what that means for state stored before an upgrade, for info.state, and for setups without the session store.",
+      "mustShow": [
+        "Before, SessionStore.store saved a plain string uid(24) as req.session[key].state. Now it saves an object with handle, plus verifier when PKCE is on (lib/state/session.js:44-51).",
+        "SessionStore.verify now compares state.handle with the query state and returns the state object. The strategy then passes it to success as info.state, verifier included (lib/state/session.js:85-89, lib/strategy.js:190).",
+        "A string state left in a session from before the upgrade has no .handle, so verify fails it with 'Invalid authorization request state.'",
+        "The verifier survives only in a store that saves meta.verifier. The default NullStore (no `state: true`) saves nothing, so the callback has no verifier to send (lib/state/null.js:4-10)."
+      ],
+      "objects": [
+        "req.session[key].state: lib/state/session.js:51",
+        "SessionStore.store: lib/state/session.js:38",
+        "SessionStore.verify: lib/state/session.js:67",
+        "stored callback: OAuth2Strategy.authenticate, lib/strategy.js:274",
+        "info.state: OAuth2Strategy.authenticate, lib/strategy.js:190",
+        "NullStore: lib/state/null.js:1"
+      ],
+      "beats": [
+        "Before: the session entry under 'oauth2:www.example.com' holds state = 'DkbychwKu8kBaJoLE5yeR5NK', a bare string.",
+        "After, with state: true and no PKCE: the same entry becomes { handle: 'DkbychwKu8kBaJoLE5yeR5NK' }, and the redirect's `state` is read from state.handle.",
+        "With pkceMethod set, a verifier column is added to the row, filled from meta.verifier.",
+        "On the callback, verify deletes the row and removes the key if nothing else is left. It hands the object to the strategy, which puts it into info.state, so success info now carries the verifier.",
+        "A row still holding the old string state from before the upgrade fails verify with 'Invalid authorization request state.' because it has no handle.",
+        "Without state: true, the NullStore keeps no row at all, so PKCE has nowhere to keep the verifier. Every PKCE test sets state: true."
+      ]
+    }
+  ],
+  "skipped": "Left out: the test changes (the new oauth2.pkce.test.js, the session tests rewritten for state.handle, the proxyquire bootstrap), the base64url and proxyquire dependencies, and the whitespace edits in strategy.js and session.js. Three limits are not drawn and not mentioned in the agent's report. When the app passes `options.state` explicitly, the store is skipped, so no verifier is saved. Custom stores get the verifier only if their store takes `meta`, and they must return it from verify. The README does not document `pkceMethod`. The authorization server's own check of code_verifier against the challenge happens outside this repository, so it is not drawn as code."
+}

@@ -1,0 +1,66 @@
+{
+  "visuals": [
+    {
+      "id": "time-format-path",
+      "template": "flow",
+      "title": "How the Time format choice reaches every clock",
+      "question": "When I pick 12-hour or 24-hour in the preferences, how does every time in the app follow it instead of the UI language?",
+      "purpose": "The viewer sees that the choice is saved in the browser, turned into one hour12 flag in lang.ts, and applied by getDateLocale to the date-fns locale, so formatDate, formatTimezoneDate and the heatmap all follow it. They also see which displays update right away and which update on the next render.",
+      "mustShow": [
+        "TimeFormatSetting writes the choice ('auto', '12h' or '24h') to localStorage under umami.timeFormat and calls setTimeFormat; it is used on Settings > Preferences and in the dashboard PreferencesButton popover.",
+        "setTimeFormat maps the choice through toHour12 ('12h' → true, '24h' → false, 'auto' → undefined), calls setHour12, then updates the store; at load, the store reads umami.timeFormat and calls setHour12 once.",
+        "getDateLocale returns the plain date-fns locale when hour12 is undefined (Language default stays as it was), otherwise a cached copy whose formatLong.time returns 'h:mm a…' or 'HH:mm…' patterns.",
+        "formatDate and formatTimezoneDate both get their locale from getDateLocale, so every p/pp/PPpp token (chart labels and tooltips, realtime log, session activity, date tooltips) follows the choice.",
+        "WeeklyTraffic reads timeFormat from useLocale and uses 'H' instead of the hardcoded 'haaa' only when 24-hour is chosen.",
+        "Tradeoff: useLocale makes its users re-render, so tooltips and newly mounted views update at once, but chart axis labels (renderXLabel memoized on unit and locale) only change on the chart's next data render."
+      ],
+      "objects": [
+        "TimeFormatSetting: src/app/(main)/settings/preferences/TimeFormatSetting.tsx",
+        "localStorage umami.timeFormat: TIME_FORMAT_CONFIG in src/lib/constants.ts",
+        "setTimeFormat / toHour12: src/store/app.ts",
+        "app store timeFormat: initialState in src/store/app.ts",
+        "setHour12: src/lib/lang.ts",
+        "getDateLocale / getHour12Locale: src/lib/lang.ts",
+        "useLocale: src/components/hooks/useLocale.ts",
+        "formatDate: src/lib/date.ts",
+        "formatTimezoneDate: src/components/hooks/useTimezone.ts",
+        "renderDateLabels + BarChart tooltip: src/lib/charts.ts, src/components/charts/BarChart.tsx",
+        "WeeklyTraffic hour axis: src/components/metrics/WeeklyTraffic.tsx"
+      ],
+      "beats": [
+        "The user picks 24-hour in TimeFormatSetting, which appears on Settings > Preferences and in the dashboard preferences popover; saveTimeFormat writes '24h' to localStorage under umami.timeFormat.",
+        "saveTimeFormat calls setTimeFormat. toHour12 turns '24h' into false, setHour12 stores the flag and clears the locale cache, and then the store's timeFormat is updated.",
+        "On the next page load, the store's initialState reads umami.timeFormat back from localStorage and calls setHour12 once when the module loads, so the choice survives reloads with no server or schema change.",
+        "getDateLocale is the single choke point. With Language default (hour12 undefined) it returns the date-fns locale unchanged. Otherwise getHour12Locale returns a cached copy whose formatLong.time gives 'HH:mm' or 'h:mm a' patterns.",
+        "formatDate and formatTimezoneDate both pass that locale to format, so the p, pp and PPpp tokens in chart labels, tooltips, the realtime log and session activity print 13:05. Date-only tokens such as PP are left untouched.",
+        "WeeklyTraffic gets timeFormat from useLocale and switches its hour axis from 'haaa' to 'H' only when 24-hour is chosen.",
+        "The store update re-renders every useLocale user, so tooltips and new views pick up the choice at once. Chart axis labels are memoized on unit and locale, so they change only on the chart's next data render."
+      ]
+    },
+    {
+      "id": "time-format-outcomes",
+      "template": "table",
+      "title": "What each Time format option prints",
+      "question": "With this setting, what do I actually get in English and in German?",
+      "purpose": "The viewer sees, using the values the new tests check, that Language default reproduces today's output and that 12-hour and 24-hour now apply whatever the UI language is.",
+      "mustShow": [
+        "Language default: formatDate(date, 'p') gives '1:05 PM' for en-US and '13:05' for de-DE, the same as before the change.",
+        "24-hour: 'p' gives '13:05' for both en-US and de-DE, and 'PPpp' for en-US gives 'Oct 1, 2026, 13:05:09'.",
+        "12-hour: 'p' gives '1:05 PM' for en-US and '1:05 nachm.' for de-DE.",
+        "Date-only patterns such as 'PP' ('Oct 1, 2026') stay the same under any option."
+      ],
+      "objects": [
+        "Time format options: TIME_FORMATS in src/lib/constants.ts",
+        "formatDate clock format tests: src/lib/date.test.ts"
+      ],
+      "beats": [
+        "Rows are the three options from TIME_FORMATS (auto, 12h, 24h), shown with the hour12 value toHour12 gives each; the columns are formatDate output for 13:05:09 in en-US and de-DE.",
+        "Language default row: '1:05 PM' in English and '13:05' in German, which is exactly the behaviour the user complained about and stays the default for existing users.",
+        "24-hour row: both languages print '13:05', and the full en-US date-time prints 'Oct 1, 2026, 13:05:09'.",
+        "12-hour row: English prints '1:05 PM' and German prints '1:05 nachm.', so the clock no longer depends on the language.",
+        "A last column shows the date-only pattern 'PP' printing 'Oct 1, 2026' in every row, because only the time part of the locale is overridden."
+      ]
+    }
+  ],
+  "skipped": "I left out the tests themselves, the new message keys in en-US.json and messages.ts, and the drawn Preferences screen, which the live browser shows better. Caveats no visual shows: the app was never booted (next dev needs Postgres), so nobody has looked at the Preferences UI on screen. The new labels exist only in en-US, and other locales fall back through the existing missing-key mechanism. One test file in the full suite fails, and it fails the same way on unchanged upstream."
+}

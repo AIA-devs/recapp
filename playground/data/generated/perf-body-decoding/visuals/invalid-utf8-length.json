@@ -1,0 +1,343 @@
+{
+  "template": "pipeline",
+  "data": {
+    "title": "Why a valid body with invalid UTF-8 got a 400",
+    "summary": "A 3-byte text/plain body with an invalid UTF-8 byte used to count as 5 bytes after decoding and fail the Content-Length check. Now rawBody counts the raw bytes, so the same request gets a 200.",
+    "item": "POST / bytes 61 ff 62",
+    "stages": [
+      {
+        "id": "request-raw",
+        "label": "request.raw",
+        "sublabel": "text/plain, Content-Length 3",
+        "note": "The test sends the three bytes 0x61 0xff 0x62 as text/plain, so Content-Length is 3. 0xff is not valid UTF-8. rawBody reads this stream as its payload.",
+        "ref": [
+          {
+            "file": "test/content-parser.test.js",
+            "line": 825
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 257,
+            "symbol": "rawBody"
+          }
+        ],
+        "data": {
+          "content-type": "text/plain",
+          "Content-Length": 3,
+          "bytes": "61 ff 62"
+        }
+      },
+      {
+        "id": "set-encoding",
+        "label": "setEncoding('utf8')",
+        "sublabel": "rawBody, string parsers only",
+        "change": "removed",
+        "note": "Before, rawBody set the stream to utf8 for string parsers, so 0xff came out as U+FFFD and onData got 'a�b'. Removed: chunks now stay raw Buffers.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 259,
+            "symbol": "rawBody"
+          }
+        ],
+        "data": {
+          "chunk before": "'a�b'",
+          "U+FFFD in UTF-8": "3 bytes"
+        }
+      },
+      {
+        "id": "on-data",
+        "label": "onData",
+        "sublabel": "receivedLength += chunk.length",
+        "change": "changed",
+        "note": "Adds each chunk's bytes to receivedLength and rejects bodies over bodyLimit. Before it ran Buffer.byteLength on 'a�b' (5); now it adds the raw Buffer's length (3).",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 268,
+            "symbol": "onData"
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 273,
+            "symbol": "onData"
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 278,
+            "symbol": "onData"
+          }
+        ],
+        "data": {
+          "before": "Buffer.byteLength → 5",
+          "after": "chunk.length → 3",
+          "bodyLimit check": "receivedLength > limit"
+        }
+      },
+      {
+        "id": "content-length-check",
+        "label": "Content-Length check",
+        "sublabel": "onEnd: count !== Content-Length",
+        "note": "onEnd compares the counted bytes with the Content-Length header. A mismatch fails with FST_ERR_CTP_INVALID_CONTENT_LENGTH (400). Before, 5 !== 3 failed here.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 302,
+            "symbol": "onEnd"
+          },
+          {
+            "file": "lib/errors.js",
+            "line": 116,
+            "symbol": "FST_ERR_CTP_INVALID_CONTENT_LENGTH"
+          }
+        ],
+        "data": {
+          "contentLength": 3,
+          "error code": "INVALID_CONTENT_LENGTH",
+          "status": 400
+        }
+      },
+      {
+        "id": "decode-once",
+        "label": "decode once",
+        "sublabel": "chunks[0].toString('utf8')",
+        "change": "added",
+        "note": "In onEnd, the collected Buffers are decoded to a string once, without a copy when there is one chunk. 0xff still becomes U+FFFD, so the body is 'a�b'.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 311,
+            "symbol": "onEnd"
+          }
+        ],
+        "data": {
+          "chunks": 1,
+          "result": "'a�b'"
+        }
+      },
+      {
+        "id": "default-plain-text-parser",
+        "label": "defaultPlainTextParser",
+        "sublabel": "text/plain → done(null, body)",
+        "note": "The built-in text/plain parser. rawBody calls it through parser.fn with the decoded string, and it passes the string on unchanged.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 345,
+            "symbol": "defaultPlainTextParser"
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 38,
+            "symbol": "ContentTypeParser"
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 320,
+            "symbol": "onEnd"
+          }
+        ]
+      },
+      {
+        "id": "on-done",
+        "label": "onDone",
+        "sublabel": "ContentTypeParser.run",
+        "note": "On an error it sets connection: close and sends the error, which was the old 400. Otherwise it sets request.body and calls the route handler, which answers 200 with 'a�b'.",
+        "ref": [
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 230,
+            "symbol": "onDone"
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 235,
+            "symbol": "onDone"
+          },
+          {
+            "file": "lib/content-type-parser.js",
+            "line": 240,
+            "symbol": "onDone"
+          }
+        ],
+        "data": {
+          "before": "400, connection: close",
+          "after": "200 'a�b'"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "say": "This is how Fastify reads a text/plain request body before the route gets it. We follow one small request through these stages twice: once with the old code and once with the new code.",
+      "at": "start"
+    },
+    {
+      "part": "Before",
+      "say": "The test posts three bytes as text/plain: hex 61, ff and 62. So Content-Length is 3. The byte ff is not valid UTF-8.",
+      "at": "request-raw",
+      "pulse": [
+        "request-raw"
+      ],
+      "callout": [
+        {
+          "at": "request-raw",
+          "text": "bytes 61 ff 62, Content-Length 3"
+        }
+      ]
+    },
+    {
+      "say": "Before, the body stream was set to UTF-8 for string parsers such as text/plain. The byte ff decoded to the replacement character, so the chunk arrived as a string instead of bytes.",
+      "at": "set-encoding",
+      "pulse": [
+        "set-encoding"
+      ],
+      "callout": [
+        {
+          "at": "set-encoding",
+          "text": "0xff → U+FFFD, chunk is 'a�b'"
+        }
+      ]
+    },
+    {
+      "say": "onData then measured that string with Buffer byte length. The replacement character takes 3 bytes in UTF-8, so three received bytes were counted as 5.",
+      "at": "on-data",
+      "set": {
+        "on-data": {
+          "badge": "5 bytes"
+        }
+      },
+      "pulse": [
+        "on-data"
+      ],
+      "callout": [
+        {
+          "at": "on-data",
+          "text": "Buffer.byteLength('a�b') = 5"
+        }
+      ]
+    },
+    {
+      "say": "When the stream ended, the Content-Length check compared 5 with the header's 3. They differed, so the body failed with the invalid content length error.",
+      "at": "content-length-check",
+      "set": {
+        "content-length-check": {
+          "status": "error",
+          "badge": "5 ≠ 3"
+        }
+      },
+      "pulse": [
+        "content-length-check"
+      ],
+      "callout": [
+        {
+          "at": "content-length-check",
+          "text": "FST_ERR_CTP_INVALID_CONTENT_LENGTH"
+        }
+      ]
+    },
+    {
+      "say": "onDone received that error, set the connection to close and sent a 400. The client had sent the correct length.",
+      "set": {
+        "on-done": {
+          "status": "error",
+          "badge": "400"
+        }
+      },
+      "pulse": [
+        "on-done"
+      ],
+      "callout": [
+        {
+          "at": "on-done",
+          "text": "connection: close, 400"
+        }
+      ]
+    },
+    {
+      "part": "After",
+      "say": "Now the stream is no longer switched to UTF-8, so onData gets the raw Buffer and adds its length: 3. The bodyLimit check in onData uses the same byte count.",
+      "at": "on-data",
+      "set": {
+        "content-length-check": {
+          "status": null,
+          "badge": null
+        },
+        "on-done": {
+          "status": null,
+          "badge": null
+        },
+        "set-encoding": {
+          "status": "off",
+          "badge": "removed"
+        },
+        "on-data": {
+          "badge": "3 bytes"
+        }
+      },
+      "pulse": [
+        "on-data"
+      ],
+      "callout": [
+        {
+          "at": "set-encoding",
+          "text": "Removed: chunks stay raw Buffers"
+        },
+        {
+          "at": "on-data",
+          "text": "receivedLength += chunk.length → 3"
+        }
+      ]
+    },
+    {
+      "say": "When the stream ends, the Content-Length check now sees 3. That matches the header, so the check passes.",
+      "at": "content-length-check",
+      "set": {
+        "content-length-check": {
+          "badge": "3 = 3"
+        }
+      },
+      "pulse": [
+        "content-length-check"
+      ]
+    },
+    {
+      "say": "The collected bytes are decoded to a string once, at the end. The byte ff still becomes the replacement character, so the text matches what the old decoder produced.",
+      "at": "decode-once",
+      "pulse": [
+        "decode-once"
+      ],
+      "callout": [
+        {
+          "at": "decode-once",
+          "text": "one toString('utf8') → 'a�b'"
+        }
+      ]
+    },
+    {
+      "say": "defaultPlainTextParser passes the string on unchanged, and onDone sets it as the request body. The route answers with a 200 and returns that body.",
+      "at": "end",
+      "set": {
+        "content-length-check": {
+          "badge": null
+        },
+        "on-done": {
+          "badge": "200"
+        }
+      },
+      "pulse": [
+        "on-done"
+      ],
+      "callout": [
+        {
+          "at": "default-plain-text-parser",
+          "text": "done(null, body), unchanged"
+        },
+        {
+          "at": "on-done",
+          "text": "200, body 'a�b'"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "visuals": [
+    {
+      "id": "xff-peer-check",
+      "template": "flow",
+      "title": "Why a direct client could choose its own IP, and the fix",
+      "question": "Someone hitting the origin directly can send their own X-Forwarded-For and get a fresh IP on every request. What stops that now?",
+      "purpose": "The viewer sees that ClientIPFromXFF used to walk X-Forwarded-For no matter who opened the TCP connection. Now it checks r.RemoteAddr against the trusted prefixes first and reads the header only when the request came from one of the proxies.",
+      "mustShow": [
+        "Before the fix, ClientIPFromXFF went straight to walkXFF and never looked at r.RemoteAddr, so a forged X-Forwarded-For decided the stored client IP.",
+        "ClientIPFromXFF now calls untrustedPeer first. It parses r.RemoteAddr with parseRemoteAddr and checks it with inAnyPrefix against the trusted prefixes.",
+        "A TCP peer outside the trusted prefixes is stored as the client IP, and X-Forwarded-For is not read at all.",
+        "A peer inside the trusted prefixes leads to the same right-to-left walkXFF as before, skipping entries in the trusted prefixes.",
+        "If r.RemoteAddr does not parse, untrustedPeer reports it as untrusted with no address, so no client IP is stored (fail-closed).",
+        "The chosen IP goes into the request context under clientIPCtxKey, and GetClientIP returns it as the rate-limit key."
+      ],
+      "objects": [
+        "Direct client (127.0.0.1): outside system",
+        "Trusted proxy in 198.51.100.0/24: outside system",
+        "ClientIPFromXFF: middleware/client_ip.go",
+        "untrustedPeer: middleware/client_ip.go",
+        "parseRemoteAddr: middleware/client_ip.go",
+        "inAnyPrefix: middleware/client_ip.go",
+        "walkXFF: middleware/client_ip.go",
+        "clientIPCtxKey: middleware/client_ip.go",
+        "GetClientIP: middleware/client_ip.go"
+      ],
+      "beats": [
+        "Before: a client connects to the origin directly from 127.0.0.1 and sends X-Forwarded-For \"10.0.0.7, 198.51.100.42\". ClientIPFromXFF hands the header straight to walkXFF.",
+        "walkXFF reads right to left. inAnyPrefix says 198.51.100.42 is in the trusted 198.51.100.0/24, so the walk skips it and stops at 10.0.0.7. That IP is stored and GetClientIP returns it, so the client can pick a new one on every request.",
+        "After: the same request arrives, but ClientIPFromXFF first calls untrustedPeer, which parses r.RemoteAddr with parseRemoteAddr.",
+        "inAnyPrefix finds 127.0.0.1 outside 198.51.100.0/24. untrustedPeer marks the peer untrusted, so 127.0.0.1 is stored as the client IP and X-Forwarded-For is never read.",
+        "A request through the trusted proxy has a RemoteAddr inside 198.51.100.0/24. untrustedPeer says trusted, and walkXFF runs right to left as before, skipping trusted hops to find the real client.",
+        "If r.RemoteAddr cannot be parsed, untrustedPeer reports untrusted with no address and nothing goes under clientIPCtxKey. GetClientIP returns an empty string (fail-closed)."
+      ]
+    },
+    {
+      "id": "client-ip-call-changes",
+      "template": "table",
+      "title": "What each ClientIPFrom* call does after the fix",
+      "question": "Does this change how my existing middleware setup behaves, and which calls still trust any peer?",
+      "purpose": "The viewer sees, call by call, what changed: ClientIPFromXFF now panics when given no prefixes, ClientIPFromHeader gained optional prefixes, and ClientIPFromXFFTrustedProxies still reads only X-Forwarded-For.",
+      "mustShow": [
+        "ClientIPFromXFF() with no prefixes used to return the rightmost X-Forwarded-For entry. It now panics at startup with a message that points to ClientIPFromXFFTrustedProxies(1).",
+        "For a single local proxy, the doc comment now says to pass its address, e.g. ClientIPFromXFF(\"127.0.0.1/32\", \"::1/128\").",
+        "ClientIPFromHeader takes optional trustedIPPrefixes: with prefixes, the header is read only from peers inside them, otherwise r.RemoteAddr is the client IP. Without prefixes it behaves as before.",
+        "ClientIPFromXFFTrustedProxies is unchanged. It reads only X-Forwarded-For and never inspects r.RemoteAddr, so a firewall must keep direct clients out.",
+        "An invalid prefix makes ClientIPFromXFF and ClientIPFromHeader panic at startup through mustParsePrefixes."
+      ],
+      "objects": [
+        "ClientIPFromXFF: middleware/client_ip.go",
+        "ClientIPFromHeader: middleware/client_ip.go",
+        "ClientIPFromXFFTrustedProxies: middleware/client_ip.go",
+        "mustParsePrefixes: middleware/client_ip.go",
+        "untrustedPeer: middleware/client_ip.go"
+      ],
+      "beats": [
+        "The table lists the calls in rows: ClientIPFromXFF with prefixes, ClientIPFromXFF with none, ClientIPFromHeader without prefixes, ClientIPFromHeader with prefixes, and ClientIPFromXFFTrustedProxies. Each row has a before and an after column.",
+        "ClientIPFromXFF with prefixes: before, it read X-Forwarded-For from any peer. After, it reads it only from a peer inside the prefixes, and any other peer is the client IP.",
+        "ClientIPFromXFF with no prefixes: before, it took the rightmost entry. After, it panics at startup and the message points to ClientIPFromXFFTrustedProxies(1), or you pass the proxy's address such as 127.0.0.1/32.",
+        "ClientIPFromHeader gets a new trustedIPPrefixes argument. With it, the same untrustedPeer check applies. Without it, the row stays unchanged and still relies on the network layer.",
+        "ClientIPFromXFFTrustedProxies stays unchanged: it reads only X-Forwarded-For and does not check r.RemoteAddr, so it is still meant for proxies whose IPs you don't know.",
+        "An invalid CIDR panics at startup in both prefix-taking calls, because both now use mustParsePrefixes."
+      ]
+    }
+  ],
+  "skipped": "I left out the tests (the new TestAdvisory_GHSA_j6qf_3m9c_vwj3 and TestClient_TrustedPeer, plus existing tests that now set r.RemoteAddr) and the agent's report doesn't say whether they were run. Also skipped: the ClientIPFromRemoteAddr refactor onto parseRemoteAddr (no behaviour change), the zone stripping that lets link-local peers match a prefix, the benchmark comment, and the example note that the Cloudflare CIDRs are a partial list. The README was not changed and still shows ClientIPFromHeader(\"CF-Connecting-IP\") with no prefixes."
+}
