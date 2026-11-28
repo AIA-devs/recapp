@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "export-files",
+  "template": "tree",
+  "title": "The files of the export feature",
+  "summary": "Three new files under src/export, two changed files, one deleted helper and a test folder that moved; forty other files were not touched.",
+  "look": "list",
+  "nodes": [
+    {"id": "src", "kind": "folder", "label": "src", "children": [
+      {"id": "export", "kind": "folder", "label": "export", "sublabel": "new feature", "change": "added", "children": [
+        {"id": "export-index", "kind": "file", "label": "index.ts", "sublabel": "entry point", "change": "added", "ref": [{"file": "src/export/index.ts"}]},
+        {"id": "export-csv", "kind": "file", "label": "csv.ts", "sublabel": "writes CSV", "change": "added", "ref": [{"file": "src/export/csv.ts"}]},
+        {"id": "export-pdf", "kind": "file", "label": "pdf.ts", "sublabel": "writes PDF", "change": "added", "ref": [{"file": "src/export/pdf.ts"}]}
+      ]},
+      {"id": "api", "kind": "folder", "label": "api", "children": [
+        {"id": "routes-ts", "kind": "file", "label": "routes.ts", "sublabel": "GET /orders/export", "change": "changed", "ref": [{"file": "src/api/routes.ts"}]}
+      ]},
+      {"id": "orders", "kind": "folder", "label": "orders", "children": [
+        {"id": "orders-service", "kind": "file", "label": "service.ts", "sublabel": "streams orders", "change": "changed", "ref": [{"file": "src/orders/service.ts"}]},
+        {"id": "orders-tests-old", "kind": "folder", "label": "__tests__", "sublabel": "moved to test/orders", "change": "removed"}
+      ]},
+      {"id": "utils", "kind": "folder", "label": "utils", "children": [
+        {"id": "format-csv", "kind": "file", "label": "format-csv.ts", "sublabel": "old helper", "change": "removed", "note": "A hand-written CSV helper. The export folder replaces it."}
+      ]},
+      {"id": "src-other", "label": "34 other files", "sublabel": "not touched"}
+    ]},
+    {"id": "test", "kind": "folder", "label": "test", "children": [
+      {"id": "test-orders", "kind": "folder", "label": "orders", "sublabel": "moved from src/orders/__tests__", "change": "added", "collapsed": true, "children": [
+        {"id": "service-test", "kind": "file", "label": "service.test.ts"},
+        {"id": "export-test", "kind": "file", "label": "export.test.ts", "change": "added"}
+      ]},
+      {"id": "test-other", "label": "6 other files", "sublabel": "not touched"}
+    ]}
+  ],
+  "steps": [
+    {"part": "Overview", "title": "Seven files changed", "say": "The export feature touches seven files and moves one test folder. The numbers count the lines added and removed.", "set": {"export-index": {"badge": "+18"}, "export-csv": {"badge": "+120"}, "export-pdf": {"badge": "+164"}, "routes-ts": {"badge": "+9 −1"}, "orders-service": {"badge": "+22 −4"}, "format-csv": {"badge": "−57"}, "export-test": {"badge": "+88"}}},
+    {"say": "The new code lives in one new folder, export, with an entry point and one file for each format.", "focus": ["export"], "callout": [{"at": "export", "text": "Three new files"}]},
+    {"say": "Two existing files changed: the routes add an export endpoint, and the order service learns to stream its results.", "focus": ["routes-ts", "orders-service"]},
+    {"say": "The old CSV helper in utils is deleted, because the export folder now writes CSV itself.", "focus": ["format-csv"], "pulse": ["format-csv"]},
+    {"part": "Tests", "say": "The order tests moved out of the source folder into the test folder, and gained a test for the export.", "expand": ["test-orders"], "focus": ["orders-tests-old", "test-orders"], "callout": [{"at": "test-orders", "text": "Same tests, new place, one new file"}]},
+    {"title": "Forty files untouched", "say": "The other forty files of the project were not touched by this change.", "collapse": ["export"], "focus": ["src-other", "test-other"]}
+  ]
+}

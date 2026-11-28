@@ -1,0 +1,187 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "Hub with twelve edges, right",
+ "direction": "right",
+ "nodes": [
+  {
+   "id": "hub",
+   "kind": "service",
+   "label": "Hub service",
+   "sublabel": "routes everything"
+  },
+  {
+   "id": "s0",
+   "kind": "user",
+   "label": "Spoke 1"
+  },
+  {
+   "id": "s1",
+   "kind": "client",
+   "label": "Spoke 2"
+  },
+  {
+   "id": "s2",
+   "kind": "service",
+   "label": "Spoke 3"
+  },
+  {
+   "id": "s3",
+   "kind": "function",
+   "label": "Spoke 4"
+  },
+  {
+   "id": "s4",
+   "kind": "worker",
+   "label": "Spoke 5"
+  },
+  {
+   "id": "s5",
+   "kind": "agent",
+   "label": "Spoke 6"
+  },
+  {
+   "id": "s6",
+   "kind": "database",
+   "label": "Spoke 7"
+  },
+  {
+   "id": "s7",
+   "kind": "cache",
+   "label": "Spoke 8"
+  },
+  {
+   "id": "s8",
+   "kind": "storage",
+   "label": "Spoke 9"
+  },
+  {
+   "id": "s9",
+   "kind": "queue",
+   "label": "Spoke 10"
+  },
+  {
+   "id": "s10",
+   "kind": "file",
+   "label": "Spoke 11"
+  },
+  {
+   "id": "s11",
+   "kind": "external",
+   "label": "Spoke 12"
+  }
+ ],
+ "edges": [
+  {
+   "from": "s0",
+   "to": "hub",
+   "label": "in 1"
+  },
+  {
+   "from": "hub",
+   "to": "s1",
+   "label": "out 2"
+  },
+  {
+   "from": "s2",
+   "to": "hub",
+   "label": "in 3"
+  },
+  {
+   "from": "hub",
+   "to": "s3",
+   "label": "out 4"
+  },
+  {
+   "from": "s4",
+   "to": "hub",
+   "label": "in 5"
+  },
+  {
+   "from": "hub",
+   "to": "s5",
+   "label": "out 6"
+  },
+  {
+   "from": "s6",
+   "to": "hub",
+   "label": "in 7"
+  },
+  {
+   "from": "hub",
+   "to": "s7",
+   "label": "out 8"
+  },
+  {
+   "from": "s8",
+   "to": "hub",
+   "label": "in 9"
+  },
+  {
+   "from": "hub",
+   "to": "s9",
+   "label": "out 10"
+  },
+  {
+   "from": "s10",
+   "to": "hub",
+   "label": "in 11"
+  },
+  {
+   "from": "hub",
+   "to": "s11",
+   "label": "out 12"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Hub."
+  },
+  {
+   "say": "Fan.",
+   "send": [
+    {
+     "path": [
+      "s0",
+      "hub",
+      "s1"
+     ],
+     "label": "req"
+    },
+    {
+     "path": [
+      "s2",
+      "hub",
+      "s3"
+     ],
+     "label": "req",
+     "with": "previous"
+    },
+    {
+     "path": [
+      "hub",
+      "s5"
+     ],
+     "label": "fanout",
+     "tone": "event",
+     "with": "previous"
+    },
+    {
+     "path": [
+      "hub",
+      "s7"
+     ],
+     "label": "fanout",
+     "tone": "event",
+     "with": "previous"
+    }
+   ],
+   "set": {
+    "hub": {
+     "status": "busy",
+     "badge": "12 links"
+    }
+   }
+  }
+ ]
+}

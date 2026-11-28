@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "dashboard-parallel-requests",
+  "template": "timeline",
+  "title": "The dashboard loads its data in parallel",
+  "summary": "The three requests of the dashboard used to run one after another. They now start together, and the first paint moves from 900 to 480 ms.",
+  "unit": "ms",
+  "lanes": [
+    {"id": "me", "label": "GET /me", "sublabel": "user and settings", "ref": [{"file": "api/src/routes/me.ts"}]},
+    {"id": "orders", "label": "GET /orders", "sublabel": "last 20 orders", "ref": [{"file": "api/src/routes/orders.ts"}]},
+    {"id": "stats", "label": "GET /stats", "sublabel": "totals of the month", "ref": [{"file": "api/src/routes/stats.ts"}]},
+    {"id": "render", "label": "Render", "sublabel": "in the browser"}
+  ],
+  "spans": [
+    {"id": "me-call", "lane": "me", "label": "user", "start": 0, "end": 120, "note": "Loads the user. Nothing else needs it, but the old code waited for it."},
+    {"id": "orders-call", "lane": "orders", "label": "orders", "start": 120, "end": 420},
+    {"id": "stats-call", "lane": "stats", "label": "stats", "start": 420, "end": 780, "note": "Sums the orders of the month. The slowest of the three.", "data": {"rows scanned": 48000}},
+    {"id": "render-call", "lane": "render", "label": "render", "start": 780, "end": 900, "ref": [{"file": "web/src/dashboard/Dashboard.tsx", "symbol": "Dashboard"}]}
+  ],
+  "events": [
+    {"id": "paint", "lane": "render", "label": "first paint", "time": 900},
+    {"id": "budget", "label": "budget 500 ms", "time": 500, "note": "The page should paint within half a second on a normal connection."}
+  ],
+  "steps": [
+    {"part": "Before", "say": "This is how the dashboard loaded before the change. Each request waited for the one before it to finish."},
+    {"say": "At 420 milliseconds the user and the orders have arrived, but the stats request has only just started.", "now": 420, "focus": ["orders-call", "stats-call"]},
+    {"say": "The page can paint only at 900 milliseconds, well past the budget of half a second.", "now": 900, "set": {"budget": {"status": "error"}}, "callout": [{"at": "paint", "text": "900 ms, budget 500 ms"}], "pulse": ["paint"]},
+    {"part": "The fix", "say": "The fix starts the three requests together, because none of them needs the answer of another. The clock goes back to zero.", "now": 0, "times": {"orders-call": {"start": 0, "end": 300}, "stats-call": {"start": 0, "end": 360}, "render-call": {"start": 360, "end": 480}, "paint": {"time": 480}}, "mark": {"orders-call": "changed", "stats-call": "changed"}, "callout": [{"at": "stats-call", "text": "Started together with Promise.all"}], "focus": ["me-call", "orders-call", "stats-call"]},
+    {"title": "From 900 to 480 ms", "say": "Now the slowest request decides when the page can render. It paints at 480 milliseconds, inside the budget.", "now": 480, "set": {"budget": {"status": "ok"}}, "pulse": ["paint"]},
+    {"part": "What is left", "say": "The stats request is now the whole wait. It is the next thing to make faster.", "set": {"stats-call": {"badge": "slowest"}}, "focus": ["stats-call"], "camera": ["stats", "render"]}
+  ]
+}

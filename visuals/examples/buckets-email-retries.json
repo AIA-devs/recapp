@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "email-retries",
+  "template": "buckets",
+  "title": "Confirmation emails retry, then wait for a person",
+  "summary": "A mailer worker sends confirmation emails from a queue. A failed email waits and is tried again, and after three failures it goes to a dead-letter list.",
+  "buckets": [
+    {"id": "queue", "kind": "queue", "label": "Outbox", "sublabel": "SQS", "capacity": 5, "holds": ["m1", "m2", "m3"], "ref": [{"file": "worker/src/queues.ts", "line": 4}]},
+    {"id": "worker", "kind": "worker", "label": "Mailer", "capacity": 1, "note": "Sends one email at a time through the email provider.", "ref": [{"file": "worker/src/mailer.ts", "symbol": "sendConfirmation"}]},
+    {"id": "retry", "kind": "queue", "label": "Retry later", "sublabel": "waits 30 s", "change": "added", "note": "A failed email waits here before it goes back to the mailer."},
+    {"id": "sent", "kind": "list", "label": "Sent"},
+    {"id": "dead", "kind": "list", "label": "Dead letters", "sublabel": "for a person", "hidden": true, "change": "added", "note": "Emails that failed three times. Support sees them on a dashboard.", "data": {"max attempts": 3}}
+  ],
+  "items": [
+    {"id": "m1", "label": "Order 1041"},
+    {"id": "m2", "label": "Order 1042", "note": "The provider refuses this address three times in a row."},
+    {"id": "m3", "label": "Order 1043"},
+    {"id": "m4", "label": "Order 1044"},
+    {"id": "m5", "label": "Order 1045"}
+  ],
+  "steps": [
+    {"part": "Sending", "say": "Every confirmation email waits in the outbox queue. One mailer worker sends them, one at a time."},
+    {"say": "The mailer takes the first email, and the others move up.", "holds": {"worker": ["m1"]}, "set": {"worker": {"status": "busy"}}, "focus": ["queue", "worker"]},
+    {"say": "That email is sent. The mailer takes the next one.", "holds": {"sent": ["m1"], "worker": ["m2"]}, "set": {"m1": {"status": "ok"}}},
+    {"part": "Retries", "say": "The provider refuses order 1042. Before this change the email was lost. Now it waits thirty seconds and is tried again.", "holds": {"retry": ["m2"], "worker": ["m3"]}, "set": {"m2": {"status": "error", "badge": "try 1"}}, "focus": ["retry"], "callout": [{"at": "retry", "text": "Waits thirty seconds, then goes back"}]},
+    {"say": "Order 1043 is sent. The waiting email goes back through the outbox to the mailer for its second try.", "holds": {"sent": ["m1", "m3"], "worker": ["m2"]}, "via": {"m2": ["queue"]}, "set": {"m3": {"status": "ok"}, "m2": {"status": "active", "badge": "try 2"}}, "pulse": ["worker"]},
+    {"title": "After three tries it stops", "say": "The email fails again, and on its third failure it goes to the dead letters, where a person looks at it.", "camera": ["worker", "dead"], "show": ["dead"], "holds": {"dead": ["m2"], "queue": ["m4"]}, "set": {"m2": {"status": "error", "badge": "try 3"}, "dead": {"badge": "1 email"}, "worker": {"status": null}}, "focus": ["dead"]},
+    {"part": "Summary", "say": "A new order came in meanwhile, and the queue keeps moving. One bad address no longer blocks the emails behind it.", "camera": "all", "holds": {"worker": ["m4"], "queue": ["m5"]}, "set": {"worker": {"status": "busy"}}}
+  ]
+}
