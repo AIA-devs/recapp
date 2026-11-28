@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { NEW_AGENT_ID } from "../../../src/agents/agent-names.js";
+import { NEW_AGENT_ID, ORIGIN_FALLBACK_NAME } from "../../../src/agents/agent-names.js";
 import type { LocalAgent } from "../../../src/agents/types.js";
 import { COLLECT_MODE } from "../../../src/changes/feedback.js";
 import { routeFor, type Plan } from "../../../src/changes/handoff.js";
@@ -30,7 +30,8 @@ export function agentTag(agent: LocalAgent): Label {
 
 export function agentLabel(agent: LocalAgent): string {
   if (agent.id === NEW_AGENT_ID) return agent.name;
-  return agent.origin ? `${agent.name} (this thread)` : agent.name;
+  if (!agent.origin) return agent.name;
+  return agent.name === ORIGIN_FALLBACK_NAME ? "This thread" : `${agent.name} (this thread)`;
 }
 
 function counted(count: number, one: string, many: string): string {
@@ -39,6 +40,7 @@ function counted(count: number, one: string, many: string): string {
 
 export function sendLabel(changes: number, agents: number): string {
   if (changes === 0) return "Send";
+  if (agents === 0) return `Send ${counted(changes, "change", "changes")}`;
   return `Send ${counted(changes, "change", "changes")} to ${counted(agents, "agent", "agents")}`;
 }
 

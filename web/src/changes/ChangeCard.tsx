@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState, type FormEvent } from "react";
+import { ORIGIN_FALLBACK_NAME } from "../../../src/agents/agent-names.js";
 import { isSendable } from "../../../src/changes/shape.js";
 import type { ChangeAgent, ChangeRequest, ChangeStatus } from "../../../src/changes/types.js";
 import { placeOf } from "../../../src/conversation/moment.js";
@@ -105,8 +106,14 @@ function Editor({ change, onDone }: { change: ChangeRequest; onDone: () => void 
 
 export function agentName(agent: ChangeAgent | null): string {
   if (!agent) return "the agent";
-  if (agent.kind === "thread") return `${agent.name} (this thread)`;
+  if (agent.kind === "thread") return agent.name === ORIGIN_FALLBACK_NAME ? "this thread" : `${agent.name} (this thread)`;
   return agent.name;
+}
+
+export function agentSubject(agent: ChangeAgent | null): string {
+  if (agent?.kind === "new") return "A new agent";
+  const name = agentName(agent);
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
 function Progress({ status, agent }: { status: ChangeStatus; agent: ChangeAgent | null }) {
@@ -114,7 +121,7 @@ function Progress({ status, agent }: { status: ChangeStatus; agent: ChangeAgent 
     return (
       <p className="ask-state" data-testid="change-state">
         <span className="spinner" aria-hidden="true" />
-        {agent?.kind === "new" ? "A new agent" : agentName(agent)} is carrying this out…
+        {agentSubject(agent)} is carrying this out…
       </p>
     );
   }
