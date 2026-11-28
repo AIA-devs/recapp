@@ -27,7 +27,7 @@ To recap a thread:
 
 1. In the Claude Code thread you want to look back on, type `/recapp`.
 2. The agent runs `recapp start` and gives you a link such as `http://localhost:4821/r/1a2b3c4d`. Open it in your browser. The page follows the preparation by itself: the agent's thread has to finish its turn first, then a copy of the thread reads it. On a long thread, reading takes ten minutes or more, and the page shows how long each step has been running.
-3. When it is ready, the show plays like a video: the narration tells what you asked for and what you got, and the screen shows the real product, with a cursor clicking through it, or a diagram where there is nothing to click. It stops at the end of every point; Space plays and pauses, and the timeline seeks.
+3. When it is ready, the show plays like a video: the narration tells what you asked for and what you got, and the screen shows the real product, with a cursor clicking through it, or a diagram where there is nothing to click. The narration is spoken when a voice is set up (see [Voice](#voice)). The show goes straight on from one point to the next after a pause of two seconds, and stops only at its end or when you pause, ask or use the live page; Space plays and pauses, and the timeline seeks.
 4. Beside it, the Brief tab lists each thing you asked for with its status (done, done differently, partly done, not done, not checked), what was decided without you, how to run the result, and the risks. The Ask tab takes questions about the work at any moment of the show.
 
 Your thread is not changed: RECAPP works on a copy of it. Recaps stay in `~/.recapp`, and `recapp status` lists them.
@@ -39,8 +39,9 @@ Your thread is not changed: RECAPP works on a copy of it. Recaps stay in `~/.rec
 3. The copy writes the brief: each request and what came of it, the decisions made along the way, how to run the result, likely questions with answers, and the risks. Only what the person wrote counts as a request. User turns a harness sends are left out: those RECAPP can recognise by how they start (a delegated task's report in T3 Code, a pull request update, a context handoff, RECAPP's own prompts) before the copy sees the list, and the others, such as scheduled prompts, by the copy, which names them. Each message is listed for the copy by its beginning only, since the copy holds the whole thread already, and every call to the copy uses one answer schema, so the cached thread is not written again for each step.
 4. The copy writes the show: a few points, each a list of things to say and actions to take in the browser, with a diagram where there is nothing to click.
 5. When the show has browser steps, RECAPP starts the product, drives a real browser through the show and takes a snapshot after every action. The copy gives the command that starts the product in the foreground and the variable that sets its port; RECAPP picks a free port itself, checks that the process answering there is the one it started, and never records anything else. When the project already has a command that puts its data back to a known state, the copy names it, and RECAPP runs it before starting the product only if you allowed that with `--reset`. Products served over https are not supported yet. A step that fails goes back to the copy with what the page contains, and the corrected steps are run again. Then the whole product is stopped.
-6. The page plays the show like a video: captions, snapshots with a moving cursor, a timeline you can seek on, and a pause at the end of every point.
-7. When you ask for something to be different, the copy notes it in the Changes tab with the moment and a picture of the page, and changes nothing. You review the list, edit or remove what you want, and send it. What you read in the review is exactly what runs: if a request was edited or the permission mode changed in the meantime, RECAPP refuses and asks you to read it again. Only then the copy carries the requests out in the project folder, in its own session, and reports what it changed and how it checked it. Afterwards the tab offers a new recap that covers only those changes.
+6. When a voice is set up, every line of narration is spoken once and kept, and the timeline is rebuilt from the real lengths of the recordings.
+7. The page plays the show like a video: spoken narration with captions, snapshots with a moving cursor, a timeline you can seek on, and two seconds between points.
+8. When you ask for something to be different, the copy notes it in the Changes tab with the moment and a picture of the page, and changes nothing. You review the list, edit or remove what you want, and send it. What you read in the review is exactly what runs: if a request was edited or the permission mode changed in the meantime, RECAPP refuses and asks you to read it again. Only then the copy carries the requests out in the project folder, in its own session, and reports what it changed and how it checked it. Afterwards the tab offers a new recap that covers only those changes.
 
 Each agent is supported through an adapter in `src/agents`. An adapter finds the calling thread, reads what the user wrote in it, tells when the thread is idle and asks the copy of the thread a question.
 
@@ -54,6 +55,7 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 | `recapp uninstall` | Remove the skill again. |
 | `recapp start` | Prepare a recap of the thread it is run from. `--session <id>` picks another thread, `--model` and `--language` set how the brief is written. `--reset` lets RECAPP run the project's own data reset command before it shows the product. |
 | `recapp status` | List recaps and where they stand. |
+| `recapp narrate <id>` | Add or redo the spoken narration of a recap prepared earlier, in the voice chosen now, and rebuild its timeline. Nothing else in the recap changes. |
 | `recapp serve` | Run the RECAPP process in the foreground. |
 | `recapp stop` | Stop the RECAPP process. |
 
@@ -68,6 +70,24 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 | `RECAPP_ALLOW_RESET` | not set | Set to `1` where `recapp start` is run to allow the data reset for that recap, the same as `--reset`. The local process itself never reads it. |
 | `RECAPP_LIVE_IDLE_MS` | `600000` | How long the live page of a recap may go unused before its product and browser are stopped. |
 | `RECAPP_REMOTE_CHANGES` | unset | `1` lets a viewer with the key send change requests to the copy, and start the recap of that work, from another machine. Without it only this machine can. |
+
+## Voice
+
+RECAPP speaks the narration with ElevenLabs and keeps every recording, so a sentence is paid for once however often a show is played or prepared again.
+
+- The key goes into `elevenlabs.key` in the RECAPP home (`~/.recapp/elevenlabs.key`, readable by you only: `chmod 600`), or into `ELEVENLABS_API_KEY` where the RECAPP process starts. RECAPP reads it by itself and never sends it to the browser. Without a key the show plays with captions only, and the narration stage says so.
+- Recordings are kept in `voice/` in the RECAPP home, one file per sentence, named by a hash of the voice service, model, voice, language and text. The same text in the same voice is never asked for again.
+- At most 12,000 characters are spoken per recap. What comes after that plays without voice, and the narration stage says how much.
+- The page offers three voices: Brian (the default), Matilda and River. The choice beside the speaker control is kept in `voice.json` in the RECAPP home, applies to every recap prepared after it, and narrates the open recap again; going back to a voice used before takes the recordings from the cache. `GET /api/voice` and `PUT /api/voice` read and change it.
+- The sound control mutes the narration and sets its volume. If the browser refuses to start the sound, the page shows a control that turns it on.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ELEVENLABS_API_KEY` | the key file | The ElevenLabs key, read before `elevenlabs.key`. |
+| `RECAPP_VOICE` | not set | `off` turns the voice off, `fake` uses a tone of the right length instead of ElevenLabs, for tests. |
+| `RECAPP_VOICE_ID` | the chosen voice | An ElevenLabs voice id that wins over the choice in the page. |
+| `RECAPP_VOICE_MODEL` | `eleven_flash_v2_5` | The model that speaks. |
+| `RECAPP_TRANSCRIBE_MODEL` | `scribe_v2` | The model that turns spoken questions into text. |
 
 ## Access from other machines
 
@@ -86,7 +106,9 @@ npm run e2e
 
 `npm run build` compiles the local process into `dist/` and builds the web app from `web/` into `dist/web/`, which the local process serves at `/` and `/r/<id>`. `npm test` builds everything and runs the unit tests. `npm run e2e` runs the whole pipeline on a real Claude Code thread that builds a feature in the demo project. See [demo/README.md](demo/README.md).
 
-`npm run e2e` recaps a copy of the demo thread with two turns the person did not write added to it, a delegated task's report and a scheduled prompt, and fails if either reaches the brief. `npm run e2e:install` installs the skill into a temporary project, runs Claude Code there headlessly with the prompt `/recapp` and a stand-in `recapp` on the PATH, and fails unless the skill made it run `recapp start` from inside the session.
+`npm run e2e` recaps a copy of the demo thread with two turns the person did not write added to it, a delegated task's report and a scheduled prompt, and fails if either reaches the brief. `npm run e2e` runs RECAPP with the fake voice: it checks that every line of narration has a recording, that the timeline is the sum of the recordings, beats and pauses, that the show plays through every point, that the sound stays within 150 ms of the clock after play, pause, seeking and a point change, that narrating the same show again asks for nothing new, and that a voice switch and back gives other recordings and then the first ones from the cache. `npm run e2e:voice` (the same as `npm run e2e -- --voice real`) is the only check that calls ElevenLabs: it speaks one sentence of 76 characters through `recapp narrate` and the recordings route, with the key from `~/.recapp/elevenlabs.key` or `ELEVENLABS_API_KEY`.
+
+`npm run e2e:install` installs the skill into a temporary project, runs Claude Code there headlessly with the prompt `/recapp` and a stand-in `recapp` on the PATH, and fails unless the skill made it run `recapp start` from inside the session.
 
 `npm run showcase` prepares `.recapp/showcase/`, a RECAPP home that holds a finished recap of the demo thread, making the thread and the recap first if they are missing, and prints the command that serves that home on the port in `PORT` and the path of the recap page. It is the product to show when RECAPP itself is recapped. It checks that the command serves the recap while a RECAPP process on port 4821, if one runs, keeps running untouched.
 
@@ -94,11 +116,11 @@ The show is recorded with Playwright. If its browser is missing, run `npx playwr
 
 ### Web app
 
-The page is a React app in `web/`, built with Vite. The logic of the player is not in React: `src/player/` decides what is on screen at any moment of the timeline (the frame before or after an action, the cursor, the outline, the click ring, the sentence of narration), steps between beats and points, stops at the end of every point, and maps keys to actions. It takes its time from a clock with `now`, `playing`, `play`, `pause`, `seek`, `tick` and `stopped`, and narration from a cue source that today estimates sentence times from their length. It has unit tests next to it.
+The page is a React app in `web/`, built with Vite. The logic of the player is not in React: `src/player/` decides what is on screen at any moment of the timeline (the frame before or after an action, the cursor, the outline, the click ring, the sentence of narration), steps between beats and points, plays on through the pause between points, and maps keys to actions. It takes its time from a clock with `now`, `playing`, `play`, `pause`, `seek`, `tick` and `stopped`. Captions are timed by each sentence's share of its recording, or of the beat when there is none. `src/player/narration.ts` decides which recording should be heard at a moment, when to start one a little early so it is heard on time, and when one that is more than 150 ms away from the clock is put back in step; `web/src/player/useNarration.ts` applies that to the page's audio. It has unit tests next to it.
 
 The recap page stacks three providers around the stage and the side panel, so both share one show: `ShowProvider` (`web/src/player/ShowProvider.tsx`) holds the player, `ReturnProvider` (`web/src/player/ReturnToShow.tsx`) holds the moment to go back to, and `LiveProvider` (`web/src/live/LiveProvider.tsx`) holds the live page. A tab or the stage uses them through these hooks, each `null` while there is nothing to hold yet:
 
-- `useMoment()` returns `{ state, frame }`: the time and status (`loading`, `paused`, `playing`, `waiting`, `ended`), and what is on screen: point, beat, caption, picture, address. It changes on every frame.
+- `useMoment()` returns `{ state, frame }`: the time and status (`loading`, `paused`, `playing`, `ended`), and what is on screen: point, beat, caption, picture, address. It changes on every frame.
 - `useShowControls()` returns `{ player, show, images, suspendKeys }`. `player.pause()`, `player.seek(ms)`, `player.playFrom(ms)` and `player.playPoint(index)` drive the show. `suspendKeys()` turns the show's keyboard shortcuts off until the function it returns is called, for a tab or a live page that takes typing.
 - `useLive()` returns `{ status, connected, view, showLive, showSnapshots }`, or `null` when the recap is not ready or its show has no browser steps. `status` is the last `LiveStatus` of the live session, `connected` says whether its stream is open, and `view` is what the stage shows: `show`, `going` (the page is being brought to the moment on screen) or `live`. `showLive()` pauses the show and puts the live page on the stage as it is, without bringing it to any snapshot; the Ask tab calls it when an answer to a question this tab asked gets an action, so the viewer watches the copy act. `showSnapshots()` puts the snapshots back and leaves the show paused. Nothing else switches the stage by itself: when the page is off the show, the frame only says so, and clicking that note shows it.
 
