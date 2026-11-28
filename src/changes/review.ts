@@ -1,5 +1,6 @@
 import { markPrompt } from "../agents/mark.js";
 import { COLLECT_MODE, feedbackText } from "./feedback.js";
+import { agentPrompts, promptsOf, routeFor, type AgentPrompt, type HandoffRecap, type Plan, type Route } from "./handoff.js";
 import { workPrompt, type PromptRecap, type WorkRules } from "./prompt.js";
 import { isSendable } from "./shape.js";
 import type { ChangeRequest, Mismatch } from "./types.js";
@@ -19,6 +20,9 @@ export interface Frozen {
   prompt: string;
   mode: string;
   summary: string;
+  routes: Route[];
+  prompts: Record<string, string>;
+  handoffs: AgentPrompt<ChangeRequest>[];
 }
 
 export function leftOutByDefault(changes: readonly ChangeRequest[]): Set<string> {
@@ -29,10 +33,25 @@ export function sentPrompt(recap: PromptRecap, changes: ChangeRequest[], rules: 
   return markPrompt(workPrompt(recap, changes, rules));
 }
 
-export function freeze(recap: PromptRecap, changes: readonly ChangeRequest[], left: ReadonlySet<string>, settings: WorkSettings): Frozen {
+export function freeze(
+  recap: HandoffRecap,
+  changes: readonly ChangeRequest[],
+  left: ReadonlySet<string>,
+  settings: WorkSettings,
+  plan: Plan | null = null,
+  chosen: ReadonlyMap<string, string> = new Map(),
+): Frozen {
   const items = changes.filter((change) => isSendable(change) && !left.has(change.id));
-  const prompt = items.length === 0 ? "" : settings.mode === COLLECT_MODE ? feedbackText(recap, items) : sentPrompt(recap, items, settings);
-  return { items, prompt, mode: settings.mode, summary: settings.summary };
+  const frozen: Frozen = { items, prompt: "", mode: settings.mode, summary: settings.summary, routes: [], prompts: {}, handoffs: [] };
+  if (items.length === 0) return frozen;
+  if (settings.mode === COLLECT_MODE) return { ...frozen, prompt: feedbackText(recap, items) };
+  if (!plan) return frozen;
+  const routes = items.map((item) => {
+    const planned = routeFor(plan.routes, item.id, plan.agents);
+    return { id: item.id, agent: chosen.get(item.id) ?? planned.agent, brief: planned.brief };
+  });
+  const handoffs = agentPrompts(recap, items, routes, plan.agents, settings) ?? [];
+  return { ...frozen, routes, prompts: promptsOf(handoffs), handoffs };
 }
 
 export function differences(reviewed: readonly Reviewed[], current: readonly ChangeRequest[]): Mismatch[] {

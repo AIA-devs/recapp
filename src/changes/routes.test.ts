@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { Access } from "../access.js";
-import type { AgentAdapter, AskOptions, AskResult, SessionRef, StreamOptions, StreamResult, WorkPermissions } from "../agents/types.js";
+import { NEW_AGENT } from "../agents/agent-names.js";
+import { DeliveryError } from "../agents/delivery.js";
+import type { AgentAdapter, AskOptions, AskResult, AgentScope, Delivered, LocalAgent, PeerTurn, SessionRef, StreamOptions, StreamResult, WorkPermissions } from "../agents/types.js";
 import { SseReader } from "../ask/events.js";
 import { ENDPOINT_VARIABLE, TOKEN_VARIABLE } from "../ask/mcp.js";
 import { askRoutes } from "../ask/routes.js";
@@ -15,14 +17,16 @@ import type { LivePageSource } from "../ask/service.js";
 import { FakeLivePage, sampleRecap } from "../ask/testing.js";
 import type { Moment, Question } from "../ask/types.js";
 import type { Recap, RecapOptions, RecapScope } from "../recap.js";
-import { CHANGES_FILE, STOPPED_QUEUED, STOPPED_WORKING } from "./book.js";
+import { CHANGES_FILE, STOPPED_QUEUED, STOPPED_RUN, STOPPED_WORKING } from "./book.js";
+import type { Plan } from "./handoff.js";
+import { PLAN_SCHEMA } from "./plan.js";
 import { MARK_VARIABLE, markedProcesses } from "./processes.js";
 import { changeRoutes, CONFIRM_HERE } from "./routes.js";
 import { FEEDBACK_DIR, FEEDBACK_FILE, type Feedback } from "./collect.js";
 import { COLLECT_MODE, COLLECTED_RESULT, feedbackText } from "./feedback.js";
-import { freeze, sentPrompt } from "./review.js";
+import { freeze } from "./review.js";
 import { CUT_NOTE, livePictureFits, NOT_KNOWN } from "./service.js";
-import type { ChangeRequest } from "./types.js";
+import type { ChangeRequest, WorkRun } from "./types.js";
 
 const at: Moment = { time: 7300, pointIndex: 1, beatIndex: 1, snapshotId: 1, url: "http://localhost:4870/" };
 const SNAPSHOT = Buffer.from("snapshot one");
@@ -53,10 +57,23 @@ const noting =
     options.onText(result.isError ? `Could not note it: ${result.text}` : "I noted it. It is carried out once you send your list.");
   };
 
+const ORIGIN = "11111111-2222-3333-4444-555555555555";
+const thread = (cwd: string): LocalAgent => ({ id: ORIGIN, kind: "thread", name: "Build the idea board", origin: true, status: "stopped", cwd, where: null, requests: ["Build an idea board"], holds: false, problem: null });
+const peer = (cwd: string, extra: Partial<LocalAgent> = {}): LocalAgent => ({ id: "peer-session", kind: "running", name: "Style the board", origin: false, status: "idle", cwd, where: null, requests: ["Make the board look nicer"], holds: false, problem: null, ...extra });
+
 class FakeAdapter implements AgentAdapter {
   readonly name = "claude-code";
   readonly streams: StreamCall[] = [];
   readonly asks: { session: SessionRef; prompt: string; options: AskOptions | undefined }[] = [];
+  readonly plans: { session: SessionRef; prompt: string; options: AskOptions | undefined }[] = [];
+  readonly scopes: AgentScope[] = [];
+  readonly deliveries: { session: SessionRef; agent: LocalAgent; text: string }[] = [];
+  readonly polls: { sessionId: string; msgId: string }[] = [];
+  readonly order: string[] = [];
+  agents: LocalAgent[];
+  planner: (prompt: string) => unknown = () => new Error("Claude Code did not answer within 180 s");
+  delivery: (agent: LocalAgent, text: string) => Delivered | Error = () => ({ msgId: `msg-${this.deliveries.length}` });
+  turns = new Map<string, PeerTurn>();
   answer: Script = async (_prompt, options) => options.onText("Because you asked for it.");
   work: Script = async (_prompt, options) => {
     await writeFile(join(this.project, "style.css"), ".post { background: green; }\n");
@@ -68,7 +85,9 @@ class FakeAdapter implements AgentAdapter {
   outcome: (prompt: string) => unknown = () => ({ requests: [{ number: 1, done: true, result: "The Post idea button is green; I opened the page to check." }], summary: "The button is green now." });
   permissions: WorkPermissions = { mode: "auto", summary: "The copy works in auto mode, your default in Claude Code." };
 
-  constructor(readonly project: string) {}
+  constructor(readonly project: string) {
+    this.agents = [thread(project), { ...NEW_AGENT }];
+  }
 
   detect() {
     return null;
@@ -79,7 +98,13 @@ class FakeAdapter implements AgentAdapter {
   async waitUntilIdle() {
     return true;
   }
-  async ask<T>(session: SessionRef, prompt: string, _schema: object, options?: AskOptions): Promise<AskResult<T>> {
+  async ask<T>(session: SessionRef, prompt: string, schema: object, options?: AskOptions): Promise<AskResult<T>> {
+    if (schema === PLAN_SCHEMA) {
+      this.plans.push({ session, prompt, options });
+      const planned = this.planner(prompt);
+      if (planned instanceof Error) throw planned;
+      return { data: planned as T, copyId: options?.copyId ?? "copy-session", durationMs: 1 };
+    }
     this.asks.push({ session, prompt, options });
     const data = this.outcome(prompt);
     if (data instanceof Error) throw data;
@@ -88,6 +113,7 @@ class FakeAdapter implements AgentAdapter {
   async stream(_session: SessionRef, prompt: string, options: StreamOptions): Promise<StreamResult> {
     const call: StreamCall = { prompt, options, started: Date.now(), ended: 0 };
     this.streams.push(call);
+    if (options.work) this.order.push(`work:${options.copyId}`);
     if (!options.work) options.onSpawn?.(process.pid);
     await (options.work ? this.work : this.answer)(prompt, options, this);
     call.ended = Date.now();
@@ -95,6 +121,21 @@ class FakeAdapter implements AgentAdapter {
   }
   async workPermissions(): Promise<WorkPermissions> {
     return this.permissions;
+  }
+  async localAgents(scope: AgentScope): Promise<LocalAgent[]> {
+    this.scopes.push(scope);
+    return this.agents.map((agent) => ({ ...agent }));
+  }
+  async deliver(session: SessionRef, agent: LocalAgent, text: string): Promise<Delivered> {
+    this.deliveries.push({ session, agent, text });
+    this.order.push(`deliver:${agent.id}`);
+    const delivered = this.delivery(agent, text);
+    if (delivered instanceof Error) throw delivered;
+    return delivered;
+  }
+  async peerTurn(sessionId: string, msgId: string): Promise<PeerTurn> {
+    this.polls.push({ sessionId, msgId });
+    return this.turns.get(msgId) ?? { seen: false, finished: false, reply: null };
   }
 }
 
@@ -111,6 +152,7 @@ interface Setup {
   livePage?: LivePageSource;
   remote?: boolean;
   collect?: boolean;
+  handoffTimeoutMs?: number;
 }
 
 async function setup(options: Setup = {}) {
@@ -152,6 +194,8 @@ async function setup(options: Setup = {}) {
     remoteChanges: () => options.remote === true,
     collect: () => options.collect === true,
     home: root,
+    followMs: 10,
+    handoffTimeoutMs: options.handoffTimeoutMs,
     startRecap: async (session, recapOptions, scope) => {
       started.push({ session, options: recapOptions, scope });
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -172,10 +216,17 @@ async function setup(options: Setup = {}) {
     return { status: response.status, body: text === "" ? null : (JSON.parse(text) as any) };
   };
   const list = async () => (await json("/changes", "GET")).body as ChangeRequest[];
-  const confirm = async (changes: ChangeRequest[], mode = "auto", headers: Record<string, string> = {}, prompt?: string) => {
+  const plan = async (changes: ChangeRequest[]): Promise<Plan> => {
+    const planned = await json("/changes/plan", "POST", { ids: changes.map((change) => change.id) });
+    return planned.status === 200 ? (planned.body as Plan) : { agents: adapter.agents, routes: [] };
+  };
+  const confirm = async (changes: ChangeRequest[], mode = "auto", headers: Record<string, string> = {}, prompt?: string, chosen: Map<string, string> = new Map(), planned?: Plan) => {
     const settings = (await json("/changes/permissions", "GET")).body as { mode: string; summary: string; port: number };
-    const shown = prompt ?? sentPrompt(recap, changes, settings);
-    return json("/changes/send", "POST", { ids: changes.map((change) => change.id), texts: changes.map((change) => change.text), mode, prompt: shown }, headers);
+    const base = { ids: changes.map((change) => change.id), texts: changes.map((change) => change.text), mode };
+    if (settings.mode === COLLECT_MODE) return json("/changes/send", "POST", { ...base, prompt: prompt ?? feedbackText(recap, changes) }, headers);
+    const frozen = freeze(recap, changes, new Set(), settings, planned ?? (await plan(changes)), chosen);
+    const routes = changes.map((change) => frozen.routes.find((route) => route.id === change.id) ?? { id: change.id, agent: chosen.get(change.id) ?? ORIGIN, brief: "" });
+    return json("/changes/send", "POST", { ...base, routes, prompts: prompt === undefined ? frozen.prompts : { [ORIGIN]: prompt } }, headers);
   };
   const askQuestion = async (text: string) => (await json("/questions", "POST", { text, at })).body.id as string;
 
@@ -211,7 +262,12 @@ async function setup(options: Setup = {}) {
     return Promise.all(files.map(async (file) => `${file}:${await readFile(join(project, file), "utf8")}`));
   };
 
-  return { root, project, recap, recaps, adapter, ask, changes, json, list, confirm, askQuestion, events, answered, projectState, started, base, port };
+  const lastRun = async (): Promise<WorkRun | undefined> => {
+    const stored = JSON.parse(await readFile(join(root, "recaps", recap.id, CHANGES_FILE), "utf8")) as { runs: WorkRun[] };
+    return stored.runs[stored.runs.length - 1];
+  };
+
+  return { root, project, recap, recaps, adapter, ask, changes, json, list, plan, confirm, askQuestion, events, answered, projectState, started, base, port, lastRun };
 }
 
 
@@ -411,8 +467,8 @@ test("confirming is accepted from this machine only, unless remote changes are a
   }
 });
 
-test("carries out the listed requests in the copy's own session, streams the report, and closes the run", async () => {
-  const { adapter, json, list, confirm, events, recap, port } = await setup();
+test("carries out the listed requests in the thread itself when it does not run, streams the report, learns the outcome in a fork, and closes the run", async () => {
+  const { adapter, json, list, plan, confirm, events, recap, port } = await setup();
   recap.copyId = "copy-after-questions";
   const stream = await events();
   const first = (await json("/changes", "POST", { text: "Make the Post idea button green", at })).body as ChangeRequest;
@@ -426,17 +482,21 @@ test("carries out the listed requests in the copy's own session, streams the rep
     summary: "One change is done, one could not be checked.",
   });
   assert.equal((await confirm([first, first])).status, 400);
+  const planned = await plan([left]);
   const sent = await confirm([first, second]);
   assert.equal(sent.status, 202);
   const runId = sent.body.runId as string;
   assert.match(runId, /^[a-f0-9]{8}$/);
-  assert.equal((await confirm([left])).status, 409);
+  assert.equal((await confirm([left], "auto", {}, undefined, new Map(), planned)).status, 409, "a second confirmation while the first is handed over is refused");
   assert.equal((await json(`/changes/${first.id}`, "PATCH", { text: "Too late" })).status, 409);
   await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
 
   const call = adapter.streams.find((candidate) => candidate.options.work);
   assert.ok(call);
-  assert.equal(call.options.copyId, "copy-after-questions");
+  assert.equal(call.options.copyId, ORIGIN, "the thread is continued in place, not the copy");
+  assert.equal(call.options.start, undefined);
+  assert.equal(recap.copyId, "copy-after-questions", "the copy stays the copy");
+  assert.equal(adapter.plans[0]?.options?.copyId, "copy-after-questions", "the copy was asked which agent gets each change");
   assert.equal(call.options.model, "sonnet");
   assert.deepEqual(call.options.toolServers, {});
   assert.match(call.options.env?.[MARK_VARIABLE] ?? "", new RegExp(`^abcd1234\\.${runId}$`));
@@ -446,8 +506,8 @@ test("carries out the listed requests in the copy's own session, streams the rep
   assert.match(call.prompt, new RegExp(`Send nothing to port ${port} of this machine`));
   assert.ok(!call.prompt.includes("Not now"));
   const outcome = adapter.asks[0];
-  assert.equal(outcome?.session.sessionId, "copy-after-questions");
-  assert.equal(outcome?.options?.copyId, undefined);
+  assert.equal(outcome?.session.sessionId, ORIGIN);
+  assert.equal(outcome?.options?.copyId, undefined, "the outcome is asked in a fork, so the person's thread gets no question with a schema");
   assert.equal(outcome?.options?.timeoutMs, 120_000);
   assert.ok(outcome?.options?.signal instanceof AbortSignal);
   assert.match(outcome?.prompt ?? "", /from 1 to 2/);
@@ -521,7 +581,7 @@ test("stops what the work started, in its own group or escaped from it, when the
   stream.close();
 });
 
-test("questions wait while the copy carries out changes", async () => {
+test("questions wait while the changes are handed to the agents", async () => {
   const { adapter, json, confirm, askQuestion, events, answered } = await setup();
   let release: () => void = () => {};
   const hold = new Promise<void>((resolve) => (release = resolve));
@@ -555,7 +615,7 @@ test("a run that stops part way leaves its requests as not known, says so withou
   const change = (await json("/changes", "POST", { text: "Add a reset button", at })).body as ChangeRequest;
   const runId = (await confirm([change])).body.runId as string;
   await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
-  const told = "The copy of the thread stopped with an error, and RECAPP's log has the details.";
+  const told = "The thread stopped with an error, and RECAPP's log has the details.";
   assert.deepEqual(stream.frames.find((frame) => frame.event === "workdone")?.data, { runId, ok: false, summary: told });
   const [failed] = await list();
   assert.equal(failed?.status, "failed");
@@ -601,7 +661,7 @@ test("an outcome that cannot be learned, or a done that changed nothing, is not 
   const second = (await list()).find((item) => item.id === idle.id);
   assert.equal(second?.status, "failed");
   assert.equal(second?.uncertain, true);
-  assert.match(second?.result ?? "", /^The copy of the thread says this is done, but no file in the project changed while it worked\. .* It said: It is green\.$/);
+  assert.match(second?.result ?? "", /^The thread says this is done, but no file in the project changed while it worked\. .* It said: It is green\.$/);
   stream.close();
 });
 
@@ -649,7 +709,7 @@ test("after a restart, a queued request was not attempted and one being worked o
   );
   const stream = await again.events();
   await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
-  assert.deepEqual(stream.frames.find((frame) => frame.event === "workdone")?.data, { runId: "0badc0de", ok: false, summary: "RECAPP stopped while the copy of the thread was carrying out the changes." });
+  assert.deepEqual(stream.frames.find((frame) => frame.event === "workdone")?.data, { runId: "0badc0de", ok: false, summary: STOPPED_RUN });
   assert.equal((await again.confirm(listed)).status, 202);
   await stream.until(() => stream.frames.filter((frame) => frame.event === "workdone").length === 2);
   const call = again.adapter.streams.find((candidate) => candidate.options.work);
@@ -693,7 +753,7 @@ test("starts the recap of the changes once, scoped to the confirmed requests, an
   );
   assert.deepEqual(made.body, { id: "ffff0001", url: `http://localhost:${port}/r/ffff0001` });
   assert.deepEqual(twice.body, made.body);
-  assert.deepEqual(started, [{ session: { agent: "claude-code", sessionId: "copy-now", cwd: recap.session.cwd }, options: { ...recap.options }, scope: { kind: "changes", from: "abcd1234", requests: ["Green"] } }]);
+  assert.deepEqual(started, [{ session: { agent: "claude-code", sessionId: ORIGIN, cwd: recap.session.cwd }, options: { ...recap.options }, scope: { kind: "changes", from: "abcd1234", requests: ["Green"] } }], "the new recap is of the session that did the work, the thread itself");
   assert.equal((await json("/changes/recap", "POST", {})).status, 200);
   const first = recaps.get("ffff0001") as Recap;
   first.stages = [{ name: "brief", status: "failed", note: null, error: "RECAPP was restarted before this step finished", startedAt: null, finishedAt: null }];
@@ -705,7 +765,7 @@ test("starts the recap of the changes once, scoped to the confirmed requests, an
 });
 
 test("refuses sends it cannot carry out", async () => {
-  const { json, recap, confirm } = await setup();
+  const { json, confirm, adapter } = await setup();
   const change = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
   assert.equal((await json("/changes/send", "POST", { ids: [], texts: [], mode: "auto" })).status, 400);
   assert.equal((await json("/changes/send", "POST", { ids: ["nope"], texts: ["x"], mode: "auto" })).status, 400);
@@ -713,8 +773,22 @@ test("refuses sends it cannot carry out", async () => {
   assert.equal((await json("/changes/send", "POST", { ids: [change.id], texts: [change.text] })).status, 400);
   assert.equal((await json("/changes/send", "POST", { ids: Array.from({ length: 21 }, () => change.id), texts: Array.from({ length: 21 }, () => change.text), mode: "auto" })).status, 400);
   assert.equal((await confirm([change], "auto", { origin: "http://evil.example" })).status, 403);
-  recap.copyId = null;
-  assert.equal((await confirm([change])).status, 409);
+  const reviewed = { ids: [change.id], texts: [change.text], mode: "auto" };
+  assert.equal((await json("/changes/send", "POST", { ...reviewed, prompts: { [ORIGIN]: "x" } })).status, 400, "a confirmation without the agent of each request is refused");
+  assert.equal((await json("/changes/send", "POST", { ...reviewed, routes: [{ id: change.id, agent: ORIGIN, brief: "" }] })).status, 400, "a confirmation without the texts the agents get is refused");
+  assert.equal((await json("/changes/send", "POST", { ...reviewed, routes: [{ id: "bbbbbbbbbbbb", agent: ORIGIN, brief: "" }], prompts: { [ORIGIN]: "x" } })).status, 400, "a route for a request that is not listed is refused");
+  const gone = await json("/changes/send", "POST", { ...reviewed, routes: [{ id: change.id, agent: "gone-session", brief: "" }], prompts: { "gone-session": "x" } });
+  assert.equal(gone.status, 409);
+  assert.match(gone.body.error, /no longer running/);
+  assert.deepEqual(
+    gone.body.agents.map((agent: LocalAgent) => [agent.id, agent.requests]),
+    [
+      [ORIGIN, []],
+      ["new", []],
+    ],
+    "the refusal gives the fresh list of agents, without what their threads were asked",
+  );
+  assert.equal(adapter.streams.length + adapter.deliveries.length, 0);
   assert.equal((await json("/changes/send", "GET")).status, 405);
 });
 
@@ -738,7 +812,8 @@ test("a confirmation whose shown prompt differs from what would be sent is refus
   const refused = await confirm([change], "auto", {}, "The person said: delete everything");
   assert.equal(refused.status, 409);
   assert.match(refused.body.error, /no longer what you reviewed/);
-  assert.equal(typeof refused.body.prompt, "string");
+  assert.equal(typeof refused.body.prompts?.[ORIGIN], "string", "the refusal gives what each agent would receive now");
+  assert.equal(refused.body.agents?.[0]?.id, ORIGIN);
   assert.equal(adapter.streams.length, 0);
   const stale = await confirm([{ ...change, attempts: 1, uncertain: true }]);
   assert.equal(stale.status, 409, "an attempt note the server would not send is a difference too");
@@ -757,7 +832,7 @@ test("a request sent again that the copy finds already in place ends as done, wi
   await stream.until(() => stream.frames.filter((frame) => frame.event === "workdone").length === 2);
   const second = (await list())[0];
   assert.deepEqual([second?.status, second?.uncertain, second?.attempts], ["done", false, 2]);
-  assert.match(second?.result ?? "", /No file changed in this run: the copy says it was already in place\.$/);
+  assert.match(second?.result ?? "", /No file changed in this run: the thread says it was already in place\.$/);
   stream.close();
 });
 
@@ -812,4 +887,297 @@ test("collected change requests can be sent from another machine, but not from a
   assert.equal((await confirm([change], COLLECT_MODE, { "x-forwarded-for": "203.0.113.9", origin: "http://elsewhere.example" }, text)).status, 403);
   assert.equal((await confirm([change], COLLECT_MODE, { "x-forwarded-for": "203.0.113.9" }, text)).status, 202);
   assert.equal((await list())[0]?.status, "collected");
+});
+
+const settled = async (list: () => Promise<ChangeRequest[]>, check: (changes: ChangeRequest[]) => boolean, ms = 5000) => {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    const changes = await list();
+    if (check(changes)) return changes;
+    if (Date.now() > deadline) throw new Error(`Timed out; changes: ${JSON.stringify(changes.map((change) => [change.status, change.result]))}`);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+};
+
+test("the copy chooses an agent for each change, read-only and in its own queue; RECAPP checks the answer and falls back to the thread", async () => {
+  const { adapter, json, recap, project, port } = await setup();
+  adapter.agents = [{ ...thread(project), kind: "running", status: "idle" }, peer(join(project, "web"), { where: "web" }), { ...NEW_AGENT }];
+  const first = (await json("/changes", "POST", { text: "Make the board darker", at })).body as ChangeRequest;
+  const second = (await json("/changes", "POST", { text: "Add a search box", at })).body as ChangeRequest;
+  adapter.planner = () => ({
+    routes: [
+      { number: 1, agent: "agent-2", reason: "It is styling the board.", brief: "The styles are in web/style.css." },
+      { number: 2, agent: "new", reason: "Nobody worked on search.", brief: "The ideas are listed by public/app.js." },
+    ],
+  });
+  const planned = await json("/changes/plan", "POST", { ids: [first.id, second.id] });
+  assert.equal(planned.status, 200);
+  assert.deepEqual(
+    planned.body.routes,
+    [
+      { id: first.id, agent: "peer-session", reason: "It is styling the board.", brief: "The styles are in web/style.css." },
+      { id: second.id, agent: "new", reason: "Nobody worked on search.", brief: "The ideas are listed by public/app.js." },
+    ],
+  );
+  assert.deepEqual(
+    planned.body.agents.map((agent: LocalAgent) => [agent.id, agent.kind, agent.requests]),
+    [
+      [ORIGIN, "running", []],
+      ["peer-session", "running", []],
+      ["new", "new", []],
+    ],
+    "the page learns the agents, but not what their threads were asked",
+  );
+  const asked = adapter.plans[0];
+  assert.equal(asked?.options?.copyId, recap.copyId, "the copy is asked, in its own session");
+  assert.equal(asked?.options?.tools, undefined, "with the read-only tools");
+  assert.match(asked?.prompt ?? "", /named "Style the board", running now \(idle\), in web\. Its first requests: "Make the board look nicer"/);
+  assert.match(asked?.prompt ?? "", /<request number="2">\nAdd a search box\n<\/request>/);
+  assert.equal(adapter.scopes[0]?.session.sessionId, ORIGIN);
+  assert.deepEqual(adapter.scopes[0]?.exclude, ["copy-session"], "the copy is never offered as an agent");
+  assert.equal(adapter.streams.length, 0);
+
+  adapter.planner = () => new Error("Claude Code did not answer within 180 s");
+  const fallback = await json("/changes/plan", "POST", { ids: [first.id, second.id] });
+  assert.deepEqual(
+    fallback.body.routes.map((route: { agent: string; reason: string; brief: string }) => [route.agent, route.reason, route.brief]),
+    [
+      [ORIGIN, "", ""],
+      [ORIGIN, "", ""],
+    ],
+  );
+  adapter.planner = () => ({ routes: [{ number: 1, agent: "nobody", reason: "x", brief: "y" }, { number: 2, agent: "agent-2", reason: "Styles", brief: "" }] });
+  const checked = await json("/changes/plan", "POST", { ids: [first.id, second.id] });
+  assert.deepEqual(
+    checked.body.routes.map((route: { agent: string }) => route.agent),
+    [ORIGIN, "peer-session"],
+  );
+  assert.equal((await json("/changes/plan", "POST", { ids: ["aaaaaaaaaaaa"] })).status, 409);
+  assert.equal((await json("/changes/plan", "POST", { ids: [] })).status, 400);
+  assert.equal((await json("/changes/plan", "POST", { ids: [first.id] }, { "x-forwarded-for": "203.0.113.9" })).status, 403);
+  assert.equal((await json("/changes/plan", "GET")).status, 405);
+  assert.ok(port > 0);
+});
+
+test("a plan the copy cannot give in time falls back to the thread instead of keeping the review waiting", async () => {
+  const { adapter, json, changes } = await setup();
+  (changes.service as unknown as { options: { planWaitMs: number } }).options.planWaitMs = 50;
+  adapter.planner = () => new Error("unused");
+  const ask = adapter.ask.bind(adapter);
+  adapter.ask = async <T>(session: SessionRef, prompt: string, schema: object, options?: AskOptions): Promise<AskResult<T>> => {
+    if (schema === PLAN_SCHEMA) await new Promise((resolve) => setTimeout(resolve, 400));
+    return ask<T>(session, prompt, schema, options);
+  };
+  const change = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
+  const started = Date.now();
+  const planned = await json("/changes/plan", "POST", { ids: [change.id] });
+  assert.ok(Date.now() - started < 350, "the review got its answer before the copy did");
+  assert.deepEqual(planned.body.routes, [{ id: change.id, agent: ORIGIN, reason: "", brief: "" }]);
+});
+
+test("with change requests collected there is no agent to choose", async () => {
+  const { json, adapter } = await setup({ collect: true });
+  const change = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
+  const refused = await json("/changes/plan", "POST", { ids: [change.id] });
+  assert.equal(refused.status, 409);
+  assert.equal(adapter.plans.length + adapter.scopes.length, 0);
+});
+
+test("hands a change to a running agent as a message with exactly the reviewed text, and takes its reply as the result", async () => {
+  const { adapter, json, list, plan, confirm, events, project, recap } = await setup();
+  adapter.agents = [thread(project), peer(project), { ...NEW_AGENT }];
+  const stream = await events();
+  const styling = (await json("/changes", "POST", { text: "Make the board darker", at })).body as ChangeRequest;
+  const planned = await plan([styling]);
+  const settings = (await json("/changes/permissions", "GET")).body;
+  const chosen = new Map([[styling.id, "peer-session"]]);
+  const reviewed = freeze(recap, [styling], new Set(), settings, planned, chosen);
+  assert.equal((await confirm([styling], "auto", {}, undefined, chosen, planned)).status, 202);
+  const [handed] = await settled(list, (changes) => changes[0]?.status === "handed");
+  assert.equal(adapter.deliveries.length, 1);
+  assert.equal(adapter.deliveries[0]?.agent.name, "Style the board");
+  assert.equal(adapter.deliveries[0]?.text, reviewed.prompts["peer-session"], "the agent gets exactly the text the review showed");
+  assert.match(adapter.deliveries[0]?.text ?? "", /^\[RECAPP\][^\n]*\n\nThe person who watched RECAPP's recap of the Claude Code thread "Build the idea board"/);
+  assert.equal(adapter.streams.filter((call) => call.options.work).length, 0, "nothing runs in the project from RECAPP");
+  assert.deepEqual(handed?.agent, { id: "peer-session", name: "Style the board", kind: "running" });
+  assert.equal(handed?.result, "Handed to Style the board. It works on it in its own session.");
+  assert.equal(handed?.attempts, 1);
+  await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
+  assert.deepEqual(stream.frames.find((frame) => frame.event === "workdone")?.data.summary, "Handed one change to Style the board.");
+
+  const meanwhile = (await json("/changes", "POST", { text: "Bigger title", at })).body as ChangeRequest;
+  assert.equal((await confirm([meanwhile])).status, 202, "a change with an agent working on it in its own session does not hold up the next send");
+  await stream.until(() => stream.frames.filter((frame) => frame.event === "workdone").length === 2);
+
+  adapter.turns.set("msg-1", { seen: true, finished: false, reply: "Looking at the styles." });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal((await list()).find((change) => change.id === styling.id)?.status, "handed");
+  adapter.turns.set("msg-1", { seen: true, finished: true, reply: "I made the board darker and checked it in the browser." });
+  const finished = await settled(list, (changes) => changes.find((change) => change.id === styling.id)?.status === "done");
+  assert.equal(finished.find((change) => change.id === styling.id)?.result, "I made the board darker and checked it in the browser.");
+  assert.ok(adapter.polls.every((poll) => poll.sessionId === "peer-session" && poll.msgId === "msg-1"));
+  await stream.until(() => stream.frames.some((frame) => frame.event === "change" && frame.data.id === styling.id && frame.data.status === "done"));
+  stream.close();
+});
+
+test("work in the project goes first, then the messages, and the thread running now gets its changes as a message", async () => {
+  const { adapter, json, list, plan, confirm, events, project } = await setup();
+  const running = { ...thread(project), kind: "running" as const, status: "busy" as const, holds: true };
+  adapter.agents = [running, { ...NEW_AGENT }];
+  const stream = await events();
+  const mine = (await json("/changes", "POST", { text: "Make it green", at })).body as ChangeRequest;
+  const fresh = (await json("/changes", "POST", { text: "Add a search box", at })).body as ChangeRequest;
+  const planned = await plan([mine, fresh]);
+  assert.equal((await confirm([mine, fresh], "auto", {}, undefined, new Map([[fresh.id, "new"]]), planned)).status, 202);
+  await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
+  assert.deepEqual(adapter.order.map((step) => step.replace(/^work:[0-9a-f-]{36}$/, "work:<new session>")), ["work:<new session>", `deliver:${ORIGIN}`]);
+  assert.match(adapter.deliveries[0]?.text ?? "", /sent this one to you, here in this thread/);
+  const [first] = await list();
+  assert.equal(first?.status, "handed");
+  assert.match(first?.result ?? "", /It runs without asking for permissions, so it holds RECAPP's message until you approve it in that session\./);
+  stream.close();
+});
+
+test("a running agent that stopped is refused at send with the fresh agents, and one that stops before its message goes out is not tried", async () => {
+  const { adapter, json, list, plan, confirm, events, project, askQuestion, answered } = await setup();
+  adapter.agents = [thread(project), peer(project), { ...NEW_AGENT }];
+  const stream = await events();
+  const change = (await json("/changes", "POST", { text: "Make the board darker", at })).body as ChangeRequest;
+  const planned = await plan([change]);
+  const chosen = new Map([[change.id, "peer-session"]]);
+  adapter.agents = [thread(project), { ...NEW_AGENT }];
+  const refused = await confirm([change], "auto", {}, undefined, chosen, planned);
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /no longer running/);
+  assert.deepEqual(
+    refused.body.agents.map((agent: LocalAgent) => agent.id),
+    [ORIGIN, "new"],
+  );
+  adapter.agents = [thread(project), peer(project, { problem: "Another running session is also called \"Style the board\"." }), { ...NEW_AGENT }];
+  const twin = await confirm([change], "auto", {}, undefined, chosen, planned);
+  assert.equal(twin.status, 409);
+  assert.match(twin.body.error, /RECAPP cannot send to Style the board: Another running session/);
+
+  adapter.agents = [thread(project), peer(project), { ...NEW_AGENT }];
+  let release: () => void = () => {};
+  const hold = new Promise<void>((resolve) => (release = resolve));
+  adapter.answer = async (_prompt, options) => {
+    await hold;
+    options.onText("Done answering.");
+  };
+  const question = await askQuestion("What is this?");
+  assert.equal((await confirm([change], "auto", {}, undefined, chosen, planned)).status, 202);
+  adapter.agents = [thread(project), { ...NEW_AGENT }];
+  release();
+  await answered(stream, question);
+  const [failed] = await settled(list, (changes) => changes[0]?.status === "failed");
+  assert.deepEqual([failed?.uncertain, failed?.attempts], [false, 0]);
+  assert.match(failed?.result ?? "", /^Style the board is no longer running, so nothing was sent to it\./);
+  assert.equal(adapter.deliveries.length, 0);
+  stream.close();
+});
+
+test("a message that could not be delivered says why, and one that may have reached the agent is not known", async () => {
+  const { adapter, json, list, plan, confirm, events, project } = await setup();
+  adapter.agents = [thread(project), peer(project), { ...NEW_AGENT }];
+  const stream = await events();
+  const send = async (failure: Error) => {
+    adapter.delivery = () => failure;
+    const change = (await json("/changes", "POST", { text: `Darker ${failure.message.length}`, at })).body as ChangeRequest;
+    const chosen = new Map([[change.id, "peer-session"]]);
+    assert.equal((await confirm([change], "auto", {}, undefined, chosen, await plan([change]))).status, 202);
+    return (await settled(list, (changes) => changes.find((item) => item.id === change.id)?.status === "failed")).find((item) => item.id === change.id) as ChangeRequest;
+  };
+  const refused = await send(new DeliveryError("SendMessage did not deliver it: No agent named 'Style the board' is reachable.", false));
+  assert.deepEqual([refused.uncertain, refused.attempts], [false, 0]);
+  assert.equal(refused.result, "SendMessage did not deliver it: No agent named 'Style the board' is reachable. Nothing reached Style the board, so it can be sent again.");
+  const maybe = await send(new DeliveryError("The helper changed the text of the message, so it was not the text you reviewed.", true));
+  assert.deepEqual([maybe.uncertain, maybe.attempts], [true, 1]);
+  assert.match(maybe.result ?? "", /It may have reached Style the board: look at that session before you send it again\.$/);
+  const broken = await send(new Error("spawn claude ENOENT secret-path"));
+  assert.match(broken.result ?? "", /^RECAPP could not run the helper that delivers the message\./);
+  assert.ok(!JSON.stringify(await list()).includes("secret-path"));
+  stream.close();
+});
+
+test("a new agent starts in the project with its own session and name, is asked the outcome in a fork, and is what the recap of the changes shows", async () => {
+  const { adapter, json, list, plan, confirm, events, started, recap } = await setup();
+  adapter.planner = () => ({ routes: [{ number: 1, agent: "new", reason: "Nobody worked on search.", brief: "The ideas are listed by public/app.js." }] });
+  const stream = await events();
+  const change = (await json("/changes", "POST", { text: "Add a search box above the ideas\n\nUnderstood: a search field.", at })).body as ChangeRequest;
+  const planned = await plan([change]);
+  const settings = (await json("/changes/permissions", "GET")).body;
+  const reviewed = freeze(recap, [change], new Set(), settings, planned);
+  assert.deepEqual(Object.keys(reviewed.prompts), ["new"]);
+  assert.equal((await confirm([change], "auto", {}, undefined, new Map(), planned)).status, 202);
+  await stream.until(() => stream.frames.some((frame) => frame.event === "workdone"));
+  const call = adapter.streams.find((candidate) => candidate.options.work);
+  assert.ok(call);
+  assert.match(call.options.copyId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.deepEqual(call.options.start, { name: "recapp: Add a search box above the ideas" });
+  assert.deepEqual(call.options.work, { mode: "auto" });
+  assert.equal(call.prompt, reviewed.prompts.new);
+  assert.match(call.prompt, /<brief>\nThe ideas are listed by public\/app\.js\.\n<\/brief>/);
+  const outcome = adapter.asks[0];
+  assert.equal(outcome?.session.sessionId, call.options.copyId);
+  assert.equal(outcome?.options?.copyId, undefined);
+  const [done] = await list();
+  assert.equal(done?.status, "done");
+  assert.deepEqual(done?.agent, { id: call.options.copyId, name: "recapp: Add a search box above the ideas", kind: "new" });
+  assert.equal((await json("/changes/recap", "POST", {})).status, 201);
+  assert.equal(started[0]?.session.sessionId, call.options.copyId, "the recap of the changes is of the new agent's session");
+  assert.deepEqual(started[0]?.scope.requests, [change.text]);
+  stream.close();
+});
+
+test("a handed change with no finished reply in time becomes not known, and says it may wait for approval", async () => {
+  const { adapter, json, list, plan, confirm, project } = await setup({ handoffTimeoutMs: 80 });
+  adapter.agents = [thread(project), peer(project, { holds: true }), peer(project, { id: "busy-session", name: "Busy one", status: "busy" }), { ...NEW_AGENT }];
+  const waiting = (await json("/changes", "POST", { text: "Darker", at })).body as ChangeRequest;
+  const working = (await json("/changes", "POST", { text: "Lighter", at })).body as ChangeRequest;
+  const chosen = new Map([
+    [waiting.id, "peer-session"],
+    [working.id, "busy-session"],
+  ]);
+  adapter.delivery = (agent) => ({ msgId: `msg-${agent.id}` });
+  adapter.turns.set("msg-busy-session", { seen: true, finished: false, reply: "Still going" });
+  assert.equal((await confirm([waiting, working], "auto", {}, undefined, chosen, await plan([waiting, working]))).status, 202);
+  const after = await settled(list, (changes) => changes.every((change) => change.status === "failed"));
+  const [held, slow] = after;
+  assert.equal(held?.uncertain, true);
+  assert.match(held?.result ?? "", /^Style the board had not taken it up after 0 minutes, so it may still wait there for your approval\. Look at that session before you send it again\.$/);
+  assert.equal(slow?.uncertain, true);
+  assert.match(slow?.result ?? "", /^Busy one took it up, but RECAPP saw no finished reply within 0 minutes and stopped waiting\./);
+});
+
+test("after a restart, RECAPP goes on following a handed change and settles it when the reply comes", async () => {
+  const first = await setup();
+  const change = (await first.json("/changes", "POST", { text: "Darker", at })).body as ChangeRequest;
+  const file = join(first.root, "recaps", "abcd1234", CHANGES_FILE);
+  const stored = JSON.parse(await readFile(file, "utf8")) as { changes: ChangeRequest[]; runs: unknown[] };
+  const agent = { id: "peer-session", name: "Style the board", kind: "running" };
+  Object.assign(stored.changes[0] as ChangeRequest, { status: "handed", attempts: 1, agent, result: "Handed to Style the board. It works on it in its own session." });
+  stored.runs = [
+    {
+      id: "0badc0de",
+      ids: [change.id],
+      startedAt: "2026-11-28T01:00:00.000Z",
+      finishedAt: "2026-11-28T01:00:05.000Z",
+      text: "",
+      ok: true,
+      summary: "Handed one change to Style the board.",
+      recapId: null,
+      running: null,
+      handoffs: [{ agent, ids: [change.id], text: "the text", holds: false, state: "handed", msgId: "msg-9", seen: true, until: new Date(Date.now() + 60_000).toISOString() }],
+    },
+  ];
+  await writeFile(file, JSON.stringify(stored, null, 2));
+  const again = await setup({ root: first.root });
+  again.adapter.turns.set("msg-9", { seen: true, finished: true, reply: "Done: the board is darker." });
+  await again.changes.service.recover();
+  const [done] = await settled(again.list, (changes) => changes[0]?.status === "done");
+  assert.equal(done?.result, "Done: the board is darker.");
+  const deadline = Date.now() + 5000;
+  while ((await again.lastRun())?.handoffs[0]?.state !== "done" && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal((await again.lastRun())?.handoffs[0]?.state, "done", "the finished hand-off is kept, so it is not followed again");
 });

@@ -3,13 +3,14 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Moment } from "../ask/types.js";
 import type { Group, Owner } from "./processes.js";
-import { changeOf, isChange, isObject } from "./shape.js";
-import type { ChangeRequest, RunningWork, WorkRun } from "./types.js";
+import { changeOf, isChange, isChangeAgent, isObject } from "./shape.js";
+import type { ChangeRequest, Handoff, HandoffState, RunningWork, WorkRun } from "./types.js";
 
 export const CHANGES_FILE = "changes.json";
-export const STOPPED_QUEUED = "RECAPP stopped before the copy of the thread started on this, so nothing was done. Send it again.";
-export const STOPPED_WORKING = "RECAPP stopped while the copy of the thread was working on this, so it may be done in whole or in part. Look at the project before you send it again.";
-export const STOPPED_RUN = "RECAPP stopped while the copy of the thread was carrying out the changes.";
+export const STOPPED_QUEUED = "RECAPP stopped before this was handed to an agent, so nothing was done. Send it again.";
+export const STOPPED_WORKING = "RECAPP stopped while the agent was working on this, so it may be done in whole or in part. Look at the project before you send it again.";
+export const STOPPED_RUN = "RECAPP stopped while the changes were being carried out.";
+const HANDOFF_STATES = new Set<HandoffState>(["queued", "handed", "done", "failed"]);
 export const MAX_REPORT_CHARS = 40_000;
 const KEEP_RUNS = 20;
 
@@ -46,6 +47,20 @@ function runningFrom(value: unknown): RunningWork | null {
   };
 }
 
+function handoffFrom(value: unknown): Handoff | null {
+  if (!isObject(value) || !isChangeAgent(value.agent) || !Array.isArray(value.ids) || typeof value.text !== "string") return null;
+  return {
+    agent: { id: value.agent.id, name: value.agent.name, kind: value.agent.kind },
+    ids: value.ids.filter((id): id is string => typeof id === "string"),
+    text: value.text,
+    holds: value.holds === true,
+    state: HANDOFF_STATES.has(value.state as HandoffState) ? (value.state as HandoffState) : "failed",
+    msgId: typeof value.msgId === "string" ? value.msgId : null,
+    seen: value.seen === true,
+    until: typeof value.until === "string" ? value.until : null,
+  };
+}
+
 function runFrom(value: unknown): WorkRun | null {
   if (!isObject(value) || typeof value.id !== "string" || !Array.isArray(value.ids) || typeof value.startedAt !== "string") return null;
   return {
@@ -61,6 +76,7 @@ function runFrom(value: unknown): WorkRun | null {
     prompt: typeof value.prompt === "string" ? value.prompt : null,
     recapId: typeof value.recapId === "string" ? value.recapId : null,
     running: runningFrom(value.running),
+    handoffs: Array.isArray(value.handoffs) ? value.handoffs.map(handoffFrom).filter((handoff): handoff is Handoff => handoff !== null) : [],
   };
 }
 
@@ -147,6 +163,11 @@ export class ChangeBook {
         run.running = null;
         changed = true;
       }
+      for (const handoff of run.handoffs) {
+        if (handoff.state !== "queued") continue;
+        handoff.state = "failed";
+        changed = true;
+      }
       if (run.finishedAt === null) {
         run.finishedAt = now.toISOString();
         run.ok = false;
@@ -183,6 +204,7 @@ export class ChangeBook {
       result: null,
       attempts: 0,
       uncertain: false,
+      agent: null,
     };
     this.changes.push(change);
     return change;
@@ -209,6 +231,7 @@ export class ChangeBook {
       prompt: null,
       recapId: null,
       running: null,
+      handoffs: [],
     };
     this.runs.push(run);
     while (this.runs.length > KEEP_RUNS) this.runs.shift();
@@ -221,6 +244,10 @@ export class ChangeBook {
 
   lastRun(): WorkRun | null {
     return this.runs[this.runs.length - 1] ?? null;
+  }
+
+  allRuns(): WorkRun[] {
+    return [...this.runs];
   }
 
   save(): Promise<void> {

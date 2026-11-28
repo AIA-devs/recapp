@@ -1,7 +1,8 @@
 import type { Moment } from "../ask/types.js";
-import type { ChangeRequest, ChangeStatus } from "./types.js";
+import type { ChangeAgent, ChangeRequest, ChangeStatus } from "./types.js";
 
-const STATUSES = new Set<ChangeStatus>(["noted", "sent", "working", "done", "failed", "collected"]);
+const STATUSES = new Set<ChangeStatus>(["noted", "sent", "working", "handed", "done", "failed", "collected"]);
+const KINDS = new Set(["running", "thread", "new"]);
 
 export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -18,6 +19,10 @@ export function isMoment(value: unknown): value is Moment {
   );
 }
 
+export function isChangeAgent(value: unknown): value is ChangeAgent {
+  return isObject(value) && typeof value.id === "string" && value.id !== "" && typeof value.name === "string" && typeof value.kind === "string" && KINDS.has(value.kind);
+}
+
 export function isChange(value: unknown): value is ChangeRequest {
   return (
     isObject(value) &&
@@ -31,13 +36,15 @@ export function isChange(value: unknown): value is ChangeRequest {
     STATUSES.has(value.status as ChangeStatus) &&
     (value.result === null || typeof value.result === "string") &&
     (value.attempts === undefined || (typeof value.attempts === "number" && Number.isInteger(value.attempts) && value.attempts >= 0)) &&
-    (value.uncertain === undefined || typeof value.uncertain === "boolean")
+    (value.uncertain === undefined || typeof value.uncertain === "boolean") &&
+    (value.agent === undefined || value.agent === null || isChangeAgent(value.agent))
   );
 }
 
 export function changeOf(value: ChangeRequest): ChangeRequest {
   const { id, text, at, picture, questionId, notedAt, status, result } = value;
-  return { id, text, at, picture, questionId, notedAt, status, result, attempts: value.attempts ?? 0, uncertain: value.uncertain ?? false };
+  const agent = value.agent ? { id: value.agent.id, name: value.agent.name, kind: value.agent.kind } : null;
+  return { id, text, at, picture, questionId, notedAt, status, result, attempts: value.attempts ?? 0, uncertain: value.uncertain ?? false, agent };
 }
 
 export function isSendable(change: ChangeRequest): boolean {
