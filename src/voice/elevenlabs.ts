@@ -48,16 +48,27 @@ export function elevenLabs(key: string, settings: ElevenLabsSettings): VoiceProv
     },
 
     async transcribe(audio, options) {
-      const form = new FormData();
-      form.append("model_id", settings.transcribeModel);
-      if (options.language) form.append("language_code", options.language);
-      form.append("file", new Blob([new Uint8Array(audio)], { type: options.mimeType }), "speech");
-      const response = await fetch(`${API}/v1/speech-to-text`, {
-        method: "POST",
-        headers: { "xi-api-key": key },
-        body: form,
-        signal: limited(options.signal, TRANSCRIBE_TIMEOUT_MS),
-      });
+      const send = (keyTerms: readonly string[]) => {
+        const form = new FormData();
+        form.append("model_id", settings.transcribeModel);
+        form.append("tag_audio_events", "false");
+        if (options.language) form.append("language_code", options.language);
+        for (const term of keyTerms) form.append("keyterms", term);
+        form.append("file", new Blob([new Uint8Array(audio)], { type: options.mimeType }), "speech");
+        return fetch(`${API}/v1/speech-to-text`, {
+          method: "POST",
+          headers: { "xi-api-key": key },
+          body: form,
+          signal: limited(options.signal, TRANSCRIBE_TIMEOUT_MS),
+        });
+      };
+      const keyTerms = options.keyTerms ?? [];
+      let response = await send(keyTerms);
+      if (!response.ok && keyTerms.length > 0 && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 429) {
+        const first = await refusal(response, "to transcribe with the expected words");
+        console.error(`${first.message}; trying once more without them`);
+        response = await send([]);
+      }
       if (!response.ok) throw await refusal(response, "to transcribe");
       const parsed = (await response.json()) as { text?: unknown; language_code?: unknown };
       return { text: typeof parsed.text === "string" ? parsed.text.trim() : "", language: typeof parsed.language_code === "string" ? parsed.language_code : null };
