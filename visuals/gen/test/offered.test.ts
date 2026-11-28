@@ -1,10 +1,11 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadCatalog, templateNames, type Catalog, type TemplateDoc } from "../src/catalog.js";
+import { readFileSync } from "node:fs";
+import { GUIDANCE_SECTIONS, guidanceOf, loadCatalog, splitSections, templateNames, type Catalog, type TemplateDoc } from "../src/catalog.js";
 import { measureLimits } from "../src/limits.js";
 import { runPipeline } from "../src/pipeline.js";
 import { guideSection, offeredOnly, outlineSchema } from "../src/stages.js";
-import { KIT_TEMPLATES, limitsText, preparesText, reachedText, sizesText } from "../src/templates.js";
+import { KIT_TEMPLATES, limitsText, preparesText, reachedText, sizesText, sourcesText, stepCountsText } from "../src/templates.js";
 import type { CheckLog } from "../src/types.js";
 import { packageRoot, readJson } from "../src/util.js";
 import { standInValidator } from "../src/validator.js";
@@ -13,9 +14,16 @@ import { CHECK_FULL, OBJECTS, OUTLINE_VISUAL, STEPS, ScriptedModel, SpyModel, sa
 const standIn = await loadCatalog({ root: join(packageRoot(), "stand-in"), source: "stand-in" });
 const flowDoc = standIn.templates.get("flow") as TemplateDoc;
 
+function ownDoc(name: string): TemplateDoc {
+  const known = standIn.templates.get(name);
+  if (known) return known;
+  const guidanceFile = join(packageRoot(), "guidance", `${name}.md`);
+  const guidance = splitSections(readFileSync(guidanceFile, "utf8"));
+  return { ...flowDoc, name, summary: guidance.Summary ?? "", guidance, guidanceFile };
+}
+
 function only(name: string): Catalog {
-  const doc = standIn.templates.get(name) ?? { ...flowDoc, name };
-  return { ...standIn, templates: new Map([[name, doc]]) };
+  return { ...standIn, templates: new Map([[name, ownDoc(name)]]) };
 }
 
 function section(prompt: string, heading: string): string {
@@ -35,19 +43,23 @@ describe("a catalog that offers fewer templates than the kit knows", () => {
     const others = standIn.known.filter((item) => item !== name);
     expect(templateNames(guideSection(catalog, "Choosing visuals"), others)).toEqual([]);
     for (const part of ["Objects", "Steps", "Narration"]) expect(templateNames(guideSection(catalog, part, name), others), part).toEqual([]);
-    expect(templateNames(sizesText([name]), others)).toEqual([]);
-    expect(templateNames(limitsText(name), others)).toEqual([]);
+    const doc = catalog.templates.get(name) as TemplateDoc;
+    expect(doc.guidanceFile).toBe(join(packageRoot(), "guidance", `${name}.md`));
+    for (const part of GUIDANCE_SECTIONS.filter((item) => item !== "Summary")) expect(templateNames(guidanceOf(doc, part), others), `guidance/${name}.md, ${part}`).toEqual([]);
+    for (const text of [sizesText([name]), limitsText(name), sourcesText([name]), stepCountsText(name), preparesText(name), reachedText(name)]) expect(templateNames(text, others)).toEqual([]);
     expect(guideSection(catalog, "Choosing visuals")).toContain(`\`${name}\``);
   });
 
   it("keeps the rules of every template in the guidance for the full set", () => {
-    const all: Catalog = { ...standIn, templates: new Map(KIT_TEMPLATES.map((name) => [name, standIn.templates.get(name) ?? { ...flowDoc, name }])) };
+    const all: Catalog = { ...standIn, templates: new Map(KIT_TEMPLATES.map((name) => [name, ownDoc(name)])) };
     const choosing = guideSection(all, "Choosing visuals");
     for (const name of KIT_TEMPLATES) expect(choosing, name).toContain(`: \`${name}\``);
     expect(guideSection(all, "Steps", "code")).toContain("never a line by its number");
     expect(guideSection(all, "Steps", "flow")).not.toContain("never a line by its number");
-    expect(guideSection(all, "Choosing visuals")).toContain("Most templates have no time axis of their own");
-    expect(guideSection(only("flow"), "Choosing visuals")).toContain("Most templates have no time axis of their own");
+    expect(guideSection(all, "Choosing visuals")).toContain("A template without a time axis of its own fits before and after in one visual");
+    expect(guideSection(all, "Choosing visuals")).toContain("  - Where a template differs:");
+    expect(guideSection(only("flow"), "Choosing visuals")).toContain("A template without a time axis of its own fits before and after in one visual");
+    expect(guideSection(only("flow"), "Choosing visuals")).not.toContain("Where a template differs");
   });
 
   it("shows the outline only the offered template, says the others are not available, and allows no other in the answer", async () => {
@@ -59,7 +71,8 @@ describe("a catalog that offers fewer templates than the kit knows", () => {
     const templates = section(prompt, "The templates");
     expect(templates).toContain("- `flow`: Things that send requests");
     expect(templates).toContain("not available here");
-    for (const name of others) expect(templates).toContain(`\`${name}\``);
+    expect(templateNames(templates.slice(templates.indexOf("Only these can be chosen")), others)).toEqual(["buckets", "pipeline", "sequence", "table"]);
+    expect(templates).toContain("tell the rest with the templates listed");
     expect(templateNames(section(prompt, "How to cut work into visuals"), others)).toEqual([]);
     expect(templateNames(section(prompt, "Your task"), others)).toEqual([]);
     expect(section(prompt, "Your task")).toContain("twelve nodes for a `flow`");
@@ -68,7 +81,7 @@ describe("a catalog that offers fewer templates than the kit knows", () => {
   });
 
   it("says nothing about other templates when the catalog offers all the kit knows", async () => {
-    const all: Catalog = { ...standIn, templates: new Map(KIT_TEMPLATES.map((name) => [name, standIn.templates.get(name) ?? { ...flowDoc, name }])) };
+    const all: Catalog = { ...standIn, templates: new Map(KIT_TEMPLATES.map((name) => [name, ownDoc(name)])) };
     const model = new SpyModel(new ScriptedModel({ outline: { visuals: [OUTLINE_VISUAL], skipped: "" } }));
     await runPipeline({ runDir: await tempDir(), model, context: sampleContext(await sampleRepo()), validator: standInValidator, catalog: all, to: "outline" });
     expect(model.prompts.get("outline")).not.toContain("not available here");

@@ -84,7 +84,7 @@ export const CSS = `
   --rv-ring: var(--rv-paper);
   --rv-halo: color-mix(in srgb, var(--rv-accent) 34%, transparent);
 }
-.rv-root svg.rv-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: hidden; }
+.rv-root svg.rv-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 0 0; }
 .rv-root text { font-family: ${SANS}; font-kerning: normal; }
 .rv-root .rv-mono { font-family: ${MONO}; }
 .rv-root .rv-body { fill: var(--rv-surface); }

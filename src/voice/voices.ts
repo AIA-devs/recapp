@@ -14,7 +14,7 @@ export const VOICES: readonly OfferedVoice[] = [
   { id: "SAz9YHcvj6GT2YYXdXww", name: "River" },
 ];
 
-export const DEFAULT_VOICE_ID = "nPczCjzI2devNBz1zQrb";
+export const DEFAULT_VOICE_ID = "SAz9YHcvj6GT2YYXdXww";
 export const VOICE_FILE = "voice.json";
 
 export function offered(voiceId: unknown): voiceId is string {

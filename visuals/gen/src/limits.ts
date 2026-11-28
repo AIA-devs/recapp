@@ -366,8 +366,42 @@ function timelineSpans(scene: Record<string, unknown>, meter: Meter): void {
   for (const [id, at] of short) meter.report.soft.push({ path: "spans", message: `Span "${id}" is shorter than a hundredth of the axis (${axis} ${String(scene.unit)}) at step ${at}, and will be hard to see.`, hint: "Leave the span out, merge it with its neighbour, or tell its time in a note or a badge." });
 }
 
+function stateLayers(scene: Record<string, unknown>, meter: Meter): void {
+  const states = list(scene.states).flatMap((state) => (isRecord(state) && typeof state.id === "string" ? [state.id] : []));
+  if (states.length === 0) return;
+  const root = typeof scene.start === "string" && states.includes(scene.start) ? scene.start : (states[0] as string);
+  const next = new Map<string, string[]>();
+  for (const transition of list(scene.transitions)) {
+    if (!isRecord(transition) || typeof transition.from !== "string" || typeof transition.to !== "string") continue;
+    next.set(transition.from, [...(next.get(transition.from) ?? []), transition.to]);
+  }
+  const layer = new Map<string, number>([[root, 0]]);
+  const queue = [root];
+  for (let index = 0; index < queue.length; index++) {
+    const state = queue[index] as string;
+    for (const to of next.get(state) ?? []) {
+      if (!layer.has(to) && states.includes(to)) {
+        layer.set(to, (layer.get(state) ?? 0) + 1);
+        queue.push(to);
+      }
+    }
+  }
+  const reached = Math.max(...layer.values()) + 1;
+  const unreached = states.filter((state) => !layer.has(state));
+  const sizes = Array.from({ length: reached }, (_, index) => [...layer.values()].filter((value) => value === index).length);
+  if (unreached.length > 0) sizes.push(unreached.length);
+  const down = scene.direction === "down";
+  const reads = down ? "reads down" : "reads to the right";
+  const most = down ? { layers: 6, states: 3 } : { layers: 4, states: 5 };
+  if (sizes.length > most.layers) meter.report.soft.push({ path: "states", message: `${sizes.length} layers of states, counted in transitions from the start, in a picture that ${reads}; up to ${most.layers} reads best.`, hint: down ? "Leave out states the story does not need." : 'Leave out states the story does not need, or let the picture read down with "direction": "down".' });
+  sizes.forEach((count, index) => {
+    if (count > most.states) meter.report.soft.push({ path: "states", message: `${count} states in layer ${index + 1}, at the same number of transitions from the start, in a picture that ${reads}; up to ${most.states} reads best.`, hint: down ? 'Leave out states the story does not need, or let the picture read to the right with "direction": "right".' : "Leave out states the story does not need." });
+  });
+}
+
 const TEMPLATE_LIMITS: Record<string, (scene: Record<string, unknown>, meter: Meter) => void> = {
   states(scene, meter) {
+    stateLayers(scene, meter);
     meter.range("states", list(scene.states).length, { min: 3, soft: 8, hard: 20 }, "states");
     meter.count("transitions", list(scene.transitions).length, { soft: 14, hard: 40 }, "transitions");
     perStep(scene, meter, "via", { soft: 4, hard: 8 }, "transitions in one via", length);

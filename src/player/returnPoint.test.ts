@@ -86,3 +86,14 @@ test("going back with no moment kept does nothing", () => {
   assert.equal(player.getState().status, "paused");
   assert.equal(player.getState().time, 0);
 });
+
+test("going back plays from where the return point is told to resume, and keeps the true moment until then", () => {
+  const frames = new TestFrames();
+  const player = new PlayerController(timeline, new FrameClock(frames));
+  const point = new ReturnPoint(player, null, (time) => time - 700);
+  point.leave(2500);
+  assert.equal(point.get(), 2500);
+  point.back();
+  assert.deepEqual(player.getState(), { time: 1800, status: "playing" });
+  assert.equal(point.get(), null);
+});

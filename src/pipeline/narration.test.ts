@@ -140,7 +140,8 @@ test("the timeline of a narrated recap follows the real lengths", async () => {
   spokenSegments.forEach((segment, index) => {
     const clip = clips[index];
     assert.ok(clip);
-    assert.deepEqual(segment.clip, { file: clip.file, durationMs: clip.durationMs });
+    assert.deepEqual(segment.clip, { file: clip.file, durationMs: clip.durationMs, words: clip.words });
+    assert.ok((clip.words?.length ?? 0) > 0, "every recording carries its words");
     assert.equal(segment.end - segment.start, Math.ceil(clip.durationMs) + SPOKEN_PAD_MS);
   });
   const total = segments.reduce((sum, segment) => sum + segment.end - segment.start, 0) + POINT_GAP_MS;
