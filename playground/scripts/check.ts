@@ -62,6 +62,19 @@ async function main(): Promise<void> {
   expect("a link carries the theme, the stage, the motion and the colours", (await attr(page, "html", "data-scheme")) === "dark" && (await attr(page, '[data-testid="stage"]', "data-layout")) === "split" && (await attr(page, '[data-testid="visual"]', "data-skin")) === "library" && (await page.locator('.rv-root[data-theme="dark"]').count()) === 1);
   expect("the browser frame stands beside the visual", (await page.locator(".browser").count()) === 1);
 
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "#/s/flow/order-emails?theme=light&layout=diagram&list=0&panel=0");
+  const boxes = await page.evaluate(`(() => {
+    const rect = (selector) => { const element = document.querySelector(selector); if (!element) return null; const { left, right, width, height } = element.getBoundingClientRect(); return { left, right, width, height }; };
+    return { stage: rect('[data-testid="stage"]'), rail: rect('[data-testid="rail"]') };
+  })()`);
+  const { stage, rail } = boxes as { stage: { right: number; width: number; height: number } | null; rail: { left: number; width: number } | null };
+  const frame = stage ? (stage.height - 32) * 1.6 : 0;
+  expect("at 1440 by 900 the stage has the frame's proportions and the product's rail stands beside it", stage !== null && rail !== null && Math.abs(stage.width - frame) <= 4 && rail.left >= stage.right && rail.width >= 260, stage && rail ? `stage ${String(Math.round(stage.width))}x${String(Math.round(stage.height))}, rail ${String(Math.round(rail.width))} wide` : "no stage or no rail");
+  await open(page, "#/s/flow/order-emails?theme=light&layout=diagram&list=0&panel=0&size=full-width");
+  expect("the wide view fills the whole width and has no rail", (await page.locator('[data-testid="rail"]').count()) === 0 && ((await page.locator('[data-testid="stage"]').first().boundingBox())?.width ?? 0) > 1400);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
   await open(page, "#/s/gen/auth-pkce/pkce-login?theme=light&layout=diagram&motion=full&skin=product&panel=1");
   expect("a visual the model wrote shows what the person asked and the plan", (await text(page, '[data-testid="panel"]')).includes("Add PKCE to the OAuth 2.0 strategy") && (await text(page, '[data-testid="panel"]')).includes("Must show"));
 
