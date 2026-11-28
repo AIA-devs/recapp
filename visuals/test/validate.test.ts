@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateScene } from "../src/index.js";
+import { TEMPLATES } from "../src/templates/index.js";
 import { formatPath } from "../src/core/issues.js";
 import { baseScene, clone, example, exampleNames, expectClean, expectError, expectValid, expectWarning, withStep, type Json } from "./helpers.js";
 
@@ -34,7 +35,7 @@ describe("examples", () => {
     for (const name of exampleNames()) {
       const input = example(name);
       const template = input["template"];
-      if (typeof template !== "string" || template === "flow") continue;
+      if (typeof template !== "string" || TEMPLATES.has(template)) continue;
       const result = validateScene(input);
       if (!result.ok) continue;
       expect(result.warnings.filter((w) => w.path === "template")).toHaveLength(1);
@@ -77,7 +78,7 @@ describe("input shape", () => {
   });
 
   it("accepts a spec template not drawn yet, with a warning", () => {
-    const result = expectValid(example("sequence-login"));
+    const result = expectValid(example("pipeline-recapp"));
     expect(result.warnings[0]?.path).toBe("template");
     expect(result.warnings[0]?.message).toMatch(/not drawn by this build/);
   });

@@ -42,7 +42,7 @@ describe("review 3: an outline that picks a template the catalog does not offer"
     const result = await runPipeline({ runDir, model, context: sampleContext(await sampleRepo()), validator: standInValidator, catalog: library, to: "steps" });
     expect(result.failures).toEqual([]);
     const retry = model.requests.find((request) => request.key === "outline/retry");
-    expect(retry?.prompt).toContain('visuals[1].template "schema" is not in the catalog. Use one of: flow.');
+    expect(retry?.prompt).toContain('visuals[1].template "schema" is not in the catalog. Use one of: flow, sequence.');
     expect(model.keys()).not.toContain("objects/rows");
   });
 
