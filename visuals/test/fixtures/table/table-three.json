@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "id": "table-three",
+  "template": "table",
+  "title": "Stock moves between three tables",
+  "tables": [
+    {
+      "id": "stock",
+      "label": "stock",
+      "columns": [
+        {
+          "id": "id",
+          "label": "id",
+          "align": "right"
+        },
+        {
+          "id": "sku",
+          "label": "sku"
+        },
+        {
+          "id": "qty",
+          "label": "qty",
+          "align": "right"
+        }
+      ],
+      "rows": [
+        {
+          "id": "r1",
+          "cells": {
+            "id": 101,
+            "sku": "SKU-0101",
+            "qty": 3
+          }
+        },
+        {
+          "id": "r2",
+          "cells": {
+            "id": 102,
+            "sku": "SKU-0102",
+            "qty": 6
+          }
+        },
+        {
+          "id": "r3",
+          "cells": {
+            "id": 103,
+            "sku": "SKU-0103",
+            "qty": 9
+          }
+        },
+        {
+          "id": "r4",
+          "cells": {
+            "id": 104,
+            "sku": "SKU-0104",
+            "qty": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "reserved",
+      "label": "reserved_stock",
+      "columns": [
+        {
+          "id": "id",
+          "label": "id",
+          "align": "right"
+        },
+        {
+          "id": "sku",
+          "label": "sku"
+        },
+        {
+          "id": "qty",
+          "label": "qty",
+          "align": "right"
+        }
+      ],
+      "rows": [
+        {
+          "id": "r1",
+          "cells": {
+            "id": 201,
+            "sku": "SKU-0201",
+            "qty": 3
+          }
+        },
+        {
+          "id": "r2",
+          "cells": {
+            "id": 202,
+            "sku": "SKU-0202",
+            "qty": 6
+          }
+        },
+        {
+          "id": "r3",
+          "cells": {
+            "id": 203,
+            "sku": "SKU-0203",
+            "qty": 9
+          }
+        }
+      ]
+    },
+    {
+      "id": "archive",
+      "label": "stock_archive",
+      "columns": [
+        {
+          "id": "id",
+          "label": "id",
+          "align": "right"
+        },
+        {
+          "id": "sku",
+          "label": "sku"
+        },
+        {
+          "id": "qty",
+          "label": "qty",
+          "align": "right"
+        }
+      ],
+      "rows": [],
+      "hidden": true
+    }
+  ],
+  "steps": [
+    {
+      "say": "Three tables."
+    },
+    {
+      "apply": [
+        {
+          "table": "stock",
+          "update": "r1",
+          "cells": {
+            "qty": 0
+          }
+        },
+        {
+          "table": "reserved",
+          "insert": {
+            "id": "r4",
+            "cells": {
+              "id": 204,
+              "sku": "SKU-0101",
+              "qty": 3
+            }
+          }
+        }
+      ],
+      "focus": [
+        "stock#r1",
+        "reserved#r4"
+      ]
+    },
+    {
+      "show": [
+        "archive"
+      ],
+      "apply": [
+        {
+          "table": "archive",
+          "insert": {
+            "id": "r1",
+            "cells": {
+              "id": 301,
+              "sku": "SKU-0101",
+              "qty": 0
+            }
+          }
+        },
+        {
+          "table": "stock",
+          "delete": "r1"
+        }
+      ]
+    },
+    {
+      "camera": [
+        "archive"
+      ],
+      "pulse": [
+        "archive#r1"
+      ]
+    },
+    {
+      "camera": "all",
+      "hide": [
+        "reserved"
+      ]
+    }
+  ]
+}

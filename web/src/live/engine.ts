@@ -7,14 +7,14 @@ import { restoreTarget, type ShowStep } from "../../../src/live-stage/target.js"
 import type { PlayerController } from "../../../src/player/controller.js";
 import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
-import type { ReplayStep } from "../../../src/live/replay.js";
-import { ACT_AT, actingTarget } from "../../../src/live-stage/embed.js";
+import { ACT_AT, actingTarget, type FrameStep } from "../../../src/live-stage/embed.js";
 import { FrameChannel } from "./channel";
 import { EmbeddedFrame } from "./embedded";
 import { LiveStream, streamUrl } from "./stream";
 
 const NOWHERE: ShowMoment = { time: 0, playing: false, target: null, exact: false };
 const POLL_MS = 2000;
+const LOST_AFTER = 2;
 export const GOING_LIMIT_MS = 120_000;
 const KEEP_MS = 60_000;
 
@@ -57,6 +57,7 @@ export class LiveEngine {
   readonly embed: EmbeddedFrame;
   private keeping: ReturnType<typeof setInterval> | null = null;
   private channel: FrameChannel | null = null;
+  private misses = 0;
 
   constructor(readonly recapId: string) {
     this.embed = new EmbeddedFrame({
@@ -67,6 +68,7 @@ export class LiveEngine {
       back: () => this.command({ type: "back" }),
       wake: () => void fetch(this.url("/wake"), { method: "POST", cache: "no-store" }).catch(() => null),
       putBack: () => this.putBack(),
+      otherWay: () => this.dispatch({ type: "open" }),
     });
     this.embed.subscribe(() => {
       this.syncKeep();
@@ -112,7 +114,7 @@ export class LiveEngine {
     this.sync();
   }
 
-  attach(player: PlayerController, show: Show, steps: ShowStep[], returnPoint: ReturnPoint, beats: ReplayStep[] | null = null): () => void {
+  attach(player: PlayerController, show: Show, steps: ShowStep[], returnPoint: ReturnPoint, beats: FrameStep[] | null = null): () => void {
     const attached: Attached = { player, show, steps, returnPoint };
     this.attached = attached;
     this.embed.setShow(beats);
@@ -180,7 +182,8 @@ export class LiveEngine {
     if (this.embedded()) {
       const segment = attached.show.timeline.segments[frame.segmentIndex];
       const own = segment?.kind === "do" ? (segment.snapshotId ?? null) : null;
-      const target = actingTarget({ acting: frame.acting, progress: frame.progress, own }, restoreTarget(frame.picture, attached.steps));
+      const action = attached.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "";
+      const target = actingTarget({ acting: frame.acting, progress: frame.progress, own, action }, restoreTarget(frame.picture, attached.steps));
       this.embed.follow(target, state.status === "playing");
       if (frame.acting && own !== null && frame.progress < ACT_AT) this.embed.aimAt(own);
       return;
@@ -326,14 +329,23 @@ export class LiveEngine {
     this.polling = null;
     const abort = new AbortController();
     this.pollAbort = abort;
+    let status: LiveStatus | null = null;
     try {
       const response = await fetch(this.url(""), { cache: "no-store", signal: abort.signal });
-      const status = response.ok ? ((await response.json()) as LiveStatus) : null;
-      if (status && !abort.signal.aborted && (this.state.mode === "show" || this.state.mode === "returning")) this.dispatch({ type: "status", status });
+      status = response.ok ? ((await response.json()) as LiveStatus) : null;
     } catch {
       if (abort.signal.aborted) return;
     } finally {
       if (this.pollAbort === abort) this.pollAbort = null;
+    }
+    if (abort.signal.aborted) return;
+    if (status) {
+      const back = this.misses >= LOST_AFTER;
+      this.misses = 0;
+      if (this.state.mode === "show" || this.state.mode === "returning") this.dispatch({ type: "status", status });
+      if (back && status.state === "asleep" && this.embed.usable) void fetch(this.url("/wake"), { method: "POST", cache: "no-store" }).catch(() => null);
+    } else if (++this.misses === LOST_AFTER) {
+      this.embed.lost();
     }
     if (abort.signal.aborted || this.destroyed) return;
     const mode = this.state.mode;

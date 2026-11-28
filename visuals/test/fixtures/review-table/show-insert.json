@@ -1,0 +1,121 @@
+{
+ "version": 1,
+ "id": "review-show",
+ "template": "table",
+ "title": "A table appears with its first row",
+ "tables": [
+  {
+   "id": "src",
+   "label": "orders",
+   "columns": [
+    {
+     "id": "id",
+     "label": "id",
+     "align": "right"
+    },
+    {
+     "id": "total",
+     "label": "total",
+     "align": "right"
+    }
+   ],
+   "rows": [
+    {
+     "id": "r1",
+     "cells": {
+      "id": 1,
+      "total": "9.99"
+     }
+    },
+    {
+     "id": "r2",
+     "cells": {
+      "id": 2,
+      "total": "15.00"
+     }
+    }
+   ]
+  },
+  {
+   "id": "log",
+   "label": "audit_log",
+   "hidden": true,
+   "columns": [
+    {
+     "id": "what",
+     "label": "what"
+    },
+    {
+     "id": "at",
+     "label": "at"
+    }
+   ],
+   "rows": []
+  }
+ ],
+ "steps": [
+  {
+   "say": "a",
+   "set": {
+    "src.total": {
+     "label": "total_amount_in_cents",
+     "sublabel": "integer NOT NULL"
+    }
+   }
+  },
+  {
+   "show": [
+    "log"
+   ],
+   "apply": [
+    {
+     "table": "log",
+     "insert": {
+      "id": "e1",
+      "cells": {
+       "what": "price change",
+       "at": "10:00"
+      }
+     }
+    },
+    {
+     "table": "src",
+     "update": "r1",
+     "cells": {
+      "total": 999
+     }
+    }
+   ],
+   "set": {
+    "src": {
+     "badge": "migrated"
+    }
+   }
+  },
+  {
+   "apply": [
+    {
+     "table": "log",
+     "insert": {
+      "id": "e2",
+      "cells": {
+       "what": "delete",
+       "at": "10:01"
+      }
+     }
+    },
+    {
+     "table": "src",
+     "delete": "r2"
+    }
+   ],
+   "camera": [
+    "log"
+   ]
+  },
+  {
+   "say": "d",
+   "camera": "all"
+  }
+ ]
+}

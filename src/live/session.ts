@@ -6,6 +6,7 @@ import { freePort, planLaunch, runReset, startApp, type LaunchPlan, type Running
 import { daemonHost } from "../config.js";
 import { localEmbedOrigin, openHeadlessFrame, renderPage, type EmbedProxy, type EmbedStarter, type HeadlessFrame } from "../embed/index.js";
 import type { Acted, SerializedPage, Step } from "../embed/protocol.js";
+import { limitForCopy } from "../embed/limits.js";
 import { manyPorts } from "../embed/ports.js";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "../guard.js";
 import { VIEWPORT, type Beat } from "../presentation.js";
@@ -452,14 +453,15 @@ export class LiveSession {
     );
   }
 
-  copyLook(): Promise<{ url: string; title: string; aria: string }> {
+  copyLook(): Promise<{ url: string; title: string; aria: string; note?: string }> {
     if (this.running && !this.running.embed) return this.look();
     return this.use(
       async (run) => {
         if (!run.embed) return this.lookHere(run);
         const host = this.frames.current();
         const seen = host ? await this.frames.look(host) : await (await this.headlessFrame(run)).look();
-        return { url: new URL(seen.url || "/", run.app.url).href, title: seen.title, aria: seen.aria };
+        const page = { url: new URL(seen.url || "/", run.app.url).href, title: seen.title, aria: seen.aria };
+        return seen.limit ? { ...page, note: limitForCopy(seen.limit, host !== null) } : page;
       },
       { doing: "it was being read", limitMs: this.quickLimitMs },
     );
