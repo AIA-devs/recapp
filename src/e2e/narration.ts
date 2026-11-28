@@ -61,9 +61,15 @@ export function narrationProblems(recap: Recap): string[] {
     if (!point) continue;
     point.beats.forEach((beat, beatIndex) => {
       const clip = narration.clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex);
-      const length =
-        beat.kind === "do" ? actionLength(beat, clip ?? null) : beat.kind === "show" ? showLength(point, beat, clip ?? null) : clip ? Math.ceil(clip.durationMs) + SPOKEN_PAD_MS : Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);
       const segment = timeline.segments.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex);
+      const length =
+        beat.kind === "do"
+          ? actionLength(beat, clip ?? null, segment?.scrolls ?? null)
+          : beat.kind === "show"
+            ? showLength(point, beat, clip ?? null)
+            : clip
+              ? Math.ceil(clip.durationMs) + SPOKEN_PAD_MS
+              : Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);
       if (!segment) problems.push(`Beat ${pointIndex + 1}.${beatIndex + 1} has no segment`);
       else {
         if (segment.end - segment.start !== length) problems.push(`Beat ${pointIndex + 1}.${beatIndex + 1} lasts ${segment.end - segment.start} ms instead of ${length} ms`);

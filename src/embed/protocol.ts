@@ -29,6 +29,11 @@ export type Target = Pick<Beat, "find" | "role" | "query">;
 export type Step = Pick<Beat, "text" | "action" | "find" | "role" | "query" | "value">;
 export type Pace = "show" | "fast";
 
+export interface ResultScroll {
+  afterMs: number;
+  durationMs: number;
+}
+
 export interface Size {
   width: number;
   height: number;
@@ -91,8 +96,8 @@ export interface SerializedPage extends Place {
 }
 
 export interface Commands {
-  find: { body: { target: Target }; result: Found };
-  act: { body: { step: Step; pace: Pace; keyGapMs?: number }; result: Acted };
+  find: { body: { target: Target; centreMs?: number }; result: Found };
+  act: { body: { step: Step; pace: Pace; keyGapMs?: number; result?: ResultScroll }; result: Acted };
   look: { body: object; result: Seen };
   quiet: { body: { limitMs: number }; result: { quiet: boolean } };
   reload: { body: { url: string | null }; result: { navigating: true } };

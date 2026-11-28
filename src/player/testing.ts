@@ -1,7 +1,7 @@
 import { buildTimeline, type ActionName, type Beat, type Box, type Failure, type Presentation, type Segment, type Snapshot, type Timeline } from "../presentation.js";
 import type { Clock, FrameScheduler } from "./clock.js";
 import { showOf, type Show, type ShowSource } from "./frame.js";
-import { actionPace, type ActionPace } from "./pace.js";
+import { segmentPace, type ActionPace } from "./pace.js";
 
 export class TestFrames implements FrameScheduler {
   private current = 1000;
@@ -113,7 +113,7 @@ export function segmentOf(show: Show, pointIndex: number, beatIndex: number): Se
 export function paceOf(show: Show, segment: Segment): ActionPace {
   const beat = show.points[segment.pointIndex]?.beats[segment.beatIndex];
   if (!beat) throw new Error(`No beat for ${segment.pointIndex}.${segment.beatIndex}`);
-  return actionPace(beat, segment.end - segment.start);
+  return segmentPace(beat, segment);
 }
 
 export function at(segment: Segment, progress: number): number {

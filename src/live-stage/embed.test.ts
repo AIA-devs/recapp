@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { actionPace } from "../player/pace.js";
-import { actingTarget, aimingAt, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
+import { actingTarget, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -196,4 +196,15 @@ test("a frame that failed is tried again by itself after a while, a few times, t
   assert.deepEqual([0, 1, 2].map(reviveDelay), [...REVIVE_AFTER_MS]);
   assert.equal(reviveDelay(3), null);
   assert.ok(REVIVE_AFTER_MS.every((ms, index) => index === 0 || ms > (REVIVE_AFTER_MS[index - 1] ?? 0)), "each try waits longer than the one before");
+});
+
+test("the real page is told when to glide to its target and to the result, from the show's pace", () => {
+  const scrolls = { toTarget: 500, toResult: 300 };
+  const pace = actionPace({ action: "click", value: "" }, 8000, scrolls);
+  assert.equal(centreMs(pace, 0), pace.scrollUntil);
+  assert.equal(centreMs(pace, 200), pace.scrollUntil - 200, "a step aimed at late glides only for the time left");
+  assert.equal(centreMs(pace, pace.scrollUntil + 10), 0);
+  assert.deepEqual(stepTiming(pace), { keyGapMs: 0, result: { afterMs: pace.resultFrom - pace.actAt, durationMs: pace.resultUntil - pace.resultFrom } });
+  const still = actionPace({ action: "fill", value: "Ann" }, 6000);
+  assert.deepEqual(stepTiming(still).result, { afterMs: still.swapAt - still.actAt, durationMs: 0 });
 });

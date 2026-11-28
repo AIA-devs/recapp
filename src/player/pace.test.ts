@@ -18,7 +18,11 @@ import {
   travelled,
   TYPING_CAP_MS,
   typedAt,
+  aimShare,
+  resultShare,
+  segmentPace,
 } from "./pace.js";
+import { RESULT_PAUSE_MS, scrollMs } from "./scroll.js";
 
 const click = { action: "click", value: "" } as const;
 const phone = { action: "fill", value: "+1 212 555 0203" } as const;
@@ -98,4 +102,41 @@ test("an action without a target only waits a moment before the page changes", (
   assert.ok(goto.swapAt > 0 && goto.length >= goto.swapAt + HOLD_MS);
   const press = actionPace({ action: "press", value: "Enter" }, 3000);
   assert.ok(press.actUntil > press.actAt);
+});
+
+test("a target that has to be brought into view is scrolled to first, and the cursor travels after", () => {
+  const plain = actionPace(click, actionLength(click));
+  const length = actionLength(click, null, { toTarget: 500, toResult: 0 });
+  const scrolled = actionPace(click, length, { toTarget: 500, toResult: 0 });
+  assert.equal(scrolled.scrollUntil, scrollMs(500));
+  assert.equal(scrolled.moveFrom, scrollMs(500) + OUTLINE_MS);
+  assert.equal(scrolled.actAt, plain.actAt + scrollMs(500));
+  assert.equal(length, plain.length + scrollMs(500));
+  assert.equal(aimShare(scrolled, 0), 0);
+  assert.equal(aimShare(scrolled, scrolled.scrollUntil / 2), 0.5);
+  assert.equal(aimShare(scrolled, scrolled.scrollUntil), 1);
+  assert.equal(aimShare(plain, 0), 1, "nothing to scroll: the page is where it should be");
+});
+
+test("a result outside the view is scrolled to after the page changes, and then held", () => {
+  const plain = actionPace(click, actionLength(click));
+  const scrolls = { toTarget: 0, toResult: 300 };
+  const pace = actionPace(click, actionLength(click, null, scrolls), scrolls);
+  assert.equal(pace.actAt, plain.actAt);
+  assert.equal(pace.swapAt, plain.swapAt);
+  assert.equal(pace.resultFrom, pace.swapAt + RESULT_PAUSE_MS);
+  assert.equal(pace.resultUntil, pace.resultFrom + scrollMs(300));
+  assert.equal(pace.length, pace.resultUntil + HOLD_MS);
+  assert.equal(resultShare(pace, pace.resultFrom), 0);
+  assert.equal(resultShare(pace, (pace.resultFrom + pace.resultUntil) / 2), 0.5);
+  assert.equal(resultShare(pace, pace.length), 1);
+  assert.equal(plain.resultFrom, plain.swapAt);
+  assert.equal(plain.resultUntil, plain.swapAt, "nothing to scroll: no time is added");
+});
+
+test("the pace of a segment comes from its length and the scrolls it carries", () => {
+  const scrolls = { toTarget: 200, toResult: 0 };
+  const segment = { start: 1000, end: 1000 + actionLength(click, null, scrolls), scrolls };
+  assert.deepEqual(segmentPace(click, segment), actionPace(click, segment.end - segment.start, scrolls));
+  assert.deepEqual(segmentPace(click, { start: 0, end: 3950 }), actionPace(click, 3950));
 });
