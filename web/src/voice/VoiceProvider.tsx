@@ -301,10 +301,10 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   useEffect(() => {
     if (!engine || !tap || !questions) return;
     const untap = tap({
-      events: ["speech", "player", "activity", "change"],
+      events: ["speech", "player", "visual", "activity", "change"],
       onOpen: () => {},
       onMessage: (event, data) => {
-        if (event === "player") return engine.onPointer();
+        if (event === "player" || event === "visual") return engine.onPointer();
         if (event === "activity") {
           const activity = activityFrom(data);
           if (activity) engine.onActivity(activity.id, activity.kind);

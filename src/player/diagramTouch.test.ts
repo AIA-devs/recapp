@@ -167,3 +167,35 @@ test("disposing forgets what the visual of this point kept, and nothing of anoth
   t.dispose();
   assert.deepEqual(selection.at(POINT + 1), mailer);
 });
+
+test("a node the agent opens greets nobody and leaves nothing, but is the place and is put back when the show goes on", () => {
+  const { touch: t, place, selection } = touch(true);
+  const effects = t.agentShows(["api"], () => {
+    assert.deepEqual(t.onPicked(api, ["api"]), []);
+    assert.deepEqual(t.onPlace({ openPath: inside("api"), byViewer: true }), []);
+  });
+  assert.deepEqual(effects, []);
+  assert.deepEqual(place.at(POINT), { openPath: inside("api"), byViewer: true });
+  assert.deepEqual(selection.at(POINT), api);
+  assert.equal(t.away, true);
+  assert.deepEqual(t.onShowOn(true), [{ type: "reset" }]);
+  assert.equal(place.at(POINT), null);
+  assert.equal(selection.at(POINT), null);
+});
+
+test("the agent's opening is known also when the library reports the place after the movement", () => {
+  const { touch: t } = touch(true);
+  t.agentShows(["queue", "api"], () => {});
+  assert.deepEqual(t.onPlace({ openPath: inside("api"), byViewer: true }), []);
+  assert.deepEqual(said(t.onPlace({ openPath: inside("api", "queue"), byViewer: true })), ["We are inside Queue. Ask what you want to know."]);
+});
+
+test("whatever the agent points at says no line, and going on puts the picture back", () => {
+  const { touch: t, selection } = touch(true);
+  t.agentShows([], () => {
+    assert.deepEqual(t.onPicked(mailer, []), []);
+  });
+  assert.deepEqual(t.onShowOn(false), [{ type: "reset" }]);
+  assert.equal(selection.at(POINT), null);
+  assert.deepEqual(said(t.onPicked(mailer, [])), ["You picked Mailer. What do you want to know about it?"]);
+});
