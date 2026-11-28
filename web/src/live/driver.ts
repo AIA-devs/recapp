@@ -29,8 +29,8 @@ export type FrameEvent =
 
 const NAVIGATION_LIMIT_MS = 20_000;
 const BLANK_LIMIT_MS = 400;
-const DRIVER_GRACE_MS = 1500;
-export const LEFT_PRODUCT = "The page went to an address outside the product, so it was brought back";
+const DRIVER_GRACE_MS = 800;
+export const NO_DRIVER = "The frame showed a page without RECAPP's driver: an error from the product, or a page from outside it";
 
 export function frameOrigin(embed: EmbedAddress | null | undefined): string | null {
   if (!embed) return null;
@@ -129,6 +129,11 @@ export class FrameDriver {
     return { box: acted.box, settled: acted.quiet, chosen: acted.chosen, page };
   }
 
+  async ping(limitMs: number): Promise<void> {
+    this.mustBeReady();
+    await this.link.send("ping", {}, limitMs);
+  }
+
   async look(): Promise<Seen> {
     this.mustBeReady();
     return this.link.send("look", {});
@@ -205,12 +210,13 @@ export class FrameDriver {
     } catch {}
     const readies = this.readies;
     setTimeout(() => {
-      if (this.frame !== frame || this.readies !== readies || this.page) return;
+      if (this.frame !== frame || this.readies !== readies) return;
+      this.page = null;
       const waiting = this.readyWaiters;
       this.readyWaiters = [];
-      this.link.drop(LEFT_PRODUCT);
-      for (const waiter of waiting) waiter.fail(new Error(LEFT_PRODUCT));
-      this.emit({ kind: "lost" });
+      this.link.drop(NO_DRIVER);
+      for (const waiter of waiting) waiter.fail(new Error(NO_DRIVER));
+      if (waiting.length === 0) this.emit({ kind: "lost" });
     }, DRIVER_GRACE_MS);
   };
 
