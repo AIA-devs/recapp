@@ -16,7 +16,9 @@ import { checkLiveAsk, checkLiveUi } from "./live-ui.js";
 import { acquireLock, HarnessBusy } from "./lock.js";
 import { CLI, DEMO_APP, E2E_RUNS, LOCK, ROOT } from "./paths.js";
 import { openLibrary } from "../visuals/library.js";
+import { checkNarration } from "./narration.js";
 import { checkPlayer } from "./player.js";
+import { checkRealVoice } from "./voice-real.js";
 import {
   assertRunning,
   childEnv,
@@ -51,8 +53,14 @@ const { values } = parseArgs({
     timeout: { type: "string", default: "15" },
     language: { type: "string" },
     "new-recap": { type: "boolean", default: false },
+    voice: { type: "string", default: "fake" },
   },
 });
+
+if (values.voice !== "fake" && values.voice !== "real") {
+  console.error(`--voice takes fake or real, got "${values.voice}"`);
+  process.exit(2);
+}
 
 const timeoutMinutes = Number(values.timeout);
 if (!Number.isFinite(timeoutMinutes) || timeoutMinutes <= 0) {
@@ -143,7 +151,7 @@ class RecappProcess {
   }
 
   static env(port: number): NodeJS.ProcessEnv {
-    return childEnv({ RECAPP_HOME: home, RECAPP_PORT: String(port), RECAPP_HOST: "127.0.0.1" });
+    return childEnv({ RECAPP_HOME: home, RECAPP_PORT: String(port), RECAPP_HOST: "127.0.0.1", RECAPP_VOICE: "fake" });
   }
 
   static async start(port: number, logPath: string): Promise<RecappProcess> {
@@ -300,6 +308,12 @@ async function main(summary: Summary): Promise<void> {
     if (lock.staleRun) log(`Took over the lock of run ${lock.staleRun}, which is gone`);
     for (const found of lock.stopped) log(`Stopped a process that run left behind: ${found.pid} ${found.command}`);
 
+    if (values.voice === "real") {
+      problems.push(...(await checkRealVoice(home, log)));
+      log(problems.length === 0 ? "The real voice spoke one sentence, the route served it, and the second time it came from the cache" : "The real voice check found problems");
+      return;
+    }
+
     demoBefore = await demoAppState();
     if (demoBefore.status !== "") {
       warnings.push(`demo/app has changes git does not hold yet, so only changes made during this run are checked:\n${demoBefore.status}`);
@@ -347,7 +361,7 @@ async function main(summary: Summary): Promise<void> {
     summary.screenshots = player.screenshots;
     problems.push(...player.problems);
     warnings.push(...player.warnings);
-    log(player.problems.length === 0 ? "The player plays, stops between points and seeks back" : "The player check found problems");
+    log(player.problems.length === 0 ? "The player plays through every point without stopping and seeks back" : "The player check found problems");
     problems.push(...(await checkLive(recapp.url(`/api/recaps/${id}/live`), recap, recapp.child.pid, screensDir, summary.screenshots, log)));
     problems.push(...(await checkLiveUi(recapp.url(`/r/${id}`), recapp.url(`/api/recaps/${id}/live`), recap, screensDir, summary.screenshots, log)));
     problems.push(...(await checkAskUi(recapp.url(`/r/${id}`), recap, screensDir, summary.screenshots, log)));
@@ -358,6 +372,9 @@ async function main(summary: Summary): Promise<void> {
     problems.push(...drawn.problems);
     warnings.push(...drawn.warnings);
     log(drawn.problems.length === 0 ? "The visual is drawn, plays its step, and seeking puts it at the right step" : "The visual check found problems");
+    const narrated = await checkNarration({ base: recapp.url(""), home, env: RecappProcess.env(recapp.port), recap, screensDir, screenshots: summary.screenshots, log });
+    problems.push(...narrated);
+    log(narrated.length === 0 ? "Every say beat is spoken, the sound follows the clock, and a voice switch and back makes no new recording" : "The narration check found problems");
     problems.push(...(await checkAccess(recapp.port, home, id, log)));
     problems.push(...(await checkChanges({ base: recapp.url(""), home, recap, cwd: thread.cwd, screensDir, screenshots: summary.screenshots, newRecap: values["new-recap"] === true, log })));
   } catch (error) {
