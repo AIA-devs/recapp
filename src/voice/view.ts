@@ -223,12 +223,22 @@ export interface MicBadge {
   problem: boolean;
 }
 
-export function micBadge(state: VoiceState, ready = true): MicBadge {
+export type ActivityKind = "change" | "page" | "code" | "thinking";
+
+export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
+  change: "Writing down your change",
+  page: "Trying it on the page",
+  code: "Checking the code",
+  thinking: "Thinking",
+};
+
+export function micBadge(state: VoiceState, ready = true, activity: ActivityKind | null = null): MicBadge {
   if (!ready) return { text: "Not ready", look: "off", problem: false };
   if (serviceProblem(state.service)) return { text: "No voice", look: "off", problem: true };
   if (state.service === "unknown") return { text: "Opening…", look: "off", problem: false };
   if (state.phase === "hearing") return { text: "Hearing you", look: "hearing", problem: false };
-  if (state.phase === "transcribing") return { text: "Writing it down", look: "busy", problem: false };
+  if (state.phase === "transcribing") return { text: "Transcribing", look: "busy", problem: false };
+  if ((state.phase === "thinking" || state.phase === "answering") && activity !== null) return { text: ACTIVITY_LABELS[activity], look: "busy", problem: false };
   if (state.phase === "thinking") return { text: "Thinking", look: "busy", problem: false };
   if (state.phase === "answering") return { text: "Answering", look: "busy", problem: false };
   if (state.muted) return { text: "Muted", look: "muted", problem: false };
@@ -244,11 +254,15 @@ export type ConversationCaption = { kind: "hearing" | "said" | "answer" | "note"
 export interface CaptionSource {
   state: VoiceState;
   saying: string | null;
+  noted?: string | null;
   question: { status: string; answer: string; error: string | null; speech?: readonly unknown[] } | null;
 }
 
-export function conversationCaption({ state, saying, question }: CaptionSource): ConversationCaption | null {
+export const NOTED_MS = 4000;
+
+export function conversationCaption({ state, saying, noted, question }: CaptionSource): ConversationCaption | null {
   if (state.phase === "hearing" || state.phase === "transcribing") return { kind: "hearing", text: "" };
+  if (noted) return { kind: "note", text: `Noted: ${noted}` };
   if (state.questionId !== null && question) {
     if (question.status === "failed") return { kind: "note", text: `The answer failed. ${question.error ?? "No reason was given."}` };
     if (saying !== null && saying !== "") return { kind: "answer", text: saying };

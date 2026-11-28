@@ -293,6 +293,8 @@ function streamRun(session: SessionRef, prompt: string, options: StreamOptions):
         if (event.type === "text") {
           streamed += event.delta;
           options.onText(event.delta);
+        } else if (event.type === "tool") {
+          options.onTool?.(event.name);
         } else if (event.type === "result") {
           result = event;
           if (group && !endTimer) endTimer = setTimeout(end, RESULT_GRACE_MS);
