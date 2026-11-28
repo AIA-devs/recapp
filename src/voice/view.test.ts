@@ -181,6 +181,29 @@ test("when the viewer goes back to the show the answer stops and nothing resumes
   assert.deepEqual(voiceStep(playing.state, { type: "answerFinished", id: "q1", failed: false, moved: false }).effects, []);
 });
 
+test("when the way back to the show begins, the answer and the thinking line are silenced at once, and the way back is not cancelled", () => {
+  const asked = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "Why?" }, { type: "asked", turn: 1, id: "q1" }).state;
+  for (const state of [asked, voiceStep(asked, { type: "answerStarted", id: "q1" }).state]) {
+    const going = voiceStep(state, { type: "goingOn" });
+    assert.deepEqual(going.effects, [{ type: "cancelResume" }, { type: "silence" }]);
+    assert.equal(going.state.phase, "idle");
+    assert.equal(going.state.questionId, null);
+    assert.deepEqual(voiceStep(going.state, { type: "answerStarted", id: "q1" }), { state: going.state, effects: [] });
+    assert.deepEqual(voiceStep(going.state, { type: "answerFinished", id: "q1", failed: false, moved: false }), { state: going.state, effects: [] });
+    assert.deepEqual(voiceStep(going.state, { type: "asked", turn: 1, id: "q1" }), { state: going.state, effects: [] });
+  }
+});
+
+test("a way back that begins while the viewer is still speaking leaves the turn alone", () => {
+  const hearing = voiceStep(ready(), { type: "speechStart" }).state;
+  assert.deepEqual(voiceStep(hearing, { type: "goingOn" }), { state: hearing, effects: [{ type: "cancelResume" }] });
+});
+
+test("a question asked while the show plays takes the show away first, so the narration stops before anything is said", () => {
+  const started = voiceStep(ready(), { type: "speechStart" });
+  assert.deepEqual(started.effects, [{ type: "cancelResume" }, { type: "stopAnswer" }, { type: "leaveShow", turn: 1 }]);
+});
+
 test("without a microphone or a voice service the view says what is wrong and what to do", () => {
   for (const mic of ["insecure", "unsupported", "denied", "missing", "failed"] as const) {
     const state = play(initialVoice(), { type: "service", service: "ready" }, { type: "mic", mic }).state;

@@ -229,6 +229,7 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
       player: playerNow,
       titleAt: (time) => showNow.points[pointIndexAt(showNow.timeline, time)]?.title ?? "",
       sounding: (on) => engineRef.current?.setOutsideSound(on),
+      silence: () => engineRef.current?.dispatch({ type: "goingOn" }),
     });
     bridgeRef.current = created;
     setBridge(created);
