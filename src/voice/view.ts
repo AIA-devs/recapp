@@ -46,7 +46,7 @@ export type VoiceEffect =
   | { type: "ask"; turn: number; text: string }
   | { type: "resumeIn"; ms: number }
   | { type: "cancelResume" }
-  | { type: "backToShow" };
+  | { type: "backToShow"; exact: boolean };
 
 export interface Step {
   state: VoiceState;
@@ -112,7 +112,7 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
     }
     case "speechDropped":
       if (state.phase !== "hearing") return { state, effects: [] };
-      return { state: { ...state, phase: "idle", note: TOO_SHORT }, effects: [{ type: "resumeIn", ms: RESUME_AFTER_MS }] };
+      return { state: { ...state, phase: "idle", note: TOO_SHORT }, effects: [{ type: "backToShow", exact: true }] };
     case "speechEnd":
       if (state.phase !== "hearing") return { state, effects: [] };
       return { state: { ...state, phase: "transcribing" }, effects: [{ type: "transcribe", turn: state.turn }] };
@@ -120,7 +120,7 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
       const text = event.text.trim();
       if (event.turn !== state.turn) return { state, effects: text === "" ? [] : [{ type: "ask", turn: event.turn, text }] };
       if (state.phase !== "transcribing") return { state, effects: [] };
-      if (text === "") return { state: { ...state, phase: "idle", note: NOTHING_HEARD }, effects: [{ type: "resumeIn", ms: RESUME_AFTER_MS }] };
+      if (text === "") return { state: { ...state, phase: "idle", note: NOTHING_HEARD }, effects: [{ type: "backToShow", exact: true }] };
       return { state: { ...state, phase: "thinking", said: text }, effects: [{ type: "ask", turn: event.turn, text }] };
     }
     case "transcribeFailed":
@@ -144,7 +144,7 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
       return { state: { ...state, phase: "idle", said: "", questionId: null, note: null }, effects: [{ type: "cancelResume" }, { type: "stopAnswer" }] };
     case "resume":
       if (state.phase !== "idle" && state.phase !== "answered") return { state, effects: [] };
-      return { state: { ...state, phase: "idle" }, effects: [{ type: "backToShow" }] };
+      return { state: { ...state, phase: "idle" }, effects: [{ type: "backToShow", exact: false }] };
   }
 }
 

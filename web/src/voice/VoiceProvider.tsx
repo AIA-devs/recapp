@@ -173,10 +173,10 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       },
       find: (id) => conversationRef.current?.conversation.find(id) ?? null,
       showPlaying: () => playerRef.current?.getState().status === "playing",
-      back: () => {
+      back: (exact: boolean) => {
         const back = pointRef.current;
         if (!back || back.get() === null || taking() || document.hidden) return;
-        back.back();
+        back.back(exact);
       },
       acted: (question: Question) => question.actions.length > 0 || taking(),
     };
