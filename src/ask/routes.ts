@@ -1,0 +1,206 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { fileURLToPath } from "node:url";
+import { forwarded, fromThisMachine } from "../access.js";
+import { adapterFor as defaultAdapterFor } from "../agents/index.js";
+import type { AgentAdapter } from "../agents/types.js";
+import type { Recap } from "../recap.js";
+import { livePage } from "./live.js";
+import { AskService, TooMany, type LivePageSource, type RecapSource } from "./service.js";
+import type { Moment } from "./types.js";
+
+const MAX_BODY_BYTES = 64 * 1024;
+const MAX_QUESTION_CHARS = 4000;
+const QUESTIONS = /^\/api\/recaps\/([a-f0-9]{8})\/questions$/;
+const EVENTS = /^\/api\/recaps\/([a-f0-9]{8})\/events$/;
+const TOOLS = /^\/internal\/recaps\/([a-f0-9]{8})\/questions\/([a-f0-9]{12})\/tools$/;
+const PICTURE = /^\/api\/recaps\/([a-f0-9]{8})\/answers\/([a-f0-9]{12}-\d{2}\.png)$/;
+const BEARER = /^Bearer ([a-f0-9]{64})$/;
+
+export class RequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
+}
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  if (!(req.headers["content-type"] ?? "").startsWith("application/json")) throw new RequestError(415, "Send the request as application/json");
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buffer = chunk as Buffer;
+    size += buffer.length;
+    if (size > MAX_BODY_BYTES) throw new RequestError(413, "The request is too large");
+    chunks.push(buffer);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new RequestError(400, "The request is not valid JSON");
+  }
+}
+
+function requireSameOrigin(req: IncomingMessage): void {
+  const origin = req.headers.origin;
+  if (origin === undefined) return;
+  const sameHost = URL.canParse(origin) && new URL(origin).host === req.headers.host;
+  if (!sameHost) throw new RequestError(403, "Cross-site requests are not accepted");
+}
+
+function isIndex(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+export function parseQuestion(body: unknown, recap: Recap): { text: string; at: Moment } {
+  const raw = (typeof body === "object" && body !== null ? body : {}) as { text?: unknown; at?: unknown };
+  if (typeof raw.text !== "string" || raw.text.trim() === "") throw new RequestError(400, 'The question needs a "text"');
+  const text = raw.text.trim();
+  if (text.length > MAX_QUESTION_CHARS) throw new RequestError(400, `The question is longer than ${MAX_QUESTION_CHARS} characters`);
+  if (typeof raw.at !== "object" || raw.at === null) throw new RequestError(400, 'The question needs "at", the moment it was asked at');
+  const at = raw.at as Record<string, unknown>;
+  const duration = recap.timeline?.duration ?? 0;
+  if (typeof at.time !== "number" || !Number.isFinite(at.time)) throw new RequestError(400, '"at.time" must be a moment of the show in milliseconds');
+  const points = recap.presentation?.points ?? [];
+  if (!isIndex(at.pointIndex) || at.pointIndex >= points.length) throw new RequestError(400, '"at.pointIndex" is not a point of the show');
+  if (!isIndex(at.beatIndex) || at.beatIndex >= (points[at.pointIndex]?.beats.length ?? 0)) {
+    throw new RequestError(400, '"at.beatIndex" is not a beat of that point');
+  }
+  if (at.snapshotId !== null && (!isIndex(at.snapshotId) || !recap.snapshots.some((snapshot) => snapshot.id === at.snapshotId))) {
+    throw new RequestError(400, '"at.snapshotId" must be a snapshot of the recap or null');
+  }
+  const url = at.snapshotId === null ? null : (recap.snapshots.find((snapshot) => snapshot.id === at.snapshotId)?.url ?? null);
+  return {
+    text,
+    at: { time: Math.min(duration, Math.max(0, Math.round(at.time))), pointIndex: at.pointIndex, beatIndex: at.beatIndex, snapshotId: at.snapshotId, url },
+  };
+}
+
+export function loopbackHost(host: string): string {
+  if (host === "0.0.0.0" || host === "") return "127.0.0.1";
+  if (host === "::") return "[::1]";
+  return host.includes(":") ? `[${host}]` : host;
+}
+
+export function notReady(recap: Recap): string | null {
+  if (recap.copyId && recap.presentation && recap.timeline) return null;
+  const failed = recap.stages.find((stage) => stage.status === "failed");
+  if (failed) return `This recap stopped at the ${failed.name} step${failed.error ? ` (${failed.error})` : ""}, so there is no show to ask about.`;
+  if (recap.stages.some((stage) => stage.status === "pending" || stage.status === "running")) return "The recap is still being prepared. Ask once the show is ready.";
+  return "This recap has no recorded show to ask about.";
+}
+
+export interface AskRoutesOptions {
+  store: RecapSource;
+  host: string;
+  port: number;
+  livePage?: LivePageSource;
+  adapterFor?: (name: string) => AgentAdapter | null;
+  cli?: string;
+  maxWaiting?: number;
+  streamsPerRecap?: number;
+  maxStreams?: number;
+}
+
+export type AskRoutes = ((req: IncomingMessage, res: ServerResponse) => Promise<boolean>) & { service: AskService };
+
+export function askRoutes(options: AskRoutesOptions): AskRoutes {
+  const base = `http://${loopbackHost(options.host)}:${options.port}`;
+  const cli = options.cli ?? fileURLToPath(new URL("../cli.js", import.meta.url));
+  const service = new AskService({
+    recaps: options.store,
+    adapterFor: options.adapterFor ?? defaultAdapterFor,
+    livePage: options.livePage ?? livePage,
+    maxWaiting: options.maxWaiting,
+    streamsPerRecap: options.streamsPerRecap,
+    maxStreams: options.maxStreams,
+    toolServer: { command: process.execPath, args: [cli, "mcp"] },
+    toolEndpoint: (recapId, questionId) => `${base}/internal/recaps/${recapId}/questions/${questionId}/tools`,
+  });
+  process.once("exit", () => service.stopAll());
+
+  function recapFor(id: string): Recap {
+    const recap = options.store.get(id);
+    if (!recap) throw new RequestError(404, "No such recap");
+    return recap;
+  }
+
+  async function route(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+    const path = new URL(req.url ?? "/", "http://recapp.local").pathname;
+    const method = req.method ?? "GET";
+
+    const questions = QUESTIONS.exec(path);
+    if (questions) {
+      const recap = recapFor(questions[1] ?? "");
+      if (method === "GET") {
+        sendJson(res, 200, await service.list(recap.id));
+        return true;
+      }
+      if (method === "POST") {
+        requireSameOrigin(req);
+        const body = await readJson(req);
+        const reason = notReady(recap);
+        if (reason) throw new RequestError(409, reason);
+        const { text, at } = parseQuestion(body, recap);
+        const question = await service.ask(recap.id, text, at).catch((error: unknown) => {
+          throw error instanceof TooMany ? new RequestError(429, error.message) : error;
+        });
+        sendJson(res, 201, { id: question.id });
+        return true;
+      }
+      throw new RequestError(405, "Use GET or POST");
+    }
+
+    const events = EVENTS.exec(path);
+    if (events && method === "GET") {
+      const recap = recapFor(events[1] ?? "");
+      if (!(await service.open(recap.id, res))) throw new RequestError(429, "Too many event streams are open. Close another tab of RECAPP and try again.");
+      return true;
+    }
+
+    const picture = PICTURE.exec(path);
+    if (picture && method === "GET") {
+      const recap = recapFor(picture[1] ?? "");
+      const image = await service.picture(recap.id, picture[2] ?? "");
+      if (!image) throw new RequestError(404, "No such picture");
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "private, max-age=31536000, immutable" });
+      res.end(image);
+      return true;
+    }
+
+    const tools = TOOLS.exec(path);
+    if (tools && method === "POST") {
+      if (!fromThisMachine(req.socket) || forwarded(req)) throw new RequestError(403, "This is only for the answer in progress");
+      const token = BEARER.exec(req.headers.authorization ?? "")?.[1];
+      if (!token) throw new RequestError(401, "This is only for the answer in progress");
+      const body = (await readJson(req)) as { name?: unknown; arguments?: unknown } | null;
+      const name = typeof body?.name === "string" ? body.name : "";
+      const args = typeof body?.arguments === "object" && body.arguments !== null ? (body.arguments as Record<string, unknown>) : {};
+      const result = await service.callTool(tools[1] ?? "", tools[2] ?? "", token, name, args);
+      if (!result) throw new RequestError(401, "This is only for the answer in progress");
+      sendJson(res, 200, result);
+      return true;
+    }
+
+    return false;
+  }
+
+  const handler = async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
+    try {
+      return await route(req, res);
+    } catch (error) {
+      const status = error instanceof RequestError ? error.status : 500;
+      if (status === 500) console.error(error);
+      if (res.headersSent) res.end();
+      else sendJson(res, status, { error: error instanceof Error ? error.message : String(error) });
+      return true;
+    }
+  };
+  return Object.assign(handler, { service });
+}

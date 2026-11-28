@@ -4,17 +4,29 @@ export type Loaded<T> = { state: "loading" } | { state: "ready"; data: T } | { s
 
 const RETRY_MS = 3000;
 
-function errorOf(text: string): string {
+function errorOf(text: string, fallback: string): string {
   try {
     const body = JSON.parse(text) as { error?: unknown };
-    return typeof body.error === "string" ? body.error : "Not found";
+    return typeof body.error === "string" ? body.error : fallback;
   } catch {
-    return "Not found";
+    return fallback;
   }
 }
 
 export function snapshotUrl(recapId: string, file: string): string {
   return `/api/recaps/${encodeURIComponent(recapId)}/snapshots/${encodeURIComponent(file)}`;
+}
+
+export function questionsUrl(recapId: string): string {
+  return `/api/recaps/${encodeURIComponent(recapId)}/questions`;
+}
+
+export function eventsUrl(recapId: string): string {
+  return `/api/recaps/${encodeURIComponent(recapId)}/events`;
+}
+
+export function answerPictureUrl(recapId: string, file: string): string {
+  return `/api/recaps/${encodeURIComponent(recapId)}/answers/${encodeURIComponent(file)}`;
 }
 
 export function usePolled<T>(url: string, everyMs: number, until?: (data: T) => boolean): Loaded<T> {
@@ -36,8 +48,8 @@ export function usePolled<T>(url: string, everyMs: number, until?: (data: T) => 
       try {
         const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
         const text = await response.text();
-        if (response.status === 404) {
-          setLoaded({ state: "missing", message: errorOf(text) });
+        if (response.status === 404 || response.status === 403) {
+          setLoaded({ state: "missing", message: errorOf(text, response.status === 403 ? "RECAPP did not let this page in. Open it through the link that recapp start printed." : "Not found") });
           return;
         }
         if (!response.ok) return later(RETRY_MS);

@@ -50,6 +50,12 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 | `RECAPP_HOME` | `~/.recapp` | Where recaps and the log are kept. |
 | `RECAPP_MODEL` | the agent's default | Model the copy of the thread runs on. |
 
+## Access from other machines
+
+RECAPP answers only for the names it knows: localhost, 127.0.0.1, this machine's name, the address in `RECAPP_HOST`, and the host of `RECAPP_PUBLIC_URL`. On this machine nothing more is needed. From another machine the viewer key is needed: `recapp start` prints the link with the key in it, and opening that link once keeps the key in the browser. The key is kept in `viewer-key` in `RECAPP_HOME`. Starting a recap and stopping the process work from this machine only.
+
+Behind a proxy or a tunnel, set `RECAPP_PUBLIC_URL` to the address people open, and make the proxy either keep that address as the `Host` header or add a forwarding header (`Forwarded`, `X-Forwarded-For`, `X-Forwarded-Host`, `X-Real-IP` or `Via`; in nginx, `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). RECAPP then treats every request that comes through it as one from another machine: it needs the viewer key, and starting and stopping are refused. A proxy that rewrites `Host` to 127.0.0.1 and adds no forwarding header makes every request look local, so do not put RECAPP behind one.
+
 ## Development
 
 ```sh
@@ -72,6 +78,10 @@ The page is a React app in `web/`, built with Vite. The logic of the player is n
 - `useMoment()` returns `{ state, frame }`: the time and status (`loading`, `paused`, `playing`, `waiting`, `ended`), and what is on screen: point, beat, caption, picture, address. It changes on every frame.
 - `useShowControls()` returns `{ player, show, images, suspendKeys }`. `player.pause()`, `player.seek(ms)`, `player.playFrom(ms)` and `player.playPoint(index)` drive the show. `suspendKeys()` turns the show's keyboard shortcuts off until the function it returns is called, for a tab or a live page that takes typing.
 
+The Ask tab in `web/src/ask/` keeps the questions of a recap in `ConversationProvider`. `useConversation()` returns `begin()`, which pauses the show and keeps the moment a question starts at, `ask(text)`, the one function that sends a question with that moment (or the moment on screen when nothing was begun), and `conversation.onAnswer(listener)`, which reports each piece of text added to an answer and when it is done or failed. `useQuestions()` returns the list, oldest first. Its pure logic, with tests, is in `src/conversation/`: moments in an answer, merging the event stream, what Enter does in the field, and when the page is ready to ask.
+
+`useReturnToShow()` in `web/src/player/ReturnToShow.tsx` holds the one moment the viewer left the show at: `leave(time)` pauses the show and keeps the first moment, `seek(time)` moves the show for the viewer without forgetting it, and `back()` plays from it. Playing the show by any other means, or the viewer's own seek, forgets it. `BackToShowButton` is its one control. Its logic, with tests, is `src/player/returnPoint.ts`.
+
 To work on the page with live reload, run a RECAPP process and point the dev server at it:
 
 ```sh
@@ -79,6 +89,6 @@ RECAPP_PORT=4900 node dist/cli.js serve
 RECAPP_PORT=4900 npm run dev:web
 ```
 
-The dev server listens on port 5173 on all addresses (`RECAPP_WEB_PORT` and `RECAPP_WEB_HOST` change that), answers to this machine's name and `localhost`, reads only `web/`, `src/` and `node_modules/`, and sends `/api` to the RECAPP process at `RECAPP_URL`, or on `RECAPP_PORT`, 4821 by default. RECAPP refuses to start a recap or stop through it, since a proxied request would otherwise look local.
+The dev server listens on port 5173 on all addresses (`RECAPP_WEB_PORT` and `RECAPP_WEB_HOST` change that), answers to this machine's name and `localhost`, reads only `web/`, `src/` and `node_modules/`, and sends `/api`, WebSockets included, to the RECAPP process at `RECAPP_URL`, or on `RECAPP_PORT`, 4821 by default. RECAPP treats every request through it as one from another machine: it refuses to start a recap or stop, and it needs the viewer key. Open the page once with the key, as `http://<this machine>:5173/r/<id>?k=<key>` with the key from the link `recapp start` printed or from `viewer-key` in `RECAPP_HOME`. The dev server passes a page address with `k=` to RECAPP, which keeps the key in a cookie and sends the browser back to the same page without it.
 
 Colours, type sizes, spacing, radii and shadows, in light and dark, are CSS variables in `web/src/theme.css`. Restyling the product means editing that file only.

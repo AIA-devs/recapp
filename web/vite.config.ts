@@ -25,7 +25,8 @@ export default defineConfig({
       allow: [inRepo("."), inRepo("../src"), inRepo("../node_modules")],
     },
     proxy: {
-      "/api": { target: recapp, xfwd: true, headers: { "x-recapp-proxy": "dev" } },
+      "/api": { target: recapp, xfwd: true, ws: true, headers: { "x-recapp-proxy": "dev" } },
+      "^/(?!api/)[^?]*\\?(?:[^#]*&)?k=": { target: recapp, xfwd: true, headers: { "x-recapp-proxy": "dev" } },
     },
   },
 });

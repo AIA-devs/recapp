@@ -1,0 +1,314 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { Moment as AskedMoment, Question } from "../../../src/ask/types.js";
+import { Conversation, followsPointer, parseStreamMessage } from "../../../src/conversation/conversation.js";
+import { questionProblem } from "../../../src/conversation/field.js";
+import { momentOf } from "../../../src/conversation/moment.js";
+import { crossSite, readinessOf, refusalOf, type Readiness } from "../../../src/conversation/readiness.js";
+import type { RecapView } from "../../../src/recap.js";
+import { eventsUrl, questionsUrl } from "../api";
+import { useReturnToShow, type ReturnToShow } from "../player/ReturnToShow";
+import { useMoment, useShowControls, type Moment, type ShowControls } from "../player/ShowProvider";
+
+export type { Readiness };
+
+export type Connection = "connecting" | "open" | "lost" | "denied" | "replaced";
+
+export type AskOutcome = { ok: true; id: string } | { ok: false; status: number | null; error: string };
+
+export interface Denial {
+  reason: string | null;
+}
+
+export interface ConversationValue {
+  recapId: string;
+  conversation: Conversation;
+  connection: Connection;
+  denial: Denial | null;
+  readiness: Readiness;
+  begin(): void;
+  cancel(): void;
+  ask(text: string): Promise<AskOutcome>;
+  seek(ms: number): void;
+  reconnect(): void;
+}
+
+const ConversationContext = createContext<ConversationValue | null>(null);
+
+const STREAM_EVENTS = ["question", "answer", "player", "closed"] as const;
+const RETRY_FIRST_MS = 1000;
+const RETRY_MOST_MS = 15_000;
+const RESYNC_GAP_MS = 2000;
+const ASKED_KEPT = 50;
+
+export function useConversation(): ConversationValue | null {
+  return useContext(ConversationContext);
+}
+
+const NO_QUESTIONS: readonly Question[] = [];
+
+function noSubscription(): () => void {
+  return () => {};
+}
+
+export function useQuestions(): readonly Question[] {
+  const value = useConversation();
+  return useSyncExternalStore(value?.conversation.subscribe ?? noSubscription, value?.conversation.getQuestions ?? (() => NO_QUESTIONS));
+}
+
+function revealPlayer(): void {
+  const player = document.querySelector<HTMLElement>('[data-testid="player"]');
+  if (!player) return;
+  const box = player.getBoundingClientRect();
+  if (box.top < 0 || box.top > window.innerHeight * 0.5) player.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
+function errorOf(body: unknown): string | null {
+  const error = (body as { error?: unknown } | null)?.error;
+  return typeof error === "string" && error.trim() !== "" ? error : null;
+}
+
+async function denialOf(recapId: string): Promise<Denial | null> {
+  try {
+    const response = await fetch(questionsUrl(recapId), { cache: "no-store" });
+    if (response.status !== 403) return null;
+    return { reason: errorOf(await response.json().catch(() => null)) };
+  } catch {
+    return null;
+  }
+}
+
+function askedKey(recapId: string): string {
+  return `recapp:asked:${recapId}`;
+}
+
+function storedAsked(recapId: string): Set<string> {
+  try {
+    const parsed = JSON.parse(window.sessionStorage.getItem(askedKey(recapId)) ?? "[]") as unknown;
+    return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function storeAsked(recapId: string, asked: Set<string>): void {
+  try {
+    window.sessionStorage.setItem(askedKey(recapId), JSON.stringify([...asked].slice(-ASKED_KEPT)));
+  } catch {
+    return;
+  }
+}
+
+interface Stream {
+  connection: Connection;
+  denial: Denial | null;
+  deny(denial: Denial): void;
+  reconnect(): void;
+}
+
+function useEventStream(recapId: string, conversation: Conversation, onPointer: (ms: number) => void): Stream {
+  const [connection, setConnection] = useState<Connection>("connecting");
+  const [denial, setDenial] = useState<Denial | null>(null);
+  const pointerRef = useRef(onPointer);
+  pointerRef.current = onPointer;
+  const reopen = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    let source: EventSource | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let failures = 0;
+    let lastResync = 0;
+    let stopped = false;
+    setConnection("connecting");
+    setDenial(null);
+
+    const clearTimer = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+    };
+
+    const retryLater = () => {
+      if (stopped || timer) return;
+      const wait = Math.min(RETRY_MOST_MS, RETRY_FIRST_MS * 2 ** Math.min(failures, 4));
+      failures++;
+      timer = setTimeout(() => {
+        timer = null;
+        open();
+      }, wait);
+    };
+
+    const onMessage = (event: MessageEvent<string>) => {
+      const message = parseStreamMessage(event.type, event.data);
+      if (!message) return;
+      if (message.event === "player") return pointerRef.current(message.data.seek);
+      if (message.event === "closed") {
+        source?.close();
+        source = null;
+        clearTimer();
+        setConnection("replaced");
+        return;
+      }
+      if (conversation.receive(message) !== "unknown" || Date.now() - lastResync < RESYNC_GAP_MS) return;
+      lastResync = Date.now();
+      open();
+    };
+
+    function open(): void {
+      clearTimer();
+      source?.close();
+      const created = new EventSource(eventsUrl(recapId));
+      source = created;
+      created.onopen = () => {
+        failures = 0;
+        setDenial(null);
+        setConnection("open");
+      };
+      created.onerror = () => {
+        if (stopped || source !== created) return;
+        if (created.readyState !== EventSource.CLOSED) {
+          setConnection("lost");
+          return;
+        }
+        void denialOf(recapId).then((found) => {
+          if (stopped || source !== created) return;
+          if (found) {
+            setDenial(found);
+            setConnection("denied");
+          } else {
+            setConnection("lost");
+          }
+          retryLater();
+        });
+      };
+      for (const name of STREAM_EVENTS) created.addEventListener(name, onMessage);
+    }
+
+    reopen.current = () => {
+      if (stopped) return;
+      failures = 0;
+      setConnection((current) => (current === "denied" ? current : "connecting"));
+      open();
+    };
+    open();
+    const onOnline = () => {
+      if (source && source.readyState !== EventSource.OPEN) open();
+    };
+    window.addEventListener("online", onOnline);
+    return () => {
+      stopped = true;
+      reopen.current = () => {};
+      window.removeEventListener("online", onOnline);
+      clearTimer();
+      source?.close();
+    };
+  }, [recapId, conversation]);
+
+  const deny = useCallback((found: Denial) => {
+    setDenial(found);
+    setConnection("denied");
+    reopen.current();
+  }, []);
+  const reconnect = useCallback(() => reopen.current(), []);
+
+  return { connection, denial, deny, reconnect };
+}
+
+function momentNow(controls: ShowControls | null, shown: Moment | null): AskedMoment | null {
+  return controls && shown ? momentOf(controls.show, shown.frame) : null;
+}
+
+export function ConversationProvider({ recap, children }: { recap: RecapView; children: ReactNode }) {
+  const recapId = recap.id;
+  const conversation = useMemo(() => new Conversation(), [recapId]);
+  const controls = useShowControls();
+  const moment = useMoment();
+  const returnToShow = useReturnToShow();
+  const controlsRef = useRef<ShowControls | null>(controls);
+  controlsRef.current = controls;
+  const momentRef = useRef<Moment | null>(moment);
+  momentRef.current = moment;
+  const returnRef = useRef<ReturnToShow | null>(returnToShow);
+  returnRef.current = returnToShow;
+  const draft = useRef<AskedMoment | null>(null);
+  const asked = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    asked.current = storedAsked(recapId);
+    draft.current = null;
+  }, [recapId]);
+
+  const onPointer = useCallback(
+    (ms: number) => {
+      const player = controlsRef.current?.player;
+      if (!player || !followsPointer(conversation.getQuestions(), asked.current, player.getState().status)) return;
+      if (returnRef.current) returnRef.current.seek(ms);
+      else player.seek(ms);
+    },
+    [conversation],
+  );
+  const { connection, denial, deny, reconnect } = useEventStream(recapId, conversation, onPointer);
+  const readiness = readinessOf(recap, controls !== null, denial !== null);
+  const ready = readiness.ready;
+  const reason = readiness.ready ? "" : readiness.reason;
+  const stableReadiness = useMemo<Readiness>(() => (ready ? { ready: true } : { ready: false, reason }), [ready, reason]);
+
+  const leaveShow = useCallback((): AskedMoment | null => {
+    const at = momentNow(controlsRef.current, momentRef.current);
+    if (!at) return null;
+    if (returnRef.current) returnRef.current.leave(at.time);
+    else controlsRef.current?.player.pause();
+    return at;
+  }, []);
+
+  const begin = useCallback(() => {
+    if (draft.current === null) draft.current = leaveShow();
+  }, [leaveShow]);
+
+  const cancel = useCallback(() => {
+    draft.current = null;
+  }, []);
+
+  const ask = useCallback(
+    async (text: string): Promise<AskOutcome> => {
+      const problem = questionProblem(text);
+      if (problem) return { ok: false, status: null, error: problem };
+      if (!stableReadiness.ready) return { ok: false, status: null, error: stableReadiness.reason };
+      const at = draft.current ?? leaveShow();
+      if (!at) return { ok: false, status: null, error: "The show is loading." };
+      draft.current = at;
+      let response: Response;
+      try {
+        response = await fetch(questionsUrl(recapId), {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text: text.trim(), at }),
+        });
+      } catch {
+        return { ok: false, status: null, error: "RECAPP could not be reached. Check that it is still running, then send the question again." };
+      }
+      const body = (await response.json().catch(() => ({}))) as { id?: unknown; error?: unknown };
+      if (response.status === 201 && typeof body.id === "string") {
+        draft.current = null;
+        asked.current.add(body.id);
+        storeAsked(recapId, asked.current);
+        return { ok: true, id: body.id };
+      }
+      if (response.status === 403 && !crossSite(body.error)) deny({ reason: errorOf(body) });
+      return { ok: false, status: response.status, error: refusalOf(response.status, body.error) };
+    },
+    [recapId, stableReadiness, leaveShow, deny],
+  );
+
+  const seek = useCallback((ms: number) => {
+    const back = returnRef.current;
+    if (back) back.seek(ms);
+    else controlsRef.current?.player.seek(ms);
+    revealPlayer();
+  }, []);
+
+  const value = useMemo<ConversationValue>(
+    () => ({ recapId, conversation, connection, denial, readiness: stableReadiness, begin, cancel, ask, seek, reconnect }),
+    [recapId, conversation, connection, denial, stableReadiness, begin, cancel, ask, seek, reconnect],
+  );
+
+  return <ConversationContext.Provider value={value}>{children}</ConversationContext.Provider>;
+}
