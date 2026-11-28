@@ -8,7 +8,7 @@
     {"id": "email", "label": "Send a confirmation email", "note": "From the first message of the chat: every order should get an email."},
     {"id": "fast", "label": "Keep checkout fast", "details": ["Checkout must not wait for the email"]},
     {"id": "retry", "label": "Retry when sending fails", "details": ["Up to three times"], "outcome": "Three attempts, with a longer pause each time"},
-    {"id": "provider", "label": "Use SendGrid", "outcome": "A provider interface, agreed; SendGrid is the first"},
+    {"id": "provider", "label": "Use SendGrid", "outcome": "A provider interface, agreed; SendGrid first"},
     {"id": "tests", "label": "Tests for the new flow", "details": ["From the order to the email"], "outcome": "Unit tests added, no end-to-end test"},
     {"id": "unsubscribe", "label": "Unsubscribe link", "details": ["In every email"], "outcome": "Needs a settings page the shop does not have"}
   ],

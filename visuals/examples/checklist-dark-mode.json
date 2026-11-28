@@ -9,7 +9,7 @@
     {"id": "system", "label": "Follow the system setting"},
     {"id": "remember", "label": "Remember the choice"},
     {"id": "charts", "label": "Charts in dark mode", "outcome": "Two of the five charts so far"},
-    {"id": "emails", "label": "Dark emails", "details": ["The order and welcome emails"], "outcome": "Kept light by agreement: mail apps restyle emails"},
+    {"id": "emails", "label": "Dark emails", "details": ["The order and welcome emails"], "outcome": "Kept light: mail apps restyle emails"},
     {"id": "contrast", "label": "Readable contrast", "result": "done", "details": ["Every text at least 4.5 to 1"]}
   ],
   "work": [
@@ -19,7 +19,7 @@
     {"id": "media", "label": "System theme hook", "details": ["Listens to prefers-color-scheme"], "answers": ["system"], "hidden": true, "ref": [{"file": "web/src/theme/useSystemTheme.ts"}]},
     {"id": "storage", "label": "Saved in the browser", "details": ["localStorage, key \"theme\""], "answers": ["remember"], "hidden": true},
     {"id": "chart-theme", "label": "Chart theme", "answers": ["charts"], "hidden": true, "ref": [{"file": "web/src/charts/theme.ts"}]},
-    {"id": "buttons", "label": "Button styles cleaned up", "details": ["Needed so both themes share one set of buttons"], "change": "changed", "hidden": true, "ref": [{"file": "web/src/ui/Button.tsx"}]}
+    {"id": "buttons", "label": "Button styles cleaned up", "details": ["Both themes share one set of buttons"], "change": "changed", "hidden": true, "ref": [{"file": "web/src/ui/Button.tsx"}]}
   ],
   "risks": [
     {"id": "flash", "label": "Light flash on first load", "level": "medium", "details": ["The saved choice is read after the first paint"], "about": ["storage", "remember"], "hidden": true},
