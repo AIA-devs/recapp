@@ -210,6 +210,11 @@ test("the prompts carry the beats as written and the issues with their hints", a
   const text = fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), "Russian");
   assert.match(text, /1\. say: First\n2\. do goto \/: Open the board/);
   assert.match(text, /Write the prose in Russian/);
+  assert.match(text, /"camera": zoom to the objects the step talks about when the picture is too large/);
+  assert.match(text, /A small picture needs no camera moves/);
+  assert.match(text, /"inside" and "open" \(flow only\)/);
+  assert.match(text, /Never move the view in every step/);
+  assert.match(text, /\{ "open": null \} comes back out/);
   const repair = repairPrompt([
     {
       wanted: wantedOf(presentation, 0)[0] as Wanted,
