@@ -299,16 +299,12 @@ a {
 .footer-logo {
   display: flex;
   align-items: center;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 13.6px;
-  font-weight: 600;
-  line-height: 12px;
-  letter-spacing: -0.04em;
 }
 
-.footer-logo svg {
+.footer-logo img {
   display: block;
+  width: auto;
+  height: 14px;
 }
 
 .footer-copy {
