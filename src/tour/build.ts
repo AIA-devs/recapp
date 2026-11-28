@@ -61,7 +61,7 @@ async function build(): Promise<number> {
   const { values } = parseArgs({
     options: {
       home: { type: "string" },
-      show: { type: "string", default: join(ROOT, "landing", "tour", "show.json") },
+      show: { type: "string", default: join(ROOT, "landing", "demos", "wip-board", "show.json") },
       brief: { type: "string", multiple: true, default: [] },
       model: { type: "string", default: "sonnet" },
       "fresh-session": { type: "boolean", default: false },
