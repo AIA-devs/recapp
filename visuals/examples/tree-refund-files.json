@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "refund-files",
+  "template": "tree",
+  "title": "The files of the refunds change",
+  "summary": "Six files in four folders: a new refund service, a new route, a migration and its test, and one file deleted.",
+  "look": "list",
+  "nodes": [
+    {"id": "src", "kind": "folder", "label": "src", "children": [
+      {"id": "billing", "kind": "folder", "label": "billing", "sublabel": "payments and invoices", "children": [
+        {"id": "refunds-ts", "kind": "file", "label": "refunds.ts", "sublabel": "new refund service", "change": "added", "ref": [{"file": "src/billing/refunds.ts"}], "note": "Checks that a refund does not exceed what was paid, stores it and updates the order's total."},
+        {"id": "invoice-ts", "kind": "file", "label": "invoice.ts", "sublabel": "lists refunds on the invoice", "change": "changed", "ref": [{"file": "src/billing/invoice.ts", "line": 41}]},
+        {"id": "credit-note-ts", "kind": "file", "label": "credit-note.ts", "sublabel": "replaced by refunds", "ref": [{"file": "src/billing/credit-note.ts"}], "note": "Issued credit notes by hand. Refunds make it unnecessary."}
+      ]},
+      {"id": "api", "kind": "folder", "label": "api", "children": [
+        {"id": "routes-ts", "kind": "file", "label": "routes.ts", "sublabel": "POST /orders/:id/refunds", "change": "changed", "ref": [{"file": "src/api/routes.ts", "line": 88}]}
+      ]},
+      {"id": "migrations", "kind": "folder", "label": "db/migrations", "collapsed": true, "children": [
+        {"id": "migration-sql", "kind": "file", "label": "0042_refunds.sql", "sublabel": "creates the refunds table", "change": "added", "ref": [{"file": "src/db/migrations/0042_refunds.sql"}]}
+      ]},
+      {"id": "src-other", "label": "41 other files", "sublabel": "not touched"}
+    ]},
+    {"id": "test", "kind": "folder", "label": "test", "collapsed": true, "children": [
+      {"id": "refunds-test", "kind": "file", "label": "refunds.test.ts", "sublabel": "fourteen cases", "change": "added", "ref": [{"file": "test/refunds.test.ts"}]}
+    ]}
+  ],
+  "steps": [
+    {"part": "Overview", "title": "Six files changed", "say": "This change touches six files; the other files of the project are counted in one line. The numbers next to each file count the lines added and removed.", "set": {"refunds-ts": {"badge": "+148"}, "invoice-ts": {"badge": "+12 −3"}, "credit-note-ts": {"badge": "−96"}, "routes-ts": {"badge": "+6"}, "migration-sql": {"badge": "+31"}, "refunds-test": {"badge": "+210"}}},
+    {"say": "Most of the work is in the billing folder. The new refund service holds every rule about how much can be paid back.", "focus": ["billing"], "callout": [{"at": "refunds-ts", "text": "All refund rules live here now"}]},
+    {"say": "The old credit note file is deleted, because refunds replace credit notes.", "mark": {"credit-note-ts": "removed"}, "focus": ["credit-note-ts"], "pulse": ["credit-note-ts"]},
+    {"part": "Database and tests", "say": "Opening the migrations folder shows the one migration of this change. It creates the refunds table.", "expand": ["migrations"], "focus": ["migration-sql"], "callout": [{"at": "migration-sql", "text": "Runs once, on deploy"}]},
+    {"say": "The new tests failed at first, on two rounding cases.", "expand": ["test"], "set": {"refunds-test": {"status": "error"}}, "focus": ["refunds-test"]},
+    {"title": "All tests pass", "say": "After the fix all fourteen tests pass. Folding the billing folder away leaves the outline of the change.", "set": {"refunds-test": {"status": "ok"}}, "collapse": ["billing"]}
+  ]
+}
