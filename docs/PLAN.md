@@ -273,6 +273,8 @@ Rules of the timeline (S3a):
 - After the last beat of every point but the last come 2,000 ms in which nothing new is said and the picture stays. The show does not stop at the end of a point: it stops at its own end, or when the viewer pauses, asks, or takes the live page.
 - The `narration` stage runs after the snapshots, because a repaired browser step can rewrite `say` beats. It is optional. At most 12,000 characters are spoken per recap; what is beyond plays without voice and the stage says so.
 
+Decided by Andrei on 2026-11-28 after listening to samples: the model is `eleven_flash_v2_5` for narration and answers alike (0.3 s for a sentence; a model that needs 0.85 s is too slow for him), and the viewer chooses between three voices, Brian (the default), Matilda and River, with a switch in the page (S3a). The choice is kept in `<RECAPP_HOME>/voice.json` and read by `voiceProvider()` on every call; `GET /api/voice` lists the voices and the chosen one, `PUT /api/voice` saves another. Choosing a voice has the open recap narrated again in it, which the speech cache makes free the second time.
+
 Between the two parts:
 
 - Recap data (S3a): `Recap.narration: { provider, model, voiceId, characters, clips: { pointIndex, beatIndex, file, durationMs }[] } | null`.
