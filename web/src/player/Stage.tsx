@@ -1,4 +1,5 @@
-import type { CSSProperties, ReactNode } from "react";
+import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Box } from "../../../src/presentation.js";
 import { shownAddress } from "../../../src/player/address.js";
 import type { Frame, Position, StageLayout } from "../../../src/player/frame.js";
@@ -11,32 +12,60 @@ export interface Viewport {
   height: number;
 }
 
-export function Stage({ layout, viewport, screen, side, veil = null }: { layout: StageLayout; viewport: Viewport; screen: ReactNode; side: ReactNode; veil?: ReactNode }) {
+const AddressSlot = createContext<HTMLElement | null>(null);
+
+export function Stage({
+  layout,
+  viewport,
+  screen,
+  side,
+  veil = null,
+  chrome,
+  over = null,
+  dimmed = false,
+}: {
+  layout: StageLayout;
+  viewport: Viewport;
+  screen: ReactNode;
+  side: ReactNode;
+  veil?: ReactNode;
+  chrome: (slot: (element: HTMLElement | null) => void) => ReactNode;
+  over?: ReactNode;
+  dimmed?: boolean;
+}) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const style = { "--frame-ratio": viewport.width / viewport.height } as CSSProperties;
   return (
-    <div className="stage" data-layout={layout} style={style} data-testid="stage">
-      {layout !== "diagram" && <div className="stage-cell stage-screen">{screen}</div>}
-      {side !== null && <div className="stage-cell stage-side">{side}</div>}
-      {veil}
+    <div className="window" data-testid="window" data-dimmed={dimmed || undefined} style={style}>
+      <div className="window-body">
+        {chrome(setSlot)}
+        <AddressSlot.Provider value={slot}>
+          <div className="stage" data-layout={layout} data-testid="stage">
+            {layout !== "diagram" && <div className="stage-cell stage-screen">{screen}</div>}
+            {side !== null && <div className="stage-cell stage-side">{side}</div>}
+            {veil}
+          </div>
+        </AddressSlot.Provider>
+      </div>
+      {over}
     </div>
   );
 }
 
 export function BrowserFrame({ address, live, before, after, children }: { address: string; live?: boolean; before?: ReactNode; after?: ReactNode; children: ReactNode }) {
+  const slot = useContext(AddressSlot);
+  const bar = (
+    <div className="address" data-live={live || undefined}>
+      {before}
+      <span className="address-text" data-testid="address" data-url={address} title={address}>
+        {shownAddress(address)}
+      </span>
+      {after}
+    </div>
+  );
   return (
     <div className="browser" data-live={live || undefined}>
-      <div className="address">
-        <span className="lights" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-        {before}
-        <span className="address-text" data-testid="address" data-url={address} title={address}>
-          {shownAddress(address)}
-        </span>
-        {after}
-      </div>
+      {slot ? createPortal(bar, slot) : bar}
       {children}
     </div>
   );

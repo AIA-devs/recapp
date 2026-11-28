@@ -3,7 +3,7 @@ import type { Timeline } from "../../../src/presentation.js";
 import { FrameClock } from "../../../src/player/clock.js";
 import { PlayerController, type PlayerState } from "../../../src/player/controller.js";
 import { frameAt, showOf, type Frame, type Show } from "../../../src/player/frame.js";
-import { actionForKey, runAction, type KeyTarget } from "../../../src/player/keys.js";
+import { actionForKey, runAction, togglesOnSpace, typedInto, type KeyTarget } from "../../../src/player/keys.js";
 import { queryWithTime, timeFromQuery } from "../../../src/player/timeline.js";
 import { VisualSelection } from "../../../src/player/visual.js";
 import type { RecapView } from "../../../src/recap.js";
@@ -25,6 +25,7 @@ export interface ShowControls {
   recordings: Recordings;
   selection: VisualSelection;
   suspendKeys(): () => void;
+  setToggle(toggle: (() => void) | null): void;
 }
 
 export interface Moment {
@@ -71,6 +72,10 @@ function keyTarget(target: EventTarget | null): KeyTarget {
   return target.closest(CONTROLS) ? "control" : "page";
 }
 
+function typing(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && typedInto(target.tagName, target.getAttribute("type"), target.isContentEditable);
+}
+
 function useController(recapId: string, timeline: Timeline | null, ready: boolean): PlayerController | null {
   const [player, setPlayer] = useState<PlayerController | null>(null);
   const readyNow = useRef(ready);
@@ -103,19 +108,34 @@ function useController(recapId: string, timeline: Timeline | null, ready: boolea
   return player;
 }
 
-function useKeyboard(player: PlayerController | null, holds: { current: number }): void {
+function useKeyboard(player: PlayerController | null, holds: { current: number }, toggle: { current: (() => void) | null }): void {
   useEffect(() => {
     if (!player) return;
+    const onSpace = (event: KeyboardEvent) => {
+      if (!togglesOnSpace(event, typing(event.target))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type !== "keydown" || event.repeat) return;
+      if (toggle.current) toggle.current();
+      else player.toggle();
+    };
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || holds.current > 0) return;
       const action = actionForKey(event, keyTarget(event.target));
       if (!action) return;
       event.preventDefault();
-      runAction(player, action);
+      if (action === "toggle" && toggle.current) toggle.current();
+      else runAction(player, action);
     };
+    window.addEventListener("keydown", onSpace, true);
+    window.addEventListener("keyup", onSpace, true);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [player, holds]);
+    return () => {
+      window.removeEventListener("keydown", onSpace, true);
+      window.removeEventListener("keyup", onSpace, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [player, holds, toggle]);
 }
 
 function usePauseWhenHidden(player: PlayerController | null): void {
@@ -171,7 +191,8 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
   const player = useController(recap?.id ?? "", show?.timeline ?? null, images.ready && recordings.ready);
   const live = player !== null && show !== null && player.timeline === show.timeline ? player : null;
   const holds = useRef(0);
-  useKeyboard(live, holds);
+  const toggle = useRef<(() => void) | null>(null);
+  useKeyboard(live, holds, toggle);
   usePauseWhenHidden(live);
   useMomentInAddress(live);
 
@@ -197,6 +218,9 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
             released = true;
             holds.current--;
           };
+        },
+        setToggle: (next) => {
+          toggle.current = next;
         },
       },
     [recap, live, show, images, recordings, selection],

@@ -2,3 +2,4 @@ node_modules/
 dist/
 .recapp/
 raw/
+landing/config.local.js

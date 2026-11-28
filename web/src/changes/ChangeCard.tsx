@@ -7,6 +7,7 @@ import { answerPictureUrl } from "../api";
 import { MomentLink } from "../ask/AnswerText";
 import { Chip } from "../Chip";
 import { clock, type Label } from "../format";
+import { Icon } from "../Icon";
 import { useShowControls } from "../player/ShowProvider";
 import { useChanges } from "./ChangesProvider";
 
@@ -28,6 +29,12 @@ export function pointName(show: Show | null, pointIndex: number): string {
   if (!show) return `Point ${pointIndex + 1}`;
   const place = placeOf(show, pointIndex);
   return place.number === null ? place.title : `${place.number}. ${place.title}`;
+}
+
+function pointTag(show: Show | null, pointIndex: number): string {
+  if (!show) return `Point ${pointIndex + 1}`;
+  const place = placeOf(show, pointIndex);
+  return place.number === null ? place.title : `${place.number} · ${place.title}`;
 }
 
 function Editor({ change, onDone }: { change: ChangeRequest; onDone: () => void }) {
@@ -83,11 +90,11 @@ function Editor({ change, onDone }: { change: ChangeRequest; onDone: () => void 
         </p>
       )}
       <div className="change-buttons">
-        <button type="submit" className="control control-continue" data-testid="change-save" disabled={saving || text.trim() === ""}>
-          {saving ? "Saving…" : "Save"}
-        </button>
         <button type="button" className="control" data-testid="change-cancel" onClick={onDone} disabled={saving}>
           Cancel
+        </button>
+        <button type="submit" className="control control-continue" data-testid="change-save" disabled={saving || text.trim() === ""}>
+          {saving ? "Saving…" : "Save"}
         </button>
       </div>
     </form>
@@ -120,6 +127,7 @@ export const ChangeCard = memo(function ChangeCard({ change, show, question, onS
   const [error, setError] = useState<string | null>(null);
   const recapId = value?.recap.id ?? "";
   const changeable = isSendable(change);
+  const where = pointTag(show, change.at.pointIndex);
 
   useEffect(() => {
     if (!changeable) setEditing(false);
@@ -135,38 +143,42 @@ export const ChangeCard = memo(function ChangeCard({ change, show, question, onS
 
   return (
     <li className="change-item" data-testid="change" data-id={change.id} data-status={change.status} data-uncertain={change.uncertain || undefined}>
-      <div className="ask-question change-card">
-        <div className="ask-meta">
-          <MomentLink time={change.at.time} onSeek={onSeek} className="ask-moment" testId="change-moment" title={`Go to ${clock(change.at.time)}, where this was noted`}>
-            <span className="ask-moment-time">{clock(change.at.time)}</span>
-            <span className="ask-moment-point">{pointName(show, change.at.pointIndex)}</span>
+      <div className="change-card">
+        <div className="change-head">
+          <MomentLink time={change.at.time} onSeek={onSeek} className="time-link" testId="change-moment" title={`Go to ${clock(change.at.time)}, where this was noted`}>
+            {clock(change.at.time)}
           </MomentLink>
+          <span className="change-point" title={where}>
+            {where}
+          </span>
           <Chip label={statusOf(change)} testId="change-status" />
         </div>
-        {editing ? (
-          <Editor change={change} onDone={() => setEditing(false)} />
-        ) : (
-          <p className="ask-text change-text" data-testid="change-text">
-            {change.text}
-          </p>
-        )}
+        <div className="change-body">
+          {change.picture !== null && (
+            <a className="change-picture" href={answerPictureUrl(recapId, change.picture)} target="_blank" rel="noreferrer" title="Open the picture">
+              <img src={answerPictureUrl(recapId, change.picture)} alt={`The page when this was noted, at ${clock(change.at.time)}`} loading="lazy" data-testid="change-picture" />
+            </a>
+          )}
+          {editing ? (
+            <Editor change={change} onDone={() => setEditing(false)} />
+          ) : (
+            <p className="change-text" data-testid="change-text">
+              {change.text}
+            </p>
+          )}
+        </div>
         {question !== null && (
           <p className="change-source" data-testid="change-source">
             Noted while answering “{question}”
           </p>
         )}
-        {change.picture !== null && (
-          <a className="ask-picture change-picture" href={answerPictureUrl(recapId, change.picture)} target="_blank" rel="noreferrer" title="Open the picture">
-            <img src={answerPictureUrl(recapId, change.picture)} alt={`The page when this was noted, at ${clock(change.at.time)}`} loading="lazy" data-testid="change-picture" />
-          </a>
-        )}
         {!editing && changeable && (
-          <div className="change-buttons">
-            <button type="button" className="control" data-testid="change-edit" onClick={() => setEditing(true)}>
-              Edit
+          <div className="change-actions">
+            <button type="button" className="icon-button" data-testid="change-edit" aria-label="Edit" title="Edit" onClick={() => setEditing(true)}>
+              <Icon name="pen" />
             </button>
-            <button type="button" className="control" data-testid="change-remove" onClick={remove} disabled={removing}>
-              {removing ? "Removing…" : "Remove"}
+            <button type="button" className="icon-button" data-testid="change-remove" aria-label="Remove" title={removing ? "Removing…" : "Remove"} aria-busy={removing || undefined} onClick={remove} disabled={removing}>
+              <Icon name="trash" />
             </button>
           </div>
         )}

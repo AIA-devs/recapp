@@ -3,7 +3,7 @@ import { resumeMoment } from "../../../src/player/resume.js";
 import { ReturnPoint } from "../../../src/player/returnPoint.js";
 import { clock } from "../format";
 import { keepFocus } from "./focus";
-import { PlayIcon } from "./icons";
+import { Icon } from "../Icon";
 import { useShowControls } from "./ShowProvider";
 
 export interface ReturnToShow {
@@ -92,8 +92,8 @@ export function BackToShowButton({ hidden = false }: { hidden?: boolean }) {
   const back = useReturnToShow();
   if (!back || back.at === null || hidden) return null;
   return (
-    <button type="button" className="control control-continue back-to-show" data-testid="back-to-show" onMouseDown={keepFocus} onClick={back.back}>
-      <PlayIcon />
+    <button type="button" className="button button-primary back-to-show" data-testid="back-to-show" onMouseDown={keepFocus} onClick={back.back}>
+      <Icon name="play" />
       <span className="continue-text">Back to the show at {clock(back.at)}</span>
     </button>
   );
