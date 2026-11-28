@@ -26,7 +26,7 @@ Type `/recapp` in that thread instead. You get a show: a voice walks you through
 - **Just talk.** Start speaking and the show pauses. The answer is spoken back, and then the show picks up from the sentence you interrupted. You can type too.
 - **Answers from someone who was there.** Questions go to a copy of your thread that holds the whole conversation. It can read the code and try things on the live page while you watch.
 - **Take the wheel.** Click the screen and it's your app, live, in the state the show was in. "Back to the show" when you're done.
-- **Say what should change.** "Make that button bigger" is written down with the moment and a picture of the page. Nothing is changed until you review the list and send it. Then the work is done and you can recap just those changes.
+- **Say what should change.** "Make that button bigger" is written down with the moment and a picture of the page. Nothing is changed until you review the list and send it. Then each change goes to the coding agent on your machine that has the context for it, or to a new one, and you can recap just those changes.
 
 ![The brief as the show tells it: three requests, two Done, one Partly done with a note on what was not tested](assets/screenshots/brief.png)
 
