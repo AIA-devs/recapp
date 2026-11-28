@@ -65,6 +65,16 @@ test("tells the copy that the viewer is on the live page they changed, and to lo
   assert.match(momentText(recap, at, ready), /The screen showed the product at http:\/\/localhost:4870\/ \(snapshot 1\)\./);
 });
 
+test("tells the copy when the show was over at the moment of the question, and that the viewer is then on the live page", () => {
+  const recap = sampleRecap();
+  const end = Math.round(recap.timeline?.duration ?? 0);
+  const ready: LiveStatus = { state: "ready", error: null };
+  const after = momentText(recap, { ...at, time: end, onPage: true }, ready);
+  assert.match(after, /The show had ended when they asked\./);
+  assert.match(after, /They had the live page of the product on the screen/);
+  assert.doesNotMatch(momentText(recap, at, ready), /The show had ended/);
+});
+
 test("gives the copy the question, the rules after it, and the outline with the first question only", () => {
   const first = questionPrompt(sampleRecap(), "Why only one vote per idea?", at, null, { outline: true });
   assert.match(first, /<question>\nWhy only one vote per idea\?\n<\/question>/);

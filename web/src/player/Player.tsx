@@ -164,7 +164,10 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             <DiagramView key={frame.diagram.pointIndex} diagram={frame.diagram} />
           ) : null
         }
-        over={ended ? <EndCard duration={player.timeline.duration} points={chapters.length} brief={recap.brief} onReplay={() => player.playFrom(0)} onAsk={() => voice?.openPanel("ask")} /> : null}
+        over={ended ? <EndCard duration={player.timeline.duration} points={chapters.length} brief={recap.brief} onReplay={() => player.playFrom(0)} onAsk={() => {
+              voice?.openPanel("ask");
+              live?.showLive();
+            }} /> : null}
       />
       <div className="player-bar controls">
         <Timeline player={player} time={state.time} marks={marks} chapters={chapters} current={current} />
