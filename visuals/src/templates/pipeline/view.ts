@@ -1,6 +1,6 @@
 import type { CameraRegion } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
-import type { CameraState, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
+import type { CameraState, Framing, Obstacles, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, union, type Point } from "../../layout/geometry.js";
 import { baselineOffset, TEXT } from "../../render/fonts.js";
 import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
@@ -14,6 +14,7 @@ import type { ObjectFrame, PipelineFrame, TokenFrame } from "./frame.js";
 import { computePipelineLayout, CONNECTOR, LANE, layoutAspect, placeOf, pointAt, STAGE, stageTextHeight, TOKEN, type Connector, type LanePart, type PipelineLayout, type StageBox, type TokenBox } from "./layout.js";
 import type { PipelineModel } from "./model.js";
 import type { PipelineState } from "./state.js";
+import { pipelineShapes } from "./select.js";
 
 const GLYPH_R = 9;
 const OBSTACLE = { stage: 6, glyph: GLYPH_R, label: 3 } as const;
@@ -433,6 +434,10 @@ export class PipelineView implements SceneView<PipelineFrame> {
       if (f) view.draw(f, frame.busyPhase);
     }
     this.drawToken(frame.token);
+  }
+
+  shapes(at: ViewAt<PipelineFrame>): Shape[] {
+    return pipelineShapes(this.engine, this.layout, at);
   }
 
   destroy(): void {
