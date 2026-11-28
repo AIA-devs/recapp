@@ -191,6 +191,25 @@ describe("the transport", () => {
     expect(calls).toEqual(["goTo(0,true)"]);
   });
 
+  it("does nothing more, and does not throw, once the visual is destroyed", () => {
+    const { mounted, calls } = fake([1000, 1000]);
+    const transport = new Transport(mounted, now);
+    transport.playStep(0);
+    mounted.viz.seek = () => {
+      throw new Error("This visual was destroyed.");
+    };
+    expect(() => transport.settle(1)).not.toThrow();
+    expect(transport.dead).toBe(true);
+    calls.length = 0;
+    transport.playStep(1);
+    transport.pause();
+    transport.setRate(2);
+    expect(transport.tick()).toBe(false);
+    expect(calls).toEqual([]);
+    expect(transport.step).toBe(-1);
+    expect(transport.steps).toEqual([]);
+  });
+
   it("tells its listeners and counts versions", () => {
     const { mounted } = fake([1000]);
     const transport = new Transport(mounted, now);

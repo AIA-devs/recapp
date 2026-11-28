@@ -10,5 +10,6 @@ export interface CatalogItem {
   kinds: string[];
   scene: Json;
   step?: number;
+  hold?: number;
   motion?: Motion;
 }

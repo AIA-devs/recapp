@@ -1,10 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { formatHash, parseRef, routeOfRef, type Route } from "./data/address";
-import { findScene, scenesOf, type Section } from "./data/scenes";
-import { ScenePage, sectionOfRoute } from "./pages/ScenePage";
+import { findScene, sceneById, scenesOf, type Section } from "./data/scenes";
+import { AnimationsPage, SignsPage } from "./pages/CatalogPages";
+import { GalleryPage } from "./pages/GalleryPage";
+import { ScenePage } from "./pages/ScenePage";
 import { navigate, useRoute } from "./state/route";
 import { setView, useView } from "./state/view";
 import { viewFromRecord } from "./state/viewParams";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { Segmented } from "./ui/Segmented";
 
 interface Tab {
@@ -19,7 +22,10 @@ function firstOf(section: Section): string {
 
 const TABS: Tab[] = [
   { id: "templates", label: "Templates", route: { page: "scene", path: "", query: {} } },
-  { id: "generated", label: "Written by the model", route: { page: "scene", path: firstOf("generated"), query: {} } },
+  { id: "animations", label: "Animations", route: { page: "animations", path: "", query: {} } },
+  { id: "signs", label: "Signs", route: { page: "signs", path: "", query: {} } },
+  { id: "generated", label: "By the model", route: { page: "scene", path: firstOf("generated"), query: {} } },
+  { id: "gallery", label: "Gallery", route: { page: "gallery", path: "", query: {} } },
 ];
 
 function GoTo() {
@@ -36,7 +42,7 @@ function GoTo() {
   };
   return (
     <form className="goto" onSubmit={submit}>
-      <input type="text" value={text} onChange={(event) => setText(event.target.value)} placeholder="Go to: flow/order-emails step 4 t=1.2s" aria-label="Go to an address" aria-invalid={missed || undefined} title="Paste or type an address: a scene, a step, a time. A number like A12 or S03 works too." />
+      <input type="text" value={text} onChange={(event) => setText(event.target.value)} placeholder="Go to: flow/order-emails step 4" aria-label="Go to an address" aria-invalid={missed || undefined} title="Paste or type an address: a scene, a step, a time. A number like A12 or S03 works too." />
     </form>
   );
 }
@@ -47,14 +53,14 @@ export function App() {
   useEffect(() => {
     setView(viewFromRecord(route.query));
   }, [route]);
-  const active: Tab["id"] = route.page === "scene" ? sectionOfRoute(route) : route.page === "gallery" ? "gallery" : route.page;
+  const active: Tab["id"] = route.page === "scene" ? (sceneById(route.path)?.section ?? "templates") : route.page === "gallery" ? "gallery" : route.page;
   return (
     <div className="app" data-testid="app">
       <header className="app-header">
         <a className="brand" href="#/">
           RECAPP
         </a>
-        <span className="app-name">visuals playground</span>
+        <span className="app-name">playground</span>
         <nav className="app-tabs" aria-label="Sections">
           {TABS.map((tab) => (
             <a key={tab.id} href={formatHash(tab.route)} aria-current={active === tab.id}>
@@ -92,7 +98,9 @@ export function App() {
           onChange={(motion) => setView({ motion })}
         />
       </header>
-      <ScenePage route={route} />
+      <ErrorBoundary resetKey={`${route.page}/${route.path}`}>
+        {route.page === "animations" ? <AnimationsPage route={route} /> : route.page === "signs" ? <SignsPage route={route} /> : route.page === "gallery" ? <GalleryPage route={route} /> : <ScenePage route={route} />}
+      </ErrorBoundary>
     </div>
   );
 }

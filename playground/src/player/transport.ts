@@ -20,6 +20,7 @@ export class Transport {
   private since: number | null;
   private rateValue = 1;
   private versionValue = 0;
+  private gone = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -34,11 +35,11 @@ export class Transport {
   }
 
   get steps(): readonly LibraryStep[] {
-    return this.mounted.viz.steps;
+    return this.read(() => this.mounted.viz.steps, []);
   }
 
   get step(): number {
-    return this.mounted.viz.step;
+    return this.read(() => this.mounted.viz.step, -1);
   }
 
   get last(): number {
@@ -46,7 +47,31 @@ export class Transport {
   }
 
   get playing(): boolean {
-    return !this.mounted.viz.paused;
+    return this.read(() => !this.mounted.viz.paused, false);
+  }
+
+  get dead(): boolean {
+    return this.gone;
+  }
+
+  private read<T>(value: () => T, fallback: T): T {
+    if (this.gone) return fallback;
+    try {
+      return value();
+    } catch {
+      this.gone = true;
+      return fallback;
+    }
+  }
+
+  private act(action: () => void): void {
+    if (this.gone) return;
+    try {
+      action();
+    } catch {
+      this.gone = true;
+    }
+    this.changed();
   }
 
   get rate(): number {
@@ -94,37 +119,41 @@ export class Transport {
 
   playStep(step: number): void {
     if (this.last < 0) return;
-    const viz = this.mounted.viz;
-    const target = clamp(step, 0, this.last);
-    if (viz.step === target) this.mounted.goTo(target - 1, { animate: false });
-    this.mounted.goTo(target, { animate: true });
-    if (viz.paused) viz.resume();
-    this.restart(0, true);
-    this.changed();
+    this.act(() => {
+      const viz = this.mounted.viz;
+      const target = clamp(step, 0, this.last);
+      if (viz.step === target) this.mounted.goTo(target - 1, { animate: false });
+      this.mounted.goTo(target, { animate: true });
+      if (viz.paused) viz.resume();
+      this.restart(0, true);
+    });
   }
 
   settle(step: number): void {
-    const target = clamp(step, -1, this.last);
-    const end = this.runOf(target);
-    this.mounted.viz.seek(target, end);
-    this.restart(end, false);
-    this.changed();
+    this.act(() => {
+      const target = clamp(step, -1, this.last);
+      const end = this.runOf(target);
+      this.mounted.viz.seek(target, end);
+      this.restart(end, false);
+    });
   }
 
   seek(ms: number): void {
     if (this.step < 0) return;
-    const at = Math.max(0, ms);
-    this.mounted.viz.seek(this.step, at);
-    this.restart(at, false);
-    this.changed();
+    this.act(() => {
+      const at = Math.max(0, ms);
+      this.mounted.viz.seek(this.step, at);
+      this.restart(at, false);
+    });
   }
 
   pause(): void {
     if (!this.playing) return;
-    this.mounted.viz.pause();
-    const at = this.step < 0 ? 0 : this.drawn();
-    this.restart(at, false);
-    this.changed();
+    this.act(() => {
+      this.mounted.viz.pause();
+      const at = this.step < 0 ? 0 : this.drawn();
+      this.restart(at, false);
+    });
   }
 
   play(): void {
@@ -133,10 +162,11 @@ export class Transport {
     const done = this.time() >= this.runOf();
     if (done && this.autoplay) return this.playStep(this.step < this.last ? this.step + 1 : 0);
     if (this.playing) return;
-    const at = this.time();
-    this.mounted.viz.resume();
-    this.restart(at, true);
-    this.changed();
+    this.act(() => {
+      const at = this.time();
+      this.mounted.viz.resume();
+      this.restart(at, true);
+    });
   }
 
   toggle(): void {
@@ -157,11 +187,12 @@ export class Transport {
   }
 
   setRate(rate: number): void {
-    const at = this.mirror();
-    this.mounted.viz.setRate(rate);
-    this.rateValue = rate;
-    this.restart(at, this.since !== null);
-    this.changed();
+    this.act(() => {
+      const at = this.mirror();
+      this.mounted.viz.setRate(rate);
+      this.rateValue = rate;
+      this.restart(at, this.since !== null);
+    });
   }
 
   tick(): boolean {
@@ -177,10 +208,11 @@ export class Transport {
       return true;
     }
     if (!this.loop) return false;
-    this.mounted.goTo(-1, { animate: false });
-    if (this.mounted.viz.paused) this.mounted.viz.resume();
-    this.restart(0, true);
-    this.changed();
+    this.act(() => {
+      this.mounted.goTo(-1, { animate: false });
+      if (this.mounted.viz.paused) this.mounted.viz.resume();
+      this.restart(0, true);
+    });
     return true;
   }
 }
