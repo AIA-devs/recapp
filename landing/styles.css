@@ -143,7 +143,7 @@ a {
   justify-content: center;
 }
 
-.bar-inner .button-accent,
+.bar-inner .bar-watch,
 .hero-actions .button-accent {
   min-width: 136px;
 }
@@ -237,6 +237,15 @@ a {
 
 .button-accent:hover {
   background: #9389ff;
+}
+
+.bar-watch {
+  background: transparent;
+  color: var(--ink);
+}
+
+.bar-watch:hover {
+  background: var(--raised);
 }
 
 .button-ghost {
