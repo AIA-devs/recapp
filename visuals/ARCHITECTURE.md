@@ -8,6 +8,7 @@ How the code in `visuals/src` is put together, what data moves between its parts
 |---|---|
 | `npm run build` | Type check, build `dist/visuals.js` (one ES module, no bundler needed, no network requests, importable in Node without a DOM), then write `catalog.json` and `catalog/<name>.json` (`scripts/catalog.ts`) |
 | `npm test` | Vitest, no browser. DOM tests use happy-dom with a fake clock (`test/host.ts`) |
+| `npm run test:browser` | Builds, then runs `scripts/browser.ts` in headless Chromium: click, shift-click, edge labels, drag, wheel, keyboard, opening and closing by the viewer and with the back control, a rectangle over inner objects, a page that uses only `mount`, `goTo` and `destroy`, and a page that drives an example only through `seek`, frame by frame against the library's own playback. Screenshots of the selection signs in both themes go to `shots/browser/` |
 | `npm run lint` | ESLint over `src`, `test`, `scripts`, `playground`, zero warnings allowed |
 | `npm run playground` | Vite dev server for `playground/`: example picker, steps, scrubber, play and pause, rate, theme, motion, the step's `say` and actions |
 | `npm run shots` | Builds, then screenshots every example in `examples/` and every scene in `test/fixtures/model-written/` (as `model-<name>`) and in `test/fixtures/review-picture/` (as `stress-<name>`) whose scenes this build draws: step −1, then every step in both themes, at 25 %, 50 % and 75 % of the run and at its end, into `shots/<name>/<step>-<theme>-<moment>.png`. `npm run shots -- <filter>` shoots only matching names |
@@ -23,7 +24,8 @@ src/
                            mount, validateVisual (section 12 of the spec)
   scenes.ts                validateScene, listSteps, programFrom with this build's templates: the only place
                            that hands the registry to core
-  delivery.ts              mount, goTo with its 900 ms bound, validateVisual with paths against the Visual
+  delivery.ts              mount, goTo with its 900 ms bound, onSelect, validateVisual with paths against the Visual,
+                           describeElement
   catalog.ts               catalog.json and catalog/<name>.json from the registry and the templates' schemas
   core/                    everything that is the same for every template, and has no DOM
     issues.ts              Issue, IssueSink, issue paths ("steps[3].send[0].path[1]"), VizValidationError
@@ -47,6 +49,9 @@ src/
     refs.ts                RefChecker: the reference checks of 3.4 and 3.6, with hints
     curve.ts, frame.ts     cubic-bezier(0.42, 0, 0.58, 1), camera regions, tweens
     program.ts             a scene or deck as flat steps, the `scene` action; given an engine for each scene
+    selection.ts           the selection hook a template fills (SelectionSource, ItemFacts, Drill), the payload and
+                           its text (section 10), which element onSelect names, describeIn
+    view-state.ts          restate: a step's state with another value of a lasting field (the viewer's open node)
   layout/
     geometry.ts            points, rects, cubic curves, polylines, piecewise paths
     layered.ts             layered layout with groups, label slots, folding into bands for the picture's
@@ -58,11 +63,16 @@ src/
     glyphs.ts              kind glyphs, status glyphs, mark glyphs, the open sign, the chevron
     facts.ts               GlyphSlot, BadgeSlot, dimming, body outlines: one place for each fact
     line.ts                LineView: the whole look of a line (section 13, "Edges and messages")
+    signs.ts               selection, hover, keyboard focus and pointing drawn in screen space for any Shape;
+                           the back control, the rectangle, the hover note and the pointing bubble
     theme.ts               the four colours and the shared classes, on `.rv-root[data-theme]` only
   runtime/
     viz.ts                 createViz: the clock, setStep/seek/retime, events, deck cross-fade, resize
     camera.ts              fitting a region, the zoom path between two views
     hud.ts                 the step title and callouts, drawn in screen space and placed clear of objects
+    viewer.ts              Viewer: the selection, the viewer's view (opened nodes, pan, zoom, fit), pointing, hover,
+                           keyboard focus, hit testing, the select event and onSelect
+    input.ts               Input: pointer, wheel, pinch and keyboard gestures, the double-click, one interact per gesture
   templates/
     registry.ts            one export line per template
     index.ts               TEMPLATES (what this build draws), SPEC_TEMPLATES (what the spec plans)
@@ -91,6 +101,12 @@ createViz
         ├─ view.draw(frame, camera)                      DOM writes, cached per attribute
         └─ hud: titles and callouts, placed once per step and size from view.obstacles(step)
             and view.anchor(id, step): a pure function of the scene, the step and the size
+        └─ viewer: view.shapes(at) ─ the signs of section 13 in screen space, hit testing
+
+selection, without a DOM
+  engine.selection (the template's hook) ─ scopeAt(step, open) ─ buildPayload ─ text
+        ├─ viz: select, getSelection, the select event, onSelect after a gesture (runtime/viewer.ts)
+        └─ describeElement(visual, id, step): the same element for the core's server (delivery.ts)
 ```
 
 - **State** (3.3). `foldStates` builds the state of step −1 and of every step once, in order, from the scene alone: the template's lasting fields first, then `show`, `hide`, `set`, `mark`, `camera`. Momentary fields are attached to their own step and never carried. A jump to any step reads the precomputed state, so forward, backward and random jumps cannot differ.
@@ -131,13 +147,15 @@ The view (`SceneView` in `core/template.ts`) answers per step, so a template who
 | `obstacles(step)` | What a callout must not cover at that step: rects of text (labels, titles, badges, glyphs, packet paths) and lines |
 | `fits(aspect)` | Whether the view's layout still serves a container of that shape |
 | `draw(frame, camera)` | Draw the frame; `camera` gives the zoom now, at the start and at the end of the move, and the move's progress |
+| `shapes(at)` | Optional, for selection: where each drawn object is, see 4.2 |
+| `back(at)` | Optional, for templates with a drill: the left end of the title bar of the innermost open frame, where the runtime puts the back control |
 
 
 ### 4.1 Where each point of 3.10 plugs in
 
 | 3.10 | Where |
 |---|---|
-| 1. Object types | `ObjectType` in `core/objects.ts`: `line`, `hideable`, and the `patch` keys with the statuses allowed. `line` must agree with `ends`; `ObjectIndex.seal` throws when it does not. `RefChecker.checkCommon` enforces `show`/`hide` and `set` from it, with hints. An object type that is visible only while a lasting field gives it a value: return `false` from the `gate` hook while it has none. `visibilityCarrier` then reports `{ kind: "template" }`, no `appear` or `disappear` is seeded, and the template's frame supplies the progress through the `carried(id, appearing)` callback of `machine.objectFrames`. An object that is visible but not drawn at a step (flow: everything outside an open node) is left out by the `drawn` hook; `state.drawn` is what references, `appear`/`disappear` and the picture use, and `drawnReason` explains it in issues. Tab order, selection item type and relation roles arrive with selection in V2 |
+| 1. Object types | `ObjectType` in `core/objects.ts`: `line`, `hideable`, and the `patch` keys with the statuses allowed. `line` must agree with `ends`; `ObjectIndex.seal` throws when it does not. `RefChecker.checkCommon` enforces `show`/`hide` and `set` from it, with hints. An object type that is visible only while a lasting field gives it a value: return `false` from the `gate` hook while it has none. `visibilityCarrier` then reports `{ kind: "template" }`, no `appear` or `disappear` is seeded, and the template's frame supplies the progress through the `carried(id, appearing)` callback of `machine.objectFrames`. An object that is visible but not drawn at a step (flow: everything outside an open node) is left out by the `drawn` hook; `state.drawn` is what references, `appear`/`disappear` and the picture use, and `drawnReason` explains it in issues. Tab order, the selection item type, extra item fields, relation roles and the label of an object with none: the selection hook of 4.2 |
 | 2. Lines | Give the object `ends`. Visibility, focus rules 3 and 4, and its own `appear`/`disappear` when an end changes are then automatic. Draw it with `LineView` (`render/line.ts`) |
 | 3. Containers | List the container ids in `containers`. When the container of an object depends on the step, return it from the `containers(id, lasting)` hook; `StepGraph` then answers `containers` and `parts` for that step, and visibility, focus at any depth, the lit container, the "container is hidden" check of `show` and the reasons in issues all read it. A visibility change caused by a change of container is carried by the template (`{ kind: "template" }`). A part drawn at both steps keeps its own actions |
 | 4. Step fields | Add them to the step shape of the schema. Lasting fields: the `lasting(previous, step, objects, index)` hook, applied before `show`, `hide`, `set`, `mark`, `camera`. What a lasting field derives (a status, a label) goes in the base layer; a key cleared with `set: { key: null }` returns to it. Before the `lasting` hook runs, every object is reset to its base layer, so the hook sees derived values and never `set` values. Momentary fields and one-step looks: the `moment(step, context)` hook, which receives `context.previous`, the state of step N−1. It leaves as momentary fields do: `leaveOpacity(t, motion)`. `resetsCamera` and `region` let a lasting field change the camera (flow's `open`) |
@@ -146,20 +164,82 @@ The view (`SceneView` in `core/template.ts`) answers per step, so a template who
 | 7. Movers | `Timing` `{ at: "mover", segments: [{ duration, arrives: [ids] }], self }`. It starts at T1 (after any `appear`); every segment end is an arrival at each object it lists, and the end of the move is an arrival at `self`. A `set`, `mark` or `pulse` on that object waits automatically (`waitFor`). A change made by a template field waits too when its seed sets `waitFor`. `retime` keeps waiting changes on their arrival. A message's timing has no arrival. Ids in `arrives` and `self` share one map with object ids: a `self` that equals an object id makes changes on that object wait for the end of the move, so give a mover its own id |
 | 8. Numbers as text | `numberText` in `core/words.ts` |
 | 9. References | The `nameable(id, field)` hook of `RefChecker` narrows what a field may name, with its own message and hint. Unknown ids written `a->b` get a hint naming the lines that join `a` and `b` |
-| 10. Selection text | V2 |
+| 10. Selection text | `ItemFacts` in 4.2: `noun` and `where` make the first sentence, `sentences` adds the template's own, `told` names the roles the first sentence already tells |
 | 11. Limits | `core/limits.ts` for shared limits and the size budget; `countLimit`, `derivedLineId` and `checkParallelLines` in `core/check-common.ts`; the template's own limits in its folder, hard ones in the schema and recommended ones as warnings in `check`. The size budget: the `size` hook above |
 | 12. Validation errors | `ctx.sink.error(path, message, hint)` in `check`. Paths are arrays; `formatPath` writes them. `validateVisual` rewrites them against the `Visual` |
 | 13. Rows that open and close | Places that depend on the step live in the view, which answers `bounds` and `anchor` with `{ step, frame }`. The runtime fits the camera's start to `bounds(from, { step: N−1, frame })` and its end to `bounds(to, { step: N, frame })`, and moves between them by `common.camera.p`, which is 1 when the step has no `camera` action. So for a camera that follows rows moved by the template's own action (a `t0` seed of 800 ms), the view's `bounds` must read the rows' progress from `at.frame` and return the places of that moment: then the camera rides the rows with no `camera` action. With a `camera` action, `bounds` returns the new region at the places of N−1 while the camera moves and the rows carry it after that, as 3.10 point 13 says. Under reduced motion the camera cross-fades only if the template sets `common.camera.fade` from its rows action. No `region` hook is needed |
 
 Last paragraph of 3.10, one place for each fact: draw bodies with the shared pieces of `render/facts.ts` (outline per mark, `GlyphSlot` for the status on the top-left and the mark on the bottom-left, `BadgeSlot` on the top-right, `dimOpacity` on the whole object), lines with `LineView`, and keep the classes of `render/theme.ts`. Section 13 is then met without new code.
 
-### 4.2 Adding a template, step by step
+### 4.2 Selection: the one hook a template fills
+
+Selection, the payload of section 10, `onSelect`, `select`, `point`, `fit`, Tab, hover and `describeElement` all come from one hook in two parts. The engine gives the facts, the view gives the places. Nothing else in `core`, `render` or `runtime` knows a template's object types.
+
+**The engine: `selection: SelectionSource`** (`core/selection.ts`), a member of `SceneEngine`:
+
+| Member | What it gives |
+|---|---|
+| `state(step, id?)` | The `StepState` of the step: `machine.state(step)`. `id` names the object it is asked for, so that a scene of several templates can answer with the state of that object's template |
+| `order(drawn)` | The Tab order of what is drawn (section 10, Gestures). It also orders the items of the payload and decides which element `onSelect` names |
+| `label(id, state)` | The label at the step, or the label section 10 gives an object without one (an edge is `"<from> → <to>"`) |
+| `facts(id, at)` | One item's `ItemFacts`, see below; `undefined` for an id that is not selectable |
+| `picture()` | Optional: the words in parentheses in the first sentence of the text; the scene's `template` when left out (a composition writes `flow beside code`) |
+| `drill` | Optional: only for a template whose lasting field opens what holds objects, as `open` does in flow |
+
+`facts(id, at)` receives `at`: the step, its state, `drawn` (what the picture draws, with the viewer's view applied), `openPath` and `label(id)`. It returns:
+
+| Field | Meaning |
+|---|---|
+| `type`, `kind` | The item type of section 10 and, for nodes and participants, the kind |
+| `note`, `ref`, `data` | From the definition of the object |
+| `extra` | The extra item fields of the type: edge and message `style`, `from`, `to`; cell `value`, `previous`; row `cells` |
+| `relations` | The roles of section 10, each `{ role, id, label, via?, viaLabel? }`. List a target only when `at.drawn` has it |
+| `packets` | What moves along or through the object at this step: `{ label, tone }[]`. A template with no packets leaves it out |
+| `noun`, `where`, `sentences`, `told`, `after` | The text pattern (3.10 point 10). The first sentence is `<noun> "<label>" (id <id>), "<sublabel>", <where…>.`; the core adds status, badge, mark and focus, then the note, the code, the facts, the template's `sentences`, one sentence per relation role not named in `told`, the packets, the callouts, and last the lines of `after` |
+
+Status, badge, mark, emphasis, callouts, `sublabel`, the header and the narration come from the state and the scene, so the template does not repeat them.
+
+A scene of several templates (`visuals/spec/composition.md`, a later stage) needs no change to this hook: its engine gives a `SelectionSource` that sends each id to the source of the object's template, adds `template` and `panel` to the item through `extra`, `tied-to` and the other new relations to `relations`, the tie lines through `after`, orders Tab panel by panel, and names the picture with `picture()`. `describeElement` (`describeAt`) and `point` use the drill: an object the viewer reaches only by opening or closing nodes is described in the view that draws it, and `point` opens a path but never closes a node.
+
+**The view: `shapes(at)`** (`core/template.ts`), a member of `SceneView`, returns every drawn object as one or more `Shape`s in world coordinates, in paint order, bottom first. Hit testing takes the last shape under the pointer, so lines listed after their groups win over the group, and nodes listed after their lines win over the line's end.
+
+| Form | For | Signs (section 13) |
+|---|---|---|
+| `{ form: "body", rect, radius }` | Bodies and frames: nodes, groups, participants, stages, lanes, tables | Rings and brackets outside the rect |
+| `{ form: "line", points, areas }` | Lines: edges, messages. `areas` are extra rects that select the line, such as its label | Halos along the points, brackets across the ends |
+| `{ form: "inset", rect }` | Table parts: rows, columns, cells | Rings inside the rect |
+
+A frame of the template that carries `objects: Map<id, { visible }>` (every frame built on `machine.objectFrames` does) fades the signs with the object. The signs, the rectangle, the hover note, the pointing bubble and the back control are drawn by the runtime (`render/signs.ts`), so every template looks the same.
+
+**The drill** (flow only so far): `openable(id)`, `holders(id)` (the nodes that must be open for `id` to be drawn, outermost first), `open(step)` (the innermost node the step opens), `drawn(step, open)` and `frame(step, t, timeline, motion, view)`, the frame with the viewer's open node, morphing from `view.from` to `view.to` by `view.p`. `core/view-state.ts` `restate` re-derives a step's state for another lasting value, so `drawn` is a few lines.
+
+**Flow as the model** (`templates/flow/select.ts`): `flowSelection(engine)` with `order` (levels by depth, then groups, nodes, edges), `labelOf`, and one facts function per object type (`nodeFacts`, `edgeFacts`, `groupFacts`); `flowShapes(engine, layout, at)` reads the layout's rects, frames, group parts, edge routes and stubs; `FlowViewer` is the drill. The engine sets `this.selection = flowSelection(this)` and the view adds `shapes(at) { return flowShapes(this.engine, this.layout, at); }`.
+
+For a template without a drill, such as `sequence`, the whole hook is about this much:
+
+```ts
+readonly selection: SelectionSource = {
+  state: (step) => this.machine.state(step) as AnyState,
+  order: (drawn) => [...participants, ...messages].filter((id) => drawn.has(id)),
+  label: (id, state) => state.objects.get(id)?.label ?? id,
+  facts: (id, at) => (isMessage(id) ? messageFacts(id, at) : participantFacts(id, at)),
+};
+
+shapes(at: ViewAt): Shape[] {
+  return [...this.participantRects(at).map(([id, rect]) => ({ id, form: "body", rect, radius: 9 })), ...this.messageLines(at).map(([id, points, label]) => ({ id, form: "line", points, areas: [label] }))];
+}
+```
+
+Tests: `test/selection.test.ts` shows the payload of every object type and the Tab order without a DOM; `test/viewer.test.ts` drives the gestures in happy-dom and checks that `describeElement` and `onSelect` give the same element for every object.
+
+### 4.3 Adding a template, step by step
 
 1. Write the template's section of the spec first (`visuals/spec/<name>.md`), or have it.
 2. Create `src/templates/<name>/` with `schema.ts`, `types.ts`, `normalise.ts`, `model.ts` (object types and the `ObjectIndex`), `state.ts` (the `TemplateHooks`), `check.ts`, `frame.ts`, `engine.ts`, `view.ts`, and `index.ts` calling `defineTemplate`. `flow/` is the worked example of every file; `test/machine.test.ts` shows a small template built only from the shared hooks, with a mover and a gated object.
-3. Add one line to `src/templates/registry.ts`. Nothing else in `core`, `render` or `runtime` changes. If the template needs a shared change, it is a change to the contract and goes through the orchestrator.
-4. Put its example scenes in `examples/`. The playground lists them, and `npm run shots` shoots them once the template is registered.
-5. Tests go in `test/<name>-*.test.ts`. Copy the shape of `test/state.test.ts`, `test/actions.test.ts` and `test/frame.test.ts`: state at every step by every route, the action list and `minMs` of every step, frames at chosen moments, and the validation rules with a passing and a failing case each.
+3. Give the engine a `selection` member and the view a `shapes` method (4.2).
+4. Add one line to `src/templates/registry.ts`. Nothing else in `core`, `render` or `runtime` changes. If the template needs a shared change, it is a change to the contract and goes through the orchestrator.
+5. Put its example scenes in `examples/`. The playground lists them, and `npm run shots` shoots them once the template is registered.
+6. Tests go in `test/<name>-*.test.ts`. Copy the shape of `test/state.test.ts`, `test/actions.test.ts` and `test/frame.test.ts`: state at every step by every route, the action list and `minMs` of every step, frames at chosen moments, and the validation rules with a passing and a failing case each.
 
 Templates that the spec plans but this build does not draw (`SPEC_TEMPLATES` minus the registered ones) validate with one warning on `template`, have only `title` actions, and are drawn as a placeholder card, so a deck that contains one still plays.
 
@@ -208,4 +288,4 @@ Text wraps only at spaces. A word wider than the wrap width keeps its line, and 
 
 ## 7. Delivery to the core
 
-`src/delivery.ts` is SPEC section 12: `mount(container, visual, options)`, `goTo` (with the 900 ms bound or `fullLength`), `validateVisual` (issue paths against the `Visual`; a template this build does not draw is an error). `src/catalog.ts` builds `catalog.json` and `catalog/<name>.json` from the registry: `dataSchema` is the template's scene schema without `template` and `steps`, `stepSchema` its step schema, both through `z.toJSONSchema`, and the example is `examples/flow-two-databases.json` split into `data` and `steps`. How the core embeds it: `INTEGRATION.md`.
+`src/delivery.ts` is SPEC section 12: `mount(container, visual, options)`, `goTo` (with the 900 ms bound or `fullLength`), `onSelect` (called by the viewer after a gesture that changed the selection), `validateVisual` (issue paths against the `Visual`; a template this build does not draw is an error), and `describeElement(visual, id, step?)`, which builds the same element as `onSelect` from the template's selection hook, without a DOM. `src/catalog.ts` builds `catalog.json` and `catalog/<name>.json` from the registry: `dataSchema` is the template's scene schema without `template` and `steps`, `stepSchema` its step schema, both through `z.toJSONSchema`, and the example is `examples/flow-two-databases.json` split into `data` and `steps`. How the core embeds it: `INTEGRATION.md`.
