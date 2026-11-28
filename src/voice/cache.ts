@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { recappHome } from "../config.js";
+import { mp3DurationMs } from "./mp3.js";
 import type { AudioFormat, SpokenWord, VoiceProvider } from "./types.js";
 import { evenWords } from "./words.js";
 
@@ -62,12 +63,18 @@ async function stored(hash: string, home: string): Promise<Stored | null> {
   }
 }
 
+async function keptLength(hash: string, kept: Stored, home: string): Promise<number> {
+  if (kept.format !== "mp3") return kept.durationMs;
+  const audio = await readFile(join(folder(home), `${hash}.mp3`)).catch(() => null);
+  return (audio && mp3DurationMs(audio)) || kept.durationMs;
+}
+
 const running = new Map<string, Promise<CachedSpeech>>();
 
 async function make(provider: VoiceProvider, text: string, hash: string, options: SpokenOptions, home: string): Promise<CachedSpeech> {
   const kept = await stored(hash, home);
   if (kept && Array.isArray(kept.words)) {
-    return { hash, file: `${hash}.${kept.format}`, format: kept.format, durationMs: kept.durationMs, characters: kept.characters, cached: true, words: kept.words };
+    return { hash, file: `${hash}.${kept.format}`, format: kept.format, durationMs: await keptLength(hash, kept, home), characters: kept.characters, cached: true, words: kept.words };
   }
   const made = await provider.speak(text, { language: options.language ?? null, signal: options.signal });
   const words = made.words && made.words.length > 0 ? made.words : evenWords(text, made.durationMs);

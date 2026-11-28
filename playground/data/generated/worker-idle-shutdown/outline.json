@@ -1,0 +1,66 @@
+{
+  "visuals": [
+    {
+      "id": "idle-shutdown-job-loss",
+      "template": "sequence",
+      "title": "Why an idle scheduler worker lost a job on SIGTERM",
+      "question": "Why does an idle worker started with --with-scheduler swallow a job on SIGTERM, so the job says queued but is in no queue?",
+      "purpose": "The viewer sees the race: the signal handler waited for the scheduler process while the worker's BLPOP was still open on Redis, so a job that arrived then was popped off its queue and then dropped when StopRequested unwound the read.",
+      "mustShow": [
+        "With several queues, Queue.dequeue_any calls Queue.lpop, which sends one blocking BLPOP for all queue keys and waits up to dequeue_timeout.",
+        "SIGTERM runs BaseWorker.request_stop while that BLPOP is still waiting; the worker state is IDLE, so _shutdown takes its else branch.",
+        "The old else branch called stop_scheduler, which sends SIGTERM to the scheduler process and join()s it; the scheduler only checks _stop_requested after its time.sleep(interval).",
+        "While the handler waits, Redis pops a job pushed to any of the worker's queues to answer the waiting BLPOP; StopRequested then unwinds the read and that job ID is never handled.",
+        "The job hash still says queued but its ID is gone from the list; with a single queue (Redis >= 6.2) BLMOVE would have put it in the intermediate queue, but BLPOP keeps no copy.",
+        "Without --with-scheduler, self.scheduler is None and the else branch already raised StopRequested at once, so only scheduler workers hit this."
+      ],
+      "objects": [
+        "Deploy / process manager: sends SIGTERM to the worker process",
+        "Worker loop: BaseWorker.dequeue_job_and_maintain_ttl -> Queue.dequeue_any -> Queue.lpop (rq/worker/base.py, rq/queue.py)",
+        "Signal handler: BaseWorker.request_stop -> BaseWorker._shutdown (rq/worker/base.py)",
+        "Scheduler process: RQScheduler.work (rq/scheduler.py)",
+        "Redis server: queue lists, BLPOP",
+        "Producer: Queue.enqueue (rq/queue.py)"
+      ],
+      "beats": [
+        "The idle worker listens on several queues: dequeue_job_and_maintain_ttl sets the state to idle, and Queue.lpop sends one BLPOP for all queue keys to Redis and blocks.",
+        "During the deploy, SIGTERM arrives. request_stop runs in the middle of the blocked read, and because the state is IDLE, _shutdown takes the else branch.",
+        "Old code: that branch called stop_scheduler, which sends SIGTERM to the scheduler process and joins it. The handler waits until RQScheduler.work wakes from time.sleep(interval), sees the stop and calls stop().",
+        "Meanwhile the BLPOP is still open. A producer enqueues a job on one of the queues, and Redis removes the job ID from the list and sends it as the BLPOP reply.",
+        "The scheduler exits and the handler raises StopRequested. The exception unwinds through the read, so the reply is never handled. work() catches StopRequested, breaks out of the loop and tears down.",
+        "Result: the job hash says queued, but its ID is in no queue and no worker will run it. With a single queue, BLMOVE would have left it in the intermediate queue for cleanup to find. BLPOP on several queues leaves no copy."
+      ]
+    },
+    {
+      "id": "idle-shutdown-fixed",
+      "template": "sequence",
+      "title": "How an idle worker shuts down now",
+      "question": "What does the fix change, and is the scheduler still stopped?",
+      "purpose": "The viewer sees that the idle branch now raises StopRequested right away, so the blocked dequeue unwinds first, and that the scheduler is still stopped later by teardown in work()'s finally. The busy path is unchanged.",
+      "mustShow": [
+        "The idle branch of BaseWorker._shutdown now only raises StopRequested; the stop_scheduler call in that branch was removed.",
+        "work() catches StopRequested, breaks out of its loop, and its finally block runs teardown, which calls stop_scheduler, register_death and unsubscribe.",
+        "So the scheduler process is still sent SIGTERM and joined, but only after the blocked dequeue has unwound.",
+        "The busy branch is unchanged: it sets _stop_requested, calls stop_scheduler and lets the current job finish.",
+        "Reported validation: a real worker lost 5 of 5 jobs before the fix and kept 5 of 5 after, on macOS with Python 3.11. Linux signal behaviour and the full test suite were not tested."
+      ],
+      "objects": [
+        "Deploy / process manager: sends SIGTERM to the worker process",
+        "Worker loop: BaseWorker.work -> dequeue_job_and_maintain_ttl -> Queue.lpop (rq/worker/base.py, rq/queue.py)",
+        "Signal handler: BaseWorker.request_stop -> BaseWorker._shutdown (rq/worker/base.py)",
+        "Teardown: BaseWorker.teardown -> BaseWorker.stop_scheduler (rq/worker/base.py)",
+        "Scheduler process: RQScheduler.work (rq/scheduler.py)",
+        "Redis server: queue lists, BLPOP"
+      ],
+      "beats": [
+        "Same start as before: the idle worker has one BLPOP waiting on Redis for all of its queue keys.",
+        "SIGTERM arrives and request_stop calls _shutdown. The state is IDLE, so it now raises StopRequested right away; the stop_scheduler call that used to come first is removed.",
+        "The exception unwinds the blocked dequeue straight away. work() catches StopRequested and leaves its loop, so nothing waits on the BLPOP while the scheduler shuts down.",
+        "In work()'s finally block, teardown calls stop_scheduler: SIGTERM to the scheduler process, then join(). The scheduler finishes its sleep, releases its locks and registers its death.",
+        "teardown then calls register_death and unsubscribe. Jobs enqueued during the shutdown stay in their queues; the reported reproduction kept 5 of 5.",
+        "A busy worker behaves as before: _shutdown sets _stop_requested, stops the scheduler and lets the running job finish. Caveat: only tested on macOS. Linux signal behaviour and the full suite were not run."
+      ]
+    }
+  ],
+  "skipped": "I left out the shutdown unit tests: the agent added them, then removed them at the maintainer's request, so the final diff changes no tests. I also left out the Ruff lint and format checks and the cold-shutdown path (a second signal goes to request_force_stop), which this change doesn't touch. The untested parts (Linux signals, full suite) are shown in the second visual."
+}

@@ -1,0 +1,385 @@
+{
+  "template": "table",
+  "data": {
+    "title": "What each pkceMethod value sends",
+    "summary": "Side by side, what pkceMethod unset, 'plain', 'S256' and any other value add to the authorization redirect, the session state and the token request.",
+    "tables": [
+      {
+        "id": "methods",
+        "label": "pkceMethod values",
+        "note": "Rows are pkceMethod values; cells show what authenticate adds to the authorization redirect, the session and the token request. Example values come from test/oauth2.pkce.test.js.",
+        "ref": [
+          {
+            "file": "lib/strategy.js",
+            "symbol": "OAuth2Strategy.prototype.authenticate",
+            "line": 239
+          },
+          {
+            "file": "test/oauth2.pkce.test.js"
+          }
+        ],
+        "columns": [
+          {
+            "id": "pkce-method",
+            "label": "pkceMethod",
+            "sublabel": "strategy option",
+            "change": "added",
+            "note": "Option passed to new OAuth2Strategy and kept as this._pkceMethod. The constructor does not check it; authenticate reads it on every login.",
+            "ref": [
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy",
+                "line": 100
+              }
+            ],
+            "data": {
+              "stored as": "this._pkceMethod",
+              "default": "undefined"
+            }
+          },
+          {
+            "id": "code-challenge",
+            "label": "code_challenge",
+            "sublabel": "authorization redirect",
+            "change": "added",
+            "note": "Query parameter added to the redirect URL. plain sends the verifier itself; S256 sends base64url(sha256(verifier)). Both are 43 characters.",
+            "ref": [
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 256
+              },
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 245
+              },
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 248
+              }
+            ],
+            "data": {
+              "plain": "verifier",
+              "S256": "base64url(sha256(v))",
+              "length": 43
+            }
+          },
+          {
+            "id": "code-challenge-method",
+            "label": "code_challenge_method",
+            "sublabel": "authorization redirect",
+            "change": "added",
+            "note": "Query parameter set to the pkceMethod value as given, 'plain' or 'S256', so the server knows how to check the verifier later.",
+            "ref": [
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 257
+              }
+            ]
+          },
+          {
+            "id": "verifier",
+            "label": "state.verifier",
+            "sublabel": "session",
+            "change": "added",
+            "note": "base64url of 32 random bytes, made the same way for both methods. Passed via meta.verifier to SessionStore.store and saved next to state.handle.",
+            "ref": [
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 240
+              },
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 255
+              },
+              {
+                "file": "lib/state/session.js",
+                "symbol": "SessionStore.prototype.store",
+                "line": 48
+              }
+            ],
+            "data": {
+              "source": "crypto.pseudoRandomBytes",
+              "bytes": 32,
+              "encoding": "base64url",
+              "length": 43
+            }
+          },
+          {
+            "id": "code-verifier",
+            "label": "code_verifier",
+            "sublabel": "token request",
+            "change": "added",
+            "note": "The raw verifier read back from the session state and sent with the code. If it is missing, authenticate fails with 403 'Unable to load stored code verifier.'",
+            "ref": [
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 175
+              },
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 172
+              }
+            ],
+            "data": {
+              "missing verifier": "fail, 403"
+            }
+          }
+        ],
+        "rows": [
+          {
+            "id": "unset",
+            "cells": {
+              "pkce-method": "(not set)"
+            },
+            "note": "Default. The if (this._pkceMethod) block is skipped: no challenge in the redirect, no verifier stored, no code_verifier sent. Requests look as before.",
+            "ref": [
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 239
+              },
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 169
+              }
+            ]
+          },
+          {
+            "id": "plain",
+            "change": "added",
+            "cells": {
+              "pkce-method": "plain"
+            },
+            "note": "code_challenge is the verifier itself. Test value for both: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk (RFC 7636 App. B bytes). PKCE servers need not support plain.",
+            "ref": [
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 244
+              },
+              {
+                "file": "test/oauth2.pkce.test.js",
+                "line": 66
+              }
+            ]
+          },
+          {
+            "id": "s256",
+            "change": "added",
+            "cells": {
+              "pkce-method": "S256"
+            },
+            "note": "code_challenge is base64url(sha256(verifier)): E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM in the tests. The preferred method.",
+            "ref": [
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 247
+              },
+              {
+                "file": "test/oauth2.pkce.test.js",
+                "line": 179
+              }
+            ]
+          },
+          {
+            "id": "unknown",
+            "change": "added",
+            "cells": {
+              "pkce-method": "unknown"
+            },
+            "note": "Any other value: authenticate calls this.error before the redirect with 'Unsupported code verifier transformation method: unknown'. The constructor accepts it.",
+            "ref": [
+              {
+                "file": "lib/strategy.js",
+                "symbol": "OAuth2Strategy.prototype.authenticate",
+                "line": 251
+              },
+              {
+                "file": "test/oauth2.pkce.test.js",
+                "line": 281
+              }
+            ],
+            "data": {
+              "fails at": "authorization request",
+              "redirect": false
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "The options",
+      "say": "Each row is one value of the new pkceMethod option. The columns show what authenticate adds for it: two parameters on the authorization redirect, the verifier kept in the session, and the code verifier on the token request.",
+      "focus": [
+        "methods"
+      ],
+      "pulse": [
+        "methods.pkce-method"
+      ]
+    },
+    {
+      "part": "Off by default",
+      "say": "Left unset, which is the default, PKCE stays off. The redirect gets no challenge, no verifier is stored, and the token request carries no code verifier, so both requests look as they did before.",
+      "focus": [
+        "methods#unset"
+      ],
+      "callout": [
+        {
+          "at": "methods#unset",
+          "text": "Default: the PKCE branch is skipped"
+        }
+      ]
+    },
+    {
+      "part": "plain and S256",
+      "say": "Both methods start with the same verifier: 32 random bytes encoded as base64url, 43 characters long. The session state store keeps it until the callback.",
+      "apply": [
+        {
+          "table": "methods",
+          "update": "plain",
+          "cells": {
+            "verifier": "dBjftJeZ…OEjXk"
+          }
+        },
+        {
+          "table": "methods",
+          "update": "s256",
+          "cells": {
+            "verifier": "dBjftJeZ…OEjXk"
+          }
+        }
+      ],
+      "focus": [
+        "methods.verifier"
+      ],
+      "callout": [
+        {
+          "at": "methods.verifier",
+          "text": "Test value: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+        }
+      ]
+    },
+    {
+      "say": "With plain, the challenge on the redirect is simply the verifier itself, and the challenge method parameter says plain.",
+      "apply": [
+        {
+          "table": "methods",
+          "update": "plain",
+          "cells": {
+            "code-challenge": "dBjftJeZ…OEjXk",
+            "code-challenge-method": "plain"
+          }
+        }
+      ],
+      "mark": {
+        "methods#plain.verifier": "none",
+        "methods#s256.verifier": "none"
+      },
+      "focus": [
+        "methods#plain"
+      ],
+      "callout": [
+        {
+          "at": "methods#plain",
+          "text": "code_challenge = verifier"
+        }
+      ]
+    },
+    {
+      "say": "With S256, the challenge is the SHA-256 hash of the verifier, base64url encoded, and the method parameter says S256. It is the preferred choice: servers that support PKCE do not have to support plain.",
+      "apply": [
+        {
+          "table": "methods",
+          "update": "s256",
+          "cells": {
+            "code-challenge": "E9Melhoa…stw-cM",
+            "code-challenge-method": "S256"
+          }
+        }
+      ],
+      "mark": {
+        "methods#plain.code-challenge": "none",
+        "methods#plain.code-challenge-method": "none"
+      },
+      "focus": [
+        "methods#s256"
+      ],
+      "callout": [
+        {
+          "at": "methods#s256",
+          "text": "code_challenge = base64url(sha256(verifier))"
+        },
+        {
+          "at": "methods.code-challenge",
+          "text": "Test value: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+        }
+      ]
+    },
+    {
+      "part": "Token request",
+      "say": "Back on the callback, both methods read the verifier from the session state and send it unchanged as the code verifier, together with the code. If no verifier was stored, the login fails with a 403.",
+      "apply": [
+        {
+          "table": "methods",
+          "update": "plain",
+          "cells": {
+            "code-verifier": "dBjftJeZ…OEjXk"
+          }
+        },
+        {
+          "table": "methods",
+          "update": "s256",
+          "cells": {
+            "code-verifier": "dBjftJeZ…OEjXk"
+          }
+        }
+      ],
+      "mark": {
+        "methods#s256.code-challenge": "none",
+        "methods#s256.code-challenge-method": "none"
+      },
+      "focus": [
+        "methods.verifier",
+        "methods.code-verifier"
+      ],
+      "callout": [
+        {
+          "at": "methods.code-verifier",
+          "text": "No stored verifier: login fails with 403"
+        }
+      ]
+    },
+    {
+      "part": "Wrong value",
+      "say": "Any other value, such as unknown, gets past the constructor, but authenticate errors out before the redirect with an unsupported method error. No redirect is sent and nothing is stored.",
+      "mark": {
+        "methods#plain.code-verifier": "none",
+        "methods#s256.code-verifier": "none"
+      },
+      "focus": [
+        "methods#unknown"
+      ],
+      "pulse": [
+        "methods#unknown"
+      ],
+      "callout": [
+        {
+          "at": "methods#unknown",
+          "text": "Unsupported code verifier transformation method: unknown"
+        }
+      ]
+    }
+  ]
+}

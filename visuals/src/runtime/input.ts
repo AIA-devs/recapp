@@ -10,12 +10,11 @@ export const GESTURE = {
   lineHeight: 16,
 } as const;
 
-interface Pending {
+interface Recent {
   time: number;
-  id: string | null;
-  x: number | null;
-  y: number | null;
-  before: string[];
+  x: number;
+  y: number;
+  kind: "entered" | "empty";
 }
 
 interface Press {
@@ -40,7 +39,7 @@ export class Input {
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private press: Press | null = null;
   private pinch: Pinch | null = null;
-  private pending: Pending | null = null;
+  private recent: Recent | null = null;
   private lastWheel = -Infinity;
   private mouseDown = false;
 
@@ -121,7 +120,7 @@ export class Input {
       if (e.pointerType !== "touch" && !this.mouseDown) {
         const hit = this.viewer.hit(p.x, p.y);
         this.viewer.hoverAt(hit);
-        this.root.style.cursor = hit ? "pointer" : "";
+        this.root.style.cursor = hit?.kind === "object" && this.viewer.isOpenable(hit.id) ? "zoom-in" : hit ? "pointer" : "";
       }
       return;
     }
@@ -129,7 +128,7 @@ export class Input {
       press.mode = press.shift ? "rect" : "pan";
       this.viewer.hoverAt(null);
       if (press.mode === "pan") {
-        this.flush();
+        this.recent = null;
         this.root.style.cursor = "grabbing";
         this.viewer.finish(press.before, "pan");
       }
@@ -166,7 +165,7 @@ export class Input {
     if (press.mode === "pan") return;
     if (press.mode === "rect") {
       this.viewer.showMarquee(null);
-      this.flush();
+      this.recent = null;
       this.viewer.addAll(this.viewer.enclosed(this.marquee(press, p)));
       this.viewer.finish(press.before, "select");
       return;
@@ -183,58 +182,43 @@ export class Input {
     }
   }
 
-  private flush(): void {
-    const pending = this.pending;
-    if (!pending) return;
-    this.pending = null;
-    if (pending.id === null) this.viewer.clear();
-    this.viewer.finish(pending.before, "select");
-  }
-
-  tick(): void {
-    if (this.pending && this.now() - this.pending.time > GESTURE.double) this.flush();
-  }
-
-  busy(): boolean {
-    return this.pending !== null;
+  private nearRecent(now: number, x: number | null, y: number | null): Recent | null {
+    const recent = this.recent;
+    this.recent = null;
+    if (!recent || x === null || y === null || now - recent.time > GESTURE.double) return null;
+    return Math.hypot(x - recent.x, y - recent.y) <= GESTURE.near ? recent : null;
   }
 
   private click(target: string | "back" | null, shift: boolean, x: number | null, y: number | null): void {
     const now = this.now();
-    const pending = this.pending;
-    if (pending && now - pending.time <= GESTURE.double && target !== "back" && pending.id === target) {
-      const near = x === null || pending.x === null || pending.y === null || y === null || Math.hypot(x - pending.x, y - pending.y) <= GESTURE.near;
-      if (near) {
-        this.pending = null;
-        if (target === null) this.viewer.goBack();
-        else this.viewer.openInView(target);
-        this.viewer.finish(pending.before, "open");
-        return;
-      }
-    }
-    this.flush();
+    const recent = this.nearRecent(now, x, y);
+    if (recent?.kind === "entered") return;
     const before = this.viewer.begin();
-    if (target === "back") {
+    if (target === "back" || (recent?.kind === "empty" && target === null && !shift && this.viewer.canGoBack())) {
       this.viewer.goBack();
       this.viewer.finish(before, "open");
       return;
     }
     if (target !== null) {
+      if (!shift && this.viewer.isOpenable(target)) {
+        this.viewer.clickObject(target, false);
+        this.viewer.openInView(target);
+        this.viewer.finish(before, "open");
+        if (x !== null && y !== null) this.recent = { time: now, x, y, kind: "entered" };
+        return;
+      }
       this.viewer.clickObject(target, shift);
-      if (this.viewer.isOpenable(target)) this.pending = { time: now, id: target, x, y, before };
-      else this.viewer.finish(before, "select");
+      this.viewer.finish(before, "select");
       return;
     }
     if (shift) {
       this.viewer.finish(before, "select");
       return;
     }
-    if (this.viewer.canGoBack()) {
-      this.pending = { time: now, id: null, x, y, before };
-      return;
-    }
+    const open = this.viewer.canGoBack();
     this.viewer.clear();
     this.viewer.finish(before, "select");
+    if (open && x !== null && y !== null) this.recent = { time: now, x, y, kind: "empty" };
   }
 
   private wheel(e: WheelEvent): void {
@@ -245,7 +229,7 @@ export class Input {
     if (dy === 0) return;
     const now = this.now();
     if (now - this.lastWheel > GESTURE.wheelGap) {
-      this.flush();
+      this.recent = null;
       this.viewer.finish(this.viewer.begin(), "zoom");
     }
     this.lastWheel = now;
@@ -268,7 +252,7 @@ export class Input {
         return;
       }
       case "Escape": {
-        this.flush();
+        this.recent = null;
         this.press = null;
         this.viewer.showMarquee(null);
         const before = this.viewer.begin();
@@ -280,7 +264,7 @@ export class Input {
       case "Backspace": {
         if (!this.viewer.canGoBack()) return;
         e.preventDefault();
-        this.flush();
+        this.recent = null;
         const before = this.viewer.begin();
         this.viewer.goBack();
         this.viewer.finish(before, "open");

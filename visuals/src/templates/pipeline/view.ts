@@ -1,9 +1,9 @@
 import type { CameraRegion } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
-import type { CameraState, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
+import type { CameraState, Cover, Framing, Obstacles, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, union, type Point } from "../../layout/geometry.js";
-import { TEXT } from "../../render/fonts.js";
-import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
+import { baselineOffset, TEXT } from "../../render/fonts.js";
+import { badgeWidthFor, BadgeSlot, dimOpacity, GLYPH_HALF, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
 import { markGlyph, statusGlyph } from "../../render/glyphs.js";
 import { ARROW } from "../../render/line.js";
 import { wrap } from "../../render/measure.js";
@@ -14,6 +14,7 @@ import type { ObjectFrame, PipelineFrame, TokenFrame } from "./frame.js";
 import { computePipelineLayout, CONNECTOR, LANE, layoutAspect, placeOf, pointAt, STAGE, stageTextHeight, TOKEN, type Connector, type LanePart, type PipelineLayout, type StageBox, type TokenBox } from "./layout.js";
 import type { PipelineModel } from "./model.js";
 import type { PipelineState } from "./state.js";
+import { pipelineShapes } from "./select.js";
 
 const GLYPH_R = 9;
 const OBSTACLE = { stage: 6, glyph: GLYPH_R, label: 3 } as const;
@@ -70,8 +71,17 @@ class StageView {
     return count;
   }
 
+  private shown = 0;
+
+  covers(): Cover[] {
+    if (this.shown <= 0) return [];
+    const { x, y } = this.rect;
+    return [this.status.cover((key) => (key === "idle" ? null : GLYPH_HALF.status(key)), x, y), this.mark.cover(GLYPH_HALF.mark, x, y), this.badge.cover(x, y)].filter((cover): cover is Cover => cover !== null);
+  }
+
   draw(f: ObjectFrame, busyPhase: number): void {
     const opacity = f.visible * dimOpacity(f);
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     if (opacity <= 0) return;
     const w = this.rect.width;
@@ -174,8 +184,16 @@ class LaneView {
     return this.list.map((part) => ({ x: part.rect.x, y: part.rect.y, width: Math.min(part.rect.width, LANE.labelPad + this.titleWidth + LANE.markRoom), height: part.title }));
   }
 
+  private shown = 0;
+
+  covers(): Cover[] {
+    if (this.shown <= 0) return [];
+    return [this.mark.cover(GLYPH_HALF.mark), this.badge.cover()].filter((cover): cover is Cover => cover !== null);
+  }
+
   draw(f: ObjectFrame): void {
     const opacity = f.visible * dimOpacity(f);
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     if (opacity <= 0) return;
     const removed = weight(f.mark, "removed");
@@ -268,8 +286,13 @@ class ConnectorView {
 
 class TokenView {
   readonly root: SVGGElement;
+  private at: Point | null = null;
 
-  constructor(doc: Document, parent: Element, token: TokenBox) {
+  constructor(
+    doc: Document,
+    parent: Element,
+    private readonly token: TokenBox,
+  ) {
     this.root = make(doc, "g", { class: "rv-token" }, parent);
     const w = token.width;
     const h = token.height;
@@ -277,13 +300,22 @@ class TokenView {
     make(doc, "path", { class: "rv-token-halo", d }, this.root);
     make(doc, "path", { class: "rv-token-shape", d }, this.root);
     token.lines.forEach((line, i) => {
-      const text = make(doc, "text", { class: "rv-token-text", "dominant-baseline": "central", "text-anchor": "middle", x: 0, y: -h / 2 + TOKEN.padY + i * TEXT.packet.line + TEXT.packet.line / 2 + 0.5 }, this.root);
+      const text = make(doc, "text", { class: "rv-token-text", "text-anchor": "middle", x: 0, y: -h / 2 + TOKEN.padY + i * TEXT.packet.line + TEXT.packet.line / 2 + baselineOffset(TEXT.packet.size) }, this.root);
       text.textContent = line;
     });
     setOpacity(this.root, 0);
   }
 
+  cover(): Cover | null {
+    const at = this.at;
+    if (!at) return null;
+    const w = this.token.width / 2 + TOKEN.halo;
+    const h = this.token.height / 2 + TOKEN.halo;
+    return { rect: { x: at.x - w, y: at.y - h, width: 2 * w, height: 2 * h }, radius: Math.min(h, 10.5 + TOKEN.halo) };
+  }
+
   place(point: Point | null, opacity: number): void {
+    this.at = point && opacity > 0 ? point : null;
     if (!point || opacity <= 0) {
       setOpacity(this.root, 0);
       return;
@@ -433,6 +465,21 @@ export class PipelineView implements SceneView<PipelineFrame> {
       if (f) view.draw(f, frame.busyPhase);
     }
     this.drawToken(frame.token);
+  }
+
+  covers(): readonly Cover[] {
+    const out: Cover[] = [];
+    for (const view of this.lanes.values()) out.push(...view.covers());
+    for (const view of this.stages.values()) out.push(...view.covers());
+    for (const token of this.tokens) {
+      const cover = token.cover();
+      if (cover) out.push(cover);
+    }
+    return out;
+  }
+
+  shapes(at: ViewAt<PipelineFrame>): Shape[] {
+    return pipelineShapes(this.engine, this.layout, at);
   }
 
   destroy(): void {

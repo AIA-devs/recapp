@@ -1,0 +1,316 @@
+{
+  "template": "table",
+  "data": {
+    "title": "Existing rows get NULL and come first in the lists",
+    "summary": "Migration fe56fa70289e adds a nullable created_at to item and user with no default and no backfill. Old rows keep NULL, and PostgreSQL's plain DESC sort lists them before the newest rows.",
+    "tables": [
+      {
+        "id": "item",
+        "label": "item",
+        "note": "Item rows in PostgreSQL. upgrade() adds a nullable created_at with no server default or backfill, so existing rows get NULL; user gets the same column. downgrade() drops both.",
+        "ref": [
+          {
+            "file": "backend/app/models.py",
+            "line": 87,
+            "symbol": "Item"
+          },
+          {
+            "file": "backend/app/alembic/versions/fe56fa70289e_add_created_at_to_user_and_item.py",
+            "line": 22,
+            "symbol": "upgrade"
+          },
+          {
+            "file": "backend/app/alembic/versions/fe56fa70289e_add_created_at_to_user_and_item.py",
+            "line": 27,
+            "symbol": "downgrade"
+          }
+        ],
+        "data": {
+          "migration": "fe56fa70289e",
+          "created_at type": "DateTime(timezone=True)",
+          "nullable": true,
+          "server default": "none",
+          "backfill": "none",
+          "new rows set by": "get_datetime_utc"
+        },
+        "columns": [
+          {
+            "id": "id",
+            "label": "id",
+            "sublabel": "uuid"
+          },
+          {
+            "id": "title",
+            "label": "title",
+            "sublabel": "varchar(255)"
+          },
+          {
+            "id": "owner-id",
+            "label": "owner_id",
+            "sublabel": "uuid → user.id"
+          }
+        ],
+        "rows": [
+          {
+            "id": "r1",
+            "cells": {
+              "id": "7c1e4b2a-93d0-4f6b-…",
+              "title": "Buy milk",
+              "owner-id": "e4a97c30-1d2b-4f8e-…"
+            }
+          },
+          {
+            "id": "r2",
+            "cells": {
+              "id": "a3d58f19-6b07-4e21-…",
+              "title": "Write report",
+              "owner-id": "e4a97c30-1d2b-4f8e-…"
+            }
+          }
+        ]
+      },
+      {
+        "id": "items-response",
+        "label": "GET /items/ → ItemsPublic",
+        "hidden": true,
+        "change": "changed",
+        "note": "What read_items returns. It orders by created_at DESC without NULLS LAST, and PostgreSQL puts NULLs first in a DESC sort, so old items come first. read_users sorts GET /users/ the same way.",
+        "ref": [
+          {
+            "file": "backend/app/api/routes/items.py",
+            "line": 25,
+            "symbol": "read_items"
+          },
+          {
+            "file": "backend/app/api/routes/items.py",
+            "line": 38,
+            "symbol": "read_items"
+          },
+          {
+            "file": "backend/app/api/routes/users.py",
+            "line": 45,
+            "symbol": "read_users"
+          }
+        ],
+        "data": {
+          "order_by": "created_at DESC",
+          "NULLS LAST": "not set",
+          "NULLs in DESC (Postgres)": "first",
+          "order among NULLs": "not defined",
+          "GET /users/ sort": "created_at DESC"
+        },
+        "columns": [
+          {
+            "id": "id",
+            "label": "id",
+            "sublabel": "uuid"
+          },
+          {
+            "id": "title",
+            "label": "title",
+            "sublabel": "str"
+          },
+          {
+            "id": "created-at",
+            "label": "created_at",
+            "sublabel": "datetime | None",
+            "change": "added",
+            "note": "ItemPublic.created_at is typed datetime | None, so items whose column is NULL go out as created_at: null.",
+            "ref": [
+              {
+                "file": "backend/app/models.py",
+                "line": 103,
+                "symbol": "ItemPublic"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "id": "r1",
+            "note": "Existed before the migration. Its created_at is NULL, so it goes out as null and sorts above the new item.",
+            "cells": {
+              "id": "7c1e4b2a-93d0-4f6b-…",
+              "title": "Buy milk",
+              "created-at": null
+            }
+          },
+          {
+            "id": "r2",
+            "note": "Existed before the migration. Its created_at is NULL, so it goes out as null and sorts above the new item.",
+            "cells": {
+              "id": "a3d58f19-6b07-4e21-…",
+              "title": "Write report",
+              "created-at": null
+            }
+          },
+          {
+            "id": "r3",
+            "note": "Created through POST /items/ after the change. The default_factory get_datetime_utc on Item set created_at in Python.",
+            "ref": [
+              {
+                "file": "backend/app/models.py",
+                "line": 9,
+                "symbol": "get_datetime_utc"
+              },
+              {
+                "file": "backend/app/api/routes/items.py",
+                "line": 67,
+                "symbol": "create_item"
+              }
+            ],
+            "cells": {
+              "id": "52f0c8e7-2a9d-4b13-…",
+              "title": "Plan trip",
+              "created-at": "2026-11-28T09:15:00Z"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "part": "Before",
+      "title": "item table before revision fe56fa70289e",
+      "say": "This is the item table before the migration. Each item has an id, a title and an owner, and nothing records when it was created.",
+      "focus": [
+        "item"
+      ]
+    },
+    {
+      "part": "The migration",
+      "title": "upgrade() in revision fe56fa70289e",
+      "say": "The upgrade adds a created_at column to item, then the same column to user. It is nullable, has no default, and nothing backfills it, so every existing row gets NULL.",
+      "apply": [
+        {
+          "table": "item",
+          "addColumn": {
+            "id": "created-at",
+            "label": "created_at",
+            "sublabel": "timestamptz NULL"
+          },
+          "fill": null
+        }
+      ],
+      "focus": [
+        "item.created-at"
+      ],
+      "callout": [
+        {
+          "at": "item.created-at",
+          "text": "No server default, no backfill: existing rows stay NULL"
+        },
+        {
+          "at": "item",
+          "text": "upgrade() adds the same nullable created_at to user"
+        }
+      ]
+    },
+    {
+      "part": "New rows",
+      "title": "POST /items/ after the change",
+      "say": "A new item created through the create endpoint gets a real timestamp. The Item model fills created_at in Python with the current UTC time. The database has no default, so only rows created through the models get one.",
+      "mark": {
+        "item.created-at": "none"
+      },
+      "camera": [
+        "item"
+      ],
+      "apply": [
+        {
+          "table": "item",
+          "insert": {
+            "id": "r3",
+            "cells": {
+              "id": "52f0c8e7-2a9d-4b13-…",
+              "title": "Plan trip",
+              "owner-id": "e4a97c30-1d2b-4f8e-…",
+              "created-at": "2026-11-28 09:15:00+00"
+            }
+          }
+        }
+      ],
+      "focus": [
+        "item#r3"
+      ],
+      "callout": [
+        {
+          "at": "item#r3.created-at",
+          "text": "Set by get_datetime_utc, the default_factory on Item"
+        }
+      ]
+    },
+    {
+      "part": "Reading the list",
+      "title": "read_items: ORDER BY created_at DESC",
+      "say": "The list endpoint now sorts by created_at descending, for superusers and regular users alike, without saying where NULLs go. PostgreSQL puts NULLs first in a descending sort, so the two old items come before the newest one, and the users list sorts the same way.",
+      "show": [
+        "items-response"
+      ],
+      "mark": {
+        "item#r3": "none"
+      },
+      "camera": [
+        "item",
+        "items-response"
+      ],
+      "focus": [
+        "items-response"
+      ],
+      "callout": [
+        {
+          "at": "items-response.created-at",
+          "text": "order_by(created_at.desc()), no NULLS LAST"
+        },
+        {
+          "at": "items-response#r3",
+          "text": "Listed after all NULL rows; with 100 or more of them, not in the first 100 results"
+        },
+        {
+          "at": "items-response",
+          "text": "GET /users/: read_users sorts by User.created_at.desc() too, so old users come first"
+        }
+      ]
+    },
+    {
+      "title": "created_at: null in the response",
+      "say": "The two old items go out with created_at set to null. The response model types the field as an optional datetime, so the API sends that null as is.",
+      "focus": [
+        "items-response#r1.created-at",
+        "items-response#r2.created-at"
+      ],
+      "pulse": [
+        "items-response#r1.created-at",
+        "items-response#r2.created-at"
+      ],
+      "callout": [
+        {
+          "at": "items-response.created-at",
+          "text": "ItemPublic types created_at as datetime | None, so null is valid"
+        }
+      ]
+    },
+    {
+      "part": "Rolling back",
+      "title": "downgrade() in revision fe56fa70289e",
+      "say": "The downgrade drops the created_at column again, from both item and user. Any timestamps written since the upgrade are lost with the columns.",
+      "camera": "all",
+      "apply": [
+        {
+          "table": "item",
+          "removeColumn": "created-at"
+        }
+      ],
+      "focus": [
+        "item.created-at"
+      ],
+      "callout": [
+        {
+          "at": "item",
+          "text": "downgrade() drops created_at from user as well"
+        }
+      ]
+    }
+  ]
+}

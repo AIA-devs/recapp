@@ -1,11 +1,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { SpokenPart } from "../ask/types.js";
 import type { Recap } from "../recap.js";
 import { BRIDGE_LINES, bridgeKept, bridgeSpoken } from "./bridge.js";
 import { spoken } from "./cache.js";
+import { guideTargetOf, guideTextOf, keptGuideLine, withGuideLine } from "./guide.js";
 import { voiceProvider } from "./config.js";
 import { debugging, keepHeard } from "./heard.js";
 import { recapLanguage } from "./language.js";
 import { SlidingLimit } from "./limit.js";
+import { THINKING_LINES } from "./thinking.js";
 import type { VoiceProvider } from "./types.js";
 import { keyTerms } from "./vocabulary.js";
 
@@ -17,6 +20,8 @@ const TRANSCRIBE_TIMEOUT_MS = 45_000;
 const VOICE = /^\/api\/recaps\/([a-f0-9]{8})\/voice$/;
 const TRANSCRIBE = /^\/api\/recaps\/([a-f0-9]{8})\/voice\/transcribe$/;
 const BRIDGE = /^\/api\/recaps\/([a-f0-9]{8})\/voice\/bridge$/;
+const GUIDE = /^\/api\/recaps\/([a-f0-9]{8})\/voice\/guide$/;
+const THINKING = /^\/api\/recaps\/([a-f0-9]{8})\/voice\/thinking$/;
 
 export interface Availability {
   provider: string | null;
@@ -90,8 +95,38 @@ export function voiceRoutes(options: VoiceRoutesOptions): VoiceRoutes {
   const limit = new SlidingLimit(options.perMinute ?? TRANSCRIPTIONS_PER_MINUTE, 60_000);
   const now = options.now ?? Date.now;
 
+  async function ownLines(recap: Recap, texts: readonly string[], what: string): Promise<SpokenPart[]> {
+    const narration = recap.narration;
+    if (!narration || narration.clips.length === 0) return [];
+    const owner = { provider: narration.provider, voiceId: narration.voiceId };
+    const kept = texts.map((text) => keptGuideLine(recap.guide, owner, text));
+    if (kept.every((line) => line !== null)) return kept as SpokenPart[];
+    const voice = await (options.voiceFor ?? ((voiceId: string) => voiceProvider({ ...process.env, RECAPP_VOICE_ID: voiceId })))(narration.voiceId).catch(() => null);
+    if (!voice || voice.name !== narration.provider) return [];
+    try {
+      const lines: SpokenPart[] = [];
+      for (const [index, text] of texts.entries()) {
+        const found = kept[index];
+        if (found) {
+          lines.push(found);
+          continue;
+        }
+        const made = await spoken(voice, text, { language: "en", home: options.home });
+        const line = { file: made.file, durationMs: made.durationMs, text, ...(made.words && made.words.length > 0 ? { words: made.words } : {}) };
+        recap.guide = withGuideLine(recap.guide, owner, line);
+        lines.push(line);
+      }
+      await options.store.save?.(recap);
+      return lines;
+    } catch (error) {
+      console.error(`${what} of recap ${recap.id} could not be spoken:`, error instanceof Error ? error.message : error);
+      return [];
+    }
+  }
+
   async function route(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
-    const path = new URL(req.url ?? "/", "http://recapp.local").pathname;
+    const address = new URL(req.url ?? "/", "http://recapp.local");
+    const path = address.pathname;
     const method = req.method ?? "GET";
 
     const availability = VOICE.exec(path);
@@ -137,6 +172,28 @@ export function voiceRoutes(options: VoiceRoutesOptions): VoiceRoutes {
         console.error(`The lines that lead back to the show of recap ${recap.id} could not be spoken:`, error instanceof Error ? error.message : error);
         sendJson(res, 200, { lines: [] });
       }
+      return true;
+    }
+
+    const guide = GUIDE.exec(path);
+    if (guide) {
+      const recap = options.store.get(guide[1] ?? "");
+      if (!recap) throw new Refusal(404, "No such recap");
+      if (method !== "GET") throw new Refusal(405, "Use GET");
+      const asked = guideTargetOf(address.searchParams);
+      if (!asked) throw new Refusal(400, 'Name a "point" and either the "open" nodes or the "pick"ed element');
+      const text = guideTextOf(recap.presentation?.points[asked.pointIndex]?.scene?.visual.data, asked.target);
+      if (text === null) throw new Refusal(400, "That is not in the visual of that point");
+      sendJson(res, 200, { line: await ownLines(recap, [text], "A line about the visual").then((lines) => lines[0] ?? null) });
+      return true;
+    }
+
+    const thinking = THINKING.exec(path);
+    if (thinking) {
+      const recap = options.store.get(thinking[1] ?? "");
+      if (!recap) throw new Refusal(404, "No such recap");
+      if (method !== "GET") throw new Refusal(405, "Use GET");
+      sendJson(res, 200, { lines: await ownLines(recap, THINKING_LINES, "The lines said while the copy thinks") });
       return true;
     }
 

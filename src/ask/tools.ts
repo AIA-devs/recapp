@@ -63,7 +63,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     name: "point_at_visual",
     description:
-      'Point at one or more elements of an animated visual of the show on the viewer\'s screen: the picture zooms to them and a pointer appears on them. ids are the ids of the elements, taken from the lists of elements given with the question, never guessed. text is a few words shown at the pointer, in the language of the question; leave it out when the pointer alone is enough. point is the number of the point whose visual it is, needed only when it is not the visual of the point they asked at. When that visual is not on the screen, the viewer\'s player is brought to it. The result says what the viewer really sees.',
+      'Point at one or more elements of an animated visual of the show on the viewer\'s screen: the picture zooms to them and a pointer appears on them. ids are the ids of the elements, taken from the lists of elements given with the question, never guessed. text is a few words shown at the pointer, in the language of the question; leave it out when the pointer alone is enough. point is the number of the point whose visual it is, needed only when it is not the visual of the point they asked at. When that visual is not on the screen, the viewer\'s player is brought to it; while it is on the screen, the player is not moved. A single element that can be entered, such as a node with parts inside, is opened instead, as the viewer\'s click opens it, so they see inside it; an element inside a node that is closed is pointed at once its node is opened. The result says what the viewer really sees.',
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -74,6 +74,12 @@ export const TOOLS: ToolDefinition[] = [
         point: { type: "integer", minimum: 1 },
       },
     },
+  },
+  {
+    name: "continue_show",
+    description:
+      "Let the show go on for the viewer once your short reply has been said: it goes back to the moment they left the show, out of any part of a diagram they went into, and plays from the start of that sentence. Use it when they want the show to go on rather than to ask something.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   RECORD_CHANGE_TOOL,
 ];
@@ -97,6 +103,7 @@ export interface PointedVisual {
   ids: string[];
   text: string;
   time: number | null;
+  within?: string;
 }
 
 export type PointingOutcome = PointingReport | "no page" | "no answer" | "unconfirmed";
@@ -111,6 +118,7 @@ export interface ToolContext {
   visuals?: ShowVisual[];
   timeline?: Timeline | null;
   onPointVisual?(pointing: PointedVisual): Promise<PointingOutcome>;
+  onGoOn?(): void;
   onRecordChange?(args: Record<string, unknown>): Promise<ToolResult>;
 }
 
@@ -182,6 +190,7 @@ export class AnswerTools {
       if (name === "act_on_page") return await this.act(args);
       if (name === "point_at_moment") return this.point(args);
       if (name === "point_at_visual") return await this.pointVisual(args);
+      if (name === "continue_show") return this.goOn();
       if (name === RECORD_CHANGE_TOOL.name) return await (this.context.onRecordChange?.(args) ?? { text: "Change requests cannot be noted right now.", isError: true });
       return { text: `There is no tool named ${name}.`, isError: true };
     } catch (error) {
@@ -202,7 +211,7 @@ export class AnswerTools {
     const { at } = this.context;
     try {
       const status = live.status();
-      if (at.snapshotId === null || status.offScript || status.snapshotId === at.snapshotId) return "";
+      if (at.onPage || at.snapshotId === null || status.offScript || status.snapshotId === at.snapshotId) return "";
       await live.restore(at.snapshotId);
       return "";
     } catch (error) {
@@ -234,6 +243,12 @@ export class AnswerTools {
     const answered = done.status === null ? "" : `, which answered ${done.status}`;
     const page = await live.look().then(pageText, (error: unknown) => `The page could not be read afterwards: ${message(error)}`);
     return { text: `${note}Done: ${beat.text}. The page is at ${done.url}${answered}.\n\n${page}`, isError: false };
+  }
+
+  private goOn(): ToolResult {
+    if (!this.context.onGoOn) return { text: "The show cannot be continued from here.", isError: true };
+    this.context.onGoOn();
+    return { text: "The show goes on for the viewer as soon as your reply has been said. Say at most a word or two, or nothing.", isError: false };
   }
 
   private point(args: Record<string, unknown>): ToolResult {
@@ -286,11 +301,13 @@ export class AnswerTools {
     if (outcome === "unconfirmed") return { text: `Sent to the viewer's page: the pointer on ${names(found)} in ${where}. The page did not confirm that it is on the screen.`, isError: false };
     if (outcome.state === "playing") return { text: "The viewer's show is playing again, so nothing was pointed at.", isError: true };
     if (outcome.state === "failed") return { text: `The viewer's page could not draw ${where}, so nothing was pointed at.`, isError: true };
+    const opened = outcome.opened === undefined ? undefined : chosen.elements.find((element) => element.id === outcome.opened);
+    if (opened && ids.length === 1 && opened.id === ids[0]) return { text: `The viewer now sees the inside of ${names([opened])} in ${where}, opened on the picture they are looking at.`, isError: false };
     const applied = found.filter((element) => outcome.applied.includes(element.id));
     const skipped = found.filter((element) => !outcome.applied.includes(element.id));
     if (applied.length === 0) return { text: `Nothing was pointed at: the picture does not draw ${names(skipped)} at the step the viewer sees.`, isError: true };
     const rest = skipped.length > 0 ? ` Not pointed at, because the picture does not draw ${skipped.length === 1 ? "it" : "them"} at that step: ${names(skipped)}.` : "";
-    return { text: `The viewer now sees ${where} zoomed in on ${names(applied)}, with the pointer${text ? ` saying "${text}"` : ""}.${rest}`, isError: false };
+    return { text: `The viewer now sees ${where}${opened ? ` with ${names([opened])} opened,` : ""} zoomed in on ${names(applied)}, with the pointer${text ? ` saying "${text}"` : ""}.${rest}`, isError: false };
   }
 }
 

@@ -25,9 +25,20 @@ function tools(live: FakeLivePage | null, moment: Moment = at) {
 test("offers the answer tools under the recapp server", () => {
   assert.deepEqual(
     TOOLS.map((tool) => tool.name),
-    ["look_at_page", "act_on_page", "point_at_moment", "point_at_visual", "record_change"],
+    ["look_at_page", "act_on_page", "point_at_moment", "point_at_visual", "continue_show", "record_change"],
   );
-  assert.deepEqual(allowedToolNames(), ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__record_change"]);
+  assert.deepEqual(allowedToolNames(), ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__continue_show", "mcp__recapp__record_change"]);
+});
+
+test("continue_show lets the show go on once the reply is said, and is refused where nobody can go on", async () => {
+  let goneOn = 0;
+  const answer = new AnswerTools({ live: null, at, duration: 9800, productUrl: PRODUCT, onAction: () => {}, onSeek: () => {}, onGoOn: () => void goneOn++ });
+  const result = await answer.call("continue_show", {});
+  assert.equal(result.isError, false);
+  assert.match(result.text, /at most a word or two/);
+  assert.equal(goneOn, 1);
+  const { tools: without } = tools(null);
+  assert.equal((await without.call("continue_show", {})).isError, true);
 });
 
 test("says the live page is not available when none is plugged in", async () => {
@@ -318,4 +329,13 @@ test("tells the copy what the page reported, never more", async () => {
 test("has nothing to point at in a show without a visual", async () => {
   const { tools: answer } = tools(null);
   assert.deepEqual(await answer.call("point_at_visual", { ids: ["api"] }), { text: "This show has no animated visual with elements that can be pointed at.", isError: true });
+});
+
+test("the copy is told when the viewer now sees inside what it pointed at, or inside the node it was in", async () => {
+  const entered = await pointing(inVisual, (sent) => ({ call: 1, state: "pointed", applied: sent.ids, skipped: [], opened: "api" }));
+  assert.deepEqual(await entered.answer.call("point_at_visual", { ids: ["api"] }), { text: 'The viewer now sees the inside of "Votes API" (api) in the visual of point 2, opened on the picture they are looking at.', isError: false });
+  const nested = await pointing(inVisual, (sent) => ({ call: 1, state: "pointed", applied: sent.ids, skipped: [], opened: "api" }));
+  const told = await nested.answer.call("point_at_visual", { ids: ["limit"] });
+  assert.match(told.text, /^The viewer now sees the visual of point 2 with "Votes API" \(api\) opened, zoomed in on "Rate limit" \(limit\)/);
+  assert.match(TOOLS.find((tool) => tool.name === "point_at_visual")?.description ?? "", /while it is on the screen, the player is not moved\. A single element that can be entered/);
 });

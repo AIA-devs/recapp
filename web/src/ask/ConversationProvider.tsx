@@ -1,14 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { goOnAction } from "../../../src/conversation/goOn.js";
 import type { Moment as AskedMoment, PointingReport, Question, VisualPointing } from "../../../src/ask/types.js";
 import { ActingFollower } from "../../../src/conversation/acting.js";
 import { answering, Conversation, followsPointer, parseStreamMessage } from "../../../src/conversation/conversation.js";
 import { questionProblem } from "../../../src/conversation/field.js";
 import { momentOf } from "../../../src/conversation/moment.js";
+import { shownLayout } from "../../../src/player/frame.js";
 import { crossSite, readinessOf, refusalOf, type Readiness } from "../../../src/conversation/readiness.js";
 import { visualOnScreen } from "../../../src/player/visual.js";
 import type { RecapView } from "../../../src/recap.js";
 import { eventsUrl, pointedUrl, questionsUrl } from "../api";
-import { useLive } from "../live/LiveProvider";
+import { useLive, type LiveControls } from "../live/LiveProvider";
 import { useReturnToShow, type ReturnToShow } from "../player/ReturnToShow";
 import { useMoment, useShowControls, type Moment, type ShowControls } from "../player/ShowProvider";
 
@@ -45,6 +47,7 @@ export interface ConversationValue {
   mark(): AskedMoment | null;
   leave(at: AskedMoment | null): AskedMoment | null;
   seek(ms: number): void;
+  goOn(): void;
   reconnect(): void;
   tap(tap: StreamTap): () => void;
 }
@@ -249,8 +252,12 @@ function useEventStream(recapId: string, conversation: Conversation, onPointer: 
   return { connection, denial, deny, reconnect, tap };
 }
 
-function momentNow(controls: ShowControls | null, shown: Moment | null): AskedMoment | null {
-  return controls && shown ? momentOf(controls.show, shown.frame, controls.selection.at(shown.frame.pointIndex)) : null;
+function momentNow(controls: ShowControls | null, shown: Moment | null, live: LiveControls | null): AskedMoment | null {
+  if (!controls || !shown) return null;
+  const { frame, state } = shown;
+  const pageInUse = live?.view === "going" || live?.view === "live";
+  const layout = shownLayout(frame.layout, { pageInUse, chosen: controls.stage.get(), time: state.time, playing: state.status === "playing" });
+  return momentOf(controls.show, frame, controls.selection.at(frame.pointIndex), controls.place.at(frame.pointIndex), layout, pageInUse);
 }
 
 export function ConversationProvider({ recap, children }: { recap: RecapView; children: ReactNode }) {
@@ -279,7 +286,9 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   const follower = useMemo(() => new ActingFollower(), [conversation]);
   useEffect(() => {
     const check = () => {
-      if (follower.update(conversation.getQuestions(), asked.current)) liveRef.current?.showLive();
+      if (!follower.update(conversation.getQuestions(), asked.current)) return;
+      controlsRef.current?.stage.set(null);
+      liveRef.current?.showLive();
     };
     check();
     return conversation.subscribe(check);
@@ -306,8 +315,8 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
       const current = answering(conversation.getQuestions());
       if (!now || !current || current.id !== pointing.id || !asked.current.has(pointing.id)) return;
       const { player, show, pointer } = now;
-      const report = (state: PointingReport["state"], applied: string[] = [], skipped: PointingReport["skipped"] = []) => {
-        const body: PointingReport = { call: pointing.call, state, applied, skipped };
+      const report = (state: PointingReport["state"], applied: string[] = [], skipped: PointingReport["skipped"] = [], opened: string | null = null) => {
+        const body: PointingReport = { call: pointing.call, state, applied, skipped, ...(opened ? { opened } : {}) };
         void fetch(pointedUrl(recapId, pointing.id), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
       };
       if (player.getState().status === "playing") return report("playing");
@@ -322,14 +331,15 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
         go(pointing.time);
         return true;
       };
+      const onScreen = visualOnScreen(show, player.getState().time, pointing.pointIndex);
       const place = () => {
         pointer.show(pointing, (result) => {
           if (!result.drawn) return report("failed");
-          if (result.applied.length === 0 && bring()) return place();
-          report("pointed", result.applied, result.skipped);
+          if (result.applied.length === 0 && !onScreen && bring()) return place();
+          report("pointed", result.applied, result.skipped, result.opened ?? null);
         });
       };
-      if (!visualOnScreen(show, player.getState().time, pointing.pointIndex) && !bring()) return report("failed");
+      if (!onScreen && !bring()) return report("failed");
       place();
       revealPlayer();
     },
@@ -342,7 +352,7 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   const stableReadiness = useMemo<Readiness>(() => (ready ? { ready: true } : { ready: false, reason }), [ready, reason]);
 
   const leaveShow = useCallback((): AskedMoment | null => {
-    const at = momentNow(controlsRef.current, momentRef.current);
+    const at = momentNow(controlsRef.current, momentRef.current, liveRef.current);
     controlsRef.current?.pointer.clear();
     if (!at) return null;
     if (returnRef.current) returnRef.current.leave(at.time);
@@ -350,7 +360,7 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
     return at;
   }, []);
 
-  const mark = useCallback((): AskedMoment | null => momentNow(controlsRef.current, momentRef.current), []);
+  const mark = useCallback((): AskedMoment | null => momentNow(controlsRef.current, momentRef.current, liveRef.current), []);
 
   const leave = useCallback(
     (at: AskedMoment | null): AskedMoment | null => {
@@ -404,6 +414,38 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
     [recapId, stableReadiness, leaveShow, deny],
   );
 
+  const goOn = useCallback(() => {
+    draft.current = null;
+    const player = controlsRef.current?.player;
+    if (!player) return;
+    const back = returnRef.current;
+    const action = goOnAction(back?.at ?? null, player.getState().status);
+    if (action === "none") return;
+    const live = liveRef.current;
+    if (live?.view === "live" || live?.view === "going") live.showSnapshots();
+    if (action === "back") back?.back();
+    else player.play();
+  }, []);
+
+  const goOnRef = useRef(goOn);
+  goOnRef.current = goOn;
+  useEffect(() => {
+    const seen = new Map<string, string>();
+    const handled = new Set<string>();
+    const check = () => {
+      for (const question of conversation.getQuestions()) {
+        const before = seen.get(question.id);
+        seen.set(question.id, question.status);
+        if (question.status !== "done" || question.goOn !== true || question.speech !== undefined || before === undefined || before === "done") continue;
+        if (!asked.current.has(question.id) || handled.has(question.id)) continue;
+        handled.add(question.id);
+        goOnRef.current();
+      }
+    };
+    check();
+    return conversation.subscribe(check);
+  }, [conversation]);
+
   const seek = useCallback((ms: number) => {
     const back = returnRef.current;
     if (back) back.seek(ms);
@@ -412,8 +454,8 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   }, []);
 
   const value = useMemo<ConversationValue>(
-    () => ({ recapId, conversation, connection, denial, readiness: stableReadiness, begin, cancel, ask, mark, leave, seek, reconnect, tap }),
-    [recapId, conversation, connection, denial, stableReadiness, begin, cancel, ask, mark, leave, seek, reconnect, tap],
+    () => ({ recapId, conversation, connection, denial, readiness: stableReadiness, begin, cancel, ask, mark, leave, seek, goOn, reconnect, tap }),
+    [recapId, conversation, connection, denial, stableReadiness, begin, cancel, ask, mark, leave, seek, goOn, reconnect, tap],
   );
 
   return <ConversationContext.Provider value={value}>{children}</ConversationContext.Provider>;

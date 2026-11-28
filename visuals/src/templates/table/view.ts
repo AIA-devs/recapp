@@ -1,22 +1,24 @@
+import { HUD } from "../../render/hud-layout.js";
 import type { CameraRegion } from "../../core/frame.js";
 import { mix } from "../../core/frame.js";
 import { MARKS, type Mark } from "../../core/schema.js";
-import type { CameraState, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
+import type { CameraState, Cover, Framing, Obstacles, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, union, type Point } from "../../layout/geometry.js";
-import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
+import { badgeWidthFor, BadgeSlot, dimOpacity, GLYPH_HALF, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
+import { baselineOffset } from "../../render/fonts.js";
 import { markGlyph } from "../../render/glyphs.js";
 import { make, round, setAttr, setOpacity } from "../../render/svg.js";
 import { TextBlock } from "../../render/text.js";
 import type { TableEngine } from "./engine.js";
 import type { CellFrame, ObjectFrame, TableFrame } from "./frame.js";
 import { BOX, layoutAspect, TABLE_TEXT, TableSizes, valueRoom, valueStyle, valueText, valueWidth, type ColumnBox, type RowBox, type TableBox, type TableLayout } from "./layout.js";
-import type { TableModel } from "./model.js";
+import { cellId, type TableModel } from "./model.js";
 import type { TableState } from "./state.js";
 import type { CellValue } from "./types.js";
 
 const CELL = { inset: 2, radius: 4, glyphScale: 0.7, giveWay: 4 } as const;
 const CAMERA_ROOM = 6;
-const ANCHOR_ROOM = 4;
+const ANCHOR_ROOM = HUD.textAnchorRoom;
 const GLYPH_R = 8;
 
 function markGlyphs(doc: Document, parent: Element): GlyphSlot<Mark> {
@@ -45,7 +47,7 @@ class ValueText {
     private readonly env: ViewEnv,
   ) {
     this.root = make(doc, "g", {}, parent);
-    this.text = make(doc, "text", { class: "rv-table-value rv-mono", "dominant-baseline": "central" }, this.root);
+    this.text = make(doc, "text", { class: "rv-table-value rv-mono" }, this.root);
     this.strike = make(doc, "line", { class: "rv-strike" }, this.root);
   }
 
@@ -62,14 +64,14 @@ class ValueText {
       this.width = this.shown === "" ? 0 : this.env.measure.width(this.shown, valueStyle(value));
     }
     setAttr(this.text, "x", x);
-    setAttr(this.text, "y", y + 0.5);
+    setAttr(this.text, "y", y + baselineOffset(valueStyle(value).size));
     setAttr(this.text, "text-anchor", anchor);
     setAttr(this.text, "style", value === null ? null : midFill(struck) === null ? null : `fill: ${midFill(struck) ?? ""}`);
     const x0 = anchor === "start" ? x : x - this.width;
     setAttr(this.strike, "x1", x0 - 1);
     setAttr(this.strike, "x2", x0 + this.width + 1);
-    setAttr(this.strike, "y1", y + 1);
-    setAttr(this.strike, "y2", y + 1);
+    setAttr(this.strike, "y1", y + 0.5);
+    setAttr(this.strike, "y2", y + 0.5);
     setOpacity(this.strike, this.width > 0 ? struck : 0);
     setOpacity(this.root, opacity);
   }
@@ -114,8 +116,15 @@ class CellView {
     return this.align === "right" ? this.alignedX() - gap : this.alignedX() + gap;
   }
 
+  private shown = 0;
+
+  covers(): Cover[] {
+    return [this.glyph.cover(GLYPH_HALF.mark, 0, 0, this.shown)].filter((cover): cover is Cover => cover !== null);
+  }
+
   draw(f: ObjectFrame | undefined, c: CellFrame | undefined): void {
     const opacity = f && c ? f.visible * dimOpacity(f) : 0;
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     setOpacity(this.ringRoot, opacity);
     if (!f || !c || opacity <= 0) return;
@@ -192,8 +201,15 @@ class RowView {
     return { x: this.table.x, y: this.table.y + this.box.y, width, height: BOX.row };
   }
 
+  private shown = 0;
+
+  covers(): Cover[] {
+    return [this.glyph.cover(GLYPH_HALF.mark, 0, 0, this.shown)].filter((cover): cover is Cover => cover !== null);
+  }
+
   draw(f: ObjectFrame | undefined, width: number): void {
     const opacity = f ? f.visible * dimOpacity(f) : 0;
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     setOpacity(this.ringRoot, opacity);
     if (!f || opacity <= 0) return;
@@ -257,8 +273,15 @@ class ColumnView {
     return { x: this.table.x + this.box.x, y: this.table.y + BOX.title, width: this.box.width, height: bottom - (this.table.y + BOX.title) };
   }
 
+  private shown = 0;
+
+  covers(): Cover[] {
+    return [this.glyph.cover(GLYPH_HALF.mark, 0, 0, this.shown)].filter((cover): cover is Cover => cover !== null);
+  }
+
   draw(f: ObjectFrame | undefined, bottom: number): void {
     const opacity = f ? f.visible * dimOpacity(f) : 0;
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     setOpacity(this.ringRoot, opacity);
     if (!f || opacity <= 0) return;
@@ -339,8 +362,15 @@ class FrameView {
     return { x: this.box.x + BOX.titlePadX, y: this.box.y, width: Math.max(1, this.titleWidth), height: BOX.title };
   }
 
+  private shown = 0;
+
+  covers(): Cover[] {
+    return [this.glyph.cover(GLYPH_HALF.mark, 0, 0, this.shown), this.badge.cover(0, 0, this.shown)].filter((cover): cover is Cover => cover !== null);
+  }
+
   draw(f: ObjectFrame | undefined, width: number, height: number, rowShares: readonly number[]): void {
     const opacity = f ? f.visible * dimOpacity(f) : 0;
+    this.shown = opacity;
     setOpacity(this.back, opacity);
     setOpacity(this.front, opacity);
     if (!f || opacity <= 0) return;
@@ -618,6 +648,38 @@ export class TableView implements SceneView<TableFrame> {
       for (const view of parts.rows) view.draw(frame.objects.get(view.id), size.width);
       for (const view of parts.cells) view.draw(frame.objects.get(view.id), frame.cells.get(view.id));
     }
+  }
+
+  covers(): readonly Cover[] {
+    const out: Cover[] = [];
+    for (const parts of this.parts.values()) {
+      out.push(...parts.frame.covers());
+      for (const view of [...parts.columns, ...parts.rows, ...parts.cells]) out.push(...view.covers());
+    }
+    return out;
+  }
+
+  shapes(at: ViewAt<TableFrame>): Shape[] {
+    const state = this.state(at.step);
+    const frame = at.frame;
+    const out: Shape[] = [];
+    for (const [id, parts] of this.parts) {
+      if (!state.drawn.has(id)) continue;
+      const box = parts.box;
+      const size = frame ? extent(box, (row) => frame.rows.get(row) ?? 0, (column) => frame.columns.get(column) ?? 0) : this.extentAt(box, state);
+      out.push({ id, form: "body", rect: { x: box.x, y: box.y, width: size.width, height: size.height }, radius: BOX.radius });
+      const top = box.y + BOX.title;
+      const bottom = box.y + size.height - BOX.bottom;
+      for (const column of box.columns) if (state.drawn.has(column.global)) out.push({ id: column.global, form: "inset", rect: { x: box.x + column.x, y: top, width: column.width, height: Math.max(0, bottom - top) } });
+      for (const row of box.rows) if (state.drawn.has(row.global)) out.push({ id: row.global, form: "inset", rect: { x: box.x, y: box.y + row.y, width: size.width, height: BOX.row } });
+      for (const row of box.rows) {
+        for (const column of box.columns) {
+          const cell = cellId(id, row.id, column.id);
+          if (state.drawn.has(cell)) out.push({ id: cell, form: "inset", rect: { x: box.x + column.x, y: box.y + row.y, width: column.width, height: BOX.row } });
+        }
+      }
+    }
+    return out;
   }
 
   destroy(): void {

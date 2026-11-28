@@ -130,11 +130,13 @@ test("a built tour is complete only with every step shown, every visual drawn an
   for (const stage of recap.stages) stage.status = "done";
   recap.snapshots = [{ id: 0, pointIndex: 0, beatIndex: 0, file: "0000.png", url: "http://127.0.0.1:4000/a/", status: 200, box: null, before: null }];
   recap.timeline = buildTimeline(presentation, recap.snapshots, []);
-  assert.match(builtProblems(recap, tour).join("\n"), /3 of 3 lines have no recording/);
+  assert.match(builtProblems(recap, tour).join("\n"), /5 of 5 lines have no recording/);
 
   const clips = [
+    { pointIndex: 0, beatIndex: 0, file: "o.mp3", durationMs: 500 },
     { pointIndex: 0, beatIndex: 1, file: "a.mp3", durationMs: 900 },
     { pointIndex: 1, beatIndex: 0, file: "b.mp3", durationMs: 700 },
+    { pointIndex: 1, beatIndex: 1, file: "s.mp3", durationMs: 400 },
     { pointIndex: 1, beatIndex: 2, file: "c.mp3", durationMs: 600 },
   ];
   recap.narration = { provider: "fake", model: "m", voiceId: "v", characters: 20, clips };

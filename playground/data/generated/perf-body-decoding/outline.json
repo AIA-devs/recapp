@@ -1,0 +1,71 @@
+{
+  "visuals": [
+    {
+      "id": "string-body-read",
+      "template": "flow",
+      "title": "Reading a JSON body: decode once, not per chunk",
+      "question": "Where did the time go when reading string bodies, and what does rawBody no longer do?",
+      "purpose": "The viewer sees that rawBody used to decode, rescan and concatenate every chunk as a string. Now it collects raw Buffers, counts them by length and decodes the whole body once in onEnd, and parsers still get the same string or Buffer.",
+      "mustShow": [
+        "The default application/json and text/plain parsers are string parsers (Parser asString true), so a JSON POST goes through rawBody.",
+        "The removed payload.setEncoding('utf8') made the stream decode every chunk, and onData then ran Buffer.byteLength over each decoded chunk and appended it with body += chunk.",
+        "onData now counts bytes with chunk.length, checks bodyLimit, and pushes the Buffer into chunks; a string chunk from a custom preParsing stream is converted with Buffer.from first.",
+        "onEnd decodes once: a single chunk is decoded with chunks[0].toString('utf8') and is not copied; several chunks are joined with Buffer.concat(chunks, receivedLength) and then decoded, which keeps multi-byte characters split across chunks intact.",
+        "Buffer parsers still get a Buffer.concat copy, never a view over the shared socket read buffer.",
+        "The report measured about 6% of busy CPU here before, and +4.3% (18 B), +3.4% (888 B) and +22.9% (157 KB multi-byte) req/s after."
+      ],
+      "objects": [
+        "ContentTypeParser.run: lib/content-type-parser.js",
+        "default JSON Parser (asString true): lib/content-type-parser.js ContentTypeParser",
+        "payload stream (kRequestPayloadStream or request.raw): lib/content-type-parser.js rawBody",
+        "payload.setEncoding('utf8') (removed): lib/content-type-parser.js rawBody, before version",
+        "onData: lib/content-type-parser.js rawBody.onData",
+        "chunks: lib/content-type-parser.js rawBody",
+        "onEnd: lib/content-type-parser.js rawBody.onEnd",
+        "decode once (toString / Buffer.concat().toString): lib/content-type-parser.js rawBody.onEnd",
+        "Buffer.concat copy for buffer parsers: lib/content-type-parser.js rawBody.onEnd",
+        "defaultJsonParser: lib/content-type-parser.js getDefaultJsonParser"
+      ],
+      "beats": [
+        "A JSON POST reaches ContentTypeParser.run. The default application/json parser is a string parser, so run hands the request to rawBody, which reads the payload stream.",
+        "Before: rawBody called payload.setEncoding('utf8'), so the stream created a StringDecoder for every request and decoded each chunk into a string as it arrived. The removed call is marked on the stream.",
+        "Before: for every decoded chunk, onData ran Buffer.byteLength just to count bytes for bodyLimit, then appended the chunk with body += chunk. The report puts this at about 6% of busy CPU.",
+        "After: setEncoding is gone and Buffer chunks travel straight into onData. It adds chunk.length to receivedLength, checks bodyLimit, and pushes the chunk into chunks.",
+        "If a custom preParsing stream still emits strings, onData turns each one into a Buffer with Buffer.from, so it is counted the same way.",
+        "At the end, onEnd checks Content-Length and decodes the body once. A single chunk goes straight to toString with no copy; several chunks are joined with Buffer.concat and then decoded, so a character split across chunks stays whole.",
+        "Buffer parsers take the other branch and still get a Buffer.concat copy, never a view over the socket buffer. defaultJsonParser gets the same string it got before.",
+        "Result from the report's benchmarks: +4.3% req/s for an 18 B body, +3.4% for 888 B, and +22.9% for a 157 KB body with multi-byte characters."
+      ]
+    },
+    {
+      "id": "invalid-utf8-length",
+      "template": "pipeline",
+      "title": "Why a valid body with invalid UTF-8 got a 400",
+      "question": "What was the Content-Length bug, and why does the same body pass now?",
+      "purpose": "The viewer sees that the old code counted bytes after decoding, so every invalid byte grew into a 3-byte U+FFFD and the count no longer matched Content-Length. Now both checks count the bytes actually received.",
+      "mustShow": [
+        "The test body is the 3 bytes 0x61 0xff 0x62 sent as text/plain, so Content-Length is 3.",
+        "Before: setEncoding decoded 0xff to U+FFFD, and Buffer.byteLength of 'a�b' counted 5 bytes, not 3.",
+        "The onEnd check (payload.receivedEncodedLength || receivedLength) !== contentLength then failed with FST_ERR_CTP_INVALID_CONTENT_LENGTH (400), and onDone closed the connection.",
+        "After: receivedLength adds chunk.length of the raw Buffer, which is 3, so the check passes. The bodyLimit check in onData uses the same count.",
+        "The body is decoded once to 'a�b' and defaultPlainTextParser returns it, so the request answers 200."
+      ],
+      "objects": [
+        "request.raw (bytes 61 ff 62, Content-Length 3): test/content-parser.test.js",
+        "onData byte count: lib/content-type-parser.js rawBody.onData",
+        "Content-Length check: lib/content-type-parser.js rawBody.onEnd",
+        "decode once: lib/content-type-parser.js rawBody.onEnd",
+        "defaultPlainTextParser: lib/content-type-parser.js",
+        "onDone: lib/content-type-parser.js ContentTypeParser.run"
+      ],
+      "beats": [
+        "A text/plain POST carries three bytes, 0x61 0xff 0x62, so Content-Length is 3. 0xff is not valid UTF-8.",
+        "Before: the stream had already decoded the chunk, so onData saw 'a�b'. Buffer.byteLength counted the replacement character as 3 bytes, which gave 5.",
+        "Before: in onEnd, 5 did not match Content-Length 3, so rawBody failed with FST_ERR_CTP_INVALID_CONTENT_LENGTH. onDone sent a 400 and closed the connection, even though the client had sent the right length.",
+        "After: onData counts the raw Buffer with chunk.length, which is 3. The bodyLimit check and the Content-Length check both use this byte count.",
+        "After: the Content-Length check passes, onEnd decodes the body once to 'a�b', and defaultPlainTextParser returns it. The request gets a 200."
+      ]
+    }
+  ],
+  "skipped": "The benchmark table (median req/s for main vs. the PR over five rounds, Apple M5 Pro, Node v24.18.0) would need the unavailable `chart` template, so only the headline percentages appear as a beat in the first visual. The three new tests (one byte per chunk, string chunks from preParsing, invalid UTF-8) are not drawn on their own; their cases appear inside the two visuals. The rest of the request lifecycle (routing, preParsing hook runner, validation) is left out because the change does not touch it."
+}
