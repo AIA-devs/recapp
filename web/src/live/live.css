@@ -59,7 +59,7 @@
   pointer-events: none;
 }
 
-.live-surface[data-shown="frame"] :is(.screen-image, .title-card, .screen-notice, .screen-loading) {
+.live-surface[data-shown="frame"] :is(.screen-image, .title-card, .screen-notice) {
   visibility: hidden;
 }
 
