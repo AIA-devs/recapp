@@ -1,5 +1,6 @@
 import type { Moment, Question, SpokenPart } from "../../../src/ask/types.js";
 import { SpeechQueue } from "../../../src/voice/keys.js";
+import type { SpokenWord } from "../../../src/voice/types.js";
 import type { ListenerEvent } from "../../../src/voice/listener.js";
 import { initialVoice, NOTED_MS, voiceStep, type ActivityKind, type ServiceState, type VoiceEffect, type VoiceEvent, type VoiceState } from "../../../src/voice/view.js";
 import { uploadWav } from "../../../src/voice/wav.js";
@@ -7,6 +8,7 @@ import { recordingUrl, transcribeUrl, voiceUrl } from "../api";
 import { MicError, Microphone } from "./capture";
 import { getSound, loudness } from "./sound";
 
+const NO_WORDS: readonly SpokenWord[] = [];
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 const SOUND_TAIL_MS = 350;
 const UNBLOCK_WAIT_MS = 400;
@@ -57,6 +59,7 @@ export class VoiceEngine {
   private spoken: readonly string[] = [];
   private pointed: string | null = null;
   private saying: string | null = null;
+  private sayingWords: readonly SpokenWord[] = NO_WORDS;
   private activity: { id: string; kind: ActivityKind; written: number } | null = null;
   private noted: string | null = null;
   private notedTimer: ReturnType<typeof setTimeout> | null = null;
@@ -338,7 +341,7 @@ export class VoiceEngine {
     const audio = new Audio(recordingUrl(this.deps.recapId, part.file));
     audio.volume = loudness(getSound());
     this.audio = audio;
-    this.say(part.text);
+    this.say(part.text, part.words ?? NO_WORDS);
     const done = (event?: unknown) => {
       if (this.audio !== audio) return;
       this.audio = null;
@@ -398,9 +401,16 @@ export class VoiceEngine {
     this.notify();
   }
 
-  private say(text: string | null): void {
-    if (text === this.saying) return;
+  readonly getSayingWords = (): readonly SpokenWord[] => this.sayingWords;
+
+  elapsedMs(): number | null {
+    return this.audio ? this.audio.currentTime * 1000 : null;
+  }
+
+  private say(text: string | null, words: readonly SpokenWord[] = NO_WORDS): void {
+    if (text === this.saying && words === this.sayingWords) return;
     this.saying = text;
+    this.sayingWords = words;
     for (const listener of [...this.listeners]) listener();
   }
 }

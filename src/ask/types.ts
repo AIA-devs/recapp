@@ -1,4 +1,5 @@
 import type { SelectedElement } from "../player/visual.js";
+import type { SpokenWord } from "../voice/types.js";
 
 export interface Moment {
   time: number;
@@ -20,6 +21,7 @@ export interface SpokenPart {
   file: string;
   durationMs: number;
   text: string;
+  words?: SpokenWord[];
 }
 
 export interface Question {
