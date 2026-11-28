@@ -21,7 +21,7 @@ test("nothing is asked while the show is paused, and playing again asks for the 
 });
 
 test("a picture that hides the page, or a moment with nothing to restore to, asks for nothing", () => {
-  assert.deepEqual(run(new Follower(), [{ layout: "diagram", target: 1 }, { target: null }, { layout: "split", target: 1 }]), [null, null, 1]);
+  assert.deepEqual(run(new Follower(), [{ layout: "diagram", target: 1 }, { target: null }, { layout: "browser", target: 1 }]), [null, null, 1]);
 });
 
 test("nothing is asked while the live page is on the stage or the tab cannot follow, and the show asks again after", () => {

@@ -9,6 +9,8 @@ import { useConversation, type ConversationValue } from "../ask/ConversationProv
 import { useLive, type LiveControls } from "../live/LiveProvider";
 import { useReturnPoint } from "../player/ReturnToShow";
 import { useShowControls } from "../player/ShowProvider";
+import { pointIndexAt } from "../../../src/player/timeline.js";
+import { BridgeController, type BridgeView } from "./bridge";
 import { VoiceEngine, type VoiceDeps } from "./engine";
 import { useSound } from "./sound";
 
@@ -25,6 +27,8 @@ export interface VoiceValue {
   activity: ActivityKind | null;
   noted: string | null;
   hint: string | null;
+  bridge: BridgeController | null;
+  bridgeView: BridgeView;
   panelOpen: boolean;
   panelTab: string | null;
   railSlot: HTMLElement | null;
@@ -42,6 +46,7 @@ const STORAGE_KEY = "recapp.voice";
 const TEXT_FIELDS = /^(INPUT|TEXTAREA|SELECT)$/;
 const NOTHING_SPOKEN: readonly string[] = [];
 const NO_WORDS: readonly SpokenWord[] = [];
+const NO_BRIDGE_VIEW: BridgeView = { shown: false, title: "", line: null };
 const VoiceContext = createContext<VoiceValue | null>(null);
 
 export function useVoice(): VoiceValue | null {
@@ -49,6 +54,7 @@ export function useVoice(): VoiceValue | null {
 }
 
 export interface SaidWords {
+  text: string;
   words: string[];
   spoken: number | null;
 }
@@ -56,27 +62,31 @@ export interface SaidWords {
 export function useSaidWords(): SaidWords | null {
   const voice = useVoice();
   const engine = voice?.engine ?? null;
-  const saying = voice?.saying ?? null;
-  const timed = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSayingWords ?? (() => NO_WORDS));
-  const tokens = useMemo(() => (saying === null || timed.length === 0 ? null : tokensOf(saying)), [saying, timed]);
+  const bridge = voice?.bridge ?? null;
+  const line = voice?.bridgeView.line ?? null;
+  const answered = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSayingWords ?? (() => NO_WORDS));
+  const text = line ? line.text : (voice?.saying ?? null);
+  const timed = line ? (line.words ?? NO_WORDS) : answered;
+  const source = line ? bridge : engine;
+  const tokens = useMemo(() => (text === null || timed.length === 0 ? null : tokensOf(text)), [text, timed]);
   const [spoken, setSpoken] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!engine || saying === null || tokens === null) {
+    if (!source || text === null || tokens === null) {
       setSpoken(null);
       return;
     }
     let frame = 0;
     const tick = () => {
-      const elapsed = engine.elapsedMs();
-      setSpoken(elapsed === null ? tokens.length : wordsSpoken(saying, timed, elapsed));
+      const elapsed = source.elapsedMs();
+      setSpoken(elapsed === null ? tokens.length : wordsSpoken(text, timed, elapsed));
       if (elapsed !== null) frame = requestAnimationFrame(tick);
     };
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [engine, saying, timed, tokens]);
+  }, [source, text, timed, tokens]);
 
-  return useMemo(() => (tokens === null ? null : { words: tokens, spoken }), [tokens, spoken]);
+  return useMemo(() => (text === null || tokens === null ? null : { text, words: tokens, spoken }), [text, tokens, spoken]);
 }
 
 function stored(): Stored {
@@ -159,6 +169,9 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   const playerRef = useRef(controls?.player ?? null);
   playerRef.current = controls?.player ?? null;
 
+  const bridgeRef = useRef<BridgeController | null>(null);
+  const engineRef = useRef<VoiceEngine | null>(null);
+  const [bridge, setBridge] = useState<BridgeController | null>(null);
   const recapId = recap.id;
   const narrated = (recap.narration?.clips.length ?? 0) > 0;
   const ready = conversation?.readiness.ready === true;
@@ -187,12 +200,40 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
         back.back(exact);
       },
       acted: (question: Question) => question.actions.length > 0 || taking(),
+      stopBridge: () => bridgeRef.current?.cancel(),
     };
     const created = new VoiceEngine(deps, { handsFree: stored().handsFree, muted: stored().muted });
     setEngine(created);
     void created.start();
     return () => created.destroy();
   }, [recapId, narrated, ready]);
+
+  engineRef.current = engine;
+  const showNow = controls?.show ?? null;
+  const playerNow = controls?.player ?? null;
+  const narrationVoice = recap.narration?.voiceId ?? "";
+  useEffect(() => {
+    if (!playerNow || !point || !showNow) return;
+    const created = new BridgeController({
+      recapId,
+      player: playerNow,
+      titleAt: (time) => showNow.points[pointIndexAt(showNow.timeline, time)]?.title ?? "",
+      sounding: (on) => engineRef.current?.setOutsideSound(on),
+    });
+    bridgeRef.current = created;
+    setBridge(created);
+    point.setBridge(created.back);
+    const stop = playerNow.subscribe(() => created.onPlayer());
+    void created.load();
+    return () => {
+      stop();
+      point.setBridge(null);
+      created.destroy();
+      if (bridgeRef.current === created) bridgeRef.current = null;
+      setBridge(null);
+    };
+  }, [recapId, playerNow, point, showNow, narrationVoice]);
+  const bridgeView = useSyncExternalStore(bridge?.subscribe ?? noSubscription, bridge?.getView ?? (() => NO_BRIDGE_VIEW));
 
   const state = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getState ?? (() => idle));
   const spoken = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSpoken ?? (() => NOTHING_SPOKEN));
@@ -243,7 +284,8 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
 
   useEffect(() => {
     engine?.onVolume();
-  }, [engine, sound.muted, sound.volume]);
+    bridge?.onVolume();
+  }, [engine, bridge, sound.muted, sound.volume]);
 
   useEffect(() => {
     store({ handsFree: state.handsFree, muted: state.muted });
@@ -281,6 +323,8 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       activity,
       noted,
       hint,
+      bridge,
+      bridgeView,
       panelOpen,
       panelTab,
       railSlot,
@@ -296,7 +340,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       hold: () => engine?.dispatch({ type: "hold" }),
       release: () => engine?.dispatch({ type: "release" }),
     }),
-    [engine, state, spoken, saying, activity, noted, hint, panelOpen, panelTab, railSlot],
+    [engine, state, spoken, saying, activity, noted, hint, bridge, bridgeView, panelOpen, panelTab, railSlot],
   );
 
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;

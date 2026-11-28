@@ -23,7 +23,7 @@ let origin = "";
 window.addEventListener("message", (event) => {
   if (event.origin === origin && event.source === frame.contentWindow) window.heard(event.data);
 });
-window.open_ = (to, from) => { origin = from; frame.src = to; };
+window.open_ = (to, from, sandbox) => { origin = from; if (sandbox) frame.setAttribute("sandbox", sandbox); frame.src = to; };
 window.post = (command) => frame.contentWindow.postMessage(command, origin);
 </script></body></html>`;
 
@@ -34,13 +34,18 @@ export interface Stage {
   proxy: EmbedProxy;
   origin: string;
   frame(): Frame;
+  peek<T>(expression: string): Promise<T>;
   open(path?: string): Promise<void>;
+  load(path?: string): Promise<void>;
   next(event: DriverEvent["event"], limitMs?: number): Promise<DriverEvent>;
   close(): Promise<void>;
 }
 
 export interface StageOptions {
   admit?: (req: IncomingMessage) => boolean;
+  holdMs?: number;
+  slowPageMs?: number;
+  sandbox?: string;
 }
 
 export async function openStage(productUrl: string, browser: Browser, options: StageOptions = {}): Promise<Stage> {
@@ -54,13 +59,17 @@ export async function openStage(productUrl: string, browser: Browser, options: S
     gate: { viewer: (req) => (options.admit?.(req) === false ? { allowed: false, status: 403, message: "Refused" } : { allowed: true }) },
     host: "127.0.0.1",
     port: stagePort,
+    holdMs: options.holdMs,
+    slowPageMs: options.slowPageMs,
   })(productUrl, () => {});
   const origin = embedOrigin({ protocol: "http:", hostname: "localhost" }, { port: proxy.port });
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
   const events: DriverEvent[] = [];
   const waiters = new Set<(event: DriverEvent) => void>();
-  const link = new DriverLink((command: Command) => void page.evaluate((sent) => (window as unknown as { post(command: unknown): void }).post(sent), command).catch(() => link.drop()));
+  const quietly = (expression: string): Promise<unknown> => cdp.send("Runtime.evaluate", { expression, userGesture: false });
+  const link = new DriverLink((command: Command) => void quietly(`window.post(${JSON.stringify(command)})`).catch(() => link.drop()));
   await page.exposeFunction("heard", (data: unknown) => {
     const event = link.receive(data);
     if (!event) return;
@@ -68,6 +77,12 @@ export async function openStage(productUrl: string, browser: Browser, options: S
     for (const waiter of [...waiters]) waiter(event);
   });
   await page.goto(`http://localhost:${stagePort}/`);
+  const worlds = new Map<string, number>();
+  cdp.on("Runtime.executionContextCreated", (event) => {
+    const about = event.context.auxData as { frameId?: string; isDefault?: boolean } | undefined;
+    if (about?.frameId && about.isDefault) worlds.set(about.frameId, event.context.id);
+  });
+  await cdp.send("Runtime.enable");
 
   function next(name: DriverEvent["event"], limitMs = 10_000): Promise<DriverEvent> {
     return new Promise((resolve, reject) => {
@@ -96,9 +111,21 @@ export async function openStage(productUrl: string, browser: Browser, options: S
       if (!found) throw new Error("The stage has no frame");
       return found;
     },
+    async load(path = "/") {
+      await quietly(`window.open_(${JSON.stringify(origin + path)}, ${JSON.stringify(origin)}, ${JSON.stringify(options.sandbox ?? "")})`);
+    },
+    async peek<T>(expression: string): Promise<T> {
+      const tree = await cdp.send("Page.getFrameTree");
+      const child = tree.frameTree.childFrames?.[0]?.frame.id;
+      const world = child ? worlds.get(child) : undefined;
+      if (world === undefined) throw new Error("The frame of the stage is in another process or has no page yet");
+      const answer = await cdp.send("Runtime.evaluate", { expression, contextId: world, returnByValue: true, awaitPromise: true, userGesture: false });
+      if (answer.exceptionDetails) throw new Error(answer.exceptionDetails.exception?.description ?? answer.exceptionDetails.text);
+      return answer.result.value as T;
+    },
     async open(path = "/") {
       const ready = next("ready");
-      await page.evaluate(([to, from]) => (window as unknown as { open_(to: string, from: string): void }).open_(to as string, from as string), [origin + path, origin]);
+      await quietly(`window.open_(${JSON.stringify(origin + path)}, ${JSON.stringify(origin)}, ${JSON.stringify(options.sandbox ?? "")})`);
       await ready;
     },
     next,

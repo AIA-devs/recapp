@@ -89,6 +89,7 @@
   --size-ask-field: 160px;
   --size-ask-picture: 200px;
   --size-caption-spoken: 5.8em;
+  --size-veil-blur: 6px;
   --size-mic: 76px;
   --size-mic-icon: 30px;
   --size-mic-status-narrow: 120px;
@@ -96,13 +97,14 @@
   --size-switch-height: 20px;
   --size-switch-knob: 14px;
   --voice-halo-reach: 0.7;
-  --stage-split: 0.55;
 
   --opacity-mark: 0.55;
   --opacity-disabled: 0.45;
   --opacity-pulse: 0.25;
 
   --motion-fast: 120ms;
+  --motion-veil-in: 240ms;
+  --motion-veil-out: 700ms;
   --motion-pulse: 1.1s;
   --motion-spin: 0.9s;
 

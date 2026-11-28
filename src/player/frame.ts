@@ -44,10 +44,27 @@ export interface ShowCue extends Cue {
   words?: TimedToken[];
 }
 
-export type StageLayout = "browser" | "split" | "diagram";
+export type StageLayout = "browser" | "diagram";
 
-export function shownLayout(layout: StageLayout, pageInUse: boolean): StageLayout {
-  return layout === "diagram" && pageInUse ? "split" : layout;
+export interface StageChoice {
+  layout: StageLayout;
+  at: number;
+}
+
+export interface StageUse {
+  pageInUse: boolean;
+  chosen: StageChoice | null;
+  time: number;
+  playing: boolean;
+}
+
+export function shownLayout(layout: StageLayout, use: StageUse): StageLayout {
+  if (use.pageInUse) return "browser";
+  return use.chosen !== null && use.chosen.at === use.time && !use.playing ? use.chosen.layout : layout;
+}
+
+export function otherLayout(layout: StageLayout): StageLayout {
+  return layout === "browser" ? "diagram" : "browser";
 }
 
 export interface Show {
@@ -61,6 +78,8 @@ export interface Show {
   cues: ShowCue[];
   firstCue: number[];
   stepSince: (number | null)[];
+  layouts: StageLayout[];
+  mixed: boolean[];
 }
 
 export interface ShowSource {
@@ -90,6 +109,7 @@ export interface Frame {
   diagram: Diagram | null;
   scene: SceneFrame | null;
   layout: StageLayout;
+  mixed: boolean;
 }
 
 function beatKey(pointIndex: number, beatIndex: number): string {
@@ -147,7 +167,39 @@ export function showOf(source: ShowSource, cueSource: CueSource = estimateCues):
     const list = found.length > 0 ? found : [{ text, start: segment.start, end }];
     for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" });
   });
-  return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue, stepSince: stepSinceOf(timeline) };
+  const { layouts, mixed } = layoutsOf(timeline, points);
+  return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue, stepSince: stepSinceOf(timeline), layouts, mixed };
+}
+
+function hasPicture(point: Point): boolean {
+  return sceneOfPoint(point) !== null || diagramOf(point, 0) !== null;
+}
+
+export function pointMixes(point: Point): boolean {
+  return hasPicture(point) && point.beats.some((beat) => beat.kind === "do");
+}
+
+function openingLayout(point: Point): StageLayout {
+  const opening = point.beats.find((beat) => beat.kind === "do" || beat.kind === "show");
+  return opening?.kind === "do" && point.beats.some((beat) => beat.kind === "show") ? "browser" : "diagram";
+}
+
+export function layoutsOf(timeline: Timeline, points: Point[]): { layouts: StageLayout[]; mixed: boolean[] } {
+  const layouts: StageLayout[] = [];
+  const mixed: boolean[] = [];
+  let current: StageLayout = "browser";
+  timeline.segments.forEach((segment, index) => {
+    const point = points[segment.pointIndex];
+    const both = point !== undefined && pointMixes(point);
+    mixed.push(both);
+    if (!point || !hasPicture(point)) current = "browser";
+    else if (!both) current = "diagram";
+    else if (segment.kind === "do") current = "browser";
+    else if (segment.kind === "show") current = "diagram";
+    else if (timeline.segments[index - 1]?.pointIndex !== segment.pointIndex) current = openingLayout(point);
+    layouts.push(current);
+  });
+  return { layouts, mixed };
 }
 
 export function wordCues(text: string, start: number, end: number, words: NonNullable<NonNullable<Segment["clip"]>["words"]>): (Cue & { words: TimedToken[] })[] {
@@ -265,8 +317,6 @@ export function frameAt(show: Show, time: number): Frame {
 
   const diagram = diagramOf(point, segment.pointIndex);
   const scene = sceneFrameAt(show, segmentIndex);
-  const usesBrowser = point.beats.some((candidate) => candidate.kind === "do");
-  const layout: StageLayout = !scene && !diagram ? "browser" : usesBrowser ? "split" : "diagram";
   const onScreen = picture !== null;
   const cueIndex = cueIndexAt(show, segmentIndex, time);
 
@@ -289,6 +339,7 @@ export function frameAt(show: Show, time: number): Frame {
     failure: show.failures.get(beatKey(segment.pointIndex, segment.beatIndex)) ?? null,
     diagram,
     scene,
-    layout,
+    layout: show.layouts[segmentIndex] ?? "browser",
+    mixed: show.mixed[segmentIndex] ?? false,
   };
 }

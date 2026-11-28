@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { railFits } from "../../../src/layout/rail.js";
 import { Rail } from "../panel/Rail";
-import { diagramOf, sceneOfPoint, shownLayout } from "../../../src/player/frame.js";
+import { diagramOf, otherLayout, sceneOfPoint, shownLayout, type StageChoice } from "../../../src/player/frame.js";
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
 import { useLive } from "../live/LiveProvider";
 import { LiveStage } from "../live/LiveStage";
+import { BRIDGE_TITLE } from "../../../src/voice/bridge.js";
 import { conversationCaption } from "../../../src/voice/view.js";
 import { useQuestions } from "../ask/ConversationProvider";
 import { MicButton, PanelToggle } from "../voice/MicButton";
@@ -16,7 +17,7 @@ import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
 import { BackToShowButton, useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
-import { Stage } from "./Stage";
+import { Stage, StageSwitch } from "./Stage";
 import { Timeline, type Chapter } from "./Timeline";
 import { useScheme } from "./useScheme";
 import { VisualBoundary, VisualView } from "./Visual";
@@ -51,6 +52,7 @@ export function Player() {
   const questions = useQuestions();
   const said = useSaidWords();
   const show = controls?.show;
+  const [chosen, setChosen] = useState<StageChoice | null>(null);
   const [top, rail] = useRail(show ? show.timeline.viewport.width / show.timeline.viewport.height : null);
 
   const chapters = useMemo<Chapter[]>(
@@ -77,15 +79,33 @@ export function Player() {
   const { state, frame } = moment;
   const viewport = controls.show.timeline.viewport;
   const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
-  const caption = voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
-  const spoken = caption && caption.kind === "answer" && said !== null && caption.text === voice?.saying ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
+  const bridgeLine = voice?.bridgeView.line ?? null;
+  const caption = bridgeLine ? { kind: "answer" as const, text: bridgeLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
+  const spoken = caption && caption.kind === "answer" && said !== null && caption.text === said.text ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
+  const veil = voice?.bridgeView ?? null;
+  const pageInUse = live?.view === "going" || live?.view === "live";
+  const layout = shownLayout(frame.layout, { pageInUse, chosen, time: state.time, playing: state.status === "playing" });
+  const choose = () => {
+    player.pause();
+    setChosen({ layout: otherLayout(layout), at: player.getState().time });
+  };
 
   return (
     <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} data-point={frame.pointIndex} aria-label="Show">
       <div className="player-top" data-rail={rail || undefined} ref={top}>
         <Stage
-          layout={shownLayout(frame.layout, live?.view === "going" || live?.view === "live")}
+          layout={layout}
+          mixed={frame.mixed}
           viewport={viewport}
+          switcher={frame.mixed && !pageInUse ? <StageSwitch layout={layout} onClick={choose} /> : null}
+          veil={
+            <div className="stage-veil" data-testid="bridge-veil" data-shown={veil?.shown || undefined} aria-hidden={!veil?.shown}>
+              <span className="stage-veil-title">{BRIDGE_TITLE}</span>
+              <span className="stage-veil-point" data-testid="bridge-point">
+                {veil?.title ?? ""}
+              </span>
+            </div>
+          }
           screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
           side={
             frame.scene ? (

@@ -1,3 +1,4 @@
+import type { RecapBridge } from "./voice/bridge.js";
 import type { SessionRef, UserRequest } from "./agents/types.js";
 import type { ClipWord, Failure, Presentation, Snapshot, Timeline } from "./presentation.js";
 
@@ -85,6 +86,7 @@ export interface Recap {
   timeline: Timeline | null;
   scope?: RecapScope | null;
   narration?: Narration | null;
+  bridge?: RecapBridge | null;
 }
 
 export type RecapStatus = "preparing" | "ready" | "failed";
