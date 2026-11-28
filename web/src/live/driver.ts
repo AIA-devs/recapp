@@ -1,6 +1,6 @@
 import { DriverLink, embedOrigin, fromFrame, type Acted, type EmbedAddress, type Pace, type Seen, type SerializedPage, type Step } from "../../../src/embed/protocol.js";
 import type { Beat, Box } from "../../../src/presentation.js";
-import { placeIn } from "../../../src/live-stage/embed.js";
+import { currentOption, placeIn } from "../../../src/live-stage/embed.js";
 
 export interface FramePage {
   place: string;
@@ -10,6 +10,12 @@ export interface FramePage {
 export interface Located {
   box: Box;
   options: string[] | null;
+}
+
+export interface SelectState {
+  box: Box;
+  options: string[];
+  current: number | null;
 }
 
 export interface Performed {
@@ -113,6 +119,13 @@ export class FrameDriver {
     this.mustBeReady();
     const found = await this.link.send("find", { target: { find: beat.find, role: beat.role, query: beat.query } });
     return { box: found.box, options: found.options };
+  }
+
+  async selectState(beat: Pick<Beat, "find" | "role" | "query">, found?: Located): Promise<SelectState | null> {
+    const located = found ?? (await this.locate(beat));
+    if (!located.options) return null;
+    const seen = await this.look().catch(() => null);
+    return { box: located.box, options: located.options, current: seen ? currentOption(seen.aria, beat.query, located.options) : null };
   }
 
   async perform(beat: Pick<Beat, "text" | "action" | "find" | "role" | "query" | "value">, fast: boolean, limitMs?: number): Promise<Performed> {

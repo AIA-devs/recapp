@@ -16,6 +16,7 @@ export interface EmbedState {
   aim: Aim | null;
   rest: Position | null;
   copy: CopyCursor | null;
+  list: DrawnList | null;
   ended: string | null;
   offered: boolean;
 }
@@ -34,9 +35,12 @@ export interface Aim {
   y: number;
   width: number;
   height: number;
+  options?: string[] | null;
+  current?: number | null;
+  wanted?: number | null;
 }
 
-export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, broken: false, typed: null, aim: null, rest: null, copy: null, ended: null, offered: false });
+export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, broken: false, typed: null, aim: null, rest: null, copy: null, list: null, ended: null, offered: false });
 
 export const ACT_AT = MOVE_UNTIL;
 export const TYPED_SHOWN = 18;
@@ -45,10 +49,17 @@ export interface Moment {
   acting: boolean;
   progress: number;
   own: number | null;
+  action?: string;
 }
 
+export const LIST_OPEN_AT = MOVE_UNTIL;
+export const LIST_PICK_AT = 0.78;
+export const LIST_ACT_AT = 0.88;
+export const LIST_CLOSE_AT = 0.92;
+
 export function actingTarget(moment: Moment, shown: number | null): number | null {
-  return moment.acting && moment.own !== null && moment.progress >= ACT_AT ? moment.own : shown;
+  const at = moment.action === "select" ? LIST_ACT_AT : ACT_AT;
+  return moment.acting && moment.own !== null && moment.progress >= at ? moment.own : shown;
 }
 
 export type FramePlan = { kind: "none" } | { kind: "fresh" } | { kind: "step"; index: number };
@@ -154,6 +165,8 @@ export function drawnCursor(moment: CursorMoment): DrawnCursor {
   if (!moment.acting) return { cursor: moment.rest ?? moment.recorded.cursor, ring: null };
   if (!aim) return moment.recorded;
   const goal = centerOf(aim);
+  const listed = moment.action === "select" && aim.options && moment.progress >= LIST_OPEN_AT ? listedAt(aim, moment.progress, moment.page) : null;
+  if (listed) return listed.cursor;
   const from = moment.rest ?? moment.recorded.cursor ?? { x: moment.page.width / 2, y: moment.page.height / 2 };
   const moved = ease(Math.min(1, Math.max(0, moment.progress / MOVE_UNTIL)));
   const cursor = { x: from.x + (goal.x - from.x) * moved, y: from.y + (goal.y - from.y) * moved };
@@ -257,4 +270,73 @@ export const REVIVE_AFTER_MS: readonly number[] = [10_000, 30_000, 60_000];
 
 export function reviveDelay(revived: number): number | null {
   return REVIVE_AFTER_MS[revived] ?? null;
+}
+
+export interface DrawnList {
+  box: { x: number; y: number; width: number; height: number };
+  options: string[];
+  current: number | null;
+  marked: number | null;
+}
+
+export interface ListPlace {
+  x: number;
+  y: number;
+  width: number;
+  rowHeight: number;
+  pad: number;
+}
+
+export const LIST_ROW_PX = 30;
+export const LIST_PAD_PX = 4;
+export const LIST_MIN_WIDTH_PX = 160;
+
+export function listPlace(box: DrawnList["box"], count: number, page: Size): ListPlace {
+  const height = count * LIST_ROW_PX + 2 * LIST_PAD_PX;
+  const below = box.y + box.height;
+  const y = below + height <= page.height || box.y - height < 0 ? below : box.y - height;
+  const width = Math.max(box.width, LIST_MIN_WIDTH_PX);
+  return { x: Math.max(0, Math.min(box.x, page.width - width)), y, width, rowHeight: LIST_ROW_PX, pad: LIST_PAD_PX };
+}
+
+export function optionPoint(place: ListPlace, index: number): Position {
+  return { x: place.x + Math.min(place.width / 2, 90), y: place.y + place.pad + (index + 0.5) * place.rowHeight };
+}
+
+function plain(text: string): string {
+  return text.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+export function optionIndex(options: readonly string[], value: string): number | null {
+  const wanted = plain(value);
+  if (wanted === "") return null;
+  const exact = options.findIndex((option) => plain(option) === wanted);
+  if (exact >= 0) return exact;
+  const part = options.findIndex((option) => plain(option).includes(wanted));
+  return part >= 0 ? part : null;
+}
+
+export function currentOption(outline: string, query: string, options: readonly string[]): number | null {
+  const value = fieldValues(outline, query)[0];
+  if (value === undefined) return null;
+  const label = value.replace(/\s*\[options:.*$/, "").trim();
+  const index = options.findIndex((option) => plain(option) === plain(label));
+  return index >= 0 ? index : null;
+}
+
+export function listedAt(aim: Aim, progress: number, page: Size): { list: DrawnList | null; cursor: DrawnCursor } {
+  const options = aim.options ?? [];
+  const box = { x: aim.x, y: aim.y, width: aim.width, height: aim.height };
+  const opened = centerOf(box);
+  const wanted = aim.wanted ?? null;
+  const place = listPlace(box, options.length, page);
+  const pick = wanted === null ? opened : optionPoint(place, wanted);
+  if (progress < LIST_OPEN_AT) return { list: null, cursor: { cursor: null, ring: null } };
+  const moved = ease(Math.min(1, Math.max(0, (progress - LIST_OPEN_AT) / (LIST_PICK_AT - LIST_OPEN_AT))));
+  const cursor = { x: opened.x + (pick.x - opened.x) * moved, y: opened.y + (pick.y - opened.y) * moved };
+  const ringing = progress >= LIST_PICK_AT && progress < LIST_CLOSE_AT;
+  const grown = (progress - LIST_PICK_AT) / (LIST_CLOSE_AT - LIST_PICK_AT);
+  const ring = ringing ? { ...pick, scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } : null;
+  const list = progress < LIST_CLOSE_AT ? { box, options, current: aim.current ?? null, marked: progress >= LIST_PICK_AT ? wanted : (aim.current ?? null) } : null;
+  return { list, cursor: { cursor: progress < LIST_CLOSE_AT ? cursor : pick, ring } };
 }
