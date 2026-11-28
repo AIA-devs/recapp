@@ -160,7 +160,8 @@ export function micProblem(mic: MicState): { title: string; advice: string } | n
     case "insecure":
       return {
         title: "The browser gives no microphone to this address.",
-        advice: "A microphone works only on https or on localhost. Open RECAPP as http://localhost on the machine it runs on, or put it behind https. The text panels work as they are.",
+        advice:
+          "A browser opens the microphone only for an address it treats as secure. Three ways out: serve RECAPP over https; open it as http://localhost through an ssh tunnel (ssh -L 4821:localhost:4821 <server>); or, in Chrome, add this address to chrome://flags/#unsafely-treat-insecure-origin-as-secure and restart it. The text panels work as they are.",
       };
     case "unsupported":
       return { title: "This browser cannot record the microphone.", advice: "Use a current Chrome, Safari, Firefox or Edge. The text panels work as they are." };

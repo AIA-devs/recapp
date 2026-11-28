@@ -17,6 +17,11 @@ export type Connection = "connecting" | "open" | "lost" | "denied" | "replaced";
 
 export type AskOutcome = { ok: true; id: string } | { ok: false; status: number | null; error: string };
 
+export interface AskOptions {
+  spoken?: boolean;
+  at?: AskedMoment | null;
+}
+
 export interface Denial {
   reason: string | null;
 }
@@ -35,7 +40,9 @@ export interface ConversationValue {
   readiness: Readiness;
   begin(): void;
   cancel(): void;
-  ask(text: string): Promise<AskOutcome>;
+  ask(text: string, options?: AskOptions): Promise<AskOutcome>;
+  mark(): AskedMoment | null;
+  leave(at: AskedMoment | null): AskedMoment | null;
   seek(ms: number): void;
   reconnect(): void;
   tap(tap: StreamTap): () => void;
@@ -303,6 +310,18 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
     return at;
   }, []);
 
+  const mark = useCallback((): AskedMoment | null => momentNow(controlsRef.current, momentRef.current), []);
+
+  const leave = useCallback(
+    (at: AskedMoment | null): AskedMoment | null => {
+      if (!at) return leaveShow();
+      if (returnRef.current) returnRef.current.leave(at.time);
+      else controlsRef.current?.player.pause();
+      return at;
+    },
+    [leaveShow],
+  );
+
   const begin = useCallback(() => {
     if (draft.current === null) draft.current = leaveShow();
   }, [leaveShow]);
@@ -312,26 +331,27 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   }, []);
 
   const ask = useCallback(
-    async (text: string): Promise<AskOutcome> => {
+    async (text: string, options: AskOptions = {}): Promise<AskOutcome> => {
       const problem = questionProblem(text);
       if (problem) return { ok: false, status: null, error: problem };
       if (!stableReadiness.ready) return { ok: false, status: null, error: stableReadiness.reason };
-      const at = draft.current ?? leaveShow();
+      const given = options.at ?? null;
+      const at = given ?? draft.current ?? leaveShow();
       if (!at) return { ok: false, status: null, error: "The show is loading." };
-      draft.current = at;
+      if (!given) draft.current = at;
       let response: Response;
       try {
         response = await fetch(questionsUrl(recapId), {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ text: text.trim(), at }),
+          body: JSON.stringify(options.spoken ? { text: text.trim(), at, spoken: true } : { text: text.trim(), at }),
         });
       } catch {
         return { ok: false, status: null, error: "RECAPP could not be reached. Check that it is still running, then send the question again." };
       }
       const body = (await response.json().catch(() => ({}))) as { id?: unknown; error?: unknown };
       if (response.status === 201 && typeof body.id === "string") {
-        draft.current = null;
+        if (!given) draft.current = null;
         asked.current.add(body.id);
         storeAsked(recapId, asked.current);
         return { ok: true, id: body.id };
@@ -350,8 +370,8 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   }, []);
 
   const value = useMemo<ConversationValue>(
-    () => ({ recapId, conversation, connection, denial, readiness: stableReadiness, begin, cancel, ask, seek, reconnect, tap }),
-    [recapId, conversation, connection, denial, stableReadiness, begin, cancel, ask, seek, reconnect, tap],
+    () => ({ recapId, conversation, connection, denial, readiness: stableReadiness, begin, cancel, ask, mark, leave, seek, reconnect, tap }),
+    [recapId, conversation, connection, denial, stableReadiness, begin, cancel, ask, mark, leave, seek, reconnect, tap],
   );
 
   return <ConversationContext.Provider value={value}>{children}</ConversationContext.Provider>;

@@ -108,7 +108,7 @@ function selectedOf(raw: unknown, data: Entry | null): SelectedElement {
   return { id: value.id, label: found.label, type: found.type, text };
 }
 
-export function parseQuestion(body: unknown, recap: Recap): { text: string; at: Moment; spoken: boolean } {
+export function parseQuestion(body: unknown, recap: Recap): { text: string; at: Moment; spoken?: true } {
   const raw = (typeof body === "object" && body !== null ? body : {}) as { text?: unknown; at?: unknown; spoken?: unknown };
   if (raw.spoken !== undefined && typeof raw.spoken !== "boolean") throw new RequestError(400, '"spoken" must be true or false');
   if (typeof raw.text !== "string" || raw.text.trim() === "") throw new RequestError(400, 'The question needs a "text"');
@@ -131,8 +131,8 @@ export function parseQuestion(body: unknown, recap: Recap): { text: string; at: 
   const selected = at.selected === undefined || at.selected === null ? null : selectedOf(at.selected, data);
   return {
     text,
-    spoken: raw.spoken === true,
     at: { time: Math.min(duration, Math.max(0, Math.round(at.time))), pointIndex: at.pointIndex, beatIndex: at.beatIndex, snapshotId: at.snapshotId, url, ...(selected ? { selected } : {}) },
+    ...(raw.spoken === true ? { spoken: true as const } : {}),
   };
 }
 
