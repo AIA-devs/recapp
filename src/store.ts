@@ -24,6 +24,7 @@ export function markInterrupted(recap: Recap): boolean {
 
 export class RecapStore {
   private readonly recaps = new Map<string, Recap>();
+  private saves = 0;
 
   constructor(private readonly dir: string) {}
 
@@ -92,7 +93,7 @@ export class RecapStore {
     const dir = this.dirFor(recap.id);
     await mkdir(dir, { recursive: true });
     const target = join(dir, "recap.json");
-    const temporary = `${target}.${process.pid}.tmp`;
+    const temporary = `${target}.${process.pid}.${++this.saves}.tmp`;
     await writeFile(temporary, JSON.stringify(recap, null, 2));
     await rename(temporary, target);
   }
