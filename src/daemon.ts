@@ -13,7 +13,7 @@ import { voiceRoutes } from "./voice/routes.js";
 import { changeRoutes } from "./changes/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { appendLog, LOG_FILE, logLines } from "./debug/narration-log.js";
-import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
+import { daemonHost, daemonPort, embedOrigins, pageFramers, publicBaseUrl, recappHome, VERSION } from "./config.js";
 import { closeAllLive, registerLiveRoutes } from "./live/index.js";
 import { runPipeline, stages } from "./pipeline/index.js";
 import { narrationRoutes } from "./pipeline/narration-route.js";
@@ -119,6 +119,8 @@ export function overallStatus(recap: Recap, running: boolean): RecapStatus {
 }
 
 function summary(recap: Recap, running: boolean): RecapSummary {
+  const index = recap.stages.findIndex((stage) => stage.status === "running");
+  const stage = recap.stages[index];
   return {
     id: recap.id,
     createdAt: recap.createdAt,
@@ -126,6 +128,8 @@ function summary(recap: Recap, running: boolean): RecapSummary {
     cwd: recap.session.cwd,
     title: recap.brief?.title ?? null,
     status: overallStatus(recap, running),
+    durationMs: recap.timeline?.duration ?? null,
+    stage: stage ? { name: stage.name, index: index + 1, total: recap.stages.length } : null,
   };
 }
 
@@ -189,6 +193,7 @@ export async function serve(): Promise<void> {
     if (access.admit(req, res)) return;
 
     if (method === "GET" && path === "/api/health") return sendJson(res, 200, { name: "recapp", version: VERSION, pid: process.pid });
+    if (method === "GET" && path === "/api/embed") return sendJson(res, 200, { origins: embedOrigins() });
     if (method === "GET" && path === "/api/recaps") return sendJson(res, 200, store.list().map((recap) => summary(recap, preparing.has(recap.id))));
 
     if (method === "POST" && path === "/api/recaps") {
@@ -262,7 +267,8 @@ export async function serve(): Promise<void> {
         throw error instanceof WebAppMissing ? new HttpError(503, error.message) : error;
       });
       if (file) {
-        res.writeHead(200, { "content-type": file.type, "cache-control": file.cache, "x-content-type-options": "nosniff" });
+        const framers = file.type.startsWith("text/html") ? pageFramers(embedOrigins()) : null;
+        res.writeHead(200, { "content-type": file.type, "cache-control": file.cache, "x-content-type-options": "nosniff", ...(framers ? { "content-security-policy": framers } : {}) });
         res.end(file.body);
         return;
       }

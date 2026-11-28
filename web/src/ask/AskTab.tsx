@@ -7,13 +7,17 @@ import { DENIED } from "../../../src/conversation/readiness.js";
 import type { Show } from "../../../src/player/frame.js";
 import { answerPictureUrl } from "../api";
 import { Chip } from "../Chip";
+import { Icon } from "../Icon";
+import { useLive } from "../live/LiveProvider";
 import { clock, type Label } from "../format";
 import { keepFocus } from "../player/focus";
 import { useMoment, useShowControls } from "../player/ShowProvider";
 import { useShownLayout } from "../player/useShownLayout";
-import { AnswerText, MomentLink } from "./AnswerText";
+import { AnswerMoments, MomentLink } from "./AnswerText";
 import { useConversation, useQuestions, type AskOutcome } from "./ConversationProvider";
+import { VoiceSettings } from "../voice/VoiceSettings";
 import { QuestionField } from "./QuestionField";
+import "./ask.css";
 
 const QUESTION_STATUS: Record<Question["status"], Label> = {
   waiting: { text: "Waiting", tone: "idle" },
@@ -36,6 +40,12 @@ function nothing(): null {
   return null;
 }
 
+function pointTag(show: Show | null, pointIndex: number): string {
+  if (!show) return `Point ${pointIndex + 1}`;
+  const place = placeOf(show, pointIndex);
+  return place.number === null ? place.title : `${place.number} · ${place.title}`;
+}
+
 function AskingAt() {
   const moment = useMoment();
   const controls = useShowControls();
@@ -52,6 +62,17 @@ function AskingAt() {
       Asks at {clock(moment.frame.time)} · {pointName(controls.show, moment.frame.pointIndex)}
       {about !== null && <span data-testid="asking-about"> · {about}</span>}
     </span>
+  );
+}
+
+function ShowLive() {
+  const live = useLive();
+  if (!live) return null;
+  return (
+    <button type="button" className="ask-live" data-testid="answer-show-live" onMouseDown={keepFocus} onClick={live.showLive}>
+      <Icon name="external" />
+      Show me on the live page
+    </button>
   );
 }
 
@@ -99,31 +120,37 @@ function Status({ question, ahead }: { question: Question; ahead: number }) {
   return null;
 }
 
-const QuestionCard = memo(function QuestionCard({ question, ahead, show, recapId, onSeek }: { question: Question; ahead: number; show: Show | null; recapId: string; onSeek: (ms: number) => void }) {
+const QuestionCard = memo(function QuestionCard({ question, ahead, show, recapId, latest, onSeek }: { question: Question; ahead: number; show: Show | null; recapId: string; latest: boolean; onSeek: (ms: number) => void }) {
   const duration = show?.timeline.duration ?? 0;
-  const where = pointName(show, question.at.pointIndex);
+  const where = pointTag(show, question.at.pointIndex);
   return (
     <li className="ask-item" data-testid="question" data-id={question.id} data-status={question.status} aria-busy={question.status === "answering"}>
       <div className="ask-question">
         <div className="ask-meta">
-          <MomentLink time={question.at.time} onSeek={onSeek} className="ask-moment" testId="question-moment" title={`Go to ${clock(question.at.time)}, where this was asked`}>
-            <span className="ask-moment-time">{clock(question.at.time)}</span>
-            <span className="ask-moment-point">{where}</span>
+          <span className="ask-who">You</span>
+          <MomentLink time={question.at.time} onSeek={onSeek} className="time-link" testId="question-moment" title={`Go to ${clock(question.at.time)}, where this was asked`}>
+            {clock(question.at.time)}
           </MomentLink>
-          <Chip label={QUESTION_STATUS[question.status]} testId="question-status" />
+          <span className="ask-point" title={where}>
+            {where}
+          </span>
+          {question.status !== "done" && <Chip label={QUESTION_STATUS[question.status]} testId="question-status" />}
         </div>
         <p className="ask-text" data-testid="question-text">
           {question.text}
         </p>
       </div>
       <div className="ask-answer">
+        <span className="ask-who">Agent</span>
         {question.status !== "failed" && <Status question={question} ahead={ahead} />}
         {question.answer !== "" && (
           <p className="ask-answer-text" data-testid="answer" data-streaming={question.status === "answering" || undefined}>
-            <AnswerText text={question.answer} duration={duration} onSeek={onSeek} />
+            {question.answer}
           </p>
         )}
+        {question.answer !== "" && <AnswerMoments text={question.answer} duration={duration} onSeek={onSeek} />}
         <Actions recapId={recapId} actions={question.actions} />
+        {latest && question.actions.length > 0 && <ShowLive />}
         {question.status === "failed" && <Status question={question} ahead={ahead} />}
       </div>
     </li>
@@ -284,16 +311,18 @@ export function AskTab() {
   );
   if (!value) return null;
   const show = controls?.show ?? null;
+  const latestActed = [...questions].reverse().find((question) => question.actions.length > 0)?.id ?? null;
   const disabledReason = value.readiness.ready ? null : value.readiness.reason;
 
   return (
     <div className="ask" data-testid="ask" data-connection={value.connection}>
+      <VoiceSettings />
       {questions.length === 0 ? (
         value.denial === null && <Empty loading={value.connection === "connecting"} />
       ) : (
         <ol className="ask-list" data-testid="questions">
           {questions.map((question) => (
-            <QuestionCard key={question.id} question={question} ahead={question.status === "waiting" ? aheadOf(questions, question.id) : 0} show={show} recapId={value.recapId} onSeek={seek} />
+            <QuestionCard key={question.id} question={question} ahead={question.status === "waiting" ? aheadOf(questions, question.id) : 0} show={show} recapId={value.recapId} latest={question.id === latestActed} onSeek={seek} />
           ))}
         </ol>
       )}

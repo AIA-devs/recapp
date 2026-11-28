@@ -1,7 +1,7 @@
 import { micProblem, serviceProblem } from "../../../src/voice/view.js";
 import { useConversation } from "../ask/ConversationProvider";
 import { keepFocus } from "../player/focus";
-import { MicIcon, MicOffIcon } from "./icons";
+import { Icon } from "../Icon";
 import { useVoice } from "./VoiceProvider";
 import "./voice.css";
 
@@ -34,7 +34,7 @@ export function VoiceSettings() {
           Hands-free microphone
         </button>
         <button type="button" className="control voice-mute" data-testid="voice-mute" aria-pressed={state.muted} disabled={!ready} onMouseDown={keepFocus} onClick={() => voice.setMuted(!state.muted)}>
-          {state.muted ? <MicOffIcon /> : <MicIcon />}
+          <Icon name={state.muted ? "mic-off" : "mic"} className="icon" />
           <span>{state.muted ? "Unmute" : "Mute"}</span>
         </button>
       </div>

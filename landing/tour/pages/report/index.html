@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Change requests · iteration report · night of 27–28 November 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --text: #ededed;
+    --muted: #a1a1a1;
+    --line: #262626;
+    --accent: #7f73ff;
+    --ok: #3ddc84;
+    --warn: #f5b73b;
+    --bad: #ff6b6b;
+    --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 72px 24px 120px; }
+  header { padding-bottom: 32px; border-bottom: 1px solid var(--line); margin-bottom: 40px; }
+  .eyebrow { font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; }
+  .eyebrow b { color: var(--accent); font-weight: 500; }
+  h1 { font-size: 40px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 12px; }
+  .meta { color: var(--muted); font-size: 15px; margin: 0; }
+  .summary { font-size: 19px; line-height: 1.65; margin: 0 0 32px; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--line); border-radius: 10px; margin: 0 0 8px; }
+  .facts div { padding: 14px 16px; border-left: 1px solid var(--line); }
+  .facts div:first-child { border-left: 0; }
+  .facts dt { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 4px; }
+  .facts dd { margin: 0; font-size: 15px; line-height: 1.45; }
+  h2 { font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; margin: 64px 0 16px; padding-top: 28px; border-top: 1px solid var(--line); }
+  h3 { font-size: 18px; font-weight: 600; margin: 36px 0 8px; }
+  p { margin: 0 0 16px; }
+  ul { margin: 0 0 16px; padding-left: 22px; }
+  li { margin: 0 0 8px; }
+  li::marker { color: var(--muted); }
+  code { font-family: var(--mono); font-size: 0.86em; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+  pre { font-family: var(--mono); font-size: 13.5px; line-height: 1.6; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 0 0 20px; overflow-x: auto; color: var(--text); }
+  .muted { color: var(--muted); }
+  .ui { color: var(--text); font-weight: 500; }
+  .status { display: inline-block; font-family: var(--mono); font-size: 12px; font-weight: 500; line-height: 1; padding: 5px 8px; border-radius: 999px; border: 1px solid currentColor; vertical-align: 2px; margin-right: 6px; white-space: nowrap; }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .bad { color: var(--bad); }
+  .plain { color: var(--muted); }
+  figure { margin: 28px 0 32px; }
+  figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+  figcaption { font-size: 14.5px; line-height: 1.6; color: var(--muted); }
+  figure.wide figcaption { margin-top: 12px; }
+  figure.side { display: grid; grid-template-columns: 400px 1fr; gap: 28px; align-items: start; }
+  figure.side figcaption { border-top: 1px solid var(--line); padding-top: 14px; }
+  figure.pair .images { display: flex; gap: 16px; align-items: flex-start; }
+  figure.pair .images div { flex: 0 0 auto; }
+  figure.pair .label { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; }
+  figure.pair figcaption { margin-top: 12px; }
+  .finding { border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin: 0 0 16px; background: var(--surface); }
+  .finding h4 { font-size: 16px; font-weight: 600; margin: 0 0 8px; line-height: 1.5; }
+  .finding p:last-child { margin-bottom: 0; }
+  .fix { border-left: 2px solid var(--ok); padding-left: 14px; margin-top: 12px; }
+  .table-wrap { overflow-x: auto; margin: 8px 0 24px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.5; margin: 0; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); vertical-align: bottom; }
+  td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.n { font-family: var(--mono); font-size: 13.5px; white-space: nowrap; }
+  .timeline { list-style: none; padding: 0; margin: 0 0 16px; }
+  .timeline li { display: grid; grid-template-columns: 64px 1fr; gap: 12px; margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .timeline li:last-child { border-bottom: 0; }
+  .timeline time { font-family: var(--mono); font-size: 14px; color: var(--muted); padding-top: 2px; }
+  footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+  @media (max-width: 720px) {
+    main { padding: 48px 16px 80px; }
+    h1 { font-size: 32px; }
+    .facts { grid-template-columns: 1fr 1fr; }
+    .facts div:nth-child(3) { border-left: 0; }
+    .facts div:nth-child(n+3) { border-top: 1px solid var(--line); }
+    figure.side { grid-template-columns: 1fr; gap: 12px; }
+    figure.pair .images div { flex: 1 1 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="eyebrow"><b>RECAPP</b> · iteration report</p>
+  <h1>Change requests</h1>
+  <p class="meta">Night of 27–28 November 2026 · built from 01:02 to 04:30 UTC · two rounds of review · merged</p>
+</header>
+
+<p class="summary">While watching a recap, the viewer can now ask for something to be different. The copy of the thread notes the request instead of doing it. Review and send shows the list, the permission mode and the exact text the copy will get, and nothing goes out until the person confirms. Then the copy carries the requests out in the project, and RECAPP can make a recap of just those changes.</p>
+
+<dl class="facts">
+  <div><dt>Result</dt><dd><span class="status ok">Merged</span></dd></div>
+  <div><dt>Review</dt><dd>2 rounds, 1 must-fix, fixed</dd></div>
+  <div><dt>Unit tests</dt><dd>599 pass, 0 fail</dd></div>
+  <div><dt>Demo change</dt><dd>17–34 s from confirmation to done</dd></div>
+</dl>
+
+<h2>What the person gets</h2>
+
+<h3>Requests are noted, not done</h3>
+<p>The viewer asks for a change in their own words while asking the copy of the thread a question. The copy records it with a new tool, <code>record_change</code>, says in its answer that it noted it, and changes nothing. A request keeps the viewer's words, what the copy understood, the moment of the show and a picture of the page at that moment. The picture comes from the live page when the viewer is really on it, and from the snapshot of the moment otherwise.</p>
+<p>A request can also be added by hand. While it is only noted, it can be edited or removed.</p>
+
+<figure class="side">
+  <img src="img/noted-request.png" width="400" height="774" alt="The Changes tab with one noted request: the viewer's words, what the copy understood, the moment 0:01 and a picture of the idea board.">
+  <figcaption>The Changes tab after one question. The request keeps the viewer's words ("Honestly the purple Post idea button doesn't fit the rest of our colours"), what the copy understood, the moment and the picture. The badge on the tab counts what is waiting to be sent.</figcaption>
+</figure>
+
+<h3>The Changes tab</h3>
+<p>Changes sits next to Brief and Ask in the side panel. It lists the requests oldest first, each with its moment (a link that seeks the show), its picture and its status: Noted, Sent, Working, Done, Failed or Not known. The badge on the tab and the send button count the same requests.</p>
+
+<h3>Review and send</h3>
+<p>Review and send opens a dialog with four things: the folder the copy will change, the permission mode it will run in and what that mode lets it do, the requests that will go, and exactly what the copy receives. The prompt in the dialog is built by the same function the server uses. The dialog freezes all of this when it opens.</p>
+<p>Send posts the prompt the person read. If it differs in any way from what the server would send, the server refuses. That covers a request edited from another tab, a request noted in the meantime, a changed mode or a changed note about an earlier attempt. The dialog then shows what changed and asks again.</p>
+<p>Only someone at the machine RECAPP runs on can confirm. <code>RECAPP_REMOTE_CHANGES=1</code> lets viewers who have the link with its key confirm too.</p>
+
+<figure class="wide">
+  <img src="img/review-and-send.png" width="798" height="600" alt="The review dialog: permission mode auto and what it allows, the request with its moment, and the full text the copy receives.">
+  <figcaption>Review and send. The run uses the person's own default mode of Claude Code, here <code>auto</code>, and the dialog says what that mode allows. Below that is the prompt, word for word. The request text is the version the viewer edited in the tab, and that version is what gets sent.</figcaption>
+</figure>
+
+<h3>Carrying out</h3>
+<p>After the confirmation, the copy resumes its own session in the project folder, with tools to edit files and run commands. Its report streams into the tab, and questions wait until it has finished. A second call, read-only and on a fork of the copy, then marks each request done or failed with a one-line result. If a request is reported done but no project file changed, it shows as Not known on its first attempt.</p>
+<pre>claude -p --resume &lt;copy session&gt; --output-format stream-json --include-partial-messages --verbose
+  --tools Bash,Read,Edit,Write,Glob,Grep,NotebookEdit,TodoWrite,TaskOutput,TaskStop
+  --strict-mcp-config --mcp-config '{"mcpServers":{}}'
+  --permission-mode &lt;auto | acceptEdits&gt; --permission-prompts none --model &lt;recap model&gt;</pre>
+<ul>
+  <li><span class="ui">Mode.</span> The person's own default when it is <code>auto</code> or <code>acceptEdits</code>. Otherwise it is <code>acceptEdits</code>, and never <code>bypassPermissions</code>. Their allow and deny rules still apply. Nothing waits for an approval: whatever would ask is refused at once.</li>
+  <li><span class="ui">No MCP servers</span>, so an unattended run cannot reach the person's connected services. The run has a 20-minute limit.</li>
+  <li><span class="ui">The prompt</span> fences each request in tags it cannot close. It forbids committing, pushing, deploying, discarding or hiding uncommitted work, installing dependencies unless a request asks for it, resetting the product's data, stopping processes it did not start, reading outside the project, network beyond running the product locally, and calling RECAPP itself.</li>
+  <li><span class="ui">Processes.</span> The copy runs in its own process group, with a marker in its environment. When the run ends, the group is stopped and so is every process that carries the marker. RECAPP also does this after a restart.</li>
+</ul>
+
+<figure class="side">
+  <img src="img/done.png" width="400" height="774" alt="The same request marked Done, with the copy's report below it.">
+  <figcaption>Done, with the copy's own report: one style rule, the other buttons left alone, checked by starting the board and fetching the stylesheet with curl. Before the result, the request showed as Working, and the tab said the copy was carrying it out.</figcaption>
+</figure>
+
+<h3>A recap of just these changes</h3>
+<p>When the run ends, the tab offers Make a recap of these changes. This runs the normal pipeline on the copy's session, limited to the confirmed requests. Those requests are what the person asked for, and the show covers the changes, not the whole thread again. RECAPP marks every prompt it sends to the copy, so its own prompts never count as something the person asked. If two tabs start the recap, both get the same one, and a recap whose preparation failed can be started again.</p>
+
+<figure class="pair">
+  <div class="images">
+    <div><p class="label">Before</p><img src="img/button-before.png" width="250" height="354" alt="The idea form with a purple Post idea button, from the original recap."></div>
+    <div><p class="label">After</p><img src="img/button-after.png" width="250" height="354" alt="The same form with a green Post idea button, from the recap of the changes."></div>
+  </div>
+  <figcaption>The demo's form in the original recap and in the recap of the changes. Both are snapshots RECAPP took of the running product.</figcaption>
+</figure>
+
+<figure class="side">
+  <img src="img/recap-of-changes-brief.png" width="400" height="680" alt="The Brief of the recap of the changes: the one request, what was done, a Not verified mark and how it was checked.">
+  <figcaption>The Brief of the new recap, a show of two points. It lists the one confirmed request and says what was done. The brief marks the request Not verified: it checked the stylesheet and the page's HTML with curl and never opened the page in a browser, and it says so.</figcaption>
+</figure>
+
+<h2>The review</h2>
+
+<ol class="timeline">
+  <li><time>01:02</time><span>Work starts on top of the questions feature, which was not yet on the shared branch.</span></li>
+  <li><time>01:59</time><span>First build reported after 57 minutes, with two questions about the permission mode and about what counts as the person's request.</span></li>
+  <li><time>02:27</time><span>Round 1: a fresh reviewer's findings, the orchestrator's own run and look at the screenshots, and answers to the two questions.</span></li>
+  <li><time>03:57</time><span>Fixes reported, merged with the live page that had landed in the meantime.</span></li>
+  <li><time>04:06</time><span>Round 2 on the fixed and merged code.</span></li>
+  <li><time>04:29</time><span>Last fixes reported. Accepted and merged at 04:30.</span></li>
+</ol>
+
+<h3>Round 1: 1 must-fix, 7 should-fix, 8 minor</h3>
+
+<div class="finding">
+  <h4><span class="status bad">Must-fix</span> What the person confirmed was not pinned to what was sent</h4>
+  <p>The dialog posted only the ids of the requests, and the server built the prompt from the text it held when the request arrived. Editing a noted request needs only the viewer's key. So a remote viewer could change the text after the person at the machine had read "exactly what the copy receives" and before they pressed Send, and the edited text would then run with that person's permissions. Also, a request noted while the dialog was open was ticked by itself and joined the prompt.</p>
+  <p class="fix">Fixed. The dialog now freezes the list and the mode when it opens, and sends the ids together with their texts and the mode. The server refuses on any difference and says what changed: edited, removed, already sent, or a new mode. A request noted while the dialog is open is left out and named. In round 2 this became stricter: the dialog sends the whole prompt it showed. Tests cover both cases, on the server and in the dialog logic.</p>
+</div>
+
+<p>The orchestrator answered both questions the build had raised: never run with <code>bypassPermissions</code>, whatever the person's default; and RECAPP's own prompts must never count as what the person asked. The seven should-fix items, grouped:</p>
+<ul>
+  <li><span class="status warn">Should-fix</span><span class="ui">The run could do more than the dialog said.</span> A default of <code>plan</code> or <code>manual</code> was raised to <code>acceptEdits</code> while the dialog said "with the permissions your agent normally has". Now the server reports the mode it chose and a plain explanation, and the dialog shows both. The end-to-end run checks the shown mode.</li>
+  <li><span class="status warn">Should-fix</span><span class="ui">The work prompt left out the destructive actions that matter most in a real project.</span> Git commands that discard work, installs, data resets, killing other processes, reads outside the project, network beyond running the product locally, and calls to RECAPP's own address are now forbidden.</li>
+  <li><span class="status warn">Should-fix</span><span class="ui">Processes the copy started survived every stop.</span> A dev server or a watcher started through Bash outlived the timeout, a stop and a restart, and kept its port. While fixing it, the build found that Claude Code runs each Bash command in its own session, so such a process leaves the copy's group. Also, the run stays alive after its result while a background task runs. Hence the process group plus the marker, as described above.</li>
+  <li><span class="status warn">Should-fix</span><span class="ui">A request that might already be done was shown as failed, ticked by default and sent again blind.</span> "Add a reset button" could end with two buttons. Now each request counts its attempts. An unknown outcome shows as Not known and is not ticked by default, and a request sent again carries a note to look first. A request that was only queued when RECAPP stopped says that nothing was done.</li>
+  <li><span class="status warn">Should-fix</span><span class="ui">The recap of the changes</span> could be started twice, and it counted RECAPP's own prompts as the person's requests. Both are fixed as described above.</li>
+  <li><span class="status warn">Should-fix</span><span class="ui">The Ask tab could lose question events.</span> Opening the stream waited for the change list after the question snapshot was taken. An answer published in that gap came out truncated, or a question stayed "answering" for good. Both snapshots are now taken in one step before the client is registered, and the test fails with the old order.</li>
+</ul>
+<p><span class="status plain">Minor</span>Eight smaller items, all fixed:</p>
+<ul>
+  <li><span class="ui">Settings files:</span> RECAPP read settings files that Claude Code itself skips.</li>
+  <li><span class="ui">The marking call:</span> the call that marks the outcome had no time limit and was not checked against the folder. It now has a 2-minute limit and is compared with what changed.</li>
+  <li><span class="ui">Stuck requests:</span> a job that failed before it started left its requests stuck as Sent.</li>
+  <li><span class="ui">Restart check:</span> it decided whether an earlier RECAPP still ran from its command line. It now uses the start time.</li>
+  <li><span class="ui">Long reports:</span> after a reconnect, a long report was cut where the live one was not.</li>
+  <li><span class="ui">Error output:</span> the agent's error output was shown to remote viewers. It now goes to the log only.</li>
+  <li><span class="ui">End-to-end gaps:</span> the run did not see ignored files, commits or the stash, and nothing checked that only the requested change happened.</li>
+  <li><span class="ui">Tab details:</span> small gaps in the tab's counts, editing and pictures.</li>
+</ul>
+<p>Two more fixes came from the build's own runs, not from the review. The copy wrote its report in Russian in 3 of 6 runs, because the machine's global instructions for the agent ask for Russian. The prompt now names the language of the requests, and the end-to-end run checks it. The run also gets a free port in the product's port variable, so it no longer starts the product on its default port.</p>
+
+<h3>The merge with the live page</h3>
+<p>Between the rounds, the live page and its link with questions landed on the shared branch. Now <code>record_change</code> takes its picture from the real live page. The Changes tab dropped its own back button in favour of the single "Back to the show" control. Two end-to-end runs after this merge failed on three of the live page's own vote checks, while every check of this feature passed. Those checks named the idea from the show's wording, and they were fixed on the live page's side. The final run passed with them.</p>
+
+<h3>Round 2: no must-fix, 4 should-fix, 6 minor</h3>
+<p>The second reviewer found that every claim of the fix round held in the code. The four should-fix items:</p>
+<ul>
+  <li><span class="status warn">Should-fix</span><span class="ui">A request could get a picture from the wrong moment.</span> The live page stays ready for up to 10 minutes after the viewer leaves it. A change noted by hand at point 4 then got the live page as it was left at point 1. Now the live picture is used only when the viewer is really on the live page at that moment.</li>
+  <li><span class="status warn">Should-fix</span><span class="ui">After the merge, the Changes tab had no way back to the show.</span> After jumping to a request's moment, the viewer had to find the Ask tab. The shared control now shows in the Changes tab too, and the end-to-end run checks that exactly one is on screen.</li>
+  <li><span class="status warn">Should-fix</span><span class="ui">A request already in place could never become Done again.</span> When sent again, the copy rightly changed nothing, and RECAPP marked it Not known every time. Now that applies only on the first attempt. Later attempts end as Done with the note "No file changed in this run: the copy says it was already in place."</li>
+  <li><span class="status warn">Should-fix</span><span class="ui">The end-to-end check could pass while the copy ran in another mode or with another prompt.</span> It now reads the stored run and requires that the mode and the prompt equal what the dialog showed, and that no process still carries the run's marker.</li>
+</ul>
+<p><span class="status plain">Minor</span>Four were fixed:</p>
+<ul>
+  <li><span class="ui">The whole prompt:</span> the dialog now sends the whole prompt, as described above.</li>
+  <li><span class="ui">Port variable:</span> its name comes from the brief, which a model writes. It is now refused when it is a reserved name such as <code>PATH</code>, <code>NODE_OPTIONS</code> or <code>RECAPP_*</code>.</li>
+  <li><span class="ui">The 50-request cap:</span> it no longer counts requests that are already done.</li>
+  <li><span class="ui">Unfenced text:</span> two places put viewer-steerable text into prompts without a fence: the live page's address in a question, and request texts in the brief of a recap of changes. Both are fenced now.</li>
+</ul>
+<p>The other two are known limits, written into the plan and listed under Still open.</p>
+
+<h2>How it was checked</h2>
+<p>Unit tests run with <code>node --test</code>. The end-to-end run plays the demo recap in a real browser. For this feature it:</p>
+<ul>
+  <li>asks in plain words for the Post idea button to be green instead of purple;</li>
+  <li>finds the request with its moment and picture;</li>
+  <li>confirms that nothing in the project changed: tracked, untracked and ignored files, the current commit, the branch and the stash;</li>
+  <li>checks that a confirmation forwarded from another machine is refused;</li>
+  <li>edits the request in the tab, confirms, and waits for the report and Done;</li>
+  <li>checks that only the page or its styles changed, and that the copy ran with exactly the mode and the text the dialog showed;</li>
+  <li>adds and removes a request by hand, and uses Back to the show from the tab;</li>
+  <li>looks at the dialog at 1440×820 and 390×844 for sideways overflow.</li>
+</ul>
+<p>Behind a flag, it also makes the recap of the changes and checks that its only request is the confirmed one. That step adds about a minute.</p>
+
+<div class="table-wrap"><table>
+  <thead>
+    <tr><th>Code</th><th>Unit tests</th><th>End-to-end</th><th>Carrying out</th><th>Recap of changes ready</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>First build, two runs</td><td class="n">298 pass</td><td class="n"><span class="ok">passed</span> 258 s, 234 s</td><td class="n">34 s, 27 s</td><td class="n">44 s</td></tr>
+    <tr><td>First build, run by the orchestrator</td><td class="n">298 pass</td><td class="n"><span class="ok">passed</span> 205 s</td><td class="n muted">–</td><td class="n muted">–</td></tr>
+    <tr><td>Round 1 fixes, before the merge</td><td class="n">320 pass</td><td class="n"><span class="ok">passed</span> 235 s, 269 s</td><td class="n muted">–</td><td class="n muted">–</td></tr>
+    <tr><td>Merged with the live page, two runs</td><td class="n">588 pass</td><td class="n"><span class="bad">failed</span> on 3 live page checks</td><td class="n muted">–</td><td class="n">about 20 s</td></tr>
+    <tr><td>On the shared branch, run by the orchestrator</td><td class="n">588 pass</td><td class="n"><span class="ok">passed</span> 430 s</td><td class="n muted">–</td><td class="n muted">–</td></tr>
+    <tr><td>Round 2 fixes, final</td><td class="n">599 pass</td><td class="n"><span class="ok">passed</span> 390 s</td><td class="n">28 s</td><td class="n">26 s</td></tr>
+  </tbody>
+</table></div>
+<p class="muted">The unit test count jumps from 320 to 588 because the merge brought in the live page and its tests. "Carrying out" is the time from confirmation to Done for the demo change. "Recap of changes ready" is counted from when that recap was started. A dash means the reports do not give the number.</p>
+
+<h2>Still open</h2>
+<ul>
+  <li>During the work, only the prompt keeps the copy away from RECAPP's local-only routes. The copy runs commands on this machine, so its requests count as local.</li>
+  <li>Processes that leave both the group and the marker, such as containers started with <code>docker compose up -d</code>, are left running.</li>
+  <li>No sandbox is configured. Beyond the mode, the copy is limited by the person's own allow and deny rules and by the prompt.</li>
+  <li>The work records its process groups with the change requests. That record is not yet joined with the list RECAPP keeps for the products it starts.</li>
+  <li>The questions side still decides whether an earlier RECAPP process is alive from its command line. This feature replaced that check with the start time for its own runs only.</li>
+  <li>The final round was checked with one end-to-end run, not two, to make the deadline. The fix to the 50-request cap has no test of its own.</li>
+</ul>
+
+<footer>Sources: the build's reports, both reviews, the orchestrator's notes, and the end-to-end run logs. Screenshots are from the final end-to-end run, at 1440×820, cropped.</footer>
+
+</main>
+</body>
+</html>

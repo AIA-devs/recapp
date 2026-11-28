@@ -33,6 +33,8 @@ export interface ChangeRoutesOptions {
   livePage?: LivePageSource;
   timeoutMs?: number;
   remoteChanges?: () => boolean;
+  collect?: () => boolean;
+  home?: string;
 }
 
 export type ChangeRoutes = ((req: IncomingMessage, res: ServerResponse) => Promise<boolean>) & { service: ChangeService };
@@ -97,6 +99,8 @@ export function changeRoutes(options: ChangeRoutesOptions): ChangeRoutes {
     preparing: options.preparing,
     port: options.port,
     timeoutMs: options.timeoutMs,
+    collect: options.collect,
+    home: options.home,
   });
   options.ask.service.extend({
     ready: (recapId) => service.ready(recapId),
@@ -146,7 +150,8 @@ export function changeRoutes(options: ChangeRoutesOptions): ChangeRoutes {
     if (send) {
       if (method !== "POST") throw new RequestError(405, "Use POST");
       const recap = recapFor(send[1] ?? "");
-      mayConfirm(req);
+      if (service.collects()) requireSameOrigin(req);
+      else mayConfirm(req);
       const { reviewed, mode, prompt } = reviewedFrom(await readJson(req, MAX_SEND_BYTES));
       sendJson(res, 202, { runId: await service.send(recap.id, reviewed, mode, prompt) });
       return true;

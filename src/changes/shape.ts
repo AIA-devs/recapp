@@ -1,7 +1,7 @@
 import type { Moment } from "../ask/types.js";
 import type { ChangeRequest, ChangeStatus } from "./types.js";
 
-const STATUSES = new Set<ChangeStatus>(["noted", "sent", "working", "done", "failed"]);
+const STATUSES = new Set<ChangeStatus>(["noted", "sent", "working", "done", "failed", "collected"]);
 
 export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

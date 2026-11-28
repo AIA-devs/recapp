@@ -131,7 +131,7 @@ export interface Failed {
 
 export type Answer<K extends CommandType = CommandType> = Done<K> | Failed;
 
-export type ViewerInput = "pointer" | "key" | "wheel";
+export type ViewerInput = "pointer" | "key" | "wheel" | "space";
 
 export interface ViewerPress {
   key: string;
@@ -177,7 +177,7 @@ function record(value: unknown): value is Record<string, unknown> {
 
 const text = (value: unknown): value is string => typeof value === "string";
 const FAILURE_CODES: readonly string[] = ["not-found", "covered", "outside-product", "unsupported", "gone", "timeout", "failed"];
-const VIEWER_INPUTS: readonly string[] = ["pointer", "key", "wheel"];
+const VIEWER_INPUTS: readonly string[] = ["pointer", "key", "wheel", "space"];
 
 export function isCommand(value: unknown): value is Command {
   return record(value) && value.recapp === PROTOCOL && Number.isInteger(value.id) && text(value.type) && (COMMAND_TYPES as readonly string[]).includes(value.type);

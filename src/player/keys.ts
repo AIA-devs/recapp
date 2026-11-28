@@ -20,7 +20,6 @@ export function actionForKey(press: KeyPress, target: KeyTarget): PlayerAction |
   if ((press.repeat && !(held && !press.shiftKey)) || press.altKey || press.ctrlKey || press.metaKey || target === "text") return null;
   switch (press.key) {
     case " ":
-      return target === "control" ? null : "toggle";
     case "k":
     case "K":
       return "toggle";
@@ -37,6 +36,19 @@ export function actionForKey(press: KeyPress, target: KeyTarget): PlayerAction |
     default:
       return null;
   }
+}
+
+const NOT_TYPED = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "color", "file", "image"]);
+
+export function typedInto(tag: string, type: string | null, editable: boolean): boolean {
+  if (editable) return true;
+  const name = tag.toUpperCase();
+  if (name === "TEXTAREA" || name === "SELECT") return true;
+  return name === "INPUT" && !NOT_TYPED.has((type ?? "text").toLowerCase());
+}
+
+export function togglesOnSpace(press: KeyPress, typing: boolean): boolean {
+  return press.key === " " && !typing && !press.altKey && !press.ctrlKey && !press.metaKey;
 }
 
 export function runAction(player: PlayerController, action: PlayerAction): void {

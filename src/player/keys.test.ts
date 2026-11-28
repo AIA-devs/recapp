@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FrameClock } from "./clock.js";
 import { PlayerController } from "./controller.js";
-import { actionForKey, runAction, SEEK_STEP_MS, type KeyPress } from "./keys.js";
+import { actionForKey, runAction, SEEK_STEP_MS, togglesOnSpace, typedInto, type KeyPress } from "./keys.js";
 import { sampleShow, TestFrames } from "./testing.js";
 
 function press(key: string, extra: Partial<KeyPress> = {}): KeyPress {
@@ -15,8 +15,8 @@ test("Space and k play and pause", () => {
   assert.equal(actionForKey(press("K", { shiftKey: true }), "page"), "toggle");
 });
 
-test("Space and Enter on a focused control are left to the control", () => {
-  assert.equal(actionForKey(press(" "), "control"), null);
+test("Enter on a focused control is left to the control, Space still plays and pauses", () => {
+  assert.equal(actionForKey(press(" "), "control"), "toggle");
   assert.equal(actionForKey(press("Enter"), "control"), null);
   assert.equal(actionForKey(press("k"), "control"), "toggle");
   assert.equal(actionForKey(press("ArrowRight"), "control"), "seekForward");
@@ -85,6 +85,24 @@ test("typing, held keys, shortcuts with modifiers and other keys do nothing", ()
   assert.equal(actionForKey(press("ArrowRight", { altKey: true }), "page"), null);
   assert.equal(actionForKey(press("j"), "page"), null);
   assert.equal(actionForKey(press("Escape"), "page"), null);
+});
+
+test("Space plays and pauses everywhere but in a field that takes typing", () => {
+  assert.equal(togglesOnSpace(press(" "), false), true);
+  assert.equal(togglesOnSpace(press(" ", { repeat: true }), false), true);
+  assert.equal(togglesOnSpace(press(" "), true), false);
+  assert.equal(togglesOnSpace(press(" ", { ctrlKey: true }), false), false);
+  assert.equal(togglesOnSpace(press(" ", { metaKey: true }), false), false);
+  assert.equal(togglesOnSpace(press("k"), false), false);
+  assert.equal(typedInto("input", null, false), true);
+  assert.equal(typedInto("INPUT", "email", false), true);
+  assert.equal(typedInto("TEXTAREA", null, false), true);
+  assert.equal(typedInto("SELECT", null, false), true);
+  assert.equal(typedInto("DIV", null, true), true);
+  assert.equal(typedInto("INPUT", "range", false), false);
+  assert.equal(typedInto("INPUT", "checkbox", false), false);
+  assert.equal(typedInto("BUTTON", null, false), false);
+  assert.equal(typedInto("DIV", null, false), false);
 });
 
 test("each action drives the player", () => {

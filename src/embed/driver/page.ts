@@ -33,7 +33,6 @@ export function driver(config: DriverConfig, view: DriverView): void {
   const scope = window as unknown as { __recappDriver?: DriverHandle; __recappEvent?: (event: DriverEvent) => void };
   if (scope.__recappDriver) return;
   const framed = window.parent !== window;
-  if (framed && window.parent !== window.top) return;
 
   type Failure = { code: FailureCode; message: string };
   const fail = (code: FailureCode, message: string): Failure => ({ code, message });
@@ -1117,6 +1116,32 @@ export function driver(config: DriverConfig, view: DriverView): void {
     });
   }
 
+  const NOT_TYPED = ["button", "submit", "reset", "checkbox", "radio", "range", "color", "file", "image"];
+  const typedInto = (target: EventTarget | null): boolean => {
+    if (!(target instanceof HTMLElement)) return false;
+    if (target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
+    return target instanceof HTMLInputElement && !NOT_TYPED.includes(target.type.toLowerCase());
+  };
+  const onSpace = (event: KeyboardEvent): void => {
+    if (!event.isTrusted || event.key !== " " || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (typedInto(event.composedPath()[0] ?? event.target)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.type === "keydown" && !event.repeat) tell({ event: "viewer", input: "space" });
+  };
+  if (framed) {
+    window.addEventListener("keydown", onSpace, true);
+    window.addEventListener("keyup", onSpace, true);
+  }
+
+  const contain = (): void => {
+    if (!framed) return;
+    for (const root of [document.documentElement, document.body]) root?.style.setProperty("overscroll-behavior", "contain", "important");
+  };
+  contain();
+  document.addEventListener("DOMContentLoaded", contain);
+  window.addEventListener("load", contain);
+
   const VIEWER_INPUTS: Record<string, string> = { pointerdown: "pointer", keydown: "key", wheel: "wheel" };
   for (const type of Object.keys(VIEWER_INPUTS)) {
     window.addEventListener(
@@ -1132,6 +1157,7 @@ export function driver(config: DriverConfig, view: DriverView): void {
 
   let lastPlace = "";
   const moved = (): void => {
+    contain();
     const now = place();
     if (now.url === lastPlace) return;
     lastPlace = now.url;

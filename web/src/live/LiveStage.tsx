@@ -6,6 +6,7 @@ import { stageView, type Cover, type Pill, type Toast } from "../../../src/live-
 import type { Frame } from "../../../src/player/frame.js";
 import { VIEWPORT } from "../../../src/presentation.js";
 import { clock, percent } from "../format";
+import { Icon } from "../Icon";
 import { keepFocus } from "../player/focus";
 import { CursorIcon } from "../player/icons";
 import { useReturnToShow } from "../player/ReturnToShow";
@@ -13,7 +14,6 @@ import { useShowControls } from "../player/ShowProvider";
 import { BrowserFrame, SnapshotScreen, type Viewport } from "../player/Stage";
 import type { SnapshotImages } from "../player/useSnapshots";
 import type { LiveEngine } from "./engine";
-import { BackIcon, CloseIcon, KeyboardIcon } from "./icons";
 import { useLiveEngine, useStage } from "./LiveProvider";
 import { beforeLooks } from "./looks";
 import "./live.css";
@@ -367,7 +367,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
             {streamed && <KeysChip captured={captured} onTake={take} onGiveBack={giveBack} />}
             {(handed || view.back === "header") && (
               <button type="button" className="live-back" data-testid="back-to-show" title="Back to the show, from the moment you left it" onMouseDown={keepFocus} onClick={back}>
-                <BackIcon />
+                <Icon name="arrow-left" />
                 <span className="live-wide">Back to the show{returnAt === null ? "" : ` at ${clock(returnAt)}`}</span>
                 <span className="live-narrow">Show</span>
               </button>
@@ -468,7 +468,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
           <div className="live-banner live-ended" data-testid="live-embed-ended" data-kind="bad" data-live-control role="status">
             <span>{embedState.ended}</span>
             <button type="button" className="live-back" data-testid="live-embed-back" onMouseDown={keepFocus} onClick={() => engine.giveBack()}>
-              <BackIcon />
+              <Icon name="arrow-left" />
               <span>Back to the show{returnAt === null ? "" : ` at ${clock(returnAt)}`}</span>
             </button>
           </div>
@@ -487,7 +487,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
                   {embedState.note}
                 </span>
                 <button type="button" className="live-close" aria-label="Dismiss" title="Dismiss" onMouseDown={keepFocus} onClick={() => setDismissed(embedState.note)}>
-                  <CloseIcon />
+                  <Icon name="close" />
                 </button>
               </div>
             )}
@@ -497,7 +497,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
                   {toast.text}
                 </span>
                 <button type="button" className="live-close" aria-label="Dismiss" title="Dismiss" onMouseDown={keepFocus} onClick={() => dismiss(toast)}>
-                  <CloseIcon />
+                  <Icon name="close" />
                 </button>
               </div>
             ))}
@@ -523,7 +523,7 @@ function KeysChip({ captured, onTake, onGiveBack }: { captured: boolean; onTake:
   const label = captured ? "Your keys go to the page. Press Esc twice, or click here, to give them back to the show" : "Type into the page";
   return (
     <button type="button" className="live-keys" data-testid="live-keys" data-captured={captured || undefined} aria-label={label} title={label} onMouseDown={keepFocus} onClick={captured ? onGiveBack : onTake}>
-      <KeyboardIcon />
+      <Icon name="keyboard" />
       <span className="live-long">{captured ? "Keys go to the page · Esc Esc to stop" : "Type into the page"}</span>
       <span className="live-medium">{captured ? "Esc Esc" : "Type"}</span>
     </button>

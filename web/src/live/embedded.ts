@@ -32,6 +32,7 @@ import {
   type StepTiming,
 } from "../../../src/live-stage/embed.js";
 import { FrameDriver, frameOrigin, listState, type FrameEvent, type SelectState } from "./driver";
+import { askToggle } from "../player/toggle";
 
 const LOAD_LIMIT_MS = 10_000;
 const PUT_BACK_LIMIT_MS = 45_000;
@@ -618,6 +619,10 @@ export class EmbeddedFrame {
       if (event.key === "Backspace") this.typing = [...this.typing].slice(0, -1).join("");
       else if ([...event.key].length === 1) this.typing += event.key;
       this.set(this.state);
+      return;
+    }
+    if (event.kind === "viewer" && event.input === "space") {
+      askToggle();
       return;
     }
     if (event.kind === "viewer" && event.input !== "wheel") {

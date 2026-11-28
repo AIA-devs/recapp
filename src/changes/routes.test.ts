@@ -18,7 +18,9 @@ import type { Recap, RecapOptions, RecapScope } from "../recap.js";
 import { CHANGES_FILE, STOPPED_QUEUED, STOPPED_WORKING } from "./book.js";
 import { MARK_VARIABLE, markedProcesses } from "./processes.js";
 import { changeRoutes, CONFIRM_HERE } from "./routes.js";
-import { sentPrompt } from "./review.js";
+import { FEEDBACK_DIR, FEEDBACK_FILE, type Feedback } from "./collect.js";
+import { COLLECT_MODE, COLLECTED_RESULT, feedbackText } from "./feedback.js";
+import { freeze, sentPrompt } from "./review.js";
 import { CUT_NOTE, livePictureFits, NOT_KNOWN } from "./service.js";
 import type { ChangeRequest } from "./types.js";
 
@@ -108,6 +110,7 @@ interface Setup {
   root?: string;
   livePage?: LivePageSource;
   remote?: boolean;
+  collect?: boolean;
 }
 
 async function setup(options: Setup = {}) {
@@ -147,6 +150,8 @@ async function setup(options: Setup = {}) {
     adapterFor: () => adapter,
     livePage: options.livePage,
     remoteChanges: () => options.remote === true,
+    collect: () => options.collect === true,
+    home: root,
     startRecap: async (session, recapOptions, scope) => {
       started.push({ session, options: recapOptions, scope });
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -759,4 +764,57 @@ test("a request sent again that the copy finds already in place ends as done, wi
   assert.deepEqual([second?.status, second?.uncertain, second?.attempts], ["done", false, 2]);
   assert.match(second?.result ?? "", /No file changed in this run: the copy says it was already in place\.$/);
   stream.close();
+});
+
+test("with change requests collected, Send keeps what the viewer reviewed as feedback in the home and nothing runs", async () => {
+  const { json, list, confirm, adapter, events, recap, root, projectState, started } = await setup({ collect: true });
+  const before = await projectState();
+  const stream = await events();
+  const change = (await json("/changes", "POST", { text: "Make the Play button bigger", at })).body as ChangeRequest;
+  const settings = (await json("/changes/permissions", "GET")).body as { mode: string; summary: string; port: number };
+  assert.equal(settings.mode, COLLECT_MODE);
+  assert.match(settings.summary, /recapp team/);
+  const frozen = freeze(recap, [change], new Set(), settings);
+  assert.equal(frozen.prompt, feedbackText(recap, [change]));
+  assert.match(frozen.prompt, /Make the Play button bigger/);
+  assert.doesNotMatch(frozen.prompt, /Carry/);
+
+  assert.equal((await confirm([change], "auto", {}, frozen.prompt)).status, 409, "a review made for another mode is refused");
+  assert.equal((await confirm([change], COLLECT_MODE, {}, `${frozen.prompt} and more`)).status, 409, "a text other than the reviewed one is refused");
+  const sent = await confirm([change], COLLECT_MODE, {}, frozen.prompt);
+  assert.equal(sent.status, 202);
+  const [kept] = await list();
+  assert.equal(kept?.status, "collected");
+  assert.equal(kept?.result, COLLECTED_RESULT);
+  await stream.until(() => stream.frames.some((frame) => frame.event === "change" && frame.data.status === "collected"));
+  assert.ok(!stream.frames.some((frame) => frame.event === "work" || frame.event === "workdone"));
+
+  const folders = await readdir(join(root, FEEDBACK_DIR));
+  assert.equal(folders.length, 1);
+  assert.equal(folders[0], sent.body.runId);
+  const feedback = JSON.parse(await readFile(join(root, FEEDBACK_DIR, folders[0] ?? "", FEEDBACK_FILE), "utf8")) as Feedback;
+  assert.equal(feedback.recapId, recap.id);
+  assert.equal(feedback.text, frozen.prompt);
+  assert.deepEqual(
+    feedback.requests.map((request) => [request.id, request.text, request.picture]),
+    [[change.id, "Make the Play button bigger", change.picture]],
+  );
+  assert.deepEqual(await readFile(join(root, FEEDBACK_DIR, folders[0] ?? "", change.picture ?? "")), SNAPSHOT);
+
+  assert.equal((await confirm([change], COLLECT_MODE, {}, frozen.prompt)).status, 409, "a collected request cannot be sent again");
+  assert.equal((await json("/changes/recap", "POST", {})).status, 409);
+  assert.equal(adapter.streams.length, 0);
+  assert.equal(adapter.asks.length, 0);
+  assert.equal(started.length, 0);
+  assert.deepEqual(await projectState(), before);
+  stream.close();
+});
+
+test("collected change requests can be sent from another machine, but not from another site", async () => {
+  const { json, list, confirm, recap } = await setup({ collect: true });
+  const change = (await json("/changes", "POST", { text: "Shorter first sentence", at })).body as ChangeRequest;
+  const text = feedbackText(recap, [change]);
+  assert.equal((await confirm([change], COLLECT_MODE, { "x-forwarded-for": "203.0.113.9", origin: "http://elsewhere.example" }, text)).status, 403);
+  assert.equal((await confirm([change], COLLECT_MODE, { "x-forwarded-for": "203.0.113.9" }, text)).status, 202);
+  assert.equal((await list())[0]?.status, "collected");
 });

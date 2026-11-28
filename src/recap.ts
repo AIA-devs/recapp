@@ -102,6 +102,8 @@ export interface RecapSummary {
   cwd: string;
   title: string | null;
   status: RecapStatus;
+  durationMs: number | null;
+  stage: { name: string; index: number; total: number } | null;
 }
 
 const text = { type: "string" } as const;
