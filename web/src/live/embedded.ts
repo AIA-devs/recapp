@@ -92,10 +92,11 @@ export class EmbeddedFrame {
   private at: number | null = null;
   private target: number | null = null;
   private dirty = false;
-  private broken: number | null = null;
   private readonly retried = new Set<number>();
   private doing: number | null = null;
   private stepFocus: Element | null = null;
+  private checking = false;
+  private copied = false;
   private playing = false;
   private timing: StepTiming | null = null;
   private typing = "";
@@ -166,7 +167,7 @@ export class EmbeddedFrame {
     if (failed && Date.now() - this.wokenAt < WAKE_GRACE_MS) return;
     this.sessionFailed = failed;
     this.sessionError = failed ? (status?.error ?? null) : null;
-    if (failed && (this.state.waiting || this.state.control)) this.stop(this.whyNot());
+    if (failed) this.stop(this.whyNot());
     const running = status?.state === "ready";
     const origin = running ? frameOrigin(status?.embed) : this.driver.origin;
     const base = running ? frameBase(status?.embed) : this.driver.base;
@@ -273,7 +274,8 @@ export class EmbeddedFrame {
 
   retry(): void {
     if (this.state.control || this.state.waiting) return;
-    this.host.leave();
+    const wanted = !this.playing;
+    if (wanted) this.host.leave();
     this.revived = 0;
     if (this.sessionFailed || !this.up) {
       this.wokenAt = Date.now();
@@ -286,8 +288,10 @@ export class EmbeddedFrame {
       this.stop(this.whyNot());
       return;
     }
-    this.set({ ...this.state, waiting: true, ended: null });
-    this.armWait();
+    if (wanted) {
+      this.set({ ...this.state, waiting: true, ended: null });
+      this.armWait();
+    }
     this.pump();
   }
 
@@ -296,14 +300,14 @@ export class EmbeddedFrame {
     this.disarmWait();
     this.set({ ...this.state, control: false, waiting: false, ended: null });
     this.host.back();
-    this.pump();
+    this.resume();
   }
 
   release(): void {
-    if (!this.state.control && !this.state.waiting && this.state.ended === null) return;
+    if (!this.state.control && !this.state.waiting && (this.state.ended === null || this.state.frame === "failed" || this.sessionFailed)) return;
     this.disarmWait();
     this.set({ ...this.state, control: false, waiting: false, ended: null });
-    this.pump();
+    this.resume();
   }
 
   destroy(): void {
@@ -353,7 +357,6 @@ export class EmbeddedFrame {
   }
 
   private giveUp(problem: string): void {
-    const wanted = this.state.waiting || this.state.control;
     this.troubled = true;
     this.scheduleRevive();
     this.loads++;
@@ -361,7 +364,7 @@ export class EmbeddedFrame {
     this.disarmWait();
     if (this.state.frame !== "failed") this.driver.unload();
     this.set({ ...this.state, frame: "failed", control: false, waiting: false, problem });
-    if (wanted) this.stop(this.whyNot());
+    this.stop(this.whyNot());
   }
 
   private armWait(): void {
@@ -392,7 +395,7 @@ export class EmbeddedFrame {
   }
 
   private seen(): FrameAt {
-    return { at: this.at, target: this.target, dirty: this.dirty, broken: this.broken, doing: this.doing };
+    return { at: this.at, target: this.target, dirty: this.dirty, doing: this.doing };
   }
 
   private pump(): void {
@@ -417,7 +420,7 @@ export class EmbeddedFrame {
 
   private async run(): Promise<void> {
     for (;;) {
-      if (!this.frame || !this.up || this.state.control || !this.usable || this.pauseUntil > Date.now()) return;
+      if (!this.frame || !this.up || this.state.control || this.checking || !this.usable || this.pauseUntil > Date.now()) return;
       const plan = planFrame(this.seen());
       if (plan.kind === "none") return;
       try {
@@ -435,7 +438,7 @@ export class EmbeddedFrame {
     const ticket = ++this.loads;
     this.at = null;
     this.dirty = false;
-    this.broken = null;
+    this.copied = false;
     this.aim = null;
     this.rest = null;
     this.copy = null;
@@ -506,12 +509,35 @@ export class EmbeddedFrame {
       this.dirty = true;
       return;
     }
-    this.broken = index;
+    this.at = index;
     this.set({ ...this.state, place, note });
+  }
+
+  private resume(): void {
+    if (!this.dirty || this.copied || this.at === null || this.state.frame !== "ready" || !this.driver.ready) {
+      this.pump();
+      return;
+    }
+    const ticket = this.loads;
+    const at = this.at;
+    this.checking = true;
+    void this.driver
+      .touched()
+      .then(
+        (touched) => touched.before === null || touched.before === touched.now,
+        () => false,
+      )
+      .then((same) => {
+        this.checking = false;
+        if (same && ticket === this.loads && at === this.at && !this.state.control) this.dirty = false;
+        this.publish();
+        this.pump();
+      });
   }
 
   private async copyAct(step: Step, pace: Pace): Promise<Acted> {
     this.dirty = true;
+    this.copied = true;
     if (!this.state.control) {
       this.disarmWait();
       this.set({ ...this.state, control: true, waiting: false, ended: null });
@@ -616,7 +642,7 @@ export class EmbeddedFrame {
       this.strikes = 0;
       this.revived = 0;
     }
-    if (this.state.waiting && settled && (inStep(this.seen()) || this.broken !== null)) {
+    if (this.state.waiting && settled && inStep(this.seen())) {
       this.disarmWait();
       this.set({ ...this.state, waiting: false, control: true, ended: null });
       return;
@@ -686,7 +712,6 @@ export class EmbeddedFrame {
     const state: EmbedState = {
       ...next,
       inStep: next.frame === "ready" && inStep(this.seen()),
-      broken: this.broken !== null,
       typed: this.typing === "" ? null : typedTail(this.typing),
       aim: this.aim,
       rest: this.rest,

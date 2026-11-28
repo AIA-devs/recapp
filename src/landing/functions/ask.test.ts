@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pointingTime } from "../../ask/visual.js";
 import { EDITED_RESULT, noSuchChange, NOTED_RESULT, REMOVED_RESULT, SENT_CHANGE } from "../../changes/tool.js";
-import { askHandler, DECLINED, FALLBACK_BETA, MAX_BODY_BYTES, MAX_TOOL_ROUNDS, NO_KEY, UNAVAILABLE } from "./ask.js";
+import { askHandler, DECLINED, FALLBACK_BETA, MAX_BODY_BYTES, MAX_RESULT_CHARS, MAX_TOOL_ROUNDS, NO_KEY, UNAVAILABLE } from "./ask.js";
 import { askBody, claudeStream, fakeServer, framesOf, postJson, testAskData, textBlock, thinkingBlock, toolBlock, turn, type ClaudeEvent, type FakeServer, type Frame } from "./testing.js";
 
 interface SentBody {
@@ -258,14 +258,14 @@ test("without a list of changes nothing in it can be edited, and an empty list i
 test("after the last tool round the copy must answer without tools", async () => {
   const data = await testAskData();
   const seek = turn([toolBlock(0, "toolu_1", "point_at_moment", { moment: "0:01" })], "tool_use");
-  const api = await claude([seek, seek, seek, seek, turn([textBlock(0, "Here.")], "end_turn")]);
+  const api = await claude([...Array.from({ length: MAX_TOOL_ROUNDS }, () => seek), turn([textBlock(0, "Here.")], "end_turn")]);
   try {
     const frames = await framesOf(await askHandler(data, env(api)).fetch(postJson(askBody())));
     assert.equal(frames.at(-1)?.event, "done");
     assert.equal(api.received.length, MAX_TOOL_ROUNDS + 1);
     assert.deepEqual(
       api.received.map((_request, index) => sent(api, index).tool_choice),
-      [undefined, undefined, undefined, undefined, { type: "none" }],
+      [...Array.from({ length: MAX_TOOL_ROUNDS }, () => undefined), { type: "none" }],
     );
   } finally {
     await api.close();
@@ -364,6 +364,185 @@ test("clamps the moment and points at the selected element of the visual", async
     const prompt = String(sent(api, 0).messages?.[0]?.content);
     assert.match(prompt, /they had selected the node "Votes API" \(id api\)/);
     assert.match(prompt, /<picture_element>\nThe box in the middle\n<\/picture_element>/);
+  } finally {
+    await api.close();
+  }
+});
+
+const PAGE_TURN = {
+  role: "assistant",
+  content: [
+    { type: "thinking", thinking: "", signature: "c2lnbmVk" },
+    { type: "text", text: "Opening it." },
+    { type: "tool_use", id: "toolu_1", name: "act_on_page", input: { action: "click", find: "role", role: "combobox", query: "Status", text: "Open the Status dropdown" } },
+    { type: "tool_use", id: "toolu_2", name: "point_at_moment", input: { moment: "0:02" } },
+  ],
+};
+const PAGE_RESULTS = {
+  role: "user",
+  content: [
+    { type: "tool_result", tool_use_id: "toolu_1", content: "Done: Open the Status dropdown. The page is at /tickets/1050." },
+    { type: "tool_result", tool_use_id: "toolu_2", content: "The viewer's player is now at 0:02." },
+  ],
+};
+
+test("with a live page, a call of a page tool ends the stream with the turn as it came, the page calls and the results it ran itself", async () => {
+  const data = await testAskData();
+  const api = await claude([
+    turn(
+      [
+        thinkingBlock(0),
+        textBlock(1, "Opening it."),
+        toolBlock(2, "toolu_1", "act_on_page", PAGE_TURN.content[2]?.input),
+        toolBlock(3, "toolu_2", "point_at_moment", { moment: "0:02" }),
+      ],
+      "tool_use",
+    ),
+    turn([textBlock(0, "Never asked.")], "end_turn"),
+  ]);
+  try {
+    const frames = await framesOf(await askHandler(data, env(api)).fetch(postJson(askBody({ live: true }))));
+    assert.deepEqual(frames, [
+      { event: "answer", data: { delta: "Opening it." } },
+      { event: "activity", data: { kind: "page" } },
+      { event: "activity", data: { kind: "thinking" } },
+      { event: "player", data: { seek: 2000 } },
+      { event: "page", data: { content: PAGE_TURN.content, calls: [{ id: "toolu_1", name: "act_on_page", input: PAGE_TURN.content[2]?.input }], results: [PAGE_RESULTS.content[1]] } },
+    ]);
+    assert.equal(api.received.length, 1);
+    const first = sent(api, 0);
+    assert.deepEqual(
+      first.tools?.map((tool) => tool.name),
+      ["look_at_page", "act_on_page", "point_at_moment", "point_at_visual", "record_change", "edit_change", "remove_change"],
+    );
+    const system = first.system?.[0]?.text ?? "";
+    assert.match(system, /runs live in the frame of the show, in the visitor's own browser/);
+    assert.match(system, /it is the real app, not a recording, and you can look at it with look_at_page and act on it with act_on_page/);
+    assert.doesNotMatch(system, /there is no live page/);
+    const question = String(first.messages?.[0]?.content);
+    assert.doesNotMatch(question, /The live page is not available/);
+    assert.match(question, /When they ask to be shown something on the page, such as what a list offers, act on it with act_on_page/);
+    assert.match(question, /When they ask about what the page shows now, look at it with look_at_page before you answer\./);
+  } finally {
+    await api.close();
+  }
+});
+
+test("without a live page the prompt still says there is none and the page tools are not offered", async () => {
+  const data = await testAskData();
+  const api = await claude([turn([textBlock(0, "No.")], "end_turn")]);
+  try {
+    const frames = await framesOf(await askHandler(data, env(api)).fetch(postJson(askBody({ live: false }))));
+    assert.deepEqual(named(frames), ["answer", "done"]);
+    const first = sent(api, 0);
+    assert.deepEqual(
+      first.tools?.map((tool) => tool.name),
+      ["point_at_moment", "point_at_visual", "record_change", "edit_change", "remove_change"],
+    );
+    assert.match(first.system?.[0]?.text ?? "", /You cannot read any other file, and there is no live page of the product to look at or act on\./);
+    const question = String(first.messages?.[0]?.content);
+    assert.match(question, /The live page is not available right now, so the page tools will not work\./);
+    assert.doesNotMatch(question, /look_at_page/);
+  } finally {
+    await api.close();
+  }
+});
+
+test("a continuation sends the turns back unchanged after the same prompt, and the answer goes on from what was said", async () => {
+  const data = await testAskData();
+  const api = await claude([
+    turn([toolBlock(0, "toolu_9", "point_at_visual", { ids: ["api"] }), toolBlock(1, "toolu_8", "record_change", { request: "Make it blue", understood: "Blue" })], "tool_use"),
+    turn([textBlock(0, "The list is open.")], "end_turn"),
+  ]);
+  const opened = await claude([turn([textBlock(0, "Unused.")], "end_turn")]);
+  try {
+    await framesOf(await askHandler(data, env(opened)).fetch(postJson(askBody({ live: true }))));
+    const frames = await framesOf(await askHandler(data, env(api)).fetch(postJson(askBody({ live: true, turns: [PAGE_TURN, PAGE_RESULTS] }))));
+    assert.deepEqual(named(frames), ["activity", "activity", "visual", "change", "answer", "done"]);
+    assert.equal((frames[2]?.data as { call: number }).call, 1);
+    assert.deepEqual(frames.slice(-2), [
+      { event: "answer", data: { delta: "\n\nThe list is open." } },
+      { event: "done", data: { answer: "Opening it.\n\nThe list is open." } },
+    ]);
+    const first = sent(api, 0);
+    assert.deepEqual(first.system, sent(opened, 0).system);
+    assert.deepEqual(first.tools, sent(opened, 0).tools);
+    assert.deepEqual(first.messages?.[0], sent(opened, 0).messages?.[0]);
+    assert.deepEqual(first.messages?.slice(1), [PAGE_TURN, PAGE_RESULTS]);
+    assert.equal(first.tool_choice, undefined);
+    assert.equal(sent(api, 1).messages?.length, 5);
+  } finally {
+    await api.close();
+    await opened.close();
+  }
+});
+
+test("the rounds of tools are counted across the calls of one question, and the last one must answer without tools", async () => {
+  const data = await testAskData();
+  const api = await claude([turn([textBlock(0, "Done.")], "end_turn")]);
+  try {
+    const turns = Array.from({ length: MAX_TOOL_ROUNDS }, () => [PAGE_TURN, PAGE_RESULTS]).flat();
+    const frames = await framesOf(await askHandler(data, env(api)).fetch(postJson(askBody({ live: true, turns }))));
+    assert.equal(frames.at(-1)?.event, "done");
+    assert.deepEqual(sent(api, 0).tool_choice, { type: "none" });
+    assert.equal(sent(api, 0).messages?.length, 1 + MAX_TOOL_ROUNDS * 2);
+    const status = (await askHandler(data, env(api)).fetch(postJson(askBody({ live: true, turns: [...turns, PAGE_TURN, PAGE_RESULTS] })))).status;
+    assert.equal(status, 400);
+  } finally {
+    await api.close();
+  }
+});
+
+test("a continuation may be larger than a first question, up to its own limit", async () => {
+  const data = await testAskData();
+  const api = await claude([turn([textBlock(0, "Fine.")], "end_turn")]);
+  try {
+    const big = { ...PAGE_TURN, content: [{ type: "thinking", thinking: "", signature: "s".repeat(200 * 1024) }, ...PAGE_TURN.content.slice(1)] };
+    const response = await askHandler(data, env(api)).fetch(postJson(askBody({ live: true, turns: [big, PAGE_RESULTS] })));
+    assert.equal(response.status, 200);
+    assert.equal((await framesOf(response)).at(-1)?.event, "done");
+    const huge = { ...PAGE_TURN, content: [{ type: "thinking", thinking: "", signature: "s".repeat(1024 * 1024) }, ...PAGE_TURN.content.slice(1)] };
+    assert.equal((await askHandler(data, env(api)).fetch(postJson(askBody({ live: true, turns: [huge, PAGE_RESULTS] })))).status, 413);
+  } finally {
+    await api.close();
+  }
+});
+
+test("refuses continuations that do not hold what the function sent and the page's results for it", async () => {
+  const data = await testAskData();
+  const api = await claude([turn([textBlock(0, "Never.")], "end_turn")]);
+  const handler = askHandler(data, env(api));
+  const status = async (overrides: Record<string, unknown>) => {
+    const response = await handler.fetch(postJson(askBody(overrides)));
+    const body = (await response.json()) as { error?: unknown };
+    assert.equal(typeof body.error, "string");
+    return response.status;
+  };
+  const results = (content: unknown[]) => ({ role: "user", content });
+  const answer = (content: unknown[]) => ({ role: "assistant", content });
+  const [thinking, text, act, seek] = PAGE_TURN.content;
+  const [acted, seeked] = PAGE_RESULTS.content;
+  try {
+    assert.equal(await status({ live: "yes" }), 400);
+    assert.equal(await status({ turns: [PAGE_TURN, PAGE_RESULTS] }), 400);
+    assert.equal(await status({ live: false, turns: [PAGE_TURN, PAGE_RESULTS] }), 400);
+    assert.equal(await status({ live: true, turns: {} }), 400);
+    assert.equal(await status({ live: true, turns: [PAGE_TURN] }), 400);
+    assert.equal(await status({ live: true, turns: [PAGE_RESULTS, PAGE_TURN] }), 400);
+    assert.equal(await status({ live: true, turns: [answer([thinking, text, seek]), results([seeked])] }), 400);
+    assert.equal(await status({ live: true, turns: [answer([]), results([])] }), 400);
+    assert.equal(await status({ live: true, turns: [answer([{ type: "image", source: {} }, act]), results([acted])] }), 400);
+    assert.equal(await status({ live: true, turns: [answer([{ type: "text", text: 3 }, act]), results([acted])] }), 400);
+    assert.equal(await status({ live: true, turns: [answer([{ type: "thinking", thinking: "" }, act]), results([acted])] }), 400);
+    assert.equal(await status({ live: true, turns: [answer([act, act]), results([acted, acted])] }), 400);
+    assert.equal(await status({ live: true, turns: [answer([{ ...act, input: "click" }]), results([acted])] }), 400);
+    assert.equal(await status({ live: true, turns: [PAGE_TURN, results([acted])] }), 400);
+    assert.equal(await status({ live: true, turns: [PAGE_TURN, results([seeked, acted])] }), 400);
+    assert.equal(await status({ live: true, turns: [PAGE_TURN, { role: "assistant", content: [acted, seeked] }] }), 400);
+    assert.equal(await status({ live: true, turns: [PAGE_TURN, results([{ ...acted, content: [{ type: "text", text: "x" }] }, seeked])] }), 400);
+    assert.equal(await status({ live: true, turns: [PAGE_TURN, results([{ ...acted, is_error: "yes" }, seeked])] }), 400);
+    assert.equal(await status({ live: true, turns: [PAGE_TURN, results([{ ...acted, content: "x".repeat(MAX_RESULT_CHARS + 1) }, seeked])] }), 400);
+    assert.equal(api.received.length, 0);
   } finally {
     await api.close();
   }

@@ -16,6 +16,23 @@ export interface Viewport {
 
 const AddressSlot = createContext<HTMLElement | null>(null);
 
+function StageCells({ layout, screen, side }: { layout: StageLayout; screen: ReactNode; side: ReactNode }) {
+  const screenOff = layout !== "browser";
+  const sideOff = layout !== "diagram";
+  return (
+    <>
+      <div className="stage-cell stage-screen" data-off={screenOff || undefined} aria-hidden={screenOff || undefined}>
+        {screen}
+      </div>
+      {side !== null && (
+        <div className="stage-cell stage-side" data-off={sideOff || undefined} aria-hidden={sideOff || undefined}>
+          {side}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function Stage({
   layout,
   viewport,
@@ -26,6 +43,7 @@ export function Stage({
   over = null,
   dimmed = false,
   switcher = null,
+  ahead = null,
 }: {
   layout: StageLayout;
   viewport: Viewport;
@@ -36,31 +54,32 @@ export function Stage({
   over?: ReactNode;
   dimmed?: boolean;
   switcher?: ReactNode;
+  ahead?: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const style = { "--frame-ratio": viewport.width / viewport.height } as CSSProperties;
-  const screenOff = layout !== "browser";
-  const sideOff = layout !== "diagram";
   return (
     <div className="window" data-testid="window" data-dimmed={dimmed || undefined} style={style}>
       <div className="window-body">
         {chrome(setSlot)}
         <AddressSlot.Provider value={slot}>
           <div className="stage" data-layout={layout} data-testid="stage">
-            <div className="stage-cell stage-screen" data-off={screenOff || undefined} aria-hidden={screenOff || undefined}>
-              {screen}
-            </div>
-            {side !== null && (
-              <div className="stage-cell stage-side" data-off={sideOff || undefined} aria-hidden={sideOff || undefined}>
-                {side}
-              </div>
-            )}
+            <StageCells layout={layout} screen={screen} side={side} />
             {switcher}
             {veil}
+            {ahead}
           </div>
         </AddressSlot.Provider>
       </div>
       {over}
+    </div>
+  );
+}
+
+export function StageAhead({ layout, children }: { layout: StageLayout; children: ReactNode }) {
+  return (
+    <div className="stage stage-ahead" data-layout={layout} aria-hidden="true" inert>
+      <StageCells layout={layout} screen={null} side={children} />
     </div>
   );
 }
@@ -74,19 +93,17 @@ export function StageSwitch({ to, onClick }: { to: StageLayout; onClick: () => v
   );
 }
 
-export function BrowserFrame({ address, live, before, after, children }: { address: string; live?: boolean; before?: ReactNode; after?: ReactNode; children: ReactNode }) {
+export function BrowserFrame({ address, children }: { address: string; children: ReactNode }) {
   const slot = useContext(AddressSlot);
   const bar = (
-    <div className="address" data-live={live || undefined}>
-      {before}
+    <div className="address">
       <span className="address-text" data-testid="address" data-url={address} title={address}>
         {shownAddress(address)}
       </span>
-      {after}
     </div>
   );
   return (
-    <div className="browser" data-live={live || undefined}>
+    <div className="browser">
       {slot ? createPortal(bar, slot) : bar}
       {children}
     </div>

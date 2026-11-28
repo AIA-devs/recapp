@@ -238,3 +238,29 @@ test("in step with the show, the target glides to the middle as far as the page 
   await new Promise((resolve) => setTimeout(resolve, 400));
   assert.equal(await scrolled(), 880, "without a plan for the result the page stays where it is");
 });
+
+test("the page keeps how it looked just before the viewer's first touch, so giving it back can tell whether the viewer changed anything", { skip: noBrowser }, async () => {
+  const ready = stage.next("ready");
+  await stage.link.send("reload", { url: "/" });
+  await ready;
+  await stage.link.send("act", { step: step("Types the name", "fill", { find: "label", query: "Your name", value: "Vanya" }), pace: "fast" });
+  const untouched = await stage.link.send("touched", {});
+  assert.equal(untouched.before, null);
+  assert.match(untouched.now, /^\/\n/);
+
+  await stage.frame().locator("h1").click();
+  const looked = await stage.link.send("touched", {});
+  assert.ok(looked.before !== null);
+  assert.equal(looked.before, looked.now, "a click on the heading changes nothing");
+  assert.equal((await stage.link.send("touched", {})).before, null, "asking forgets the touch");
+
+  await stage.frame().locator("#n").click();
+  await stage.frame().locator("#n").press("End");
+  await stage.frame().locator("#n").pressSequentially("!");
+  const typed = await stage.link.send("touched", {});
+  assert.ok(typed.before !== null && typed.before !== typed.now, "typing into the field is a change");
+
+  await stage.frame().locator("h1").click();
+  await stage.link.send("act", { step: step("Types the name", "fill", { find: "label", query: "Your name", value: "Vanya" }), pace: "fast" });
+  assert.equal((await stage.link.send("touched", {})).before, null, "the show acting starts again from no touch");
+});

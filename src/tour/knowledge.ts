@@ -61,10 +61,14 @@ Once you have read them, answer with the one word: ready.`;
 
 export const FORK_PROMPT = `${MADE} From now on, ${QUESTIONS} Say whether you are ready to answer them as recapp, by the rules above.`;
 
-export function visitorPrompt(files: KnowledgeFile[]): string {
+const NO_PAGE = "You cannot read any other file, and there is no live page of the product to look at or act on.";
+const LIVE_PAGE =
+  "You cannot read any other file. The product the show is about also runs live in the frame of the show, in the visitor's own browser with data of its own: it is the real app, not a recording, and you can look at it with look_at_page and act on it with act_on_page while the visitor watches. What you do there changes only the data of that copy in their browser, never the product's code.";
+
+export function visitorPrompt(files: KnowledgeFile[], live = false): string {
   return `You answer the visitors of recapp's own page. ${VISITORS}
 
-Between the file tags below are the documents that hold all you know about yourself: ${names(files)}. You cannot read any other file, and there is no live page of the product to look at or act on.
+Between the file tags below are the documents that hold all you know about yourself: ${names(files)}. ${live ? LIVE_PAGE : NO_PAGE}
 
 ${blocks(files)}
 

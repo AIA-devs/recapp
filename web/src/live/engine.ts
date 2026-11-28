@@ -4,6 +4,7 @@ import type { PlayerController } from "../../../src/player/controller.js";
 import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
 import { actingTarget, aimingAt, centreMs, stepTiming, type FrameStep } from "../../../src/live-stage/embed.js";
+import { joinFrame } from "../static/frame";
 import { STATIC_BASE } from "../static/mode";
 import { FrameChannel } from "./channel";
 import { EmbeddedFrame } from "./embedded";
@@ -41,6 +42,7 @@ export class LiveEngine {
   private keeping: ReturnType<typeof setInterval> | null = null;
   private channel: FrameChannel | null = null;
   private misses = 0;
+  private leaveFrame: (() => void) | null = null;
 
   constructor(readonly recapId: string) {
     this.embed = new EmbeddedFrame({
@@ -78,6 +80,7 @@ export class LiveEngine {
   start(): void {
     if (this.started || this.destroyed) return;
     this.started = true;
+    if (STATIC_BASE !== null) this.leaveFrame = joinFrame(this.embed);
     this.wake();
     this.sync();
   }
@@ -128,6 +131,8 @@ export class LiveEngine {
     this.embed.destroy();
     this.channel?.close();
     this.channel = null;
+    this.leaveFrame?.();
+    this.leaveFrame = null;
     if (this.keeping !== null) clearInterval(this.keeping);
     this.keeping = null;
     this.attached = null;

@@ -4,14 +4,32 @@ import type { Moment, Question, SpokenPart } from "../../ask/types.js";
 import type { CurrentChange } from "../../changes/current.js";
 import type { Recap } from "../../recap.js";
 import { base64Bytes, randomHex, Refused } from "./http.js";
+import { PageTools, type LiveFrame } from "./page.js";
 import { ASK_PATH } from "./paths.js";
-import { ASK_ANSWER_LIMIT, ASK_HISTORY, ASK_TEXT_LIMIT, answerEvent, type AnsweredQuestion, type AnswerEvent, type AskRequest, type ChangeCall, type SpeechPart } from "./protocol.js";
+import {
+  ASK_ANSWER_LIMIT,
+  ASK_HISTORY,
+  ASK_ROUNDS,
+  ASK_TEXT_LIMIT,
+  answerEvent,
+  toolUseIds,
+  type AnsweredQuestion,
+  type AnswerEvent,
+  type AnswerTurn,
+  type AskRequest,
+  type ChangeCall,
+  type PageRequest,
+  type SpeechPart,
+  type ToolResult,
+} from "./protocol.js";
 import type { Sent } from "./stream.js";
 
 export const MAX_WAITING = 8;
 export const NO_ANSWER = "The copy of the thread gave no answer";
 export const UNREACHABLE = "The answer could not be fetched. Check the connection and ask again.";
 export const CUT_SHORT = "The answer stopped before it was finished. Ask again.";
+export const TOO_MANY_STEPS = `The answer took more than ${ASK_ROUNDS} rounds of steps on the live page.`;
+export const NO_RESULT = "This tool call got no result.";
 const ERROR_CHARS = 300;
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -23,10 +41,13 @@ export interface StaticQuestionsOptions {
   publish(sent: Sent): void;
   onChange(question: Question, call: ChangeCall): void;
   changes(): CurrentChange[];
+  frame?(): LiveFrame | null;
+  product?: string;
   now?(): Date;
 }
 
-type Step = { settled: false } | { settled: true; error: string | null };
+type Settled = { settled: true; error: string | null; page?: PageRequest };
+type Step = { settled: false } | Settled;
 
 const GOING: Step = { settled: false };
 
@@ -103,19 +124,42 @@ export class StaticQuestions {
   }
 
   private async stream(question: Question): Promise<string | null> {
-    const request: AskRequest = {
+    const asked: AskRequest = {
       recapId: this.options.recap.id,
       question: { text: question.text, at: question.at, spoken: question.speech !== undefined },
       history: this.history(question),
-      changes: this.options.changes(),
+      changes: [],
+      ...(this.options.frame?.() ? { live: true as const } : {}),
     };
+    const turns: AnswerTurn[] = [];
+    for (;;) {
+      const changes = this.options.changes();
+      const step = await this.call(question, turns.length === 0 ? { ...asked, changes } : { ...asked, changes, turns });
+      if (!step.page) return step.error;
+      if (turns.length / 2 >= ASK_ROUNDS) return TOO_MANY_STEPS;
+      turns.push({ role: "assistant", content: step.page.content }, { role: "user", content: await this.usePage(question, step.page) });
+    }
+  }
+
+  private async usePage(question: Question, request: PageRequest): Promise<ToolResult[]> {
+    const tools = new PageTools(this.options.frame?.() ?? null, this.options.product ?? "", (text) => {
+      question.actions.push({ text, snapshotFile: null });
+      this.publishQuestion(question);
+    });
+    const done = new Map(request.results.map((result) => [result.tool_use_id, result]));
+    for (const call of request.calls) done.set(call.id, await tools.call(call));
+    return toolUseIds(request.content).map((id) => done.get(id) ?? { type: "tool_result", tool_use_id: id, is_error: true, content: NO_RESULT });
+  }
+
+  private async call(question: Question, request: AskRequest): Promise<Settled> {
+    const failed = (error: string): Settled => ({ settled: true, error });
     let response: Response;
     try {
       response = await this.options.fetch(ASK_PATH, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request) });
     } catch {
-      return UNREACHABLE;
+      return failed(UNREACHABLE);
     }
-    if (!response.ok || !response.body) return failureOf(response);
+    if (!response.ok || !response.body) return failed(await failureOf(response));
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     const sse = new SseReader();
@@ -124,17 +168,17 @@ export class StaticQuestions {
       try {
         chunk = await reader.read();
       } catch {
-        return CUT_SHORT;
+        return failed(CUT_SHORT);
       }
       const frames = chunk.done ? sse.push(`${decoder.decode()}\n\n`) : sse.push(decoder.decode(chunk.value, { stream: true }));
       for (const frame of frames) {
         const step = this.apply(question, frame);
         if (step.settled) {
           void reader.cancel().catch(() => {});
-          return step.error;
+          return step;
         }
       }
-      if (chunk.done) return CUT_SHORT;
+      if (chunk.done) return failed(CUT_SHORT);
     }
   }
 
@@ -169,6 +213,8 @@ export class StaticQuestions {
       case "speech":
         this.speak(question, parsed.data);
         return GOING;
+      case "page":
+        return { settled: true, error: null, page: parsed.data };
       case "done":
         if (parsed.data.answer.trim() !== "") question.answer = parsed.data.answer;
         return { settled: true, error: null };

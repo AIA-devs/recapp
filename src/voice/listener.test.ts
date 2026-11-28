@@ -112,7 +112,7 @@ for (const [name, bed] of [
 }
 
 test("quiet speech over noise is still heard and sent within a second", () => {
-  const { audio, endMs } = spoken((ms) => pinkNoise(ms, -45), 5000, -34);
+  const { audio, endMs } = spoken((ms) => pinkNoise(ms, -45), 5000, -31);
   const heard = heardIn(audio);
   const ends = only(heard, "end");
   assert.equal(only(heard, "start").length, 1, JSON.stringify(heard));

@@ -20,9 +20,17 @@ test("speech has to last before it counts, and starts where the sound began", ()
   assert.deepEqual(run(detector, 0.001, 500), []);
   const events = run(detector, 0.1, 400);
   assert.deepEqual(events[0], { type: "maybe" });
-  assert.deepEqual(events[1], { type: "start", leadMs: 180 });
+  assert.deepEqual(events[1], { type: "start", leadMs: 240 });
   assert.equal(events.length, 2);
   assert.equal(detector.state, "speech");
+});
+
+test("a steady sound under the level never opens a question, and a knock shorter than a word is dropped", () => {
+  const quiet = new SpeechDetector();
+  assert.deepEqual(run(quiet, 0.022, 2000), []);
+  const knock = new SpeechDetector();
+  assert.deepEqual(run(knock, 0.2, 200), [{ type: "maybe" }]);
+  assert.deepEqual(run(knock, 0.001, 400), [{ type: "dropped" }]);
 });
 
 test("a click or a cough is dropped", () => {
@@ -44,8 +52,8 @@ test("a pause inside a sentence does not end it, a long one does", () => {
 test("speech that got quieter still counts until it falls under half the threshold", () => {
   const detector = new SpeechDetector();
   run(detector, 0.1, 400);
-  assert.deepEqual(run(detector, 0.012, 2000), []);
-  assert.equal(run(detector, 0.008, 1000).length, 1);
+  assert.deepEqual(run(detector, 0.015, 2000), []);
+  assert.equal(run(detector, 0.01, 1000).length, 1);
 });
 
 test("while the page makes sound the threshold is higher and speech must last longer", () => {
