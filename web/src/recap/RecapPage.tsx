@@ -8,6 +8,7 @@ import { ChangesTab, ChangesTabLabel } from "../changes/ChangesTab";
 import { Chip } from "../Chip";
 import { projectName, RECAP_STATUS, type Label } from "../format";
 import { LiveProvider } from "../live/LiveProvider";
+import { hasLivePage } from "../live/page";
 import { SidePanel } from "../panel/SidePanel";
 import { Player } from "../player/Player";
 import { ReturnProvider } from "../player/ReturnToShow";
@@ -111,7 +112,7 @@ export function RecapPage({ id }: { id: string }) {
 
   return (
     <ShowProvider recap={playable?.recap ?? null}>
-      <ReturnProvider recapId={recap.id}>
+      <ReturnProvider recapId={recap.id} live={hasLivePage(playable?.recap ?? null)}>
         <LiveProvider recap={playable?.recap ?? null}>
           <ConversationProvider recap={recap}>
             <ChangesProvider recap={recap}>

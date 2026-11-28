@@ -4,6 +4,7 @@ import type { LiveStatus } from "../../live/status.js";
 import type { Recap } from "../../recap.js";
 import { COLLECT_SETTINGS, StaticChanges } from "./changes.js";
 import { empty, json, readJson, readObject, Refused, refusal } from "./http.js";
+import { StaticFrame } from "./page.js";
 import { ASK_PATH, BRIDGE_FILE, demoDataUrl, RECAP_FILE, TRANSCRIBE_PATH, transcribeUrl } from "./paths.js";
 import { ASK_TEXT_LIMIT } from "./protocol.js";
 import { StaticQuestions, type Fetch } from "./questions.js";
@@ -35,6 +36,7 @@ interface Kept {
 
 export class StaticBackend {
   readonly EventSource: LocalEventSourceClass;
+  readonly frame = new StaticFrame();
   private readonly kept = new Map<string, Promise<Kept | null>>();
 
   constructor(private readonly options: StaticBackendOptions) {
@@ -84,6 +86,7 @@ export class StaticBackend {
       publish: (sent) => hub.publish(sent),
       onChange: (question, call) => changes.answered(recap, question, call),
       changes: () => changes.current(),
+      ...(this.options.product ? { frame: () => this.frame.current(), product: this.options.product } : {}),
       now: this.options.now,
     });
     return { recap, raw, hub, questions, changes };

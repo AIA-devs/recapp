@@ -945,6 +945,8 @@ export function driver(config: DriverConfig, view: DriverView): void {
   }
 
   const place = (): { url: string; title: string } => ({ url: location.pathname + location.search + location.hash, title: document.title });
+  let touched: string | null = null;
+  const sealed = (): string => `${place().url}\n${outline().replace(/ \[focused\]/g, "")}`;
 
   const OUTLINE_LEAVES = new Set(["button", "link", "heading", "textbox", "searchbox", "combobox", "checkbox", "radio", "img", "option", "slider", "spinbutton", "switch", "tab", "menuitem", "progressbar", "separator"]);
   const OUTLINE_SKIPPED = new Set(["paragraph", "strong", "emphasis", "code", "time", "mark", "subscript", "superscript", "term", "definition", "deletion", "insertion", "blockquote", "caption", "document", "presentation", "rowgroup", "generic"]);
@@ -992,6 +994,7 @@ export function driver(config: DriverConfig, view: DriverView): void {
   }
 
   async function act(step: Step, pace: Pace, id: number, keyGapMs: unknown, result: ResultScroll | undefined): Promise<Acted | { navigating: true }> {
+    touched = null;
     const startedAt = performance.now();
     if (result) view.watchChanges();
     const gap = pace !== "show" ? 0 : typeof keyGapMs === "number" && Number.isFinite(keyGapMs) && keyGapMs >= 0 ? Math.min(keyGapMs, 1000) : config.keyGapMs;
@@ -1067,6 +1070,11 @@ export function driver(config: DriverConfig, view: DriverView): void {
       }
       case "ping":
         return {};
+      case "touched": {
+        const before = touched;
+        touched = null;
+        return { before, now: sealed() };
+      }
       default:
         throw fail("unsupported", "The page's driver does not know this command");
     }
@@ -1184,6 +1192,7 @@ export function driver(config: DriverConfig, view: DriverView): void {
       type,
       (event) => {
         if (!event.isTrusted) return;
+        if (type !== "wheel" && touched === null) touched = sealed();
         const press = event instanceof KeyboardEvent ? { key: event.key, shiftKey: event.shiftKey, altKey: event.altKey, ctrlKey: event.ctrlKey, metaKey: event.metaKey, repeat: event.repeat } : undefined;
         tell({ event: "viewer", input: VIEWER_INPUTS[type], ...(press ? { press } : {}) });
       },

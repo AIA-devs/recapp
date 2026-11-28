@@ -8,8 +8,9 @@ import type { ChangeRequest, ChangeUpdate } from "../../changes/types.js";
 import type { Recap } from "../../recap.js";
 import { StaticBackend } from "./backend.js";
 import { installStaticBackend, type StaticPage } from "./install.js";
-import type { AskRequest } from "./protocol.js";
-import { CUT_SHORT, NO_ANSWER, UNREACHABLE, type Fetch } from "./questions.js";
+import type { FrameCommand } from "./page.js";
+import { ASK_ROUNDS, type AskRequest, type PageRequest } from "./protocol.js";
+import { CUT_SHORT, NO_ANSWER, TOO_MANY_STEPS, UNREACHABLE, type Fetch } from "./questions.js";
 import type { LocalEventSource } from "./stream.js";
 
 const ORIGIN = "http://demo.test";
@@ -464,4 +465,236 @@ test("the installed fetch answers the player's API and passes everything else to
   await page.fetch("https://elsewhere.test/api/embed");
   assert.deepEqual(passed, ["/api/ask", "/demo/lib/visuals.js", "https://elsewhere.test/api/embed"]);
   assert.equal(typeof page.EventSource, "function");
+});
+
+const STATUS_LIST = {
+  box: { x: 900, y: 300, width: 200, height: 32 },
+  options: [
+    { value: "open", label: "Open", disabled: false, selected: true },
+    { value: "pending", label: "Pending", disabled: false, selected: false },
+    { value: "solved", label: "Solved", disabled: false, selected: false },
+  ],
+  chosen: "open",
+  multiple: false,
+  disabled: false,
+};
+
+function fakeFrame(fail: string | null = null) {
+  const commands: FrameCommand[] = [];
+  let acted = false;
+  return {
+    commands,
+    frame: {
+      usable: () => true,
+      run: async (command: FrameCommand): Promise<object> => {
+        commands.push(command);
+        if (command.command === "act") {
+          if (fail !== null) throw new Error(fail);
+          acted = true;
+          return { url: "/tickets/1050", title: "Ticket #1050", box: STATUS_LIST.box, quiet: true, navigating: false, chosen: null, list: STATUS_LIST, limit: { kind: "native-list", text: "The list of Status opens only under the real pointer", list: STATUS_LIST } };
+        }
+        return {
+          url: "/product/tickets/1050",
+          title: "Ticket #1050 · Hollow Oak Support",
+          viewport: { width: 1280, height: 800 },
+          scroll: { x: 0, y: 0 },
+          aria: '- heading "Ticket #1050"\n- combobox "Status": Open',
+          limit: acted ? { kind: "native-list", text: "The list of Status opens only under the real pointer", list: STATUS_LIST } : null,
+        };
+      },
+    },
+  };
+}
+
+const OPEN_STATUS = { action: "click", find: "role", role: "combobox", query: "Status", text: "Open the Status dropdown" };
+
+function pageRequest(calls: { id: string; name: string; input: unknown }[], results: PageRequest["results"] = [], extra: Record<string, unknown>[] = []): PageRequest {
+  return {
+    content: [{ type: "thinking", thinking: "", signature: "c2lnbmVk" }, ...calls.map((call) => ({ type: "tool_use", ...call })), ...extra],
+    calls,
+    results,
+  };
+}
+
+test("with the live frame, a page request runs on the frame and the answer goes on in the same question", async () => {
+  const seek = { type: "tool_result" as const, tool_use_id: "toolu_2", content: "The viewer's player is now at 0:02." };
+  const request = pageRequest([{ id: "toolu_1", name: "act_on_page", input: OPEN_STATUS }], [seek], [{ type: "tool_use", id: "toolu_2", name: "point_at_moment", input: { moment: "0:02" } }]);
+  const { backend, asked, call } = setup(
+    (body) =>
+      streamed([
+        body.turns === undefined
+          ? sse([
+              { event: "answer", data: { delta: "Opening it." } },
+              { event: "activity", data: { kind: "page" } },
+              { event: "page", data: request },
+            ])
+          : sse([
+              { event: "answer", data: { delta: "\n\nThe list shows Open, Pending and Solved." } },
+              { event: "done", data: { answer: "Opening it.\n\nThe list shows Open, Pending and Solved." } },
+            ]),
+      ]),
+    sampleRecap("abcd1234"),
+    "/product",
+  );
+  const { commands, frame } = fakeFrame();
+  backend.frame.connect(frame);
+  const { received } = await listen(backend, "abcd1234");
+  const id = ((await call("POST", "/api/recaps/abcd1234/questions", { text: "Open the Status dropdown", at: { ...at, onPage: true } })).body as { id: string }).id;
+  await until(() => settled(received, id));
+
+  assert.equal(asked.length, 2);
+  assert.equal(asked[0]?.live, true);
+  assert.equal(asked[0]?.turns, undefined);
+  assert.deepEqual({ ...asked[1], turns: undefined }, { ...asked[0], turns: undefined });
+  assert.deepEqual(commands, [
+    { command: "act", step: { text: "Open the Status dropdown", action: "click", find: "role", role: "combobox", query: "Status", value: "" }, pace: "show" },
+    { command: "look" },
+  ]);
+  const [answerTurn, resultTurn] = asked[1]?.turns ?? [];
+  assert.deepEqual(answerTurn, { role: "assistant", content: request.content });
+  assert.equal(resultTurn?.role, "user");
+  const [acted, seeked] = (resultTurn?.content ?? []) as { tool_use_id: string; content: string; is_error?: true }[];
+  assert.deepEqual(seeked, seek);
+  assert.equal(acted?.tool_use_id, "toolu_1");
+  assert.equal(acted?.is_error, undefined);
+  assert.match(acted?.content ?? "", /^Done: Open the Status dropdown\. The page is at \/tickets\/1050\.\n\nWhat the last action could not do: The list of Status opens only under the real pointer\. RECAPP showed the viewer the options of the list itself/);
+  assert.match(acted?.content ?? "", /1\. "Open" \(value "open"\) \[chosen now\]\n2\. "Pending" \(value "pending"\)/);
+  assert.match(acted?.content ?? "", /\nAddress: \/tickets\/1050\nTitle: Ticket #1050 · Hollow Oak Support\nWhat the page contains, as an accessibility tree:\n- heading "Ticket #1050"/);
+
+  const done = questionsOf(received).at(-1);
+  assert.equal(done?.status, "done");
+  assert.equal(done?.answer, "Opening it.\n\nThe list shows Open, Pending and Solved.");
+  assert.deepEqual(done?.actions, [{ text: "Open the Status dropdown", snapshotFile: null }]);
+  assert.deepEqual(
+    received.filter((item) => item.event === "answer").map((item) => (item.data as { delta: string }).delta),
+    ["Opening it.", "\n\nThe list shows Open, Pending and Solved."],
+  );
+});
+
+test("when the answer goes on after the live page, the next round carries the list of changes as the answer left it", async () => {
+  let footer = "";
+  const { backend, asked, call } = setup(
+    (body) =>
+      streamed([
+        body.turns === undefined
+          ? sse([
+              { event: "change", data: { id: footer, removed: true } },
+              { event: "page", data: pageRequest([{ id: "toolu_1", name: "look_at_page", input: {} }], [{ type: "tool_result", tool_use_id: "toolu_2", content: "Removed" }], [{ type: "tool_use", id: "toolu_2", name: "remove_change", input: { id: footer } }]) },
+            ])
+          : sse([{ event: "done", data: { answer: "Removed it." } }]),
+      ]),
+    sampleRecap("abcd1234"),
+    "/product",
+  );
+  backend.frame.connect(fakeFrame().frame);
+  const { received } = await listen(backend, "abcd1234");
+  const kept = (await call("POST", "/api/recaps/abcd1234/changes", { text: "Bigger title", at })).body as ChangeRequest;
+  footer = ((await call("POST", "/api/recaps/abcd1234/changes", { text: "Hide the footer", at })).body as ChangeRequest).id;
+  const id = ((await call("POST", "/api/recaps/abcd1234/questions", { text: "Drop the footer one and look at the page", at: { ...at, onPage: true } })).body as { id: string }).id;
+  await until(() => settled(received, id));
+  assert.deepEqual(asked[0]?.changes.map((change) => change.id), [kept.id, footer]);
+  assert.deepEqual(asked[1]?.changes.map((change) => change.id), [kept.id]);
+});
+
+test("a look at the page answers with its address, title and tree, and what the page cannot do comes back as a result, not a failure", async () => {
+  const results: AskRequest["turns"][] = [];
+  const { backend, asked, call } = setup(
+    (body) => {
+      if (body.turns !== undefined) {
+        results.push(body.turns);
+        return streamed([sse([{ event: "answer", data: { delta: "Here." } }, { event: "done", data: { answer: "Here." } }])]);
+      }
+      return streamed([
+        sse([
+          {
+            event: "page",
+            data: pageRequest([
+              { id: "toolu_1", name: "look_at_page", input: {} },
+              { id: "toolu_2", name: "act_on_page", input: { action: "click", text: "Click somewhere" } },
+              { id: "toolu_3", name: "act_on_page", input: { action: "goto", value: "https://elsewhere.test/" } },
+              { id: "toolu_4", name: "act_on_page", input: "click" },
+              { id: "toolu_5", name: "act_on_page", input: { ...OPEN_STATUS, action: "select", value: "Pending" } },
+            ]),
+          },
+        ]),
+      ]);
+    },
+    sampleRecap("abcd1234"),
+    "/product",
+  );
+  const { commands, frame } = fakeFrame("The page did not answer");
+  backend.frame.connect(frame);
+  const { received } = await listen(backend, "abcd1234");
+  const id = ((await call("POST", "/api/recaps/abcd1234/questions", { text: "What does it show?", at })).body as { id: string }).id;
+  await until(() => settled(received, id));
+  assert.equal(asked.length, 2);
+  const turn = results[0]?.[1]?.content as { tool_use_id: string; content: string; is_error?: true }[];
+  assert.deepEqual(
+    turn.map((result) => [result.tool_use_id, result.is_error ?? false]),
+    [
+      ["toolu_1", false],
+      ["toolu_2", true],
+      ["toolu_3", true],
+      ["toolu_4", true],
+      ["toolu_5", true],
+    ],
+  );
+  assert.equal(turn[0]?.content, 'Address: /tickets/1050\nTitle: Ticket #1050 · Hollow Oak Support\nWhat the page contains, as an accessibility tree:\n- heading "Ticket #1050"\n- combobox "Status": Open');
+  assert.equal(turn[1]?.content, 'A "click" needs "find" to say how to find the element');
+  assert.match(turn[2]?.content ?? "", /^A "goto" opens a path on the product/);
+  assert.equal(turn[3]?.content, JSON.stringify({ INVALID_JSON: '"click"' }));
+  assert.match(turn[4]?.content ?? "", /^The action "Open the Status dropdown" did not work: The page did not answer\n\nAddress: \/tickets\/1050/);
+  assert.deepEqual(
+    commands.map((command) => command.command),
+    ["look", "act", "look"],
+  );
+  assert.deepEqual(questionsOf(received).at(-1)?.actions, []);
+});
+
+test("without a usable frame the question is not marked live, and a page request gets errors as its results", async () => {
+  const { backend, asked, call } = setup(
+    (body) =>
+      streamed([
+        sse(
+          body.turns === undefined
+            ? [{ event: "page", data: pageRequest([{ id: "toolu_1", name: "look_at_page", input: {} }]) }]
+            : [
+                { event: "answer", data: { delta: "I could not see it." } },
+                { event: "done", data: { answer: "I could not see it." } },
+              ],
+        ),
+      ]),
+    sampleRecap("abcd1234"),
+    "/product",
+  );
+  const leave = backend.frame.connect({ usable: () => false, run: async () => ({}) });
+  const { received } = await listen(backend, "abcd1234");
+  const id = ((await call("POST", "/api/recaps/abcd1234/questions", { text: "What is on the page?", at })).body as { id: string }).id;
+  await until(() => settled(received, id));
+  leave();
+  assert.equal(asked[0]?.live, undefined);
+  assert.deepEqual(asked[1]?.turns?.[1], { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "The live page is not available.", is_error: true }] });
+  assert.equal(backend.frame.current(), null);
+});
+
+test("a question stops after its rounds on the live page run out", async () => {
+  const { backend, asked, call } = setup(() => streamed([sse([{ event: "page", data: pageRequest([{ id: "toolu_1", name: "look_at_page", input: {} }]) }])]), sampleRecap("abcd1234"), "/product");
+  backend.frame.connect(fakeFrame().frame);
+  const { received } = await listen(backend, "abcd1234");
+  const id = ((await call("POST", "/api/recaps/abcd1234/questions", { text: "Look again and again", at })).body as { id: string }).id;
+  await until(() => settled(received, id));
+  const failed = questionsOf(received).at(-1);
+  assert.equal(failed?.status, "failed");
+  assert.equal(failed?.error, TOO_MANY_STEPS);
+  assert.equal(asked.length, ASK_ROUNDS + 1);
+  assert.equal(asked.at(-1)?.turns?.length, ASK_ROUNDS * 2);
+});
+
+test("a landing without its product never marks a question live", async () => {
+  const { backend, asked, call } = setup(() => streamed([sse([{ event: "answer", data: { delta: "No." } }, { event: "done", data: { answer: "No." } }])]));
+  backend.frame.connect(fakeFrame().frame);
+  const { received } = await listen(backend, "abcd1234");
+  const id = ((await call("POST", "/api/recaps/abcd1234/questions", { text: "Open it", at })).body as { id: string }).id;
+  await until(() => settled(received, id));
+  assert.equal(asked[0]?.live, undefined);
 });
