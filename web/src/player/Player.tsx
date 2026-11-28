@@ -1,15 +1,17 @@
 import { useEffect, useMemo } from "react";
-import { diagramOf } from "../../../src/player/frame.js";
+import { diagramOf, sceneOfPoint } from "../../../src/player/frame.js";
 import { marksOf, nextPlayablePoint, playablePoints } from "../../../src/player/timeline.js";
 import { Captions, type CaptionLine } from "./Captions";
 import { Chapters, type Chapter } from "./Chapters";
 import { Controls } from "./Controls";
 import { DiagramView } from "./Diagram";
+import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
 import { useMoment, useShowControls } from "./ShowProvider";
 import { BrowserFrame, SnapshotScreen, Stage } from "./Stage";
 import { Timeline } from "./Timeline";
 import { useScheme } from "./useScheme";
+import { VisualView } from "./Visual";
 
 export function Player() {
   const controls = useShowControls();
@@ -31,6 +33,10 @@ export function Player() {
     });
   }, [show, scheme]);
 
+  useEffect(() => {
+    if (show?.points.some((point) => sceneOfPoint(point) !== null)) loadLibrary().catch(() => {});
+  }, [show]);
+
   if (!controls || !moment || !marks) return <section className="player" data-testid="player" data-status="loading" aria-label="Show" />;
 
   const { player, images } = controls;
@@ -50,7 +56,13 @@ export function Player() {
             <SnapshotScreen frame={frame} viewport={viewport} images={images} />
           </BrowserFrame>
         }
-        side={frame.diagram ? <DiagramView key={frame.diagram.pointIndex} diagram={frame.diagram} /> : null}
+        side={
+          frame.scene ? (
+            <VisualView key={`visual-${frame.scene.pointIndex}`} scene={frame.scene} time={state.time} playing={state.status === "playing"} />
+          ) : frame.diagram ? (
+            <DiagramView key={frame.diagram.pointIndex} diagram={frame.diagram} />
+          ) : null
+        }
       />
       <Captions lines={lines} current={frame.cueIndex} />
       <Timeline player={player} time={state.time} marks={marks} chapters={chapters} />

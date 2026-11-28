@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { forwarded, fromThisMachine } from "../access.js";
 import { adapterFor as defaultAdapterFor } from "../agents/index.js";
 import type { AgentAdapter } from "../agents/types.js";
+import { selectedElementOf } from "../player/visual.js";
 import type { Recap } from "../recap.js";
 import { livePage } from "./live.js";
 import { AskService, TooMany, type LivePageSource, type RecapSource } from "./service.js";
@@ -76,9 +77,13 @@ export function parseQuestion(body: unknown, recap: Recap): { text: string; at: 
     throw new RequestError(400, '"at.snapshotId" must be a snapshot of the recap or null');
   }
   const url = at.snapshotId === null ? null : (recap.snapshots.find((snapshot) => snapshot.id === at.snapshotId)?.url ?? null);
+  const selected = at.selected === undefined || at.selected === null ? null : selectedElementOf(at.selected);
+  if ((at.selected !== undefined && at.selected !== null && !selected) || (selected && !points[at.pointIndex]?.scene)) {
+    throw new RequestError(400, '"at.selected" must be an element of the visual of that point, with "id", "label", "type" and "text"');
+  }
   return {
     text,
-    at: { time: Math.min(duration, Math.max(0, Math.round(at.time))), pointIndex: at.pointIndex, beatIndex: at.beatIndex, snapshotId: at.snapshotId, url },
+    at: { time: Math.min(duration, Math.max(0, Math.round(at.time))), pointIndex: at.pointIndex, beatIndex: at.beatIndex, snapshotId: at.snapshotId, url, ...(selected ? { selected } : {}) },
   };
 }
 

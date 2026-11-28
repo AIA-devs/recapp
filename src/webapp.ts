@@ -56,6 +56,11 @@ async function fileAt(path: string): Promise<Buffer | null> {
   return readFile(path);
 }
 
+export async function libraryFile(bundle: string): Promise<WebFile | null> {
+  const body = await fileAt(bundle);
+  return body ? { type: contentType(bundle), cache: FILE_CACHE, body } : null;
+}
+
 export async function webFile(root: string, path: string): Promise<WebFile | null> {
   const base = resolve(root);
   if (isAppPath(path)) {

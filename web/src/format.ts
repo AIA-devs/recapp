@@ -33,6 +33,7 @@ export const NOT_RUN: Label = { text: "Not run", tone: "idle" };
 const STAGE_NAMES: Record<string, string> = {
   brief: "Brief",
   script: "Show script",
+  visuals: "Visuals",
   app: "Product start",
   snapshots: "Snapshots",
 };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildTimeline, type Beat, type Presentation } from "./presentation.js";
+import { buildTimeline, SHOW_MIN_MS, type Beat, type Presentation } from "./presentation.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
 const act = (text: string): Beat => ({ kind: "do", text, action: "click", find: "role", role: "button", query: text, value: "" });
@@ -46,4 +46,39 @@ test("gives longer narration more time", () => {
   const timeline = buildTimeline({ points: [{ title: "Only", relatesTo: [], beats: [say("Hi"), say("x".repeat(200))], visual: none }] }, [], []);
   const [short, long] = timeline.segments;
   assert.ok(short && long && long.end - long.start > short.end - short.start);
+});
+
+const show = (step: number): Beat => ({ kind: "show", text: `Step ${step}`, action: "", find: "", role: "", query: "", value: "", step });
+const scene = { visual: { template: "flow", data: { title: "T", nodes: [] }, steps: [{}, {}, {}] }, stepMs: [3600, 300, 2400] };
+
+test("a show beat lasts at least as long as its step needs at full length", () => {
+  const timeline = buildTimeline({ points: [{ title: "Drawn", relatesTo: [], beats: [say("Look"), show(0), show(1), say("So"), show(2)], visual: none, scene }] }, [], []);
+  const lengths = timeline.segments.map((segment) => segment.end - segment.start);
+  assert.equal(lengths[1], 3600);
+  assert.equal(lengths[2], SHOW_MIN_MS);
+  assert.equal(lengths[4], 2400);
+  assert.deepEqual(
+    timeline.segments.map((segment) => segment.kind),
+    ["say", "show", "show", "say", "show"],
+  );
+});
+
+test("each segment knows the step of its point's visual, and a point without one has none", () => {
+  const timeline = buildTimeline(
+    {
+      points: [
+        { title: "Page", relatesTo: [], beats: [act("Open"), say("Here")], visual: none },
+        { title: "Drawn", relatesTo: [], beats: [say("Look"), show(0), say("Then"), show(2), say("Done")], visual: none, scene },
+        { title: "Lost", relatesTo: [], beats: [say("Told"), show(1)], visual: none, scene: null },
+      ],
+    },
+    [],
+    [],
+  );
+  assert.deepEqual(
+    timeline.segments.map((segment) => segment.visualStep),
+    [null, null, -1, 0, 0, 2, 2, null, null],
+  );
+  assert.equal(timeline.segments[8]?.end ?? 0, timeline.duration);
+  assert.equal((timeline.segments[8]?.end ?? 0) - (timeline.segments[8]?.start ?? 0), SHOW_MIN_MS);
 });

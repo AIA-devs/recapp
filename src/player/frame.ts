@@ -1,4 +1,4 @@
-import type { Box, Failure, Point, Presentation, Segment, Snapshot, Timeline } from "../presentation.js";
+import type { Box, Failure, Point, PointScene, Presentation, Segment, Snapshot, Timeline } from "../presentation.js";
 import { estimateCues, type Cue, type CueSource } from "./sentences.js";
 import { segmentIndexAt, SWAP_AT } from "./timeline.js";
 
@@ -21,6 +21,13 @@ export interface Diagram {
   pointIndex: number;
   source: string;
   caption: string;
+}
+
+export interface SceneFrame {
+  pointIndex: number;
+  scene: PointScene;
+  step: number;
+  since: number;
 }
 
 export interface Picture {
@@ -47,6 +54,7 @@ export interface Show {
   resting: (Position | null)[];
   cues: ShowCue[];
   firstCue: number[];
+  stepSince: (number | null)[];
 }
 
 export interface ShowSource {
@@ -73,6 +81,7 @@ export interface Frame {
   ring: Ring | null;
   failure: string | null;
   diagram: Diagram | null;
+  scene: SceneFrame | null;
   layout: StageLayout;
 }
 
@@ -123,15 +132,47 @@ export function showOf(source: ShowSource, cueSource: CueSource = estimateCues):
     const found = cueSource(text, segment.start, segment.end);
     const list = found.length > 0 ? found : [{ text, start: segment.start, end: segment.end }];
     firstCue.push(cues.length);
-    for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind === "do" });
+    for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" });
   });
-  return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue };
+  return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue, stepSince: stepSinceOf(timeline) };
+}
+
+export function stepSinceOf(timeline: Timeline): (number | null)[] {
+  const since: (number | null)[] = [];
+  let current: number | null = null;
+  timeline.segments.forEach((segment, index) => {
+    const step = segment.visualStep ?? null;
+    const previous = timeline.segments[index - 1];
+    const changed = !previous || previous.pointIndex !== segment.pointIndex || (previous.visualStep ?? null) !== step;
+    if (step === null) current = null;
+    else if (changed || current === null) current = segment.start;
+    since.push(current);
+  });
+  return since;
+}
+
+export function sceneOfPoint(point: Point): PointScene | null {
+  const scene = point.scene;
+  if (!scene || !Array.isArray(scene.visual?.steps) || scene.visual.steps.length === 0) return null;
+  return scene;
 }
 
 export function diagramOf(point: Point, pointIndex: number): Diagram | null {
   const { visual } = point;
+  if (sceneOfPoint(point)) return null;
   if (visual.kind !== "mermaid" || visual.source.trim() === "") return null;
   return { pointIndex, source: visual.source, caption: visual.caption };
+}
+
+export function sceneFrameAt(show: Show, segmentIndex: number): SceneFrame | null {
+  const segment = show.timeline.segments[segmentIndex];
+  const point = segment ? show.points[segment.pointIndex] : undefined;
+  if (!segment || !point) return null;
+  const scene = sceneOfPoint(point);
+  const step = segment.visualStep ?? null;
+  if (!scene || step === null) return null;
+  const since = show.stepSince[segmentIndex] ?? segment.start;
+  return { pointIndex: segment.pointIndex, scene, step: Math.min(step, scene.visual.steps.length - 1), since };
 }
 
 export function cueIndexAt(show: Show, segmentIndex: number, time: number): number {
@@ -186,8 +227,9 @@ export function frameAt(show: Show, time: number): Frame {
   const ring = clicking ? { ...center(box), scale: RING_SCALE_FROM + grown * RING_SCALE_GROWTH, opacity: 1 - grown } : null;
 
   const diagram = diagramOf(point, segment.pointIndex);
+  const scene = sceneFrameAt(show, segmentIndex);
   const usesBrowser = point.beats.some((candidate) => candidate.kind === "do");
-  const layout: StageLayout = !diagram ? "browser" : !usesBrowser && segment.snapshotId === null ? "diagram" : "split";
+  const layout: StageLayout = !diagram && !scene ? "browser" : !usesBrowser && segment.snapshotId === null ? "diagram" : "split";
   const onScreen = picture !== null;
   const cueIndex = cueIndexAt(show, segmentIndex, time);
 
@@ -208,6 +250,7 @@ export function frameAt(show: Show, time: number): Frame {
     ring: onScreen ? ring : null,
     failure: show.failures.get(beatKey(segment.pointIndex, segment.beatIndex)) ?? null,
     diagram,
+    scene,
     layout,
   };
 }

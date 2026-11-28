@@ -74,7 +74,7 @@ async function readFit(page: Page): Promise<Fit> {
   }));
 }
 
-async function seek(page: Page, time: number, duration: number): Promise<void> {
+export async function seek(page: Page, time: number, duration: number): Promise<void> {
   const track = page.locator(TIMELINE);
   await track.scrollIntoViewIfNeeded();
   const box = await track.boundingBox();
