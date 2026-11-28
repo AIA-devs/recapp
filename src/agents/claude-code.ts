@@ -15,6 +15,7 @@ const INTERRUPTED = /^\[Request interrupted by user/;
 const FINISHED_STOP_REASONS = new Set(["end_turn", "stop_sequence", "max_tokens", "refusal"]);
 const READ_ONLY_TOOLS = ["Read", "Grep", "Glob"];
 const NO_MCP_SERVERS = JSON.stringify({ mcpServers: {} });
+export const CONFINED = ["--permission-mode", "dontAsk", "--permission-prompts", "none"];
 const QUIET_MS = 2000;
 const POLL_MS = 1000;
 const DEFAULT_ASK_TIMEOUT_MS = 15 * 60 * 1000;
@@ -203,6 +204,7 @@ export function streamArgs(options: Omit<StreamOptions, "onText">): string[] {
     "--strict-mcp-config",
     "--mcp-config",
     toolServerConfig(options.toolServers ?? {}),
+    ...CONFINED,
   ];
   if (options.allowedTools && options.allowedTools.length > 0) args.push("--allowedTools", options.allowedTools.join(","));
   if (options.model) args.push("--model", options.model);
@@ -222,6 +224,7 @@ function streamRun(session: SessionRef, prompt: string, options: StreamOptions):
       env: { ...withoutSessionVars(process.env), ...options.env },
       stdio: ["pipe", "pipe", "pipe"],
     });
+    if (child.pid !== undefined) options.onSpawn?.(child.pid);
     const parser = new ClaudeStreamParser();
     let streamed = "";
     let result: { text: string; isError: boolean; sessionId: string | null } | null = null;
@@ -340,6 +343,7 @@ export const claudeCode: AgentAdapter = {
       "--strict-mcp-config",
       "--mcp-config",
       NO_MCP_SERVERS,
+      ...CONFINED,
     ];
     if (options.model) args.push("--model", options.model);
     const started = Date.now();

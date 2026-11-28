@@ -5,6 +5,7 @@ import { hostname } from "node:os";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import type { Recap } from "../recap.js";
+import { checkAccess } from "./access.js";
 import { checkAsk } from "./ask.js";
 import { checkAskUi } from "./ask-ui.js";
 import { recapProblems, recapWarnings } from "./checks.js";
@@ -206,7 +207,7 @@ async function startRecap(recapp: RecappProcess, thread: ThreadState, model: str
   log(`recapp start --session ${thread.sessionId} --cwd ${thread.cwd} --model ${model}${values.language ? ` --language ${values.language}` : ""}`);
   const output = await runProcess(process.execPath, args, { cwd: ROOT, env: RecappProcess.env(recapp.port), timeoutMs: 30_000 });
   const opened = /Open: (\S+)/.exec(output.stdout)?.[1] ?? "";
-  const id = /\/r\/([a-f0-9]{8})$/.exec(opened)?.[1];
+  const id = /\/r\/([a-f0-9]{8})(?:\?|$)/.exec(opened)?.[1];
   if (output.code !== 0 || !id) throw new Error(`recapp start failed (code ${output.code}):\n${(output.stderr || output.stdout).trim()}`);
   log(`Recap ${id} is being prepared: ${opened}`);
   return id;
@@ -344,6 +345,7 @@ async function main(summary: Summary): Promise<void> {
     log(player.problems.length === 0 ? "The player plays, stops between points and seeks back" : "The player check found problems");
     problems.push(...(await checkAskUi(recapp.url(`/r/${id}`), recap, screensDir, summary.screenshots, log)));
     problems.push(...(await checkAsk(recapp.url(""), recap, log)));
+    problems.push(...(await checkAccess(recapp.port, home, id, log)));
   } catch (error) {
     const signal = stoppingSignal();
     if (signal) problems.push(`Stopped by ${signal}`);
@@ -399,7 +401,8 @@ if (summary.ok) {
 if (summary.runDir) console.log(`Run folder: ${summary.runDir}`);
 if (summary.screenshots.length > 0) console.log(`Screenshots:\n${summary.screenshots.map((path) => `  ${path}`).join("\n")}`);
 if (summary.recapId) {
+  const key = (await readFile(join(home, "viewer-key"), "utf8").catch(() => "")).trim();
   console.log(`Watch this recap: RECAPP_HOME=${home} RECAPP_PORT=<free port> RECAPP_HOST=0.0.0.0 node dist/cli.js serve
-  then open http://${hostname()}:<port>/r/${summary.recapId}`);
+  then open http://${hostname()}:<port>/r/${summary.recapId}${key ? `?k=${key}` : ""}`);
 }
 process.exit(exitCode(summary.ok));

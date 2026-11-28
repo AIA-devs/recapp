@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { isAbsolute, join } from "node:path";
+import { Access } from "./access.js";
 import { adapterFor, agentNames } from "./agents/index.js";
 import { killAllAppsNow, stopAllApps } from "./app.js";
 import { askRoutes } from "./ask/index.js";
@@ -15,7 +16,6 @@ import { WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
 const MAX_BODY_BYTES = 64 * 1024;
 const SHUTDOWN_LIMIT_MS = 15_000;
 const SESSION_ID = /^[A-Za-z0-9_-]{8,80}$/;
-const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 class HttpError extends Error {
   constructor(
@@ -31,21 +31,9 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-export const PROXY_HEADER = "x-recapp-proxy";
-const FORWARDED_HEADERS = [PROXY_HEADER, "x-forwarded-for", "forwarded", "via"];
-
-export function localOnlyProblem(remoteAddress: string | undefined, headers: IncomingMessage["headers"]): string | null {
-  if (!LOOPBACK.has(remoteAddress ?? "")) return "This action is only available on the machine RECAPP runs on";
-  if (FORWARDED_HEADERS.some((name) => headers[name] !== undefined)) return "This action is not accepted through a proxy";
-  const origin = headers.origin;
-  if (origin === undefined) return null;
-  const sameHost = URL.canParse(origin) && new URL(origin).host === headers.host;
-  return sameHost ? null : "Cross-site requests are not accepted";
-}
-
-function requireLocal(req: IncomingMessage): void {
-  const problem = localOnlyProblem(req.socket.remoteAddress, req.headers);
-  if (problem) throw new HttpError(403, problem);
+function requireLocal(req: IncomingMessage, access: Access): void {
+  const verdict = access.localOnly(req);
+  if (!verdict.allowed) throw new HttpError(verdict.status, verdict.message);
 }
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
@@ -134,18 +122,22 @@ export async function serve(): Promise<void> {
   const store = new RecapStore(join(recappHome(), "recaps"));
   const preparing = new Set<string>();
   await store.load();
+  const access = await Access.open(recappHome(), host, port);
   const ask = askRoutes({ store, host, port });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", "http://recapp.local");
     const path = url.pathname;
     const method = req.method ?? "GET";
+    const verdict = access.check(req, path.startsWith("/api/"));
+    if (!verdict.allowed) throw new HttpError(verdict.status, verdict.message);
+    if (access.admit(req, res)) return;
 
     if (method === "GET" && path === "/api/health") return sendJson(res, 200, { name: "recapp", version: VERSION, pid: process.pid });
     if (method === "GET" && path === "/api/recaps") return sendJson(res, 200, store.list().map((recap) => summary(recap, preparing.has(recap.id))));
 
     if (method === "POST" && path === "/api/recaps") {
-      requireLocal(req);
+      requireLocal(req, access);
       const body = await readJson(req);
       const session = await sessionFrom(body);
       const options: RecapOptions = {
@@ -162,11 +154,11 @@ export async function serve(): Promise<void> {
       await store.save(recap);
       preparing.add(recap.id);
       void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated)).finally(() => preparing.delete(recap.id));
-      return sendJson(res, 201, { id: recap.id, url: `${baseUrl}/r/${recap.id}` });
+      return sendJson(res, 201, { id: recap.id, url: access.link(`${baseUrl}/r/${recap.id}`) });
     }
 
     if (method === "POST" && path === "/api/shutdown") {
-      requireLocal(req);
+      requireLocal(req, access);
       sendJson(res, 200, { ok: true });
       setImmediate(() => void shutdown());
       return;

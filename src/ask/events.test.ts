@@ -99,3 +99,69 @@ test("sends what is published to every open stream of the recap, and only to it"
   other.close();
   while (hub.count("recap") + hub.count("other") > 0) await new Promise((resolve) => setTimeout(resolve, 5));
 });
+
+class SlowClient {
+  readonly written: string[] = [];
+  writableLength = 0;
+  destroyed = false;
+  keepAlive: number | null = null;
+  readonly socket = { setKeepAlive: (_enable: boolean, delay: number) => void (this.keepAlive = delay) };
+  private onClose: (() => void) | null = null;
+
+  writeHead() {
+    return this;
+  }
+  write(chunk: string) {
+    this.written.push(chunk);
+    this.writableLength += chunk.length;
+    return false;
+  }
+  end() {
+    this.onClose?.();
+  }
+  destroy() {
+    this.destroyed = true;
+    this.onClose?.();
+  }
+  on(_event: "close", listener: () => void) {
+    this.onClose = listener;
+    return this;
+  }
+}
+
+test("closes a stream whose client does not read, and caps how many are open", () => {
+  const hub = new EventHub(5, 2, 200);
+  const slow = new SlowClient();
+  const fine = new SlowClient();
+  assert.equal(hub.open("recap", slow, []), true);
+  assert.equal(hub.open("recap", fine, []), true);
+  assert.equal(hub.open("recap", new SlowClient(), []), false);
+  assert.equal(hub.count(), 2);
+  for (let index = 0; index < 10; index++) {
+    hub.publish("recap", { event: "answer", data: { id: "a", delta: "x".repeat(50) } });
+    fine.writableLength = 0;
+  }
+  assert.equal(slow.destroyed, true);
+  assert.equal(fine.destroyed, false);
+  assert.ok(slow.written.length < 10);
+  assert.equal(hub.count(), 1);
+  assert.equal(hub.open("recap", new SlowClient(), []), true);
+});
+
+test("lets a new stream of a recap replace its oldest one, and keeps its socket alive", () => {
+  const hub = new EventHub(2, 10, 1024);
+  const [one, two, three, other] = [new SlowClient(), new SlowClient(), new SlowClient(), new SlowClient()];
+  assert.equal(hub.open("recap", one, []), true);
+  assert.equal(hub.open("recap", two, []), true);
+  assert.equal(hub.open("other", other, []), true);
+  assert.equal(hub.open("recap", three, []), true);
+  assert.equal(one.destroyed, true);
+  assert.equal(two.destroyed, false);
+  assert.equal(other.destroyed, false);
+  assert.equal(hub.count("recap"), 2);
+  assert.equal(hub.count(), 3);
+  assert.equal(three.keepAlive, 30_000);
+  hub.publish("recap", { event: "player", data: { seek: 1 } });
+  assert.equal(one.written.some((chunk) => chunk.includes("seek")), false);
+  assert.equal(three.written.some((chunk) => chunk.includes("seek")), true);
+});
