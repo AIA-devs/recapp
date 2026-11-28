@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTimeline, type Presentation } from "../presentation.js";
-import { audible, audioStep, clipAt, clipsOf, DRIFT_MS, learnedLead, MAX_LEAD_MS, recordingFiles, SETTLE_MS } from "./narration.js";
+import { audible, audioStep, clipAt, clipsOf, DRIFT_MS, learnedLead, MAX_LEAD_MS, nudgedTo, recordingFiles, SETTLE_MS } from "./narration.js";
 import { say } from "./testing.js";
 
 const none = { kind: "none", source: "", caption: "" } as const;
@@ -98,4 +98,23 @@ test("the lead follows how far behind the recording turned out to be", () => {
   assert.equal(learnedLead(180, -20), 164);
   assert.equal(learnedLead(20, -100), 0);
   assert.equal(learnedLead(300, 500), MAX_LEAD_MS);
+});
+
+test("a recording that ended a little before its beat is not started again, which would play its first word", () => {
+  const second = clips[1];
+  assert.ok(second);
+  const ended = { file: file("b"), position: 0, playing: false, finished: { file: file("b"), start: second.start, position: 1940 } };
+  assert.deepEqual(audioStep(clips, { time: second.start + 1960, audible: true }, ended), { kind: "none" });
+  assert.deepEqual(audioStep(clips, { time: second.start + 1900, audible: true }, ended), { kind: "none" }, "the clock may run a little behind the sound");
+  assert.deepEqual(audioStep(clips, { time: second.start + 500, audible: true }, ended), { kind: "start", file: file("b"), at: 500, start: second.start }, "sought back into it, it plays again");
+  const last = clips[3];
+  assert.ok(last);
+  assert.deepEqual(audioStep(clips, { time: last.start + 980, audible: true }, { file: null, position: 0, playing: false, finished: { file: file("a"), start: 0, position: 960 } }), { kind: "start", file: file("a"), at: 980, start: last.start }, "the same file in another beat is another recording");
+});
+
+test("a nudge puts a late recording a little ahead and an early one on the clock, never behind it", () => {
+  assert.equal(nudgedTo(1000, 120, 5000), 1060);
+  assert.equal(nudgedTo(1000, -300, 5000), 1000);
+  assert.equal(nudgedTo(11, -297, 5000), 11);
+  assert.equal(nudgedTo(4990, 100, 5000), 5000);
 });

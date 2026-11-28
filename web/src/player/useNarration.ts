@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Timeline } from "../../../src/presentation.js";
 import type { PlayerState } from "../../../src/player/controller.js";
-import { audible, audioStep, clipAt, clipsOf, FIRST_LEAD_MS, learnedLead, SETTLE_MS } from "../../../src/player/narration.js";
+import { audible, audioStep, clipAt, clipsOf, FIRST_LEAD_MS, learnedLead, nudgedTo, SETTLE_MS } from "../../../src/player/narration.js";
 import { useSound } from "../voice/sound";
 import type { Recordings } from "./useRecordings";
 
@@ -17,7 +17,6 @@ function refused(error: unknown): boolean {
 
 let lead = FIRST_LEAD_MS;
 const SETTLED_WITHIN_MS = 60;
-const SEEK_SHARE = 0.5;
 const MAX_NUDGES = 2;
 
 export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Timeline, recordings: Recordings, state: PlayerState, away: boolean): NarrationSound {
@@ -28,6 +27,7 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Ti
   const changedAt = useRef(0);
   const measure = useRef(false);
   const nudges = useRef(0);
+  const learning = useRef(false);
   const [blocked, setBlocked] = useState(false);
   const latest = useRef({ state, clips });
   latest.current = { state, clips };
@@ -71,6 +71,7 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Ti
     current.current = audio;
     changedAt.current = performance.now();
     measure.current = true;
+    learning.current = true;
     nudges.current = 0;
     audio.play().then(
       () => setBlocked(false),
@@ -83,19 +84,22 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Ti
 
   useEffect(() => {
     const playing = current.current && !current.current.paused ? current.current : null;
-    const heard = { file: playing?.dataset.file ?? null, position: playing ? playing.currentTime * 1000 : 0, playing: playing !== null };
+    const last = current.current;
+    const finished = last && last.ended ? { file: last.dataset.file ?? "", start: Number(last.dataset.start), position: last.currentTime * 1000 } : null;
+    const heard = { file: playing?.dataset.file ?? null, position: playing ? playing.currentTime * 1000 : 0, playing: playing !== null, finished };
     const wanted = { time: state.time, audible: audible({ playing: state.status === "playing", live: away, leftShow: false, blocked }) };
     const since = performance.now() - changedAt.current;
     const now = clipAt(clips, state.time);
     if (measure.current && playing && wanted.audible && since >= SETTLE_MS && now && heard.file === now.clip.file) {
       measure.current = false;
       const behind = now.offset - heard.position;
-      if (nudges.current === 0) lead = learnedLead(lead, behind);
+      if (learning.current) lead = learnedLead(lead, behind);
+      learning.current = false;
       if (box.current) box.current.dataset.lead = String(lead);
       if (Math.abs(behind) > SETTLED_WITHIN_MS && nudges.current < MAX_NUDGES) {
         nudges.current++;
         measure.current = true;
-        playing.currentTime = Math.min(now.offset + behind * SEEK_SHARE, now.clip.durationMs) / 1000;
+        playing.currentTime = nudgedTo(now.offset, behind, now.clip.durationMs) / 1000;
         changedAt.current = performance.now();
         return;
       }
