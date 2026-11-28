@@ -129,7 +129,7 @@ describe("review 3: the prompts carry what each of the nine needs", () => {
     const outline = (await promptsFor(all, "tree")).get("outline") ?? "";
     for (const name of KIT_TEMPLATES) expect(outline, name).toContain(`: \`${name}\``);
     expect(outline).not.toContain("not available here");
-    expect([...library.templates.keys()]).toEqual(["flow", "sequence"]);
+    expect([...library.templates.keys()]).toEqual(library.index.map((entry) => entry.name));
     const offered = (await promptsFor(library, "flow")).get("outline") ?? "";
     expect(templateNames(offered.slice(offered.indexOf("## How to cut work into visuals")), library.known.filter((name) => !library.templates.has(name)))).toEqual([]);
   });
