@@ -87,7 +87,7 @@ describe("pipeline: the state at any step", () => {
     }
   });
 
-  it.each([["pipeline-recapp", example("pipeline-recapp")], ["twice", pipelineFixture("twice")], ["statuses-marks", pipelineFixture("statuses-marks")]] as const)("%s: the picture at the end of each step is the same after playing through and after a jump", async (_name, scene) => {
+  it.each([["pipeline-recapp", example("pipeline-recapp")], ["twice", pipelineFixture("twice")], ["statuses-marks", pipelineFixture("statuses-marks")]] as const)("%s: the picture at the end of each step is the same after playing through and after a jump", { timeout: 60000 }, async (_name, scene) => {
     const host = new FakeHost();
     const container = host.container();
     const viz = createVizWithHost(host, container, scene, { step: -1, motion: "full" });

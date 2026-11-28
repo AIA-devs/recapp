@@ -11,7 +11,7 @@ export const GRID = { margin: 14, gap: 36, rowGap: 26, columnGap: 18, top: 12 } 
 export const TOKEN = { gap: 12, below: 8, padX: 10, padY: 3, maxText: 220, spill: 6, dotWidth: 18, dotHeight: 12, slot: 16, swing: 8, halo: 3 } as const;
 export const LANE = { title: 28, titleTop: 6, padX: 12, top: 10, bottom: 6, gap: 10, labelPad: 14, maxText: 200, markGap: 13, markRoom: 26, badgeInset: 18, badgeEnd: 10, blockGap: 20, clear: 6, radius: 12 } as const;
 export const CONNECTOR = { turn: 20, radius: 8 } as const;
-export const FOLD = { gain: 1.3 } as const;
+export const FOLD = { keep: 0.8 } as const;
 export const SMALLEST_LABEL = Math.min(TEXT.label.size, TEXT.groupLabel.size, TEXT.packet.size);
 export const READABLE_ZOOM = PICTURE.minText / SMALLEST_LABEL;
 export const REFERENCE_ASPECT = 16 / 9;
@@ -55,8 +55,11 @@ export interface Connector {
 
 export interface PipelineLayout {
   aspect: number;
+  mode: Mode;
   columns: number;
   rows: number;
+  turns: number;
+  split: number;
   boxes: Map<string, StageBox>;
   stages: Map<string, Rect>;
   lanes: Map<string, LanePart[]>;
@@ -154,9 +157,30 @@ interface Placement {
   connectors: Connector[];
   places: Point[];
   legs: Point[][];
-  extra: Rect[];
   columns: number;
   rows: number;
+  turns: number;
+  mode: Mode;
+}
+
+export type Mode = "blocks" | "runs" | "column";
+
+interface Cell {
+  id: string;
+  row: number;
+  column: number;
+  dir: number;
+}
+
+interface Part {
+  lane: string | null;
+  rows: number[];
+  gap: number;
+}
+
+interface Walk {
+  cells: Cell[];
+  parts: Part[];
 }
 
 function trackY(rect: Rect, token: TokenBox): number {
@@ -177,17 +201,63 @@ function maxTitleEnd(ctx: Context): number {
   return end;
 }
 
-function gridPlacement(ctx: Context, per: number): Placement {
-  const { model, token } = ctx;
-  const n = model.count;
-  const lanes = model.hasLanes;
-  const blocks = Math.ceil(n / per);
-  const cells = model.stages.map((id, i) => {
-    const block = Math.floor(i / per);
-    const k = i % per;
-    const dir = block % 2 === 0 ? 1 : -1;
-    return { id, block, dir, column: dir > 0 ? k : per - 1 - k };
+function emptyLanes(model: PipelineModel): string[] {
+  return model.hasLanes ? model.lanes.filter((lane) => model.stagesOf(lane).length === 0) : [];
+}
+
+function blockWalk(model: PipelineModel, per: number): Walk {
+  const blocks = Math.ceil(model.count / per);
+  const cells: Cell[] = [];
+  const parts: Part[] = [];
+  const empty = emptyLanes(model);
+  for (let b = 0; b < blocks; b++) {
+    const members = model.stages.slice(b * per, (b + 1) * per);
+    const dir = b % 2 === 0 ? 1 : -1;
+    const lanes: (string | null)[] = model.hasLanes ? model.lanes.filter((lane) => members.some((id) => model.laneOf(id) === lane) || (b === 0 && empty.includes(lane))) : [null];
+    lanes.forEach((lane, j) => {
+      const row = parts.length;
+      const own = members.map((id, k) => ({ id, k })).filter(({ id }) => lane === null || model.laneOf(id) === lane);
+      for (const { id, k } of own) cells.push({ id, row, column: dir > 0 ? k : per - 1 - k, dir });
+      parts.push({ lane, rows: own.length > 0 || lane === null ? [row] : [], gap: lane === null ? GRID.rowGap : j === 0 && b > 0 ? LANE.blockGap : LANE.gap });
+    });
+  }
+  cells.sort((a, b) => model.position(a.id) - model.position(b.id));
+  return { cells, parts };
+}
+
+function runWalk(model: PipelineModel, per: number): Walk {
+  const cells: Cell[] = [];
+  const parts: Part[] = [];
+  let row = 0;
+  let column = 0;
+  let dir = 1;
+  model.stages.forEach((id, i) => {
+    const lane = model.laneOf(id);
+    const previous = i > 0 ? model.stages[i - 1] : undefined;
+    const fresh = previous === undefined || model.laneOf(previous) !== lane;
+    if (previous !== undefined) {
+      const next = column + dir;
+      if (next >= 0 && next < per) {
+        column = next;
+        if (fresh) row++;
+      } else {
+        row++;
+        dir = -dir;
+      }
+    }
+    if (fresh) parts.push({ lane, rows: [], gap: LANE.gap });
+    const part = parts[parts.length - 1] as Part;
+    if (!part.rows.includes(row)) part.rows.push(row);
+    cells.push({ id, row, column, dir });
   });
+  for (const lane of emptyLanes(model)) parts.push({ lane, rows: [], gap: LANE.gap });
+  return { cells, parts };
+}
+
+function gridPlacement(ctx: Context, per: number, mode: "blocks" | "runs"): Placement {
+  const { model, token } = ctx;
+  const lanes = model.hasLanes;
+  const { cells, parts } = mode === "runs" ? runWalk(model, per) : blockWalk(model, per);
   const colW = new Array<number>(per).fill(Math.max(token.width - GRID.gap + 2 * TOKEN.spill, STAGE.minWidth));
   for (const cell of cells) colW[cell.column] = Math.max(colW[cell.column] ?? 0, ctx.boxes.get(cell.id)?.width ?? 0);
   const slotW = token.width + TOKEN.slot;
@@ -214,49 +284,50 @@ function gridPlacement(ctx: Context, per: number): Placement {
     bandRight = Math.max(bandRight, bandLeft + maxTitleEnd(ctx) + LANE.clear + LANE.badgeEnd + maxBadge(ctx));
   }
 
-  const stages = new Map<string, Rect>();
+  const rowTop = new Map<number, number>();
   const laneParts = new Map<string, LanePart[]>();
-  const tracks = new Map<string, number>();
   let y = 0;
-  const empty = lanes ? model.lanes.filter((lane) => model.stagesOf(lane).length === 0) : [];
-  for (let b = 0; b < blocks; b++) {
-    const members = cells.filter((cell) => cell.block === b);
-    if (!lanes) {
-      for (const cell of members) stages.set(cell.id, { x: colX[cell.column] ?? 0, y: y + GRID.top, width: colW[cell.column] ?? 0, height: ctx.stageHeight });
-      y += GRID.top + blockHeight(ctx) + GRID.rowGap;
-      continue;
+  parts.forEach((part, i) => {
+    if (i > 0) y += part.gap;
+    if (part.lane === null) {
+      for (const row of part.rows) {
+        rowTop.set(row, y + GRID.top);
+        y += GRID.top + blockHeight(ctx);
+      }
+      return;
     }
-    const used = model.lanes.filter((lane) => members.some((cell) => model.laneOf(cell.id) === lane) || (b === 0 && empty.includes(lane)));
-    for (const lane of used) {
-      const title = ctx.titles.get(lane)?.height ?? LANE.title;
-      const top = y + title + LANE.top;
-      for (const cell of members) if (model.laneOf(cell.id) === lane) stages.set(cell.id, { x: colX[cell.column] ?? 0, y: top, width: colW[cell.column] ?? 0, height: ctx.stageHeight });
-      const bottom = top + blockHeight(ctx) + LANE.bottom;
-      laneParts.set(lane, [...(laneParts.get(lane) ?? []), { rect: { x: bandLeft, y, width: bandRight - bandLeft, height: bottom - y }, title }]);
-      y = bottom + LANE.gap;
+    const title = ctx.titles.get(part.lane)?.height ?? LANE.title;
+    let cursor = y + title;
+    for (const row of part.rows) {
+      rowTop.set(row, cursor + LANE.top);
+      cursor += LANE.top + blockHeight(ctx);
     }
-    y += LANE.blockGap - LANE.gap;
-  }
-  for (const [id, rect] of stages) tracks.set(id, trackY(rect, token));
+    if (part.rows.length === 0) cursor += LANE.top + ctx.stageHeight / 2;
+    const bottom = cursor + LANE.bottom;
+    laneParts.set(part.lane, [...(laneParts.get(part.lane) ?? []), { rect: { x: bandLeft, y, width: bandRight - bandLeft, height: bottom - y }, title }]);
+    y = bottom;
+  });
+  const stages = new Map<string, Rect>();
+  for (const cell of cells) stages.set(cell.id, { x: colX[cell.column] ?? 0, y: rowTop.get(cell.row) ?? 0, width: colW[cell.column] ?? 0, height: ctx.stageHeight });
 
   const rectOf = (id: string) => stages.get(id) ?? { x: 0, y: 0, width: 0, height: 0 };
   const placeOf = (id: string): Point => {
     const r = rectOf(id);
-    return { x: r.x + r.width / 2, y: tracks.get(id) ?? 0 };
+    return { x: r.x + r.width / 2, y: trackY(r, token) };
   };
   const first = cells[0];
-  const places: Point[] = [{ x: (colX[0] ?? 0) - TOKEN.slot - token.width / 2, y: first ? (tracks.get(first.id) ?? 0) : 0 }];
+  const places: Point[] = [{ x: (colX[0] ?? 0) - TOKEN.slot - token.width / 2, y: first ? placeOf(first.id).y : 0 }];
   for (const id of model.stages) places.push(placeOf(id));
   if (last) {
     const r = rectOf(last.id);
-    places.push({ x: last.dir > 0 ? r.x + r.width + TOKEN.slot + token.width / 2 : r.x - TOKEN.slot - token.width / 2, y: tracks.get(last.id) ?? 0 });
+    places.push({ x: last.dir > 0 ? r.x + r.width + TOKEN.slot + token.width / 2 : r.x - TOKEN.slot - token.width / 2, y: placeOf(last.id).y });
   }
 
   const legs: Point[][] = [];
   const connectors: Connector[] = [];
-  const extra: Rect[] = [];
   const outerLeft = lanes ? bandLeft : (colX[0] ?? 0);
   const outerRight = lanes ? bandRight : gridRight;
+  let turns = 0;
   legs.push([places[0] as Point, places[1] as Point]);
   for (let i = 1; i < cells.length; i++) {
     const a = cells[i - 1];
@@ -268,7 +339,7 @@ function gridPlacement(ctx: Context, per: number): Placement {
     const rb = rectOf(b.id);
     const ya = ra.y + ra.height / 2;
     const yb = rb.y + rb.height / 2;
-    if (a.block === b.block) {
+    if (a.column !== b.column) {
       if (pa.y === pb.y) legs.push([pa, pb]);
       else if (pb.y > pa.y) legs.push([pa, { x: pa.x, y: pb.y }, pb]);
       else legs.push([pa, { x: pb.x, y: pa.y }, pb]);
@@ -278,6 +349,7 @@ function gridPlacement(ctx: Context, per: number): Placement {
       connectors.push({ from: a.id, to: b.id, points: ya === yb ? [{ x: exit, y: ya }, { x: entry, y: yb }] : [{ x: exit, y: ya }, { x: xg, y: ya }, { x: xg, y: yb }, { x: entry, y: yb }] });
       continue;
     }
+    turns++;
     const side = a.dir;
     const xd = side > 0 ? lastCol(a.column) + TOKEN.swing + token.width / 2 : (colX[a.column] ?? 0) - TOKEN.swing - token.width / 2;
     legs.push([pa, { x: xd, y: pa.y }, { x: xd, y: pb.y }, pb]);
@@ -287,7 +359,8 @@ function gridPlacement(ctx: Context, per: number): Placement {
     connectors.push({ from: a.id, to: b.id, points: [{ x: exit, y: ya }, { x: xu, y: ya }, { x: xu, y: yb }, { x: entry, y: yb }] });
   }
   if (last) legs.push([placeOf(last.id), places[places.length - 1] as Point]);
-  return { stages, lanes: laneParts, connectors, places, legs, extra, columns: per, rows: blocks };
+  const rows = new Set(cells.map((cell) => cell.row)).size;
+  return { stages, lanes: laneParts, connectors, places, legs, columns: per, rows, turns, mode };
 }
 
 function columnPlacement(ctx: Context): Placement {
@@ -359,7 +432,7 @@ function columnPlacement(ctx: Context): Placement {
     connectors.push({ from: a, to: b, points: [{ x: cx, y: ra.y + ra.height }, { x: cx, y: rb.y }] });
   }
   legs.push([lastPlace, places[places.length - 1] as Point]);
-  return { stages, lanes: laneParts, connectors, places, legs, extra: [], columns: 1, rows: ids.length };
+  return { stages, lanes: laneParts, connectors, places, legs, columns: 1, rows: ids.length, turns: 0, mode: "column" };
 }
 
 function tokenRect(p: Point, token: TokenBox): Rect {
@@ -382,7 +455,6 @@ function finish(ctx: Context, placement: Placement, aspect: number): PipelineLay
     if (!ctx.traversed.has(i)) return;
     for (const p of leg) parts.push(tokenRect(p, token));
   });
-  parts.push(...placement.extra);
   const raw = union(parts);
   const dx = GRID.margin - raw.x;
   const dy = GRID.margin - raw.y;
@@ -396,8 +468,11 @@ function finish(ctx: Context, placement: Placement, aspect: number): PipelineLay
   for (const [id, title] of ctx.titles) laneTitles.set(id, { width: title.width, lines: title.lines });
   return {
     aspect,
+    mode: placement.mode,
     columns: placement.columns,
     rows: placement.rows,
+    turns: placement.turns,
+    split: [...placement.lanes.values()].reduce((sum, list) => sum + Math.max(0, list.length - 1), 0),
     boxes: ctx.boxes,
     stages,
     lanes,
@@ -410,9 +485,13 @@ function finish(ctx: Context, placement: Placement, aspect: number): PipelineLay
   };
 }
 
-export function layoutFor(model: PipelineModel, measure: Measure, aspect: number, columns: number): PipelineLayout {
+function placement(ctx: Context, per: number, mode: Mode): Placement {
+  return per <= 1 || mode === "column" ? columnPlacement(ctx) : gridPlacement(ctx, per, mode);
+}
+
+export function layoutFor(model: PipelineModel, measure: Measure, aspect: number, columns: number, mode: Mode = "blocks"): PipelineLayout {
   const ctx = context(model, measure);
-  return finish(ctx, columns <= 1 ? columnPlacement(ctx) : gridPlacement(ctx, columns), aspect);
+  return finish(ctx, placement(ctx, columns, mode), aspect);
 }
 
 export function foldCandidates(count: number): number[] {
@@ -424,31 +503,51 @@ export function foldCandidates(count: number): number[] {
   return out;
 }
 
-export function chooseColumns(zooms: ReadonlyMap<number, number>, count: number, lanes: boolean): number {
-  const zoom = (per: number) => zooms.get(per) ?? 0;
-  const single = zoom(count);
-  if (count <= 1 || (lanes && single >= READABLE_ZOOM)) return count;
-  const pers = [...zooms.keys()].sort((a, b) => b - a);
-  let top = count;
-  for (const per of pers) if (zoom(per) > zoom(top)) top = per;
-  const best = zoom(top);
-  if (best < READABLE_ZOOM) return !lanes || best >= single * FOLD.gain ? top : count;
-  const floor = Math.max(READABLE_ZOOM, best / FOLD.gain);
-  return pers.find((per) => zoom(per) >= floor) ?? top;
+export interface Candidate {
+  zoom: number;
+  split: number;
+  turns: number;
+  columns: number;
+}
+
+function easier(a: Candidate, b: Candidate): number {
+  return a.turns - b.turns || b.zoom - a.zoom || b.columns - a.columns;
+}
+
+export function chooseCandidate<C extends Candidate>(candidates: readonly C[]): C {
+  const largest = (list: readonly C[]) => list.reduce((best, c) => (c.zoom > best.zoom ? c : best));
+  const readable = candidates.filter((c) => c.zoom >= READABLE_ZOOM);
+  if (readable.length > 0) {
+    const split = Math.min(...readable.map((c) => c.split));
+    const whole = readable.filter((c) => c.split === split);
+    const floor = largest(whole).zoom * FOLD.keep;
+    return [...whole.filter((c) => c.zoom >= floor)].sort(easier)[0] as C;
+  }
+  const best = largest(candidates);
+  const whole = candidates.filter((c) => c.split === 0);
+  if (whole.length === 0) return best;
+  const bestWhole = largest(whole);
+  return bestWhole.zoom >= best.zoom * FOLD.keep ? bestWhole : best;
+}
+
+export function layoutCandidates(model: PipelineModel, measure: Measure, aspect: number): (Candidate & { layout: PipelineLayout })[] {
+  const ctx = context(model, measure);
+  const out: (Candidate & { layout: PipelineLayout })[] = [];
+  const add = (per: number, mode: Mode) => {
+    const layout = finish(ctx, placement(ctx, per, mode), aspect);
+    out.push({ layout, zoom: fitZoom(layout.bounds.width, layout.bounds.height, aspect), split: layout.split, turns: layout.turns, columns: layout.columns });
+  };
+  for (const per of foldCandidates(model.count)) {
+    if (per <= 1) continue;
+    add(per, "blocks");
+    if (model.hasLanes) add(per, "runs");
+  }
+  add(1, "column");
+  return out;
 }
 
 export function computePipelineLayout(model: PipelineModel, measure: Measure, aspect: number): PipelineLayout {
-  const ctx = context(model, measure);
-  const built = new Map<number, PipelineLayout>();
-  const zooms = new Map<number, number>();
-  for (const per of foldCandidates(model.count)) {
-    const layout = finish(ctx, per <= 1 ? columnPlacement(ctx) : gridPlacement(ctx, per), aspect);
-    built.set(per, layout);
-    zooms.set(per, fitZoom(layout.bounds.width, layout.bounds.height, aspect));
-  }
-  const chosen = built.get(chooseColumns(zooms, model.count, model.hasLanes));
-  if (!chosen) throw new Error("No layout for this pipeline.");
-  return chosen;
+  return chooseCandidate(layoutCandidates(model, measure, aspect)).layout;
 }
 
 export function pathBetween(layout: PipelineLayout, from: number, to: number): Point[] {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { motionCurve } from "../src/core/curve.js";
-import { listSteps, type StepInfo } from "../src/core/program.js";
+import type { StepInfo } from "../src/core/program.js";
+import { listSteps } from "../src/scenes.js";
 import { schedule, type Action } from "../src/core/timeline.js";
 import { createVizWithHost } from "../src/runtime/viz.js";
 import { Polyline } from "../src/layout/geometry.js";

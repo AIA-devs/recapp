@@ -42,16 +42,16 @@ describe("review 3: an outline that picks a template the catalog does not offer"
     const result = await runPipeline({ runDir, model, context: sampleContext(await sampleRepo()), validator: standInValidator, catalog: library, to: "steps" });
     expect(result.failures).toEqual([]);
     const retry = model.requests.find((request) => request.key === "outline/retry");
-    expect(retry?.prompt).toContain('visuals[1].template "schema" is not in the catalog. Use one of: flow.');
+    expect(retry?.prompt).toContain(`visuals[1].template "schema" is not in the catalog. Use one of: ${[...library.templates.keys()].join(", ")}.`);
     expect(model.keys()).not.toContain("objects/rows");
   });
 
   it("says why when a recorded run is replayed with a catalog that no longer offers its template", async () => {
     const recorded = await tempDir();
-    await record(recorded, "outline", { visuals: [{ ...OUTLINE_VISUAL, template: "pipeline" }], skipped: "" });
+    await record(recorded, "outline", { visuals: [{ ...OUTLINE_VISUAL, template: "table" }], skipped: "" });
     const result = await runPipeline({ runDir: await tempDir(), model: new ReplayModel(recorded), context: sampleContext(await sampleRepo()), validator: standInValidator, catalog: library });
     expect(result.ok).toBe(false);
-    expect(JSON.stringify(result.failures)).toContain('template \\"pipeline\\" is not in the catalog');
+    expect(JSON.stringify(result.failures)).toContain('template \\"table\\" is not in the catalog');
   });
 });
 
