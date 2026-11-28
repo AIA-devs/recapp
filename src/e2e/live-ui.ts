@@ -97,7 +97,7 @@ function windowsFor(show: Show, steps: ReturnType<typeof stepsOf>, target: numbe
     let start: number | null = null;
     for (let time = range.start; time <= range.end; time += 25) {
       const frame = frameAt(show, Math.min(time, range.end - 1));
-      const fits = time < range.end && frame.picture !== null && restoreTarget(frame.picture, steps) === target;
+      const fits = time < range.end && frame.layout !== "diagram" && frame.picture !== null && restoreTarget(frame.picture, steps) === target;
       if (fits && start === null) start = time;
       if (!fits && start !== null) {
         found.push({ start, end: time });
