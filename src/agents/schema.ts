@@ -94,10 +94,10 @@ function check(value: unknown, schema: unknown, path: string, out: string[]): vo
   if (isObject(value)) {
     const properties = isObject(rules.properties) ? rules.properties : {};
     if (Array.isArray(rules.required)) {
-      for (const key of rules.required) if (typeof key === "string" && !(key in value)) out.push(`${path}.${key} is missing`);
+      for (const key of rules.required) if (typeof key === "string" && !Object.hasOwn(value, key)) out.push(`${path}.${key} is missing`);
     }
     for (const [key, entry] of Object.entries(value)) {
-      if (key in properties) check(entry, properties[key], `${path}.${key}`, out);
+      if (Object.hasOwn(properties, key)) check(entry, properties[key], `${path}.${key}`, out);
       else if (rules.additionalProperties === false) out.push(`${path}.${key} is not allowed`);
       else if (isObject(rules.additionalProperties)) check(entry, rules.additionalProperties, `${path}.${key}`, out);
     }
@@ -108,4 +108,45 @@ export function schemaProblems(value: unknown, schema: unknown, path = "answer")
   const out: string[] = [];
   check(value, schema, path, out);
   return out.slice(0, MAX_PROBLEMS);
+}
+
+const SUPPORTED = new Set([
+  "type",
+  "properties",
+  "required",
+  "additionalProperties",
+  "items",
+  "enum",
+  "const",
+  "anyOf",
+  "oneOf",
+  "minLength",
+  "maxLength",
+  "pattern",
+  "minimum",
+  "maximum",
+  "minItems",
+  "maxItems",
+  "description",
+  "title",
+]);
+const TYPES = new Set(["object", "array", "string", "integer", "number", "boolean", "null"]);
+
+export function unsupported(schema: unknown, path = "schema"): string[] {
+  if (!isObject(schema)) return [];
+  const found: string[] = [];
+  for (const [key, value] of Object.entries(schema)) {
+    if (!SUPPORTED.has(key)) found.push(`${path}.${key}`);
+    if (key === "type") {
+      for (const type of Array.isArray(value) ? value : [value]) if (!TYPES.has(type as string)) found.push(`${path}.type ${JSON.stringify(type)}`);
+    }
+  }
+  if (isObject(schema.properties)) for (const [key, value] of Object.entries(schema.properties)) found.push(...unsupported(value, `${path}.properties.${key}`));
+  if (isObject(schema.additionalProperties)) found.push(...unsupported(schema.additionalProperties, `${path}.additionalProperties`));
+  if (schema.items !== undefined) found.push(...unsupported(schema.items, `${path}.items`));
+  for (const key of ["anyOf", "oneOf"]) {
+    const list = schema[key];
+    if (Array.isArray(list)) list.forEach((entry, index) => found.push(...unsupported(entry, `${path}.${key}[${index}]`)));
+  }
+  return found;
 }

@@ -49,6 +49,7 @@ export const visuals: Stage = {
           await adapter.ask<ShowAnswer>(recap.session, prompt, SHOW_SCHEMA, {
             copyId,
             model: recap.options.model ?? undefined,
+            signal: context.signal,
           })
         ).data,
       onRepair: (points, round) => context.note(`Asking the copy to repair the visual of ${points.map((index) => `point ${index + 1}`).join(" and ")}, attempt ${round}`),

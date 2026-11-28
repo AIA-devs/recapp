@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
-import { installSkill, isOurs, NotOurs, renderSkill, skillDir, skillText, uninstallSkill } from "./install.js";
+import { installSkill, isOurs, NotOurs, Refused, renderSkill, skillDir, skillText, uninstallSkill } from "./install.js";
 
 const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
 const roots: string[] = [];
@@ -35,8 +35,12 @@ test("the skill tells the agent to run recapp start, with this RECAPP as the fal
   assert.ok(isOurs(text));
   assert.match(text, /^---\nname: recapp\n/);
   assert.match(text, /Run `recapp start` in the project directory/);
-  assert.ok(text.includes(`\`${process.execPath} ${CLI} start\``));
-  assert.equal(renderSkill("run `npx recapp start`.", "/opt/my node/bin/node", "/r/cli.js"), "run `'/opt/my node/bin/node' /r/cli.js start`.");
+  assert.ok(text.includes(`\`${process.execPath} ${CLI} start\`, and if that is not found either, \`npx recapp start\``));
+  assert.equal(
+    renderSkill("run `npx recapp start`.", "/opt/my node/bin/node", "/r/cli.js"),
+    "run `'/opt/my node/bin/node' /r/cli.js start`, and if that is not found either, `npx recapp start`.",
+  );
+  assert.equal(renderSkill("run `npx recapp start`.", "/opt/n`ode/bin/node", "/r/cli.js"), "run `npx recapp start`.");
 });
 
 test("puts the skill in the user's folder or the project's", () => {
@@ -86,4 +90,49 @@ test("recapp install and uninstall work in a project and in the user's folder", 
   assert.equal(await exists(join(config, "skills", "recapp")), false);
   assert.match(cli(["uninstall", "--cwd", project, "--project"], root, config).out, /Removed the RECAPP skill/);
   assert.match(cli(["uninstall", "--project"], project, config).out, /Nothing to remove/);
+});
+
+async function fakeRepository(root: string): Promise<{ template: string; text: string }> {
+  const template = join(root, "repo", "skills", "recapp");
+  await mkdir(template, { recursive: true });
+  const text = "---\nname: recapp\ndescription: d\n---\nRun `recapp start`. If the command is not found, run `npx recapp start`.\n";
+  await writeFile(join(template, "SKILL.md"), text);
+  return { template, text };
+}
+
+test("refuses a linked skill folder, a linked SKILL.md and the repository's own folder, and leaves the template as it was", async () => {
+  const root = await temporary();
+  const { template, text } = await fakeRepository(root);
+  const linked = join(root, "config", "skills", "recapp");
+  await mkdir(join(root, "config", "skills"), { recursive: true });
+  await symlink(template, linked);
+  await assert.rejects(installSkill(linked, await skillText(), template), (error: unknown) => error instanceof Refused && /is a link/.test((error as Error).message));
+  await assert.rejects(uninstallSkill(linked, template), Refused);
+
+  const fileLinked = join(root, "project", ".claude", "skills", "recapp");
+  await mkdir(fileLinked, { recursive: true });
+  await symlink(join(template, "SKILL.md"), join(fileLinked, "SKILL.md"));
+  await assert.rejects(installSkill(fileLinked, await skillText(), template), /SKILL\.md is a link/);
+  await assert.rejects(uninstallSkill(fileLinked, template), /SKILL\.md is a link/);
+
+  const parentLinked = join(root, "other", "skills");
+  await mkdir(join(root, "other"), { recursive: true });
+  await symlink(join(root, "repo", "skills"), parentLinked);
+  await assert.rejects(installSkill(join(parentLinked, "recapp"), await skillText(), template), /RECAPP's own copy/);
+  await assert.rejects(uninstallSkill(template, template), /RECAPP's own copy/);
+  assert.equal(await readFile(join(template, "SKILL.md"), "utf8"), text);
+});
+
+test("recapp install and uninstall refuse a linked skill folder", async () => {
+  const root = await temporary();
+  const { template, text } = await fakeRepository(root);
+  const config = join(root, "config");
+  await mkdir(join(config, "skills"), { recursive: true });
+  await symlink(template, join(config, "skills", "recapp"));
+  for (const command of ["install", "uninstall"]) {
+    const result = cli([command], root, config);
+    assert.equal(result.code, 1, result.out);
+    assert.match(result.out, /is a link, so RECAPP leaves it alone/);
+  }
+  assert.equal(await readFile(join(template, "SKILL.md"), "utf8"), text);
 });

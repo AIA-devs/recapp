@@ -122,10 +122,12 @@ function summary(recap: Recap, running: boolean): RecapSummary {
 }
 
 let shuttingDown = false;
+const pipelines = new Set<AbortController>();
 
 async function shutdown(): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
+  for (const controller of pipelines) controller.abort();
   setTimeout(() => {
     killAllAppsNow();
     process.exit(1);
@@ -155,7 +157,12 @@ export async function serve(): Promise<void> {
     if (scope) recap.scope = scope;
     await store.save(recap);
     preparing.add(recap.id);
-    void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated)).finally(() => preparing.delete(recap.id));
+    const controller = new AbortController();
+    pipelines.add(controller);
+    void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated), controller.signal).finally(() => {
+      pipelines.delete(controller);
+      preparing.delete(recap.id);
+    });
     return recap;
   }
 

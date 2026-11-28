@@ -121,6 +121,7 @@ export const script: Stage = {
     const answer = await adapter.ask<ShowAnswer>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope?.kind === "changes", templates), SHOW_SCHEMA, {
       copyId: recap.copyId,
       model: recap.options.model ?? undefined,
+      signal: context.signal,
     });
     const show = writtenShow(answer.data);
     const dropped = showMode(recap.brief?.run) === "diagrams" ? withoutBrowserBeats(show) : 0;

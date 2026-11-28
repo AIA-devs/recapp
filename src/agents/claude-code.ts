@@ -420,10 +420,13 @@ export const claudeCode: AgentAdapter = {
   async ask<T>(session: SessionRef, prompt: string, schema: object, options: AskOptions = {}): Promise<AskResult<T>> {
     if (!enveloped(schema)) return (await askOnce(session, prompt, schema, options)) as AskResult<T>;
     const started = Date.now();
+    const deadline = started + (options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS);
     let copyId = options.copyId;
     let text = withShape(prompt, schema);
     for (let attempt = 0; ; attempt++) {
-      const reply = await askOnce(session, text, ENVELOPE_SCHEMA, { ...options, copyId });
+      const left = deadline - Date.now();
+      if (left <= 0) throw new Error(`Claude Code did not give an answer that fits within ${Math.round((deadline - started) / 1000)} s`);
+      const reply = await askOnce(session, text, ENVELOPE_SCHEMA, { ...options, copyId, timeoutMs: left });
       copyId = reply.copyId;
       const answer = (reply.data as { answer?: unknown } | null)?.answer;
       const problems = schemaProblems(answer, schema);

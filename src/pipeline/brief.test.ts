@@ -49,6 +49,18 @@ test("gives whole, up to a limit, the messages from before the thread was compac
   assert.equal(third, `[3] ${beginning(pasted)}`);
 });
 
+test("gives the summarized messages one budget, filled from the newest backwards", () => {
+  const long = (index: number) => ({ index, text: `${index}: ${"word ".repeat(1000)}`, timestamp: null, summarized: true });
+  const requests = [long(1), long(2), long(3), { index: 4, text: pasted, timestamp: null }];
+  const list = messageList(requests, 300, 9000);
+  const parts = list.split(/\n\n(?=\[\d+\] )/);
+  assert.equal(parts.length, 4);
+  assert.ok((parts[0]?.length ?? 0) < 400 && (parts[1]?.length ?? 0) > 4000 && (parts[2]?.length ?? 0) > 4000, parts.map((part) => part.length).join(","));
+  assert.ok((parts[3]?.length ?? 0) < 400);
+  const many = Array.from({ length: 300 }, (_, index) => long(index + 1));
+  assert.ok(messageList(many).length < 70_000 + 300 * 400, `${messageList(many).length} characters`);
+});
+
 test("asks for the list of messages the person did not write before the brief", () => {
   assert.equal(BRIEF_ANSWER_SCHEMA.required[0], "notWrittenByPerson");
   assert.deepEqual(Object.keys(BRIEF_ANSWER_SCHEMA.properties)[0], "notWrittenByPerson");

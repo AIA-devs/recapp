@@ -26,6 +26,7 @@ async function repair(context: StageContext, pointNumber: number, title: string,
     .ask<{ beats: Beat[] }>(recap.session, repairPrompt(pointNumber, title, beat, error), BEATS_SCHEMA, {
       copyId: recap.copyId,
       model: recap.options.model ?? undefined,
+      signal: context.signal,
     })
     .catch(() => null);
   return answer && answer.data.beats.length > 0 ? answer.data.beats : null;
