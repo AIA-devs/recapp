@@ -13,7 +13,7 @@ const FORM = `<!doctype html><html><head><title>Request</title><style>label,inpu
   <label for="phone">Phone</label><input id="phone" type="tel" value="123-456-7890">
   <label for="name">Name</label><input id="name">
   <label for="note">Note</label><textarea id="note">An old note</textarea>
-  <label for="kind">Kind</label><select id="kind"><option value="standard">Standard cleaning</option><option value="deep">Deep cleaning</option></select>
+  <label for="kind">Kind</label><select id="kind"><option value="standard">Standard cleaning</option><option value="deep">Deep cleaning</option><option value="renovation" disabled>After renovation</option></select>
   <label><input id="gift" type="checkbox"> Gift wrap</label>
   <div id="rich" contenteditable="true" aria-label="Message">Old message</div>
   <label for="count">Count</label><input id="count" type="number" value="2">
@@ -22,6 +22,12 @@ const FORM = `<!doctype html><html><head><title>Request</title><style>label,inpu
   <button type="submit">Send</button>
 </form>
 <p id="result"></p>
+<label for="photo">Photo</label><input id="photo" type="file">
+<button type="button" onclick="document.getElementById('photo').click()">Upload a photo</button>
+<label for="day">Day</label><input id="day" type="date">
+<style>.menu .drop{display:none}.menu:hover .drop{display:block}</style>
+<div class="menu"><span>More</span><ul class="drop"><li>Hidden item</li></ul></div>
+<button type="button" id="plain" onmouseenter="this.dataset.over = 'yes'">Plain button</button>
 <a href="/about">About us</a>
 <a href="https://example.test/elsewhere">Our partner</a>
 <a href="tel:+12125550147">Call us</a>
@@ -110,6 +116,7 @@ test("a long text and an editable block are replaced too", { skip: noBrowser }, 
   assert.equal(await valueOf("note"), "Two\nlines");
   await act("Writes a message", "fill", { find: "label", query: "Message", value: "A new message" });
   assert.equal(await textOf("rich"), "A new message");
+  assert.equal(await stage.peek('document.getElementById("rich").childNodes.length'), 1);
 });
 
 test("a field that does not end with the wanted text fails the step, and one the page rewrites ends as the page decided", { skip: noBrowser }, async () => {
@@ -147,6 +154,66 @@ test("a list is chosen from, a box is ticked and Enter sends the form, all witho
   await act("Clicks the name", "click", { find: "label", query: "Name" });
   await act("Presses Enter", "press", { value: "Enter" });
   assert.equal(await textOf("result"), "212-555-0147 | Ann | deep");
+});
+
+test("a click on a native list says that nothing opened and gives the list to draw", { skip: noBrowser }, async () => {
+  const options = [
+    { value: "standard", label: "Standard cleaning", disabled: false, selected: false },
+    { value: "deep", label: "Deep cleaning", disabled: false, selected: true },
+    { value: "renovation", label: "After renovation", disabled: true, selected: false },
+  ];
+  const found = await stage.link.send("find", { target: { find: "label", role: "", query: "Kind" } });
+  assert.deepEqual(found.options, ["Standard cleaning", "Deep cleaning", "After renovation"]);
+  assert.deepEqual(found.list?.options, options);
+  const clicked = await act("Opens the list", "click", { find: "label", query: "Kind" });
+  assert.equal(clicked.limit?.kind, "native-list");
+  assert.match(clicked.limit?.text ?? "", /cannot open a native list of options, so nothing opened/);
+  assert.deepEqual(clicked.limit?.list?.options, options);
+  assert.equal(clicked.limit?.list?.chosen, "Deep cleaning");
+  assert.deepEqual(clicked.limit?.list?.box, found.box);
+  assert.deepEqual(clicked.list, clicked.limit?.list);
+  assert.equal(await valueOf("kind"), "deep");
+  const seen = await stage.link.send("look", {});
+  assert.equal(seen.limit?.kind, "native-list");
+  assert.match(seen.aria, /- combobox "Kind"(?: \[focused\])?: Deep cleaning \[options: Standard cleaning \| Deep cleaning \| After renovation \(cannot be chosen\)\]/);
+  assert.equal((await stage.link.send("look", {})).limit, null);
+  const byLabel = await act("Clicks the word beside the list", "click", { find: "css", query: "label[for=kind]" });
+  assert.equal(byLabel.limit, null);
+  assert.equal(byLabel.list?.chosen, "Deep cleaning");
+  const bySpace = await act("Presses Space on the list", "press", { value: "Space" });
+  assert.equal(bySpace.limit?.kind, "native-list");
+  assert.deepEqual(bySpace.limit?.list?.options, options);
+  const byArrow = await act("Presses the arrow up", "press", { value: "ArrowUp" });
+  assert.equal(byArrow.limit, null);
+  assert.equal(byArrow.list?.chosen, "Standard cleaning");
+  assert.equal(await valueOf("kind"), "standard");
+  const chosen = await act("Chooses the deep cleaning", "select", { find: "label", query: "Kind", value: "deep" });
+  assert.equal(chosen.limit, null);
+  assert.equal(chosen.list?.chosen, "Deep cleaning");
+  assert.equal((await stage.link.send("look", {})).limit, null);
+});
+
+test("a file dialog, a picker of the browser and a menu that opens under the pointer are named as not done", { skip: noBrowser }, async () => {
+  const onField = await act("Clicks the file field", "click", { find: "css", query: "#photo" });
+  assert.equal(onField.limit?.kind, "file-dialog");
+  assert.match(onField.limit?.text ?? "", /cannot open the file dialog/);
+  const byButton = await act("Presses the upload button", "click", { find: "role", role: "button", query: "Upload a photo" });
+  assert.equal(byButton.limit?.kind, "file-dialog");
+  const byLabel = await act("Clicks the word Photo", "click", { find: "css", query: "label[for=photo]" });
+  assert.equal(byLabel.limit?.kind, "file-dialog");
+  await assert.rejects(act("Puts a file in", "fill", { find: "label", query: "Photo", value: "cat.png" }), (error: unknown) => error instanceof DriverFailure && error.code === "unsupported" && /file/.test(error.message));
+  const onDay = await act("Opens the calendar", "click", { find: "label", query: "Day" });
+  assert.equal(onDay.limit?.kind, "picker");
+  const filled = await act("Sets the day", "fill", { find: "label", query: "Day", value: "2026-12-24" });
+  assert.equal(filled.limit, null);
+  assert.equal(await valueOf("day"), "2026-12-24");
+  const overMenu = await act("Points at the menu", "hover", { find: "text", query: "More" });
+  assert.equal(overMenu.limit?.kind, "hover");
+  assert.equal(await stage.peek('getComputedStyle(document.querySelector(".drop")).display'), "none");
+  assert.equal((await stage.link.send("look", {})).limit?.kind, "hover");
+  const overButton = await act("Points at a plain button", "hover", { find: "role", role: "button", query: "Plain button" });
+  assert.equal(overButton.limit, null);
+  assert.equal(await stage.peek('document.getElementById("plain").dataset.over'), "yes");
 });
 
 test("a click that would leave the product is refused before it is made", { skip: noBrowser }, async () => {

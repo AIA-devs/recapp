@@ -121,6 +121,21 @@ test("acts on the page with the fields of a do beat, and keeps a picture of the 
   );
 });
 
+test("tells the copy first what an action could not really do, so it does not claim it", async () => {
+  const live = new FakeLivePage();
+  live.note = 'A script cannot open a native list of options, so nothing opened in the page. Do not say the list was opened.\nThe options of the list, in order:\n1. "Standard cleaning" [chosen now]';
+  const { tools: answer } = tools(live);
+  const acted = await answer.call("act_on_page", { action: "click", find: "label", query: "Kind of cleaning", text: "Opens the list" });
+  assert.equal(acted.isError, false);
+  assert.match(acted.text, /^Done: Opens the list\. The page is at [^\n]+\n\nWhat the last action could not do: A script cannot open a native list of options/);
+  assert.match(acted.text, /1\. "Standard cleaning" \[chosen now\]\n\nAddress: /);
+  live.note = null;
+  const looked = await answer.call("look_at_page", {});
+  assert.doesNotMatch(looked.text, /could not do/);
+  const offered = TOOLS.find((tool) => tool.name === "act_on_page")?.description ?? "";
+  assert.match(offered, /never say such a thing opened/);
+});
+
 test("keeps a goto on the product", async () => {
   const live = new FakeLivePage();
   const { tools: answer } = tools(live);
