@@ -107,3 +107,26 @@ test("going back exactly plays from the moment itself, when nothing happened in 
   assert.deepEqual(player.getState(), { time: 2500, status: "playing" });
   assert.equal(point.get(), null);
 });
+
+test("with a bridge set, going back hands it the moment to resume at instead of playing, except when the exact moment is asked for", () => {
+  const { player } = setup();
+  const bridged: number[] = [];
+  const point = new ReturnPoint(player, null, (time) => Math.floor(time / 1000) * 1000);
+  point.setBridge((target) => bridged.push(target));
+  player.seek(2600);
+  point.leave(2600);
+  point.back();
+  assert.deepEqual(bridged, [2000]);
+  assert.equal(point.get(), null);
+  assert.notEqual(player.getState().status, "playing");
+  point.leave(2600);
+  point.back(true);
+  assert.deepEqual(bridged, [2000]);
+  assert.equal(player.getState().status, "playing");
+  assert.equal(Math.round(player.getState().time), 2600);
+  player.pause();
+  point.setBridge(null);
+  point.leave(player.getState().time);
+  point.back();
+  assert.equal(player.getState().status, "playing");
+});

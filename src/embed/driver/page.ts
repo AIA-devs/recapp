@@ -8,6 +8,10 @@ export interface DriverConfig {
   quietMs: number;
   settleLimitMs: number;
   outlineLimit: number;
+  stalledMark: string;
+  alivePath: string;
+  aliveGapMs: number;
+  leavingLimitMs: number;
 }
 
 export interface DriverHandle {
@@ -30,6 +34,9 @@ export function driver(config: DriverConfig): void {
     if (framed) window.parent.postMessage(full, config.stageOrigin);
     else scope.__recappEvent?.(full as DriverEvent);
   };
+
+  const stalled = document.documentElement.getAttribute(config.stalledMark);
+  const nativeFetchForProbe = typeof window.fetch === "function" ? window.fetch.bind(window) : null;
 
   let inFlight = 0;
   let lastChange = performance.now();
@@ -60,9 +67,37 @@ export function driver(config: DriverConfig): void {
   };
   new MutationObserver(changed).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
 
+  let leavingSince: number | null = null;
+  const leavingSoon = (): boolean => leavingSince !== null && performance.now() - leavingSince < config.leavingLimitMs;
+  const startsLeaving = (): void => {
+    leavingSince = performance.now();
+  };
+  const navigation = (window as unknown as { navigation?: EventTarget }).navigation;
+  if (navigation && typeof navigation.addEventListener === "function") {
+    navigation.addEventListener("navigate", (event) => {
+      const about = event as Event & { destination?: { sameDocument?: boolean }; downloadRequest?: string | null; hashChange?: boolean };
+      if (about.destination?.sameDocument === false && !about.hashChange && (about.downloadRequest ?? null) === null) startsLeaving();
+    });
+  } else {
+    window.addEventListener("click", (event) => {
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(link instanceof HTMLAnchorElement) || link.target === "_blank" || link.hasAttribute("download")) return;
+      const to = link.href.split("#")[0];
+      setTimeout(() => {
+        if (!event.defaultPrevented && /^https?:/.test(link.href) && to !== location.href.split("#")[0]) startsLeaving();
+      }, 0);
+    });
+    window.addEventListener("submit", (event) => {
+      setTimeout(() => {
+        if (!event.defaultPrevented) startsLeaving();
+      }, 0);
+    });
+  }
+
   async function quiet(limitMs: number): Promise<boolean> {
     const started = performance.now();
     for (;;) {
+      if (leavingSoon()) return false;
       if (document.readyState === "complete" && inFlight <= 0 && performance.now() - lastChange >= config.quietMs) return true;
       if (performance.now() - started >= limitMs) return false;
       await sleep(25);
@@ -281,6 +316,45 @@ export function driver(config: DriverConfig): void {
     return matches(target)[0] ?? null;
   }
 
+  function shift(start: number, size: number, shownStart: number, shownSize: number): number {
+    const end = start + size;
+    const shownEnd = shownStart + shownSize;
+    const seen = Math.min(end, shownEnd) - Math.max(start, shownStart);
+    if (seen >= size - 0.5 || seen >= shownSize - 0.5) return 0;
+    if (seen <= 0) return start + size / 2 - (shownStart + shownSize / 2);
+    const farEdge = (end > shownEnd && size < shownSize) || (end < shownEnd && size > shownSize);
+    return farEdge ? end - shownEnd : start - shownStart;
+  }
+
+  function reveal(el: Element): void {
+    const native = (el as Element & { scrollIntoViewIfNeeded?: (center?: boolean) => void }).scrollIntoViewIfNeeded;
+    if (typeof native === "function") {
+      native.call(el, true);
+      return;
+    }
+    let pinned = styleOf(el).position === "fixed";
+    for (let box = el.parentElement; box && box !== document.documentElement && box !== document.body; box = box.parentElement) {
+      const style = styleOf(box);
+      if (/^(auto|scroll|hidden)$/.test(style.overflowX) || /^(auto|scroll|hidden)$/.test(style.overflowY)) {
+        const rect = el.getBoundingClientRect();
+        const around = box.getBoundingClientRect();
+        box.scrollBy({
+          left: shift(rect.left, rect.width, around.left + box.clientLeft, box.clientWidth),
+          top: shift(rect.top, rect.height, around.top + box.clientTop, box.clientHeight),
+          behavior: "instant",
+        });
+      }
+      if (style.position === "fixed") pinned = true;
+    }
+    if (pinned) return;
+    const rect = el.getBoundingClientRect();
+    window.scrollBy({
+      left: shift(rect.left, rect.width, 0, document.documentElement.clientWidth),
+      top: shift(rect.top, rect.height, 0, document.documentElement.clientHeight),
+      behavior: "instant",
+    });
+  }
+
   async function waitFor(target: Target, what: string): Promise<Element> {
     if (target.query === "") throw fail("failed", `The step "${what}" does not say what to act on`);
     const started = performance.now();
@@ -293,7 +367,7 @@ export function driver(config: DriverConfig): void {
         throw fail("failed", `"${target.query}" is not something the page can be searched for: ${error instanceof Error ? error.message : String(error)}`);
       }
       if (el && visible(el)) {
-        el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+        reveal(el);
         return el;
       }
       if (performance.now() - started > config.targetTimeoutMs) {
@@ -371,15 +445,101 @@ export function driver(config: DriverConfig): void {
     throw fail("covered", `Something else covers the target: ${what}`);
   }
 
+  let held: Element | null = null;
+
+  function focusEvents(el: Element, plain: string, bubbling: string, other: Element | null): void {
+    el.dispatchEvent(new FocusEvent(plain, { relatedTarget: other, composed: true }));
+    el.dispatchEvent(new FocusEvent(bubbling, { relatedTarget: other, bubbles: true, composed: true }));
+  }
+
+  function letGo(next: Element | null): void {
+    const was = held;
+    held = null;
+    if (was && was.isConnected && was !== next) focusEvents(was, "blur", "focusout", next);
+  }
+
+  function focusOn(el: HTMLElement): boolean {
+    if (document.activeElement !== el) el.focus({ preventScroll: true });
+    if (document.activeElement === el) {
+      letGo(el);
+      return true;
+    }
+    if (held === el) return false;
+    const from = held && held.isConnected ? held : null;
+    const really = document.activeElement;
+    if (really instanceof HTMLElement && really !== document.body) really.blur();
+    letGo(el);
+    held = el;
+    focusEvents(el, "focus", "focusin", from);
+    return false;
+  }
+
+  function unfocus(): void {
+    const really = document.activeElement;
+    if (really instanceof HTMLElement && really !== document.body) really.blur();
+    letGo(null);
+  }
+
+  function focused(): Element {
+    if (held && held.isConnected) return held;
+    return document.activeElement ?? document.body;
+  }
+
+  window.addEventListener(
+    "focusin",
+    (event) => {
+      if (event.isTrusted && held && event.target !== held) letGo(event.target instanceof Element ? event.target : null);
+    },
+    true,
+  );
+
+  function outside(address: string): string | null {
+    let to: URL;
+    try {
+      to = new URL(address, document.baseURI);
+    } catch {
+      return null;
+    }
+    if (/^(javascript|blob|data|about):$/.test(to.protocol)) return null;
+    if (!/^https?:$/.test(to.protocol)) return `a ${to.protocol.replace(/:$/, "")} address`;
+    return to.origin === location.origin ? null : to.origin;
+  }
+
+  function formLeads(form: HTMLFormElement, submitter: Element | null): string | null {
+    if ((submitter?.getAttribute("formmethod") ?? form.getAttribute("method") ?? "").toLowerCase() === "dialog") return null;
+    const action = submitter?.getAttribute("formaction") ?? form.getAttribute("action");
+    return action ? outside(action) : null;
+  }
+
+  function submitterOf(form: HTMLFormElement): HTMLElement | null {
+    for (const one of form.elements) {
+      const submits = (one instanceof HTMLButtonElement && one.type === "submit") || (one instanceof HTMLInputElement && /^(submit|image)$/.test(one.type));
+      if (submits && !(one as HTMLButtonElement).disabled) return one as HTMLElement;
+    }
+    return null;
+  }
+
+  function staysInside(el: Element): void {
+    const link = el.closest("a[href], area[href]");
+    const where = link ? outside(link.getAttribute("href") ?? "") : null;
+    if (where) throw fail("outside-product", `The link leads to ${where}, which is outside the product, so it was not followed`);
+    const button = el.closest("button, input[type=submit], input[type=image]");
+    const submits = (button instanceof HTMLButtonElement && button.type === "submit") || (button instanceof HTMLInputElement && /^(submit|image)$/.test(button.type));
+    const form = submits ? (button as HTMLButtonElement).form : null;
+    const sentTo = form ? formLeads(form, button) : null;
+    if (sentTo) throw fail("outside-product", `The form sends what was typed to ${sentTo}, which is outside the product, so it was not sent`);
+  }
+
   function click(el: Element): void {
     const hit = topAt(el);
+    staysInside(hit);
     const point = middle(el);
     hoverOver(hit, point);
     mouse(hit, "pointerdown", point, true);
     if (mouse(hit, "mousedown", point)) {
       const focus = focusTarget(hit) ?? focusTarget(el);
-      if (focus) focus.focus({ preventScroll: true });
-      else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      if (focus) focusOn(focus);
+      else unfocus();
     }
     mouse(hit, "pointerup", point, true);
     mouse(hit, "mouseup", point);
@@ -437,27 +597,39 @@ export function driver(config: DriverConfig): void {
     return el instanceof HTMLInputElement && TYPED.test(el.type);
   }
 
+  function textIn(el: Element): string {
+    if (typable(el)) return el.value;
+    return editable(el) ? (el.textContent ?? "") : "";
+  }
+
   function insert(el: Element, text: string): void {
     if (document.activeElement === el && document.execCommand("insertText", false, text)) return;
-    if (editable(el)) el.append(text);
-    else if (typable(el)) setValue(el, el.value + text);
-    else return;
+    if (!typable(el) && !editable(el)) return;
+    if (!el.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, cancelable: true, composed: true, data: text, inputType: "insertText" }))) return;
+    if (typable(el)) setValue(el, el.value + text);
+    else if (editable(el)) el.append(text);
     el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, data: text, inputType: "insertText" }));
   }
 
   function erase(el: Element, all: boolean): boolean {
-    if (document.activeElement !== el) return false;
-    if (all) {
-      if (typable(el)) el.select();
-      else document.execCommand("selectAll", false);
-    }
-    const before = typable(el) ? el.value : (el.textContent ?? "");
+    const before = textIn(el);
     if (before === "") return false;
-    if (!document.execCommand("delete", false) && typable(el)) {
-      setValue(el, all ? "" : el.value.slice(0, -1));
-      el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "deleteContentBackward" }));
+    if (document.activeElement === el) {
+      if (all) {
+        if (typable(el)) el.select();
+        else document.execCommand("selectAll", false);
+      }
+      if (document.execCommand("delete", false) && textIn(el) !== before && (!all || textIn(el) === "")) return true;
     }
+    const left = all ? "" : [...textIn(el)].slice(0, -1).join("");
+    if (typable(el)) setValue(el, left);
+    else if (editable(el)) el.textContent = left;
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "deleteContentBackward" }));
     return true;
+  }
+
+  function shortly(text: string): string {
+    return text.length > 80 ? `${text.slice(0, 80)}…` : text;
   }
 
   async function fill(el: Element, value: string, id: number, pace: Pace): Promise<void> {
@@ -466,14 +638,16 @@ export function driver(config: DriverConfig): void {
     const picker = field instanceof HTMLInputElement && !TYPED.test(field.type) ? field : null;
     if (!picker && !typable(field) && !editable(field)) throw fail("unsupported", "The target is not something text can be typed into");
     if ((field as HTMLInputElement).disabled || (field as HTMLInputElement).readOnly) throw fail("failed", "The field does not take input now");
-    (field as HTMLElement).focus({ preventScroll: true });
+    focusOn(field as HTMLElement);
     if (picker) {
       setValue(picker, value);
+      if (picker.value !== value) throw fail("failed", `The field does not take "${shortly(value)}": it holds "${shortly(picker.value)}"`);
       picker.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       picker.dispatchEvent(new Event("change", { bubbles: true }));
       return;
     }
     if (erase(field, true)) {
+      if (textIn(field) !== "") throw fail("failed", `The field could not be emptied before typing: it still holds "${shortly(textIn(field))}"`);
       tell({ event: "typed", id, key: "Backspace" });
       if (pace === "show") await sleep(config.keyGapMs * 3);
     }
@@ -487,7 +661,20 @@ export function driver(config: DriverConfig): void {
       tell({ event: "typed", id, key: char });
       if (pace === "show") await sleep(config.keyGapMs);
     }
-    if (typable(field)) field.dispatchEvent(new Event("change", { bubbles: true }));
+    if (typable(field)) {
+      const wanted = field instanceof HTMLInputElement ? value.replace(/[\r\n]/g, "") : value.replace(/\r\n?/g, "\n");
+      if (textIn(field) !== wanted) {
+        setValue(field, wanted);
+        const taken = textIn(field);
+        if (taken !== wanted) throw fail("failed", `The field did not take the text: it holds "${shortly(taken)}" and not "${shortly(wanted)}"`);
+        field.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, data: wanted, inputType: "insertReplacementText" }));
+      }
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    } else if (editable(field) && norm(field.innerText) !== norm(value)) {
+      field.textContent = value;
+      field.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, data: value, inputType: "insertReplacementText" }));
+      if (norm(field.innerText) !== norm(value)) throw fail("failed", `The field did not take the text: it holds "${shortly(norm(field.innerText))}"`);
+    }
   }
 
   function optionsOf(select: HTMLSelectElement): string[] {
@@ -501,10 +688,11 @@ export function driver(config: DriverConfig): void {
     const option = options.find((one) => one.value === value) ?? options.find((one) => norm(one.label || one.textContent) === norm(value)) ?? options.find((one) => has(one.label || one.textContent, value));
     if (!option) throw fail("not-found", `The list has no option "${value}"`);
     if (option.disabled || select.disabled) throw fail("failed", `The option "${value}" cannot be chosen now`);
-    select.focus({ preventScroll: true });
+    focusOn(select);
     if (select.multiple) for (const one of options) one.selected = one === option;
     else setValue(select, option.value);
     option.selected = true;
+    if (select.selectedOptions[0] !== option) throw fail("failed", `The list did not take the option "${value}"`);
     select.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     select.dispatchEvent(new Event("change", { bubbles: true }));
     return norm(option.label || option.textContent);
@@ -518,20 +706,25 @@ export function driver(config: DriverConfig): void {
 
   function press(value: string): void {
     const chord = chordOf(value);
-    const el = document.activeElement ?? document.body;
+    const el = focused();
     const name = chord.key;
     const command = chord.ctrlKey || chord.metaKey;
     if (key(el, "keydown", chord)) {
       const text = typable(el) || editable(el);
       if (name === "Enter" && !command) {
-        if (el.matches("button, a[href], summary, input[type=submit], input[type=button], input[type=reset], input[type=image]")) (el as HTMLElement).click();
-        else if (el instanceof HTMLTextAreaElement || editable(el)) insert(el, "\n");
+        if (el.matches("button, a[href], summary, input[type=submit], input[type=button], input[type=reset], input[type=image]")) {
+          staysInside(el);
+          (el as HTMLElement).click();
+        } else if (el instanceof HTMLTextAreaElement || editable(el)) insert(el, "\n");
         else if (el instanceof HTMLInputElement && el.form) {
-          const submitter = el.form.querySelector<HTMLElement>("button:not([type]), button[type=submit], input[type=submit], input[type=image]");
+          const submitter = submitterOf(el.form);
+          const sentTo = formLeads(el.form, submitter);
+          if (sentTo) throw fail("outside-product", `The form sends what was typed to ${sentTo}, which is outside the product, so it was not sent`);
           if (submitter) submitter.click();
           else el.form.requestSubmit();
         }
       } else if (name === " " && el.matches("button, summary, input[type=checkbox], input[type=radio], input[type=submit], input[type=button]")) {
+        staysInside(el);
         (el as HTMLElement).click();
       } else if (name === "Backspace" || name === "Delete") {
         if (text) erase(el, false);
@@ -539,7 +732,7 @@ export function driver(config: DriverConfig): void {
         const stops = tabStops();
         const at = stops.indexOf(el as HTMLElement);
         const next = stops[(at + (chord.shiftKey ? -1 : 1) + stops.length) % Math.max(stops.length, 1)];
-        next?.focus();
+        if (next) focusOn(next);
       } else if (name === "Escape") {
         const dialog = el.closest("dialog[open]") ?? document.querySelector("dialog[open]");
         if (dialog instanceof HTMLDialogElement && dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
@@ -614,7 +807,7 @@ export function driver(config: DriverConfig): void {
         if (child.getAttribute("aria-expanded")) line += child.getAttribute("aria-expanded") === "true" ? " [expanded]" : " [collapsed]";
         if (child.getAttribute("aria-selected") === "true" || (child instanceof HTMLOptionElement && child.selected)) line += " [selected]";
         if ((child as HTMLInputElement).disabled === true || child.getAttribute("aria-disabled") === "true") line += " [disabled]";
-        if (document.activeElement === child) line += " [focused]";
+        if (focused() === child) line += " [focused]";
         if (child instanceof HTMLInputElement || child instanceof HTMLTextAreaElement) {
           if (/^(textbox|searchbox|spinbutton|slider|combobox)$/.test(role) && child.value !== "") line += `: ${child.type === "password" ? "•".repeat(child.value.length) : child.value}`;
         } else if (child instanceof HTMLSelectElement) {
@@ -652,10 +845,13 @@ export function driver(config: DriverConfig): void {
     }
     changed();
     const settled = await quiet(config.settleLimitMs);
-    return { box, quiet: settled, navigating: false, chosen, ...place() };
+    return { box, quiet: settled, navigating: leavingSoon(), chosen, ...place() };
   }
 
   async function run(command: Command): Promise<object> {
+    if (stalled !== null && command.type !== "ping" && command.type !== "reload") {
+      throw fail("gone", "The product is not answering, so there is no page of it to act on; its page opens by itself as soon as it answers");
+    }
     switch (command.type) {
       case "find": {
         const el = await waitFor(command.target, command.target.query);
@@ -800,10 +996,25 @@ export function driver(config: DriverConfig): void {
   const ready = (): void => {
     if (announced) return;
     announced = true;
+    if (stalled !== null) {
+      tell({ event: "stalled", url: place().url, reason: stalled });
+      const probe = (): void => {
+        const asked = nativeFetchForProbe ? nativeFetchForProbe(config.alivePath, { cache: "no-store" }) : Promise.reject(new Error("no fetch"));
+        asked.then(
+          (answer) => {
+            if (answer.status === 204) location.replace(location.href);
+            else setTimeout(probe, config.aliveGapMs);
+          },
+          () => setTimeout(probe, config.aliveGapMs),
+        );
+      };
+      setTimeout(probe, config.aliveGapMs);
+      return;
+    }
     lastPlace = place().url;
     tell({ event: "ready", ...place() });
   };
-  if (document.readyState === "complete") ready();
+  if (document.readyState === "complete" || stalled !== null) ready();
   else {
     window.addEventListener("load", ready);
     document.addEventListener("DOMContentLoaded", () => setTimeout(ready, 5000));

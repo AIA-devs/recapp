@@ -5,6 +5,7 @@ import { after, afterEach, before, mock, test } from "node:test";
 import { WebSocket } from "ws";
 import { Access } from "../access.js";
 import type { Input } from "./input.js";
+import { FrameRoom } from "./frames.js";
 import { attachLive, FrameSender, type Watched, type Watcher } from "./routes.js";
 import { ASLEEP, type LiveStatus } from "./status.js";
 
@@ -14,6 +15,7 @@ const COOKIE = `recapp_key_4821=${KEY}`;
 const READY: LiveStatus = { ...ASLEEP, state: "ready", snapshotId: 3, url: "http://localhost:4000/" };
 
 class FakeSession implements Watched {
+  readonly frames = new FrameRoom();
   current: LiveStatus = { ...ASLEEP };
   watchers = new Set<Watcher>();
   calls: string[] = [];
@@ -103,7 +105,7 @@ after(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-function call(method: string, path: string, headers: Record<string, string> = {}): Promise<{ code: number; body: string }> {
+function call(method: string, path: string, headers: Record<string, string> = {}, sending = ""): Promise<{ code: number; body: string }> {
   return new Promise((resolve, reject) => {
     const sent = request({ host: "127.0.0.1", port, method, path, headers }, (res) => {
       let body = "";
@@ -111,7 +113,7 @@ function call(method: string, path: string, headers: Record<string, string> = {}
       res.on("end", () => resolve({ code: res.statusCode ?? 0, body }));
     });
     sent.on("error", reject);
-    sent.end();
+    sent.end(sending);
   });
 }
 
@@ -123,9 +125,9 @@ interface Client {
   frames: Buffer[];
 }
 
-function connect(headers: Record<string, string> = {}): Promise<Client> {
+function connect(headers: Record<string, string> = {}, query = ""): Promise<Client> {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(`ws://127.0.0.1:${port}${live}/stream`, { headers });
+    const socket = new WebSocket(`ws://127.0.0.1:${port}${live}/stream${query}`, { headers });
     sockets.push(socket);
     const client: Client = { socket, texts: [], frames: [] };
     socket.on("message", (data, isBinary) => {
@@ -398,6 +400,40 @@ test("the page in a frame asks for the product's data to be put back, and hears 
   assert.equal((await call("GET", `${live}/reset`)).code, 405);
   assert.equal((await call("POST", `${live}/reset`, { "x-forwarded-for": "203.0.113.9" })).code, 403);
   assert.deepEqual(session.calls, ["put back", "put back"]);
+});
+
+test("a page in a frame joins over the stream without pictures, says when it is ready, and answers the copy's commands", async () => {
+  session.current = READY;
+  const client = await connect({}, "?role=frame");
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.deepEqual([client.texts.length, client.frames.length, session.watchers.size], [0, 0, 0], "it is not a watcher, so it gets no status and no screencast");
+  assert.equal(session.frames.current(), null);
+  client.socket.send(JSON.stringify({ type: "frame", ready: true }));
+  await until("the page to be ready", () => session.frames.current() !== null);
+  const host = session.frames.current();
+  assert.ok(host);
+
+  const looking = session.frames.look(host);
+  await until("the command", () => client.texts.length === 1);
+  assert.deepEqual(client.texts[0], { type: "page", id: 1, command: "look" });
+  client.socket.send(JSON.stringify({ type: "paged", id: 1, ok: true, result: { url: "/#request", title: "Clean Home", aria: "- heading" } }));
+  assert.deepEqual(await looking, { url: "/#request", title: "Clean Home", aria: "- heading" });
+
+  const serializing = session.frames.serialize(host);
+  await until("the second command", () => client.texts.length === 2);
+  const html = `<!doctype html><p>${"x".repeat(200_000)}</p>`;
+  const posted = await call("POST", `${live}/paged`, { "content-type": "application/json" }, JSON.stringify({ id: 2, ok: true, result: { url: "/", title: "", html } }));
+  assert.deepEqual([posted.code, JSON.parse(posted.body)], [200, { taken: true }]);
+  assert.equal((await serializing).html, html, "a page too large for the stream comes back by POST");
+
+  assert.equal((await call("POST", `${live}/paged`, {}, "nonsense")).code, 400);
+  assert.deepEqual(JSON.parse((await call("POST", `${live}/paged`, {}, JSON.stringify({ id: 7, ok: true, result: {} }))).body), { taken: false });
+  assert.equal((await call("POST", `${live}/paged`, { "x-forwarded-for": "203.0.113.9" }, JSON.stringify({ id: 7, ok: true, result: {} }))).code, 403);
+
+  const acting = session.frames.act(host, { text: "Send", action: "click", find: "role", role: "button", query: "Send", value: "" }, "show");
+  client.socket.close();
+  await assert.rejects(acting, /closed the page/);
+  await until("the page to leave", () => session.frames.current() === null);
 });
 
 test("the page in a frame keeps the session awake with a POST, and only with the key", async () => {
