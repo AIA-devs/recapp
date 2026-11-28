@@ -1,23 +1,25 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import type { IncomingMessage } from "node:http";
+import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { hostname } from "node:os";
 import { join } from "node:path";
 
 export const KEY_FILE = "viewer-key";
-export const KEY_COOKIE = "recapp_key";
 export const KEY_PARAMETER = "k";
+export const FORWARDING_HEADERS = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip", "via"];
 
 const KEY = /^[a-f0-9]{64}$/;
 const LOOPBACK = /^(?:127(?:\.\d{1,3}){3}|::1|::ffff:127(?:\.\d{1,3}){3})$/;
 const WILDCARDS = new Set(["", "0.0.0.0", "::", "[::]"]);
 const COOKIE_MAX_AGE_S = 365 * 24 * 60 * 60;
+const PRIVATE = 0o600;
 
 export type Verdict = { allowed: true } | { allowed: false; status: 403; message: string };
 
 export interface AccessOptions {
   key: string;
   listenHost: string;
+  port: number;
   publicUrl?: string | null;
   machineName?: string;
 }
@@ -30,6 +32,10 @@ interface Endpoint {
 export function fromThisMachine(socket: Endpoint): boolean {
   const remote = socket.remoteAddress ?? "";
   return LOOPBACK.test(remote) || (remote !== "" && remote === socket.localAddress);
+}
+
+export function forwarded(req: Pick<IncomingMessage, "headers">): boolean {
+  return FORWARDING_HEADERS.some((name) => req.headers[name] !== undefined);
 }
 
 export function hostName(header: string | undefined): string | null {
@@ -49,22 +55,32 @@ function sameKey(expected: string, given: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function cookieValue(header: string | undefined, name: string): string | null {
+function cookieValues(header: string | undefined, name: string): string[] {
+  const values: string[] = [];
   for (const part of (header ?? "").split(";")) {
     const index = part.indexOf("=");
-    if (index !== -1 && part.slice(0, index).trim() === name) return part.slice(index + 1).trim();
+    if (index !== -1 && part.slice(0, index).trim() === name) values.push(part.slice(index + 1).trim());
   }
-  return null;
+  return values;
+}
+
+async function keepPrivate(path: string): Promise<void> {
+  const mode = (await stat(path)).mode & 0o777;
+  if (mode !== PRIVATE) await chmod(path, PRIVATE);
 }
 
 export async function loadKey(home: string): Promise<string> {
   const path = join(home, KEY_FILE);
   const existing = (await readFile(path, "utf8").catch(() => "")).trim();
-  if (KEY.test(existing)) return existing;
+  if (KEY.test(existing)) {
+    await keepPrivate(path);
+    return existing;
+  }
   await mkdir(home, { recursive: true });
   const key = randomBytes(32).toString("hex");
   try {
-    await writeFile(path, `${key}\n`, { mode: 0o600, flag: existing === "" ? "wx" : "w" });
+    await writeFile(path, `${key}\n`, { mode: PRIVATE, flag: existing === "" ? "wx" : "w" });
+    await keepPrivate(path);
     return key;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -78,6 +94,7 @@ export class Access {
   private readonly hosts = new Set<string>(["localhost", "127.0.0.1", "[::1]"]);
   private readonly publicHost: string | null;
   private readonly secure: boolean;
+  readonly cookieName: string;
 
   constructor(private readonly options: AccessOptions) {
     const machine = hostName(options.machineName ?? hostname());
@@ -90,10 +107,11 @@ export class Access {
     this.publicHost = publicUrl ? publicUrl.hostname.toLowerCase().replace(/\.$/, "") : null;
     if (this.publicHost) this.hosts.add(this.publicHost);
     this.secure = publicUrl?.protocol === "https:";
+    this.cookieName = `recapp_key_${options.port}`;
   }
 
-  static async open(home: string, listenHost: string, publicUrl: string | null = process.env.RECAPP_PUBLIC_URL ?? null): Promise<Access> {
-    return new Access({ key: await loadKey(home), listenHost, publicUrl });
+  static async open(home: string, listenHost: string, port: number, publicUrl: string | null = process.env.RECAPP_PUBLIC_URL ?? null): Promise<Access> {
+    return new Access({ key: await loadKey(home), listenHost, port, publicUrl });
   }
 
   get key(): string {
@@ -105,10 +123,14 @@ export class Access {
     return name !== null && this.hosts.has(name);
   }
 
+  local(req: IncomingMessage): boolean {
+    return fromThisMachine(req.socket) && !forwarded(req) && hostName(req.headers.host) !== this.publicHost;
+  }
+
   hasKey(req: IncomingMessage): boolean {
     const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
-    const given = bearer ?? cookieValue(req.headers.cookie, KEY_COOKIE);
-    return given !== null && given !== undefined && sameKey(this.options.key, given);
+    if (bearer !== undefined && sameKey(this.options.key, bearer)) return true;
+    return cookieValues(req.headers.cookie, this.cookieName).some((value) => sameKey(this.options.key, value));
   }
 
   check(req: IncomingMessage, needsKey = true): Verdict {
@@ -116,10 +138,19 @@ export class Access {
     if (!this.knownHost(host)) {
       return { allowed: false, status: 403, message: `RECAPP does not answer for the address "${host ?? ""}". Open it by this machine's name, localhost, or the address in RECAPP_PUBLIC_URL.` };
     }
-    if (!needsKey) return { allowed: true };
-    const local = fromThisMachine(req.socket) && hostName(host) !== this.publicHost;
-    if (local || this.hasKey(req)) return { allowed: true };
+    if (!needsKey || this.local(req) || this.hasKey(req)) return { allowed: true };
     return { allowed: false, status: 403, message: "From another machine, RECAPP needs its viewer key. Open the link that recapp start printed." };
+  }
+
+  localOnly(req: IncomingMessage): Verdict {
+    const known = this.check(req, false);
+    if (!known.allowed) return known;
+    if (!this.local(req)) return { allowed: false, status: 403, message: "This action is only available on the machine RECAPP runs on" };
+    const origin = req.headers.origin;
+    if (origin !== undefined && !(URL.canParse(origin) && new URL(origin).host === req.headers.host)) {
+      return { allowed: false, status: 403, message: "Cross-site requests are not accepted" };
+    }
+    return { allowed: true };
   }
 
   link(url: string): string {
@@ -128,13 +159,23 @@ export class Access {
     return address.toString();
   }
 
-  admit(url: URL): { location: string; cookie: string } | null {
+  admission(url: URL): { location: string; cookie: string } | null {
+    if (url.pathname.startsWith("/api/")) return null;
     const given = url.searchParams.get(KEY_PARAMETER);
     if (given === null || !sameKey(this.options.key, given)) return null;
     const clean = new URL(url.toString());
     clean.searchParams.delete(KEY_PARAMETER);
-    const cookie = [`${KEY_COOKIE}=${this.options.key}`, "Path=/", "HttpOnly", "SameSite=Strict", `Max-Age=${COOKIE_MAX_AGE_S}`];
+    const cookie = [`${this.cookieName}=${this.options.key}`, "Path=/", "HttpOnly", "SameSite=Strict", `Max-Age=${COOKIE_MAX_AGE_S}`];
     if (this.secure) cookie.push("Secure");
     return { location: `${clean.pathname}${clean.search}`, cookie: cookie.join("; ") };
+  }
+
+  admit(req: IncomingMessage, res: ServerResponse): boolean {
+    if (req.method !== "GET" && req.method !== "HEAD") return false;
+    const admitted = this.admission(new URL(req.url ?? "/", "http://recapp.local"));
+    if (!admitted) return false;
+    res.writeHead(303, { location: admitted.location, "set-cookie": admitted.cookie, "cache-control": "no-store" });
+    res.end();
+    return true;
   }
 }

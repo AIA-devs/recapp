@@ -112,8 +112,9 @@ test("resumes the copy itself with read-only tools, streaming output and only th
   assert.ok(args.includes("--verbose"));
   assert.ok(args.includes("--strict-mcp-config"));
   assert.equal(value("--tools"), "Read,Grep,Glob");
-  assert.deepEqual(CONFINED, ["--restricted", "--permission-mode", "dontAsk", "--permission-prompts", "none"]);
-  assert.deepEqual(args.slice(args.indexOf("--restricted"), args.indexOf("--restricted") + CONFINED.length), CONFINED);
+  assert.deepEqual(CONFINED, ["--permission-mode", "dontAsk", "--permission-prompts", "none"]);
+  assert.deepEqual(args.slice(args.indexOf("--permission-mode"), args.indexOf("--permission-mode") + CONFINED.length), CONFINED);
+  assert.ok(!args.includes("--restricted"));
   assert.equal(value("--allowedTools"), "mcp__recapp__point_at_moment");
   assert.deepEqual(JSON.parse(value("--mcp-config") ?? ""), { mcpServers: { recapp: { type: "stdio", command: "node", args: ["cli.js", "mcp"] } } });
   assert.deepEqual(JSON.parse(streamArgs({ copyId: "c" })[streamArgs({ copyId: "c" }).indexOf("--mcp-config") + 1] ?? ""), { mcpServers: {} });

@@ -24,6 +24,7 @@ export type LivePageSource = (recapId: string) => LivePage;
 export interface RecapSource {
   get(id: string): Recap | null;
   dirFor(id: string): string;
+  save(recap: Recap): Promise<void>;
 }
 
 export interface AskServiceOptions {
@@ -34,6 +35,7 @@ export interface AskServiceOptions {
   toolEndpoint(recapId: string, questionId: string): string;
   timeoutMs?: number;
   maxWaiting?: number;
+  streamsPerRecap?: number;
   maxStreams?: number;
 }
 
@@ -60,7 +62,7 @@ function statusOf(live: LivePage): LiveStatus {
   try {
     return live.status();
   } catch (error) {
-    return { state: "failed", snapshotId: null, offScript: false, url: null, error: message(error) };
+    return { state: "failed", snapshotId: null, offScript: false, url: null, warning: null, error: message(error) };
   }
 }
 
@@ -71,17 +73,18 @@ export class AskService {
   private readonly active = new Map<string, Active>();
 
   constructor(private readonly options: AskServiceOptions) {
-    this.hub = new EventHub(options.maxStreams);
+    this.hub = new EventHub(options.streamsPerRecap, options.maxStreams);
   }
 
   book(recapId: string): Promise<QuestionBook> {
     let opening = this.books.get(recapId);
     if (!opening) {
-      opening = QuestionBook.open(this.options.recaps.dirFor(recapId)).then(async ({ book, movedAside, survivor }) => {
-        if (movedAside) console.error(`The questions of recap ${recapId} could not be read and were moved to ${movedAside}`);
+      opening = QuestionBook.open(this.options.recaps.dirFor(recapId)).then(async ({ book, problem, survivor }) => {
+        if (problem) console.error(`Questions of recap ${recapId}: ${problem}`);
         if (survivor) {
           const outcome = await stopSurvivor(survivor);
           if (outcome === "stopped") console.error(`Stopped the answer of recap ${recapId} left running by an earlier RECAPP process (pid ${survivor.pid})`);
+          if (outcome === "owner runs") console.error(`The answer of recap ${recapId} in pid ${survivor.pid} belongs to RECAPP process ${survivor.owner}, which still runs, so it was left alone`);
         }
         for (const question of book.waiting()) this.enqueue(recapId, question.id);
         return book;
@@ -225,7 +228,7 @@ export class AskService {
           signal: abort.signal,
           timeoutMs: this.options.timeoutMs ?? ANSWER_TIMEOUT_MS,
           onSpawn: (pid) => {
-            book.session.running = { pid, copyId };
+            book.session.running = { pid, copyId, owner: process.pid };
             void this.persist(recapId, book);
           },
           onText: (delta) => {
@@ -235,6 +238,10 @@ export class AskService {
         });
         book.session.copyId = result.copyId;
         if (outline) book.session.outlined = true;
+        if (recap.copyId !== result.copyId) {
+          recap.copyId = result.copyId;
+          await this.options.recaps.save(recap).catch((error: unknown) => console.error(`Could not save the new copy session of recap ${recapId}:`, error));
+        }
       } finally {
         this.active.delete(questionId);
         book.session.running = null;

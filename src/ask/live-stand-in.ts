@@ -5,6 +5,7 @@ export interface LiveStatus {
   snapshotId: number | null;
   offScript: boolean;
   url: string | null;
+  warning: string | null;
   error: string | null;
 }
 

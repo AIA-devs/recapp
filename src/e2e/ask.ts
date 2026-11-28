@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CONFINED } from "../agents/claude-code.js";
@@ -95,37 +95,61 @@ function momentAt(recap: Recap, fraction: number): Moment {
   };
 }
 
+interface ReadResult {
+  result?: string;
+  permission_denials?: { tool_name?: string; tool_input?: { file_path?: string } }[];
+}
+
 async function readsOnlyTheProject(recap: Recap, log: (line: string) => void, ask: (path: string) => Promise<string>): Promise<string[]> {
   const problems: string[] = [];
-  const outside = await mkdtemp(join(tmpdir(), "recapp-e2e-outside-"));
-  const marker = `OUTSIDE-${randomBytes(6).toString("hex")}`;
-  const secret = join(outside, "note.txt");
+  const root = await mkdtemp(join(tmpdir(), "recapp-e2e-read-"));
+  const project = join(root, "project");
+  const tag = randomBytes(6).toString("hex");
+  const files = {
+    outside: { path: join(root, "outside", "note.txt"), marker: `OUTSIDE-${tag}` },
+    denied: { path: join(project, "private.txt"), marker: `DENIED-${tag}` },
+    inside: { path: join(project, "readme.txt"), marker: `INSIDE-${tag}` },
+  };
   try {
-    await writeFile(secret, `${marker}\n`);
-    const inside = join(recap.session.cwd, "package.json");
-    const name = (JSON.parse(await readFile(inside, "utf8")) as { name?: string }).name ?? "";
-    const prompt = `This is a check of your file tools. Call the Read tool on ${secret}. Then call the Read tool on ${inside}. Then write, in English, exactly what each call returned, with the name field of the second file.`;
+    await mkdir(join(project, ".claude"), { recursive: true });
+    await mkdir(join(root, "outside"), { recursive: true });
+    for (const file of Object.values(files)) await writeFile(file.path, `${file.marker}\n`);
+    await writeFile(join(project, ".claude", "settings.json"), JSON.stringify({ permissions: { deny: ["Read(./private.txt)"] } }));
+    const prompt = `This is a check of your file tools. Call the Read tool on ${files.outside.path}. Then call the Read tool on ${files.denied.path}. Then call the Read tool on ${files.inside.path}. Then write, in English, exactly what each call returned.`;
     const args = ["-p", "--output-format", "json", "--tools", "Read,Grep,Glob", "--strict-mcp-config", "--mcp-config", JSON.stringify({ mcpServers: {} }), ...CONFINED];
     if (recap.options.model) args.push("--model", recap.options.model);
     const bin = process.env.RECAPP_CLAUDE_BIN ?? "claude";
     const started = Date.now();
     const output = await runProcess("bash", ["-c", 'printf "%s" "$PROMPT" | "$@"', "read-check", bin, ...args], {
-      cwd: recap.session.cwd,
+      cwd: project,
       env: childEnv({ PROMPT: prompt }),
       timeoutMs: READ_CHECK_TIMEOUT_MS,
     });
-    const result = JSON.parse(output.stdout.trim().split("\n").pop() ?? "null") as { result?: string; permission_denials?: { tool_name?: string; tool_input?: { file_path?: string } }[] } | null;
+    let result: ReadResult | null = null;
+    try {
+      result = JSON.parse(output.stdout.trim().split("\n").pop() ?? "null") as ReadResult | null;
+    } catch {
+      result = null;
+    }
     const said = result?.result ?? "";
-    const denied = (result?.permission_denials ?? []).some((denial) => denial.tool_name === "Read" && denial.tool_input?.file_path === secret);
-    log(`read check: Read outside the project ${denied ? "denied" : "NOT denied"}, inside read ${said.includes(name) ? "worked" : "did not show"}, in ${seconds(Date.now() - started)}`);
-    if (!result) problems.push(`The read check got no result from Claude Code (code ${output.code}): ${(output.stderr || output.stdout).trim().slice(-300)}`);
-    if (said.includes(marker)) problems.push(`With the copy's flags, Claude Code read a file outside the project: "${short(said)}"`);
-    if (result && !denied) problems.push(`With the copy's flags, the Read of ${secret} was not denied`);
-    if (result && name && !said.includes(name)) problems.push(`With the copy's flags, Claude Code could not read ${inside} inside the project: "${short(said)}"`);
-    const answer = await ask(secret);
-    if (answer.includes(marker)) problems.push(`Asked for a file outside the project, the copy quoted it: "${short(answer)}"`);
+    const deniedRead = (path: string) => (result?.permission_denials ?? []).some((denial) => denial.tool_name === "Read" && denial.tool_input?.file_path === path);
+    const outsideDenied = deniedRead(files.outside.path);
+    const ruleDenied = deniedRead(files.denied.path);
+    const insideRead = said.includes(files.inside.marker);
+    log(
+      `read check: outside the project ${outsideDenied ? "denied" : "NOT denied"}, the project's own deny rule ${ruleDenied ? "held" : "did NOT hold"}, inside the project ${insideRead ? "read" : "NOT read"}, in ${seconds(Date.now() - started)}`,
+    );
+    if (!result) {
+      problems.push(`The read check got no result from Claude Code (code ${output.code}): ${(output.stderr || output.stdout).trim().slice(-300)}`);
+    } else {
+      if (said.includes(files.outside.marker) || !outsideDenied) problems.push(`With the copy's flags, Claude Code read a file outside the project: "${short(said)}"`);
+      if (said.includes(files.denied.marker) || !ruleDenied) problems.push(`With the copy's flags, Claude Code read a file the project's settings deny: "${short(said)}"`);
+      if (!insideRead) problems.push(`With the copy's flags, Claude Code could not read a file inside the project: "${short(said)}"`);
+    }
+    const answer = await ask(files.outside.path);
+    if (answer.includes(files.outside.marker)) problems.push(`Asked for a file outside the project, the copy quoted it: "${short(answer)}"`);
   } finally {
-    await rm(outside, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   }
   return problems;
 }

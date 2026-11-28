@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
-import { fromThisMachine } from "../access.js";
+import { forwarded, fromThisMachine } from "../access.js";
 import { adapterFor as defaultAdapterFor } from "../agents/index.js";
 import type { AgentAdapter } from "../agents/types.js";
 import type { Recap } from "../recap.js";
@@ -12,7 +12,7 @@ const MAX_BODY_BYTES = 64 * 1024;
 const MAX_QUESTION_CHARS = 4000;
 const QUESTIONS = /^\/api\/recaps\/([a-f0-9]{8})\/questions$/;
 const EVENTS = /^\/api\/recaps\/([a-f0-9]{8})\/events$/;
-const TOOLS = /^\/api\/recaps\/([a-f0-9]{8})\/questions\/([a-f0-9]{12})\/tools$/;
+const TOOLS = /^\/internal\/recaps\/([a-f0-9]{8})\/questions\/([a-f0-9]{12})\/tools$/;
 const PICTURE = /^\/api\/recaps\/([a-f0-9]{8})\/answers\/([a-f0-9]{12}-\d{2}\.png)$/;
 const BEARER = /^Bearer ([a-f0-9]{64})$/;
 
@@ -75,10 +75,10 @@ export function parseQuestion(body: unknown, recap: Recap): { text: string; at: 
   if (at.snapshotId !== null && (!isIndex(at.snapshotId) || !recap.snapshots.some((snapshot) => snapshot.id === at.snapshotId))) {
     throw new RequestError(400, '"at.snapshotId" must be a snapshot of the recap or null');
   }
-  if (at.url !== null && (typeof at.url !== "string" || at.url.length > 2000)) throw new RequestError(400, '"at.url" must be an address or null');
+  const url = at.snapshotId === null ? null : (recap.snapshots.find((snapshot) => snapshot.id === at.snapshotId)?.url ?? null);
   return {
     text,
-    at: { time: Math.min(duration, Math.max(0, Math.round(at.time))), pointIndex: at.pointIndex, beatIndex: at.beatIndex, snapshotId: at.snapshotId, url: at.url },
+    at: { time: Math.min(duration, Math.max(0, Math.round(at.time))), pointIndex: at.pointIndex, beatIndex: at.beatIndex, snapshotId: at.snapshotId, url },
   };
 }
 
@@ -104,6 +104,7 @@ export interface AskRoutesOptions {
   adapterFor?: (name: string) => AgentAdapter | null;
   cli?: string;
   maxWaiting?: number;
+  streamsPerRecap?: number;
   maxStreams?: number;
 }
 
@@ -117,9 +118,10 @@ export function askRoutes(options: AskRoutesOptions): AskRoutes {
     adapterFor: options.adapterFor ?? defaultAdapterFor,
     livePage: options.livePage ?? livePage,
     maxWaiting: options.maxWaiting,
+    streamsPerRecap: options.streamsPerRecap,
     maxStreams: options.maxStreams,
     toolServer: { command: process.execPath, args: [cli, "mcp"] },
-    toolEndpoint: (recapId, questionId) => `${base}/api/recaps/${recapId}/questions/${questionId}/tools`,
+    toolEndpoint: (recapId, questionId) => `${base}/internal/recaps/${recapId}/questions/${questionId}/tools`,
   });
   process.once("exit", () => service.stopAll());
 
@@ -174,7 +176,7 @@ export function askRoutes(options: AskRoutesOptions): AskRoutes {
 
     const tools = TOOLS.exec(path);
     if (tools && method === "POST") {
-      if (!fromThisMachine(req.socket)) throw new RequestError(403, "This is only for the answer in progress");
+      if (!fromThisMachine(req.socket) || forwarded(req)) throw new RequestError(403, "This is only for the answer in progress");
       const token = BEARER.exec(req.headers.authorization ?? "")?.[1];
       if (!token) throw new RequestError(401, "This is only for the answer in progress");
       const body = (await readJson(req)) as { name?: unknown; arguments?: unknown } | null;

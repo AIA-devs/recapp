@@ -104,6 +104,8 @@ class SlowClient {
   readonly written: string[] = [];
   writableLength = 0;
   destroyed = false;
+  keepAlive: number | null = null;
+  readonly socket = { setKeepAlive: (_enable: boolean, delay: number) => void (this.keepAlive = delay) };
   private onClose: (() => void) | null = null;
 
   writeHead() {
@@ -128,7 +130,7 @@ class SlowClient {
 }
 
 test("closes a stream whose client does not read, and caps how many are open", () => {
-  const hub = new EventHub(2, 200);
+  const hub = new EventHub(5, 2, 200);
   const slow = new SlowClient();
   const fine = new SlowClient();
   assert.equal(hub.open("recap", slow, []), true);
@@ -144,4 +146,22 @@ test("closes a stream whose client does not read, and caps how many are open", (
   assert.ok(slow.written.length < 10);
   assert.equal(hub.count(), 1);
   assert.equal(hub.open("recap", new SlowClient(), []), true);
+});
+
+test("lets a new stream of a recap replace its oldest one, and keeps its socket alive", () => {
+  const hub = new EventHub(2, 10, 1024);
+  const [one, two, three, other] = [new SlowClient(), new SlowClient(), new SlowClient(), new SlowClient()];
+  assert.equal(hub.open("recap", one, []), true);
+  assert.equal(hub.open("recap", two, []), true);
+  assert.equal(hub.open("other", other, []), true);
+  assert.equal(hub.open("recap", three, []), true);
+  assert.equal(one.destroyed, true);
+  assert.equal(two.destroyed, false);
+  assert.equal(other.destroyed, false);
+  assert.equal(hub.count("recap"), 2);
+  assert.equal(hub.count(), 3);
+  assert.equal(three.keepAlive, 30_000);
+  hub.publish("recap", { event: "player", data: { seek: 1 } });
+  assert.equal(one.written.some((chunk) => chunk.includes("seek")), false);
+  assert.equal(three.written.some((chunk) => chunk.includes("seek")), true);
 });

@@ -57,7 +57,7 @@ export function sampleRecap(id = "abcd1234", dir = "/tmp/recapp-sample"): Recap 
 export class FakeLivePage implements LivePage {
   readonly calls: string[] = [];
   readonly acted: Beat[] = [];
-  current: LiveStatus = { state: "ready", snapshotId: 0, offScript: false, url: "http://localhost:4870/", error: null };
+  current: LiveStatus = { state: "ready", snapshotId: 0, offScript: false, url: "http://localhost:4870/", warning: null, error: null };
   failAct: string | null = null;
   failScreenshot = false;
   aria = '- heading "Ideas" [level=1]\n- button "Vote for Dark mode"';

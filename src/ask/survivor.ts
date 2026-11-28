@@ -22,8 +22,15 @@ export async function commandLine(pid: number): Promise<string | null> {
   });
 }
 
-export async function stopSurvivor(running: Running): Promise<"stopped" | "gone" | "not ours"> {
+async function ownerRuns(owner: number | null): Promise<boolean> {
+  if (owner === null || owner === process.pid || !alive(owner)) return false;
+  const command = await commandLine(owner);
+  return command !== null && /\bserve\b/.test(command);
+}
+
+export async function stopSurvivor(running: Running): Promise<"stopped" | "gone" | "not ours" | "owner runs"> {
   if (!alive(running.pid)) return "gone";
+  if (await ownerRuns(running.owner)) return "owner runs";
   const command = await commandLine(running.pid);
   if (command === null) return "gone";
   if (!command.includes(running.copyId) || !command.includes("--resume")) return "not ours";

@@ -50,6 +50,12 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 | `RECAPP_HOME` | `~/.recapp` | Where recaps and the log are kept. |
 | `RECAPP_MODEL` | the agent's default | Model the copy of the thread runs on. |
 
+## Access from other machines
+
+RECAPP answers only for the names it knows: localhost, 127.0.0.1, this machine's name, the address in `RECAPP_HOST`, and the host of `RECAPP_PUBLIC_URL`. On this machine nothing more is needed. From another machine the viewer key is needed: `recapp start` prints the link with the key in it, and opening that link once keeps the key in the browser. The key is kept in `viewer-key` in `RECAPP_HOME`. Starting a recap and stopping the process work from this machine only.
+
+Behind a proxy or a tunnel, set `RECAPP_PUBLIC_URL` to the address people open, and make the proxy either keep that address as the `Host` header or add a forwarding header (`Forwarded`, `X-Forwarded-For`, `X-Forwarded-Host`, `X-Real-IP` or `Via`; in nginx, `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). RECAPP then treats every request that comes through it as one from another machine: it needs the viewer key, and starting and stopping are refused. A proxy that rewrites `Host` to 127.0.0.1 and adds no forwarding header makes every request look local, so do not put RECAPP behind one.
+
 ## Development
 
 ```sh

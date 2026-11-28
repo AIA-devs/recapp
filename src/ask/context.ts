@@ -56,6 +56,7 @@ export function momentText(recap: Recap, at: Moment, live: LiveStatus | null): s
   } else if (live.offScript) {
     lines.push(`Since that moment they have used the live page themselves. It is now at ${live.url ?? "an unknown address"}.`);
   }
+  if (live?.warning) lines.push(`The live page reports: ${oneLine(live.warning)}`);
   return lines.join(" ");
 }
 

@@ -16,7 +16,6 @@ import { VIEWER_HTML } from "./viewer.js";
 const MAX_BODY_BYTES = 64 * 1024;
 const SHUTDOWN_LIMIT_MS = 15_000;
 const SESSION_ID = /^[A-Za-z0-9_-]{8,80}$/;
-const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 class HttpError extends Error {
   constructor(
@@ -37,14 +36,9 @@ function sendHtml(res: ServerResponse, html: string): void {
   res.end(html);
 }
 
-function requireLocal(req: IncomingMessage): void {
-  if (!LOOPBACK.has(req.socket.remoteAddress ?? "")) {
-    throw new HttpError(403, "This action is only available on the machine RECAPP runs on");
-  }
-  const origin = req.headers.origin;
-  if (origin === undefined) return;
-  const sameHost = URL.canParse(origin) && new URL(origin).host === req.headers.host;
-  if (!sameHost) throw new HttpError(403, "Cross-site requests are not accepted");
+function requireLocal(req: IncomingMessage, access: Access): void {
+  const verdict = access.localOnly(req);
+  if (!verdict.allowed) throw new HttpError(verdict.status, verdict.message);
 }
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
@@ -131,7 +125,7 @@ export async function serve(): Promise<void> {
   const baseUrl = publicBaseUrl(host, port);
   const store = new RecapStore(join(recappHome(), "recaps"));
   await store.load();
-  const access = await Access.open(recappHome(), host);
+  const access = await Access.open(recappHome(), host, port);
   const ask = askRoutes({ store, host, port });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -140,12 +134,13 @@ export async function serve(): Promise<void> {
     const method = req.method ?? "GET";
     const verdict = access.check(req, path.startsWith("/api/"));
     if (!verdict.allowed) throw new HttpError(verdict.status, verdict.message);
+    if (access.admit(req, res)) return;
 
     if (method === "GET" && path === "/api/health") return sendJson(res, 200, { name: "recapp", version: VERSION, pid: process.pid });
     if (method === "GET" && path === "/api/recaps") return sendJson(res, 200, store.list().map(summary));
 
     if (method === "POST" && path === "/api/recaps") {
-      requireLocal(req);
+      requireLocal(req, access);
       const body = await readJson(req);
       const session = await sessionFrom(body);
       const options: RecapOptions = {
@@ -165,7 +160,7 @@ export async function serve(): Promise<void> {
     }
 
     if (method === "POST" && path === "/api/shutdown") {
-      requireLocal(req);
+      requireLocal(req, access);
       sendJson(res, 200, { ok: true });
       setImmediate(() => void shutdown());
       return;
@@ -189,12 +184,7 @@ export async function serve(): Promise<void> {
 
     if (await ask(req, res)) return;
 
-    if (method === "GET" && (path === "/" || /^\/r\/[a-f0-9]{8}$/.test(path))) {
-      const admitted = access.admit(url);
-      if (!admitted) return sendHtml(res, VIEWER_HTML);
-      res.writeHead(303, { location: admitted.location, "set-cookie": admitted.cookie, "cache-control": "no-store" });
-      return void res.end();
-    }
+    if (method === "GET" && (path === "/" || /^\/r\/[a-f0-9]{8}$/.test(path))) return sendHtml(res, VIEWER_HTML);
 
     throw new HttpError(404, "Not found");
   }

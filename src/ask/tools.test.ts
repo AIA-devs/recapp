@@ -69,6 +69,24 @@ test("does not act while the page is still being brought to the moment", async (
   assert.equal(live.calls.filter((call) => call.startsWith("restore ")).length, 1);
 });
 
+test("goes on with the page when its status cannot be read", async () => {
+  const live = new FakeLivePage();
+  let broken = true;
+  const status = live.status.bind(live);
+  live.status = () => {
+    if (broken) throw new Error("The session is closing");
+    return status();
+  };
+  const { tools: answer } = tools(live);
+  const first = await answer.call("look_at_page", {});
+  assert.equal(first.isError, false);
+  assert.match(first.text, /^The page could not be brought to the moment of the question: The session is closing\nAddress:/);
+  broken = false;
+  const second = await answer.call("act_on_page", { action: "press", value: "Enter", text: "Press Enter" });
+  assert.equal(second.isError, false);
+  assert.match(second.text, /^Done: Press Enter\./);
+});
+
 test("leaves the page alone when the viewer has used it since, or it is already there", async () => {
   const touched = new FakeLivePage();
   touched.current = { ...touched.current, snapshotId: 0, offScript: true };

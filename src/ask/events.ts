@@ -3,8 +3,10 @@ import type { AskEvent } from "./types.js";
 
 const HEARTBEAT_MS = 15_000;
 const RETRY_MS = 2000;
-export const MAX_STREAMS = 32;
+export const STREAMS_PER_RECAP = 6;
+export const MAX_STREAMS = 64;
 export const MAX_BUFFERED_BYTES = 1024 * 1024;
+const KEEPALIVE_MS = 30_000;
 
 export function sseMessage(event: AskEvent): string {
   return `event: ${event.event}\ndata: ${JSON.stringify(event.data)}\n\n`;
@@ -60,6 +62,7 @@ export interface StreamTarget {
   end(): unknown;
   destroy(): unknown;
   readonly writableLength: number;
+  readonly socket?: { setKeepAlive(enable: boolean, delay: number): unknown } | null;
   on(event: "close", listener: () => void): unknown;
 }
 
@@ -68,13 +71,24 @@ export class EventHub {
   private total = 0;
 
   constructor(
+    private readonly perKey = STREAMS_PER_RECAP,
     private readonly maxStreams = MAX_STREAMS,
     private readonly maxBuffered = MAX_BUFFERED_BYTES,
   ) {}
 
   open(key: string, res: StreamTarget | ServerResponse, initial: AskEvent[]): boolean {
     const target = res as StreamTarget;
+    const own = this.clients.get(key);
+    if (own && own.size >= this.perKey) {
+      const oldest = own.values().next().value;
+      if (oldest) {
+        own.delete(oldest);
+        this.total--;
+        oldest.destroy();
+      }
+    }
     if (this.total >= this.maxStreams) return false;
+    target.socket?.setKeepAlive(true, KEEPALIVE_MS);
     target.writeHead(200, {
       "content-type": "text/event-stream; charset=utf-8",
       "cache-control": "no-store",
@@ -90,14 +104,10 @@ export class EventHub {
     this.total++;
     const heartbeat = setInterval(() => this.send(target, ": keep-alive\n\n"), HEARTBEAT_MS);
     heartbeat.unref();
-    let closed = false;
     target.on("close", () => {
-      if (closed) return;
-      closed = true;
       clearInterval(heartbeat);
-      this.total--;
       const current = this.clients.get(key);
-      current?.delete(target);
+      if (current?.delete(target)) this.total--;
       if (current?.size === 0) this.clients.delete(key);
     });
     this.send(target, `retry: ${RETRY_MS}\n\n`);
@@ -125,7 +135,9 @@ export class EventHub {
   }
 
   closeAll(): void {
-    for (const set of this.clients.values()) for (const target of set) target.end();
+    const all = [...this.clients.values()].flatMap((set) => [...set]);
     this.clients.clear();
+    this.total = 0;
+    for (const target of all) target.end();
   }
 }

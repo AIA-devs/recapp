@@ -5,6 +5,7 @@ import { hostname } from "node:os";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import type { Recap } from "../recap.js";
+import { checkAccess } from "./access.js";
 import { checkAsk } from "./ask.js";
 import { recapProblems, recapWarnings } from "./checks.js";
 import { acquireLock, HarnessBusy } from "./lock.js";
@@ -341,6 +342,7 @@ async function main(summary: Summary): Promise<void> {
     warnings.push(...player.warnings);
     log(player.problems.length === 0 ? "The player plays, stops between points and seeks back" : "The player check found problems");
     problems.push(...(await checkAsk(recapp.url(""), recap, log)));
+    problems.push(...(await checkAccess(recapp.port, home, id, log)));
   } catch (error) {
     const signal = stoppingSignal();
     if (signal) problems.push(`Stopped by ${signal}`);
@@ -396,7 +398,8 @@ if (summary.ok) {
 if (summary.runDir) console.log(`Run folder: ${summary.runDir}`);
 if (summary.screenshots.length > 0) console.log(`Screenshots:\n${summary.screenshots.map((path) => `  ${path}`).join("\n")}`);
 if (summary.recapId) {
+  const key = (await readFile(join(home, "viewer-key"), "utf8").catch(() => "")).trim();
   console.log(`Watch this recap: RECAPP_HOME=${home} RECAPP_PORT=<free port> RECAPP_HOST=0.0.0.0 node dist/cli.js serve
-  then open http://${hostname()}:<port>/r/${summary.recapId}`);
+  then open http://${hostname()}:<port>/r/${summary.recapId}${key ? `?k=${key}` : ""}`);
 }
 process.exit(exitCode(summary.ok));
