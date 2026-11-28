@@ -1,12 +1,14 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { validateScene } from "../src/scenes.js";
 import { segmentHitsRect, type Point, type Rect } from "../src/layout/geometry.js";
-import { badgeWidthFor } from "../src/render/facts.js";
+import { BADGE, badgeWidthFor } from "../src/render/facts.js";
 import { TEXT } from "../src/render/fonts.js";
 import { estimateMeasure, widest, wrap } from "../src/render/measure.js";
 import { createVizWithHost } from "../src/runtime/viz.js";
-import { estimatePipelineSize, pictureInLabels } from "../src/templates/pipeline/budget.js";
-import { chooseCandidate, computePipelineLayout, fitZoom, foldCandidates, LANE, layoutFor, pathBetween, READABLE_ZOOM, REFERENCE_ASPECT, STAGE, stageTextHeight, type PipelineLayout } from "../src/templates/pipeline/layout.js";
+import { ESTIMATE_MEASURES, estimatePipelineSize, pictureInLabels } from "../src/templates/pipeline/budget.js";
+import { chooseCandidate, computePipelineLayout, fitZoom, foldCandidates, LANE, layoutFor, pathBetween, REFERENCE_ASPECT, STAGE, stageTextHeight, type PipelineLayout } from "../src/templates/pipeline/layout.js";
 import { PipelineModel } from "../src/templates/pipeline/model.js";
 import { titleInset } from "../src/render/hud-layout.js";
 import { PICTURE } from "../src/core/picture.js";
@@ -62,7 +64,13 @@ function sample(points: readonly Point[], step = 4): Point[] {
   return out;
 }
 
-const scenes = allPipelineScenes();
+const REVIEW = join(import.meta.dirname, "fixtures", "review-pipeline");
+const reviewScenes = readdirSync(REVIEW)
+  .filter((file) => file.endsWith(".json"))
+  .sort()
+  .map((file): [string, Json] => [`review ${file.replace(/\.json$/, "")}`, JSON.parse(readFileSync(join(REVIEW, file), "utf8")) as Json])
+  .filter(([, scene]) => validateScene(scene).ok);
+const scenes = [...allPipelineScenes(), ...reviewScenes];
 const cases = scenes.flatMap(([name, scene]) => ASPECTS.map(([label, aspect]): [string, string, Json, number] => [name, label, scene, aspect]));
 
 describe("pipeline layout: what never collides (section 13)", () => {
@@ -164,6 +172,26 @@ describe("pipeline layout: what never collides (section 13)", () => {
     }
   });
 
+  it.each(cases)("%s at %s: every badge a stage has at any step stays clear of its status glyph, of other badges and of other stages", SLOW, (_name, _label, scene, aspect) => {
+    const { model, layout } = layoutOf(scene, aspect);
+    const pills: { id: string; rect: Rect }[] = [];
+    for (const id of model.stages) {
+      const stage = layout.stages.get(id) as Rect;
+      for (const badge of model.variants(id, "badge")) {
+        const width = badgeWidthFor(badge, estimateMeasure);
+        const pill = { x: stage.x + stage.width + BADGE.overhang - width, y: stage.y - BADGE.height / 2, width, height: BADGE.height };
+        expect([id, badge, pill.x >= stage.x + STAGE.glyph + STAGE.badgeClear - 0.01]).toEqual([id, badge, true]);
+        for (const other of model.stages) {
+          if (other === id) continue;
+          const body = layout.stages.get(other) as Rect;
+          expect([id, other, overlap(pill, { x: body.x - STAGE.glyph, y: body.y - STAGE.glyph, width: body.width + 2 * STAGE.glyph, height: body.height + 2 * STAGE.glyph })]).toEqual([id, other, false]);
+        }
+        pills.push({ id, rect: pill });
+      }
+    }
+    for (let i = 0; i < pills.length; i++) for (let j = i + 1; j < pills.length; j++) if (pills[i]?.id !== pills[j]?.id) expect(overlap((pills[i] as { rect: Rect }).rect, (pills[j] as { rect: Rect }).rect)).toBe(false);
+  });
+
   it.each(scenes)("%s: the layout is the same every time it is computed", (_name, scene) => {
     const model = new PipelineModel(validPipeline(scene));
     expect(computePipelineLayout(model, estimateMeasure, 16 / 9)).toEqual(computePipelineLayout(model, estimateMeasure, 16 / 9));
@@ -209,7 +237,7 @@ describe("pipeline layout: the shape of the picture", () => {
     expect(foldCandidates(7)).toEqual([7, 4, 3, 2, 1]);
   });
 
-  it("the choice: readable first, then whole lanes, then the easiest lines unless their text is more than a fifth smaller", () => {
+  it("the choice: readable first, then whole lanes, then the easiest lines unless their text is more than a fifth smaller; when nothing is readable, the largest text, with ties to whole lanes", () => {
     const c = (columns: number, zoom: number, turns: number, split = 0) => ({ columns, zoom, turns, split });
     expect(chooseCandidate([c(8, 0.9, 0), c(4, 1.2, 1), c(2, 1.35, 3)]).columns).toBe(4);
     expect(chooseCandidate([c(8, 1.1, 0), c(4, 1.3, 1), c(2, 1.35, 3)]).columns).toBe(8);
@@ -217,8 +245,8 @@ describe("pipeline layout: the shape of the picture", () => {
     expect(chooseCandidate([c(8, 0.6, 0), c(4, 1.1, 1), c(2, 1.35, 3)]).columns).toBe(4);
     expect(chooseCandidate([c(8, 0.9, 0, 0), c(4, 1.3, 1, 2)]).columns).toBe(8);
     expect(chooseCandidate([c(8, 0.7, 0, 0), c(4, 1.0, 1, 2), c(4, 0.95, 1, 0)]).split).toBe(0);
-    expect(chooseCandidate([c(8, 0.6, 0, 0), c(4, 0.7, 1, 2)]).columns).toBe(8);
-    expect(chooseCandidate([c(8, 0.5, 0, 0), c(4, 0.7, 1, 2)]).columns).toBe(4);
+    expect(chooseCandidate([c(8, 0.6, 0, 0), c(4, 0.7, 1, 2)]).columns).toBe(4);
+    expect(chooseCandidate([c(8, 0.69, 0, 0), c(4, 0.7, 1, 2)]).columns).toBe(8);
   });
 
   it("a lane that holds a long run folds inside its own frame instead of being cut into parts", () => {
@@ -230,15 +258,18 @@ describe("pipeline layout: the shape of the picture", () => {
 });
 
 describe("pipeline: the size estimate (3.9) agrees with what is drawn", () => {
-  it.each(scenes)("%s: the estimate is the layout for 16:9 with the runtime's padding and title inset", (_name, scene) => {
+  it.each(scenes)("%s: the estimate is the largest picture the layout for 16:9 gives over the widened estimating measures, with the runtime's padding and title inset", (_name, scene) => {
     const value = validPipeline(scene);
     const model = new PipelineModel(value);
-    const layout = computePipelineLayout(model, estimateMeasure, REFERENCE_ASPECT);
-    const top = titleInset(value.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), PICTURE.width, estimateMeasure);
-    const expected = pictureInLabels(layout.bounds.width, layout.bounds.height, top);
+    const titles = value.steps.flatMap((step) => (step.title !== undefined ? [step.title] : []));
+    const sizes = ESTIMATE_MEASURES.map((measure) => {
+      const layout = computePipelineLayout(model, measure, REFERENCE_ASPECT);
+      return pictureInLabels(layout.bounds.width, layout.bounds.height, titleInset(titles, PICTURE.width, measure));
+    });
+    const worst = Math.max(...sizes.map((size) => Math.max(size.width / 110, size.height / 60)));
     const estimate = estimatePipelineSize(value);
-    expect(estimate.width).toBeCloseTo(expected.width, 6);
-    expect(estimate.height).toBeCloseTo(expected.height, 6);
+    expect(Math.max(estimate.width / 110, estimate.height / 60)).toBeCloseTo(worst, 9);
+    expect(sizes.some((size) => Math.abs(size.width - estimate.width) < 1e-9 && Math.abs(size.height - estimate.height) < 1e-9)).toBe(true);
   });
 
   it.each(scenes)("%s: drawn at \"all\" in 1280 by 720, labels are 11 px or more and sublabels and badges 10 px or more when the scene passes the budget", (_name, scene) => {
@@ -260,8 +291,6 @@ describe("pipeline: the size estimate (3.9) agrees with what is drawn", () => {
       expect(zoom * TEXT.groupLabel.size).toBeGreaterThanOrEqual(PICTURE.minText - 1e-9);
       expect(zoom * TEXT.packet.size).toBeGreaterThanOrEqual(PICTURE.minText - 1e-9);
       expect(zoom * Math.min(TEXT.sublabel.size, TEXT.badge.size)).toBeGreaterThanOrEqual(PICTURE.minSmallText - 1e-9);
-    } else {
-      expect(zoom).toBeLessThan(READABLE_ZOOM);
     }
   });
 

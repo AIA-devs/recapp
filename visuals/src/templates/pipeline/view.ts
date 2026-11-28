@@ -1,7 +1,7 @@
 import type { CameraRegion } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
 import type { CameraState, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
-import { inflate, Polyline, union, type Point } from "../../layout/geometry.js";
+import { inflate, union, type Point } from "../../layout/geometry.js";
 import { TEXT } from "../../render/fonts.js";
 import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
 import { markGlyph, statusGlyph } from "../../render/glyphs.js";
@@ -11,7 +11,7 @@ import { make, round, setAttr, setOpacity, translate } from "../../render/svg.js
 import { TextBlock } from "../../render/text.js";
 import type { PipelineEngine } from "./engine.js";
 import type { ObjectFrame, PipelineFrame, TokenFrame } from "./frame.js";
-import { computePipelineLayout, CONNECTOR, LANE, layoutAspect, pathBetween, placeOf, STAGE, stageTextHeight, TOKEN, type Connector, type LanePart, type PipelineLayout, type StageBox, type TokenBox } from "./layout.js";
+import { computePipelineLayout, CONNECTOR, LANE, layoutAspect, placeOf, pointAt, STAGE, stageTextHeight, TOKEN, type Connector, type LanePart, type PipelineLayout, type StageBox, type TokenBox } from "./layout.js";
 import type { PipelineModel } from "./model.js";
 import type { PipelineState } from "./state.js";
 
@@ -305,7 +305,6 @@ export class PipelineView implements SceneView<PipelineFrame> {
   private readonly connectors: ConnectorView[] = [];
   private readonly tokens: [TokenView, TokenView];
   private readonly pattern: SVGPatternElement;
-  private readonly paths = new Map<string, Polyline>();
   private readonly obstacleCache = new Map<number, Obstacles>();
   private zoom = NaN;
 
@@ -408,20 +407,10 @@ export class PipelineView implements SceneView<PipelineFrame> {
     return out;
   }
 
-  private path(from: number, to: number): Polyline {
-    const key = `${String(from)}:${String(to)}`;
-    let line = this.paths.get(key);
-    if (!line) {
-      line = new Polyline(pathBetween(this.layout, from, to));
-      this.paths.set(key, line);
-    }
-    return line;
-  }
-
   private drawToken(token: TokenFrame): void {
     const [a, b] = this.tokens;
     if (token.travel) {
-      a.place(this.path(token.from, token.to).at(token.fraction).point, 1);
+      a.place(pointAt(this.layout, token.position), 1);
       b.place(null, 0);
       return;
     }

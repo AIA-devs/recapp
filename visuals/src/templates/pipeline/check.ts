@@ -27,6 +27,9 @@ function checkStructure(model: PipelineModel, scene: PipelineScene, sink: IssueS
   scene.stages.forEach((stage, i) => {
     const path: PathPart[] = ["stages", i];
     checkObjectFields(sink, path, stage);
+    if (stage.id === START || stage.id === END) {
+      sink.error([...path, "id"], `A stage may not have the id ${quote(stage.id)}: "at": ${quote(stage.id)} names the place ${stage.id === START ? "before the first stage" : "after the last stage"}.`, `Rename the stage, for example ${quote(`${stage.id}-${stage.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").split("-").filter((word) => word !== stage.id && word.length > 3).pop() ?? "stage"}`)}, and use the new id in the steps.`);
+    }
     if (stage.lane === undefined) {
       if (lanes !== undefined && lanes.length > 0) {
         sink.error([...path, "lane"], "Missing \"lane\": the scene has \"lanes\", so every stage names the lane that holds it.", `Add "lane" with one of ${quoteList(laneIds)}, or remove "lanes" from the scene.`);
@@ -53,7 +56,11 @@ function checkCursor(model: PipelineModel, scene: PipelineScene, sink: IssueSink
     if (at === undefined || model.isPlace(at)) return;
     const path: PathPart[] = ["steps", i, "at"];
     const object = model.get(at);
-    const takes = `"at" takes "start", "end" or the id of a stage: ${quoteList(model.stages)}.`;
+    const takes = `"at" takes "start", "end" or the id of a stage: ${quoteList(model.stages.filter((id) => id !== START && id !== END))}.`;
+    if (at === "") {
+      sink.error(path, "\"at\" is empty.", takes);
+      return;
+    }
     if (object?.type === "lane") {
       sink.error(path, `${quote(at)} is a lane, not a stage, so the item cannot stand on it.`, `Name a stage of that lane: ${quoteList(model.stagesOf(at))}. ${takes}`);
       return;
