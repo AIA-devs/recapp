@@ -77,6 +77,7 @@ export class EmbeddedFrame {
   private copying = false;
   private copy: CopyCursor | null = null;
   private strikes = 0;
+  private sessionFailed = false;
   private pauseUntil = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private waitTimer: ReturnType<typeof setTimeout> | null = null;
@@ -123,6 +124,12 @@ export class EmbeddedFrame {
   }
 
   update(status: LiveStatus | null): void {
+    this.sessionFailed = status?.state === "failed";
+    if (this.sessionFailed && this.state.waiting) {
+      this.disarmWait();
+      this.set({ ...this.state, waiting: false });
+      this.host.otherWay();
+    }
     const running = status?.state === "ready" || status?.state === "restoring";
     if (running && !status?.embed) {
       this.up = false;
@@ -198,7 +205,7 @@ export class EmbeddedFrame {
 
   takeControl(): boolean {
     if (this.state.control || this.state.waiting) return true;
-    if (!this.usable) return false;
+    if (!this.usable || this.sessionFailed) return false;
     if (!this.up) this.host.wake();
     this.host.leave();
     this.set({ ...this.state, waiting: true, ended: null });
