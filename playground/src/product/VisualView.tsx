@@ -40,12 +40,14 @@ export function VisualView({
   skin,
   onMounted,
   onSelect,
+  onInteract,
 }: {
   source: VisualSource;
   scheme: Scheme;
   skin: Skin;
   onMounted: (mounted: MountedVisual | null) => void;
   onSelect?: (element: LibrarySelection | null) => void;
+  onInteract?: () => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const mounted = useRef<MountedVisual | null>(null);
@@ -55,6 +57,8 @@ export function VisualView({
   onMountedRef.current = onMounted;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onInteractRef = useRef(onInteract);
+  onInteractRef.current = onInteract;
   const [state, setState] = useState<DrawState>("loading");
   const [reason, setReason] = useState("");
   const [step, setStep] = useState(-1);
@@ -74,6 +78,7 @@ export function VisualView({
             created.viz.on("select", (payload) => {
               if (payload === null) onSelectRef.current?.(null);
             }),
+            created.viz.on("interact", () => onInteractRef.current?.()),
             created.viz.on("step", () => setStep(created.viz.step)),
             created.viz.on("error", (error) => setReason(reasonOf(error))),
           );

@@ -52,6 +52,7 @@ function fake(runs: number[]): Fake {
       setTheme() {},
       setMotion() {},
       on: () => () => {},
+      clearSelection() {},
       destroy() {},
     },
   };

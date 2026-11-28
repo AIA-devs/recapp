@@ -43,6 +43,7 @@ export interface LibrarySelection {
   label: string;
   type: string;
   text: string;
+  payload?: { openPath: string[] };
 }
 
 export interface Viz {
@@ -58,6 +59,7 @@ export interface Viz {
   setTheme(theme: Scheme): void;
   setMotion(motion: Motion | "auto"): void;
   on(event: string, handler: (payload: unknown) => void): () => void;
+  clearSelection(): void;
   destroy(): void;
   clock?(): number;
 }
