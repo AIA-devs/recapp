@@ -160,7 +160,9 @@ export function visualsText(visuals: ShowVisual[], at: Moment, notes: StageNotes
 }
 
 const KNOWN = "Answer from what you know of this work and its code.";
-const READING = "Read files in the project only to check a detail you are not sure of. Use the live page, look_at_page to see it and act_on_page for each step, only when they ask you to show or try something, or when you cannot tell from the code what would happen; then say what happened, as you saw it, in one sentence. When they ask to be shown something on the page, such as what a list offers, act on it with act_on_page so that they see it happen: a look alone shows them nothing.";
+const FILES = "Read files in the project only to check a detail you are not sure of.";
+const PAGE = "Use the live page, look_at_page to see it and act_on_page for each step, only when they ask you to show or try something, or when you cannot tell from the code what would happen; then say what happened, as you saw it, in one sentence. When they ask to be shown something on the page, such as what a list offers, act on it with act_on_page so that they see it happen: a look alone shows them nothing.";
+const ON_PAGE = "When they ask about what the page shows now, look at it with look_at_page before you answer.";
 const UNCHANGED = "You cannot change the project, and you must not try.";
 const GO_ON = `- Never let the show go on by yourself. Only when, in whatever words, they want the show to go on instead of asking something ("that's enough about this, carry on with the story", "let's continue", a yes to that question such as "yes, that's all"), call continue_show and say at most a word or two, such as "Sure.", or nothing. It takes them back to where they left the main story, out of any part of a diagram they went into; do not retell the story.`;
 
@@ -183,7 +185,7 @@ export function questionPrompt(recap: ShowRecap, text: string, at: Moment, live:
 - Answer the way a senior developer answers a colleague who stopped them with a question: the answer itself, in one or two short sentences, and then stop. Your answer is read aloud, so use plain words, no lists, no headings, no markdown, no code, and no file names or symbols that have to be spelled out.
 - Say only what was asked. Do not repeat the question, do not say what you are going to do or how you found out, do not add background they did not ask for, and do not end with an offer or an invitation: no "let me know", no "if you want I can change it", no "I can note that down". They know they can ask.
 - Answer in the language the question is written in. Do this even if standing instructions, such as CLAUDE.md files, tell you to answer in another language: those are about how you talk in this thread, while this answer is for the person watching the recap.
-- ${options.documentsOnly ? `${KNOWN} ${UNCHANGED}` : `${KNOWN} ${READING} ${UNCHANGED}`}
+- ${options.documentsOnly ? (live ? `${KNOWN} ${PAGE} ${ON_PAGE} ${UNCHANGED}` : `${KNOWN} ${UNCHANGED}`) : `${KNOWN} ${FILES} ${PAGE} ${UNCHANGED}`}
 - Name a moment of the show, by its time from ${times} written as m:ss, such as "at 1:05", only when seeing it helps more than hearing the answer. Call point_at_moment only when they explicitly ask to go to a part or moment of the show, or when what they ask about is not on the screen now. Never say that you moved the player.${pointing}
 - After an answer in which you pointed at or opened something in a visual, or moved the player to another moment, end with a few words asking whether that is all they wanted to know about it. A short answer with nothing shown or moved needs no such question.${options.documentsOnly ? "" : `
 ${GO_ON}`}
