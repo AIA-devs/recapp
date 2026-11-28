@@ -281,6 +281,45 @@ export function driver(config: DriverConfig): void {
     return matches(target)[0] ?? null;
   }
 
+  function shift(start: number, size: number, shownStart: number, shownSize: number): number {
+    const end = start + size;
+    const shownEnd = shownStart + shownSize;
+    const seen = Math.min(end, shownEnd) - Math.max(start, shownStart);
+    if (seen >= size - 0.5 || seen >= shownSize - 0.5) return 0;
+    if (seen <= 0) return start + size / 2 - (shownStart + shownSize / 2);
+    const farEdge = (end > shownEnd && size < shownSize) || (end < shownEnd && size > shownSize);
+    return farEdge ? end - shownEnd : start - shownStart;
+  }
+
+  function reveal(el: Element): void {
+    const native = (el as Element & { scrollIntoViewIfNeeded?: (center?: boolean) => void }).scrollIntoViewIfNeeded;
+    if (typeof native === "function") {
+      native.call(el, true);
+      return;
+    }
+    let pinned = styleOf(el).position === "fixed";
+    for (let box = el.parentElement; box && box !== document.documentElement && box !== document.body; box = box.parentElement) {
+      const style = styleOf(box);
+      if (/^(auto|scroll|hidden)$/.test(style.overflowX) || /^(auto|scroll|hidden)$/.test(style.overflowY)) {
+        const rect = el.getBoundingClientRect();
+        const around = box.getBoundingClientRect();
+        box.scrollBy({
+          left: shift(rect.left, rect.width, around.left + box.clientLeft, box.clientWidth),
+          top: shift(rect.top, rect.height, around.top + box.clientTop, box.clientHeight),
+          behavior: "instant",
+        });
+      }
+      if (style.position === "fixed") pinned = true;
+    }
+    if (pinned) return;
+    const rect = el.getBoundingClientRect();
+    window.scrollBy({
+      left: shift(rect.left, rect.width, 0, document.documentElement.clientWidth),
+      top: shift(rect.top, rect.height, 0, document.documentElement.clientHeight),
+      behavior: "instant",
+    });
+  }
+
   async function waitFor(target: Target, what: string): Promise<Element> {
     if (target.query === "") throw fail("failed", `The step "${what}" does not say what to act on`);
     const started = performance.now();
@@ -293,7 +332,7 @@ export function driver(config: DriverConfig): void {
         throw fail("failed", `"${target.query}" is not something the page can be searched for: ${error instanceof Error ? error.message : String(error)}`);
       }
       if (el && visible(el)) {
-        el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+        reveal(el);
         return el;
       }
       if (performance.now() - started > config.targetTimeoutMs) {
