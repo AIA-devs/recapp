@@ -216,6 +216,28 @@ interface Question {
 - Questions and answers go into the copy's own session, so the copy remembers the conversation when it later carries out change requests.
 - While answering, the copy has read-only tools for the project and three tools from RECAPP: look at the live page, act on it (the same action fields as a `do` beat), and point the viewer at a moment. S6 adds a tool that records a change request.
 
+### Changes interface (S6)
+
+```ts
+interface ChangeRequest {
+  id: string;
+  text: string;
+  at: Moment;
+  picture: string | null;
+  questionId: string | null;
+  notedAt: string;
+  status: "noted" | "sent" | "working" | "done" | "failed";
+  result: string | null;
+}
+```
+
+- While it answers, the copy records a change the viewer asks for with one more tool from RECAPP, `record_change`. It does not carry the change out: its file tools stay read-only until the viewer confirms. `picture` is a picture of the page at that moment, served like the pictures of an answer.
+- `GET /api/recaps/:id/changes` returns `ChangeRequest[]`, oldest first. `POST /api/recaps/:id/changes` with `{ "text": "...", "at": Moment }` lets the viewer add one by hand. `PATCH /api/recaps/:id/changes/:changeId` with `{ "text": "..." }` edits one that is still `noted`, and `DELETE` removes it.
+- `POST /api/recaps/:id/changes/send` with `{ "ids": ["..."] }` is the confirmation. Only then the listed requests go to the copy, in its own session, now with the tools to change the project. It answers 202 with `{ "runId": "..." }`. By default it is accepted from this machine only; `RECAPP_REMOTE_CHANGES=1` lets a viewer with the key confirm from another machine.
+- The same event stream carries: `change`, the whole `ChangeRequest` whenever one is created or changes, with `"removed": true` when it was deleted; `work`, `{ "runId": "...", "delta": "..." }`, what the copy reports while it works; and `workdone`, `{ "runId": "...", "ok": true, "summary": "..." }`.
+- While the copy carries out changes, questions wait.
+- `POST /api/recaps/:id/changes/recap` starts a new recap of the copy's session, so the viewer can watch what was changed, and returns `{ "id": "...", "url": "..." }`.
+
 ## Core stages
 
 | Stage | What is built | Model |
