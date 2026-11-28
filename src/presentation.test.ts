@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actionLength } from "./player/pace.js";
+import { ACTION_REST_MS, actionLength } from "./player/pace.js";
 import { buildTimeline, POINT_GAP_MS, SHOW_MIN_MS, SPOKEN_PAD_MS, type Beat, type Presentation } from "./presentation.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
@@ -41,16 +41,25 @@ test("a spoken beat lasts its recording and a little more, and carries it", () =
   assert.deepEqual(lengths, [1235 + SPOKEN_PAD_MS, plain[1], plain[2], plain[3], plain[4], 800 + SPOKEN_PAD_MS]);
   assert.deepEqual(timeline.segments[0]?.clip, { file: `${"a".repeat(64)}.wav`, durationMs: 1234.4 });
   assert.equal(timeline.segments[2]?.clip, undefined);
-  assert.equal(buildTimeline(presentation, [], [], [{ pointIndex: 0, beatIndex: 1, file: `${"c".repeat(64)}.wav`, durationMs: 5000 }]).segments[1]?.clip, undefined, "an action is never spoken, even when a recording names it");
   assert.equal(timeline.duration, lengths.reduce((sum, length) => sum + (length ?? 0), 0) + POINT_GAP_MS);
 });
 
-test("an action takes several seconds, at the pace it has", () => {
+test("an action takes several seconds without a recording, and lasts at least its recording and a short rest with one", () => {
   const plain = buildTimeline(presentation, [], []);
   const open = plain.segments[1];
   assert.ok(open);
   assert.equal(open.end - open.start, actionLength(act("Open")));
   assert.ok(open.end - open.start >= 3500, "a click is followable, not over in a second");
+  assert.equal(open.clip, undefined);
+  const short = { pointIndex: 0, beatIndex: 1, file: `${"c".repeat(64)}.wav`, durationMs: 1200 };
+  const long = { pointIndex: 1, beatIndex: 0, file: `${"d".repeat(64)}.wav`, durationMs: 6400.2 };
+  const told = buildTimeline(presentation, [], [], [short, long]);
+  const [, opened, , saved] = told.segments;
+  assert.ok(opened && saved);
+  assert.equal(opened.end - opened.start, actionLength(act("Open")), "a short sentence leaves the action its own pace");
+  assert.deepEqual(opened.clip, { file: short.file, durationMs: 1200 });
+  assert.equal(saved.end - saved.start, 6401 + ACTION_REST_MS, "a long sentence is said to its end before the next beat");
+  assert.deepEqual(saved.clip, { file: long.file, durationMs: 6400.2 });
 });
 
 test("points with no beats get no pause, and nothing follows the last point that has beats", () => {

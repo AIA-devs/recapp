@@ -237,7 +237,7 @@ export function buildTimeline(presentation: Presentation, snapshots: Snapshot[],
     const steps = point.scene?.visual.steps.length ?? 0;
     let visualStep: number | null = point.scene ? -1 : null;
     point.beats.forEach((beat, beatIndex) => {
-      const found = beat.kind === "say" ? clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex) : undefined;
+      const found = beat.kind !== "show" ? clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex) : undefined;
       const clip: SegmentClip | null = found ? { file: found.file, durationMs: found.durationMs } : null;
       if (clip && found?.words && found.words.length > 0) clip.words = found.words;
       const length = beatLength(point, beat, clip);
