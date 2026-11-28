@@ -295,6 +295,30 @@ export class LiveSession {
     return this.status();
   }
 
+  putBack(): Promise<string | null> {
+    this.restores++;
+    return this.use(
+      async (run) => {
+        const recap = this.recap();
+        if (!recap) throw new Error("This recap no longer exists");
+        this.restoreNote = null;
+        this.heard = [];
+        this.apply({ type: "restoring", fresh: true }, run);
+        try {
+          const reset = await this.resetData(run, recap);
+          if (reset.restarted || !run.view.pristine) await this.replaceView(run);
+          this.position = null;
+          this.dataChanged = false;
+          this.restoreNote = reset.note;
+          return reset.note;
+        } finally {
+          this.apply({ type: "restored", warning: this.warning() }, run);
+        }
+      },
+      { doing: "the product's data was being put back", limitMs: this.quickLimitMs + RESTART_LIMIT_MS },
+    );
+  }
+
   keep(): LiveStatus {
     if (!this.closed && this.running) this.idle.touch();
     return this.status();

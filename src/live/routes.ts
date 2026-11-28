@@ -5,7 +5,7 @@ import { accessProblem, type Gate } from "./access.js";
 import { Budget, parseMessage, requestOf, type Input } from "./input.js";
 import type { LiveStatus } from "./status.js";
 
-const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|stream|follow|keep))?$/;
+const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|stream|follow|keep|reset))?$/;
 const MAX_MESSAGE_BYTES = 64 * 1024;
 const MAX_BYTES_PER_SECOND = 256 * 1024;
 const MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
@@ -26,6 +26,7 @@ export interface Watched {
   restore(snapshotId: number, fromViewer: boolean): Promise<void>;
   follow(snapshotId: number): LiveStatus;
   keep(): LiveStatus;
+  putBack(): Promise<string | null>;
   input(input: Input): string | null;
 }
 
@@ -70,6 +71,14 @@ async function answer(req: IncomingMessage, res: ServerResponse, sessions: Sessi
     return sendJson(res, 200, session.follow(snapshotId));
   }
   if (action === "keep") return sendJson(res, 200, session.keep());
+  if (action === "reset") {
+    const note = await session.putBack().catch((error: unknown) => {
+      sendJson(res, 409, { error: error instanceof Error ? error.message : String(error) });
+      return undefined;
+    });
+    if (note !== undefined) sendJson(res, 200, { note, status: session.status() });
+    return;
+  }
   return sendJson(res, 200, action === "wake" ? session.wake() : await session.sleep());
 }
 

@@ -60,11 +60,10 @@ export class FrameDriver {
   private frame: HTMLIFrameElement | null = null;
   private page: FramePage | null = null;
   private readonly waiting = new Map<number, { resolve: (answer: Answer) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
-  private readyWaiters: ((page: FramePage) => void)[] = [];
-  private leavingWaiters: (() => void)[] = [];
+  private readyWaiters: { after: number; done: (page: FramePage) => void }[] = [];
   private readonly listeners = new Set<(event: FrameEvent) => void>();
   private nextId = 1;
-  private leaves = 0;
+  private readies = 0;
 
   constructor(readonly origin: string) {
     window.addEventListener("message", this.onMessage);
@@ -92,8 +91,9 @@ export class FrameDriver {
     this.forget("The frame was loaded again");
     await this.blank(frame);
     if (this.frame !== frame) throw new Error("The frame was removed");
+    const readies = this.readies;
     frame.src = new URL(place, this.origin).href;
-    return this.untilReady(limitMs);
+    return this.untilNewPage(readies, limitMs);
   }
 
   unload(): void {
@@ -101,18 +101,21 @@ export class FrameDriver {
     if (this.frame && this.frame.getAttribute("src") !== "about:blank") this.frame.src = "about:blank";
   }
 
-  untilReady(limitMs: number): Promise<FramePage> {
-    if (this.page) return Promise.resolve(this.page);
+  untilNewPage(after: number, limitMs: number): Promise<FramePage> {
+    if (this.readies > after && this.page) return Promise.resolve(this.page);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
-        this.readyWaiters = this.readyWaiters.filter((waiter) => waiter !== done);
+        this.readyWaiters = this.readyWaiters.filter((waiter) => waiter !== entry);
         reject(new Error(`The product's page did not load in the frame within ${Math.round(limitMs / 1000)} s`));
       }, limitMs);
-      const done = (page: FramePage) => {
-        clearTimeout(timer);
-        resolve(page);
+      const entry = {
+        after,
+        done: (page: FramePage) => {
+          clearTimeout(timer);
+          resolve(page);
+        },
       };
-      this.readyWaiters.push(done);
+      this.readyWaiters.push(entry);
     });
   }
 
@@ -126,15 +129,15 @@ export class FrameDriver {
 
   async perform(beat: Beat, fast: boolean): Promise<Performed> {
     if (beat.action === "goto") return this.go(placeIn(beat.value));
-    const leaves = this.leaves;
+    const readies = this.readies;
     let answer: Answer;
     try {
       answer = await this.call("perform", { ...beat, fast });
     } catch (error) {
-      if (this.leaves === leaves) throw error;
-      return { box: null, settled: true, page: await this.untilReady(NAVIGATION_LIMIT_MS) };
+      if (this.readies === readies && this.page) throw error;
+      return { box: null, settled: true, page: await this.untilNewPage(readies, NAVIGATION_LIMIT_MS) };
     }
-    if (this.leaves !== leaves || !this.page) return { box: boxOf(answer.box), settled: true, page: await this.untilReady(NAVIGATION_LIMIT_MS) };
+    if (this.readies !== readies || !this.page) return { box: boxOf(answer.box), settled: true, page: await this.untilNewPage(readies, NAVIGATION_LIMIT_MS) };
     const page = pageOf(answer);
     this.page = page;
     return { box: boxOf(answer.box), settled: answer.settled === true, page };
@@ -154,36 +157,17 @@ export class FrameDriver {
 
   private async go(place: string): Promise<Performed> {
     const reloads = reloadsPage(this.page?.place ?? null, place);
-    const leaves = this.leaves;
-    const left = reloads ? this.untilLeaving(NAVIGATION_LIMIT_MS) : null;
-    left?.catch(() => {});
+    const readies = this.readies;
     try {
       await this.call("perform", { kind: "do", text: `Open ${place}`, action: "goto", find: "", role: "", query: "", value: place });
     } catch (error) {
-      if (this.leaves === leaves) throw error;
+      if (this.readies === readies && this.page) throw error;
     }
-    if (left) {
-      await left;
-      return { box: null, settled: true, page: await this.untilReady(NAVIGATION_LIMIT_MS) };
-    }
+    if (reloads || this.readies !== readies) return { box: null, settled: true, page: await this.untilNewPage(readies, NAVIGATION_LIMIT_MS) };
     await sleep(SAME_PAGE_MS / 4);
     const page = (await this.look()).page;
     this.page = page;
     return { box: null, settled: true, page };
-  }
-
-  private untilLeaving(limitMs: number): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.leavingWaiters = this.leavingWaiters.filter((waiter) => waiter !== done);
-        reject(new Error(`The product's page did not open the next page within ${Math.round(limitMs / 1000)} s`));
-      }, limitMs);
-      const done = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-      this.leavingWaiters.push(done);
-    });
   }
 
   private call(type: string, beat: unknown): Promise<Answer> {
@@ -231,16 +215,18 @@ export class FrameDriver {
     const message = event.data as Record<string, unknown> | null;
     if (!message || typeof message !== "object" || message.recapp !== 1) return;
     if (message.event === "ready") {
-      this.page = pageOf(message);
-      const page = this.page;
-      for (const waiter of this.readyWaiters.splice(0)) waiter(page);
+      this.forget("The product's page opened another page");
+      this.readies++;
+      const page = pageOf(message);
+      this.page = page;
+      const waiting = this.readyWaiters;
+      this.readyWaiters = waiting.filter((waiter) => waiter.after >= this.readies);
+      for (const waiter of waiting) if (waiter.after < this.readies) waiter.done(page);
       this.emit({ kind: "ready", page });
       return;
     }
     if (message.event === "leaving") {
-      this.leaves++;
-      this.forget("The product's page was left");
-      for (const waiter of this.leavingWaiters.splice(0)) waiter();
+      this.page = null;
       this.emit({ kind: "leaving" });
       return;
     }

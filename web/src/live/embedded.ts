@@ -1,16 +1,20 @@
+import type { ReplayStep } from "../../../src/live/replay.js";
 import type { LiveStatus } from "../../../src/live/status.js";
-import { EMBED_OFF, type EmbedState } from "../../../src/live-stage/embed.js";
+import { EMBED_OFF, inStep, placeIn, planFrame, targetIndex, type EmbedState, type FrameAt } from "../../../src/live-stage/embed.js";
 import { FrameDriver, type FrameEvent } from "./driver";
 
 const LOAD_LIMIT_MS = 10_000;
+const START_PLACE = "/";
 
 export interface EmbedHost {
   leave(): void;
   back(): void;
+  wake(): void;
+  putBack(): Promise<string | null>;
 }
 
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return (error instanceof Error ? error.message : String(error)).replace(/[.\s]+$/, "");
 }
 
 export class EmbeddedFrame {
@@ -19,8 +23,14 @@ export class EmbeddedFrame {
   private frame: HTMLIFrameElement | null = null;
   private readonly listeners = new Set<() => void>();
   private loads = 0;
-  private wanted: string | null = null;
   private up = false;
+  private steps: ReplayStep[] = [];
+  private order: number[] = [];
+  private at: number | null = null;
+  private target: number | null = null;
+  private dirty = false;
+  private broken: number | null = null;
+  private working = false;
   private readonly stopEvents: () => void;
 
   constructor(
@@ -44,39 +54,72 @@ export class EmbeddedFrame {
     if (frame === this.frame) return;
     this.frame = frame;
     this.driver.attach(frame);
-    this.set({ ...this.state, frame: "off", control: false, place: null });
-    this.sync();
+    this.loads++;
+    this.at = null;
+    this.set({ ...this.state, frame: "off", control: false, waiting: false, place: null });
+    this.pump();
   };
-
-  get origin(): string {
-    return this.driver.origin;
-  }
 
   get ready(): boolean {
     return this.state.frame === "ready";
   }
 
-  update(status: LiveStatus | null, place: string | null): void {
-    this.up = status?.state === "ready" || status?.state === "restoring";
-    if (place !== null) this.wanted = place;
-    this.sync();
+  get usable(): boolean {
+    return this.state.frame !== "failed" && this.steps.length > 0;
+  }
+
+  setShow(steps: ReplayStep[] | null): void {
+    this.steps = steps ?? [];
+    this.order = this.steps.map((step) => step.snapshotId);
+    this.at = null;
+    this.pump();
+  }
+
+  update(status: LiveStatus | null): void {
+    const up = status?.state === "ready" || status?.state === "restoring";
+    if (up === this.up) return;
+    this.up = up;
+    if (!up) {
+      this.loads++;
+      this.at = null;
+      this.publish();
+      if (this.state.frame !== "off" && this.state.frame !== "failed") {
+        this.driver.unload();
+        this.set({ ...this.state, frame: "off", place: null });
+      }
+    }
+    this.pump();
+  }
+
+  follow(target: number | null): void {
+    const index = targetIndex(this.order, target);
+    if (index === this.target) return;
+    this.target = index;
+    this.publish();
+    this.pump();
   }
 
   takeControl(): boolean {
-    if (this.state.frame !== "ready" || this.state.control) return false;
-    this.set({ ...this.state, control: true });
+    if (!this.usable || this.state.control || this.state.waiting) return this.state.control || this.state.waiting;
+    if (!this.up) this.host.wake();
     this.host.leave();
+    if (inStep(this.seen()) && this.state.frame === "ready") this.set({ ...this.state, control: true });
+    else this.set({ ...this.state, waiting: true });
+    this.pump();
     return true;
   }
 
   giveBack(): void {
-    if (!this.state.control) return;
-    this.set({ ...this.state, control: false });
+    if (!this.state.control && !this.state.waiting) return;
+    this.set({ ...this.state, control: false, waiting: false });
     this.host.back();
+    this.pump();
   }
 
   release(): void {
-    if (this.state.control) this.set({ ...this.state, control: false });
+    if (!this.state.control && !this.state.waiting) return;
+    this.set({ ...this.state, control: false, waiting: false });
+    this.pump();
   }
 
   destroy(): void {
@@ -87,36 +130,106 @@ export class EmbeddedFrame {
     this.frame = null;
   }
 
-  private sync(): void {
-    if (!this.frame) return;
-    if (!this.up) {
-      if (this.state.frame !== "off") {
-        this.loads++;
-        this.driver.unload();
-        this.set({ ...EMBED_OFF });
-      }
-      return;
-    }
-    if (this.state.frame === "off" && this.wanted !== null) void this.load(this.wanted);
+  private seen(): FrameAt {
+    return { at: this.at, target: this.target, dirty: this.dirty, broken: this.broken };
   }
 
-  private async load(place: string): Promise<void> {
-    const ticket = ++this.loads;
-    this.set({ ...this.state, frame: "loading", problem: null });
-    try {
-      const page = await this.driver.load(place, LOAD_LIMIT_MS);
-      if (ticket === this.loads) this.set({ ...this.state, frame: "ready", place: page.place, problem: null });
-    } catch (error) {
-      if (ticket === this.loads) this.set({ ...this.state, frame: "failed", control: false, problem: messageOf(error) });
+  private pump(): void {
+    if (this.working) return;
+    this.working = true;
+    void this.run().finally(() => {
+      this.working = false;
+      this.publish();
+    });
+  }
+
+  private async run(): Promise<void> {
+    for (;;) {
+      if (!this.frame || !this.up || this.state.control || this.state.frame === "failed" || this.steps.length === 0) return;
+      const plan = planFrame(this.seen());
+      if (plan.kind === "none") return;
+      if (plan.kind === "fresh") await this.fresh();
+      else await this.step(plan.index);
+      this.publish();
     }
+  }
+
+  private async fresh(): Promise<void> {
+    const ticket = ++this.loads;
+    this.at = null;
+    this.dirty = false;
+    this.broken = null;
+    this.set({ ...this.state, frame: "loading", problem: null, note: null });
+    let note: string | null;
+    try {
+      note = await this.host.putBack();
+    } catch (error) {
+      note = `The product's data was not put back before this replay: ${messageOf(error)}.`;
+    }
+    if (ticket !== this.loads || !this.up) return;
+    const first = this.steps[0];
+    const opens = first?.beat.action === "goto";
+    try {
+      const page = await this.driver.load(opens && first ? placeIn(first.beat.value) : START_PLACE, LOAD_LIMIT_MS);
+      if (ticket !== this.loads) return;
+      this.at = opens ? 0 : -1;
+      this.set({ ...this.state, frame: "ready", place: page.place, note });
+    } catch (error) {
+      if (ticket !== this.loads) return;
+      this.set({ ...this.state, frame: "failed", control: false, waiting: false, problem: messageOf(error) });
+    }
+  }
+
+  private async step(index: number): Promise<void> {
+    const step = this.steps[index];
+    if (!step) return;
+    const ticket = this.loads;
+    try {
+      const done = await this.driver.perform(step.beat, true);
+      if (ticket !== this.loads) return;
+      this.at = index;
+      this.set({ ...this.state, place: done.page.place });
+    } catch (error) {
+      if (ticket !== this.loads) return;
+      this.broken = index;
+      this.set({ ...this.state, note: `The show's step "${step.beat.text}" could not be done on the live page: ${messageOf(error)}.` });
+    }
+  }
+
+  private publish(): void {
+    const settled = !this.working && this.state.frame === "ready";
+    if (this.state.waiting && settled && (inStep(this.seen()) || this.broken !== null)) {
+      this.set({ ...this.state, waiting: false, control: true });
+      return;
+    }
+    this.set(this.state);
   }
 
   private readonly onEvent = (event: FrameEvent): void => {
-    if (event.kind === "ready" && this.state.frame === "ready" && event.page.place !== this.state.place) this.set({ ...this.state, place: event.page.place });
+    if (event.kind === "viewer" && this.state.control && event.input !== "wheel") {
+      this.dirty = true;
+      this.set(this.state);
+    }
+    if (event.kind === "ready" && this.state.control) {
+      this.dirty = true;
+      this.set({ ...this.state, place: event.page.place });
+    }
   };
 
-  private set(state: EmbedState): void {
-    if (state.frame === this.state.frame && state.control === this.state.control && state.problem === this.state.problem && state.place === this.state.place) return;
+  private set(next: EmbedState): void {
+    const state = { ...next, inStep: next.frame === "ready" && inStep(this.seen()) };
+    const before = this.state;
+    if (
+      state.frame === before.frame &&
+      state.control === before.control &&
+      state.problem === before.problem &&
+      state.place === before.place &&
+      state.inStep === before.inStep &&
+      state.waiting === before.waiting &&
+      state.note === before.note
+    ) {
+      return;
+    }
     this.state = state;
     for (const listener of [...this.listeners]) listener();
   }
