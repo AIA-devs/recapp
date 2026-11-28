@@ -12,7 +12,7 @@ import { Controls } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
-import { useReturnToShow } from "./ReturnToShow";
+import { BackToShowButton, useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
 import { Stage } from "./Stage";
 import { Timeline, type Chapter } from "./Timeline";
@@ -56,7 +56,7 @@ export function Player() {
   const spoken = voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
 
   return (
-    <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} aria-label="Show">
+    <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} data-point={frame.pointIndex} aria-label="Show">
       <Stage
         layout={shownLayout(frame.layout, live?.view === "going" || live?.view === "live")}
         viewport={viewport}
@@ -80,6 +80,7 @@ export function Player() {
         images={images}
         recordings={controls.recordings}
         away={live?.view === "going" || live?.view === "live" || back?.at != null}
+        lead={<BackToShowButton hidden={live?.view === "going" || live?.view === "live"} />}
         tools={
           <>
             <MicButton />
