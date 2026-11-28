@@ -252,6 +252,7 @@ interface ChangeRequest {
 - `attempts` counts how many times a request was sent to the copy. `uncertain` is true when the outcome is not known: RECAPP stopped in the middle of the work, or the copy reported the request done while no file of the project changed. The page shows such a request as "Not known" and does not tick it for sending again by default; sent again, the copy is told it was attempted before and to look first.
 - Every prompt RECAPP sends to a thread or its copy starts with a fixed mark, and a turn that starts with the mark is never counted as a request of the person.
 - While it works, the copy runs in its own process group with a marker in its environment; when the work ends, the group and every process carrying the marker are stopped.
+- Known limits of carrying out changes: a process that leaves both the group and the marker, such as a container started in the background, is not stopped by RECAPP; and while the copy works, its commands run on this machine, so only its instructions keep it away from RECAPP's own local-only routes (a second confirmation is refused by the server while work is running, the others are not).
 
 ## Core stages
 
