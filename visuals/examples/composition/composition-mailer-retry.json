@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "mailer-retry-side-by-side",
+  "template": "composition",
+  "title": "The mailer retries, next to its code",
+  "summary": "The worker that sends order emails now tries three times; the diagram and the function it runs are shown side by side.",
+  "panels": [
+    {
+      "id": "system",
+      "template": "flow",
+      "direction": "down",
+      "nodes": [
+        {"id": "queue", "kind": "queue", "label": "Events", "sublabel": "order.created", "note": "The queue the API puts one message into for every new order.", "data": {"redelivery": "after 5 min"}},
+        {"id": "mailer", "kind": "worker", "label": "Mailer", "sublabel": "background worker", "change": "changed", "note": "Takes an order event from the queue and sends the confirmation email.", "ref": [{"file": "worker/src/mailer.ts", "line": 22, "symbol": "sendConfirmation"}]},
+        {"id": "provider", "kind": "external", "label": "Email service", "sublabel": "third party", "note": "The outside service that delivers the email. It is sometimes down for a few seconds."}
+      ],
+      "edges": [
+        {"from": "queue", "to": "mailer", "label": "consume", "style": "async"},
+        {"from": "mailer", "to": "provider", "label": "send"}
+      ]
+    },
+    {
+      "id": "source",
+      "template": "code",
+      "panes": [
+        {
+          "id": "mailer-ts",
+          "label": "worker/src/mailer.ts",
+          "sublabel": "sendConfirmation",
+          "start": 22,
+          "change": "changed",
+          "ref": [{"file": "worker/src/mailer.ts", "line": 22, "symbol": "sendConfirmation"}],
+          "lines": [
+            "export async function sendConfirmation(order: Order) {",
+            {"id": "old-send", "text": "  await provider.send(order.email, body(order))", "note": "The old call: one try, and the email is lost if it throws."},
+            {"id": "retry", "label": "retry loop", "change": "added", "hidden": true, "note": "Up to three attempts with a growing pause between them.", "lines": [
+              "  for (let attempt = 1; attempt <= 3; attempt++) {",
+              "    try {",
+              {"id": "try-send", "text": "      return await provider.send(order.email, body(order))"},
+              "    } catch (err) {",
+              {"id": "give-up", "text": "      if (attempt === 3) throw err", "note": "The third failure is thrown, so the queue keeps the message and delivers it again later."},
+              {"id": "wait", "text": "      await sleep(backoff(attempt))", "note": "Waits 1 second after the first failure and 4 seconds after the second."},
+              "    }",
+              "  }"
+            ]},
+            "}"
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {"part": "Before", "say": "The mailer takes each order event from the queue and sends the confirmation email. This is the function it runs for every event.", "tie": [{"from": "mailer", "to": "mailer-ts"}]},
+    {"say": "Before the change it called the email service once. When that one call failed, the email was lost.", "send": [{"path": ["queue", "mailer", "provider"], "label": "order 1042"}], "set": {"provider": {"status": "error"}}, "focus": ["mailer", "provider", "old-send"], "tie": [{"from": "mailer->provider", "to": "old-send"}]},
+    {"part": "The change", "title": "One call becomes a loop", "say": "The single call is replaced by a loop that tries up to three times.", "show": ["retry"], "mark": {"old-send": "removed"}, "focus": ["retry", "old-send"], "camera": ["source"]},
+    {"say": "When the email service fails, the mailer waits a little and tries again, a little longer each time.", "camera": "all", "send": [{"path": ["mailer", "provider"], "label": "attempt 1"}, {"path": ["provider", "mailer"], "label": "failed", "tone": "error"}], "set": {"mailer": {"badge": "attempt 2"}}, "focus": ["mailer", "provider", "wait"], "tie": [{"from": "mailer", "to": "wait"}], "callout": [{"at": "mailer", "text": "Waits 1 second, then 4"}]},
+    {"say": "On the second try the email goes through.", "send": [{"path": ["mailer", "provider"], "label": "attempt 2"}], "set": {"provider": {"status": "ok"}, "mailer": {"badge": null}}, "focus": ["mailer", "provider", "try-send"], "tie": [{"from": "mailer->provider", "to": "try-send"}]},
+    {"part": "When all tries fail", "say": "If all three tries fail, the mailer gives up and throws. The queue keeps the message and delivers it again a few minutes later.", "send": [{"path": ["mailer", "queue"], "label": "order 1042", "tone": "error"}], "set": {"queue": {"badge": "retry later"}}, "focus": ["queue", "mailer", "give-up"], "tie": [{"from": "queue", "to": "give-up"}]},
+    {"say": "So a short outage of the email service no longer loses an email: the mailer tries again, and after that the queue does.", "set": {"queue": {"badge": null}}, "focus": ["mailer", "queue", "retry"], "tie": [{"from": "mailer", "to": "retry"}]}
+  ]
+}
