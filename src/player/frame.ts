@@ -84,7 +84,6 @@ export interface Frame {
   picture: Picture | null;
   address: string;
   cursor: Position | null;
-  target: Box | null;
   ring: Ring | null;
   failure: string | null;
   diagram: Diagram | null;
@@ -284,7 +283,6 @@ export function frameAt(show: Show, time: number): Frame {
     picture,
     address: picture?.url ?? "",
     cursor: onScreen ? cursor : null,
-    target: onScreen && box && beforeAction ? box : null,
     ring: onScreen ? ring : null,
     failure: show.failures.get(beatKey(segment.pointIndex, segment.beatIndex)) ?? null,
     diagram,
