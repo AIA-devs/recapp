@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { Timeline as ShowTimeline } from "../../../src/presentation.js";
 import type { RecapView } from "../../../src/recap.js";
-import { diagramOf, sceneOfPoint, shownLayout } from "../../../src/player/frame.js";
+import { diagramOf, heldSurfaces, sceneOfPoint, shownSurface, stageVisualAt } from "../../../src/player/frame.js";
+import { SurfaceChoice } from "../../../src/player/surface.js";
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
 import { BRIDGE_TITLE } from "../../../src/voice/bridge.js";
 import { conversationCaption } from "../../../src/voice/view.js";
@@ -23,6 +24,7 @@ import { BackToShowButton, useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
 import { Stage } from "./Stage";
 import { StageLoading } from "./StageLoading";
+import { SurfaceSwitch, visualName } from "./SurfaceSwitch";
 import { TOGGLE_EVENT } from "./toggle";
 import { SoundControl } from "./SoundControl";
 import { Position, Timeline, type Chapter } from "./Timeline";
@@ -30,6 +32,14 @@ import { useNarration } from "./useNarration";
 import type { Recordings } from "./useRecordings";
 import { useScheme } from "./useScheme";
 import { VisualBoundary, VisualView } from "./Visual";
+
+function noSubscription(): () => void {
+  return () => {};
+}
+
+function nothing(): null {
+  return null;
+}
 
 export function Player({ recap, embed = false }: { recap: RecapView; embed?: boolean }) {
   const controls = useShowControls();
@@ -60,6 +70,21 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   useEffect(() => {
     if (show?.points.some((point) => sceneOfPoint(point) !== null)) loadLibrary().catch(() => {});
   }, [show]);
+
+  const choosing = controls?.player ?? null;
+  const pointer = controls?.pointer ?? null;
+  const [choice, setChoice] = useState<SurfaceChoice | null>(null);
+  useEffect(() => {
+    if (!choosing) {
+      setChoice(null);
+      return;
+    }
+    const created = new SurfaceChoice(choosing, pointer);
+    setChoice(created);
+    return () => created.destroy();
+  }, [choosing, pointer]);
+  const chosen = useSyncExternalStore(choice?.subscribe ?? noSubscription, choice?.get ?? nothing);
+  const pointing = useSyncExternalStore(pointer?.subscribe ?? noSubscription, pointer?.get ?? nothing);
 
   const fallbackState = useMemo(() => ({ time: 0, status: "loading" as const }), []);
   const state = moment?.state ?? fallbackState;
@@ -107,15 +132,20 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const ended = state.status === "ended" && !onLive && !veil?.shown;
   const current = chapters.find((chapter) => chapter.pointIndex === frame.pointIndex) ?? null;
   const project = projectName(recap.session.cwd);
+  const surfaces = heldSurfaces(frame.layout, onLive);
+  const surface = shownSurface(frame, onLive, chosen, pointing?.pointIndex === frame.pointIndex);
+  const visual = stageVisualAt(controls.show, frame);
+  const swap = surfaces.length > 1 ? <SurfaceSwitch shown={surface} visual={visualName(frame)} onChoose={(picked) => choice?.choose(picked, onLive)} /> : null;
 
   return (
     <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} data-point={frame.pointIndex} aria-label="Show" style={{ "--frame-ratio": viewport.width / viewport.height } as CSSProperties}>
       {audio}
       <Stage
-        layout={shownLayout(frame.layout, onLive)}
+        surface={surface}
+        surfaces={surfaces}
         viewport={viewport}
         dimmed={ended}
-        chrome={(slot) => <Chrome project={project} title={recap.brief?.title ?? ""} slot={slot} />}
+        chrome={(slot) => <Chrome project={project} title={recap.brief?.title ?? ""} slot={slot} swap={swap} />}
         veil={
           <>
             <div className="stage-veil" data-testid="bridge-veil" data-shown={veil?.shown || undefined} aria-hidden={!veil?.shown}>
@@ -129,12 +159,12 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
         side={
-          frame.scene ? (
-            <VisualBoundary key={`visual-${frame.scene.pointIndex}`}>
-              <VisualView scene={frame.scene} time={state.time} playing={state.status === "playing"} />
+          visual?.scene ? (
+            <VisualBoundary key={`visual-${visual.pointIndex}`}>
+              <VisualView scene={visual.scene} time={visual.current ? state.time : visual.time} playing={visual.current && state.status === "playing"} />
             </VisualBoundary>
-          ) : frame.diagram ? (
-            <DiagramView key={frame.diagram.pointIndex} diagram={frame.diagram} />
+          ) : visual?.diagram ? (
+            <DiagramView key={visual.diagram.pointIndex} diagram={visual.diagram} />
           ) : null
         }
         over={ended ? <EndCard duration={player.timeline.duration} points={chapters.length} brief={recap.brief} onReplay={() => player.playFrom(0)} onAsk={() => voice?.openPanel("ask")} /> : null}

@@ -275,13 +275,6 @@
       },
       "beats": [
         {
-          "hover": {
-            "role": "heading",
-            "name": "Sprint 24"
-          },
-          "text": "Point at the board's name"
-        },
-        {
           "say": "Last night an agent built Lanes, a task board for a team of six."
         },
         {
@@ -300,6 +293,13 @@
         },
         {
           "say": "The fix is done. Let's open it."
+        },
+        {
+          "hover": {
+            "role": "heading",
+            "name": "Sprint 24"
+          },
+          "text": "Point at the board's name"
         }
       ]
     },
