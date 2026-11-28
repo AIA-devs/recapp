@@ -123,6 +123,23 @@ test("a show beat lasts at least as long as its step needs at full length", () =
   );
 });
 
+test("a told step lasts at least its animation and at least its sentence and a short rest, and carries the recording", () => {
+  const points = [{ title: "Drawn", relatesTo: [], beats: [show(0), show(1), show(2), show(1)], visual: none, scene }];
+  const file = (letter: string) => `${letter.repeat(64)}.wav`;
+  const timeline = buildTimeline({ points }, [], [], [
+    { pointIndex: 0, beatIndex: 0, file: file("a"), durationMs: 2000 },
+    { pointIndex: 0, beatIndex: 1, file: file("b"), durationMs: 5200.3 },
+    { pointIndex: 0, beatIndex: 2, file: file("c"), durationMs: 2100 },
+  ]);
+  const lengths = timeline.segments.map((segment) => segment.end - segment.start);
+  assert.equal(lengths[0], 3600, "a short sentence leaves a long animation its own length");
+  assert.equal(lengths[1], 5201 + ACTION_REST_MS, "a long sentence is said to its end while the picture holds");
+  assert.equal(lengths[2], 2100 + ACTION_REST_MS);
+  assert.equal(lengths[3], SHOW_MIN_MS, "a step without a recording keeps its length");
+  assert.deepEqual(timeline.segments[1]?.clip, { file: file("b"), durationMs: 5200.3 });
+  assert.equal(timeline.segments[3]?.clip, undefined);
+});
+
 test("each segment knows the step of its point's visual, and a point without one has none", () => {
   const timeline = buildTimeline(
     {

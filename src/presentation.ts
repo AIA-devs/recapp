@@ -1,4 +1,4 @@
-import { actionLength } from "./player/pace.js";
+import { ACTION_REST_MS, actionLength } from "./player/pace.js";
 
 export type BeatKind = "say" | "do" | "show";
 export type ActionName = "goto" | "click" | "fill" | "press" | "select" | "hover";
@@ -214,14 +214,15 @@ export const SHOW_MIN_MS = 1200;
 export const SPOKEN_PAD_MS = 250;
 export const POINT_GAP_MS = 2000;
 
-export function showLength(point: Point, beat: Beat): number {
+export function showLength(point: Point, beat: Beat, clip: Pick<SegmentClip, "durationMs"> | null = null): number {
   const needed = beat.step === undefined ? undefined : point.scene?.stepMs[beat.step];
-  return Math.max(SHOW_MIN_MS, Math.ceil(needed ?? 0));
+  const told = clip ? Math.ceil(clip.durationMs) + ACTION_REST_MS : 0;
+  return Math.max(SHOW_MIN_MS, Math.ceil(needed ?? 0), told);
 }
 
 export function beatLength(point: Point, beat: Beat, clip: SegmentClip | null = null): number {
   if (beat.kind === "do") return actionLength(beat, clip);
-  if (beat.kind === "show") return showLength(point, beat);
+  if (beat.kind === "show") return showLength(point, beat, clip);
   if (clip) return Math.ceil(clip.durationMs) + SPOKEN_PAD_MS;
   return Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);
 }
@@ -237,7 +238,7 @@ export function buildTimeline(presentation: Presentation, snapshots: Snapshot[],
     const steps = point.scene?.visual.steps.length ?? 0;
     let visualStep: number | null = point.scene ? -1 : null;
     point.beats.forEach((beat, beatIndex) => {
-      const found = beat.kind !== "show" ? clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex) : undefined;
+      const found = clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex);
       const clip: SegmentClip | null = found ? { file: found.file, durationMs: found.durationMs } : null;
       if (clip && found?.words && found.words.length > 0) clip.words = found.words;
       const length = beatLength(point, beat, clip);

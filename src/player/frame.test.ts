@@ -214,6 +214,25 @@ test("an action with a recording is captioned like narration, word by word, and 
   assert.equal(silent.spokenWords, null);
 });
 
+test("a step of a visual with a recording is captioned like narration from the moment the step starts", () => {
+  const scene = { visual: { template: "flow", data: { title: "T", nodes: [] }, steps: [{}, {}] }, stepMs: [3000, 800] };
+  const step = (index: number, text: string) => ({ kind: "show" as const, text, action: "" as const, find: "" as const, role: "", query: "", value: "", step: index });
+  const presentation: Presentation = { points: [{ title: "Drawn", relatesTo: [], beats: [say("Look."), step(0, "I send the text."), step(1, "Sent")], visual: { kind: "none", source: "", caption: "" }, scene }] };
+  const words = ["I", "send", "the", "text."].map((text, index) => ({ text, startMs: index * 250, endMs: index * 250 + 200 }));
+  const clips = [{ pointIndex: 0, beatIndex: 1, file: `${"a".repeat(64)}.wav`, durationMs: 1000, words }];
+  const drawn = showOf({ presentation, timeline: buildTimeline(presentation, [], [], clips), snapshots: [], failures: [] });
+  const told = segmentOf(drawn, 0, 1);
+  const first = frameAt(drawn, told.start);
+  assert.equal(first.caption, "I send the text.");
+  assert.equal(first.scene?.step, 0);
+  assert.equal(first.spokenWords, 1, "the sentence starts with the step");
+  assert.equal(drawn.cues[first.cueIndex]?.acting, false);
+  assert.equal(frameAt(drawn, told.start + 2900).scene?.step, 0);
+  const silent = frameAt(drawn, segmentOf(drawn, 0, 2).start);
+  assert.equal(silent.caption, "Sent");
+  assert.equal(drawn.cues[silent.cueIndex]?.acting, true);
+});
+
 test("long narration is shown one sentence at a time, in step with the time", () => {
   const text = "First comes a short one. Then a much longer second sentence follows it here. Done.";
   const presentation: Presentation = { points: [{ title: "Talk", relatesTo: [], beats: [say(text)], visual: { kind: "none", source: "", caption: "" } }] };

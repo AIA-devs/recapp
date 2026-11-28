@@ -49,7 +49,7 @@ export function narrationProblems(recap: Recap): string[] {
   }
   presentation.points.forEach((point, pointIndex) =>
     point.beats.forEach((beat, beatIndex) => {
-      if (beat.kind !== "show" && beat.text.trim() !== "" && !lines.some((line) => line.pointIndex === pointIndex && line.beatIndex === beatIndex)) {
+      if (beat.text.trim() !== "" && !lines.some((line) => line.pointIndex === pointIndex && line.beatIndex === beatIndex)) {
         problems.push(`The ${beat.kind} beat ${pointIndex + 1}.${beatIndex + 1} is not spoken`);
       }
     }),
@@ -60,9 +60,9 @@ export function narrationProblems(recap: Recap): string[] {
     const point = presentation.points[pointIndex];
     if (!point) continue;
     point.beats.forEach((beat, beatIndex) => {
-      const clip = beat.kind !== "show" ? narration.clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex) : undefined;
+      const clip = narration.clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex);
       const length =
-        beat.kind === "do" ? actionLength(beat, clip ?? null) : beat.kind === "show" ? showLength(point, beat) : clip ? Math.ceil(clip.durationMs) + SPOKEN_PAD_MS : Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);
+        beat.kind === "do" ? actionLength(beat, clip ?? null) : beat.kind === "show" ? showLength(point, beat, clip ?? null) : clip ? Math.ceil(clip.durationMs) + SPOKEN_PAD_MS : Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);
       const segment = timeline.segments.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex);
       if (!segment) problems.push(`Beat ${pointIndex + 1}.${beatIndex + 1} has no segment`);
       else {
