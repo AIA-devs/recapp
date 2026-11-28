@@ -2,7 +2,8 @@ import { createContext, memo, useContext, useEffect, useMemo, useState, useSyncE
 import type { LiveStatus } from "../../../src/live/status.js";
 import { INITIAL_STAGE, type StageMode, type StageState } from "../../../src/live-stage/machine.js";
 import { stepsOf } from "../../../src/live-stage/target.js";
-import { replaySteps, type ReplayStep } from "../../../src/live/replay.js";
+import { replaySteps } from "../../../src/live/replay.js";
+import type { FrameStep } from "../../../src/live-stage/embed.js";
 import type { RecapStatus, RecapView } from "../../../src/recap.js";
 import { useReturnPoint } from "../player/ReturnToShow";
 import { useShowControls } from "../player/ShowProvider";
@@ -103,9 +104,11 @@ export const LiveProvider = memo(function LiveProvider({ recap, children }: Live
   const show = controls?.show ?? null;
   const point = useReturnPoint();
   const steps = useMemo(() => (recap?.presentation ? stepsOf(recap.snapshots, recap.presentation) : []), [recap]);
-  const beats = useMemo<ReplayStep[] | null>(() => {
+  const beats = useMemo<FrameStep[] | null>(() => {
+    if (!recap?.presentation) return null;
     try {
-      return recap?.presentation ? replaySteps(recap.presentation, recap.snapshots) : null;
+      const urls = new Map(recap.snapshots.map((snapshot) => [snapshot.id, snapshot.url]));
+      return replaySteps(recap.presentation, recap.snapshots).map((step) => ({ ...step, url: urls.get(step.snapshotId) ?? "" }));
     } catch {
       return null;
     }

@@ -2,7 +2,7 @@ export type MicState = "starting" | "ready" | "blocked" | "insecure" | "unsuppor
 export type ServiceState = "unknown" | "ready" | "off" | "unreachable";
 export type Phase = "idle" | "hearing" | "transcribing" | "thinking" | "answering" | "answered";
 
-export const RESUME_AFTER_MS = 2000;
+export const RESUME_AFTER_MS = 1500;
 export const NOTHING_HEARD = "I did not catch any words, so nothing was asked.";
 export const TOO_SHORT = "That was too short to be a question.";
 
