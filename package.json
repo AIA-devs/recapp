@@ -29,6 +29,7 @@
     "e2e": "npm run build && node dist/e2e/run.js",
     "showcase": "npm run build && node dist/e2e/showcase.js",
     "e2e:install": "npm run build && node dist/e2e/install.js",
+    "e2e:embedded": "npm run build && node dist/e2e/embedded.js",
     "e2e:voice": "npm run build && node dist/e2e/run.js --voice real"
   },
   "devDependencies": {

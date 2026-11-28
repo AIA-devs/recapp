@@ -281,6 +281,13 @@ button.live-pill:hover {
   pointer-events: none;
 }
 
+.live-banner.live-ended {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-color: var(--color-bad);
+  pointer-events: auto;
+}
+
 .live-banner[data-kind="offline"] {
   border-color: var(--color-warn);
 }

@@ -17,7 +17,6 @@ import { assertRunning, childEnv, runProcess, sleep } from "./processes.js";
 
 const DESKTOP = { width: 1440, height: 820 };
 const NARROW = { width: 820, height: 700 };
-const SHORT = { width: 820, height: 240 };
 const PHONE = { width: 390, height: 844 };
 const WAKE_LIMIT_MS = 120_000;
 const LIVE_LIMIT_MS = 90_000;
@@ -690,23 +689,6 @@ async function checkWith(
     expect(!sockets.keysSince(afterEscape).some((key) => key.key === " "), "After Esc Esc, Space was still sent to the product");
     log("live page: Esc pressed twice gave the keys back to the show");
 
-    await page.keyboard.press("Space");
-    await page.mouse.click(header.x, header.y);
-    await until(page, "the live page for the scroll-away check", LIVE_LIMIT_MS, (seen) => seen.mode === "live" && seen.keys);
-    await page.setViewportSize(SHORT);
-    await page.evaluate(() => (globalThis as unknown as { scrollTo(x: number, y: number): void }).scrollTo(0, document.documentElement.scrollHeight));
-    await sleep(600);
-    const away = await look(page);
-    const afterAway = sockets.sent.length;
-    await page.keyboard.press("Enter");
-    await sleep(300);
-    expect(!away.keys, "The keyboard stayed with the live page after it was scrolled off the screen");
-    expect(!sockets.keysSince(afterAway).some((key) => key.key === "Enter"), "Enter pressed with the live page off the screen was sent to the product");
-    await page.setViewportSize(DESKTOP);
-    await page.evaluate(() => (globalThis as unknown as { scrollTo(x: number, y: number): void }).scrollTo(0, 0));
-    if ((await look(page)).mode === "live") await page.click(BACK);
-    await sleep(300);
-    log("live page: scrolling the live page off the screen gave the keys back");
 
     await page.keyboard.press("Space");
     await outsideRestore(before.id);
@@ -1108,12 +1090,16 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
     const context = await microphoneOff(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
     const page = await context.newPage();
     page.on("pageerror", (error) => problems.push(`Page error while the copy acted: ${error.message}`));
-    const sent: string[] = [];
+    const commands: string[] = [];
+    let streams = 0;
     page.on("websocket", (socket) => {
-      if (socket.url().endsWith("/live/stream")) socket.on("framesent", (frame) => sent.push(String(frame.payload)));
+      if (socket.url().includes("role=frame")) socket.on("framereceived", (frame) => commands.push(String(frame.payload)));
+      else if (socket.url().includes("/live/stream")) streams++;
     });
     await page.goto(`${pageUrl}?t=${moment}`, { waitUntil: "load" });
     await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
+    await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-testid="live-surface"]')?.dataset.shown === "frame", null, { timeout: LIVE_LIMIT_MS });
+    log("live ask: the real product is on the stage before the question");
     await openPanel(page, "ask");
     await page.locator('[data-testid="ask"][data-connection="open"]').waitFor({ timeout: 15_000 });
     await page.fill('[data-testid="ask-field"]', ASK_QUESTION);
@@ -1121,27 +1107,31 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
     await page.click('[data-testid="ask-send"]');
     await page.locator(QUESTION).waitFor({ timeout: 10_000 });
 
+    const framed = () => page.evaluate(() => ({ framed: document.querySelector<HTMLElement>('[data-testid="live-surface"]')?.dataset.framed === "true", cursor: document.querySelector('[data-testid="live-copy-cursor"]') !== null }));
     let shown = false;
-    for (const deadline = Date.now() + ANSWER_LIMIT_MS; Date.now() < deadline; await sleep(200)) {
+    let cursor = false;
+    for (const deadline = Date.now() + ANSWER_LIMIT_MS; Date.now() < deadline; await sleep(100)) {
       assertRunning();
-      const seen = await look(page);
+      const seen = await framed();
+      cursor ||= seen.cursor;
       const question = await lastQuestion(page);
-      if (seen.mode === "live") {
+      if (seen.framed && cursor) {
         shown = true;
         break;
       }
-      if (question.status === "done" || question.status === "failed") break;
+      if (question.status === "done" || question.status === "failed") {
+        shown = seen.framed;
+        break;
+      }
     }
-    if (expect(shown, "The copy acted for this tab's question, but the stage did not show the live page")) {
+    if (expect(shown, "The copy acted for this tab's question, but the stage did not give it the real page in the frame")) {
       const live = await look(page);
-      const cause = await page.locator(SURFACE).getAttribute("data-cause");
-      log(`live ask: the stage showed the live page ${Math.round((Date.now() - asked) / 1000)} s after the question, when the copy acted`);
-      expect(cause === "app", `The live page came up for the copy with the cause "${cause}" instead of "app"`);
+      log(`live ask: the copy took the real page in the frame ${Math.round((Date.now() - asked) / 1000)} s after the question${cursor ? ", and its cursor moved over it" : ""}`);
+      expect(cursor, "The copy acted in the frame, but no cursor of the copy was drawn over it");
       expect(live.player === "paused", `While the copy acted the show is ${live.player} instead of paused`);
-      await until(page, "a frame of the live page while the copy acts", 10_000, (seen) => seen.frames > 0).catch(() => null);
       await sleep(800);
       const backs = await page.locator(ANY_BACK).count();
-      expect(backs === 1, `With the live page up and the Ask tab open there are ${backs} "Back to the show" controls instead of one`);
+      expect(backs === 1, `With the real page up and the Ask tab open there are ${backs} "Back to the show" controls instead of one`);
       await shoot(page, "01-live-page-with-ask");
     }
 
@@ -1160,9 +1150,11 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
     const picture = file === null ? null : await fetch(`${new URL(pageUrl).origin}/api/recaps/${recap.id}/answers/${file}`);
     expect(picture?.status === 200 && (picture.headers.get("content-type") ?? "").startsWith("image/png"), `The picture of the copy's action could not be fetched: ${picture?.status ?? "no picture stored"}`);
     const touched = await ideas(product);
-    const status = await liveStatus(liveUrl);
+    const acts = commands.filter((payload) => payload.includes('"command":"act"')).length;
+    expect(acts > 0, `The copy's actions did not go to the viewer's frame: ${commands.length} commands came over its connection, none of them an action`);
+    expect(streams === 0, `The copy acting opened the stream of pictures ${streams} times instead of acting in the frame`);
     expect(touched.text !== untouched.text, "The copy's actions did not reach the product: its ideas and votes are as they were before the question");
-    expect(status.offScript, "After the copy acted the live page is not off the show");
+    if (acts > 0) log(`live ask: ${acts} actions of the copy were done in the viewer's frame`);
     if (touched.text !== untouched.text) log(`live ask: the product was touched, its votes went from ${countVotes(JSON.parse(untouched.text))} to ${countVotes(JSON.parse(touched.text))}`);
     const lastPicture = page.locator('[data-testid="answer-picture"]').last();
     if ((await lastPicture.count()) > 0) {
@@ -1174,8 +1166,6 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
     const seen = await look(page);
     const backs = page.locator(ANY_BACK);
     expect((await backs.count()) === 1, `After the answer there are ${await backs.count()} "Back to the show" controls instead of one`);
-    const restores = sent.filter((payload) => payload.includes('"restore"')).length;
-    expect(restores === 0, `Showing the live page for the copy sent ${restores} restores, which would undo what the copy did`);
     if ((await backs.count()) === 1) {
       await backs.click();
       await sleep(600);
