@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Recap } from "../recap.js";
+import { BRIDGE_LINES, bridgeKept, bridgeSpoken } from "./bridge.js";
+import { spoken } from "./cache.js";
 import { voiceProvider } from "./config.js";
 import { debugging, keepHeard } from "./heard.js";
 import { recapLanguage } from "./language.js";
@@ -14,6 +16,7 @@ const DRAIN_LIMIT_BYTES = 16 * 1024 * 1024;
 const TRANSCRIBE_TIMEOUT_MS = 45_000;
 const VOICE = /^\/api\/recaps\/([a-f0-9]{8})\/voice$/;
 const TRANSCRIBE = /^\/api\/recaps\/([a-f0-9]{8})\/voice\/transcribe$/;
+const BRIDGE = /^\/api\/recaps\/([a-f0-9]{8})\/voice\/bridge$/;
 
 export interface Availability {
   provider: string | null;
@@ -22,7 +25,8 @@ export interface Availability {
 }
 
 export interface VoiceRoutesOptions {
-  store: { get(id: string): Recap | null };
+  store: { get(id: string): Recap | null; save?(recap: Recap): Promise<void> };
+  voiceFor?: (voiceId: string) => Promise<VoiceProvider | null>;
   debug?: () => boolean;
   home?: string;
   voice?: () => Promise<VoiceProvider | null>;
@@ -97,6 +101,42 @@ export function voiceRoutes(options: VoiceRoutesOptions): VoiceRoutes {
       const voice = await provider().catch(() => null);
       const body: Availability = { provider: voice?.name ?? null, speak: voice !== null, transcribe: voice !== null };
       sendJson(res, 200, body);
+      return true;
+    }
+
+    const bridge = BRIDGE.exec(path);
+    if (bridge) {
+      const recap = options.store.get(bridge[1] ?? "");
+      if (!recap) throw new Refusal(404, "No such recap");
+      if (method !== "GET") throw new Refusal(405, "Use GET");
+      const narration = recap.narration;
+      if (!narration || !bridgeSpoken(recap)) {
+        sendJson(res, 200, { lines: [] });
+        return true;
+      }
+      const kept = bridgeKept(recap);
+      if (kept) {
+        sendJson(res, 200, { lines: kept.lines });
+        return true;
+      }
+      const voice = await (options.voiceFor ?? ((voiceId: string) => voiceProvider({ ...process.env, RECAPP_VOICE_ID: voiceId })))(narration.voiceId).catch(() => null);
+      if (!voice || voice.name !== narration.provider) {
+        sendJson(res, 200, { lines: [] });
+        return true;
+      }
+      try {
+        const lines = [];
+        for (const text of BRIDGE_LINES) {
+          const made = await spoken(voice, text, { language: "en", home: options.home });
+          lines.push({ file: made.file, durationMs: made.durationMs, text, ...(made.words && made.words.length > 0 ? { words: made.words } : {}) });
+        }
+        recap.bridge = { provider: voice.name, voiceId: narration.voiceId, lines };
+        await options.store.save?.(recap);
+        sendJson(res, 200, { lines });
+      } catch (error) {
+        console.error(`The lines that lead back to the show of recap ${recap.id} could not be spoken:`, error instanceof Error ? error.message : error);
+        sendJson(res, 200, { lines: [] });
+      }
       return true;
     }
 

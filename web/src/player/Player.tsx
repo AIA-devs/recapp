@@ -5,6 +5,7 @@ import { diagramOf, sceneOfPoint, shownLayout } from "../../../src/player/frame.
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
 import { useLive } from "../live/LiveProvider";
 import { LiveStage } from "../live/LiveStage";
+import { BRIDGE_TITLE } from "../../../src/voice/bridge.js";
 import { conversationCaption } from "../../../src/voice/view.js";
 import { useQuestions } from "../ask/ConversationProvider";
 import { MicButton, PanelToggle } from "../voice/MicButton";
@@ -77,8 +78,10 @@ export function Player() {
   const { state, frame } = moment;
   const viewport = controls.show.timeline.viewport;
   const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
-  const caption = voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
-  const spoken = caption && caption.kind === "answer" && said !== null && caption.text === voice?.saying ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
+  const bridgeLine = voice?.bridgeView.line ?? null;
+  const caption = bridgeLine ? { kind: "answer" as const, text: bridgeLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
+  const spoken = caption && caption.kind === "answer" && said !== null && caption.text === said.text ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
+  const veil = voice?.bridgeView ?? null;
 
   return (
     <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} data-point={frame.pointIndex} aria-label="Show">
@@ -86,6 +89,14 @@ export function Player() {
         <Stage
           layout={shownLayout(frame.layout, live?.view === "going" || live?.view === "live")}
           viewport={viewport}
+          veil={
+            <div className="stage-veil" data-testid="bridge-veil" data-shown={veil?.shown || undefined} aria-hidden={!veil?.shown}>
+              <span className="stage-veil-title">{BRIDGE_TITLE}</span>
+              <span className="stage-veil-point" data-testid="bridge-point">
+                {veil?.title ?? ""}
+              </span>
+            </div>
+          }
           screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
           side={
             frame.scene ? (
