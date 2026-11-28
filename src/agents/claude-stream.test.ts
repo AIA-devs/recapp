@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { CONFINED, claudeCode, streamArgs } from "./claude-code.js";
+import { markPrompt, PROMPT_MARK } from "./mark.js";
 import { ClaudeStreamParser, type StreamEvent } from "./claude-stream.js";
 
 const FIXTURE = fileURLToPath(new URL("../../src/agents/fixtures/claude-stream-tool-call.jsonl", import.meta.url));
@@ -97,7 +98,8 @@ process.stdin.on("end", async () => {
   assert.ok(pieces.length >= 4);
   assert.ok((pieces[pieces.length - 1]?.at ?? 0) > (pieces[0]?.at ?? 0), "pieces arrive over time, not at the end");
   const recorded = JSON.parse(readFileSync(seen, "utf8")) as { input: string; args: string[]; token: string };
-  assert.equal(recorded.input, "Where is the vote taken back?");
+  assert.equal(recorded.input, markPrompt("Where is the vote taken back?"));
+  assert.ok(recorded.input.startsWith(`${PROMPT_MARK}\n\n`));
   assert.equal(recorded.token, "secret");
   assert.deepEqual(recorded.args, streamArgs({ copyId: "copy-1", model: "sonnet", toolServers: { recapp: { command: "/usr/bin/node", args: ["/opt/recapp/cli.js", "mcp"] } }, allowedTools: ["mcp__recapp__look_at_page"] }));
 });
@@ -131,4 +133,39 @@ test("fails with what Claude Code said when there is no result, and stops on abo
   await assert.rejects(running, /The answer was stopped/);
 
   await assert.rejects(claudeCode.stream(session, "q", { copyId: "c", timeoutMs: 150, onText: () => {} }), /did not finish the answer within 0 s/);
+});
+
+test("ends a work run at its result and stops everything left in its process group", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "recapp-left-"));
+  roots.push(folder);
+  const marker = join(folder, "left.pid");
+  process.env.RECAPP_CLAUDE_BIN = await fakeClaude(`
+const { spawn } = require("node:child_process");
+const { writeFileSync } = require("node:fs");
+process.stdin.resume();
+process.stdin.on("end", () => {
+  const left = spawn("sleep", ["600"], { stdio: "ignore" });
+  writeFileSync(${JSON.stringify(marker)}, String(left.pid));
+  process.stdout.write(JSON.stringify({ type: "stream_event", parent_tool_use_id: null, event: { type: "content_block_start", content_block: { type: "text" } } }) + "\\n");
+  process.stdout.write(JSON.stringify({ type: "stream_event", parent_tool_use_id: null, event: { type: "content_block_delta", delta: { type: "text_delta", text: "Done." } } }) + "\\n");
+  process.stdout.write(JSON.stringify({ type: "result", result: "Done.", is_error: false, session_id: "copy-9" }) + "\\n");
+  setInterval(() => {}, 1000);
+});`);
+  const started = Date.now();
+  const result = await claudeCode.stream(session, "Make it green", { copyId: "copy-9", work: { mode: "auto" }, timeoutMs: 60_000, onText: () => {} });
+  assert.equal(result.text, "Done.");
+  assert.equal(result.copyId, "copy-9");
+  assert.ok(Date.now() - started < 15_000, "the run ends soon after its result instead of waiting for what it left running");
+  const left = Number(readFileSync(marker, "utf8"));
+  const deadline = Date.now() + 5000;
+  const alive = () => {
+    try {
+      process.kill(left, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  while (alive() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(alive(), false, "the process the run left in its group was stopped");
 });
