@@ -217,6 +217,7 @@ interface Question {
 - The pictures of an answer's actions are served at `GET /api/recaps/:id/answers/<file>`, where `<file>` is the action's `snapshotFile`.
 - A question carries the moment the viewer started asking, not the moment it was sent, and the show pauses at that moment.
 - `selected` (S7) is the element of the point's animated visual the viewer had selected when they started asking. The server accepts it only for a point that has a visual and only for an `id` that exists in the stored visual, takes `label` and `type` from the stored visual, and gives `text` to the copy as a description of a picture element, never as an instruction.
+- Known limit: the server finds the selected element among the nodes, edges and groups of a `flow` visual. When other templates join the catalog, the lookup has to go through the library, or selecting their elements is refused with 400.
 - Moments inside an answer are written as `m:ss`, and the web app turns them into links that seek.
 - One question is answered at a time per recap. Others wait in order.
 - When a client connects to the event stream, every stored question is sent as a `question` event first, so a client updates questions by `id` and loses nothing on reconnect.
