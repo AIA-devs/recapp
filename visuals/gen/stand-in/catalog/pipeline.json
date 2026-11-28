@@ -1,6 +1,6 @@
 {
   "name": "pipeline",
-  "summary": "One thing moving through stages in a fixed order without branches, optionally in lanes for who does each stage: the life of a job, the stages of handling a request, a build or a rollout. Not for branching processes or several things moving at once (flow).",
+  "summary": "One thing moving once through stages in a fixed order, without branches and without going back to an earlier stage, optionally in lanes for who does each stage: the stages of handling a request, a rollout, a release, a chain of filters; a retry that repeats one stage is a status and a badge on that stage. Not for branching processes or several things moving at once (flow), a thing that can go back to an earlier stage or end in several ways (states), or how long each stage takes (timeline).",
   "dataSchema": {
     "type": "object",
     "additionalProperties": false,

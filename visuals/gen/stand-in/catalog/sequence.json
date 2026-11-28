@@ -1,6 +1,6 @@
 {
   "name": "sequence",
-  "summary": "The order of calls and replies between two to six parties, read top to bottom: a protocol, a login or token exchange, a handshake, a retry, a race between two callers. Not for many components at once or for where data is stored (flow).",
+  "summary": "The order of calls and replies between two to six parties, read top to bottom: a protocol, a login or token exchange, a handshake, the calls of a retry, a race between two callers. Not for many components at once or for where data is stored (flow), or when how long the calls and the waits take is the point (timeline).",
   "dataSchema": {
     "type": "object",
     "additionalProperties": false,

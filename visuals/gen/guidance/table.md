@@ -1,5 +1,9 @@
 # table
 
+## Summary
+
+Rows and values before and after, changed step by step with inserts, updates, deletes and new columns: what a migration or a backfill does to existing rows, a fix that changes stored data, or a few options compared field by field. Not for how components talk to each other (flow), the columns, types and keys themselves (schema), or one measured number compared across options (chart).
+
 ## Objects
 
 A table visual shows rows and how they change. Its content is `tables`, one to three of them, usually one or two.

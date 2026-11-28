@@ -1,3 +1,4 @@
+import type { CatalogSource } from "../catalog.js";
 import { isAbsolute, resolve } from "node:path";
 import { stopRunningCalls } from "../model/claude-cli.js";
 import { STAGES, type Form, type StageName } from "../types.js";
@@ -19,9 +20,16 @@ export function formArg(value: string | undefined): Form | undefined {
   return value;
 }
 
+export function catalogArg(value: string | undefined): CatalogSource | undefined {
+  if (value === undefined) return undefined;
+  if (value !== "library" && value !== "stand-in") throw new Error(`--catalog is library or stand-in, not "${value}"`);
+  return value;
+}
+
 export function validatorArg(value: string | undefined): ValidatorChoice | undefined {
   if (value === undefined) return undefined;
-  if (!["auto", "dist", "src", "stand-in"].includes(value)) throw new Error(`--validator is auto, dist, src or stand-in, not "${value}"`);
+  if (value.endsWith(".js")) return userPath(value) as ValidatorChoice;
+  if (!["auto", "dist", "src", "stand-in"].includes(value)) throw new Error(`--validator is auto, dist, src, stand-in or a visuals.js file, not "${value}"`);
   return value as ValidatorChoice;
 }
 

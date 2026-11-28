@@ -44,6 +44,6 @@ Answer `{ "fixed": <the whole corrected {{form}}>, "changes": [ one short line p
 
 - Every problem has a path that says where it is, and often a hint that says how to fix it. Follow the hint unless it would make the visual untrue.
 - For a broken code reference, open the file in the repository and correct the path, the symbol or the line to the real place. If the thing is not in the code at all, remove the ref; if the object itself does not exist in the code, remove the object and every mention of it in the steps.
-- An object that is not visible at a step can be named there only by `show`, `hide`, `set` and `mark`. Either reveal it earlier or name it at a later step.
+- An object that is not visible at a step can be named there only by {{prepares}}. Either reveal it earlier or name it at a later step.
 - If you rename an id, rename it everywhere it is used.
 - Keep the same form: answer a {{form}}, with the same top-level fields.

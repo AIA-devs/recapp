@@ -1,8 +1,11 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GUIDANCE_SECTIONS, catalogList, catalogLocation, contentAnswerSchema, loadCatalog, splitSections, stepsAnswerSchema } from "../src/catalog.js";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { GUIDANCE_SECTIONS, catalogList, catalogLocation, contentAnswerSchema, loadCatalog, splitSections, stepsAnswerSchema, type CatalogLocation } from "../src/catalog.js";
 import { standInValidateVisual } from "../src/stand-in.js";
-import { packageRoot } from "../src/util.js";
+import { KIT_TEMPLATES } from "../src/templates.js";
+import { packageRoot, visualsRoot } from "../src/util.js";
 
 const standIn = { root: join(packageRoot(), "stand-in"), source: "stand-in" as const };
 
@@ -47,6 +50,15 @@ describe("catalog", () => {
     for (const section of ["Choosing visuals", "Objects", "Steps", "Narration"]) expect(general[section]?.length ?? 0, section).toBeGreaterThan(100);
   });
 
+  it("has a guidance file with every section for each of the thirteen templates the kit knows", async () => {
+    for (const name of KIT_TEMPLATES) {
+      const file = join(packageRoot(), "guidance", `${name}.md`);
+      expect(existsSync(file), file).toBe(true);
+      const sections = splitSections(await readFile(file, "utf8"));
+      for (const section of GUIDANCE_SECTIONS) expect(sections[section]?.length ?? 0, `${name}: ${section}`).toBeGreaterThan(40);
+    }
+  });
+
   it("keeps guidance free of colour words a narrator must not use", async () => {
     const catalog = await loadCatalog(standIn);
     for (const doc of catalog.templates.values()) {
@@ -88,6 +100,27 @@ describe("catalog", () => {
     const catalog = await loadCatalog(catalogLocation());
     expect(catalog.withoutGuidance, `write guidance/<name>.md for: ${catalog.withoutGuidance.join(", ")}`).toEqual([]);
     expect(catalog.missing).toEqual([]);
+  });
+
+  const library: CatalogLocation = { root: visualsRoot(), source: "library" };
+  const one = (text: string | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
+
+  it.each([
+    ["stand-in", standIn],
+    ["library", library],
+  ] as const)("gives every template of the %s catalog the summary of its guidance file, word for word", async (_name, location) => {
+    if (!existsSync(join(location.root, "catalog.json"))) return;
+    const catalog = await loadCatalog(location);
+    const differ: string[] = [];
+    for (const entry of catalog.index) {
+      const doc = catalog.templates.get(entry.name);
+      if (!doc) continue;
+      const summary = one(doc.guidance.Summary);
+      expect(summary.length, `${entry.name}: guidance/${entry.name}.md needs a "## Summary" section`).toBeGreaterThan(40);
+      if (one(entry.summary) !== summary) differ.push(`${entry.name}: catalog.json`);
+      if (one(doc.summary) !== summary) differ.push(`${entry.name}: catalog/${entry.name}.json`);
+    }
+    expect(differ, `the summary differs from guidance/<name>.md "## Summary" in ${location.root}`).toEqual([]);
   });
 
   it("lists in the stand-in index exactly the templates that have a file", async () => {

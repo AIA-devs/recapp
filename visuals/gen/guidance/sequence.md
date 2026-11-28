@@ -1,5 +1,9 @@
 # sequence
 
+## Summary
+
+The order of calls and replies between two to six parties, read top to bottom: a protocol, a login or token exchange, a handshake, the calls of a retry, a race between two callers. Not for many components at once or for where data is stored (flow), or when how long the calls and the waits take is the point (timeline).
+
 ## Objects
 
 A sequence shows the order of calls between a few parties. Its content is `participants` and `messages`.

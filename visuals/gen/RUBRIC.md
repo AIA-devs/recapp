@@ -12,13 +12,13 @@ Points about the set of visuals (C1, C3, C4) are judged for the whole run, not f
 
 ### T1. Every object exists in the code
 Judged by: model, reviewer
-Check: For each node, participant, stage, lane, table and column, find the thing in the repository at the new version, or find the code that talks to it when it is outside (a database server, a browser, a third-party API).
-Fail: An object stands for something that is not in the code and that the code does not talk to, such as "Business logic", or a service, table or field with a made-up name.
+Check: For each object (a node, participant, stage, lane, table, column, state, span, pane, block, line, entity, field, region, bucket and the like), find the thing in the repository at the new version, or at the commit before the change for what the work removed, or find the code that talks to it when it is outside (a database server, a browser, a third-party API). Objects that are not code have another source, which must hold them: an ask or a risk is in the request or the agent's report, a measured number or time is in the context, and an example item stands for what the code really handles.
+Fail: An object stands for something that is not in the code and that the code does not talk to, such as "Business logic", or a service, table or field with a made-up name; or an ask, a risk or a number that the context does not give.
 
 ### T2. Every connection happens in the code
 Judged by: model, reviewer
-Check: For each edge, message and packet path, find the call, write, publish, return or read in the code that it stands for, in the direction drawn.
-Fail: An arrow or a packet between two things that never talk to each other in the code, or a message order that differs from the order the code runs in.
+Check: For each line between objects, find what it stands for in the code, in the direction drawn: for an edge, a message or a packet path, the call, write, publish, return or read; for a transition, the code that moves the thing from one state to the other on that event; for a relation, the key or the type that holds the reference; for a link from an ask to a piece of work, the work that answers that ask. Moves of items between buckets and the token's route count as lines too.
+Fail: An arrow, a packet, a transition, a relation or a move that the code does not have, a message order that differs from the order the code runs in, or a link to work that does not answer the ask.
 
 ### T3. Every code reference points at a real place
 Judged by: simulator, reviewer
@@ -61,12 +61,12 @@ Fail: Two visuals that tell the same thing, a visual about code the work did not
 
 ### F1. The template fits the question
 Judged by: model, reviewer
-Check: Compare the question of each visual with the catalog's summaries and the guidance in `guidance/general.md`.
-Fail: Call order told in a flow when the order is the point, a branching process in a pipeline, row values drawn as nodes, or a sequence of more than six parties.
+Check: Compare the question of each visual with the summaries of the templates the run offered (the `## Summary` of each `guidance/<name>.md`, the same text as the catalog's) and with "Choosing visuals" in `guidance/general.md`.
+Fail: Call order told in a flow when the order is the point, a branching process in a pipeline, row values drawn as nodes, a sequence of more than six parties, a thing that goes back to an earlier stage told as a pipeline, times that are the point told without a time axis, a file list where behaviour was asked for, or a template the catalog in use does not offer.
 
 ### F2. The picture is small enough
 Judged by: model, reviewer
-Check: The report lists every limit the kit counts against the recommended values of `visuals/SPEC.md` section 3.9: twelve nodes and sixteen edges on one level, six participants, fourteen messages, eight stages, two tables, eight rows, six columns, four to ten steps.
+Check: The report lists every limit the kit counts against the recommended values of `visuals/SPEC.md` section 3.9 and of the template's contract (`visuals/spec/<name>.md`, section Limits): twelve nodes and sixteen edges on one level, six participants, fourteen messages, eight stages, two tables, eight rows, six columns; for the other templates, such as three to eight states, eight lanes, four tiles, two panes of thirty lines, seven asks, two to six entities, thirty tree nodes, two to five buckets of at most eight slots, twenty-four regions; four to ten steps. The library's size-budget warning counts here too.
 Fail: A limit broken without a reason the story needs it.
 
 ## Steps
@@ -98,7 +98,7 @@ Fail: A status such as `active` or `error`, or a badge, that stays after the sto
 
 ### S6. Limits are respected
 Judged by: simulator, reviewer
-Check: The kit counts, for every template, what SPEC 3.9 limits and its own rule of one to three sentences per `say`: at most 320 characters per `say`, four packets and three callouts per step, labels of 28 characters, sublabels of 32, notes of 200, six `data` entries, three `ref` entries, values of 24 characters. The report lists every breach; the repair loop tries to fix them, and an improvement is thrown away when it has a breach the version before did not have, even if it fixes another one.
+Check: The kit counts, for every template, what SPEC 3.9 and the template's contract limit, and its own rule of one to three sentences per `say`: at most 320 characters per `say`, four packets and three callouts per step, labels of 28 characters or the template's lower limit (16 for states, 20 in the tree look), sublabels of 32 (20 for states), notes of 200, six `data` entries, three `ref` entries, values of 24 characters, and each template's own counts and texts, such as lines of code of 80 characters, details and outcomes of 48, a field type of 24, a unit of 6, and spans no shorter than a hundredth of the axis. It does not estimate the size of the picture: the library's size-budget warning does, and the kit treats that warning as a breach. The report lists every breach; the repair loop tries to fix them, and an improvement is thrown away when it has a breach the version before did not have, even if it fixes another one.
 Fail: A breach listed in the report that the story does not justify.
 
 ## Readability

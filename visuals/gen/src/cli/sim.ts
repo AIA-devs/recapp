@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { listCases } from "../sim/cases.js";
 import type { Theme } from "../sim/render.js";
 import { simulateMany, type SimStage, type SimulateOptions } from "../sim/simulate.js";
-import { formArg, main, numberArg, stageArg, userPath, validatorArg } from "./args.js";
+import { catalogArg, formArg, main, numberArg, stageArg, userPath, validatorArg } from "./args.js";
 
 const HELP = `Run simulator cases: gather the context from a real repository, generate visuals, validate and repair, render every step, write a report.
 
@@ -21,7 +21,8 @@ npm run sim -- --list                    list the cases
   --themes <list>       light, dark or light,dark (default light)
   --library <file>      the visuals.js to draw with (default visuals/dist/visuals.js)
   --form <form>         scene or visual: the form the model repairs and the validator gates (default scene)
-  --validator <which>   auto, dist, src or stand-in (default auto)
+  --validator <which>   auto, dist, src, stand-in, or a visuals.js file (default auto)
+  --catalog <which>     library or stand-in (default: the library's when visuals/catalog.json exists)
   --no-check            skip the self-check against the rubric
   --mode <mode>         fresh (default): the model knows nothing and every prompt carries the context;
                         copy: one claude conversation is first given the work, then answers every stage
@@ -50,6 +51,7 @@ void main(async () => {
       library: { type: "string" },
       form: { type: "string" },
       validator: { type: "string" },
+      catalog: { type: "string" },
       "no-check": { type: "boolean" },
       concurrency: { type: "string" },
       parallel: { type: "string" },
@@ -87,6 +89,8 @@ void main(async () => {
   if (form) options.form = form;
   const validator = validatorArg(values.validator);
   if (validator) options.validator = validator;
+  const catalog = catalogArg(values.catalog);
+  if (catalog) options.catalog = catalog;
   if (values["no-check"]) options.selfCheck = false;
   if (values.mode !== undefined) {
     if (values.mode !== "fresh" && values.mode !== "copy") throw new Error(`--mode is fresh or copy, not "${values.mode}"`);

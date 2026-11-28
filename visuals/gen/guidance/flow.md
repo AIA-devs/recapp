@@ -1,5 +1,9 @@
 # flow
 
+## Summary
+
+Things that send requests, jobs or data to each other: services, workers, queues, databases, caches, outside APIs, or the functions inside one component, with packets moving along the arrows and drill-down into a node. Not for the exact order of a back-and-forth between a few parties (sequence), one line of stages (pipeline), row values (table), or what piles up in a queue, a cache or a batch and which item moves on next (buckets).
+
 ## Objects
 
 A flow is a picture of things that send work or data to each other. Its content is `direction`, `nodes`, `edges` and `groups`.

@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fromVisual, mapResultToVisual, visualShapeIssues } from "./forms.js";
 import { standInValidateScene, standInValidateVisual } from "./stand-in.js";
@@ -13,7 +13,7 @@ export interface SceneValidator {
   validateVisual(input: unknown): ValidationResult;
 }
 
-export type ValidatorChoice = "auto" | "dist" | "src" | "stand-in";
+export type ValidatorChoice = "auto" | "dist" | "src" | "stand-in" | `${string}.js`;
 
 type LibraryValidate = (input: unknown) => unknown;
 
@@ -137,6 +137,12 @@ export async function loadValidator(choice: ValidatorChoice = "auto", root = vis
   const src = join(root, "src", "index.ts");
   const tried: string[] = [];
   if (choice === "stand-in") return { validator: standInValidator, tried };
+  if (choice.endsWith(".js") && choice !== "dist") {
+    tried.push(choice);
+    const loaded = await tryImport(choice, `library (${basename(choice)})`);
+    if (!loaded) throw new Error(`Could not load validateScene from ${choice}`);
+    return { validator: loaded, tried };
+  }
   if (choice === "auto" || choice === "dist") {
     tried.push(dist);
     const loaded = await tryImport(dist, "library (visuals/dist/visuals.js)");
