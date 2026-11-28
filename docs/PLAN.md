@@ -385,8 +385,9 @@ Accepted when: the recap of the night opens, plays, and shows the product that w
 
 Asked for by Andrei on 2026-11-28: showing RECAPP through RECAPP confuses the person who builds RECAPP. A plain invented project is clearer.
 
-- `demo/landing/`: the landing page of an invented small business, in Russian, with its own tiny server, `npm start` on the port in `PORT`, and `npm run reset`. Without the form at first.
-- `demo/landing-thread.json`: a thread, in Russian, in which the person asks for an "Оставить заявку" form: the fields and their checks, what the visitor sees after sending, where requests are kept and a page that lists them, and one rule on the server with nothing to click (a limit on requests from one phone number), so the show has a point for an animated visual.
+- `demo/landing/`: the landing page of an invented small business, in English, with its own tiny server, `npm start` on the port in `PORT`, and `npm run reset`. Without the form at first.
+- `demo/landing-thread.json`: a thread, in English, in which the person asks for a "Request a cleaning" form: the fields and their checks, what the visitor sees after sending, where requests are kept and a page that lists them, and one rule on the server with nothing to click (a limit on requests from one phone number), so the show has a point for an animated visual.
+- Andrei on 2026-11-28: the demo, the narration and the conversation with it are all in English.
 - The harness makes this thread beside the Idea board thread, not in its place: `npm run demo:thread -- --demo landing` prints the session and the folder to hand to `recapp start`. The end-to-end run keeps using the Idea board.
 
 Accepted when: the thread builds the form in a real Claude Code session, a recap of it has browser steps that fill and send the form and at least one point without browser steps, and the Idea board thread and the showcase are untouched.
