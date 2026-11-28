@@ -7,7 +7,7 @@ import { clock } from "../format";
 import { Icon } from "../Icon";
 import { keepFocus } from "../player/focus";
 import { useMoment, useShowControls } from "../player/ShowProvider";
-import { agentName, ChangeCard, pointName } from "./ChangeCard";
+import { agentSubject, ChangeCard, pointName } from "./ChangeCard";
 import { useChanges, useChangesState } from "./ChangesProvider";
 import { ReviewDialog } from "./ReviewDialog";
 import "../ask/ask.css";
@@ -83,7 +83,7 @@ function WorkReport() {
   const working = state.changes.find((change) => change.status === "working")?.agent ?? null;
   const title =
     phase === "working"
-      ? `${working?.kind === "new" ? "A new agent" : agentName(working)} is carrying out changes`
+      ? `${agentSubject(working)} is carrying out changes`
       : phase === "waiting"
         ? "Sent. The changes go to their agents once the copy of the thread has finished answering"
         : run?.done?.ok
