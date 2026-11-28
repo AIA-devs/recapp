@@ -22,10 +22,10 @@ describe("sequence-login: the actions of every step", () => {
 
   it("step 0 has none", () => expect(rows(steps, 0)).toEqual({ rows: [], minMs: 0 }));
 
-  it("step 1: the callout at T0, the three messages one after another from T1", () =>
+  it("step 1: the three messages one after another from T1, the callout on pair waiting for it (section 6)", () =>
     expect(rows(steps, 1)).toEqual({
-      rows: ["callout:0 [pair] 0+300", "message:login [login] 0+500", "message:save [save] 500+500", "message:pair [pair] 1000+500"],
-      minMs: 1500,
+      rows: ["message:login [login] 0+500", "message:save [save] 500+500", "message:pair [pair] 1000+500", "callout:0 [pair] 1500+300"],
+      minMs: 1800,
     }));
 
   it("step 2: the set at T0 and two messages", () =>
@@ -40,10 +40,10 @@ describe("sequence-login: the actions of every step", () => {
       minMs: 2000,
     }));
 
-  it("step 4: the focus ends, ok pulses, the last two messages", () =>
+  it("step 4: the focus ends, the last two messages, and ok pulses once it is drawn", () =>
     expect(rows(steps, 4)).toEqual({
-      rows: ["focus [] 0+800", "pulse:ok [ok] 0+300", "message:retry [retry] 0+500", "message:ok [ok] 500+500"],
-      minMs: 1000,
+      rows: ["focus [] 0+800", "message:retry [retry] 0+500", "message:ok [ok] 500+500", "pulse:ok [ok] 1000+300"],
+      minMs: 1300,
     }));
 
   it("chapters, titles and narration", () => {
@@ -109,7 +109,7 @@ describe("the message action of 3.8 for each kind of step", () => {
     ]));
 
   it("every mark entry on a message is a mark action at T0, also before the cursor reaches it", () => {
-    expect(table([{ at: "read", mark: { read: "added", rows: "removed" } }], 0).rows).toEqual(["mark:read [read] 0+800", "mark:rows [rows] 0+800", "message:ask [ask] 0+500", "message:read [read] 500+500"]);
+    expect(table([{ at: "read", mark: { read: "added", rows: "removed" } }], 0).rows).toEqual(["mark:rows [rows] 0+800", "message:ask [ask] 0+500", "message:read [read] 500+500", "mark:read [read] 1000+300"]);
     expect(table([{ at: "end" }, { mark: { read: "none" } }], 1).rows).toEqual(["mark:read [read] 0+800"]);
     expect(table([{ at: "end", mark: { read: "changed" } }, { mark: { read: "none" } }], 1).rows).toEqual(["mark:read [read] 0+800"]);
   });
@@ -119,13 +119,22 @@ describe("the message action of 3.8 for each kind of step", () => {
     expect(table([{ at: "ask", focus: ["ask"] }, { at: "ask", focus: ["ask"] }], 1).rows).toEqual([]);
   });
 
-  it("a callout and a pulse on a message drawn in this step start at T0, as 3.8 says", () =>
-    expect(table([{ at: "read", callout: [{ at: "read", text: "Here." }], pulse: ["read"] }], 0).rows).toEqual([
-      "pulse:read [read] 0+300",
-      "callout:0 [read] 0+300",
-      "message:ask [ask] 0+500",
-      "message:read [read] 500+500",
-    ]));
+  it("a callout, a pulse, a set and a mark on a message the cursor passes wait until it is drawn (section 6)", () =>
+    expect(table([{ at: "read", callout: [{ at: "read", text: "Here." }, { at: "api", text: "There." }], pulse: ["read"], set: { read: { status: "active" } }, mark: { read: "added" } }], 0)).toEqual({
+      rows: [
+        "callout:1 [api] 0+300",
+        "message:ask [ask] 0+500",
+        "message:read [read] 500+500",
+        "set:read [read] 1000+300",
+        "mark:read [read] 1000+300",
+        "pulse:read [read] 1000+300",
+        "callout:0 [read] 1000+300",
+      ],
+      minMs: 1300,
+    }));
+
+  it("on a message drawn at an earlier step they do not wait", () =>
+    expect(table([{ at: "read" }, { at: "rows", callout: [{ at: "read", text: "Here." }], pulse: ["read"] }], 1).rows).toEqual(["pulse:read [read] 0+300", "callout:0 [read] 0+300", "message:rows [rows] 0+500"]));
 
   it("a title is an action of 300 ms", () => expect(table([{ title: "Who", at: "ask" }], 0).rows).toEqual(["title [] 0+300", "message:ask [ask] 0+500"]));
 });
@@ -144,6 +153,20 @@ describe("reduced motion and retime", () => {
       "message:answer 800+200",
       "message:warm 800+200",
     ]);
+  });
+
+  it("with reduced motion a waiting callout and pulse fade in at T0 with their message", () => {
+    const waiting = sequenceEngine(seqWith([{ at: "read", callout: [{ at: "read", text: "Here." }], pulse: ["read"] }]));
+    const timeline = schedule(waiting.seeds(0), { motion: "reduced", kinds: waiting.kinds });
+    expect(timeline.actions.map((a) => `${a.id} ${String(a.start)}+${String(a.duration)}`)).toEqual(["pulse:read 0+200", "callout:0 0+200", "message:read 0+200", "message:ask 0+200"]);
+  });
+
+  it("a retimed message takes its waiting callout with it, unless the callout is moved itself", () => {
+    const waiting = sequenceEngine(seqWith([{ at: "read", callout: [{ at: "read", text: "Here." }] }]));
+    const moved = schedule(waiting.seeds(0), { retiming: new Map([["message:read", 3000]]), kinds: waiting.kinds });
+    expect(moved.byId.get("callout:0")?.start).toBe(3500);
+    const both = schedule(waiting.seeds(0), { retiming: new Map([["message:read", 3000], ["callout:0", 100]]), kinds: waiting.kinds });
+    expect(both.byId.get("callout:0")?.start).toBe(100);
   });
 
   it("a message action can be moved; the others keep their default start", () => {

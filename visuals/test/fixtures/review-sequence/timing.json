@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "template": "sequence",
+  "title": "Timing probe",
+  "participants": [
+    {"id": "web", "kind": "client", "label": "Web"},
+    {"id": "api", "kind": "service", "label": "API"},
+    {"id": "db", "kind": "database", "label": "DB"},
+    {"id": "cache", "kind": "cache", "label": "Cache", "hidden": true}
+  ],
+  "messages": [
+    {"id": "ask", "from": "web", "to": "api", "label": "GET /items"},
+    {"id": "probe", "from": "api", "to": "cache", "label": "get items"},
+    {"id": "miss", "from": "cache", "to": "api", "label": "miss", "style": "reply"},
+    {"id": "read", "from": "api", "to": "db", "label": "SELECT items"},
+    {"id": "rows", "from": "db", "to": "api", "label": "rows", "style": "reply"},
+    {"id": "fill", "from": "api", "to": "cache", "label": "put items", "style": "async"},
+    {"id": "answer", "from": "api", "to": "web", "label": "200 OK", "style": "reply"}
+  ],
+  "steps": [
+    {"say": "Zero."},
+    {"say": "Passes probe and miss while the cache is hidden.", "at": "read"},
+    {"say": "Shows the cache: its two passed messages appear; and the cursor moves on.", "show": ["cache"], "at": "rows"},
+    {"say": "Camera and cursor together, with a mark and a pulse on a message drawn now.", "camera": ["api", "db"], "at": "fill", "mark": {"fill": "added"}, "pulse": ["fill"]},
+    {"say": "Hide the cache while the cursor moves on.", "hide": ["cache"], "at": "end", "camera": "all"},
+    {"say": "Cursor back.", "at": "ask", "show": ["cache"]},
+    {"say": "Cursor forward with show in the same step.", "at": "miss", "hide": ["cache"]},
+    {"say": "Show it and pass more in one step.", "at": "end", "show": ["cache"], "set": {"answer": {"status": "active"}}}
+  ]
+}
