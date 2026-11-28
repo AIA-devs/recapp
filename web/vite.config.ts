@@ -26,6 +26,7 @@ export default defineConfig({
     },
     proxy: {
       "/api": { target: recapp, xfwd: true, ws: true, headers: { "x-recapp-proxy": "dev" } },
+      "^/(?!api/)[^?]*\\?(?:[^#]*&)?k=": { target: recapp, xfwd: true, headers: { "x-recapp-proxy": "dev" } },
     },
   },
 });

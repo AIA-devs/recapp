@@ -8,6 +8,8 @@
   },
   "files": [
     "dist",
+    "!dist/**/*.test.*",
+    "!dist/**/testing.*",
     "skills"
   ],
   "engines": {
