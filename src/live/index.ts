@@ -8,7 +8,6 @@ import { IDLE_MS, LiveSession } from "./session.js";
 import type { LiveStatus } from "./status.js";
 
 export type { LiveStatus } from "./status.js";
-export { Replaced } from "./session.js";
 
 export interface LivePage {
   status(): LiveStatus;
@@ -72,7 +71,7 @@ export function findLivePage(recapId: string): LivePage | null {
   const session = sessions.find(recapId);
   if (!session) return null;
   return {
-    status: () => session.copyStatus(),
+    status: () => session.status(),
     restore: (snapshotId) => session.copyRestore(snapshotId),
     act: (beat) => session.copyAct(beat),
     look: () => session.copyLook(),

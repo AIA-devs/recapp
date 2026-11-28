@@ -200,9 +200,8 @@ export class AnswerTools {
 
   private async restore(live: LivePage): Promise<string> {
     const { at } = this.context;
+    if (at.snapshotId === null) return "";
     try {
-      const status = live.status();
-      if (at.snapshotId === null || status.offScript || status.snapshotId === at.snapshotId) return "";
       await live.restore(at.snapshotId);
       return "";
     } catch (error) {

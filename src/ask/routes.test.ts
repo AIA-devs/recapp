@@ -329,7 +329,7 @@ test("lets only the answer in progress use the tools, points the player and keep
   assert.match(outcomes[1]?.body.text, /^Done: Vote for Dark mode\./);
   assert.equal(outcomes[2]?.body.isError, true);
   assert.deepEqual(outcomes[3], { status: 401, body: { error: "This is only for the answer in progress" } });
-  assert.deepEqual(live.calls, ["status", "status", "restore 1", "act click", "screenshot", "look"]);
+  assert.deepEqual(live.calls, ["status", "restore 1", "act click", "screenshot", "look"]);
 
   assert.deepEqual(
     stream.frames.filter((frame) => frame.event === "player").map((frame) => frame.data),
