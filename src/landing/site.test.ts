@@ -106,7 +106,7 @@ test("the build lays out the landing with only the files the show uses", async (
     ].sort(),
   );
   const served = JSON.parse(await readFile(join(landing, "demo", "data", "abcd1234", "recap.json"), "utf8")) as unknown;
-  assert.deepEqual(served, { ...recap, status: "ready" });
+  assert.deepEqual(served, { ...recap, session: { ...recap.session, sessionId: "", cwd: "project" }, status: "ready" });
   assert.deepEqual(JSON.parse(await readFile(join(landing, "demo", "data", "abcd1234", "bridge.json"), "utf8")), {
     lines: bridge.map((line) => ({ file: `${line.hash}.mp3`, durationMs: line.durationMs, text: line.text, words: [{ text: "Back", startMs: 0, endMs: 200 }] })),
   });
