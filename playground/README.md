@@ -10,11 +10,21 @@ npm ci
 npm run start
 ```
 
-It serves on `http://127.0.0.1:5190`. `npm run start` does nothing when the playground already runs on that port. The T3 project has a script "Playground" that runs the same command and opens the preview.
+It serves on `http://127.0.0.1:5190`, and on the same port of the machine's Tailscale address when it has one, so that a laptop in the same tailnet can open it (`PLAYGROUND_TAILNET=0` turns that off). `npm run start` does nothing when the playground already runs on that port. The T3 project has a script "Playground" that runs the same command and opens the preview.
+
+The server is started detached and writes to `playground/.server.log`. To stop it, kill the process that listens on the port: `ss -ltnp | grep :5190`.
 
 The page loads the library from `/lib/visuals.js`, which the server reads from `visuals/dist/visuals.js` on every request. After `npm run build` in `visuals/` the open page reloads by itself.
 
-`npm run sync` copies the visuals a model wrote and the designer's export into the project (see "Where the scenes come from"). `npm test` runs the logic tests. `npm run shots -- "name|#/s/flow/order-emails?step=4"` takes screenshots of the running playground into `shots/`.
+`npm run sync` copies the visuals a model wrote and the designer's export into the project (see "Where the scenes come from"). `npm test` runs the logic tests. `npm run check` opens the running playground in a headless browser and checks every section. `npm run shots -- "name|#/s/flow/order-emails?step=4"` takes screenshots of it into `shots/`.
+
+## Sections
+
+- **Templates**: every example, stress scene and review scene of `flow`, `sequence`, `pipeline` and `table`, the deck, and the examples of the templates that are not built yet.
+- **Animations**: one tile for each kind of action, numbered A01 and up, each a tiny scene that plays and starts over (`src/data/animations.ts`).
+- **Signs**: sheets of every kind of node, status, mark and badge and their combinations, numbered S01 and up, each in both themes (`src/data/signs.ts`).
+- **By the model**: the visuals a model wrote, case by case, with what the person asked and the model's plan in the panel.
+- **Gallery**: the designer's export, with the video.
 
 ## The same embedding as the product
 
@@ -31,7 +41,7 @@ Two kinds of scenes cannot be mounted the product's way and are drawn with `crea
 
 ## Addresses
 
-Every scene has a short address, such as `flow/order-emails`, `sequence/stress/combos` or `gen/auth-pkce/pkce-login`. Steps count from 1 as a person counts them; "before step 1" is the picture with no step applied (step −1 in the library's API). A full ref reads `flow/order-emails step 4 t=1.20s packet:0`: the scene, the step, the time inside the step, and an action of that step.
+Every scene has a short address, such as `flow/order-emails`, `sequence/stress/combos`, `gen/auth-pkce/pkce-login`, `anim/packet-request` (also A06) or `sign/flow-kinds` (also S01). A file of the gallery is `gallery/<path>`, and a moment of the video adds `t=1:25`. Steps count from 1 as a person counts them; "before step 1" is the picture with no step applied (step −1 in the library's API). A full ref reads `flow/order-emails step 4 t=1.20s packet:0`: the scene, the step, the time inside the step, and an action of that step.
 
 "Copy ref and link" copies the ref and a link that opens the same moment in the same view. The "Go to" field in the header takes a ref, a part of a scene's name, or a catalog number.
 

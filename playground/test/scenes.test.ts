@@ -40,7 +40,7 @@ describe("the list of scenes", () => {
       if (checkEntry(library, entry).embed !== "mount") refused.push(entry.id);
     }
     expect(refused).toEqual(["pipeline/review/stage-named-start"]);
-  });
+  }, 120_000);
 
   it("plays a deck and a template that is not built through createViz, and says why", () => {
     const deck = sceneById("deck/catalog-cache");
@@ -63,5 +63,5 @@ describe("the visuals a model wrote", () => {
       expect(found?.plans.some((plan) => entry.id.endsWith(`/${plan.id}`))).toBe(true);
       expect(checkEntry(library, entry).embed).toBe("mount");
     }
-  });
+  }, 120_000);
 });

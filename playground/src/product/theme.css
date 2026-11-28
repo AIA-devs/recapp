@@ -1,6 +1,4 @@
 :root {
-  color-scheme: light;
-
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -63,6 +61,11 @@
 
   --opacity-disabled: 0.45;
   --motion-fast: 120ms;
+}
+
+:root,
+[data-scheme="light"] {
+  color-scheme: light;
 
   --color-bg: #f6f5f1;
   --color-surface: #ffffff;
@@ -87,7 +90,7 @@
   --shadow-raised: 0 6px 18px rgb(27 26 24 / 0.14);
 }
 
-:root[data-scheme="dark"] {
+[data-scheme="dark"] {
   color-scheme: dark;
 
   --color-bg: #151412;

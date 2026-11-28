@@ -1,13 +1,9 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { refOfRoute, type Route } from "../data/address";
-import { DEFAULT_SCENE, sceneById, type Section } from "../data/scenes";
+import { DEFAULT_SCENE, sceneById } from "../data/scenes";
 import { Player } from "../player/Player";
-import { useView } from "../state/view";
+import { setView, useView } from "../state/view";
 import { SceneList } from "./SceneList";
-
-export function sectionOfRoute(route: Route): Section {
-  return sceneById(route.path)?.section ?? "templates";
-}
 
 export function ScenePage({ route }: { route: Route }) {
   const view = useView();
@@ -15,6 +11,9 @@ export function ScenePage({ route }: { route: Route }) {
   const entry = sceneById(id);
   const start = useMemo(() => refOfRoute(route), [route]);
   const section = entry?.section ?? "templates";
+  useEffect(() => {
+    if (section === "generated") setView({ panel: true });
+  }, [section]);
   return (
     <div className="app-body" data-list={view.list || undefined}>
       {view.list && <SceneList section={section} current={id} />}

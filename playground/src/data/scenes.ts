@@ -23,6 +23,7 @@ export interface SceneEntry {
   note: string;
   caseId: string | null;
   showStep: number | null;
+  hold: number | null;
   motion: Motion | null;
 }
 
@@ -47,6 +48,7 @@ function entryOf(id: string, section: Section, group: string, source: string, in
     note: "",
     caseId: null,
     showStep: null,
+    hold: null,
     motion: null,
   };
 }
@@ -56,7 +58,7 @@ function sourceOf(path: string): string {
 }
 
 function fromCatalog(item: CatalogItem, section: Section, prefix: string, file: string): SceneEntry {
-  return { ...entryOf(`${prefix}/${item.slug}`, section, item.group, file, item.scene), title: item.title, number: item.number, note: item.note, showStep: item.step ?? null, motion: item.motion ?? null };
+  return { ...entryOf(`${prefix}/${item.slug}`, section, item.group, file, item.scene), title: item.title, number: item.number, note: item.note, showStep: item.step ?? null, hold: item.hold ?? null, motion: item.motion ?? null };
 }
 
 const examples = import.meta.glob("../../../visuals/examples/**/*.json", { eager: true, import: "default" });

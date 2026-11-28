@@ -160,6 +160,7 @@ export function Player({ entry, start }: { entry: SceneEntry; start: Ref | null 
           <span className="player-size" title="The size of the visual's container, as the library sees it">
             {canvas ? `${String(canvas.width)}×${String(canvas.height)}` : ""}
           </span>
+          <Segmented label="Size of the stage" value={view.size} choices={SIZES.map((value) => ({ value, label: SIZE_LABELS[value] }))} onChange={(size) => setView({ size })} />
           <button type="button" className="ghost" aria-pressed={view.panel} onClick={() => setView({ panel: !view.panel })} title="Show or hide the details panel. It is as wide as the product's side panel.">
             Panel
           </button>
@@ -204,7 +205,6 @@ export function Player({ entry, start }: { entry: SceneEntry; start: Ref | null 
               ]}
               onChange={(layout) => setView({ layout })}
             />
-            <Segmented label="Size" value={view.size} choices={SIZES.map((value) => ({ value, label: SIZE_LABELS[value] }))} onChange={(size) => setView({ size })} />
           </Controls>
         </section>
       </section>
