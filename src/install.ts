@@ -1,10 +1,11 @@
-import { mkdir, readdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { lstat, mkdir, readdir, readFile, realpath, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SKILL_NAME = "recapp";
 const FALLBACK = "`npx recapp start`";
 const TEMPLATE = fileURLToPath(new URL("../skills/recapp/SKILL.md", import.meta.url));
+export const TEMPLATE_DIR = dirname(TEMPLATE);
 const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
 
 export type Scope = "user" | "project";
@@ -31,9 +32,26 @@ export function isOurs(text: string): boolean {
 
 export type InstallResult = "installed" | "updated" | "unchanged";
 
-export class NotOurs extends Error {}
+export class Refused extends Error {}
 
-export async function installSkill(dir: string, text: string): Promise<InstallResult> {
+export class NotOurs extends Refused {}
+
+async function guard(dir: string, templateDir: string): Promise<void> {
+  const folder = await lstat(dir).catch(() => null);
+  if (folder?.isSymbolicLink()) {
+    throw new Refused(`${dir} is a link, so RECAPP leaves it alone: it may lead to RECAPP's own copy of the skill. Remove the link, then run the command again.`);
+  }
+  const file = await lstat(join(dir, "SKILL.md")).catch(() => null);
+  if (file?.isSymbolicLink()) {
+    throw new Refused(`${join(dir, "SKILL.md")} is a link, so RECAPP leaves it alone. Remove the link, then run the command again.`);
+  }
+  if (!folder) return;
+  const [real, template] = await Promise.all([realpath(dir), realpath(templateDir).catch(() => templateDir)]);
+  if (real === template) throw new Refused(`${dir} is RECAPP's own copy of the skill in its repository, so RECAPP leaves it alone`);
+}
+
+export async function installSkill(dir: string, text: string, templateDir = TEMPLATE_DIR): Promise<InstallResult> {
+  await guard(dir, templateDir);
   const path = join(dir, "SKILL.md");
   const existing = await readFile(path, "utf8").catch(() => null);
   if (existing !== null && !isOurs(existing)) throw new NotOurs(`${path} is another skill, not RECAPP's, so it was left alone`);
@@ -47,7 +65,8 @@ export async function installSkill(dir: string, text: string): Promise<InstallRe
 
 export type UninstallResult = "removed" | "missing" | "kept-folder";
 
-export async function uninstallSkill(dir: string): Promise<UninstallResult> {
+export async function uninstallSkill(dir: string, templateDir = TEMPLATE_DIR): Promise<UninstallResult> {
+  await guard(dir, templateDir);
   const path = join(dir, "SKILL.md");
   const existing = await readFile(path, "utf8").catch(() => null);
   if (existing === null) return "missing";
