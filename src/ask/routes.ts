@@ -17,6 +17,7 @@ const MAX_BODY_BYTES = 64 * 1024;
 const QUESTIONS = /^\/api\/recaps\/([a-f0-9]{8})\/questions$/;
 const EVENTS = /^\/api\/recaps\/([a-f0-9]{8})\/events$/;
 const POINTED = /^\/api\/recaps\/([a-f0-9]{8})\/questions\/([a-f0-9]{12})\/pointed$/;
+const SILENCE = /^\/api\/recaps\/([a-f0-9]{8})\/questions\/([a-f0-9]{12})\/silence$/;
 const POINTING_STATES: PointingState[] = ["pointed", "playing", "failed"];
 const MAX_REPORTED = 32;
 const TOOLS = /^\/internal\/recaps\/([a-f0-9]{8})\/questions\/([a-f0-9]{12})\/tools$/;
@@ -145,6 +146,15 @@ export function askRoutes(options: AskRoutesOptions): AskRoutes {
       const report = parsePointed(await readJson(req));
       if (!service.pointed(recap.id, pointed[2] ?? "", report)) throw new RequestError(409, "No pointing of that answer is waiting for a report");
       sendJson(res, 200, { ok: true });
+      return true;
+    }
+
+    const silence = SILENCE.exec(path);
+    if (silence && method === "POST") {
+      requireSameOrigin(req);
+      const recap = recapFor(silence[1] ?? "");
+      req.resume();
+      sendJson(res, 200, { stopped: await service.silence(recap.id, silence[2] ?? "") });
       return true;
     }
 
