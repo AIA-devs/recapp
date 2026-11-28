@@ -343,6 +343,13 @@ S3b, the voice conversation. Andrei on 2026-11-28: the right side shows a microp
 - The narrator's own voice from the loudspeakers must not start a question: the browser's echo cancellation is on, and a sound has to last long enough and be loud enough to count as speech. A switch turns hands-free off; then the microphone listens only while it is held (pointer or one key).
 - Where the browser gives no microphone (a page that is neither https nor localhost) or the viewer refuses it, the voice view says so and what to do, and the text panels work as before.
 
+Changed by Andrei the same morning, after trying the first pass: during a demo nothing but the product should be in front of the eyes.
+
+- The side panel is closed by default and the stage takes the whole width. It is pulled out like a sidebar only on demand, to read the history, the brief and the change requests, and pushed back the same way.
+- Of the voice only a small microphone button stays visible, on the right. The last words of the conversation show in the subtitles line under the stage: the viewer's transcript, then the answer in its place, sentence by sentence with the speech.
+- The strip with the names of the points above the stage is gone: it repeats the marks of the timeline. The marks, with their labels on hover, and the previous and next buttons are the way between points.
+- The browser frame grows to what the window allows; paddings around the page, in the header, between stage, subtitles, timeline and controls, and at the bottom are cut to the minimum.
+
 Accepted when, with Chromium's fake microphone and the fake voice in `npm run e2e`: speech from the fake microphone pauses the show and becomes a question at the moment it began; the voice view shows the transcript and then the answer in its place; the answer's speech arrives in order and is played; the show goes on afterwards; the history tab lists the question and its answer; with the switch off nothing is recorded until the control is held. Narration played by the page does not start a question in that run. Transcription refuses a request without the key from another machine, a body that is too large or of the wrong type, and more than twelve a minute. With the real key, in a check that is asked for explicitly: a spoken question is transcribed and answered.
 
 ### S4. Live page and viewer input, sleep and wake
