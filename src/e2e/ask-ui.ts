@@ -1,3 +1,4 @@
+import { textPanels } from "./panel.js";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mkdir } from "node:fs/promises";
@@ -282,8 +283,8 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
   const contexts: BrowserContext[] = [];
   let fixture: FixtureServer | null = null;
   try {
-    const desktop = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
-    const phone = await browser.newContext({ viewport: PHONE, colorScheme: "light", hasTouch: true, isMobile: true });
+    const desktop = await textPanels(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
+    const phone = await textPanels(browser.newContext({ viewport: PHONE, colorScheme: "light", hasTouch: true, isMobile: true }));
     contexts.push(desktop, phone);
     const page = await desktop.newPage();
     const small = await phone.newPage();

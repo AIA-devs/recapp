@@ -1,3 +1,4 @@
+import { textPanels } from "./panel.js";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
@@ -88,7 +89,7 @@ function seconds(ms: number): string {
 }
 
 async function checkPhone(browser: Browser, url: string, expect: (ok: boolean, message: string) => boolean): Promise<void> {
-  const context = await browser.newContext({ viewport: PHONE, colorScheme: "light" });
+  const context = await textPanels(browser.newContext({ viewport: PHONE, colorScheme: "light" }));
   await context.route(/\/live(\/wake)?$/, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(ASLEEP) }));
   try {
     const page = await context.newPage();
@@ -116,7 +117,7 @@ export async function checkPlayer(url: string, recap: Recap, screensDir: string)
 
   const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
   try {
-    const context = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
+    const context = await textPanels(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
     await context.route(/\/live(\/wake)?$/, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(ASLEEP) }));
     const page = await context.newPage();
     page.on("pageerror", (error) => problems.push(`Page error: ${error.message}`));

@@ -13,6 +13,7 @@ import { SidePanel } from "../panel/SidePanel";
 import { Player } from "../player/Player";
 import { ReturnProvider } from "../player/ReturnToShow";
 import { isPlayable, showKey, ShowProvider, type PlayableRecap } from "../player/ShowProvider";
+import { VoiceProvider } from "../voice/VoiceProvider";
 import { Preparation } from "./Preparation";
 
 const POLL_MS = 1500;
@@ -90,13 +91,15 @@ export function RecapPage({ id }: { id: string }) {
             </main>
             <ConversationProvider recap={recap}>
               <ChangesProvider recap={recap}>
-                <SidePanel
-                  tabs={[
-                    { id: "brief", label: "Brief", content: <BriefTab recap={recap} /> },
-                    { id: "ask", label: "Ask", content: <AskTab /> },
-                    { id: "changes", label: <ChangesTabLabel />, content: <ChangesTab /> },
-                  ]}
-                />
+                <VoiceProvider recap={recap}>
+                  <SidePanel
+                    tabs={[
+                      { id: "brief", label: "Brief", content: <BriefTab recap={recap} /> },
+                      { id: "ask", label: "Ask", content: <AskTab /> },
+                      { id: "changes", label: <ChangesTabLabel />, content: <ChangesTab /> },
+                    ]}
+                  />
+                </VoiceProvider>
               </ChangesProvider>
             </ConversationProvider>
           </div>

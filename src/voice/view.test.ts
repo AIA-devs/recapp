@@ -168,7 +168,10 @@ test("without a microphone or a voice service the view says what is wrong and wh
     assert.match(problem.advice, /text panels/);
     assert.equal(listening(state), false);
   }
-  assert.match(micProblem("insecure")?.advice ?? "", /https or on localhost/);
+  const insecure = micProblem("insecure")?.advice ?? "";
+  assert.match(insecure, /https/);
+  assert.match(insecure, /localhost through an ssh tunnel/);
+  assert.match(insecure, /unsafely-treat-insecure-origin-as-secure/);
   assert.equal(micProblem("ready"), null);
   const off = voiceStep(initialVoice(), { type: "service", service: "off" }).state;
   assert.equal(statusLine(off).text, serviceProblem("off")?.title);

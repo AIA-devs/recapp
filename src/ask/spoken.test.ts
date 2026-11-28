@@ -63,7 +63,8 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test('"spoken" must be true or false', () => {
   const recap = sampleRecap();
-  assert.equal(parseQuestion({ text: "Why?", at }, recap).spoken, false);
+  assert.equal(parseQuestion({ text: "Why?", at }, recap).spoken, undefined);
+  assert.equal(parseQuestion({ text: "Why?", at, spoken: false }, recap).spoken, undefined);
   assert.equal(parseQuestion({ text: "Why?", at, spoken: true }, recap).spoken, true);
   assert.throws(() => parseQuestion({ text: "Why?", at, spoken: "yes" }, recap), (error) => error instanceof RequestError && error.status === 400);
 });
