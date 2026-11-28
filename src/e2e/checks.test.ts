@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTimeline, type Beat, type Presentation, type Snapshot } from "../presentation.js";
 import type { Brief, Recap } from "../recap.js";
-import { beforeFrameProblems, firstFrameProblems, languageProblems, looksEnglish, recapProblems, seekBackPair, seekTargets, snapshotProblems, timelineProblems } from "./checks.js";
+import { beforeFrameProblems, endsWithOffer, firstFrameProblems, languageProblems, looksEnglish, recapProblems, seekBackPair, seekTargets, sentencesOf, shortAnswerProblems, snapshotProblems, timelineProblems } from "./checks.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
 const act = (text: string): Beat => ({ kind: "do", text, action: "click", find: "role", role: "button", query: text, value: "" });
@@ -225,4 +225,18 @@ test("falls back to the end of actions when narration shows one snapshot only", 
   const pair = seekBackPair(seekTargets(single));
   assert.equal(pair?.earlier.snapshot.id, 0);
   assert.notEqual(pair?.later.snapshot.id, 0);
+});
+
+test("a short answer is one to three sentences that end without an offer", () => {
+  const plain = "Because the server keeps one vote per visitor and idea. A second click takes the vote back instead.";
+  assert.deepEqual(sentencesOf(plain), ["Because the server keeps one vote per visitor and idea", "A second click takes the vote back instead"]);
+  assert.deepEqual(shortAnswerProblems("Why once?", plain), []);
+  assert.equal(endsWithOffer(plain), false);
+  for (const offer of ["Let me know if you want it changed.", "If you'd like, I can note that as a change.", "Want me to show it on the page?", "I can also show you where that happens.", "Should it allow more?"]) {
+    assert.equal(endsWithOffer(`One vote per idea keeps the list honest. ${offer}`), true, offer);
+  }
+  assert.equal(endsWithOffer("You can take a vote back by clicking again."), false);
+  assert.equal(shortAnswerProblems("Why once?", "One. Two. Three. Four.").length, 1);
+  assert.equal(shortAnswerProblems("Why once?", `${"A long sentence without an end that goes on ".repeat(12)}.`).length, 1);
+  assert.equal(shortAnswerProblems("Why once?", "There are two reasons:\n- one vote per idea\n- three votes in all").length, 1);
 });
