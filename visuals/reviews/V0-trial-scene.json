@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "api-rate-limit",
+  "board": "flow",
+  "title": "Rate limit on the public API",
+  "summary": "The gateway now counts requests per API key in Redis and answers 429 above 100 requests a minute. Internal services are not limited.",
+  "direction": "right",
+  "nodes": [
+    { "id": "client", "kind": "client", "label": "Partner app", "sublabel": "API key k-42", "note": "An outside customer calling the public API with its own API key." },
+    { "id": "internal", "kind": "service", "label": "Billing job", "sublabel": "internal service", "group": "private", "note": "One of our own services. It calls the same API from inside the network." },
+    { "id": "gateway", "kind": "service", "label": "API gateway", "sublabel": "public entry point", "group": "edge", "change": "changed", "note": "Every public request enters here. It now asks the rate limiter before forwarding.", "ref": [{ "file": "gateway/src/server.ts", "symbol": "handleRequest" }] },
+    { "id": "limiter", "kind": "function", "label": "Rate limiter", "sublabel": "100 per key per 60 s", "group": "edge", "change": "added", "note": "Middleware in the gateway. Counts requests per API key and refuses the 101st inside the same minute.", "ref": [{ "file": "gateway/src/middleware/rateLimit.ts", "line": 14, "symbol": "rateLimit" }], "data": { "limit": 100, "windowSeconds": 60, "window": "fixed" } },
+    { "id": "redis", "kind": "cache", "label": "Redis", "sublabel": "one counter per key", "group": "edge", "change": "added", "note": "Holds one counter per API key. The counter expires 60 seconds after the first request of the window.", "data": { "key": "ratelimit:<api key>", "ttlSeconds": 60 } },
+    { "id": "api", "kind": "service", "label": "Public API", "sublabel": "/v1/*", "group": "private", "note": "The service behind the gateway. It does not know about the limit." }
+  ],
+  "edges": [
+    { "from": "client", "to": "gateway", "label": "HTTPS + API key" },
+    { "from": "gateway", "to": "limiter", "label": "check key", "change": "added" },
+    { "from": "limiter", "to": "redis", "label": "INCR + EXPIRE", "change": "added" },
+    { "from": "gateway", "to": "api", "label": "forward" },
+    { "from": "internal", "to": "gateway", "label": "mTLS, no limit", "change": "added", "note": "Requests from inside the network are recognised by their mTLS certificate and skip the limiter." }
+  ],
+  "groups": [
+    { "id": "edge", "label": "Gateway" },
+    { "id": "private", "label": "Private network" }
+  ],
+  "steps": [
+    { "part": "Overview", "say": "This is the public API with the new rate limit. The parts marked green were added: a limiter inside the gateway and a Redis counter next to it." },
+    { "part": "A normal request", "say": "A partner app sends a request with its API key. Before forwarding it, the gateway asks the rate limiter, and the limiter adds one to this key's counter in Redis.", "focus": ["client", "gateway", "limiter", "redis", "client->gateway", "gateway->limiter", "limiter->redis"], "send": [{ "path": ["client", "gateway", "limiter", "redis"], "label": "GET /v1/orders" }, { "path": ["redis", "limiter", "gateway"], "label": "count 37", "tone": "response" }], "set": { "redis": { "badge": "k-42: 37" }, "limiter": { "status": "ok" } } },
+    { "say": "Thirty-seven is under the limit of one hundred, so the request goes on to the API as before, and the answer comes back.", "focus": ["client", "gateway", "api", "client->gateway", "gateway->api"], "send": [{ "path": ["gateway", "api"], "label": "GET /v1/orders" }, { "path": ["api", "gateway", "client"], "label": "200 OK", "tone": "response" }], "set": { "limiter": { "status": "idle" } } },
+    { "part": "Over the limit", "say": "Now the same key sends its hundred and first request inside the same minute. Redis returns one hundred and one.", "focus": ["client", "gateway", "limiter", "redis", "client->gateway", "gateway->limiter", "limiter->redis"], "send": [{ "path": ["client", "gateway", "limiter", "redis"], "label": "request 101" }, { "path": ["redis", "limiter", "gateway"], "label": "count 101", "tone": "response" }], "set": { "redis": { "badge": "k-42: 101" }, "limiter": { "status": "error" } }, "pulse": ["redis"] },
+    { "say": "The gateway refuses it with status 429 and a Retry-After header that says how many seconds are left in the window. The API is never called.", "title": "429 Too Many Requests", "focus": ["client", "gateway", "api", "client->gateway", "gateway->api"], "send": [{ "path": ["gateway", "client"], "label": "429 Retry-After", "tone": "error" }], "set": { "gateway": { "status": "error" } }, "callout": [{ "at": "gateway", "text": "Retry-After: 23, the seconds left in this window" }, { "at": "api", "text": "Not called" }] },
+    { "say": "Sixty seconds after the first request the counter expires. The next request starts a new window at one, and goes through again.", "title": "One minute later", "focus": ["client", "gateway", "limiter", "redis", "client->gateway", "gateway->limiter", "limiter->redis"], "send": [{ "path": ["client", "gateway", "limiter", "redis"], "label": "GET /v1/orders" }, { "path": ["redis", "limiter", "gateway"], "label": "count 1", "tone": "response" }], "set": { "redis": { "badge": "k-42: 1" }, "limiter": { "status": "ok" }, "gateway": { "status": "idle" } } },
+    { "part": "Internal services", "say": "Internal services are not limited. The gateway recognises them by their certificate and forwards their calls without asking the limiter, so Redis never sees them.", "focus": ["internal", "gateway", "api", "internal->gateway", "gateway->api"], "send": [{ "path": ["internal", "gateway", "api"], "label": "nightly export" }], "set": { "limiter": { "status": "idle" } }, "callout": [{ "at": "internal->gateway", "text": "Skips the limiter" }] }
+  ]
+}

@@ -1,9 +1,12 @@
+import type { SelectedElement } from "../player/visual.js";
+
 export interface Moment {
   time: number;
   pointIndex: number;
   beatIndex: number;
   snapshotId: number | null;
   url: string | null;
+  selected?: SelectedElement;
 }
 
 export type QuestionStatus = "waiting" | "answering" | "done" | "failed";

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "price-cache-lru",
+  "template": "buckets",
+  "title": "The price cache keeps four entries instead of three",
+  "summary": "An LRU cache of product prices evicted entries that were needed again a moment later. Raising its size from three to four removes most misses.",
+  "buckets": [
+    {"id": "cache", "kind": "cache", "label": "Price cache", "sublabel": "LRU, in memory", "capacity": 3, "holds": ["p3", "p2", "p1"], "ref": [{"file": "catalog/src/price-cache.ts", "line": 6}], "note": "Keeps the most recently used prices. The one used longest ago is evicted first."},
+    {"id": "evicted", "kind": "list", "label": "Evicted", "sublabel": "dropped from memory"}
+  ],
+  "items": [
+    {"id": "p1", "label": "Kettle"},
+    {"id": "p2", "label": "Toaster"},
+    {"id": "p3", "label": "Blender"},
+    {"id": "p4", "label": "Mixer"},
+    {"id": "p5", "label": "Grill"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "The catalog keeps the last three prices it looked up. The most recently used one is at the top, and the bottom one is evicted next."},
+    {"say": "A request for the kettle is a hit. Its price moves to the top.", "holds": {"cache": ["p1", "p3", "p2"]}, "focus": ["cache"], "pulse": ["cache"]},
+    {"say": "The mixer is not cached. Its price is loaded and goes to the top, and the toaster at the bottom is evicted.", "holds": {"cache": ["p4", "p1", "p3"], "evicted": ["p2"]}, "focus": ["cache", "evicted"], "pulse": ["evicted"], "callout": [{"at": "evicted", "text": "Dropped to make room"}]},
+    {"title": "Three entries are too few", "say": "Then the toaster is asked for again. It was dropped a moment ago, so it is loaded once more and the blender is evicted. On a busy page this happened again and again.", "holds": {"cache": ["p2", "p4", "p1"], "evicted": ["p3"]}, "set": {"cache": {"badge": "61 % hits"}}, "focus": ["cache"]},
+    {"part": "After", "title": "Room for four", "say": "The change raises the cache to four entries.", "capacity": {"cache": 4}, "set": {"cache": {"sublabel": "LRU, 4 entries"}}, "mark": {"cache": "changed"}, "focus": ["cache"]},
+    {"say": "Now the blender comes back without pushing anything out.", "holds": {"cache": ["p3", "p2", "p4", "p1"]}, "set": {"cache": {"status": "ok", "badge": "92 % hits"}}, "focus": ["cache"]},
+    {"say": "A fifth product still evicts the oldest entry, but that now happens rarely.", "holds": {"cache": ["p5", "p3", "p2", "p4"]}, "callout": [{"at": "cache", "text": "The kettle was used longest ago"}]}
+  ]
+}

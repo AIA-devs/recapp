@@ -1,0 +1,880 @@
+{
+  "name": "flow",
+  "summary": "Things that send requests, jobs or data to each other: services, workers, queues, databases, caches, outside APIs, or the functions inside one component, with packets moving along the arrows and drill-down into a node. Not for the exact order of a back-and-forth between a few parties (sequence), one line of stages (pipeline), row values (table), or what piles up in a queue, a cache or a batch and which item moves on next (buckets).",
+  "dataSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "title",
+      "nodes"
+    ],
+    "properties": {
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "summary": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      },
+      "direction": {
+        "enum": [
+          "right",
+          "down"
+        ]
+      },
+      "nodes": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "$ref": "#/$defs/node"
+        }
+      },
+      "edges": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/edge"
+        }
+      },
+      "groups": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/group"
+        }
+      }
+    },
+    "$defs": {
+      "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "ref": {
+        "type": "array",
+        "maxItems": 8,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "symbol": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "data": {
+        "type": "object",
+        "maxProperties": 12,
+        "additionalProperties": {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        }
+      },
+      "change": {
+        "enum": [
+          "added",
+          "changed",
+          "removed"
+        ]
+      },
+      "node": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "ref": {
+            "$ref": "#/$defs/ref"
+          },
+          "data": {
+            "$ref": "#/$defs/data"
+          },
+          "change": {
+            "$ref": "#/$defs/change"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "user",
+              "client",
+              "service",
+              "function",
+              "worker",
+              "agent",
+              "database",
+              "cache",
+              "storage",
+              "queue",
+              "file",
+              "external",
+              "generic"
+            ]
+          },
+          "sublabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "group": {
+            "$ref": "#/$defs/id"
+          },
+          "inside": {
+            "$ref": "#/$defs/inside"
+          }
+        }
+      },
+      "edge": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "ref": {
+            "$ref": "#/$defs/ref"
+          },
+          "data": {
+            "$ref": "#/$defs/data"
+          },
+          "change": {
+            "$ref": "#/$defs/change"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "from": {
+            "$ref": "#/$defs/id"
+          },
+          "to": {
+            "$ref": "#/$defs/id"
+          },
+          "style": {
+            "enum": [
+              "sync",
+              "async",
+              "data"
+            ]
+          }
+        }
+      },
+      "group": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "ref": {
+            "$ref": "#/$defs/ref"
+          },
+          "data": {
+            "$ref": "#/$defs/data"
+          },
+          "change": {
+            "$ref": "#/$defs/change"
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        }
+      },
+      "inside": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "nodes"
+        ],
+        "properties": {
+          "direction": {
+            "enum": [
+              "right",
+              "down"
+            ]
+          },
+          "nodes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/node"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/edge"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/group"
+            }
+          }
+        }
+      }
+    }
+  },
+  "stepSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "say": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 600
+      },
+      "part": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "show": {
+        "$ref": "#/$defs/ids"
+      },
+      "hide": {
+        "$ref": "#/$defs/ids"
+      },
+      "set": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/patch"
+        }
+      },
+      "mark": {
+        "type": "object",
+        "additionalProperties": {
+          "enum": [
+            "added",
+            "changed",
+            "removed",
+            "none"
+          ]
+        }
+      },
+      "camera": {
+        "anyOf": [
+          {
+            "const": "all"
+          },
+          {
+            "$ref": "#/$defs/ids"
+          }
+        ]
+      },
+      "focus": {
+        "$ref": "#/$defs/ids"
+      },
+      "pulse": {
+        "$ref": "#/$defs/ids"
+      },
+      "callout": {
+        "type": "array",
+        "maxItems": 6,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "at",
+            "text"
+          ],
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        }
+      },
+      "send": {
+        "type": "array",
+        "maxItems": 8,
+        "items": {
+          "$ref": "#/$defs/packet"
+        }
+      },
+      "open": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/id"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "$defs": {
+      "ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "patch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "idle",
+              "active",
+              "busy",
+              "ok",
+              "error",
+              "off",
+              null
+            ]
+          },
+          "badge": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 24
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "sublabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          }
+        }
+      },
+      "packet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "string"
+            }
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "tone": {
+            "enum": [
+              "request",
+              "response",
+              "event",
+              "data",
+              "error"
+            ]
+          },
+          "with": {
+            "const": "previous"
+          }
+        }
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      }
+    }
+  },
+  "example": {
+    "data": {
+      "title": "Order confirmation emails",
+      "summary": "After checkout the customer gets an email, sent in the background so checkout stays fast.",
+      "direction": "right",
+      "nodes": [
+        {
+          "id": "customer",
+          "kind": "user",
+          "label": "Customer"
+        },
+        {
+          "id": "web",
+          "kind": "client",
+          "label": "Web shop",
+          "sublabel": "/checkout",
+          "ref": [
+            {
+              "file": "web/src/pages/Checkout.tsx"
+            }
+          ]
+        },
+        {
+          "id": "api",
+          "kind": "service",
+          "label": "Orders API",
+          "sublabel": "POST /orders",
+          "group": "backend",
+          "change": "changed",
+          "note": "Validates the cart, saves the order, and now also publishes an event.",
+          "ref": [
+            {
+              "file": "api/src/orders/create.ts",
+              "line": 31,
+              "symbol": "createOrder"
+            }
+          ],
+          "inside": {
+            "direction": "down",
+            "nodes": [
+              {
+                "id": "handler",
+                "kind": "function",
+                "label": "createOrder",
+                "note": "The entry point of POST /orders.",
+                "ref": [
+                  {
+                    "file": "api/src/orders/create.ts",
+                    "line": 31,
+                    "symbol": "createOrder"
+                  }
+                ]
+              },
+              {
+                "id": "validate",
+                "kind": "function",
+                "label": "validateCart",
+                "note": "Checks prices and stock before anything is saved."
+              },
+              {
+                "id": "save",
+                "kind": "function",
+                "label": "saveOrder",
+                "note": "Writes the order and its items in one transaction."
+              },
+              {
+                "id": "publish",
+                "kind": "function",
+                "label": "publishEvent",
+                "sublabel": "order.created",
+                "change": "added",
+                "note": "New: hands a message to the events queue after the order is saved.",
+                "ref": [
+                  {
+                    "file": "api/src/orders/events.ts",
+                    "symbol": "publishOrderCreated"
+                  }
+                ]
+              }
+            ],
+            "edges": [
+              {
+                "from": "handler",
+                "to": "validate",
+                "label": "1"
+              },
+              {
+                "from": "handler",
+                "to": "save",
+                "label": "2"
+              },
+              {
+                "from": "handler",
+                "to": "publish",
+                "label": "3",
+                "change": "added"
+              }
+            ]
+          }
+        },
+        {
+          "id": "db",
+          "kind": "database",
+          "label": "Postgres",
+          "sublabel": "orders",
+          "group": "backend",
+          "note": "Stores orders and their items."
+        },
+        {
+          "id": "queue",
+          "kind": "queue",
+          "label": "Events",
+          "sublabel": "order.created",
+          "group": "backend",
+          "change": "added",
+          "note": "A queue of events. The API puts a message here and returns at once.",
+          "data": {
+            "retries": 3
+          }
+        },
+        {
+          "id": "mailer",
+          "kind": "worker",
+          "label": "Mailer",
+          "sublabel": "background worker",
+          "group": "backend",
+          "change": "added",
+          "note": "Takes events from the queue and sends the email. Retries on failure.",
+          "ref": [
+            {
+              "file": "worker/src/mailer.ts",
+              "symbol": "handleOrderCreated"
+            }
+          ]
+        },
+        {
+          "id": "provider",
+          "kind": "external",
+          "label": "Email service",
+          "sublabel": "third party",
+          "change": "added",
+          "note": "The outside service that delivers the email."
+        }
+      ],
+      "edges": [
+        {
+          "from": "customer",
+          "to": "web"
+        },
+        {
+          "from": "web",
+          "to": "api",
+          "label": "HTTPS"
+        },
+        {
+          "from": "api",
+          "to": "db",
+          "label": "INSERT"
+        },
+        {
+          "from": "api",
+          "to": "queue",
+          "label": "publish",
+          "style": "async",
+          "change": "added"
+        },
+        {
+          "from": "queue",
+          "to": "mailer",
+          "label": "consume",
+          "style": "async",
+          "change": "added"
+        },
+        {
+          "from": "mailer",
+          "to": "provider",
+          "label": "send",
+          "change": "added"
+        },
+        {
+          "from": "provider",
+          "to": "customer",
+          "label": "email",
+          "style": "data",
+          "change": "added"
+        }
+      ],
+      "groups": [
+        {
+          "id": "backend",
+          "label": "Backend"
+        }
+      ]
+    },
+    "steps": [
+      {
+        "part": "Overview",
+        "say": "This is the checkout path with the new email feature. Everything marked with a plus was added by this work."
+      },
+      {
+        "part": "Placing the order",
+        "say": "The customer presses Pay. The web shop sends the cart to the Orders API.",
+        "focus": [
+          "customer",
+          "web",
+          "api"
+        ],
+        "send": [
+          {
+            "path": [
+              "customer",
+              "web",
+              "api"
+            ],
+            "label": "cart"
+          }
+        ],
+        "set": {
+          "api": {
+            "status": "active"
+          }
+        }
+      },
+      {
+        "say": "The API checks the cart and saves the order in Postgres.",
+        "focus": [
+          "api",
+          "db"
+        ],
+        "send": [
+          {
+            "path": [
+              "api",
+              "db"
+            ],
+            "label": "order"
+          }
+        ],
+        "set": {
+          "db": {
+            "badge": "+1 row"
+          }
+        }
+      },
+      {
+        "part": "Inside the API",
+        "say": "Let us step inside the Orders API for a moment. The handler validates the cart, saves the order, and then, this is the new line, passes a message to the publisher.",
+        "open": "api",
+        "send": [
+          {
+            "path": [
+              "handler",
+              "validate"
+            ],
+            "label": "cart"
+          },
+          {
+            "path": [
+              "handler",
+              "save"
+            ],
+            "label": "order"
+          },
+          {
+            "path": [
+              "handler",
+              "publish"
+            ],
+            "label": "order.created",
+            "tone": "event"
+          }
+        ],
+        "pulse": [
+          "publish"
+        ]
+      },
+      {
+        "say": "Back to the whole picture. Instead of sending the email itself, the API drops a small message into the events queue and answers the shop right away.",
+        "focus": [
+          "api",
+          "queue",
+          "web"
+        ],
+        "send": [
+          {
+            "path": [
+              "api",
+              "queue"
+            ],
+            "label": "order.created",
+            "tone": "event"
+          },
+          {
+            "path": [
+              "api",
+              "web"
+            ],
+            "label": "201 Created",
+            "tone": "response"
+          }
+        ],
+        "set": {
+          "queue": {
+            "badge": "1 waiting"
+          },
+          "api": {
+            "status": "ok"
+          }
+        },
+        "callout": [
+          {
+            "at": "api",
+            "text": "Checkout does not wait for the email"
+          }
+        ],
+        "part": "After saving",
+        "open": null
+      },
+      {
+        "part": "Sending the email",
+        "say": "A background worker, the Mailer, picks the message up and asks the email service to send the confirmation.",
+        "focus": [
+          "queue",
+          "mailer",
+          "provider"
+        ],
+        "send": [
+          {
+            "path": [
+              "queue",
+              "mailer"
+            ],
+            "label": "order.created",
+            "tone": "event"
+          },
+          {
+            "path": [
+              "mailer",
+              "provider"
+            ],
+            "label": "send email"
+          }
+        ],
+        "set": {
+          "queue": {
+            "badge": null
+          },
+          "mailer": {
+            "status": "busy"
+          },
+          "api": {
+            "status": "idle"
+          }
+        },
+        "camera": [
+          "queue",
+          "mailer",
+          "provider"
+        ],
+        "title": "In the background"
+      },
+      {
+        "say": "If the email service is down, the worker tries again, up to three times. The order itself is already safe in the database.",
+        "focus": [
+          "mailer",
+          "provider",
+          "db"
+        ],
+        "send": [
+          {
+            "path": [
+              "mailer",
+              "provider"
+            ],
+            "label": "retry",
+            "tone": "error"
+          }
+        ],
+        "set": {
+          "provider": {
+            "status": "error"
+          },
+          "mailer": {
+            "badge": "retry 2 of 3"
+          }
+        },
+        "pulse": [
+          "provider"
+        ],
+        "camera": "all"
+      },
+      {
+        "say": "When it goes through, the customer gets the email a few seconds after paying.",
+        "set": {
+          "provider": {
+            "status": "ok"
+          },
+          "mailer": {
+            "status": "ok",
+            "badge": null
+          }
+        },
+        "send": [
+          {
+            "path": [
+              "mailer",
+              "provider",
+              "customer"
+            ],
+            "label": "email",
+            "tone": "response"
+          }
+        ],
+        "pulse": [
+          "customer"
+        ]
+      }
+    ]
+  }
+}

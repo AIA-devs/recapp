@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "date-helpers-move",
+  "template": "tree",
+  "title": "Date helpers move out of utils.js",
+  "summary": "The date functions of a nine-hundred-line utils file move into a folder of their own, and eleven pages change only their import line.",
+  "look": "list",
+  "nodes": [
+    {"id": "src", "kind": "folder", "label": "src", "children": [
+      {"id": "utils-js", "kind": "file", "label": "utils.js", "sublabel": "date helpers taken out", "change": "changed", "ref": [{"file": "src/utils.js"}]},
+      {"id": "dates", "kind": "folder", "label": "dates", "sublabel": "new folder", "change": "added", "children": [
+        {"id": "format-js", "kind": "file", "label": "format.js", "sublabel": "formatDate, formatRange", "change": "added", "ref": [{"file": "src/dates/format.js"}]},
+        {"id": "parse-js", "kind": "file", "label": "parse.js", "sublabel": "parseDate", "change": "added", "ref": [{"file": "src/dates/parse.js"}]},
+        {"id": "index-js", "kind": "file", "label": "index.js", "sublabel": "exports both", "change": "added", "ref": [{"file": "src/dates/index.js"}]}
+      ]},
+      {"id": "pages", "kind": "folder", "label": "pages", "collapsed": true, "children": [
+        {"id": "pages-imports", "label": "11 pages", "sublabel": "import line only", "change": "changed"},
+        {"id": "pages-other", "label": "6 other files", "sublabel": "not touched"}
+      ]},
+      {"id": "src-other", "label": "28 other files", "sublabel": "not touched"}
+    ]},
+    {"id": "test", "kind": "folder", "label": "test", "children": [
+      {"id": "utils-test", "kind": "file", "label": "utils.test.js", "sublabel": "moved to dates.test.js", "change": "removed"},
+      {"id": "dates-test", "kind": "file", "label": "dates.test.js", "sublabel": "moved from utils.test.js", "change": "added", "ref": [{"file": "test/dates.test.js"}]}
+    ]}
+  ],
+  "steps": [
+    {"part": "Overview", "title": "5 files changed, 11 imports", "say": "This work moves the date helpers out of the shared utils file. Here are the files it touched.", "set": {"utils-js": {"badge": "+2 −214"}, "format-js": {"badge": "+131"}, "parse-js": {"badge": "+78"}, "index-js": {"badge": "+2"}, "pages-imports": {"badge": "+11 −11"}}},
+    {"say": "The utils file loses its date functions, about two hundred lines, and keeps the rest.", "focus": ["utils-js"], "callout": [{"at": "utils-js", "text": "Was 900 lines, now about 690"}]},
+    {"say": "They move into a new dates folder: one file for formatting, one for parsing, and an index that exports both.", "focus": ["dates"]},
+    {"say": "Eleven pages change only their import line, to the new folder.", "expand": ["pages"], "focus": ["pages-imports"]},
+    {"say": "The tests move with the functions, into a test file of their own.", "collapse": ["pages"], "focus": ["test"]},
+    {"title": "Same functions, smaller files", "say": "No function changes what it does: the same helpers now live in smaller files with one job each.", "pulse": ["dates"]}
+  ]
+}

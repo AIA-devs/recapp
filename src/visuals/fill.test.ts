@@ -1,0 +1,249 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import type { Beat, Point, Presentation, ShowAnswer, VisualEntry } from "../presentation.js";
+import { applyFill, beatIssues, fillNote, keptBeats, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, normalBeat, repairPrompt, selectWanted, type Wanted } from "./fill.js";
+import { LIBRARY_ROOT, openLibrary, type Library } from "./library.js";
+
+const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
+const show = (step: number, text = `Step ${step}`): Beat => ({ kind: "show", text, action: "", find: "", role: "", query: "", value: "", step });
+const open: Beat = { kind: "do", text: "Open the board", action: "goto", find: "", role: "", query: "", value: "/" };
+const none = { kind: "none", source: "", caption: "" } as const;
+
+const data = {
+  title: "Posting is limited",
+  nodes: [
+    { id: "browser", kind: "client", label: "Browser" },
+    { id: "limit", kind: "function", label: "Rate limit", change: "added" },
+    { id: "store", kind: "file", label: "ideas.json" },
+  ],
+  edges: [
+    { from: "browser", to: "limit", label: "POST /api/ideas" },
+    { from: "limit", to: "store", label: "save" },
+  ],
+};
+const steps = [
+  { send: [{ path: ["browser", "limit", "store"], label: "idea" }] },
+  { set: { limit: { badge: "3 of 3" } }, focus: ["limit"] },
+  { send: [{ path: ["browser", "limit"], label: "idea" }, { path: ["limit", "browser"], label: "429", tone: "error" }] },
+];
+const told = [say("Posting is now limited."), say("A fourth idea in a minute is refused.")];
+const drawn = [say("Posting is now limited."), show(0), say("The first ideas go through."), show(1), show(2), say("A fourth idea in a minute is refused.")];
+
+function point(title: string, template: string, beats: Beat[] = told): Point {
+  return { title, relatesTo: [1], beats: beats.map((beat) => ({ ...beat })), visual: none, template };
+}
+
+function entry(pointNumber: number, change: Partial<VisualEntry> = {}): VisualEntry {
+  return { point: pointNumber, template: "flow", data: structuredClone(data), steps: structuredClone(steps), beats: drawn.map((beat) => ({ ...beat })), ...change };
+}
+
+function answer(...visuals: VisualEntry[]): ShowAnswer {
+  return { points: [], visuals };
+}
+
+class FakeCopy {
+  readonly prompts: string[] = [];
+
+  constructor(private readonly answers: (ShowAnswer | Error)[]) {}
+
+  readonly ask = async (prompt: string): Promise<ShowAnswer> => {
+    this.prompts.push(prompt);
+    const next = this.answers.shift();
+    if (!next) throw new Error("The fake copy has no more answers");
+    if (next instanceof Error) throw next;
+    return next;
+  };
+}
+
+async function library(): Promise<Library> {
+  const opened = await openLibrary();
+  assert.ok(opened, `The visuals library is missing from ${LIBRARY_ROOT}`);
+  return opened;
+}
+
+function wantedOf(presentation: Presentation, ...indexes: number[]): Wanted[] {
+  return indexes.map((pointIndex) => {
+    const found = presentation.points[pointIndex];
+    if (!found) throw new Error(`No point ${pointIndex}`);
+    return { pointIndex, point: found, template: found.template ?? "" };
+  });
+}
+
+test("the library lists its templates, checks a visual in Node and times its steps", async () => {
+  const opened = await library();
+  assert.ok(opened.templates.some((template) => template.name === "flow"));
+  assert.match((await opened.templateFile("flow")) ?? "", /"dataSchema"/);
+  assert.equal(await opened.templateFile("../catalog"), null);
+  assert.deepEqual(opened.validate({ template: "flow", data, steps }).issues, []);
+  const broken = opened.validate({ template: "flow", data, steps: [{ focus: ["limt"] }] });
+  assert.equal(broken.ok, false);
+  assert.equal(broken.issues[0]?.path, "steps[0].focus[0]");
+  const times = opened.stepMs({ template: "flow", data, steps });
+  assert.equal(times.length, 3);
+  assert.equal(times[0], 2400);
+  assert.ok(times.every((ms) => ms > 0));
+});
+
+test("a valid visual is taken at the first answer, with its beats and the time of each step", async () => {
+  const presentation: Presentation = { points: [point("Board", ""), point("Limit", "flow")] };
+  const copy = new FakeCopy([answer(entry(2))]);
+  const result = await fillVisuals({ ask: copy.ask, library: await library(), wanted: wantedOf(presentation, 1), language: null });
+  assert.equal(result.asks, 1);
+  assert.deepEqual(result.dropped, []);
+  const [filled] = result.filled;
+  assert.equal(filled?.pointIndex, 1);
+  assert.deepEqual(filled?.scene.visual, { template: "flow", data, steps });
+  assert.equal(filled?.scene.stepMs.length, 3);
+  applyFill(presentation, result);
+  assert.deepEqual(presentation.points[1]?.beats, drawn);
+  assert.equal(presentation.points[1]?.scene?.stepMs[0], 2400);
+  assert.equal(presentation.points[0]?.scene, undefined);
+  assert.match(copy.prompts[0] ?? "", /<template name="flow">\n\{"name":"flow"/);
+  assert.match(copy.prompts[0] ?? "", /<point number="2" template="flow" title="Limit">\n1\. say: Posting is now limited\./);
+  assert.match(fillNote(result, [], 12), /^1 visual drawn in 12 s: point 2 \(flow, 3 steps\)\.$/);
+});
+
+test("problems go back to the copy with the issue list, and a repaired visual is kept", async () => {
+  const presentation: Presentation = { points: [point("Limit", "flow"), point("Store", "flow")] };
+  const misspelled = entry(1, { steps: [{ focus: ["limt"] }, ...steps.slice(1)] });
+  const outOfRange = entry(2, { beats: [say("Saved."), show(0), show(5)] });
+  const copy = new FakeCopy([answer(misspelled, outOfRange), answer(entry(1), entry(2))]);
+  const repairs: string[] = [];
+  const result = await fillVisuals({
+    ask: copy.ask,
+    library: await library(),
+    wanted: wantedOf(presentation, 0, 1),
+    language: null,
+    onRepair: async (points, round) => {
+      repairs.push(`${points.join(",")}@${round}`);
+    },
+  });
+  assert.equal(result.asks, 2);
+  assert.deepEqual(repairs, ["0,1@1"]);
+  assert.deepEqual(
+    result.filled.map((filled) => [filled.pointIndex, filled.repairs]),
+    [
+      [0, 1],
+      [1, 1],
+    ],
+  );
+  const repair = copy.prompts[1] ?? "";
+  assert.match(repair, /^RECAPP checked the visuals/);
+  assert.match(repair, /Point 1 \(flow\):\n- steps\[0\]\.focus\[0\]: No object with id "limt"\. Did you mean "limit"\?/);
+  assert.match(repair, /Point 2 \(flow\):\n- beats\[2\]\.step: The visual has no step 5\. Steps are counted from 0\. This visual has steps 0 to 2\./);
+});
+
+test("only the visuals that still fail are asked for again", async () => {
+  const presentation: Presentation = { points: [point("Limit", "flow"), point("Store", "flow")] };
+  const copy = new FakeCopy([answer(entry(1), entry(2, { template: "flowchart" })), answer(entry(2))]);
+  const result = await fillVisuals({ ask: copy.ask, library: await library(), wanted: wantedOf(presentation, 0, 1), language: null });
+  assert.equal(result.filled.length, 2);
+  assert.doesNotMatch(copy.prompts[1] ?? "", /Point 1 /);
+  assert.match(copy.prompts[1] ?? "", /Point 2 \(flowchart\):\n- template: Unknown template "flowchart"/);
+});
+
+test("a visual that cannot be repaired is dropped after two repairs and the point keeps its narration", async () => {
+  const presentation: Presentation = { points: [point("Limit", "flow"), point("Store", "flow")] };
+  const broken = () => entry(1, { data: { ...data, nodes: [] } });
+  const copy = new FakeCopy([answer(broken(), entry(2)), answer(broken()), answer(broken()), answer(entry(1))]);
+  const result = await fillVisuals({ ask: copy.ask, library: await library(), wanted: wantedOf(presentation, 0, 1), language: null });
+  assert.equal(result.asks, 1 + MAX_REPAIRS);
+  assert.deepEqual(
+    result.dropped.map((dropped) => [dropped.pointIndex, dropped.repairs]),
+    [[0, MAX_REPAIRS]],
+  );
+  assert.ok((result.dropped[0]?.issues.length ?? 0) > 0);
+  applyFill(presentation, result);
+  assert.equal(presentation.points[0]?.scene, null);
+  assert.deepEqual(presentation.points[0]?.beats, told);
+  assert.ok(presentation.points[1]?.scene);
+  assert.match(fillNote(result, [], 40), /Point 1 is told without its flow visual after 2 repairs: data\.nodes/);
+});
+
+test("a point the copy leaves out is asked for again, and is dropped when the copy stops answering", async () => {
+  const presentation: Presentation = { points: [point("Limit", "flow")] };
+  const copy = new FakeCopy([answer(), new Error("Claude Code did not answer within 900 s")]);
+  const result = await fillVisuals({ ask: copy.ask, library: await library(), wanted: wantedOf(presentation, 0), language: null });
+  assert.equal(result.filled.length, 0);
+  assert.match(copy.prompts[1] ?? "", /There is no entry in "visuals" for point 1\./);
+  assert.equal(result.error, "Claude Code did not answer within 900 s");
+  assert.equal(result.dropped[0]?.pointIndex, 0);
+});
+
+test("a show beat must name a step of the visual, every step once and in order", () => {
+  assert.deepEqual(beatIssues(drawn, 3), []);
+  assert.deepEqual(
+    beatIssues([show(1), show(0), show(3), show(-1)], 3).map((issue) => issue.path),
+    ["beats[0].step", "beats[1].step", "beats[2].step", "beats[3].step", "beats"],
+  );
+  assert.match(beatIssues([show(0), show(2)], 3)[0]?.message ?? "", /names step 2, but the next step to show is 1/);
+  assert.match(beatIssues([show(0), show(1)], 3)[0]?.message ?? "", /Steps 2 to 2 are never shown/);
+  assert.match(beatIssues([say("Only words")], 3)[0]?.message ?? "", /never move/);
+  assert.deepEqual(normalBeat({ kind: "show", text: "Saved", action: "click", step: 2 }), show(2, "Saved"));
+  assert.deepEqual(normalBeat({ ...open, step: 0 }), open);
+});
+
+test("only points that name a known template get a visual, at most three", () => {
+  const presentation: Presentation = {
+    points: [point("A", "flow"), point("B", ""), point("C", "sequence"), point("D", "flow"), point("E", "flow"), point("F", "flow")],
+  };
+  const { wanted, skipped } = selectWanted(presentation, [{ name: "flow", summary: "Systems" }]);
+  assert.deepEqual(
+    wanted.map((item) => item.pointIndex),
+    [0, 3, 4],
+  );
+  assert.equal(wanted.length, MAX_VISUALS);
+  assert.deepEqual(
+    skipped.map((item) => [item.pointIndex, item.reason]),
+    [
+      [2, 'there is no template "sequence"'],
+      [5, "the show already has 3 visuals"],
+    ],
+  );
+});
+
+test("the prompts carry the beats as written and the issues with their hints", async () => {
+  const file = await readFile(join(LIBRARY_ROOT, "catalog", "flow.json"), "utf8");
+  const presentation: Presentation = { points: [point("Limit", "flow", [say("First"), open])] };
+  const text = fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), "Russian");
+  assert.match(text, /1\. say: First\n2\. do goto \/: Open the board/);
+  assert.match(text, /Write the prose in Russian/);
+  const repair = repairPrompt([
+    {
+      wanted: wantedOf(presentation, 0)[0] as Wanted,
+      entry: entry(1),
+      issues: [{ path: "data.nodes[0].kind", message: "Unknown kind.", hint: "Use one of service, database." }],
+      warnings: [{ path: "steps", message: "The scene has 1 step; 4 to 10 read best." }],
+      repairs: 1,
+    },
+  ]);
+  assert.match(repair, /- data\.nodes\[0\]\.kind: Unknown kind\. Use one of service, database\./);
+  assert.match(repair, /Worth fixing too, though the visual would work without it:\n- steps: The scene has 1 step/);
+});
+
+test("the do beats stay as they were: a changed field is put back, a lost or added one goes back to the copy", () => {
+  const typed: Beat = { kind: "do", text: "Type a title", action: "fill", find: "label", role: "", query: "Your idea", value: "Dark mode" };
+  const original = [open, say("Here is the board."), typed, say("Posted.")];
+  const reworded = keptBeats([{ ...open, value: "/home" }, say("The board."), show(0), { ...typed, value: "Light mode", text: "Type it" }, say("Posted.")], original);
+  assert.deepEqual(reworded.issues, []);
+  assert.deepEqual(reworded.beats, [open, say("The board."), show(0), typed, say("Posted.")]);
+  const lost = keptBeats([say("Here is the board."), show(0), typed, say("Posted.")], original);
+  assert.match(lost.issues[0]?.message ?? "", /there are 1 instead of 2/);
+  assert.match(lost.issues[0]?.hint ?? "", /This point has 2: goto \/; fill label "Your idea" Dark mode\./);
+  const quiet = keptBeats([open, show(0), typed, say("Posted.")], original);
+  assert.match(quiet.issues[0]?.message ?? "", /1 say beats instead of at least 2/);
+  const nothingToOpen = keptBeats([say("Told."), open, show(0)], [say("Told.")]);
+  assert.match(nothingToOpen.issues[0]?.hint ?? "", /This point has no do beats: leave them out\./);
+});
+
+test("a visual that loses a do beat is sent back, and the original do beats are kept when it comes back changed", async () => {
+  const presentation: Presentation = { points: [point("Limit", "flow", [open, ...told])] };
+  const lost = entry(1, { beats: drawn });
+  const moved = entry(1, { beats: [{ ...open, value: "/elsewhere" }, ...drawn] });
+  const copy = new FakeCopy([answer(lost), answer(moved)]);
+  const result = await fillVisuals({ ask: copy.ask, library: await library(), wanted: wantedOf(presentation, 0), language: null });
+  assert.match(copy.prompts[1] ?? "", /The do beats changed: there are 0 instead of 1/);
+  assert.deepEqual(result.filled[0]?.beats, [open, ...drawn]);
+});

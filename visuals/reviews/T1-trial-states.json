@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "export-job-retries",
+  "template": "states",
+  "title": "An export job retries three times, then fails",
+  "summary": "A background export moves from queued through running and uploading to done; a failure in running or uploading sends it to a retry wait, and after three retries it is marked failed.",
+  "direction": "right",
+  "item": "Export job",
+  "start": "queued",
+  "states": [
+    {"id": "queued", "label": "Queued", "note": "The export waits for a free worker."},
+    {"id": "running", "label": "Running", "sublabel": "building the file", "note": "A worker reads the rows and writes the export file."},
+    {"id": "uploading", "label": "Uploading", "sublabel": "to storage", "note": "The finished file is copied to storage so the user can download it."},
+    {"id": "done", "label": "Done", "final": true, "note": "The file is ready and the user gets a download link."},
+    {"id": "retrying", "label": "Waiting to retry", "sublabel": "backoff", "note": "A step failed. The job waits, then goes back to the queue.", "data": {"max retries": 3}},
+    {"id": "failed", "label": "Failed", "final": true, "note": "Three retries were used up. The job stops and the user is told."}
+  ],
+  "transitions": [
+    {"from": "queued", "to": "running", "label": "worker free"},
+    {"from": "running", "to": "uploading", "label": "file written"},
+    {"from": "uploading", "to": "done", "label": "upload ok"},
+    {"from": "running", "to": "retrying", "label": "error"},
+    {"from": "uploading", "to": "retrying", "label": "error"},
+    {"id": "retry", "from": "retrying", "to": "queued", "label": "retry"},
+    {"id": "give-up", "from": "retrying", "to": "failed", "label": "no retries left"}
+  ],
+  "steps": [
+    {"part": "The usual path", "say": "This is the life of an export job. It starts in the queue and waits for a free worker.", "at": "queued"},
+    {"say": "A worker picks it up and builds the file.", "at": "running"},
+    {"say": "The finished file is uploaded to storage.", "at": "uploading"},
+    {"say": "The upload succeeds, and the job is done.", "at": "done", "set": {"done": {"status": "ok"}}, "pulse": ["done"]},
+    {"part": "When it fails", "title": "A failure is retried", "say": "Now take another job, in the middle of its upload. Any failure while running or uploading leads to the retry wait.", "at": "uploading", "set": {"done": {"status": null}}, "focus": ["retrying", "running->retrying", "uploading->retrying", "retry", "give-up"]},
+    {"say": "The upload fails. The job waits a little and goes back to the queue. That is the first retry.", "via": ["uploading->retrying", "retry"], "set": {"retrying": {"badge": "retry 1 of 3"}}},
+    {"say": "This time it fails while running, and goes back for a second retry.", "via": ["queued->running", "running->retrying", "retry"], "set": {"retrying": {"badge": "retry 2 of 3"}}},
+    {"say": "It fails once more, and the third and last retry starts.", "via": ["queued->running", "running->retrying", "retry"], "set": {"retrying": {"badge": "retry 3 of 3"}}},
+    {"part": "Giving up", "title": "No retries left", "say": "The fourth failure ends it. No retries are left, so the job is marked failed and the user is told.", "via": ["queued->running", "running->retrying", "give-up"], "set": {"retrying": {"badge": null}, "failed": {"status": "error"}}, "camera": ["running", "retrying", "failed"]}
+  ]
+}

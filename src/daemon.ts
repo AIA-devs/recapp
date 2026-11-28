@@ -13,7 +13,9 @@ import { runPipeline, stages } from "./pipeline/index.js";
 import type { Recap, RecapOptions, RecapScope, RecapStatus, RecapSummary, RecapView } from "./recap.js";
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
-import { WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
+import { LIBRARY_URL } from "./player/visual.js";
+import { bundlePath } from "./visuals/library.js";
+import { libraryFile, WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const SHUTDOWN_LIMIT_MS = 15_000;
@@ -205,6 +207,14 @@ export async function serve(): Promise<void> {
 
     if (await ask(req, res)) return;
     if (await changes(req, res)) return;
+
+    if (method === "GET" && path === LIBRARY_URL) {
+      const file = await libraryFile(bundlePath());
+      if (!file) throw new HttpError(404, "The visuals library is not installed");
+      res.writeHead(200, { "content-type": file.type, "cache-control": file.cache, "x-content-type-options": "nosniff" });
+      res.end(file.body);
+      return;
+    }
 
     if (method === "GET" && !path.startsWith("/api/")) {
       const file = await webFile(WEB_ROOT, path).catch((error: unknown) => {

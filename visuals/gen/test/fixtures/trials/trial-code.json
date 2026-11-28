@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "slugify-accents",
+  "template": "code",
+  "title": "Accented titles get readable addresses",
+  "summary": "The function that turns a recipe title into its address now strips accents before it replaces other characters.",
+  "panes": [
+    {
+      "id": "slugify",
+      "label": "web/src/text/slugify.ts",
+      "sublabel": "slugify",
+      "start": 8,
+      "change": "changed",
+      "ref": [{"file": "web/src/text/slugify.ts", "line": 8, "symbol": "slugify"}],
+      "lines": [
+        "export function slugify(title: string): string {",
+        "  return title",
+        {"id": "accents", "label": "strip accents", "change": "added", "hidden": true, "note": "New: letters with accents become plain letters before anything else is replaced.", "lines": [
+          {"id": "decompose", "text": "    .normalize(\"NFKD\")", "note": "Splits each accented letter into the letter and a separate accent mark."},
+          {"id": "drop-marks", "text": "    .replace(/[\\u0300-\\u036f]/g, \"\")", "note": "Removes the separate accent marks."}
+        ]},
+        "    .toLowerCase()",
+        {"id": "dashes", "text": "    .replace(/[^a-z0-9]+/g, \"-\")", "note": "Every run of other characters becomes one dash."},
+        "    .replace(/^-|-$/g, \"\")",
+        "}"
+      ]
+    },
+    {
+      "id": "test",
+      "label": "web/src/text/slugify.test.ts",
+      "sublabel": "new file",
+      "start": 1,
+      "change": "added",
+      "hidden": true,
+      "ref": [{"file": "web/src/text/slugify.test.ts"}],
+      "lines": [
+        "import { slugify } from \"./slugify\"",
+        "",
+        {"id": "t-accents", "lines": [
+          "test(\"strips accents\", () => {",
+          "  expect(slugify(\"Crème brûlée\")).toBe(\"creme-brulee\")",
+          "})"
+        ]}
+      ]
+    }
+  ],
+  "steps": [
+    {"part": "Before", "say": "This function turns the title of a recipe into the last part of its web address.", "focus": ["slugify"]},
+    {"say": "Before this work, every character outside a to z became a dash, so accented letters broke the words apart.", "focus": ["dashes"], "callout": [{"at": "dashes", "text": "Crème brûlée became cr-me-br-l-e"}]},
+    {"part": "The fix", "title": "Accents are stripped first", "say": "The title is now decomposed first, so each accented letter becomes a plain letter followed by a separate mark.", "show": ["accents"], "focus": ["decompose"]},
+    {"say": "The next line drops the accents themselves. Only then are the other characters replaced by dashes.", "focus": ["drop-marks", "dashes"], "callout": [{"at": "drop-marks", "text": "Crème brûlée now becomes creme-brulee"}]},
+    {"part": "Test", "say": "A new test checks exactly this title.", "show": ["test"], "focus": ["t-accents"]},
+    {"say": "The test passes in the agent's run of the suite.", "set": {"t-accents": {"status": "ok"}}, "pulse": ["t-accents"]}
+  ]
+}

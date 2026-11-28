@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "order-export-layout",
+  "template": "layout",
+  "title": "Order history gets a CSV export",
+  "summary": "A new export button in the toolbar opens a dialog that exports the filtered orders, and an empty result now shows a message.",
+  "screen": {"id": "page", "label": "Order history", "sublabel": "OrdersPage", "arrange": "column", "ref": [{"file": "web/src/pages/OrdersPage.tsx"}], "children": [
+    {"id": "header", "label": "Header", "arrange": "row", "children": [
+      {"id": "logo", "kind": "image", "label": "Logo"},
+      {"id": "nav", "kind": "text", "label": "Navigation", "grow": true},
+      {"id": "account", "kind": "button", "label": "Account"}
+    ]},
+    {"id": "body", "label": "Body", "arrange": "row", "children": [
+      {"id": "filters", "label": "Filters", "sublabel": "FilterPanel", "children": [
+        {"id": "status-filter", "kind": "input", "label": "Status"},
+        {"id": "date-filter", "kind": "input", "label": "Date range"}
+      ]},
+      {"id": "main", "label": "Main", "grow": true, "children": [
+        {"id": "toolbar", "label": "Toolbar", "arrange": "row", "children": [
+          {"id": "search", "kind": "input", "label": "Search orders", "grow": true},
+          {"id": "export-button", "kind": "button", "label": "Export CSV", "hidden": true, "change": "added", "ref": [{"file": "web/src/orders/ExportButton.tsx"}]}
+        ]},
+        {"id": "results", "label": "Results", "sublabel": "OrderTable", "arrange": "stack", "children": [
+          {"id": "rows", "kind": "text", "label": "Order rows"},
+          {"id": "empty", "kind": "text", "label": "No orders match", "hidden": true, "change": "added", "note": "Replaces an empty table that looked like a page that had not loaded."}
+        ]}
+      ]}
+    ]},
+    {"id": "export-dialog", "kind": "modal", "label": "Export orders", "sublabel": "ExportDialog", "hidden": true, "change": "added", "ref": [{"file": "web/src/orders/ExportDialog.tsx"}], "children": [
+      {"id": "export-range", "kind": "input", "label": "Date range"},
+      {"id": "export-format", "kind": "input", "label": "Columns"},
+      {"id": "export-go", "kind": "button", "label": "Start export"}
+    ]}
+  ]},
+  "steps": [
+    {"part": "The page", "say": "This is the order history page: a header, the filters on the left, and the orders on the right under a toolbar."},
+    {"part": "Export", "title": "A new export button", "say": "The toolbar gets a new button that exports the orders as a CSV file.", "show": ["export-button"], "focus": ["toolbar"], "pulse": ["export-button"]},
+    {"say": "Pressing it opens a dialog over the page. The user picks the date range and the columns.", "show": ["export-dialog"], "set": {"export-button": {"status": "active"}}, "focus": ["export-dialog"], "callout": [{"at": "export-range", "text": "Starts with the dates of the filter"}]},
+    {"say": "Starting the export runs it on the server. The button shows that it is working, and the dialog says how long it usually takes.", "set": {"export-go": {"status": "busy"}, "export-dialog": {"badge": "about 10 s"}}, "focus": ["export-go"]},
+    {"say": "When the file is ready, the dialog closes and the download starts.", "hide": ["export-dialog"], "set": {"export-button": {"status": "ok"}, "export-go": {"status": null}, "export-dialog": {"badge": null}}},
+    {"part": "Empty result", "say": "A second, smaller change: when the filters match no order, the results area now says so, instead of showing an empty table.", "camera": ["results"], "show": ["empty"], "hide": ["rows"], "focus": ["results"]},
+    {"title": "Two changes on one page", "say": "Those are the two changes on this page: the export, and the message for an empty result.", "camera": "all", "pulse": ["export-button", "empty"]}
+  ]
+}

@@ -1,0 +1,205 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "Chain of twelve with 28-character labels, down",
+ "direction": "down",
+ "nodes": [
+  {
+   "id": "s0",
+   "kind": "service",
+   "label": "Read the incoming CSV upload"
+  },
+  {
+   "id": "s1",
+   "kind": "function",
+   "label": "Validate every row's columns"
+  },
+  {
+   "id": "s2",
+   "kind": "worker",
+   "label": "Normalise currency to EUR xx"
+  },
+  {
+   "id": "s3",
+   "kind": "agent",
+   "label": "Deduplicate by customer emai"
+  },
+  {
+   "id": "s4",
+   "kind": "database",
+   "label": "Enrich rows with CRM account"
+  },
+  {
+   "id": "s5",
+   "kind": "cache",
+   "label": "Score each lead for priority"
+  },
+  {
+   "id": "s6",
+   "kind": "storage",
+   "label": "Route hot leads to sales tea"
+  },
+  {
+   "id": "s7",
+   "kind": "queue",
+   "label": "Queue cold leads for nurture"
+  },
+  {
+   "id": "s8",
+   "kind": "file",
+   "label": "Write results to warehouse x"
+  },
+  {
+   "id": "s9",
+   "kind": "external",
+   "label": "Refresh the BI dashboard til"
+  },
+  {
+   "id": "s10",
+   "kind": "service",
+   "label": "Notify the owning sales repx"
+  },
+  {
+   "id": "s11",
+   "kind": "client",
+   "label": "Archive the original uploadx"
+  }
+ ],
+ "edges": [
+  {
+   "from": "s0",
+   "to": "s1",
+   "label": "rows"
+  },
+  {
+   "from": "s1",
+   "to": "s2",
+   "label": "valid rows"
+  },
+  {
+   "from": "s2",
+   "to": "s3",
+   "label": "EUR rows"
+  },
+  {
+   "from": "s3",
+   "to": "s4",
+   "label": "unique"
+  },
+  {
+   "from": "s4",
+   "to": "s5",
+   "label": "enriched"
+  },
+  {
+   "from": "s5",
+   "to": "s6",
+   "label": "scored"
+  },
+  {
+   "from": "s6",
+   "to": "s7",
+   "label": "hot"
+  },
+  {
+   "from": "s7",
+   "to": "s8",
+   "label": "cold"
+  },
+  {
+   "from": "s8",
+   "to": "s9",
+   "label": "stored"
+  },
+  {
+   "from": "s9",
+   "to": "s10",
+   "label": "refreshed"
+  },
+  {
+   "from": "s10",
+   "to": "s11",
+   "label": "notified"
+  },
+  {
+   "from": "s5",
+   "to": "s1",
+   "label": "re-validate",
+   "style": "async"
+  },
+  {
+   "from": "s11",
+   "to": "s0",
+   "label": "next upload",
+   "style": "async"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Rows enter.",
+   "send": [
+    {
+     "path": [
+      "s0",
+      "s1",
+      "s2",
+      "s3"
+     ],
+     "label": "batch"
+    }
+   ]
+  },
+  {
+   "say": "Rows are scored.",
+   "focus": [
+    "s4",
+    "s5"
+   ],
+   "send": [
+    {
+     "path": [
+      "s3",
+      "s4",
+      "s5",
+      "s6",
+      "s7",
+      "s8"
+     ],
+     "label": "rows"
+    }
+   ]
+  },
+  {
+   "say": "Back edge.",
+   "send": [
+    {
+     "path": [
+      "s5",
+      "s1"
+     ],
+     "label": "retry",
+     "tone": "error"
+    }
+   ],
+   "pulse": [
+    "s1"
+   ]
+  },
+  {
+   "say": "The end of the chain.",
+   "send": [
+    {
+     "path": [
+      "s8",
+      "s9",
+      "s10",
+      "s11",
+      "s0"
+     ],
+     "label": "done",
+     "tone": "event"
+    }
+   ]
+  }
+ ]
+}

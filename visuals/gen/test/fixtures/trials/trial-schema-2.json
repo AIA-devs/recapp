@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "login-second-factor",
+  "template": "schema",
+  "title": "Logins can ask for a second factor",
+  "summary": "A table for each user's second factor, a renamed phone column, and a login response that may come without a token.",
+  "entities": [
+    {"id": "users", "label": "users", "sublabel": "Postgres", "ref": [{"file": "db/models/user.py", "line": 9, "symbol": "User"}], "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "email", "label": "email", "type": "text", "key": "unique"},
+      {"id": "mobile", "label": "mobile", "type": "text", "nullable": true, "note": "Renamed so the code and the database use one word."}
+    ]},
+    {"id": "user-mfa", "label": "user_mfa", "sublabel": "Postgres", "hidden": true, "change": "added", "ref": [{"file": "db/migrations/0044_user_mfa.py", "line": 8, "symbol": "upgrade"}], "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "user-id", "label": "user_id", "type": "uuid", "key": "unique"},
+      {"id": "method", "label": "method", "type": "mfa_method"},
+      {"id": "secret", "label": "secret", "type": "bytea", "note": "Encrypted with the app key; never sent to the client."},
+      {"id": "confirmed-at", "label": "confirmed_at", "type": "timestamptz", "nullable": true}
+    ]},
+    {"id": "mfa-method", "kind": "type", "label": "mfa_method", "sublabel": "Postgres enum", "hidden": true, "change": "added", "fields": [
+      {"id": "totp", "label": "totp"},
+      {"id": "sms", "label": "sms"}
+    ]},
+    {"id": "login-response", "kind": "type", "label": "LoginResponse", "sublabel": "POST /login", "ref": [{"file": "api/schemas/auth.py", "line": 21, "symbol": "LoginResponse"}], "fields": [
+      {"id": "token", "label": "token", "type": "string"},
+      {"id": "expires-in", "label": "expires_in", "type": "integer"},
+      {"id": "mfa-required", "label": "mfa_required", "type": "boolean", "hidden": true, "change": "added"}
+    ]}
+  ],
+  "relations": [
+    {"id": "mfa-owner", "from": "user-mfa.user-id", "to": "users.id", "cardinality": "one-to-one", "label": "belongs to", "hidden": true, "change": "added", "ref": [{"file": "db/migrations/0044_user_mfa.py", "line": 12, "symbol": "upgrade"}]},
+    {"id": "mfa-kind", "from": "user-mfa.method", "to": "mfa-method", "cardinality": "many-to-one", "hidden": true, "change": "added"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "Before this work a login answered with a token at once, as soon as the password matched.", "focus": ["login-response"]},
+    {"part": "The second factor", "title": "A table for the second factor", "say": "Each user can now set up a second factor, stored in a table of its own.", "show": ["user-mfa", "mfa-owner"], "focus": ["user-mfa"]},
+    {"say": "The user's id is unique in that table, so a user has at most one second factor.", "focus": ["mfa-owner"], "callout": [{"at": "mfa-owner", "text": "One second factor per user"}]},
+    {"say": "The factor is either an authenticator app or a text message.", "show": ["mfa-method", "mfa-kind"], "focus": ["user-mfa.method", "mfa-method"]},
+    {"say": "The column for the phone number is renamed from mobile to phone, the word the rest of the code already uses.", "set": {"users.mobile": {"label": "phone"}}, "mark": {"users.mobile": "changed"}, "focus": ["users.mobile"]},
+    {"part": "The response", "say": "When a second factor is needed, the login now answers without a token and says so, and the client asks for the code.", "show": ["login-response.mfa-required"], "alter": {"login-response.token": {"nullable": true}}, "mark": {"login-response.token": "changed"}, "focus": ["login-response.token", "login-response.mfa-required"]},
+    {"title": "A token only after both factors", "say": "So a stolen password alone no longer gives a token.", "camera": "all", "pulse": ["login-response.token"]}
+  ]
+}

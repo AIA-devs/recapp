@@ -1,0 +1,133 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "Chain of nine, down",
+ "direction": "down",
+ "nodes": [
+  {
+   "id": "c0",
+   "kind": "user",
+   "label": "Stage 1",
+   "sublabel": "step in the chain"
+  },
+  {
+   "id": "c1",
+   "kind": "client",
+   "label": "Stage 2",
+   "sublabel": "step in the chain"
+  },
+  {
+   "id": "c2",
+   "kind": "service",
+   "label": "Stage 3",
+   "sublabel": "step in the chain"
+  },
+  {
+   "id": "c3",
+   "kind": "function",
+   "label": "Stage 4",
+   "sublabel": "step in the chain"
+  },
+  {
+   "id": "c4",
+   "kind": "worker",
+   "label": "Stage 5",
+   "sublabel": "step in the chain"
+  },
+  {
+   "id": "c5",
+   "kind": "agent",
+   "label": "Stage 6",
+   "sublabel": "step in the chain"
+  },
+  {
+   "id": "c6",
+   "kind": "database",
+   "label": "Stage 7",
+   "sublabel": "step in the chain"
+  },
+  {
+   "id": "c7",
+   "kind": "cache",
+   "label": "Stage 8",
+   "sublabel": "step in the chain"
+  },
+  {
+   "id": "c8",
+   "kind": "storage",
+   "label": "Stage 9",
+   "sublabel": "step in the chain"
+  }
+ ],
+ "edges": [
+  {
+   "from": "c0",
+   "to": "c1",
+   "label": "hop 1"
+  },
+  {
+   "from": "c1",
+   "to": "c2",
+   "label": "hop 2"
+  },
+  {
+   "from": "c2",
+   "to": "c3",
+   "label": "hop 3"
+  },
+  {
+   "from": "c3",
+   "to": "c4",
+   "label": "hop 4"
+  },
+  {
+   "from": "c4",
+   "to": "c5",
+   "label": "hop 5"
+  },
+  {
+   "from": "c5",
+   "to": "c6",
+   "label": "hop 6"
+  },
+  {
+   "from": "c6",
+   "to": "c7",
+   "label": "hop 7"
+  },
+  {
+   "from": "c7",
+   "to": "c8",
+   "label": "hop 8"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Chain."
+  },
+  {
+   "say": "Run.",
+   "send": [
+    {
+     "path": [
+      "c0",
+      "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5",
+      "c6",
+      "c7",
+      "c8"
+     ],
+     "label": "token"
+    }
+   ],
+   "set": {
+    "c8": {
+     "status": "ok"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "settings-split",
+  "template": "tree",
+  "title": "The settings page, split into parts",
+  "summary": "A six-hundred-line settings component is split: the avatar upload moves into a new header, and notification settings get a form of their own.",
+  "look": "tree",
+  "nodes": [
+    {"id": "settings-page", "kind": "component", "label": "SettingsPage", "sublabel": "pages/settings", "ref": [{"file": "web/src/pages/settings.tsx", "line": 1, "symbol": "SettingsPage"}], "children": [
+      {"id": "account-header", "kind": "component", "label": "AccountHeader", "hidden": true, "change": "added", "ref": [{"file": "web/src/settings/AccountHeader.tsx", "line": 5, "symbol": "AccountHeader"}], "children": [
+        {"id": "avatar-new", "kind": "component", "label": "AvatarUpload", "sublabel": "from ProfileForm", "change": "added"}
+      ]},
+      {"id": "profile-form", "kind": "component", "label": "ProfileForm", "change": "changed", "ref": [{"file": "web/src/settings/ProfileForm.tsx", "line": 8, "symbol": "ProfileForm"}], "children": [
+        {"id": "name-field", "kind": "component", "label": "NameField"},
+        {"id": "avatar-old", "kind": "component", "label": "AvatarUpload", "sublabel": "to AccountHeader", "note": "Uploaded the avatar from inside the profile form, so saving the form also re-sent the image."}
+      ]},
+      {"id": "notifications-form", "kind": "component", "label": "NotificationsForm", "hidden": true, "change": "added", "ref": [{"file": "web/src/settings/NotificationsForm.tsx", "line": 6, "symbol": "NotificationsForm"}], "children": [
+        {"id": "email-prefs", "kind": "component", "label": "EmailPrefs", "change": "added"},
+        {"id": "push-prefs", "kind": "component", "label": "PushPrefs", "change": "added"}
+      ]},
+      {"id": "danger-zone", "kind": "component", "label": "DangerZone"}
+    ]}
+  ],
+  "steps": [
+    {"part": "Before", "title": "One component for everything", "say": "The settings page was one large component. Profile, avatar and account deletion all lived in it.", "set": {"settings-page": {"badge": "612 lines"}}, "pulse": ["settings-page"]},
+    {"say": "The avatar upload sat inside the profile form, so saving your name also sent the image again.", "focus": ["profile-form"], "callout": [{"at": "avatar-old", "text": "Saving the form re-sent the image"}]},
+    {"part": "After", "say": "The upload moves into a new header of its own, and the profile form keeps only the name.", "show": ["account-header"], "mark": {"avatar-old": "removed"}, "focus": ["account-header", "avatar-old"]},
+    {"say": "Notification settings, which used to be a block of checkboxes in the page, get a form with two parts.", "show": ["notifications-form"], "focus": ["notifications-form"], "callout": [{"at": "notifications-form", "text": "Email and push are saved separately"}]},
+    {"title": "Four parts instead of one", "say": "The page itself is now a short list of its parts, each with its own file.", "set": {"settings-page": {"badge": "140 lines"}}, "pulse": ["settings-page"]}
+  ]
+}

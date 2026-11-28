@@ -1,0 +1,313 @@
+{
+ "version": 1,
+ "id": "geocoding-proxy-limits",
+ "template": "buckets",
+ "title": "The geocoding proxy and its three limits",
+ "summary": "A rate window refuses the 101st request of a minute, a cache of a thousand addresses evicts the oldest, and the upstream queue now holds 64 lookups instead of refusing the ninth.",
+ "buckets": [
+  {
+   "id": "window",
+   "kind": "window",
+   "label": "Rate window",
+   "sublabel": "100 a minute",
+   "holds": [
+    "r1",
+    "r2"
+   ],
+   "ref": [
+    {
+     "file": "proxy/src/limits/window.go",
+     "line": 22,
+     "symbol": "Window"
+    }
+   ],
+   "data": {
+    "limit": 100,
+    "per": "API key"
+   }
+  },
+  {
+   "id": "cache",
+   "kind": "cache",
+   "label": "Address cache",
+   "sublabel": "LRU, 1000",
+   "holds": [
+    "a1",
+    "a2",
+    "a3",
+    "a4"
+   ],
+   "ref": [
+    {
+     "file": "proxy/src/cache/lru.go",
+     "line": 9,
+     "symbol": "LRU"
+    }
+   ],
+   "data": {
+    "entries": 1000
+   }
+  },
+  {
+   "id": "queue",
+   "kind": "queue",
+   "label": "Upstream queue",
+   "sublabel": "8 lookups",
+   "holds": [
+    "q1",
+    "q2",
+    "q3",
+    "q4"
+   ],
+   "ref": [
+    {
+     "file": "proxy/src/upstream/queue.go",
+     "line": 15,
+     "symbol": "Queue"
+    }
+   ],
+   "data": {
+    "limit before": 8,
+    "limit now": 64
+   }
+  },
+  {
+   "id": "refused",
+   "kind": "list",
+   "label": "Refused"
+  }
+ ],
+ "items": [
+  {
+   "id": "r1",
+   "label": "Request 98"
+  },
+  {
+   "id": "r2",
+   "label": "Request 99"
+  },
+  {
+   "id": "r3",
+   "label": "Request 100"
+  },
+  {
+   "id": "r4",
+   "label": "Request 101"
+  },
+  {
+   "id": "a1",
+   "label": "Elm St 12"
+  },
+  {
+   "id": "a2",
+   "label": "Oak Ave 3"
+  },
+  {
+   "id": "a3",
+   "label": "Pier Rd 7"
+  },
+  {
+   "id": "a4",
+   "label": "Mill Ln 40"
+  },
+  {
+   "id": "a5",
+   "label": "Bay St 9"
+  },
+  {
+   "id": "q1",
+   "label": "Lookup 1"
+  },
+  {
+   "id": "q2",
+   "label": "Lookup 2"
+  },
+  {
+   "id": "q3",
+   "label": "Lookup 3"
+  },
+  {
+   "id": "q4",
+   "label": "Lookup 4"
+  },
+  {
+   "id": "q5",
+   "label": "Lookup 5"
+  },
+  {
+   "id": "q6",
+   "label": "Lookup 6"
+  }
+ ],
+ "steps": [
+  {
+   "part": "Rate window",
+   "say": "Each API key may send a hundred requests a minute. This key has sent ninety-nine.",
+   "set": {
+    "window": {
+     "badge": "99 used"
+    },
+    "cache": {
+     "badge": "1000 entries"
+    },
+    "queue": {
+     "badge": "8 waiting"
+    }
+   },
+   "focus": [
+    "window"
+   ]
+  },
+  {
+   "say": "The hundredth request is still let through.",
+   "holds": {
+    "window": [
+     "r1",
+     "r2",
+     "r3"
+    ]
+   },
+   "set": {
+    "window": {
+     "badge": "100 used"
+    }
+   },
+   "focus": [
+    "window"
+   ]
+  },
+  {
+   "title": "The 101st request is refused",
+   "say": "The next request of that minute is refused with a 429, and the window stays full until the minute is over.",
+   "holds": {
+    "refused": [
+     "r4"
+    ]
+   },
+   "set": {
+    "r4": {
+     "status": "error",
+     "badge": "429"
+    },
+    "window": {
+     "status": "error",
+     "badge": "full"
+    }
+   },
+   "focus": [
+    "window",
+    "refused"
+   ]
+  },
+  {
+   "part": "Cache",
+   "say": "The cache keeps the thousand addresses used last. A new address goes to the top, and the one used longest ago is dropped.",
+   "holds": {
+    "cache": [
+     "a5",
+     "a1",
+     "a2",
+     "a3"
+    ]
+   },
+   "focus": [
+    "cache"
+   ]
+  },
+  {
+   "part": "Upstream queue",
+   "say": "Before this work, the queue to the geocoding provider held eight lookups, and a ninth was refused with a 503.",
+   "holds": {
+    "refused": [
+     "r4",
+     "q5"
+    ]
+   },
+   "set": {
+    "q5": {
+     "status": "error",
+     "badge": "503"
+    },
+    "queue": {
+     "status": "error",
+     "badge": "full"
+    }
+   },
+   "focus": [
+    "queue",
+    "refused"
+   ],
+   "callout": [
+    {
+     "at": "refused",
+     "text": "The client had to try again later"
+    }
+   ]
+  },
+  {
+   "title": "Room for sixty-four",
+   "say": "The change raises the queue to sixty-four lookups.",
+   "set": {
+    "queue": {
+     "sublabel": "64 lookups",
+     "status": null,
+     "badge": "8 waiting"
+    }
+   },
+   "mark": {
+    "queue": "changed"
+   },
+   "focus": [
+    "queue"
+   ]
+  },
+  {
+   "say": "So the next lookup now waits its turn instead of being refused.",
+   "holds": {
+    "queue": [
+     "q1",
+     "q2",
+     "q3",
+     "q4",
+     "q6"
+    ]
+   },
+   "set": {
+    "queue": {
+     "badge": "9 waiting"
+    }
+   },
+   "focus": [
+    "queue"
+   ]
+  },
+  {
+   "say": "When the provider answers the first lookup, the others move up.",
+   "holds": {
+    "queue": [
+     "q2",
+     "q3",
+     "q4",
+     "q6"
+    ]
+   },
+   "set": {
+    "queue": {
+     "badge": "8 waiting"
+    }
+   },
+   "focus": [
+    "queue"
+   ]
+  },
+  {
+   "title": "Refused only by the rate limit",
+   "say": "A busy provider now makes lookups wait instead of failing them. Only a key over its hundred a minute is still refused.",
+   "camera": "all",
+   "pulse": [
+    "queue",
+    "window"
+   ]
+  }
+ ]
+}

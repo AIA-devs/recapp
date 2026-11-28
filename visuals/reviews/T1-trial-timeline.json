@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "dashboard-calls-parallel",
+  "template": "timeline",
+  "title": "The dashboard loads in 0.6 s instead of 1.9 s",
+  "summary": "Five API calls used to run one after another for 1.9 s; now three run in parallel and two come from the cache, so the page is ready at 0.6 s.",
+  "unit": "s",
+  "lanes": [
+    {"id": "me", "label": "GET /me"},
+    {"id": "projects", "label": "GET /projects"},
+    {"id": "stats", "label": "GET /stats"},
+    {"id": "alerts", "label": "GET /alerts"},
+    {"id": "settings", "label": "GET /settings"}
+  ],
+  "spans": [
+    {"id": "me-call", "lane": "me", "label": "me", "start": 0, "end": 0.2},
+    {"id": "projects-call", "lane": "projects", "label": "projects", "start": 0.2, "end": 0.6},
+    {"id": "stats-call", "lane": "stats", "label": "stats", "start": 0.6, "end": 1.2, "note": "The slowest call: it sums the month."},
+    {"id": "alerts-call", "lane": "alerts", "label": "alerts", "start": 1.2, "end": 1.5},
+    {"id": "settings-call", "lane": "settings", "label": "settings", "start": 1.5, "end": 1.9}
+  ],
+  "events": [
+    {"id": "ready", "label": "page ready", "time": 1.9},
+    {"id": "alerts-cache", "lane": "alerts", "label": "from cache", "time": 0, "hidden": true, "change": "added"},
+    {"id": "settings-cache", "lane": "settings", "label": "from cache", "time": 0, "hidden": true, "change": "added"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "This is how the dashboard loaded. It made five calls, and each one waited for the one before it."},
+    {"say": "After 0.6 seconds only two calls have answered. The stats call has only just started.", "now": 0.6, "focus": ["me-call", "projects-call"]},
+    {"say": "The page was ready only at 1.9 seconds, the sum of all five calls.", "now": 1.9, "callout": [{"at": "ready", "text": "1.9 s, the sum of five calls"}], "pulse": ["ready"]},
+    {"part": "After", "say": "Now three calls start together, and alerts and settings come from the cache without a request.", "now": null, "times": {"projects-call": {"start": 0, "end": 0.4}, "stats-call": {"start": 0, "end": 0.6}, "ready": {"time": 0.6}}, "hide": ["alerts-call", "settings-call"], "show": ["alerts-cache", "settings-cache"], "mark": {"projects-call": "changed", "stats-call": "changed"}, "focus": ["me-call", "projects-call", "stats-call", "alerts-cache", "settings-cache"]},
+    {"title": "From 1.9 s to 0.6 s", "say": "The page is ready at 0.6 seconds, when the slowest call answers.", "now": 0.6, "set": {"ready": {"status": "ok"}}, "pulse": ["ready"]},
+    {"say": "The stats call alone now decides when the page is ready. It is the next one to make faster.", "set": {"stats-call": {"badge": "slowest"}}, "focus": ["stats-call"]}
+  ]
+}

@@ -1,0 +1,889 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "Every kind, status and mark",
+ "direction": "right",
+ "nodes": [
+  {
+   "id": "k-user",
+   "kind": "user",
+   "label": "User",
+   "sublabel": "kind user"
+  },
+  {
+   "id": "k-client",
+   "kind": "client",
+   "label": "Client",
+   "sublabel": "kind client"
+  },
+  {
+   "id": "k-service",
+   "kind": "service",
+   "label": "Service",
+   "sublabel": "kind service"
+  },
+  {
+   "id": "k-function",
+   "kind": "function",
+   "label": "Function",
+   "sublabel": "kind function"
+  },
+  {
+   "id": "k-worker",
+   "kind": "worker",
+   "label": "Worker",
+   "sublabel": "kind worker"
+  },
+  {
+   "id": "k-agent",
+   "kind": "agent",
+   "label": "Agent",
+   "sublabel": "kind agent"
+  },
+  {
+   "id": "k-database",
+   "kind": "database",
+   "label": "Database",
+   "sublabel": "kind database"
+  },
+  {
+   "id": "k-cache",
+   "kind": "cache",
+   "label": "Cache",
+   "sublabel": "kind cache"
+  },
+  {
+   "id": "k-storage",
+   "kind": "storage",
+   "label": "Storage",
+   "sublabel": "kind storage"
+  },
+  {
+   "id": "k-queue",
+   "kind": "queue",
+   "label": "Queue",
+   "sublabel": "kind queue"
+  },
+  {
+   "id": "k-file",
+   "kind": "file",
+   "label": "File",
+   "sublabel": "kind file"
+  },
+  {
+   "id": "k-external",
+   "kind": "external",
+   "label": "External",
+   "sublabel": "kind external"
+  },
+  {
+   "id": "k-generic",
+   "kind": "generic",
+   "label": "Generic",
+   "sublabel": "kind generic"
+  }
+ ],
+ "edges": [
+  {
+   "from": "k-user",
+   "to": "k-client",
+   "label": "e0",
+   "style": "sync"
+  },
+  {
+   "from": "k-client",
+   "to": "k-service",
+   "label": "e1",
+   "style": "async"
+  },
+  {
+   "from": "k-service",
+   "to": "k-function",
+   "label": "e2",
+   "style": "data"
+  },
+  {
+   "from": "k-function",
+   "to": "k-worker",
+   "label": "e3",
+   "style": "sync"
+  },
+  {
+   "from": "k-worker",
+   "to": "k-agent",
+   "label": "e4",
+   "style": "async"
+  },
+  {
+   "from": "k-agent",
+   "to": "k-database",
+   "label": "e5",
+   "style": "data"
+  },
+  {
+   "from": "k-database",
+   "to": "k-cache",
+   "label": "e6",
+   "style": "sync"
+  },
+  {
+   "from": "k-cache",
+   "to": "k-storage",
+   "label": "e7",
+   "style": "async"
+  },
+  {
+   "from": "k-storage",
+   "to": "k-queue",
+   "label": "e8",
+   "style": "data"
+  },
+  {
+   "from": "k-queue",
+   "to": "k-file",
+   "label": "e9",
+   "style": "sync"
+  },
+  {
+   "from": "k-file",
+   "to": "k-external",
+   "label": "e10",
+   "style": "async"
+  },
+  {
+   "from": "k-external",
+   "to": "k-generic",
+   "label": "e11",
+   "style": "data"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Plain."
+  },
+  {
+   "say": "Status round 0.",
+   "set": {
+    "k-user": {
+     "status": "idle",
+     "badge": "b 0"
+    },
+    "k-client": {
+     "status": "active",
+     "badge": null
+    },
+    "k-service": {
+     "status": "busy",
+     "badge": "bbb 0"
+    },
+    "k-function": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-worker": {
+     "status": "error",
+     "badge": "bb 0"
+    },
+    "k-agent": {
+     "status": "off",
+     "badge": null
+    },
+    "k-database": {
+     "status": "idle",
+     "badge": "b 0"
+    },
+    "k-cache": {
+     "status": "active",
+     "badge": null
+    },
+    "k-storage": {
+     "status": "busy",
+     "badge": "bbb 0"
+    },
+    "k-queue": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-file": {
+     "status": "error",
+     "badge": "bb 0"
+    },
+    "k-external": {
+     "status": "off",
+     "badge": null
+    },
+    "k-generic": {
+     "status": "idle",
+     "badge": "b 0"
+    },
+    "k-user->k-client": {
+     "status": "idle"
+    },
+    "k-client->k-service": {
+     "status": "active"
+    },
+    "k-service->k-function": {
+     "status": "error"
+    },
+    "k-function->k-worker": {
+     "status": "off"
+    },
+    "k-worker->k-agent": {
+     "status": "idle"
+    },
+    "k-agent->k-database": {
+     "status": "active"
+    },
+    "k-database->k-cache": {
+     "status": "error"
+    },
+    "k-cache->k-storage": {
+     "status": "off"
+    },
+    "k-storage->k-queue": {
+     "status": "idle"
+    },
+    "k-queue->k-file": {
+     "status": "active"
+    },
+    "k-file->k-external": {
+     "status": "error"
+    },
+    "k-external->k-generic": {
+     "status": "off"
+    }
+   },
+   "mark": {
+    "k-user": "none",
+    "k-client": "added",
+    "k-service": "changed",
+    "k-function": "removed",
+    "k-worker": "none",
+    "k-agent": "added",
+    "k-database": "changed",
+    "k-cache": "removed",
+    "k-storage": "none",
+    "k-queue": "added",
+    "k-file": "changed",
+    "k-external": "removed",
+    "k-generic": "none",
+    "k-user->k-client": "added",
+    "k-client->k-service": "changed",
+    "k-service->k-function": "removed",
+    "k-function->k-worker": "none",
+    "k-worker->k-agent": "added",
+    "k-agent->k-database": "changed",
+    "k-database->k-cache": "removed",
+    "k-cache->k-storage": "none",
+    "k-storage->k-queue": "added",
+    "k-queue->k-file": "changed",
+    "k-file->k-external": "removed",
+    "k-external->k-generic": "none"
+   }
+  },
+  {
+   "say": "Status round 1.",
+   "set": {
+    "k-user": {
+     "status": "active",
+     "badge": null
+    },
+    "k-client": {
+     "status": "busy",
+     "badge": "bb 1"
+    },
+    "k-service": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-function": {
+     "status": "error",
+     "badge": "b 1"
+    },
+    "k-worker": {
+     "status": "off",
+     "badge": null
+    },
+    "k-agent": {
+     "status": "idle",
+     "badge": "bbb 1"
+    },
+    "k-database": {
+     "status": "active",
+     "badge": null
+    },
+    "k-cache": {
+     "status": "busy",
+     "badge": "bb 1"
+    },
+    "k-storage": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-queue": {
+     "status": "error",
+     "badge": "b 1"
+    },
+    "k-file": {
+     "status": "off",
+     "badge": null
+    },
+    "k-external": {
+     "status": "idle",
+     "badge": "bbb 1"
+    },
+    "k-generic": {
+     "status": "active",
+     "badge": null
+    },
+    "k-user->k-client": {
+     "status": "active"
+    },
+    "k-client->k-service": {
+     "status": "error"
+    },
+    "k-service->k-function": {
+     "status": "off"
+    },
+    "k-function->k-worker": {
+     "status": "idle"
+    },
+    "k-worker->k-agent": {
+     "status": "active"
+    },
+    "k-agent->k-database": {
+     "status": "error"
+    },
+    "k-database->k-cache": {
+     "status": "off"
+    },
+    "k-cache->k-storage": {
+     "status": "idle"
+    },
+    "k-storage->k-queue": {
+     "status": "active"
+    },
+    "k-queue->k-file": {
+     "status": "error"
+    },
+    "k-file->k-external": {
+     "status": "off"
+    },
+    "k-external->k-generic": {
+     "status": "idle"
+    }
+   },
+   "mark": {
+    "k-user": "added",
+    "k-client": "changed",
+    "k-service": "removed",
+    "k-function": "none",
+    "k-worker": "added",
+    "k-agent": "changed",
+    "k-database": "removed",
+    "k-cache": "none",
+    "k-storage": "added",
+    "k-queue": "changed",
+    "k-file": "removed",
+    "k-external": "none",
+    "k-generic": "added",
+    "k-user->k-client": "changed",
+    "k-client->k-service": "removed",
+    "k-service->k-function": "none",
+    "k-function->k-worker": "added",
+    "k-worker->k-agent": "changed",
+    "k-agent->k-database": "removed",
+    "k-database->k-cache": "none",
+    "k-cache->k-storage": "added",
+    "k-storage->k-queue": "changed",
+    "k-queue->k-file": "removed",
+    "k-file->k-external": "none",
+    "k-external->k-generic": "added"
+   }
+  },
+  {
+   "say": "Status round 2.",
+   "set": {
+    "k-user": {
+     "status": "busy",
+     "badge": "b 2"
+    },
+    "k-client": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-service": {
+     "status": "error",
+     "badge": "bbb 2"
+    },
+    "k-function": {
+     "status": "off",
+     "badge": null
+    },
+    "k-worker": {
+     "status": "idle",
+     "badge": "bb 2"
+    },
+    "k-agent": {
+     "status": "active",
+     "badge": null
+    },
+    "k-database": {
+     "status": "busy",
+     "badge": "b 2"
+    },
+    "k-cache": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-storage": {
+     "status": "error",
+     "badge": "bbb 2"
+    },
+    "k-queue": {
+     "status": "off",
+     "badge": null
+    },
+    "k-file": {
+     "status": "idle",
+     "badge": "bb 2"
+    },
+    "k-external": {
+     "status": "active",
+     "badge": null
+    },
+    "k-generic": {
+     "status": "busy",
+     "badge": "b 2"
+    },
+    "k-user->k-client": {
+     "status": "error"
+    },
+    "k-client->k-service": {
+     "status": "off"
+    },
+    "k-service->k-function": {
+     "status": "idle"
+    },
+    "k-function->k-worker": {
+     "status": "active"
+    },
+    "k-worker->k-agent": {
+     "status": "error"
+    },
+    "k-agent->k-database": {
+     "status": "off"
+    },
+    "k-database->k-cache": {
+     "status": "idle"
+    },
+    "k-cache->k-storage": {
+     "status": "active"
+    },
+    "k-storage->k-queue": {
+     "status": "error"
+    },
+    "k-queue->k-file": {
+     "status": "off"
+    },
+    "k-file->k-external": {
+     "status": "idle"
+    },
+    "k-external->k-generic": {
+     "status": "active"
+    }
+   },
+   "mark": {
+    "k-user": "changed",
+    "k-client": "removed",
+    "k-service": "none",
+    "k-function": "added",
+    "k-worker": "changed",
+    "k-agent": "removed",
+    "k-database": "none",
+    "k-cache": "added",
+    "k-storage": "changed",
+    "k-queue": "removed",
+    "k-file": "none",
+    "k-external": "added",
+    "k-generic": "changed",
+    "k-user->k-client": "removed",
+    "k-client->k-service": "none",
+    "k-service->k-function": "added",
+    "k-function->k-worker": "changed",
+    "k-worker->k-agent": "removed",
+    "k-agent->k-database": "none",
+    "k-database->k-cache": "added",
+    "k-cache->k-storage": "changed",
+    "k-storage->k-queue": "removed",
+    "k-queue->k-file": "none",
+    "k-file->k-external": "added",
+    "k-external->k-generic": "changed"
+   },
+   "focus": [
+    "k-service",
+    "k-cache"
+   ]
+  },
+  {
+   "say": "Status round 3.",
+   "set": {
+    "k-user": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-client": {
+     "status": "error",
+     "badge": "bb 3"
+    },
+    "k-service": {
+     "status": "off",
+     "badge": null
+    },
+    "k-function": {
+     "status": "idle",
+     "badge": "b 3"
+    },
+    "k-worker": {
+     "status": "active",
+     "badge": null
+    },
+    "k-agent": {
+     "status": "busy",
+     "badge": "bbb 3"
+    },
+    "k-database": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-cache": {
+     "status": "error",
+     "badge": "bb 3"
+    },
+    "k-storage": {
+     "status": "off",
+     "badge": null
+    },
+    "k-queue": {
+     "status": "idle",
+     "badge": "b 3"
+    },
+    "k-file": {
+     "status": "active",
+     "badge": null
+    },
+    "k-external": {
+     "status": "busy",
+     "badge": "bbb 3"
+    },
+    "k-generic": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-user->k-client": {
+     "status": "off"
+    },
+    "k-client->k-service": {
+     "status": "idle"
+    },
+    "k-service->k-function": {
+     "status": "active"
+    },
+    "k-function->k-worker": {
+     "status": "error"
+    },
+    "k-worker->k-agent": {
+     "status": "off"
+    },
+    "k-agent->k-database": {
+     "status": "idle"
+    },
+    "k-database->k-cache": {
+     "status": "active"
+    },
+    "k-cache->k-storage": {
+     "status": "error"
+    },
+    "k-storage->k-queue": {
+     "status": "off"
+    },
+    "k-queue->k-file": {
+     "status": "idle"
+    },
+    "k-file->k-external": {
+     "status": "active"
+    },
+    "k-external->k-generic": {
+     "status": "error"
+    }
+   },
+   "mark": {
+    "k-user": "removed",
+    "k-client": "none",
+    "k-service": "added",
+    "k-function": "changed",
+    "k-worker": "removed",
+    "k-agent": "none",
+    "k-database": "added",
+    "k-cache": "changed",
+    "k-storage": "removed",
+    "k-queue": "none",
+    "k-file": "added",
+    "k-external": "changed",
+    "k-generic": "removed",
+    "k-user->k-client": "none",
+    "k-client->k-service": "added",
+    "k-service->k-function": "changed",
+    "k-function->k-worker": "removed",
+    "k-worker->k-agent": "none",
+    "k-agent->k-database": "added",
+    "k-database->k-cache": "changed",
+    "k-cache->k-storage": "removed",
+    "k-storage->k-queue": "none",
+    "k-queue->k-file": "added",
+    "k-file->k-external": "changed",
+    "k-external->k-generic": "removed"
+   }
+  },
+  {
+   "say": "Status round 4.",
+   "set": {
+    "k-user": {
+     "status": "error",
+     "badge": "b 4"
+    },
+    "k-client": {
+     "status": "off",
+     "badge": null
+    },
+    "k-service": {
+     "status": "idle",
+     "badge": "bbb 4"
+    },
+    "k-function": {
+     "status": "active",
+     "badge": null
+    },
+    "k-worker": {
+     "status": "busy",
+     "badge": "bb 4"
+    },
+    "k-agent": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-database": {
+     "status": "error",
+     "badge": "b 4"
+    },
+    "k-cache": {
+     "status": "off",
+     "badge": null
+    },
+    "k-storage": {
+     "status": "idle",
+     "badge": "bbb 4"
+    },
+    "k-queue": {
+     "status": "active",
+     "badge": null
+    },
+    "k-file": {
+     "status": "busy",
+     "badge": "bb 4"
+    },
+    "k-external": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-generic": {
+     "status": "error",
+     "badge": "b 4"
+    },
+    "k-user->k-client": {
+     "status": "idle"
+    },
+    "k-client->k-service": {
+     "status": "active"
+    },
+    "k-service->k-function": {
+     "status": "error"
+    },
+    "k-function->k-worker": {
+     "status": "off"
+    },
+    "k-worker->k-agent": {
+     "status": "idle"
+    },
+    "k-agent->k-database": {
+     "status": "active"
+    },
+    "k-database->k-cache": {
+     "status": "error"
+    },
+    "k-cache->k-storage": {
+     "status": "off"
+    },
+    "k-storage->k-queue": {
+     "status": "idle"
+    },
+    "k-queue->k-file": {
+     "status": "active"
+    },
+    "k-file->k-external": {
+     "status": "error"
+    },
+    "k-external->k-generic": {
+     "status": "off"
+    }
+   },
+   "mark": {
+    "k-user": "none",
+    "k-client": "added",
+    "k-service": "changed",
+    "k-function": "removed",
+    "k-worker": "none",
+    "k-agent": "added",
+    "k-database": "changed",
+    "k-cache": "removed",
+    "k-storage": "none",
+    "k-queue": "added",
+    "k-file": "changed",
+    "k-external": "removed",
+    "k-generic": "none",
+    "k-user->k-client": "added",
+    "k-client->k-service": "changed",
+    "k-service->k-function": "removed",
+    "k-function->k-worker": "none",
+    "k-worker->k-agent": "added",
+    "k-agent->k-database": "changed",
+    "k-database->k-cache": "removed",
+    "k-cache->k-storage": "none",
+    "k-storage->k-queue": "added",
+    "k-queue->k-file": "changed",
+    "k-file->k-external": "removed",
+    "k-external->k-generic": "none"
+   }
+  },
+  {
+   "say": "Status round 5.",
+   "set": {
+    "k-user": {
+     "status": "off",
+     "badge": null
+    },
+    "k-client": {
+     "status": "idle",
+     "badge": "bb 5"
+    },
+    "k-service": {
+     "status": "active",
+     "badge": null
+    },
+    "k-function": {
+     "status": "busy",
+     "badge": "b 5"
+    },
+    "k-worker": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-agent": {
+     "status": "error",
+     "badge": "bbb 5"
+    },
+    "k-database": {
+     "status": "off",
+     "badge": null
+    },
+    "k-cache": {
+     "status": "idle",
+     "badge": "bb 5"
+    },
+    "k-storage": {
+     "status": "active",
+     "badge": null
+    },
+    "k-queue": {
+     "status": "busy",
+     "badge": "b 5"
+    },
+    "k-file": {
+     "status": "ok",
+     "badge": null
+    },
+    "k-external": {
+     "status": "error",
+     "badge": "bbb 5"
+    },
+    "k-generic": {
+     "status": "off",
+     "badge": null
+    },
+    "k-user->k-client": {
+     "status": "active"
+    },
+    "k-client->k-service": {
+     "status": "error"
+    },
+    "k-service->k-function": {
+     "status": "off"
+    },
+    "k-function->k-worker": {
+     "status": "idle"
+    },
+    "k-worker->k-agent": {
+     "status": "active"
+    },
+    "k-agent->k-database": {
+     "status": "error"
+    },
+    "k-database->k-cache": {
+     "status": "off"
+    },
+    "k-cache->k-storage": {
+     "status": "idle"
+    },
+    "k-storage->k-queue": {
+     "status": "active"
+    },
+    "k-queue->k-file": {
+     "status": "error"
+    },
+    "k-file->k-external": {
+     "status": "off"
+    },
+    "k-external->k-generic": {
+     "status": "idle"
+    }
+   },
+   "mark": {
+    "k-user": "added",
+    "k-client": "changed",
+    "k-service": "removed",
+    "k-function": "none",
+    "k-worker": "added",
+    "k-agent": "changed",
+    "k-database": "removed",
+    "k-cache": "none",
+    "k-storage": "added",
+    "k-queue": "changed",
+    "k-file": "removed",
+    "k-external": "none",
+    "k-generic": "added",
+    "k-user->k-client": "changed",
+    "k-client->k-service": "removed",
+    "k-service->k-function": "none",
+    "k-function->k-worker": "added",
+    "k-worker->k-agent": "changed",
+    "k-agent->k-database": "removed",
+    "k-database->k-cache": "none",
+    "k-cache->k-storage": "added",
+    "k-storage->k-queue": "changed",
+    "k-queue->k-file": "removed",
+    "k-file->k-external": "none",
+    "k-external->k-generic": "added"
+   }
+  }
+ ]
+}
