@@ -59,6 +59,7 @@ export class FakeLivePage implements LivePage {
   readonly acted: Beat[] = [];
   current: LiveStatus = { state: "ready", snapshotId: 0, offScript: false, url: "http://localhost:4870/", error: null };
   failAct: string | null = null;
+  failScreenshot = false;
   aria = '- heading "Ideas" [level=1]\n- button "Vote for Dark mode"';
 
   status(): LiveStatus {
@@ -82,5 +83,11 @@ export class FakeLivePage implements LivePage {
   async look(): Promise<{ url: string; title: string; aria: string }> {
     this.calls.push("look");
     return { url: this.current.url ?? "", title: "Idea board", aria: this.aria };
+  }
+
+  async screenshot(): Promise<Buffer> {
+    this.calls.push("screenshot");
+    if (this.failScreenshot) throw new Error("The page could not be pictured");
+    return Buffer.from(`picture ${this.acted.length}`);
   }
 }

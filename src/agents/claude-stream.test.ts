@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { claudeCode, streamArgs } from "./claude-code.js";
+import { CONFINED, claudeCode, streamArgs } from "./claude-code.js";
 import { ClaudeStreamParser, type StreamEvent } from "./claude-stream.js";
 
 const FIXTURE = fileURLToPath(new URL("../../src/agents/fixtures/claude-stream-tool-call.jsonl", import.meta.url));
@@ -80,7 +80,9 @@ process.stdin.on("end", async () => {
 });`);
   const seen = join(roots[roots.length - 1] ?? tmpdir(), "seen.json");
   const pieces: { delta: string; at: number }[] = [];
+  const spawned: number[] = [];
   const result = await claudeCode.stream(session, "Where is the vote taken back?", {
+    onSpawn: (pid) => spawned.push(pid),
     copyId: "copy-1",
     model: "sonnet",
     toolServers: { recapp: { command: "/usr/bin/node", args: ["/opt/recapp/cli.js", "mcp"] } },
@@ -90,6 +92,8 @@ process.stdin.on("end", async () => {
   });
   assert.equal(result.text, `${FIRST}\n\n${SECOND}`);
   assert.equal(result.copyId, "ede31869-8f60-455b-9a36-b54a67c140ed");
+  assert.equal(spawned.length, 1);
+  assert.ok((spawned[0] ?? 0) > 0);
   assert.ok(pieces.length >= 4);
   assert.ok((pieces[pieces.length - 1]?.at ?? 0) > (pieces[0]?.at ?? 0), "pieces arrive over time, not at the end");
   const recorded = JSON.parse(readFileSync(seen, "utf8")) as { input: string; args: string[]; token: string };
@@ -108,6 +112,8 @@ test("resumes the copy itself with read-only tools, streaming output and only th
   assert.ok(args.includes("--verbose"));
   assert.ok(args.includes("--strict-mcp-config"));
   assert.equal(value("--tools"), "Read,Grep,Glob");
+  assert.deepEqual(CONFINED, ["--restricted", "--permission-mode", "dontAsk", "--permission-prompts", "none"]);
+  assert.deepEqual(args.slice(args.indexOf("--restricted"), args.indexOf("--restricted") + CONFINED.length), CONFINED);
   assert.equal(value("--allowedTools"), "mcp__recapp__point_at_moment");
   assert.deepEqual(JSON.parse(value("--mcp-config") ?? ""), { mcpServers: { recapp: { type: "stdio", command: "node", args: ["cli.js", "mcp"] } } });
   assert.deepEqual(JSON.parse(streamArgs({ copyId: "c" })[streamArgs({ copyId: "c" }).indexOf("--mcp-config") + 1] ?? ""), { mcpServers: {} });

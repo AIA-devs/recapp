@@ -3,6 +3,8 @@ import type { AskEvent } from "./types.js";
 
 const HEARTBEAT_MS = 15_000;
 const RETRY_MS = 2000;
+export const MAX_STREAMS = 32;
+export const MAX_BUFFERED_BYTES = 1024 * 1024;
 
 export function sseMessage(event: AskEvent): string {
   return `event: ${event.event}\ndata: ${JSON.stringify(event.data)}\n\n`;
@@ -52,47 +54,78 @@ export class SseReader {
   }
 }
 
-export class EventHub {
-  private readonly clients = new Map<string, Set<ServerResponse>>();
+export interface StreamTarget {
+  writeHead(status: number, headers: Record<string, string>): unknown;
+  write(chunk: string): boolean;
+  end(): unknown;
+  destroy(): unknown;
+  readonly writableLength: number;
+  on(event: "close", listener: () => void): unknown;
+}
 
-  open(key: string, res: ServerResponse, initial: AskEvent[]): void {
-    res.writeHead(200, {
+export class EventHub {
+  private readonly clients = new Map<string, Set<StreamTarget>>();
+  private total = 0;
+
+  constructor(
+    private readonly maxStreams = MAX_STREAMS,
+    private readonly maxBuffered = MAX_BUFFERED_BYTES,
+  ) {}
+
+  open(key: string, res: StreamTarget | ServerResponse, initial: AskEvent[]): boolean {
+    const target = res as StreamTarget;
+    if (this.total >= this.maxStreams) return false;
+    target.writeHead(200, {
       "content-type": "text/event-stream; charset=utf-8",
       "cache-control": "no-store",
       connection: "keep-alive",
       "x-accel-buffering": "no",
     });
-    res.write(`retry: ${RETRY_MS}\n\n`);
-    for (const event of initial) res.write(sseMessage(event));
     let set = this.clients.get(key);
     if (!set) {
       set = new Set();
       this.clients.set(key, set);
     }
-    set.add(res);
-    const heartbeat = setInterval(() => res.write(": keep-alive\n\n"), HEARTBEAT_MS);
+    set.add(target);
+    this.total++;
+    const heartbeat = setInterval(() => this.send(target, ": keep-alive\n\n"), HEARTBEAT_MS);
     heartbeat.unref();
-    res.on("close", () => {
+    let closed = false;
+    target.on("close", () => {
+      if (closed) return;
+      closed = true;
       clearInterval(heartbeat);
+      this.total--;
       const current = this.clients.get(key);
-      current?.delete(res);
+      current?.delete(target);
       if (current?.size === 0) this.clients.delete(key);
     });
+    this.send(target, `retry: ${RETRY_MS}\n\n`);
+    for (const event of initial) this.send(target, sseMessage(event));
+    return true;
   }
 
   publish(key: string, event: AskEvent): void {
     const set = this.clients.get(key);
     if (!set) return;
     const message = sseMessage(event);
-    for (const res of set) res.write(message);
+    for (const target of [...set]) this.send(target, message);
   }
 
-  count(key: string): number {
-    return this.clients.get(key)?.size ?? 0;
+  private send(target: StreamTarget, message: string): void {
+    if (target.writableLength > this.maxBuffered) {
+      target.destroy();
+      return;
+    }
+    target.write(message);
+  }
+
+  count(key?: string): number {
+    return key === undefined ? this.total : (this.clients.get(key)?.size ?? 0);
   }
 
   closeAll(): void {
-    for (const set of this.clients.values()) for (const res of set) res.end();
+    for (const set of this.clients.values()) for (const target of set) target.end();
     this.clients.clear();
   }
 }

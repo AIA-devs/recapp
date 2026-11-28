@@ -1,17 +1,25 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
+import { join } from "node:path";
 import type { AgentAdapter, ToolServer } from "../agents/types.js";
 import type { Recap } from "../recap.js";
 import { QuestionBook } from "./book.js";
 import { questionPrompt } from "./context.js";
 import { EventHub } from "./events.js";
-import type { LivePage, LivePageSource, LiveStatus } from "./live.js";
+import type { LivePage, LiveStatus } from "./live.js";
 import { ENDPOINT_VARIABLE, TOKEN_VARIABLE } from "./mcp.js";
 import { SerialQueues } from "./queue.js";
-import { allowedToolNames, AnswerTools, TOOL_SERVER, type ToolResult } from "./tools.js";
+import { stopSurvivor } from "./survivor.js";
+import { allowedToolNames, AnswerTools, TOOL_SERVER, type TakenAction, type ToolResult } from "./tools.js";
 import type { Moment, Question } from "./types.js";
 
 const ANSWER_TIMEOUT_MS = 5 * 60 * 1000;
+export const MAX_WAITING = 8;
+export const PICTURES = "answers";
+export const PICTURE_FILE = /^[a-f0-9]{12}-\d{2}\.png$/;
+
+export type LivePageSource = (recapId: string) => LivePage;
 
 export interface RecapSource {
   get(id: string): Recap | null;
@@ -25,7 +33,11 @@ export interface AskServiceOptions {
   toolServer: ToolServer;
   toolEndpoint(recapId: string, questionId: string): string;
   timeoutMs?: number;
+  maxWaiting?: number;
+  maxStreams?: number;
 }
+
+export class TooMany extends Error {}
 
 interface Active {
   recapId: string;
@@ -53,17 +65,24 @@ function statusOf(live: LivePage): LiveStatus {
 }
 
 export class AskService {
-  readonly hub = new EventHub();
+  readonly hub: EventHub;
   private readonly books = new Map<string, Promise<QuestionBook>>();
   private readonly queues = new SerialQueues((key, error) => console.error(`Answering a question of recap ${key} failed:`, error));
   private readonly active = new Map<string, Active>();
 
-  constructor(private readonly options: AskServiceOptions) {}
+  constructor(private readonly options: AskServiceOptions) {
+    this.hub = new EventHub(options.maxStreams);
+  }
 
   book(recapId: string): Promise<QuestionBook> {
     let opening = this.books.get(recapId);
     if (!opening) {
-      opening = QuestionBook.open(this.options.recaps.dirFor(recapId)).then(({ book }) => {
+      opening = QuestionBook.open(this.options.recaps.dirFor(recapId)).then(async ({ book, movedAside, survivor }) => {
+        if (movedAside) console.error(`The questions of recap ${recapId} could not be read and were moved to ${movedAside}`);
+        if (survivor) {
+          const outcome = await stopSurvivor(survivor);
+          if (outcome === "stopped") console.error(`Stopped the answer of recap ${recapId} left running by an earlier RECAPP process (pid ${survivor.pid})`);
+        }
         for (const question of book.waiting()) this.enqueue(recapId, question.id);
         return book;
       });
@@ -79,16 +98,19 @@ export class AskService {
 
   async ask(recapId: string, text: string, at: Moment): Promise<Question> {
     const book = await this.book(recapId);
+    if (book.waiting().length >= (this.options.maxWaiting ?? MAX_WAITING)) {
+      throw new TooMany(`${book.waiting().length} questions are already waiting. Ask again when one of them is answered.`);
+    }
     const question = book.add(text, at);
-    await book.save();
     this.publishQuestion(recapId, question);
+    await this.persist(recapId, book);
     this.enqueue(recapId, question.id);
     return question;
   }
 
-  async open(recapId: string, res: ServerResponse): Promise<void> {
+  async open(recapId: string, res: ServerResponse): Promise<boolean> {
     const questions = await this.list(recapId);
-    this.hub.open(
+    return this.hub.open(
       recapId,
       res,
       questions.map((question) => ({ event: "question", data: question })),
@@ -99,6 +121,11 @@ export class AskService {
     const active = this.active.get(questionId);
     if (!active || active.recapId !== recapId || !sameToken(active.token, token)) return null;
     return active.tools.call(name, args);
+  }
+
+  async picture(recapId: string, file: string): Promise<Buffer | null> {
+    if (!PICTURE_FILE.test(file)) return null;
+    return readFile(join(this.options.recaps.dirFor(recapId), PICTURES, file)).catch(() => null);
   }
 
   idle(recapId: string): Promise<void> {
@@ -118,66 +145,103 @@ export class AskService {
     this.hub.publish(recapId, { event: "question", data: question });
   }
 
+  private async persist(recapId: string, book: QuestionBook): Promise<void> {
+    await book.save().catch((error: unknown) => console.error(`Could not save the questions of recap ${recapId}:`, error));
+  }
+
+  private async record(recapId: string, book: QuestionBook, question: Question, action: TakenAction): Promise<void> {
+    if (question.status !== "answering") return;
+    const number = question.actions.length + 1;
+    let snapshotFile: string | null = null;
+    if (action.picture) {
+      const file = `${question.id}-${String(number).padStart(2, "0")}.png`;
+      const dir = join(this.options.recaps.dirFor(recapId), PICTURES);
+      snapshotFile = await mkdir(dir, { recursive: true })
+        .then(() => writeFile(join(dir, file), action.picture as Buffer))
+        .then(
+          () => file,
+          () => null,
+        );
+    }
+    if (question.status !== "answering") return;
+    question.actions.push({ text: action.text, snapshotFile });
+    this.publishQuestion(recapId, question);
+    await this.persist(recapId, book);
+  }
+
   private async finish(recapId: string, book: QuestionBook, question: Question, error: string | null): Promise<void> {
     question.status = error === null ? "done" : "failed";
     question.error = error;
-    await book.save();
     this.publishQuestion(recapId, question);
+    await this.persist(recapId, book);
+  }
+
+  private liveFor(recapId: string): LivePage | null {
+    try {
+      return this.options.livePage?.(recapId) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   private async answer(recapId: string, questionId: string): Promise<void> {
     const book = await this.book(recapId);
     const question = book.get(questionId);
     if (!question || question.status !== "waiting") return;
-    const recap = this.options.recaps.get(recapId);
-    if (!recap?.copyId) return this.finish(recapId, book, question, "There is no copy of the thread to answer the question");
-    const adapter = this.options.adapterFor(recap.session.agent);
-    if (!adapter) return this.finish(recapId, book, question, `No adapter for the agent ${recap.session.agent}`);
-
-    question.status = "answering";
-    await book.save();
-    this.publishQuestion(recapId, question);
-
-    let live: LivePage | null = null;
-    try {
-      live = this.options.livePage?.(recapId) ?? null;
-    } catch {
-      live = null;
-    }
-    const tools = new AnswerTools({
-      live,
-      at: question.at,
-      duration: recap.timeline?.duration ?? 0,
-      onAction: async (action) => {
-        question.actions.push(action);
-        await book.save();
-        this.publishQuestion(recapId, question);
-      },
-      onSeek: (ms) => this.hub.publish(recapId, { event: "player", data: { seek: ms } }),
-    });
-    const token = randomBytes(32).toString("hex");
-    const abort = new AbortController();
-    this.active.set(questionId, { recapId, token, tools, abort });
     let error: string | null = null;
     try {
-      await adapter.stream(recap.session, questionPrompt(recap, question.text, question.at, live ? statusOf(live) : null), {
-        copyId: recap.copyId,
-        model: recap.options.model ?? undefined,
-        toolServers: { [TOOL_SERVER]: this.options.toolServer },
-        allowedTools: allowedToolNames(),
-        env: { [ENDPOINT_VARIABLE]: this.options.toolEndpoint(recapId, questionId), [TOKEN_VARIABLE]: token },
-        signal: abort.signal,
-        timeoutMs: this.options.timeoutMs ?? ANSWER_TIMEOUT_MS,
-        onText: (delta) => {
-          question.answer += delta;
-          this.hub.publish(recapId, { event: "answer", data: { id: questionId, delta } });
+      const recap = this.options.recaps.get(recapId);
+      const copyId = book.session.copyId ?? recap?.copyId ?? null;
+      if (!recap || !copyId) throw new Error("There is no copy of the thread to answer the question");
+      const adapter = this.options.adapterFor(recap.session.agent);
+      if (!adapter) throw new Error(`No adapter for the agent ${recap.session.agent}`);
+
+      question.status = "answering";
+      this.publishQuestion(recapId, question);
+      await this.persist(recapId, book);
+
+      const live = this.liveFor(recapId);
+      const tools = new AnswerTools({
+        live,
+        at: question.at,
+        duration: recap.timeline?.duration ?? 0,
+        productUrl: recap.product?.url ?? recap.brief?.run.url ?? null,
+        onAction: (action) => this.record(recapId, book, question, action),
+        onSeek: (ms) => {
+          if (question.status === "answering") this.hub.publish(recapId, { event: "player", data: { seek: ms } });
         },
       });
+      const token = randomBytes(32).toString("hex");
+      const abort = new AbortController();
+      this.active.set(questionId, { recapId, token, tools, abort });
+      const outline = !book.session.outlined;
+      try {
+        const result = await adapter.stream(recap.session, questionPrompt(recap, question.text, question.at, live ? statusOf(live) : null, { outline }), {
+          copyId,
+          model: recap.options.model ?? undefined,
+          toolServers: { [TOOL_SERVER]: this.options.toolServer },
+          allowedTools: allowedToolNames(),
+          env: { [ENDPOINT_VARIABLE]: this.options.toolEndpoint(recapId, questionId), [TOKEN_VARIABLE]: token },
+          signal: abort.signal,
+          timeoutMs: this.options.timeoutMs ?? ANSWER_TIMEOUT_MS,
+          onSpawn: (pid) => {
+            book.session.running = { pid, copyId };
+            void this.persist(recapId, book);
+          },
+          onText: (delta) => {
+            question.answer += delta;
+            this.hub.publish(recapId, { event: "answer", data: { id: questionId, delta } });
+          },
+        });
+        book.session.copyId = result.copyId;
+        if (outline) book.session.outlined = true;
+      } finally {
+        this.active.delete(questionId);
+        book.session.running = null;
+      }
       if (question.answer.trim() === "") error = "The copy of the thread gave no answer";
     } catch (failure) {
       error = message(failure);
-    } finally {
-      this.active.delete(questionId);
     }
     await this.finish(recapId, book, question, error);
   }

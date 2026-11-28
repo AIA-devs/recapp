@@ -39,6 +39,7 @@ export interface StreamOptions {
   env?: Record<string, string>;
   timeoutMs?: number;
   signal?: AbortSignal;
+  onSpawn?(pid: number): void;
   onText(delta: string): void;
 }
 

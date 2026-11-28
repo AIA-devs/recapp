@@ -1,7 +1,7 @@
 import type { ActionName, Beat, FindBy } from "../presentation.js";
 import { clock, parseClock } from "./context.js";
 import type { LivePage } from "./live.js";
-import type { Moment, QuestionAction } from "./types.js";
+import type { Moment } from "./types.js";
 
 export const TOOL_SERVER = "recapp";
 export const NOT_AVAILABLE = "The live page is not available.";
@@ -10,6 +10,7 @@ const ARIA_LIMIT = 6000;
 const ACTIONS: ActionName[] = ["goto", "click", "fill", "press", "select", "hover"];
 const FINDS: FindBy[] = ["role", "label", "text", "placeholder", "css"];
 const NEEDS_TARGET = new Set<ActionName>(["click", "fill", "select", "hover"]);
+const UNKNOWN_PRODUCT = "http://product.invalid/";
 
 export interface ToolDefinition {
   name: string;
@@ -65,11 +66,17 @@ export interface ToolResult {
   isError: boolean;
 }
 
+export interface TakenAction {
+  text: string;
+  picture: Buffer | null;
+}
+
 export interface ToolContext {
   live: LivePage | null;
   at: Moment;
   duration: number;
-  onAction(action: QuestionAction): void | Promise<void>;
+  productUrl: string | null;
+  onAction(action: TakenAction): void | Promise<void>;
   onSeek(ms: number): void;
 }
 
@@ -84,7 +91,22 @@ function field(args: Record<string, unknown>, name: string): string {
   return value;
 }
 
-export function beatFrom(args: Record<string, unknown>): Beat {
+export function productPath(value: string, productUrl: string | null): string {
+  const base = new URL(productUrl && URL.canParse(productUrl) ? productUrl : UNKNOWN_PRODUCT);
+  const refuse = () => new Error(`A "goto" opens a path on the product, such as /signup, and "${value}" leads away from it`);
+  if (!value.startsWith("/")) throw refuse();
+  let target: URL;
+  try {
+    target = new URL(value, base);
+  } catch {
+    throw refuse();
+  }
+  const path = `${target.pathname}${target.search}${target.hash}`;
+  if (target.origin !== base.origin || !path.startsWith("/") || path.startsWith("//")) throw refuse();
+  return path;
+}
+
+export function beatFrom(args: Record<string, unknown>, productUrl: string | null = null): Beat {
   const action = field(args, "action") as ActionName;
   if (!ACTIONS.includes(action)) throw new Error(`"action" must be one of ${ACTIONS.join(", ")}`);
   const find = field(args, "find") as FindBy | "";
@@ -103,7 +125,7 @@ export function beatFrom(args: Record<string, unknown>): Beat {
     if (beat.query === "") throw new Error(`A "${action}" needs "query" to name the element`);
     if (find === "role" && beat.role === "") throw new Error('Finding by "role" needs "role", such as button');
   }
-  if (action === "goto" && !beat.value.startsWith("/")) throw new Error('A "goto" takes a path on the product in "value", such as /signup');
+  if (action === "goto") beat.value = productPath(beat.value, productUrl);
   if (action === "press" && beat.value === "") throw new Error('A "press" needs the key in "value", such as Enter');
   if (beat.text === "") beat.text = [action, beat.query || beat.value].filter(Boolean).join(" ");
   return beat;
@@ -115,7 +137,7 @@ function pageText(page: { url: string; title: string; aria: string }): string {
 }
 
 export class AnswerTools {
-  private prepared = false;
+  private preparing: Promise<string> | null = null;
 
   constructor(private readonly context: ToolContext) {}
 
@@ -131,8 +153,15 @@ export class AnswerTools {
   }
 
   private async prepare(live: LivePage): Promise<string> {
-    if (this.prepared) return "";
-    this.prepared = true;
+    if (this.preparing) {
+      await this.preparing;
+      return "";
+    }
+    this.preparing = this.restore(live);
+    return this.preparing;
+  }
+
+  private async restore(live: LivePage): Promise<string> {
     const { at } = this.context;
     const status = live.status();
     if (at.snapshotId === null || status.offScript || status.snapshotId === at.snapshotId) return "";
@@ -154,7 +183,7 @@ export class AnswerTools {
   private async act(args: Record<string, unknown>): Promise<ToolResult> {
     const live = this.context.live;
     if (!live) return { text: NOT_AVAILABLE, isError: true };
-    const beat = beatFrom(args);
+    const beat = beatFrom(args, this.context.productUrl);
     const note = await this.prepare(live);
     let done: { url: string; status: number | null };
     try {
@@ -163,7 +192,8 @@ export class AnswerTools {
       const page = await live.look().then(pageText, () => "");
       return { text: `${note}The action "${beat.text}" did not work: ${message(error)}${page ? `\n\n${page}` : ""}`, isError: true };
     }
-    await this.context.onAction({ text: beat.text, snapshotFile: null });
+    const picture = await live.screenshot().catch(() => null);
+    await this.context.onAction({ text: beat.text, picture });
     const answered = done.status === null ? "" : `, which answered ${done.status}`;
     const page = await live.look().then(pageText, (error: unknown) => `The page could not be read afterwards: ${message(error)}`);
     return { text: `${note}Done: ${beat.text}. The page is at ${done.url}${answered}.\n\n${page}`, isError: false };

@@ -205,7 +205,7 @@ async function startRecap(recapp: RecappProcess, thread: ThreadState, model: str
   log(`recapp start --session ${thread.sessionId} --cwd ${thread.cwd} --model ${model}${values.language ? ` --language ${values.language}` : ""}`);
   const output = await runProcess(process.execPath, args, { cwd: ROOT, env: RecappProcess.env(recapp.port), timeoutMs: 30_000 });
   const opened = /Open: (\S+)/.exec(output.stdout)?.[1] ?? "";
-  const id = /\/r\/([a-f0-9]{8})$/.exec(opened)?.[1];
+  const id = /\/r\/([a-f0-9]{8})(?:\?|$)/.exec(opened)?.[1];
   if (output.code !== 0 || !id) throw new Error(`recapp start failed (code ${output.code}):\n${(output.stderr || output.stdout).trim()}`);
   log(`Recap ${id} is being prepared: ${opened}`);
   return id;

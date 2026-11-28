@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { isAbsolute, join } from "node:path";
+import { Access } from "./access.js";
 import { adapterFor, agentNames } from "./agents/index.js";
 import { killAllAppsNow, stopAllApps } from "./app.js";
 import { askRoutes } from "./ask/index.js";
@@ -130,12 +131,15 @@ export async function serve(): Promise<void> {
   const baseUrl = publicBaseUrl(host, port);
   const store = new RecapStore(join(recappHome(), "recaps"));
   await store.load();
+  const access = await Access.open(recappHome(), host);
   const ask = askRoutes({ store, host, port });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", "http://recapp.local");
     const path = url.pathname;
     const method = req.method ?? "GET";
+    const verdict = access.check(req, path.startsWith("/api/"));
+    if (!verdict.allowed) throw new HttpError(verdict.status, verdict.message);
 
     if (method === "GET" && path === "/api/health") return sendJson(res, 200, { name: "recapp", version: VERSION, pid: process.pid });
     if (method === "GET" && path === "/api/recaps") return sendJson(res, 200, store.list().map(summary));
@@ -157,7 +161,7 @@ export async function serve(): Promise<void> {
       );
       await store.save(recap);
       void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated));
-      return sendJson(res, 201, { id: recap.id, url: `${baseUrl}/r/${recap.id}` });
+      return sendJson(res, 201, { id: recap.id, url: access.link(`${baseUrl}/r/${recap.id}`) });
     }
 
     if (method === "POST" && path === "/api/shutdown") {
@@ -185,7 +189,12 @@ export async function serve(): Promise<void> {
 
     if (await ask(req, res)) return;
 
-    if (method === "GET" && (path === "/" || /^\/r\/[a-f0-9]{8}$/.test(path))) return sendHtml(res, VIEWER_HTML);
+    if (method === "GET" && (path === "/" || /^\/r\/[a-f0-9]{8}$/.test(path))) {
+      const admitted = access.admit(url);
+      if (!admitted) return sendHtml(res, VIEWER_HTML);
+      res.writeHead(303, { location: admitted.location, "set-cookie": admitted.cookie, "cache-control": "no-store" });
+      return void res.end();
+    }
 
     throw new HttpError(404, "Not found");
   }
