@@ -1,5 +1,9 @@
 # pipeline
 
+## Summary
+
+One thing moving once through stages in a fixed order, without branches and without going back to an earlier stage, optionally in lanes for who does each stage: the stages of handling a request, a rollout, a release, a chain of filters; a retry that repeats one stage is a status and a badge on that stage. Not for branching processes or several things moving at once (flow), a thing that can go back to an earlier stage or end in several ways (states), or how long each stage takes (timeline).
+
 ## Objects
 
 A pipeline shows one thing moving through stages in a fixed order. Its content is `item`, `lanes` and `stages`.

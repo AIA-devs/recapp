@@ -1,11 +1,12 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { JsonSchema } from "./model/types.js";
+import { KIT_TEMPLATES } from "./templates.js";
 import type { Form } from "./types.js";
 import { isRecord, packageRoot, visualsRoot } from "./util.js";
 
-export const GUIDANCE_SECTIONS = ["Objects", "Steps", "Mistakes", "Good and bad"] as const;
+export const GUIDANCE_SECTIONS = ["Summary", "Objects", "Steps", "Mistakes", "Good and bad"] as const;
 const SCENE_TEXT_FIELDS = ["title", "summary"];
 
 export interface CatalogIndexEntry {
@@ -44,11 +45,12 @@ export interface Catalog extends CatalogLocation {
   templates: Map<string, TemplateDoc>;
   missing: string[];
   withoutGuidance: string[];
+  known: string[];
 }
 
-export function catalogLocation(): CatalogLocation {
+export function catalogLocation(source?: CatalogSource): CatalogLocation {
   const library = visualsRoot();
-  if (existsSync(join(library, "catalog.json"))) return { root: library, source: "library" };
+  if (source === "library" || (source === undefined && existsSync(join(library, "catalog.json")))) return { root: library, source: "library" };
   return { root: join(packageRoot(), "stand-in"), source: "stand-in" };
 }
 
@@ -124,14 +126,92 @@ export async function loadCatalog(location: CatalogLocation = catalogLocation(),
     else templates.set(doc.name, doc);
   }
   const general = await readFile(join(guidanceRoot, "general.md"), "utf8");
-  return { ...location, index, general, templates, missing, withoutGuidance };
+  const guided = (await readdir(guidanceRoot)).filter((name) => name.endsWith(".md") && name !== "general.md").map((name) => name.slice(0, -3));
+  const known = [...new Set([...KIT_TEMPLATES, ...index.map((entry) => entry.name), ...guided])].sort();
+  return { ...location, index, general, templates, missing, withoutGuidance, known };
+}
+
+export function summaryOf(doc: TemplateDoc): string {
+  return (doc.guidance.Summary ?? doc.summary).replace(/\s+/g, " ").trim();
 }
 
 export function catalogList(catalog: Catalog): string {
   return catalog.index
-    .filter((entry) => catalog.templates.has(entry.name))
-    .map((entry) => `- \`${entry.name}\`: ${entry.summary}`)
+    .flatMap((entry) => {
+      const doc = catalog.templates.get(entry.name);
+      return doc ? [`- \`${entry.name}\`: ${summaryOf(doc)}`] : [];
+    })
     .join("\n");
+}
+
+export function notOffered(catalog: Catalog): string[] {
+  return catalog.known.filter((name) => !catalog.templates.has(name));
+}
+
+export function templateNames(text: string, known: string[]): string[] {
+  return known.filter((name) => text.includes(`\`${name}\``));
+}
+
+interface GuideBlock {
+  lines: string[];
+  indent: number;
+  item: boolean;
+  children: GuideBlock[];
+}
+
+function guideBlocks(lines: string[]): GuideBlock[] {
+  const roots: GuideBlock[] = [];
+  const open: GuideBlock[] = [];
+  let paragraph: GuideBlock | null = null;
+  for (const line of lines) {
+    const marker = /^(\s*)(?:[-*]|\d+\.)\s/.exec(line);
+    const indent = /^\s*/.exec(line)?.[0].length ?? 0;
+    if (line.trim() === "") {
+      paragraph = null;
+      roots.push({ lines: [line], indent: 0, item: false, children: [] });
+      open.length = 0;
+      continue;
+    }
+    if (marker) {
+      paragraph = null;
+      const block: GuideBlock = { lines: [line], indent, item: true, children: [] };
+      while (open.length > 0 && (open.at(-1) as GuideBlock).indent >= indent) open.pop();
+      const parent = open.at(-1);
+      if (parent) parent.children.push(block);
+      else roots.push(block);
+      open.push(block);
+      continue;
+    }
+    const last = open.at(-1);
+    if (last && indent > last.indent && !line.trimStart().startsWith("|")) {
+      last.lines.push(line);
+      continue;
+    }
+    open.length = 0;
+    if (paragraph && !line.trimStart().startsWith("|") && !line.startsWith("#")) {
+      paragraph.lines.push(line);
+      continue;
+    }
+    const block: GuideBlock = { lines: [line], indent, item: false, children: [] };
+    roots.push(block);
+    paragraph = line.trimStart().startsWith("|") || line.startsWith("#") ? null : block;
+  }
+  return roots;
+}
+
+export function filterGuide(text: string, known: string[], keep: (names: string[]) => boolean): string {
+  const render = (block: GuideBlock): string[] => {
+    const names = templateNames(block.lines.join("\n"), known);
+    if (names.length > 0 && !keep(names)) return [];
+    const children = block.children.flatMap(render);
+    if (block.children.length > 0 && children.length === 0 && block.lines.join(" ").trimEnd().endsWith(":")) return [];
+    return [...block.lines, ...children];
+  };
+  return guideBlocks(text.split("\n"))
+    .flatMap(render)
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 export function getTemplate(catalog: Catalog, name: string): TemplateDoc {

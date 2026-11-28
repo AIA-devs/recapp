@@ -1,8 +1,10 @@
-import { catalogList, contentAnswerSchema, getTemplate, guidanceOf, splitSections, stepsAnswerSchema, wholeAnswerSchema, type Catalog, type TemplateDoc } from "./catalog.js";
+import { catalogList, contentAnswerSchema, filterGuide, getTemplate, guidanceOf, notOffered, splitSections, stepsAnswerSchema, wholeAnswerSchema, type Catalog, type TemplateDoc } from "./catalog.js";
 import { fromVisual, isVisualShape, scenePathToVisualPath, toVisual } from "./forms.js";
 import type { JsonSchema, Model, ModelAnswer, ModelRequest } from "./model/types.js";
 import { renderPrompt } from "./prompts.js";
 import { measureLimits } from "./limits.js";
+import { sceneObjects } from "./objects.js";
+import { limitsText, preparesText, reachedText, sizesText } from "./templates.js";
 import { checkRefs, refIssues } from "./refs.js";
 import { rubricForModel, type RubricPoint } from "./rubric.js";
 import type { RunDir } from "./run.js";
@@ -16,6 +18,7 @@ import type {
   RefCheck,
   Scene,
   ValidationLog,
+  ValidationResult,
   ValidationRound,
   Visual,
   WorkContext,
@@ -87,10 +90,11 @@ export function visualDir(id: string, file: string): string {
   return `visuals/${id}/${file}`;
 }
 
-export function guideSection(catalog: Catalog, name: string): string {
+export function guideSection(catalog: Catalog, name: string, template?: string): string {
   const section = splitSections(catalog.general)[name];
   if (section === undefined) throw new Error(`guidance/general.md has no "## ${name}" section`);
-  return section;
+  const keep = template === undefined ? (names: string[]) => names.every((item) => catalog.templates.has(item)) : (names: string[]) => names.includes(template);
+  return filterGuide(section, catalog.known, keep);
 }
 
 function json(value: unknown): string {
@@ -210,57 +214,18 @@ export function checkSteps(data: unknown): string[] {
   return [];
 }
 
-const LIST_TYPES: Record<string, string> = {
-  nodes: "node",
-  edges: "edge",
-  groups: "group",
-  participants: "participant",
-  messages: "message",
-  stages: "stage",
-  lanes: "lane",
-  tables: "table",
-  columns: "column",
-  rows: "row",
-};
-
 export interface AddressableId {
   id: string;
   type: string;
   label: string;
 }
 
-export function addressableIds(content: unknown): AddressableId[] {
-  const found: AddressableId[] = [];
-  const walk = (value: unknown, parentType: string | null, tableId: string | null): void => {
-    if (Array.isArray(value)) {
-      for (const item of value) walk(item, parentType, tableId);
-      return;
-    }
-    if (!isRecord(value)) return;
-    let ownTable = tableId;
-    if (parentType) {
-      const label = typeof value.label === "string" ? value.label : "";
-      if (parentType === "column" && tableId && typeof value.id === "string") found.push({ id: `${tableId}.${value.id}`, type: "column", label });
-      else if (parentType === "row" && tableId && typeof value.id === "string") {
-        found.push({ id: `${tableId}#${value.id}`, type: "row", label: "" });
-        if (isRecord(value.cells)) for (const column of Object.keys(value.cells)) found.push({ id: `${tableId}#${value.id}.${column}`, type: "cell", label: "" });
-      } else if (typeof value.id === "string") found.push({ id: value.id, type: parentType, label });
-      else if (parentType === "edge" && typeof value.from === "string" && typeof value.to === "string") found.push({ id: `${value.from}->${value.to}`, type: "edge", label });
-      if (parentType === "table" && typeof value.id === "string") ownTable = value.id;
-    }
-    for (const [key, item] of Object.entries(value)) {
-      if (key === "steps") continue;
-      const type = LIST_TYPES[key];
-      if (type) walk(item, type, ownTable);
-      else if (key === "inside") walk(item, null, ownTable);
-    }
-  };
-  walk(content, null, null);
-  return found;
+export function addressableIds(content: unknown, template?: string): AddressableId[] {
+  return sceneObjects(content, template).map((object) => ({ id: object.id, type: object.type, label: object.label }));
 }
 
-export function idIndex(content: unknown): string {
-  const ids = addressableIds(content);
+export function idIndex(content: unknown, template?: string): string {
+  const ids = addressableIds(content, template);
   if (ids.length === 0) return "(no objects)";
   return ids.map((entry) => `- ${entry.type} \`${entry.id}\`${entry.label ? `: ${entry.label}` : ""}`).join("\n");
 }
@@ -338,6 +303,13 @@ async function refChecksFor(candidate: unknown, env: StageEnv, spec: LoopSpec): 
   return checkRefs(scene, repo);
 }
 
+export function offeredOnly(result: ValidationResult, candidate: unknown, catalog: Catalog, planned: string): ValidationResult {
+  const template = isRecord(candidate) && typeof candidate.template === "string" ? candidate.template : null;
+  if (template === null || catalog.templates.has(template)) return result;
+  const issue: Issue = { path: "template", message: `The template "${template}" is not offered in this run: the catalog in use lists only ${[...catalog.templates.keys()].map((name) => `"${name}"`).join(", ")}.`, hint: `Keep the template of the plan, "${planned}", and its content.` };
+  return { ok: false, issues: [issue, ...(result.ok ? [] : result.issues)], warnings: result.warnings };
+}
+
 export function bestRound(rounds: ValidationRound[]): number {
   let best = rounds.length - 1;
   const score = (round: ValidationRound): number => (round.ok ? 0 : 1_000_000 + round.issues.length * 10_000) + round.refIssues.length * 100 + (round.breaches?.length ?? 0);
@@ -359,7 +331,7 @@ export async function validateLoop(env: StageEnv, spec: LoopSpec, first: unknown
     const name = round === 0 ? `${spec.filePrefix}draft` : `${spec.filePrefix}repair-${round}`;
     const file = visualDir(id, `${name}.${env.form}.json`);
     await env.run.writeJson(file, candidate);
-    const result = validateForm(env.validator, env.form, candidate);
+    const result = offeredOnly(validateForm(env.validator, env.form, candidate), candidate, env.catalog, spec.doc.name);
     refs = await refChecksFor(candidate, env, spec);
     const refProblems = refIssues(refs).map((issue) => (env.form === "visual" ? { ...issue, path: scenePathToVisualPath(issue.path) } : issue));
     const issues = result.ok ? [] : result.issues;
@@ -374,6 +346,7 @@ export async function validateLoop(env: StageEnv, spec: LoopSpec, first: unknown
     const prompt = await renderPrompt("repair", {
       form: env.form === "visual" ? "visual (the core's form: template, data, steps)" : "scene",
       template: spec.doc.name,
+      prepares: preparesText(spec.doc.name),
       json: fence(candidate),
       issues: renderIssues(issues),
       refIssues: renderIssues(refProblems),
@@ -437,11 +410,19 @@ export async function validateLoop(env: StageEnv, spec: LoopSpec, first: unknown
   };
 }
 
+export function notOfferedText(catalog: Catalog): string {
+  const others = notOffered(catalog);
+  if (others.length === 0) return "";
+  return `Only these can be chosen in this run. A summary may name another template, such as ${others.map((name) => `\`${name}\``).join(", ")}: those are not available here. When a part of the work would need one of them, leave that part out of the visuals and name it in \`skipped\`.\n`;
+}
+
 export async function runOutline(env: StageEnv): Promise<string[]> {
   const prompt = await renderPrompt("outline", {
     intro: intro(env, "outline"),
     context: await contextBlock(env),
     catalog: catalogList(env.catalog),
+    notOffered: notOfferedText(env.catalog),
+    sizes: sizesText([...env.catalog.templates.keys()]),
     guide: env.once("guide:Choosing visuals", guideSection(env.catalog, "Choosing visuals")),
     maxVisuals: String(MAX_VISUALS),
   });
@@ -484,7 +465,8 @@ export async function runObjects(env: StageEnv, id: string): Promise<string[]> {
     templateMistakes: env.once(`guidance:${t}:Mistakes`, guidanceOf(doc, "Mistakes")),
     templateGood: env.once(`guidance:${t}:Good and bad`, guidanceOf(doc, "Good and bad")),
     example: env.once(`example:${t}:data`, fence(doc.example?.data ?? {})),
-    guideObjects: env.once("guide:Objects", guideSection(env.catalog, "Objects")),
+    guideObjects: env.once(`guide:Objects:${t}`, guideSection(env.catalog, "Objects", t)),
+    limits: limitsText(t),
   });
   const schema = contentAnswerSchema(doc.dataSchema);
   let answer = await env.ask({ key: `objects/${id}`, stage: "objects", visual: id, prompt, schema });
@@ -507,13 +489,15 @@ export async function runSteps(env: StageEnv, id: string): Promise<string[]> {
     visual: env.mode === "copy" && env.madeHere.has(`objects/${id}`) ? `The visual \`${visual.id}\` of your plan.` : fence(visual),
     template: t,
     objects: env.mode === "copy" && env.madeHere.has(`objects/${id}`) ? "The objects you wrote in your last answer." : fence(objects),
-    ids: idIndex(objects),
+    ids: idIndex(objects, doc.name),
+    prepares: preparesText(t),
+    reached: reachedText(t),
     stepSchema: env.mode === "copy" ? "It is part of the shape of the answer, given at the end of this request or earlier in this conversation." : fence(JSON.stringify(doc.stepSchema)),
     templateSteps: env.once(`guidance:${t}:Steps`, guidanceOf(doc, "Steps")),
     templateMistakes: env.once(`guidance:${t}:Mistakes`, guidanceOf(doc, "Mistakes")),
     exampleSteps: env.once(`example:${t}:steps`, fence(doc.example?.steps ?? [])),
-    guideSteps: env.once("guide:Steps", guideSection(env.catalog, "Steps")),
-    guideNarration: env.once("guide:Narration", guideSection(env.catalog, "Narration")),
+    guideSteps: env.once(`guide:Steps:${t}`, guideSection(env.catalog, "Steps", t)),
+    guideNarration: env.once(`guide:Narration:${t}`, guideSection(env.catalog, "Narration", t)),
   });
   const schema = stepsAnswerSchema(doc.stepSchema);
   let answer = await env.ask({ key: `steps/${id}`, stage: "steps", visual: id, prompt, schema });
@@ -651,6 +635,7 @@ export async function runCheck(env: StageEnv, id: string): Promise<string[]> {
     siblings,
     form: env.form === "visual" ? "visual (the core's form: template, data, steps)" : "scene",
     template: doc.name,
+    limits: limitsText(doc.name),
     json: fence(candidate),
     failures: failures.map((failure) => `- ${failure.point}: ${failure.reason}`).join("\n"),
     fixes: fixes.length ? fixes.map((fix) => `- ${fix}`).join("\n") : "(none suggested)",

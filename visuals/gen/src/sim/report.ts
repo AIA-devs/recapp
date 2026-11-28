@@ -2,6 +2,7 @@ import type { StageFailure } from "../pipeline.js";
 import type { RubricPoint } from "../rubric.js";
 import type { Manifest, StageRecord } from "../run.js";
 import type { ChangedFile, CheckLog, Issue, Outline, OutlineVisual, RefCheck, ValidationLog, ValidationRound, VisualResult } from "../types.js";
+import { sceneObjects } from "../objects.js";
 import { formatMs, isRecord } from "../util.js";
 import { MIN_LABEL_PX, type Readability, type RenderResult, type StepRender, type VisualRender } from "./render.js";
 import { describeSteps } from "./state.js";
@@ -207,8 +208,6 @@ function actionsText(step: StepRender | undefined): string {
   return step.actions.map((action) => `${action.id} ${action.start}+${action.duration}`).join(", ");
 }
 
-const LIST_TYPES: Record<string, string> = { nodes: "node", edges: "edge", groups: "group", participants: "participant", messages: "message", stages: "stage", lanes: "lane", tables: "table", columns: "column", rows: "row" };
-
 interface ObjectRow {
   type: string;
   id: string;
@@ -220,36 +219,20 @@ interface ObjectRow {
 }
 
 export function objectRows(scene: unknown, refs: RefCheck[]): ObjectRow[] {
-  const rows: ObjectRow[] = [];
-  const walk = (value: unknown, path: string, type: string | null, table: string | null): void => {
-    if (Array.isArray(value)) {
-      value.forEach((item, index) => walk(item, `${path}[${index}]`, type, table));
-      return;
-    }
-    if (!isRecord(value)) return;
-    if (type) {
-      const own = typeof value.id === "string" ? value.id : `${String(value.from)}->${String(value.to)}`;
-      const id = table && type === "row" ? `${table}#${own}` : table && type === "column" ? `${table}.${own}` : own;
-      rows.push({
+  return sceneObjects(scene)
+    .filter((object) => object.value !== null)
+    .map(({ type, id, label, path, value }) => {
+      const record = value ?? {};
+      return {
         type,
         id,
-        label: typeof value.label === "string" ? value.label : type === "message" || type === "edge" ? `${String(value.from)} → ${String(value.to)}` : "",
-        change: typeof value.change === "string" ? value.change : "",
-        note: typeof value.note === "string" ? value.note : "",
-        data: isRecord(value.data) ? Object.entries(value.data).map(([key, item]) => `${key}: ${String(item)}`).join("; ") : isRecord(value.cells) ? Object.entries(value.cells).map(([key, item]) => `${key}: ${String(item)}`).join("; ") : "",
+        label: label || (typeof record.text === "string" ? record.text.trim() : ""),
+        change: typeof record.change === "string" ? record.change : "",
+        note: typeof record.note === "string" ? record.note : "",
+        data: isRecord(record.data) ? Object.entries(record.data).map(([key, item]) => `${key}: ${String(item)}`).join("; ") : isRecord(record.cells) ? Object.entries(record.cells).map(([key, item]) => `${key}: ${String(item)}`).join("; ") : "",
         refs: refs.filter((ref) => ref.path.startsWith(`${path}.ref[`)),
-      });
-    }
-    const ownTable = type === "table" && typeof value.id === "string" ? value.id : table;
-    for (const [key, item] of Object.entries(value)) {
-      if (key === "steps") continue;
-      const childType = LIST_TYPES[key];
-      if (childType) walk(item, path ? `${path}.${key}` : key, childType, ownTable);
-      else if (key === "inside") walk(item, `${path}.inside`, null, ownTable);
-    }
-  };
-  walk(scene, "", null, null);
-  return rows;
+      };
+    });
 }
 
 function refText(ref: RefCheck): string {

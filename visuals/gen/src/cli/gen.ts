@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { catalogLocation, loadCatalog } from "../catalog.js";
 import { gatherGitChanges } from "../context.js";
 import { ClaudeCliModel } from "../model/claude-cli.js";
 import { ReplayModel } from "../model/replay.js";
@@ -11,7 +12,7 @@ import { writeReport } from "../sim/simulate.js";
 import { STAGES, type WorkContext } from "../types.js";
 import { createRunFolder } from "../util.js";
 import { loadValidator } from "../validator.js";
-import { formArg, main, numberArg, stageArg, userPath, validatorArg } from "./args.js";
+import { catalogArg, formArg, main, numberArg, stageArg, userPath, validatorArg } from "./args.js";
 
 const HELP = `Run the generation pipeline outside the simulator, or one stage of it.
 
@@ -27,7 +28,7 @@ and clears what later stages had written. "run" continues a run folder from the 
   --context <file>      a WorkContext as JSON: asked, done, and optionally repo, files, diff, sources, commits, notes
   --from <stage>        with run: redo from this stage
   --to <stage>          with run: stop after this stage
-  --model <id>, --effort <level>, --replay <run dir>, --form scene|visual, --validator auto|dist|src|stand-in,
+  --model <id>, --effort <level>, --replay <run dir>, --form scene|visual, --validator auto|dist|src|stand-in, --catalog library|stand-in,
   --no-check, --concurrency <n>`;
 
 async function buildContext(values: Record<string, string | boolean | undefined>): Promise<WorkContext | undefined> {
@@ -75,6 +76,7 @@ void main(async () => {
       replay: { type: "string" },
       form: { type: "string" },
       validator: { type: "string" },
+      catalog: { type: "string" },
       "no-check": { type: "boolean" },
       concurrency: { type: "string" },
     },
@@ -111,6 +113,8 @@ void main(async () => {
   const form = formArg(values.form);
   if (form) options.form = form;
   options.validator = (await loadValidator(validatorArg(values.validator) ?? "auto")).validator;
+  const catalog = catalogArg(values.catalog);
+  if (catalog) options.catalog = await loadCatalog(catalogLocation(catalog));
   if (values["no-check"]) options.selfCheck = false;
   const concurrency = numberArg(values.concurrency, "concurrency");
   if (concurrency) options.concurrency = concurrency;

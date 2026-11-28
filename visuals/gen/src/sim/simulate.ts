@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile, rm, symlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { catalogLocation, loadCatalog } from "../catalog.js";
+import { catalogLocation, loadCatalog, type CatalogSource } from "../catalog.js";
 import { ClaudeCliModel } from "../model/claude-cli.js";
 import { ReplayModel } from "../model/replay.js";
 import type { Model } from "../model/types.js";
@@ -37,6 +37,7 @@ export interface SimulateOptions {
   form?: Form;
   selfCheck?: boolean;
   validator?: ValidatorChoice;
+  catalog?: CatalogSource;
   maxRepairRounds?: number;
   mode?: Mode;
   log?: (line: string) => void;
@@ -167,7 +168,7 @@ export async function writeReport(runDirPath: string, item: Case | null, extra: 
     exitCode,
     problems,
     notes,
-    catalogSource: `${location.source} (${location.root})`,
+    catalogSource: manifest.catalog?.source ?? `${location.source} (${location.root})`,
     images: await images(run, render),
   });
   await run.writeText("report.html", report.html);
@@ -254,7 +255,7 @@ export async function simulateCase(name: string, options: SimulateOptions = {}):
         mode,
         context,
         validator,
-        catalog: await loadCatalog(),
+        catalog: await loadCatalog(catalogLocation(options.catalog)),
         form: options.form ?? "scene",
         concurrency: options.concurrency ?? 3,
         selfCheck: options.selfCheck ?? true,
