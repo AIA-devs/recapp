@@ -193,6 +193,27 @@ test("a show with no snapshots plays as title cards", () => {
   }
 });
 
+test("an action with a recording is captioned like narration, word by word, and one without stays an action's caption", () => {
+  const source = sampleSource();
+  const words = ["I", "click", "Vote."].map((text, index) => ({ text, startMs: index * 300, endMs: index * 300 + 250 }));
+  const presentation: Presentation = structuredClone(source.presentation);
+  const beat = presentation.points[1]?.beats[1];
+  assert.ok(beat);
+  beat.text = "I click Vote.";
+  const clips = [{ pointIndex: 1, beatIndex: 1, file: `${"a".repeat(64)}.wav`, durationMs: 1000, words }];
+  const told = showOf({ ...source, presentation, timeline: buildTimeline(presentation, source.snapshots, source.failures, clips) });
+  const click = segmentOf(told, 1, 1);
+  const frame = frameAt(told, click.start + 350);
+  assert.equal(frame.caption, "I click Vote.");
+  assert.equal(frame.acting, true);
+  assert.equal(told.cues[frame.cueIndex]?.acting, false);
+  assert.equal(frame.spokenWords, 2);
+  const silent = frameAt(show, segmentOf(show, 1, 1).start + 350);
+  assert.equal(silent.caption, "Vote");
+  assert.equal(show.cues[silent.cueIndex]?.acting, true);
+  assert.equal(silent.spokenWords, null);
+});
+
 test("long narration is shown one sentence at a time, in step with the time", () => {
   const text = "First comes a short one. Then a much longer second sentence follows it here. Done.";
   const presentation: Presentation = { points: [{ title: "Talk", relatesTo: [], beats: [say(text)], visual: { kind: "none", source: "", caption: "" } }] };

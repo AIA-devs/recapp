@@ -143,7 +143,7 @@ export function showOf(source: ShowSource, cueSource: CueSource = estimateCues):
     }
     const found = cueSource(text, segment.start, end);
     const list = found.length > 0 ? found : [{ text, start: segment.start, end }];
-    for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" });
+    for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" && !segment.clip });
   });
   return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue, stepSince: stepSinceOf(timeline) };
 }
