@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Beat, Presentation, Snapshot } from "../presentation.js";
-import { exactness, placeOf, planReplay, replaySteps } from "./replay.js";
+import { exactness, matchesRecording, placeOf, planReplay, replaySteps } from "./replay.js";
 
 function beat(kind: Beat["kind"], text: string): Beat {
   return { kind, text, action: kind === "do" ? "click" : "", find: kind === "do" ? "text" : "", role: "", query: text, value: "" };
@@ -132,4 +132,15 @@ test("without recorded content, known changes to the product's data are said too
 
 test("without recorded content another address is still said", () => {
   assert.match(exactness({ ...unrecorded, url: "http://localhost:5123/" }) ?? "", /it is at \/ instead of \/ideas/);
+});
+
+test("a replayed step matches its recording when the place and the content are the same, whatever the product's address", () => {
+  const recorded = "- heading \"Counter\"\n- link \"Home\":\n  - /url: http://localhost:4000/\n- text: \"Count: 1\"";
+  const live = recorded.replace("http://localhost:4000", "http://localhost:5123");
+  assert.equal(matchesRecording(recorded, "http://localhost:4000/", live, "http://localhost:5123/"), true);
+  assert.equal(matchesRecording(recorded, "http://localhost:4000/", live.replace("Count: 1", "Count: 2"), "http://localhost:5123/"), false);
+  assert.equal(matchesRecording(recorded, "http://localhost:4000/", live, "http://localhost:5123/other"), false);
+  assert.equal(matchesRecording(null, "http://localhost:4000/", live, "http://localhost:5123/"), false);
+  assert.equal(matchesRecording("", "http://localhost:4000/", "", "http://localhost:5123/"), false);
+  assert.equal(matchesRecording(recorded, "http://localhost:4000/", null, "http://localhost:5123/"), false);
 });

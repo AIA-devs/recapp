@@ -55,6 +55,11 @@ class FakeSession implements Watched {
     return this.failRestore === null ? Promise.resolve() : Promise.reject(new Error(this.failRestore));
   }
 
+  follow(snapshotId: number): LiveStatus {
+    this.calls.push(`follow ${snapshotId}`);
+    return this.current;
+  }
+
   input(input: Input): string | null {
     if (this.refuseInput !== null) return this.refuseInput;
     this.inputs.push(input);
@@ -359,4 +364,16 @@ test("nothing is sent to a closed connection, and stopping drops what was waitin
   } finally {
     mock.timers.reset();
   }
+});
+
+test("the page asks the session to follow the show with a snapshot id, and anything else is refused", async () => {
+  assert.equal((await call("POST", `${live}/follow?snapshot=4`)).code, 200);
+  assert.deepEqual(session.calls, ["follow 4"]);
+  for (const path of [`${live}/follow`, `${live}/follow?snapshot=-1`, `${live}/follow?snapshot=x`, `${live}/follow?snapshot=1.5`]) {
+    assert.equal((await call("POST", path)).code, 400, path);
+  }
+  assert.equal((await call("GET", `${live}/follow?snapshot=4`)).code, 405);
+  const forwarded = await call("POST", `${live}/follow?snapshot=4`, { "x-forwarded-for": "203.0.113.9" });
+  assert.equal(forwarded.code, 403);
+  assert.deepEqual(session.calls, ["follow 4"]);
 });

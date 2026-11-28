@@ -1,6 +1,7 @@
 import type { LiveStatus } from "../../../src/live/status.js";
 import { INITIAL_STAGE, stepStage, type PlayerCommand, type ShowMoment, type StageEvent, type StageState } from "../../../src/live-stage/machine.js";
 import { bytesOf, type ClientMessage, type InputMessage } from "../../../src/live-stage/messages.js";
+import { Follower } from "../../../src/live-stage/follow.js";
 import { Pacer } from "../../../src/live-stage/pacer.js";
 import { restoreTarget, type ShowStep } from "../../../src/live-stage/target.js";
 import type { PlayerController } from "../../../src/player/controller.js";
@@ -47,6 +48,7 @@ export class LiveEngine {
   private latest: Frame | null = null;
   private drawFrom = 0;
   private looks = new Map<number, boolean>();
+  private readonly follower = new Follower();
 
   constructor(readonly recapId: string) {
     document.addEventListener("visibilitychange", this.sync);
@@ -95,11 +97,33 @@ export class LiveEngine {
     const stop = player.subscribe(() => {
       const state = player.getState();
       this.dispatch({ type: "show", time: state.time, playing: state.status === "playing" });
+      this.followShow();
     });
     return () => {
       stop();
       if (this.attached === attached) this.attached = null;
     };
+  }
+
+  private followShow(): void {
+    const attached = this.attached;
+    if (!attached) return;
+    const state = attached.player.getState();
+    const frame = frameAt(attached.show, state.time);
+    const target = this.follower.next({
+      mode: this.state.mode,
+      playing: state.status === "playing",
+      layout: frame.layout,
+      target: restoreTarget(frame.picture, attached.steps),
+      open: this.started && !this.hidden && !this.destroyed && visible(),
+    });
+    if (target === null) return;
+    void fetch(this.url(`/follow?snapshot=${target}`), { method: "POST", cache: "no-store" })
+      .then((response) => (response.ok ? (response.json() as Promise<LiveStatus>) : null))
+      .then((status) => {
+        if (status && (this.state.mode === "show" || this.state.mode === "returning")) this.dispatch({ type: "status", status });
+      })
+      .catch(() => null);
   }
 
   setLooks(looks: Map<number, boolean>): void {
