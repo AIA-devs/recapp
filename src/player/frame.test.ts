@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTimeline, type Presentation } from "../presentation.js";
-import { frameAt, imageFiles, showOf } from "./frame.js";
+import { frameAt, imageFiles, showOf, shownLayout } from "./frame.js";
 import { at, DIAGRAM, NAME_BOX, sampleShow, sampleSource, say, segmentOf, VOTE_BOX } from "./testing.js";
 import { SWAP_AT } from "./timeline.js";
 
@@ -139,6 +139,13 @@ test("a diagram in a point with nothing to click takes the whole stage, even aft
   assert.deepEqual(frame.diagram, { pointIndex: 2, source: DIAGRAM, caption: "One vote" });
   assert.equal(frameAt(show, 0).layout, "browser");
   assert.equal(frameAt(show, 0).diagram, null);
+});
+
+test("a picture that has the whole stage makes room for the page while the live page is in use", () => {
+  assert.equal(shownLayout("diagram", true), "split");
+  assert.equal(shownLayout("diagram", false), "diagram");
+  assert.equal(shownLayout("split", true), "split");
+  assert.equal(shownLayout("browser", true), "browser");
 });
 
 test("a diagram takes the whole stage when there is no page to show", () => {

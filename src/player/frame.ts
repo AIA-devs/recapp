@@ -44,6 +44,10 @@ export interface ShowCue extends Cue {
 
 export type StageLayout = "browser" | "split" | "diagram";
 
+export function shownLayout(layout: StageLayout, pageInUse: boolean): StageLayout {
+  return layout === "diagram" && pageInUse ? "split" : layout;
+}
+
 export interface Show {
   timeline: Timeline;
   points: Point[];

@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
-import { diagramOf, sceneOfPoint } from "../../../src/player/frame.js";
+import { diagramOf, sceneOfPoint, shownLayout } from "../../../src/player/frame.js";
 import { marksOf, nextPlayablePoint, playablePoints } from "../../../src/player/timeline.js";
+import { useLive } from "../live/LiveProvider";
 import { LiveStage } from "../live/LiveStage";
 import { Captions, type CaptionLine } from "./Captions";
 import { Chapters, type Chapter } from "./Chapters";
@@ -18,6 +19,7 @@ export function Player() {
   const controls = useShowControls();
   const moment = useMoment();
   const scheme = useScheme();
+  const live = useLive();
   const show = controls?.show;
 
   const chapters = useMemo<Chapter[]>(
@@ -50,7 +52,7 @@ export function Player() {
     <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} aria-label="Show">
       <Chapters chapters={chapters} current={frame.pointIndex} player={player} />
       <Stage
-        layout={frame.layout}
+        layout={shownLayout(frame.layout, live?.view === "going" || live?.view === "live")}
         viewport={viewport}
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
         side={
