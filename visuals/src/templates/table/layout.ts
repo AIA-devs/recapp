@@ -1,10 +1,10 @@
 import { PICTURE } from "../../core/picture.js";
 import type { Measure, Rect } from "../../core/template.js";
-import { numberText } from "../../core/words.js";
 import { badgeWidthFor } from "../../render/facts.js";
 import { TEXT, type TextStyle } from "../../render/fonts.js";
 import { titleInset } from "../../render/hud-layout.js";
 import { applyStep, initialLasting, type TableLasting } from "./apply.js";
+import { EST, estimateScene, LABEL_PX, patchTexts, valueText, type SceneEstimate } from "./estimate.js";
 import type { Align } from "./schema.js";
 import type { TableModel } from "./model.js";
 import type { CellValue } from "./types.js";
@@ -12,36 +12,40 @@ import type { CellValue } from "./types.js";
 export const TABLE_TEXT = {
   title: TEXT.frameTitle,
   column: { size: 13, weight: 600, family: "sans", line: 17 },
-  sub: TEXT.sublabelMono,
+  sub: { size: 12, weight: 400, family: "mono", line: 14 },
   value: { size: 13, weight: 400, family: "mono", line: 17 },
   nullValue: { size: 13, weight: 400, family: "mono", line: 17, italic: true },
 } as const satisfies Record<string, TextStyle>;
 
 export const SMALLEST_TEXT = Math.min(TABLE_TEXT.title.size, TABLE_TEXT.column.size, TABLE_TEXT.value.size);
 
+const L = LABEL_PX;
+
 export const BOX = {
-  title: 32,
-  titlePadX: 14,
-  markGap: 13,
-  markRoom: 9,
+  title: EST.title * L,
+  header: EST.header * L,
+  sub: EST.sub * L,
+  row: EST.row * L,
+  bottom: EST.bottom * L,
+  gutter: (EST.pad + EST.bar) * L,
+  right: EST.pad * L,
+  padX: (EST.pad / 2) * L,
+  minPad: 6,
+  labelEnd: 4.5,
+  titlePadX: 11,
+  titleRight: 10,
+  markGap: 4,
   markScale: 0.9,
+  markSize: 13.5,
+  badgeGap: 6,
+  badgePad: 16,
   badgeInset: 18,
-  badgeGap: 12,
-  gutter: 22,
-  right: 6,
-  padX: 10,
-  minWidth: 40,
   barMin: 31,
-  headTop: 8,
-  band: 18,
-  subGap: 1,
-  headBottom: 8,
-  row: 30,
-  bottom: 4,
+  barTop: 2.5,
   oldGap: 8,
   radius: 10,
-  gapX: 48,
-  gapY: 40,
+  gapX: EST.gap * L,
+  gapY: EST.gap * L,
 } as const;
 
 export const REFERENCE_ASPECT = 16 / 9;
@@ -52,12 +56,7 @@ export function layoutAspect(aspect: number): number {
   return REFERENCE_ASPECT * ASPECT_STEP ** Math.max(-8, Math.min(8, k));
 }
 
-export function valueText(value: CellValue): string {
-  if (value === null) return "null";
-  if (typeof value === "number") return numberText(value);
-  if (typeof value === "boolean") return value ? "true" : "false";
-  return value;
-}
+export { valueText };
 
 export function valueStyle(value: CellValue): TextStyle {
   return value === null ? TABLE_TEXT.nullValue : TABLE_TEXT.value;
@@ -89,21 +88,22 @@ export interface TableBox {
   width: number;
   height: number;
   titleNeed: number;
-  band: boolean;
   sub: boolean;
-  headHeight: number;
+  marked: boolean;
   labelY: number;
   subY: number;
-  bandY: number;
   rowsTop: number;
   columns: ColumnBox[];
   rows: RowBox[];
+  estimate: { width: number; height: number };
+  over: { columns: Map<string, number>; title: number };
 }
 
 export interface TableLayout {
   tables: Map<string, TableBox>;
   all: Rect;
   key: string;
+  estimate: SceneEstimate;
 }
 
 export function foldLasting(model: TableModel): TableLasting[] {
@@ -119,55 +119,47 @@ interface Sized {
   box: Omit<TableBox, "x" | "y">;
 }
 
-function patchTexts(model: TableModel, id: string, key: "label" | "sublabel" | "badge"): string[] {
-  const out: string[] = [];
-  for (const step of model.scene.steps) {
-    const value = step.set?.[id]?.[key];
-    if (typeof value === "string") out.push(value);
-  }
-  return out;
-}
-
 function markedEver(model: TableModel, id: string): boolean {
   return model.scene.steps.some((step) => step.mark?.[id] !== undefined && step.mark[id] !== "none");
 }
 
-function sizeTables(model: TableModel, lastings: readonly TableLasting[], measure: Measure): Sized[] {
+function columnMarked(model: TableModel, lastings: readonly TableLasting[], column: { global: string; addedAt: number; def: object }): boolean {
+  if (column.addedAt >= 0 || ("change" in column.def && column.def.change !== undefined) || markedEver(model, column.global)) return true;
+  return lastings.some((lasting) => lasting.changes.some((change) => change.kind === "removeColumn" && change.target === column.global));
+}
+
+function sizeTables(model: TableModel, lastings: readonly TableLasting[], measure: Measure, estimate: SceneEstimate): Sized[] {
   const out: Sized[] = [];
   for (const info of model.tables.values()) {
-    const widths = new Map<string, number>();
-    const grow = (column: string, width: number) => widths.set(column, Math.max(widths.get(column) ?? 0, width));
-    for (const row of info.rows) for (const [column, value] of Object.entries(row.cells)) grow(column, valueWidth(value, measure));
-    model.scene.steps.forEach((step) => {
-      for (const entry of step.apply ?? []) {
-        if (entry.table !== info.id) continue;
-        if (entry.addColumn && entry.fill !== undefined) grow(entry.addColumn.id, valueWidth(entry.fill, measure));
-        if (entry.update !== undefined) for (const [column, value] of Object.entries(entry.cells ?? {})) grow(column, valueWidth(value, measure));
-      }
-    });
+    const est = estimate.tables.get(info.id);
+    if (!est) continue;
+    const need = new Map<string, number>();
+    const grow = (column: string, width: number) => need.set(column, Math.max(need.get(column) ?? 0, width));
     for (const lasting of lastings) {
+      for (const [cell, value] of lasting.tables.get(info.id)?.values ?? []) {
+        const column = model.get(cell)?.column;
+        if (column !== null && column !== undefined) grow(column, valueWidth(value, measure) + 2 * BOX.minPad);
+      }
       for (const change of lasting.changes) {
         if (change.kind !== "update" || change.table !== info.id || !change.previous) continue;
         const column = model.get(change.target)?.column;
         if (column === null || column === undefined) continue;
         const old = valueWidth(change.previous.value, measure);
         const next = valueWidth(change.value as CellValue, measure);
-        grow(column, old + (old > 0 && next > 0 ? BOX.oldGap : 0) + next);
+        grow(column, old + (old > 0 && next > 0 ? BOX.oldGap : 0) + next + 2 * BOX.minPad);
       }
     }
-    let band = false;
-    let sub = false;
     const columns: ColumnBox[] = [];
+    const over = new Map<string, number>();
     let x = BOX.gutter;
     for (const column of info.columns) {
-      const labels = [column.label, ...patchTexts(model, column.global, "label")];
-      const subs = [...(column.sublabel !== null ? [column.sublabel] : []), ...patchTexts(model, column.global, "sublabel")];
-      if (subs.length > 0) sub = true;
-      if (column.addedAt >= 0 || ("change" in column.def && column.def.change !== undefined) || markedEver(model, column.global) || lastings.some((l) => l.changes.some((c) => c.kind === "removeColumn" && c.target === column.global))) band = true;
-      let content = widths.get(column.id) ?? 0;
-      for (const label of labels) content = Math.max(content, measure.width(label, TABLE_TEXT.column));
-      for (const text of subs) content = Math.max(content, measure.width(text, TABLE_TEXT.sub));
-      const width = Math.max(BOX.minWidth, BOX.barMin, Math.ceil(content) + 2 * BOX.padX);
+      const marks = columnMarked(model, lastings, column);
+      for (const label of [column.label, ...patchTexts(model, column.global, "label")]) grow(column.id, BOX.padX + measure.width(label, TABLE_TEXT.column) + (marks ? BOX.markGap + BOX.markSize : 0) + BOX.labelEnd);
+      for (const text of [...(column.sublabel !== null ? [column.sublabel] : []), ...patchTexts(model, column.global, "sublabel")]) grow(column.id, measure.width(text, TABLE_TEXT.sub) + 2 * BOX.minPad);
+      const estimated = (est.columns.get(column.id) ?? 0) * LABEL_PX;
+      const needed = Math.max(BOX.barMin, need.get(column.id) ?? 0);
+      if (needed > estimated + 0.01) over.set(column.id, needed - estimated);
+      const width = Math.max(estimated, needed);
       columns.push({ id: column.id, global: column.global, x, width, align: column.align });
       x += width;
     }
@@ -176,16 +168,20 @@ function sizeTables(model: TableModel, lastings: readonly TableLasting[], measur
     const titleWidth = Math.max(0, ...titles.map((t) => measure.width(t, TABLE_TEXT.title)));
     const marked = info.def.change !== undefined || markedEver(model, info.id);
     const badgeWidth = Math.max(0, ...badges.map((b) => badgeWidthFor(b, measure)));
-    const titleNeed = Math.ceil(BOX.titlePadX + titleWidth + (marked ? BOX.markGap + BOX.markRoom : 0) + (badgeWidth > 0 ? BOX.badgeGap + badgeWidth - 8 + BOX.badgeInset : BOX.titlePadX));
-    const width = Math.max(x + BOX.right, titleNeed);
-    const bandY = BOX.title + BOX.headTop;
-    const labelY = bandY + (band ? BOX.band : 0);
-    const subY = labelY + TABLE_TEXT.column.line + BOX.subGap;
-    const headHeight = (sub ? subY + TABLE_TEXT.sub.line : labelY + TABLE_TEXT.column.line) + BOX.headBottom - BOX.title;
-    const rowsTop = BOX.title + headHeight;
+    const titleNeed = BOX.titlePadX + titleWidth + (marked ? BOX.markGap + BOX.markSize : 0) + (badgeWidth > 0 ? BOX.badgeGap + badgeWidth : 0) + BOX.titleRight;
+    const titleEstimate = (EST.tablePad + est.title) * LABEL_PX;
+    const width = Math.max(est.width * LABEL_PX, x + BOX.right, titleNeed);
+    const labelY = BOX.title + (BOX.header - TABLE_TEXT.column.line) / 2;
+    const subY = labelY + TABLE_TEXT.column.line;
+    const rowsTop = BOX.title + BOX.header + (est.sub ? BOX.sub : 0);
     const rows: RowBox[] = info.rows.map((row, i) => ({ id: row.id, global: row.global, y: rowsTop + i * BOX.row }));
     const height = rowsTop + rows.length * BOX.row + BOX.bottom;
-    out.push({ id: info.id, width, height, box: { id: info.id, width, height, titleNeed, band, sub, headHeight, labelY, subY, bandY, rowsTop, columns, rows } });
+    out.push({
+      id: info.id,
+      width,
+      height,
+      box: { id: info.id, width, height, titleNeed, sub: est.sub, marked, labelY, subY, rowsTop, columns, rows, estimate: { width: est.width * LABEL_PX, height: est.height * LABEL_PX }, over: { columns: over, title: Math.max(0, titleNeed - titleEstimate) } },
+    });
   }
   return out;
 }
@@ -225,25 +221,26 @@ export class TableSizes {
   readonly sized: Sized[];
   private readonly titles: string[];
 
+  readonly estimate: SceneEstimate;
+
   constructor(
     readonly model: TableModel,
     lastings: readonly TableLasting[],
     private readonly measure: Measure,
   ) {
-    this.sized = sizeTables(model, lastings, measure);
+    this.estimate = estimateScene(model, lastings);
+    this.sized = sizeTables(model, lastings, measure, this.estimate);
     this.titles = model.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : []));
   }
 
   choose(aspect: number): { lines: number[][]; key: string } {
     const w = Math.sqrt(PICTURE.width * PICTURE.height * aspect);
     const top = titleInset(this.titles, w, this.measure);
-    const available = (w - 2 * PICTURE.pad) / Math.max(1, w / aspect - top - 2 * PICTURE.pad);
-    let best: { lines: number[][]; zoom: number; fit: number } | null = null;
+    let best: { lines: number[][]; zoom: number } | null = null;
     for (const lines of arrangements(this.sized.length)) {
       const placed = place(this.sized, lines);
       const zoom = pictureZoom(placed.width, placed.height, aspect, top);
-      const fit = Math.abs(Math.log(placed.width / Math.max(1, placed.height) / available));
-      if (!best || zoom > best.zoom * 1.01 || (zoom > best.zoom * 0.99 && fit < best.fit - 1e-9)) best = { lines, zoom, fit };
+      if (!best || zoom > best.zoom * 1.01) best = { lines, zoom };
     }
     const lines = best?.lines ?? [[0]];
     return { lines, key: JSON.stringify(lines) };
@@ -257,7 +254,7 @@ export class TableSizes {
       const rect = placed.rects[i] as Rect;
       tables.set(table.id, { ...table.box, x: rect.x, y: rect.y });
     });
-    return { tables, all: { x: 0, y: 0, width: placed.width, height: placed.height }, key };
+    return { tables, all: { x: 0, y: 0, width: placed.width, height: placed.height }, key, estimate: this.estimate };
   }
 }
 

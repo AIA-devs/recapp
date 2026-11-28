@@ -220,13 +220,18 @@ class ColumnView {
     this.root = make(doc, "g", { class: "rv-table-column", "data-id": id }, parent);
     this.ringRoot = make(doc, "g", {}, ringParent);
     this.rings = new RingSet(doc, this.ringRoot);
-    const y = table.y + table.bandY + BOX.band / 2;
-    const x0 = table.x + box.x + 5;
-    const x1 = table.x + box.x + box.width - 5;
+    const y = table.y + BOX.title + BOX.barTop;
+    const x0 = table.x + box.x + 4;
+    const x1 = table.x + box.x + box.width - 4;
     this.bars = [0, 1].map(() => ({ el: make(doc, "line", { class: "rv-table-bar", x1: x0, x2: x1, y1: y, y2: y }, this.root), mark: undefined }));
     this.glyph = markGlyphs(doc, this.root);
     this.labels = [0, 1].map(() => new TextBlock(doc, this.root, "rv-table-col", TABLE_TEXT.column, env.measure));
     this.subs = [0, 1].map(() => new TextBlock(doc, this.root, "rv-table-sub rv-mono", TABLE_TEXT.sub, env.measure));
+  }
+
+  glyphAt(labelWidth: number): { x: number; y: number } {
+    const offset = labelWidth + BOX.markGap + BOX.markSize / 2;
+    return { x: this.box.align === "right" ? this.textX() - offset : this.textX() + offset, y: this.table.y + this.table.labelY + TABLE_TEXT.column.line / 2 };
   }
 
   textX(): number {
@@ -267,9 +272,9 @@ class ColumnView {
         bar.mark = mark;
         setAttr(bar.el, "class", markClass("rv-table-bar", mark));
       }
-      setOpacity(bar.el, mark === null || !this.table.band ? 0 : amount);
+      setOpacity(bar.el, mark === null ? 0 : amount);
     });
-    this.glyph.draw(f.mark, { x: this.table.x + this.box.x + this.box.width / 2, y: this.table.y + this.table.bandY + BOX.band / 2, scale: 1 }, 0);
+    this.glyph.draw(f.mark, { ...this.glyphAt(this.labelWidth), scale: BOX.markScale }, 0);
     const r = this.rect(bottom);
     this.rings.draw(f.pulses, (grow) => ({ d: rectPath(r.x - grow, r.y - grow, r.width + 2 * grow, r.height + 2 * grow, 4 + grow) }));
   }
@@ -365,7 +370,7 @@ class FrameView {
       block.fill(midFill(removed));
       if (i === 1) this.titleWidth = Math.max(0, ...block.lineWidths());
     });
-    this.glyph.draw(f.mark, { x: x + BOX.titlePadX + this.titleWidth + BOX.markGap, y: y + t / 2, scale: BOX.markScale }, 0);
+    this.glyph.draw(f.mark, { x: x + BOX.titlePadX + this.titleWidth + BOX.markGap + BOX.markSize / 2, y: y + t / 2, scale: BOX.markScale }, 0);
     this.badge.draw(f.badge, { x: x + width - BOX.badgeInset, y: y + t / 2, scale: 1, align: "end" });
     this.rings.draw(f.pulses, (grow) => ({ d: rectPath(x - grow, y - grow, width + 2 * grow, height + 2 * grow, r + grow) }));
   }
@@ -532,7 +537,7 @@ export class TableView implements SceneView<TableFrame> {
       const own = state.objects.get(id);
       const titleWidth = this.titleWidthOf(id, state);
       rects.push({ x: box.x + BOX.titlePadX - 2, y: box.y + 6, width: titleWidth + 4, height: BOX.title - 12 });
-      if (own?.mark) glyph(box.x + BOX.titlePadX + titleWidth + BOX.markGap, box.y + BOX.title / 2);
+      if (own?.mark) glyph(box.x + BOX.titlePadX + titleWidth + BOX.markGap + BOX.markSize / 2, box.y + BOX.title / 2);
       if (own?.badge) {
         const w = badgeWidthFor(own.badge, this.env.measure);
         rects.push({ x: box.x + size.width - BOX.badgeInset + 8 - w, y: box.y + BOX.title / 2 - 10, width: w, height: 20 });
@@ -557,7 +562,11 @@ export class TableView implements SceneView<TableFrame> {
           const rect = this.columnLabelRect(view, box, state, sub);
           if (rect) rects.push(inflate(rect, 2));
         }
-        if (state.objects.get(view.id)?.mark && box.band) glyph(box.x + view.box.x + view.box.width / 2, box.y + box.bandY + BOX.band / 2);
+        const label = this.columnLabelRect(view, box, state, false);
+        if (state.objects.get(view.id)?.mark) {
+          const at = view.glyphAt(label?.width ?? 0);
+          glyph(at.x, at.y);
+        }
       }
       for (const view of parts.rows) {
         if (!state.drawn.has(view.id)) continue;
