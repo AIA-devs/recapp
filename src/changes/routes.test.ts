@@ -22,6 +22,7 @@ import { FEEDBACK_DIR, FEEDBACK_FILE, type Feedback } from "./collect.js";
 import { COLLECT_MODE, COLLECTED_RESULT, feedbackText } from "./feedback.js";
 import { freeze, sentPrompt } from "./review.js";
 import { CUT_NOTE, livePictureFits, NOT_KNOWN } from "./service.js";
+import { EDITED_RESULT, noSuchChange, REMOVED_RESULT, SENT_CHANGE } from "./tool.js";
 import type { ChangeRequest } from "./types.js";
 
 const at: Moment = { time: 7300, pointIndex: 1, beatIndex: 1, snapshotId: 1, url: "http://localhost:4870/" };
@@ -273,6 +274,64 @@ test("a change the copy notes without acting takes the snapshot of the moment, e
   assert.deepEqual(await readFile(join(root, "recaps", "abcd1234", "answers", first?.picture ?? "")), SNAPSHOT, "the live page is not known to be at the moment of the question");
   assert.deepEqual(await readFile(join(root, "recaps", "abcd1234", "answers", second?.picture ?? "")), SNAPSHOT);
   assert.equal(live.calls.includes("screenshot"), false);
+});
+
+test("the copy sees the current list of changes when it changed, and edits or removes only changes not sent yet", async () => {
+  const { adapter, askQuestion, events, answered, list, json, confirm, recap } = await setup({ collect: true });
+  const blue = (await json("/changes", "POST", { text: "Make the button blue\n\nUnderstood: The vote button turns blue", at })).body as ChangeRequest;
+  const title = (await json("/changes", "POST", { text: "Bigger title", at })).body as ChangeRequest;
+  const footer = (await json("/changes", "POST", { text: "Hide the footer", at })).body as ChangeRequest;
+  assert.equal((await confirm([title], COLLECT_MODE, {}, feedbackText(recap, [title]))).status, 202);
+  const results: { text: string; isError: boolean }[] = [];
+  adapter.answer = async (_prompt, options) => {
+    results.push(await callTool(options, "edit_change", { id: blue.id, understood: "The vote button turns green" }));
+    results.push(await callTool(options, "remove_change", { id: footer.id }));
+    results.push(await callTool(options, "edit_change", { id: title.id, request: "Even bigger title" }));
+    results.push(await callTool(options, "remove_change", { id: title.id }));
+    results.push(await callTool(options, "remove_change", { id: "ffffffffffff" }));
+    results.push(await callTool(options, "edit_change", { id: blue.id }));
+    options.onText("Changed and removed.");
+  };
+  const stream = await events();
+  await answered(stream, await askQuestion("Green, not blue, and drop the footer one"));
+  assert.deepEqual(results, [
+    { text: EDITED_RESULT, isError: false },
+    { text: REMOVED_RESULT, isError: false },
+    { text: SENT_CHANGE, isError: true },
+    { text: SENT_CHANGE, isError: true },
+    { text: noSuchChange("ffffffffffff"), isError: true },
+    { text: 'Give the new "request" or the new "understood", or both', isError: true },
+  ]);
+  assert.deepEqual(
+    (await list()).map((change) => [change.id, change.text, change.status]),
+    [
+      [blue.id, "Make the button blue\n\nUnderstood: The vote button turns green", "noted"],
+      [title.id, "Bigger title", "collected"],
+    ],
+  );
+  const removal = stream.frames.find((frame) => frame.event === "change" && frame.data.id === footer.id && frame.data.removed === true);
+  assert.ok(removal);
+
+  const first = adapter.streams[0]?.prompt ?? "";
+  assert.match(first, /Their list of changes right now, one change per line/);
+  assert.ok(first.includes(`- ${blue.id}, not sent yet: Make the button blue Understood: The vote button turns blue`));
+  assert.ok(first.includes(`- ${title.id}, already sent: Bigger title`));
+  assert.ok(first.includes(`- ${footer.id}, not sent yet: Hide the footer`));
+  assert.match(first, /they may have edited or removed changes by hand/);
+
+  adapter.answer = async (_prompt, options) => options.onText("It is green.");
+  await answered(stream, await askQuestion("What is in my list?"));
+  const second = adapter.streams[1]?.prompt ?? "";
+  assert.ok(second.includes(`- ${blue.id}, not sent yet: Make the button blue Understood: The vote button turns green`));
+  assert.ok(!second.includes(footer.id));
+  await answered(stream, await askQuestion("And now?"));
+  assert.doesNotMatch(adapter.streams[2]?.prompt ?? "", /Their list of changes/);
+  await json(`/changes/${blue.id}`, "DELETE");
+  await answered(stream, await askQuestion("And after I removed it?"));
+  const fourth = adapter.streams[3]?.prompt ?? "";
+  assert.match(fourth, /Their list of changes right now/);
+  assert.ok(!fourth.includes(blue.id));
+  stream.close();
 });
 
 test("a change is added by hand, edited while it can still be sent, and removed with its picture", async () => {

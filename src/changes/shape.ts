@@ -40,6 +40,10 @@ export function changeOf(value: ChangeRequest): ChangeRequest {
   return { id, text, at, picture, questionId, notedAt, status, result, attempts: value.attempts ?? 0, uncertain: value.uncertain ?? false };
 }
 
-export function isSendable(change: ChangeRequest): boolean {
+export function isStatus(value: unknown): value is ChangeStatus {
+  return STATUSES.has(value as ChangeStatus);
+}
+
+export function isSendable(change: Pick<ChangeRequest, "status">): boolean {
   return change.status === "noted" || change.status === "failed";
 }

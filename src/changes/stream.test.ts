@@ -43,6 +43,9 @@ test("a stream that opens while the change list is still loading loses no questi
     ready: () => loading,
     initialEvents: () => [{ event: "change", data: { id: "change-1" } }],
     recordChange: async () => ({ text: "", isError: true }),
+    editChange: async () => ({ text: "", isError: true }),
+    removeChange: async () => ({ text: "", isError: true }),
+    currentChanges: async () => [],
   });
   await service.book("abcd1234");
   const target = new Target();

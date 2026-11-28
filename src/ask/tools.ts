@@ -1,4 +1,4 @@
-import { RECORD_CHANGE_TOOL } from "../changes/tool.js";
+import { EDIT_CHANGE_TOOL, RECORD_CHANGE_TOOL, REMOVE_CHANGE_TOOL } from "../changes/tool.js";
 import type { ActionName, Beat, FindBy } from "../presentation.js";
 import { clock, parseClock } from "./context.js";
 import type { LivePage } from "./live.js";
@@ -82,6 +82,8 @@ export const TOOLS: ToolDefinition[] = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   RECORD_CHANGE_TOOL,
+  EDIT_CHANGE_TOOL,
+  REMOVE_CHANGE_TOOL,
 ];
 
 export function allowedToolNames(): string[] {
@@ -120,7 +122,12 @@ export interface ToolContext {
   onPointVisual?(pointing: PointedVisual): Promise<PointingOutcome>;
   onGoOn?(): void;
   onRecordChange?(args: Record<string, unknown>): Promise<ToolResult>;
+  onEditChange?(args: Record<string, unknown>): Promise<ToolResult>;
+  onRemoveChange?(args: Record<string, unknown>): Promise<ToolResult>;
 }
+
+const NO_CHANGES = "Change requests cannot be noted right now.";
+const NO_LIST = "Their list of changes cannot be changed right now.";
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -191,7 +198,9 @@ export class AnswerTools {
       if (name === "point_at_moment") return this.point(args);
       if (name === "point_at_visual") return await this.pointVisual(args);
       if (name === "continue_show") return this.goOn();
-      if (name === RECORD_CHANGE_TOOL.name) return await (this.context.onRecordChange?.(args) ?? { text: "Change requests cannot be noted right now.", isError: true });
+      if (name === RECORD_CHANGE_TOOL.name) return await (this.context.onRecordChange?.(args) ?? { text: NO_CHANGES, isError: true });
+      if (name === EDIT_CHANGE_TOOL.name) return await (this.context.onEditChange?.(args) ?? { text: NO_LIST, isError: true });
+      if (name === REMOVE_CHANGE_TOOL.name) return await (this.context.onRemoveChange?.(args) ?? { text: NO_LIST, isError: true });
       return { text: `There is no tool named ${name}.`, isError: true };
     } catch (error) {
       return { text: message(error), isError: true };

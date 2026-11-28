@@ -303,7 +303,9 @@ test("while the copy uses a tool the label says what it is doing, from the start
   assert.equal(micBadge(ready(), true, "change").text, "Listening");
   assert.equal(micBadge(play(ready(), { type: "speechStart" }, { type: "speechEnd" }).state).text, "Transcribing");
   assert.equal(micBadge(thinking, true, "visual").text, "Showing it on the diagram");
-  assert.equal(Object.keys(ACTIVITY_LABELS).length, 5);
+  assert.equal(micBadge(thinking, true, "edit").text, "Updating your change");
+  assert.equal(micBadge(thinking, true, "remove").text, "Removing your change");
+  assert.equal(Object.keys(ACTIVITY_LABELS).length, 7);
 });
 
 test("a recorded change shows in the line for a moment, before the sentence being spoken", () => {

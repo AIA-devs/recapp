@@ -221,10 +221,12 @@ export interface MicBadge {
   problem: boolean;
 }
 
-export type ActivityKind = "change" | "page" | "visual" | "code" | "thinking";
+export type ActivityKind = "change" | "edit" | "remove" | "page" | "visual" | "code" | "thinking";
 
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   change: "Writing down your change",
+  edit: "Updating your change",
+  remove: "Removing your change",
   page: "Trying it on the page",
   visual: "Showing it on the diagram",
   code: "Checking the code",
