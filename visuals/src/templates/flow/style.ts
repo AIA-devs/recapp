@@ -3,6 +3,8 @@ import { TEXT } from "../../render/fonts.js";
 const PACKET_HALO = 3;
 
 export const FLOW_CSS = `
+.rv-root .rv-pass { fill: var(--rv-accent); stroke: none; }
+.rv-root[data-theme="dark"] .rv-pass { fill: var(--rv-accent-line); }
 .rv-root .rv-packet-request .rv-packet-shape { fill: var(--rv-accent-fill); stroke: var(--rv-accent-fill); }
 .rv-root .rv-packet-request text { fill: var(--rv-on-accent); }
 .rv-root .rv-packet-response .rv-packet-shape { fill: var(--rv-surface); stroke: var(--rv-accent-line); stroke-width: 1.6; }
