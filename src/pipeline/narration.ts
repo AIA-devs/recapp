@@ -73,7 +73,6 @@ export function linesToSay(presentation: Presentation, limit = MAX_NARRATION_CHA
   let beyond = 0;
   presentation.points.forEach((point, pointIndex) => {
     point.beats.forEach((beat, beatIndex) => {
-      if (beat.kind === "show") return;
       const text = spokenText(beat.text);
       if (text === "") return;
       if (beyond > 0 || characters + text.length > limit) {
