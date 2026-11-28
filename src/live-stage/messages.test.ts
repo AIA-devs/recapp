@@ -188,6 +188,13 @@ test("status and refusal messages from the server are read, anything else is ign
   assert.equal(parseServerMessage("not json"), null);
 });
 
+test("a status from the stream keeps where the product can be embedded, or why it cannot", () => {
+  const base = { type: "status", state: "ready", snapshotId: null, offScript: false, url: null, warning: null, error: null };
+  assert.deepEqual(parseServerMessage(JSON.stringify({ ...base, embed: { port: 41951 } })), { type: "status", status: { state: "ready", snapshotId: null, offScript: false, url: null, warning: null, error: null, embed: { port: 41951 } } });
+  assert.deepEqual(parseServerMessage(JSON.stringify({ ...base, embedProblem: "The product listens on more than one port." })), { type: "status", status: { state: "ready", snapshotId: null, offScript: false, url: null, warning: null, error: null, embedProblem: "The product listens on more than one port." } });
+  for (const port of [0, 70000, 1.5, "4000"]) assert.equal(parseServerMessage(JSON.stringify({ ...base, embed: { port } }))?.type === "status" && "embed" in ((parseServerMessage(JSON.stringify({ ...base, embed: { port } })) as { status: object }).status), false, String(port));
+});
+
 test("the browser keeps its own shortcuts: reload, find, print, save, zoom, the address bar and devtools", () => {
   const browser = [
     press("F5", "F5"),

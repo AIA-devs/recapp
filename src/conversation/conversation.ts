@@ -1,10 +1,11 @@
-import type { AnswerDelta, PlayerSeek, Question, QuestionStatus, StreamClosed } from "../ask/types.js";
+import type { AnswerDelta, PlayerSeek, Question, QuestionStatus, StreamClosed, VisualPointing } from "../ask/types.js";
 import type { PlayerStatus } from "../player/controller.js";
 
 export type StreamMessage =
   | { event: "question"; data: Question }
   | { event: "answer"; data: AnswerDelta }
   | { event: "player"; data: PlayerSeek }
+  | { event: "visual"; data: VisualPointing }
   | { event: "closed"; data: StreamClosed };
 
 export type AnswerChange =
@@ -64,6 +65,14 @@ export function parseStreamMessage(event: string, data: string): StreamMessage |
   }
   if (event === "player") {
     return isObject(parsed) && typeof parsed.seek === "number" && Number.isFinite(parsed.seek) ? { event, data: { seek: parsed.seek } } : null;
+  }
+  if (event === "visual") {
+    if (!isObject(parsed)) return null;
+    const { id, call, pointIndex, ids, text, time } = parsed;
+    const whole = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
+    if (typeof id !== "string" || !whole(call) || !whole(pointIndex) || !Array.isArray(ids) || ids.length === 0 || !ids.every((item) => typeof item === "string")) return null;
+    if (time !== null && (typeof time !== "number" || !Number.isFinite(time))) return null;
+    return { event, data: { id, call, pointIndex, ids: ids as string[], text: typeof text === "string" ? text : "", time } };
   }
   if (event === "closed") return isObject(parsed) && parsed.reason === "replaced" ? { event, data: { reason: "replaced" } } : null;
   return null;

@@ -16,9 +16,16 @@ export interface EmbedSettings {
   gate: EmbedGate;
   host: string;
   port: number;
+  holdMs?: number;
+  slowPageMs?: number;
 }
 
 export type EmbedStarter = (productUrl: string, onUse: () => void) => Promise<EmbedProxy>;
+
+export function wantedPort(raw: string | undefined): number | undefined {
+  const port = Number(raw);
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : undefined;
+}
 
 export function embedProxies(settings: EmbedSettings): EmbedStarter {
   return (productUrl, onUse) =>
@@ -29,5 +36,8 @@ export function embedProxies(settings: EmbedSettings): EmbedStarter {
       admit: (req) => settings.gate.viewer(req),
       driver: (stageOrigin) => driverSource(stageOrigin),
       onUse,
+      holdMs: settings.holdMs,
+      slowPageMs: settings.slowPageMs,
+      port: wantedPort(process.env.RECAPP_EMBED_PORT),
     });
 }

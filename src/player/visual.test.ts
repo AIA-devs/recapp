@@ -3,7 +3,10 @@ import { test } from "node:test";
 import { buildTimeline, type Beat, type Point, type PointScene, type Presentation, type Snapshot } from "../presentation.js";
 import { diagramOf, frameAt, showOf, type SceneFrame } from "./frame.js";
 import { at, DIAGRAM, say, segmentOf } from "./testing.js";
-import { placeReportOf, PLAY_WINDOW_MS, selectedElementOf, selectionAfter, selectionReportOf, VisualPlace, VisualSelection, visualMove, visualStepAt } from "./visual.js";
+import { FrameClock } from "./clock.js";
+import { PlayerController } from "./controller.js";
+import { TestFrames } from "./testing.js";
+import { placeReportOf, PLAY_WINDOW_MS, pointWith, selectedElementOf, selectionAfter, selectionReportOf, visualOnScreen, VisualPlace, VisualPointer, VisualSelection, visualMove, visualStepAt, type Pointing, type PointingResult } from "./visual.js";
 
 const show = (step: number): Beat => ({ kind: "show", text: `Step ${step + 1}`, action: "", find: "", role: "", query: "", value: "", step });
 const open: Beat = { kind: "do", text: "Open the board", action: "goto", find: "", role: "", query: "", value: "/" };
@@ -112,6 +115,13 @@ test("a seek while paused draws the step settled again, even when the step stays
   assert.equal(visualMove(1, frameOf(1, 9000), 12000, true, true), null);
 });
 
+test("playing again returns the visual from the viewer's own view to the step it is at", () => {
+  assert.deepEqual(visualMove(1, frameOf(1, 9000), 12000, true, false, true), { step: 1, animate: false });
+  assert.deepEqual(visualMove(-1, frameOf(-1, 3000), 3500, true, false, true), { step: -1, animate: false });
+  assert.equal(visualMove(1, frameOf(1, 9000), 12000, false, false, true), null);
+  assert.deepEqual(visualMove(0, frameOf(1, 9000), 9100, true, false, true), { step: 1, animate: true });
+});
+
 test("a selection belongs to the point whose visual it was made in", () => {
   const selection = new VisualSelection();
   let changes = 0;
@@ -192,4 +202,132 @@ test("a place from the library is read field by field, and no open node is no pl
   assert.equal(placeReportOf({ openPath: [], byViewer: true }), null);
   assert.equal(placeReportOf(null), null);
   assert.equal(placeReportOf("api"), null);
+});
+
+function pointed(time = 3000) {
+  const drawn = showWith([{ title: "Page", relatesTo: [], beats: [open, say("A page.")], visual: none }, drawnPoint()], [page]);
+  const frames = new TestFrames();
+  const player = new PlayerController(drawn.timeline, new FrameClock(frames), { time });
+  const pointer = new VisualPointer(player);
+  const seen: (Pointing | null)[] = [];
+  pointer.subscribe(() => seen.push(pointer.get()));
+  return { drawn, frames, player, pointer, seen };
+}
+
+test("says whether the visual of a point is on the screen at a moment", () => {
+  const { drawn } = pointed();
+  const inPage = drawn.timeline.points[0]?.start ?? 0;
+  const inVisual = drawn.timeline.points[1]?.start ?? 0;
+  assert.equal(visualOnScreen(drawn, inPage + 10, 1), false);
+  assert.equal(visualOnScreen(drawn, inVisual, 1), true);
+  assert.equal(visualOnScreen(drawn, drawn.timeline.duration, 1), true);
+  assert.equal(visualOnScreen(drawn, inVisual + 10, 0), false);
+});
+
+test("keeps the pointing while the show stays paused at its moment, and tells who asked what was pointed at once", () => {
+  const { pointer, seen } = pointed();
+  const results: PointingResult[] = [];
+  assert.equal(pointer.get(), null);
+  assert.equal(pointer.show({ pointIndex: 1, ids: ["api", "db"], text: "Here" }, (result) => results.push(result)), true);
+  const first = pointer.get();
+  assert.deepEqual(first, { serial: 1, pointIndex: 1, ids: ["api", "db"], text: "Here" });
+  assert.deepEqual(seen, [first]);
+  pointer.report(7, { drawn: true, applied: [], skipped: [] });
+  assert.deepEqual(results, []);
+  pointer.report(1, { drawn: true, applied: ["api"], skipped: [{ id: "db", reason: "hidden" }] });
+  pointer.report(1, { drawn: true, applied: [], skipped: [] });
+  assert.deepEqual(results, [{ drawn: true, applied: ["api"], skipped: [{ id: "db", reason: "hidden" }] }]);
+  assert.equal(pointer.get(), first);
+});
+
+test("a second pointing replaces the first, and its report is its own", () => {
+  const { pointer, seen } = pointed();
+  const results: string[] = [];
+  pointer.show({ pointIndex: 1, ids: ["api"], text: "" }, () => results.push("first"));
+  pointer.show({ pointIndex: 1, ids: ["db"], text: "Rows" }, () => results.push("second"));
+  assert.deepEqual(pointer.get(), { serial: 2, pointIndex: 1, ids: ["db"], text: "Rows" });
+  pointer.report(1, { drawn: true, applied: ["api"], skipped: [] });
+  assert.deepEqual(results, []);
+  pointer.report(2, { drawn: true, applied: ["db"], skipped: [] });
+  assert.deepEqual(results, ["second"]);
+  assert.equal(seen.length, 2);
+  assert.equal(pointer.show({ pointIndex: 1, ids: [], text: "" }), false);
+  assert.equal(pointer.get()?.serial, 2);
+});
+
+test("removes the pointing when the show goes on, when the viewer seeks, and when asked to", () => {
+  const playing = pointed();
+  playing.pointer.show({ pointIndex: 1, ids: ["api"], text: "" });
+  playing.player.play();
+  assert.equal(playing.pointer.get(), null);
+  assert.equal(playing.pointer.show({ pointIndex: 1, ids: ["api"], text: "" }), false, "nothing is pointed at while the show plays");
+  assert.equal(playing.pointer.get(), null);
+
+  const sought = pointed();
+  sought.pointer.show({ pointIndex: 1, ids: ["api"], text: "" });
+  sought.player.pause();
+  assert.notEqual(sought.pointer.get(), null, "a pause that changes nothing keeps it");
+  sought.player.seek(3200);
+  assert.equal(sought.pointer.get(), null);
+  sought.player.seek(4000);
+  sought.pointer.show({ pointIndex: 1, ids: ["db"], text: "" });
+  assert.equal(sought.pointer.get()?.serial, 2, "pointing after the player was brought to the visual stays");
+  sought.player.seek(4000);
+  assert.notEqual(sought.pointer.get(), null);
+
+  const cleared = pointed();
+  const results: PointingResult[] = [];
+  cleared.pointer.show({ pointIndex: 1, ids: ["api"], text: "" }, (result) => results.push(result));
+  cleared.pointer.clear();
+  cleared.pointer.clear();
+  assert.deepEqual(cleared.seen, [{ serial: 1, pointIndex: 1, ids: ["api"], text: "" }, null]);
+  cleared.pointer.report(1, { drawn: true, applied: ["api"], skipped: [] });
+  assert.deepEqual(results, []);
+
+  const gone = pointed();
+  gone.pointer.show({ pointIndex: 1, ids: ["api"], text: "" });
+  gone.pointer.destroy();
+  gone.player.play();
+  assert.equal(gone.pointer.get(), null);
+  assert.equal(gone.seen.length, 1);
+});
+
+function fakeViz(drawn: string[], hiddenUntilReturned: string[] = []) {
+  const calls: string[] = [];
+  let returned = false;
+  return {
+    calls,
+    viz: {
+      step: 2,
+      setStep(step: number) {
+        calls.push(`setStep ${step}`);
+        returned = true;
+      },
+      point(ids: readonly string[], options: { text?: string; zoom?: boolean }) {
+        calls.push(`point ${ids.join(",")} ${JSON.stringify(options)}`);
+        const visible = (id: string) => drawn.includes(id) || (returned && hiddenUntilReturned.includes(id));
+        return { applied: ids.filter(visible), skipped: ids.filter((id) => !visible(id)).map((id) => ({ id, reason: "hidden" })) };
+      },
+      clearPoint() {
+        calls.push("clearPoint");
+      },
+    },
+  };
+}
+
+test("points with a zoom and the text, and clears the pointing it replaces first", () => {
+  const first = fakeViz(["api"]);
+  assert.deepEqual(pointWith(first.viz, { serial: 1, pointIndex: 1, ids: ["api"], text: "Here" }, false), { drawn: true, applied: ["api"], skipped: [] });
+  assert.deepEqual(first.calls, ['point api {"text":"Here","zoom":true}']);
+  const second = fakeViz(["api", "db"]);
+  pointWith(second.viz, { serial: 2, pointIndex: 1, ids: ["db"], text: "" }, true);
+  assert.deepEqual(second.calls, ["clearPoint", 'point db {"zoom":true}']);
+});
+
+test("returns the picture to its step when the viewer's own view hides what is pointed at", () => {
+  const opened = fakeViz(["limit"], ["mail"]);
+  assert.deepEqual(pointWith(opened.viz, { serial: 1, pointIndex: 1, ids: ["mail"], text: "" }, false), { drawn: true, applied: ["mail"], skipped: [] });
+  assert.deepEqual(opened.calls, ['point mail {"zoom":true}', "setStep 2", 'point mail {"zoom":true}']);
+  const never = fakeViz(["limit"]);
+  assert.deepEqual(pointWith(never.viz, { serial: 1, pointIndex: 1, ids: ["mail", "limit"], text: "" }, false), { drawn: true, applied: ["limit"], skipped: [{ id: "mail", reason: "hidden" }] });
 });

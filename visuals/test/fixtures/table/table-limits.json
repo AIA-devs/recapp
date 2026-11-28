@@ -1,0 +1,349 @@
+{
+  "version": 1,
+  "id": "table-limits",
+  "template": "table",
+  "title": "Seat billing: users and invoices at the recommended limits",
+  "summary": "Two tables of six columns and eight rows each, with values near 24 characters.",
+  "tables": [
+    {
+      "id": "users",
+      "label": "users",
+      "columns": [
+        {
+          "id": "id",
+          "label": "id",
+          "sublabel": "uuid",
+          "align": "left"
+        },
+        {
+          "id": "email",
+          "label": "email",
+          "sublabel": "text NOT NULL"
+        },
+        {
+          "id": "plan",
+          "label": "plan",
+          "sublabel": "text"
+        },
+        {
+          "id": "seats",
+          "label": "seats",
+          "sublabel": "integer",
+          "align": "right"
+        },
+        {
+          "id": "created-at",
+          "label": "created_at",
+          "sublabel": "timestamptz"
+        }
+      ],
+      "rows": [
+        {
+          "id": "u1",
+          "cells": {
+            "id": "7c1e0a2b-90f1",
+            "email": "ana.lopez@example.com",
+            "plan": "free",
+            "seats": 1,
+            "created-at": "2026-01-10 09:30"
+          }
+        },
+        {
+          "id": "u2",
+          "cells": {
+            "id": "7c1e1a2b-90f1",
+            "email": "ben.okafor@example.com",
+            "plan": "team",
+            "seats": 12,
+            "created-at": "2026-02-11 09:31"
+          }
+        },
+        {
+          "id": "u3",
+          "cells": {
+            "id": "7c1e2a2b-90f1",
+            "email": "chen.wei@example.com",
+            "plan": "team",
+            "seats": 4,
+            "created-at": "2026-03-12 09:32"
+          }
+        },
+        {
+          "id": "u4",
+          "cells": {
+            "id": "7c1e3a2b-90f1",
+            "email": "dora.ivanova@example.com",
+            "plan": "enterprise",
+            "seats": 250,
+            "created-at": "2026-04-13 09:33"
+          }
+        },
+        {
+          "id": "u5",
+          "cells": {
+            "id": "7c1e4a2b-90f1",
+            "email": "eli.cohen@example.com",
+            "plan": "free",
+            "seats": 1,
+            "created-at": "2026-05-14 09:34"
+          }
+        },
+        {
+          "id": "u6",
+          "cells": {
+            "id": "7c1e5a2b-90f1",
+            "email": "fay.nguyen@example.com",
+            "plan": "team",
+            "seats": 8,
+            "created-at": "2026-06-15 09:35"
+          }
+        }
+      ]
+    },
+    {
+      "id": "invoices",
+      "label": "invoices",
+      "columns": [
+        {
+          "id": "id",
+          "label": "id",
+          "align": "right"
+        },
+        {
+          "id": "user",
+          "label": "user_id",
+          "sublabel": "uuid"
+        },
+        {
+          "id": "amount",
+          "label": "amount",
+          "sublabel": "numeric(10,2)",
+          "align": "right"
+        },
+        {
+          "id": "currency",
+          "label": "currency",
+          "sublabel": "char(3)"
+        },
+        {
+          "id": "status",
+          "label": "status",
+          "sublabel": "text"
+        },
+        {
+          "id": "issued",
+          "label": "issued_on",
+          "sublabel": "date"
+        }
+      ],
+      "rows": [
+        {
+          "id": "i1",
+          "cells": {
+            "id": 9001,
+            "user": "7c1e0a2b-90f1",
+            "amount": 0,
+            "currency": "EUR",
+            "status": "void",
+            "issued": "2026-01-28"
+          }
+        },
+        {
+          "id": "i2",
+          "cells": {
+            "id": 9002,
+            "user": "7c1e1a2b-90f1",
+            "amount": 1188.0,
+            "currency": "EUR",
+            "status": "paid",
+            "issued": "2026-02-28"
+          }
+        },
+        {
+          "id": "i3",
+          "cells": {
+            "id": 9003,
+            "user": "7c1e2a2b-90f1",
+            "amount": 396.5,
+            "currency": "EUR",
+            "status": "paid",
+            "issued": "2026-03-28"
+          }
+        },
+        {
+          "id": "i4",
+          "cells": {
+            "id": 9004,
+            "user": "7c1e3a2b-90f1",
+            "amount": 24750,
+            "currency": "EUR",
+            "status": "open",
+            "issued": "2026-04-28"
+          }
+        },
+        {
+          "id": "i5",
+          "cells": {
+            "id": 9005,
+            "user": "7c1e4a2b-90f1",
+            "amount": 0,
+            "currency": "EUR",
+            "status": "void",
+            "issued": "2026-05-28"
+          }
+        },
+        {
+          "id": "i6",
+          "cells": {
+            "id": 9006,
+            "user": "7c1e5a2b-90f1",
+            "amount": 792,
+            "currency": "EUR",
+            "status": "paid",
+            "issued": "2026-06-28"
+          }
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "title": "The tables before the migration",
+      "say": "Users and their invoices before the change."
+    },
+    {
+      "title": "A column for the seat price",
+      "apply": [
+        {
+          "table": "users",
+          "addColumn": {
+            "id": "seat-price",
+            "label": "seat_price",
+            "sublabel": "numeric(8,2)",
+            "align": "right"
+          },
+          "fill": 9.9
+        }
+      ],
+      "focus": [
+        "users.seat-price"
+      ]
+    },
+    {
+      "title": "Two new users sign up",
+      "apply": [
+        {
+          "table": "users",
+          "insert": {
+            "id": "u7",
+            "cells": {
+              "id": "7c1e6a2b-90f1",
+              "email": "gus.harring@example.com",
+              "plan": "team",
+              "seats": 3,
+              "created-at": "2026-07-01 10:00",
+              "seat-price": 9.9
+            }
+          }
+        },
+        {
+          "table": "users",
+          "insert": {
+            "id": "u8",
+            "cells": {
+              "id": "7c1e7a2b-90f1",
+              "email": "hana.yamamo@example.com",
+              "plan": "free",
+              "seats": 1,
+              "created-at": "2026-07-02 11:15",
+              "seat-price": 0
+            }
+          }
+        }
+      ],
+      "callout": [
+        {
+          "at": "users#u7",
+          "text": "Inserted by the sign-up handler"
+        },
+        {
+          "at": "users#u8.seat-price",
+          "text": "Free plans pay nothing per seat"
+        },
+        {
+          "at": "users.seat-price",
+          "text": "Filled with 9.9 for every existing user"
+        }
+      ]
+    },
+    {
+      "title": "Invoices are recomputed",
+      "apply": [
+        {
+          "table": "invoices",
+          "update": "i2",
+          "cells": {
+            "amount": 118.8,
+            "status": "open"
+          }
+        },
+        {
+          "table": "invoices",
+          "update": "i4",
+          "cells": {
+            "amount": 2475
+          }
+        },
+        {
+          "table": "invoices",
+          "insert": {
+            "id": "i7",
+            "cells": {
+              "id": 9007,
+              "user": "7c1e6a2b-90f1",
+              "amount": 29.7,
+              "currency": "EUR",
+              "status": "open",
+              "issued": "2026-07-28"
+            }
+          }
+        },
+        {
+          "table": "invoices",
+          "insert": {
+            "id": "i8",
+            "cells": {
+              "id": 9008,
+              "user": "7c1e7a2b-90f1",
+              "amount": 0,
+              "currency": "EUR",
+              "status": "void",
+              "issued": "2026-07-28"
+            }
+          }
+        }
+      ],
+      "focus": [
+        "invoices"
+      ]
+    },
+    {
+      "title": "Void invoices are deleted",
+      "apply": [
+        {
+          "table": "invoices",
+          "delete": "i1"
+        },
+        {
+          "table": "invoices",
+          "delete": "i5"
+        }
+      ],
+      "mark": {
+        "users.seat-price": "none",
+        "users#u7": "none",
+        "users#u8": "none"
+      }
+    }
+  ]
+}

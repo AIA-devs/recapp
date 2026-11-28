@@ -11,9 +11,9 @@ import type { Recap } from "../recap.js";
 import { QUESTIONS_FILE, RESTARTED } from "./book.js";
 import { SseReader, type SseFrame } from "./events.js";
 import { ENDPOINT_VARIABLE, TOKEN_VARIABLE } from "./mcp.js";
-import { askRoutes, loopbackHost, notReady, parseQuestion, RequestError } from "./routes.js";
+import { askRoutes, loopbackHost, notReady, parsePointed, parseQuestion, RequestError } from "./routes.js";
 import type { LivePageSource } from "./service.js";
-import { FakeLivePage, sampleRecap } from "./testing.js";
+import { FakeLivePage, sampleRecap, visualRecap } from "./testing.js";
 import type { Moment, Question } from "./types.js";
 
 const at: Moment = { time: 7300, pointIndex: 1, beatIndex: 1, snapshotId: 1, url: "http://localhost:4870/" };
@@ -89,6 +89,7 @@ interface Setup {
   maxWaiting?: number;
   streamsPerRecap?: number;
   maxStreams?: number;
+  pointedWaitMs?: number;
 }
 
 async function setup(options: Setup = {}) {
@@ -124,6 +125,7 @@ async function setup(options: Setup = {}) {
     maxWaiting: options.maxWaiting,
     streamsPerRecap: options.streamsPerRecap,
     maxStreams: options.maxStreams,
+    pointedWaitMs: options.pointedWaitMs,
   });
   const base = `http://127.0.0.1:${port}/api/recaps/abcd1234`;
 
@@ -211,7 +213,7 @@ test("answers a question as a stream and keeps it with the recap", async () => {
   assert.equal(call.options.copyId, "copy-session");
   assert.equal(call.options.model, "sonnet");
   assert.deepEqual(call.options.toolServers, { recapp: { command: process.execPath, args: ["/opt/recapp/cli.js", "mcp"] } });
-  assert.deepEqual(call.options.allowedTools, ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__continue_show", "mcp__recapp__record_change"]);
+  assert.deepEqual(call.options.allowedTools, ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__continue_show", "mcp__recapp__record_change"]);
   assert.match(call.options.env?.[TOKEN_VARIABLE] ?? "", /^[a-f0-9]{64}$/);
   assert.equal(call.options.env?.[ENDPOINT_VARIABLE], `http://127.0.0.1:${(servers[servers.length - 1]?.address() as AddressInfo).port}/internal/recaps/abcd1234/questions/${id}/tools`);
   stream.close();
@@ -840,5 +842,93 @@ test("refuses a selected element that is not inside the innermost open node, and
     [["api", "store"], "api"],
   ] as const) {
     assert.throws(() => ask([...openPath], id), /"at.selected" is not inside the innermost node of "at.openPath"/);
+  }
+});
+
+test("sends a pointing of the copy to the page, waits for what the page really pointed at, and tells the copy", async () => {
+  const root = await mkdtemp(join(tmpdir(), "recapp-ask-"));
+  const { adapter, ask, events, base } = await setup({ root, recaps: [visualRecap("abcd1234", root)], pointedWaitMs: 150 });
+  const inVisual: Moment = { time: 9000, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null };
+  const results: { text: string; isError: boolean }[] = [];
+  const stream = await events();
+  const reported: number[] = [];
+  const report = async (id: string, body: unknown, headers: Record<string, string> = {}) =>
+    (await fetch(`${base}/questions/${id}/pointed`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) })).status;
+  adapter.script = async (prompt, options) => {
+    const call = async (args: object) => {
+      const response = await fetch(options.env?.[ENDPOINT_VARIABLE] ?? "", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${options.env?.[TOKEN_VARIABLE] ?? ""}` },
+        body: JSON.stringify({ name: "point_at_visual", arguments: args }),
+      });
+      results.push((await response.json()) as { text: string; isError: boolean });
+    };
+    assert.match(prompt, /- limit: function node "Rate limit"/);
+    assert.match(prompt, /call point_at_visual with its id from the lists of elements below/);
+    const answered = (number: number) => stream.until(() => stream.frames.filter((frame) => frame.event === "visual").length >= number);
+    const first = call({ ids: ["limit", "mail"], text: "Three a minute" });
+    await answered(1);
+    const sent = stream.frames.find((frame) => frame.event === "visual")?.data as { id: string; call: number };
+    reported.push(await report(sent.id, { call: sent.call + 5, state: "pointed", applied: ["limit"], skipped: [] }));
+    reported.push(await report(sent.id, { call: sent.call, state: "sideways", applied: [], skipped: [] }));
+    reported.push(await report(sent.id, { call: sent.call, state: "pointed", applied: ["limit"], skipped: [] }, { origin: "http://evil.example" }));
+    reported.push(await report(sent.id, { call: sent.call, state: "pointed", applied: ["limit", "board"], skipped: [{ id: "mail", reason: "hidden" }, { id: "x", reason: "unknown" }] }));
+    await first;
+    reported.push(await report(sent.id, { call: sent.call, state: "pointed", applied: ["limit"], skipped: [] }));
+    await call({ ids: ["nowhere"] });
+    const second = call({ ids: ["api"] });
+    await answered(2);
+    await second;
+    options.onText("It lets three votes a minute through.");
+  };
+  const id = await ask("What does the rate limit do?", inVisual);
+  await stream.until(() => stream.finished(id));
+
+  const sent = stream.frames.filter((frame) => frame.event === "visual").map((frame) => frame.data);
+  assert.deepEqual(sent, [
+    { id, call: 1, pointIndex: 1, ids: ["limit", "mail"], text: "Three a minute", time: 9000 },
+    { id, call: 2, pointIndex: 1, ids: ["api"], text: "", time: 9000 },
+  ]);
+  assert.deepEqual(reported, [409, 400, 403, 200, 409]);
+  assert.deepEqual(results[0], {
+    text: 'The viewer now sees the visual of point 2 zoomed in on "Rate limit" (limit), with the pointer saying "Three a minute". Not pointed at, because the picture does not draw it at that step: "Mailer" (mail).',
+    isError: false,
+  });
+  assert.equal(results[1]?.isError, true);
+  assert.match(results[1]?.text ?? "", /has no element "nowhere"/);
+  assert.deepEqual(results[2], { text: 'Sent to the viewer\'s page: the pointer on "Votes API" (api) in the visual of point 2. The page did not confirm that it is on the screen.', isError: false });
+  assert.equal(await report(id, { call: 2, state: "pointed", applied: ["api"], skipped: [] }), 409, "nothing waits once the answer is over");
+  assert.equal(stream.frames.filter((frame) => frame.event === "question" && frame.data.id === id).pop()?.data.actions.length, 0);
+  stream.close();
+});
+
+test("does not wait for a page when none is listening", async () => {
+  const root = await mkdtemp(join(tmpdir(), "recapp-ask-"));
+  const { adapter, ask, routes } = await setup({ root, recaps: [visualRecap("abcd1234", root)], pointedWaitMs: 60_000 });
+  let result: { text: string; isError: boolean } | null = null;
+  adapter.script = async (_prompt, options) => {
+    const response = await fetch(options.env?.[ENDPOINT_VARIABLE] ?? "", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${options.env?.[TOKEN_VARIABLE] ?? ""}` },
+      body: JSON.stringify({ name: "point_at_visual", arguments: { ids: ["api"] } }),
+    });
+    result = (await response.json()) as { text: string; isError: boolean };
+    options.onText("Done.");
+  };
+  await ask("Where is the API?", { time: 9000, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null });
+  await routes.service.idle("abcd1234");
+  assert.deepEqual(result, { text: "No page of the viewer is open right now, so nothing was shown.", isError: true });
+});
+
+test("reads the report of a page and refuses one that is not a report", () => {
+  assert.deepEqual(parsePointed({ call: 3, state: "pointed", applied: ["api", 7], skipped: [{ id: "db", reason: "hidden" }, { reason: "unknown" }, "x"], more: 1 }), {
+    call: 3,
+    state: "pointed",
+    applied: ["api"],
+    skipped: [{ id: "db", reason: "hidden" }],
+  });
+  assert.deepEqual(parsePointed({ call: 0, state: "playing" }), { call: 0, state: "playing", applied: [], skipped: [] });
+  for (const bad of [null, {}, { call: "1", state: "pointed" }, { call: -1, state: "pointed" }, { call: 1 }, { call: 1, state: "done" }]) {
+    assert.throws(() => parsePointed(bad), (error: unknown) => error instanceof RequestError && error.status === 400);
   }
 });

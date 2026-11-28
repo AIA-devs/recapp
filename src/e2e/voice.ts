@@ -414,7 +414,7 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
         .catch(() => false);
       const waited = Date.now() - finishedAt;
       expect(covered, `(${where}) no veil covered the stage before the show went on after the answer`);
-      expect(waited >= 1200 && waited <= 4500, `(${where}) the way back to the show began ${waited} ms after the answer, not about two seconds`);
+      expect(waited >= 900 && waited <= 3800, `(${where}) the way back to the show began ${waited} ms after the answer, not about a second and a half`);
       const goingTo = ((await page.locator('[data-testid="bridge-point"]').innerText().catch(() => "")) || "").trim();
       expect((recap.presentation?.points ?? []).some((point) => point.title === goingTo), `(${where}) the veil names "${goingTo}", which is no point of the show`);
       expect(((await page.locator('[data-testid="bridge-veil"]').innerText().catch(() => "")) || "").toLowerCase().includes(BRIDGE_TITLE.toLowerCase()), `(${where}) the veil does not say "${BRIDGE_TITLE}"`);

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FakeLivePage } from "./testing.js";
-import { allowedToolNames, AnswerTools, beatFrom, NOT_AVAILABLE, productPath, TOOLS, type TakenAction, type ToolContext } from "./tools.js";
+import { FakeLivePage, visualRecap } from "./testing.js";
+import { allowedToolNames, AnswerTools, beatFrom, MAX_POINTED, NOT_AVAILABLE, POINTER_TEXT_CHARS, productPath, TOOLS, type PointedVisual, type PointingOutcome, type TakenAction, type ToolContext } from "./tools.js";
 import type { Moment } from "./types.js";
+import { libraryDescribe, showVisuals } from "./visual.js";
 
 const at: Moment = { time: 7300, pointIndex: 1, beatIndex: 1, snapshotId: 1, url: "http://localhost:4870/" };
 const PRODUCT = "http://localhost:4870";
@@ -24,9 +25,9 @@ function tools(live: FakeLivePage | null, moment: Moment = at) {
 test("offers the answer tools under the recapp server", () => {
   assert.deepEqual(
     TOOLS.map((tool) => tool.name),
-    ["look_at_page", "act_on_page", "point_at_moment", "continue_show", "record_change"],
+    ["look_at_page", "act_on_page", "point_at_moment", "point_at_visual", "continue_show", "record_change"],
   );
-  assert.deepEqual(allowedToolNames(), ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__continue_show", "mcp__recapp__record_change"]);
+  assert.deepEqual(allowedToolNames(), ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__continue_show", "mcp__recapp__record_change"]);
 });
 
 test("continue_show lets the show go on once the reply is said, and is refused where nobody can go on", async () => {
@@ -132,6 +133,21 @@ test("acts on the page with the fields of a do beat, and keeps a picture of the 
   );
 });
 
+test("tells the copy first what an action could not really do, so it does not claim it", async () => {
+  const live = new FakeLivePage();
+  live.note = 'A script cannot open a native list of options, so nothing opened in the page. Do not say the list was opened.\nThe options of the list, in order:\n1. "Standard cleaning" [chosen now]';
+  const { tools: answer } = tools(live);
+  const acted = await answer.call("act_on_page", { action: "click", find: "label", query: "Kind of cleaning", text: "Opens the list" });
+  assert.equal(acted.isError, false);
+  assert.match(acted.text, /^Done: Opens the list\. The page is at [^\n]+\n\nWhat the last action could not do: A script cannot open a native list of options/);
+  assert.match(acted.text, /1\. "Standard cleaning" \[chosen now\]\n\nAddress: /);
+  live.note = null;
+  const looked = await answer.call("look_at_page", {});
+  assert.doesNotMatch(looked.text, /could not do/);
+  const offered = TOOLS.find((tool) => tool.name === "act_on_page")?.description ?? "";
+  assert.match(offered, /never say such a thing opened/);
+});
+
 test("keeps a goto on the product", async () => {
   const live = new FakeLivePage();
   const { tools: answer } = tools(live);
@@ -208,4 +224,109 @@ test("points the viewer at a moment of the show", async () => {
   assert.equal((await answer.call("point_at_moment", { moment: "7 seconds" })).isError, true);
   assert.equal((await answer.call("nothing", {})).isError, true);
   assert.deepEqual(seeks, [7000, 9800]);
+});
+
+async function pointing(moment: Moment, outcome: (sent: PointedVisual) => PointingOutcome = (sent) => ({ call: 1, state: "pointed", applied: sent.ids, skipped: [] })) {
+  const recap = visualRecap();
+  const sent: PointedVisual[] = [];
+  const context: ToolContext = {
+    live: null,
+    at: moment,
+    duration: recap.timeline?.duration ?? 0,
+    productUrl: PRODUCT,
+    onAction: () => {},
+    onSeek: () => {},
+    visuals: showVisuals(recap.presentation, await libraryDescribe()),
+    timeline: recap.timeline,
+    onPointVisual: async (request) => {
+      sent.push(request);
+      return outcome(request);
+    },
+  };
+  const segment = (pointIndex: number, step: number) => recap.timeline?.segments.find((candidate) => candidate.pointIndex === pointIndex && candidate.visualStep === step) ?? assert.fail("no such step in the show");
+  return { answer: new AnswerTools(context), sent, segment };
+}
+
+const inVisual: Moment = { time: 9000, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null };
+const before: Moment = { time: 500, pointIndex: 0, beatIndex: 0, snapshotId: 0, url: "http://localhost:4870/" };
+
+test("points at elements of the visual of the question's moment and says what the viewer sees", async () => {
+  const { answer, sent } = await pointing(inVisual);
+  assert.deepEqual(await answer.call("point_at_visual", { ids: ["limit"], text: "  Three votes\n a minute " }), {
+    text: 'The viewer now sees the visual of point 2 zoomed in on "Rate limit" (limit), with the pointer saying "Three votes a minute".',
+    isError: false,
+  });
+  assert.deepEqual(sent, [{ pointIndex: 1, ids: ["limit"], text: "Three votes a minute", time: 9000 }]);
+  assert.deepEqual(await answer.call("point_at_visual", { ids: ["api", "api", " mail "] }), {
+    text: 'The viewer now sees the visual of point 2 zoomed in on "Votes API" (api), "Mailer" (mail), with the pointer.',
+    isError: false,
+  });
+  assert.deepEqual(sent[1], { pointIndex: 1, ids: ["api", "mail"], text: "", time: 9000 });
+  const long = await answer.call("point_at_visual", { ids: ["api"], text: "x".repeat(300) });
+  assert.equal(long.isError, false);
+  assert.equal(sent[2]?.text.length, POINTER_TEXT_CHARS);
+});
+
+test("refuses ids the visual does not have and lists the ones it has", async () => {
+  const { answer, sent } = await pointing(inVisual);
+  const unknown = await answer.call("point_at_visual", { ids: ["rate-limit", "api"] });
+  assert.equal(unknown.isError, true);
+  assert.equal(
+    unknown.text,
+    'The visual of point 2 has no element "rate-limit". The elements of the visual of point 2: board ("Idea board"), api ("Votes API"), limit ("Rate limit"), store ("votes.json"), limit->store ("Rate limit → votes.json"), mail ("Mailer"), board->api ("vote"), notify ("notify"), server ("Server").',
+  );
+  const elsewhere = await answer.call("point_at_visual", { ids: ["limit"], point: 3 });
+  assert.equal(elsewhere.isError, true);
+  assert.match(elsewhere.text, /^The visual of point 3 has no element "limit"\. The elements of the visual of point 3: mail \("Mailer"\), inbox \("Inbox"\), mail->inbox /);
+  const noVisual = await answer.call("point_at_visual", { ids: ["api"], point: 1 });
+  assert.deepEqual(noVisual, { text: "Point 1 has no animated visual to point at. The points that have one: 2, 3.", isError: true });
+  for (const ids of [undefined, [], "api", [7], [" "]]) {
+    const bad = await answer.call("point_at_visual", { ids });
+    assert.equal(bad.isError, true);
+    assert.match(bad.text, /"ids" must be a list/);
+  }
+  const many = await answer.call("point_at_visual", { ids: ["board", "api", "limit", "store", "mail", "notify", "server"] });
+  assert.deepEqual(many, { text: `Point at no more than ${MAX_POINTED} elements at once.`, isError: true });
+  assert.equal((await answer.call("point_at_visual", { ids: ["api"], text: 5 })).isError, true);
+  assert.deepEqual(sent, []);
+});
+
+test("finds the visual by its elements when the question was asked at a point without one, and brings the player there", async () => {
+  const { answer, sent, segment } = await pointing(before);
+  const result = await answer.call("point_at_visual", { ids: ["inbox"] });
+  assert.equal(result.text, 'The viewer now sees the visual of point 3 zoomed in on "Inbox" (inbox), with the pointer.');
+  assert.deepEqual(sent[0], { pointIndex: 2, ids: ["inbox"], text: "", time: segment(2, 0).start });
+  await answer.call("point_at_visual", { ids: ["limit"] });
+  assert.deepEqual(sent[1], { pointIndex: 1, ids: ["limit"], text: "", time: segment(1, 2).start });
+  await answer.call("point_at_visual", { ids: ["mail"], point: 3 });
+  assert.equal(sent[2]?.pointIndex, 2);
+  const nowhere = await answer.call("point_at_visual", { ids: ["rate-limit"] });
+  assert.equal(nowhere.isError, true);
+  assert.match(nowhere.text, /^No visual of this show has an element "rate-limit"\. The elements of the visual of point 2: board .* The elements of the visual of point 3: mail /);
+  assert.equal(sent.length, 3);
+});
+
+test("tells the copy what the page reported, never more", async () => {
+  const told = async (outcome: (sent: PointedVisual) => PointingOutcome) => (await pointing(inVisual, outcome)).answer.call("point_at_visual", { ids: ["api", "mail"], text: "Here" });
+  assert.deepEqual(await told(() => ({ call: 1, state: "pointed", applied: ["api"], skipped: [{ id: "mail", reason: "hidden" }] })), {
+    text: 'The viewer now sees the visual of point 2 zoomed in on "Votes API" (api), with the pointer saying "Here". Not pointed at, because the picture does not draw it at that step: "Mailer" (mail).',
+    isError: false,
+  });
+  assert.deepEqual(await told(() => ({ call: 1, state: "pointed", applied: [], skipped: [] })), {
+    text: 'Nothing was pointed at: the picture does not draw "Votes API" (api), "Mailer" (mail) at the step the viewer sees.',
+    isError: true,
+  });
+  assert.deepEqual(await told(() => ({ call: 1, state: "playing", applied: [], skipped: [] })), { text: "The viewer's show is playing again, so nothing was pointed at.", isError: true });
+  assert.deepEqual(await told(() => ({ call: 1, state: "failed", applied: [], skipped: [] })), { text: "The viewer's page could not draw the visual of point 2, so nothing was pointed at.", isError: true });
+  assert.deepEqual(await told(() => "unconfirmed"), {
+    text: 'Sent to the viewer\'s page: the pointer on "Votes API" (api), "Mailer" (mail) in the visual of point 2. The page did not confirm that it is on the screen.',
+    isError: false,
+  });
+  assert.deepEqual(await told(() => "no page"), { text: "No page of the viewer is open right now, so nothing was shown.", isError: true });
+  assert.deepEqual(await told(() => "no answer"), { text: "The question is no longer being answered, so nothing was pointed at.", isError: true });
+});
+
+test("has nothing to point at in a show without a visual", async () => {
+  const { tools: answer } = tools(null);
+  assert.deepEqual(await answer.call("point_at_visual", { ids: ["api"] }), { text: "This show has no animated visual with elements that can be pointed at.", isError: true });
 });

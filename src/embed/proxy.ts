@@ -1,13 +1,21 @@
 import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, type OutgoingHttpHeaders, type Server, type ServerResponse } from "node:http";
 import { connect, type AddressInfo, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
-import { DRIVER_PATH } from "./protocol.js";
+import { ALIVE_PATH, DRIVER_PATH, STALLED_MARK } from "./protocol.js";
 
 const HOP_HEADERS = new Set(["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer", "proxy-authorization", "proxy-authenticate"]);
 const RECAPP_COOKIE = /^recapp_key_/;
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const LOCAL_NAMES = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 const MAX_PAGE_BYTES = 16 * 1024 * 1024;
+const MAX_REPLAYED_BYTES = 4 * 1024 * 1024;
+const MAX_WRAPPED_BYTES = 512 * 1024;
+const HOLD_MS = 8000;
+const SLOW_PAGE_MS = 25_000;
+const RETRY_GAP_MS = 150;
+const ALIVE_LIMIT_MS = 1000;
+const NEVER_SENT = new Set(["ECONNREFUSED", "ENOTFOUND", "EHOSTUNREACH", "ENETUNREACH", "EADDRNOTAVAIL"]);
+const READABLE = /^(text\/(?!html)|application\/(json|xml|[a-z0-9.+-]*\+(json|xml))\b)/i;
 
 export type Admission = { allowed: true } | { allowed: false; status: number; message: string };
 
@@ -18,6 +26,9 @@ export interface EmbedProxyOptions {
   admit(req: IncomingMessage): Admission;
   driver(stageOrigin: string): string;
   onUse?: () => void;
+  holdMs?: number;
+  slowPageMs?: number;
+  port?: number;
 }
 
 export interface EmbedProxy {
@@ -77,6 +88,27 @@ export function cookieForProxy(cookie: string): string {
     .replace(/;\s*samesite=none/gi, "; SameSite=Lax");
 }
 
+function escaped(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+export function isNavigation(req: Pick<IncomingMessage, "headers">): boolean {
+  const mode = req.headers["sec-fetch-mode"];
+  if (mode !== undefined) return mode === "navigate";
+  return req.headers["upgrade-insecure-requests"] === "1";
+}
+
+export function stalledPage(reason: string): string {
+  const tag = `<script src="${DRIVER_PATH}"></script>`;
+  const style = "html,body{height:100%;margin:0}body{display:flex;align-items:center;justify-content:center;font:16px/1.5 system-ui,sans-serif;color:#555;background:#f6f6f4}p{max-width:32em;padding:0 24px;text-align:center}";
+  return `<!doctype html><html ${STALLED_MARK}="${escaped(reason)}"><head><meta charset="utf-8">${tag}<title>The product is not answering</title><style>${style}</style></head><body><p>The product is not answering yet. This page opens it by itself as soon as it does.</p></body></html>`;
+}
+
+export function readablePage(text: string, type: string, address: string): string {
+  const tag = `<script src="${DRIVER_PATH}"></script>`;
+  return `<!doctype html><html><head><meta charset="utf-8">${tag}<title>${escaped(address)}</title></head><body><pre data-recapp-content-type="${escaped(type)}" style="white-space:pre-wrap;word-break:break-word;font:13px/1.5 ui-monospace,monospace;margin:12px">${escaped(text)}</pre></body></html>`;
+}
+
 function hostOf(target: URL): string {
   return target.host;
 }
@@ -127,59 +159,160 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
   let target = new URL(options.target);
   const sockets = new Set<Socket | Duplex>();
 
+  const holdMs = options.holdMs ?? HOLD_MS;
+  const slowPageMs = options.slowPageMs ?? SLOW_PAGE_MS;
+
+  function alive(): Promise<boolean> {
+    const product = target;
+    return new Promise((resolve) => {
+      const probe = connect(Number(product.port || 80), product.hostname.replace(/^\[|\]$/g, ""));
+      const done = (answer: boolean): void => {
+        probe.destroy();
+        resolve(answer);
+      };
+      probe.setTimeout(ALIVE_LIMIT_MS, () => done(false));
+      probe.once("connect", () => done(true));
+      probe.once("error", () => done(false));
+    });
+  }
+
+  function unanswered(req: IncomingMessage, res: ServerResponse, stageOrigin: string, reason: string): void {
+    if (res.headersSent || res.destroyed) return void res.destroy();
+    if (!isNavigation(req)) return refuse(res, 503, `The product is not answering: ${reason}`);
+    const body = Buffer.from(stalledPage(reason));
+    res.writeHead(503, {
+      "content-type": "text/html; charset=utf-8",
+      "content-length": String(body.length),
+      "cache-control": "no-store",
+      "content-security-policy": `frame-ancestors ${stageOrigin}`,
+    });
+    res.end(req.method === "HEAD" ? undefined : body);
+  }
+
+  function pass(req: IncomingMessage, res: ServerResponse, answer: IncomingMessage, product: URL, stageOrigin: string): void {
+    const headers = downstreamHeaders(answer, product, stageOrigin);
+    const type = String(answer.headers["content-type"] ?? "").toLowerCase();
+    const isPage = type.startsWith("text/html") && req.method !== "HEAD";
+    const wrapped = !isPage && req.method === "GET" && isNavigation(req) && READABLE.test(type) && !/attachment/i.test(String(answer.headers["content-disposition"] ?? "")) && Number(answer.headers["content-length"] ?? 0) <= MAX_WRAPPED_BYTES;
+    if (!isPage && !wrapped) {
+      res.writeHead(answer.statusCode ?? 502, headers);
+      res.flushHeaders();
+      answer.pipe(res);
+      return;
+    }
+    if (isPage) options.onUse?.();
+    const limit = wrapped ? MAX_WRAPPED_BYTES : MAX_PAGE_BYTES;
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let passing = false;
+    answer.on("data", (chunk: Buffer) => {
+      if (passing) return void res.write(chunk);
+      chunks.push(chunk);
+      size += chunk.length;
+      if (size > limit) {
+        passing = true;
+        delete headers["content-length"];
+        res.writeHead(answer.statusCode ?? 502, headers);
+        res.write(Buffer.concat(chunks));
+      }
+    });
+    answer.on("end", () => {
+      if (passing) return void res.end();
+      const text = Buffer.concat(chunks).toString("utf8");
+      const body = Buffer.from(wrapped ? readablePage(text, type, req.url ?? "/") : withDriver(text, nonceOf(String(answer.headers["content-security-policy"] ?? ""))));
+      delete headers.etag;
+      if (wrapped) {
+        headers["content-type"] = "text/html; charset=utf-8";
+        headers["content-security-policy"] = `frame-ancestors ${stageOrigin}`;
+        delete headers["content-encoding"];
+      }
+      headers["content-length"] = String(body.length);
+      res.writeHead(answer.statusCode ?? 502, headers);
+      res.end(body);
+    });
+    answer.on("error", () => res.destroy());
+  }
+
+  function forward(req: IncomingMessage, res: ServerResponse, stageOrigin: string, body: Buffer | null): void {
+    const began = Date.now();
+    const path = req.url ?? "/";
+    const safe = SAFE_METHODS.has(req.method ?? "GET");
+    let current: ReturnType<typeof request> | null = null;
+    let retry: NodeJS.Timeout | null = null;
+    let slow: NodeJS.Timeout | null = null;
+    let over = false;
+    const stop = (): void => {
+      over = true;
+      if (retry) clearTimeout(retry);
+      if (slow) clearTimeout(slow);
+    };
+    res.on("close", () => {
+      stop();
+      current?.destroy();
+    });
+    if (isNavigation(req)) {
+      slow = setTimeout(() => {
+        if (over || res.headersSent) return;
+        stop();
+        current?.destroy();
+        unanswered(req, res, stageOrigin, `it took more than ${Math.round(slowPageMs / 1000)} s to answer`);
+      }, slowPageMs);
+    }
+    const attempt = (): void => {
+      const product = target;
+      const upstream = request({ hostname: product.hostname.replace(/^\[|\]$/g, ""), port: product.port || 80, method: req.method, path, headers: upstreamHeaders(req, product) }, (answer) => {
+        if (over) return void answer.destroy();
+        if (slow) clearTimeout(slow);
+        pass(req, res, answer, product, stageOrigin);
+      });
+      current = upstream;
+      upstream.on("error", (error: NodeJS.ErrnoException) => {
+        if (over || upstream !== current) return;
+        if (res.headersSent) return void res.destroy();
+        const replayable = body !== null && (NEVER_SENT.has(error.code ?? "") || safe);
+        if (replayable && Date.now() - began < holdMs) {
+          retry = setTimeout(attempt, RETRY_GAP_MS);
+          return;
+        }
+        stop();
+        unanswered(req, res, stageOrigin, error.code === "ECONNREFUSED" ? "nothing listens at its address" : error.message);
+      });
+      if (body !== null) upstream.end(body);
+      else req.pipe(upstream);
+    };
+    attempt();
+  }
+
   function serve(req: IncomingMessage, res: ServerResponse): void {
     const admission = options.admit(req);
     if (!admission.allowed) return refuse(res, admission.status, admission.message);
     const stageOrigin = stageOriginOf(req.headers.host, options.recappPort);
     if (stageOrigin === null) return refuse(res, 400, "The request does not say which address it was sent to");
-    const path = req.url ?? "/";
-    if (path.split("?")[0] === DRIVER_PATH) {
+    const path = (req.url ?? "/").split("?")[0];
+    if (path === DRIVER_PATH) {
       res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" });
       res.end(options.driver(stageOrigin));
       return;
     }
-    if (!SAFE_METHODS.has(req.method ?? "GET")) options.onUse?.();
-    const product = target;
-    const upstream = request({ hostname: product.hostname.replace(/^\[|\]$/g, ""), port: product.port || 80, method: req.method, path, headers: upstreamHeaders(req, product) }, (answer) => {
-      const headers = downstreamHeaders(answer, product, stageOrigin);
-      const isPage = String(answer.headers["content-type"] ?? "").toLowerCase().startsWith("text/html") && req.method !== "HEAD";
-      if (!isPage) {
-        res.writeHead(answer.statusCode ?? 502, headers);
-        res.flushHeaders();
-        answer.pipe(res);
-        return;
-      }
-      options.onUse?.();
-      const chunks: Buffer[] = [];
-      let size = 0;
-      let passing = false;
-      answer.on("data", (chunk: Buffer) => {
-        if (passing) return void res.write(chunk);
-        chunks.push(chunk);
-        size += chunk.length;
-        if (size > MAX_PAGE_BYTES) {
-          passing = true;
-          delete headers["content-length"];
-          res.writeHead(answer.statusCode ?? 502, headers);
-          res.write(Buffer.concat(chunks));
-        }
+    if (path === ALIVE_PATH) {
+      void alive().then((up) => {
+        res.writeHead(up ? 204 : 503, { "cache-control": "no-store" });
+        res.end();
       });
-      answer.on("end", () => {
-        if (passing) return void res.end();
-        const body = Buffer.from(withDriver(Buffer.concat(chunks).toString("utf8"), nonceOf(String(answer.headers["content-security-policy"] ?? ""))));
-        delete headers.etag;
-        headers["content-length"] = String(body.length);
-        res.writeHead(answer.statusCode ?? 502, headers);
-        res.end(body);
-      });
-      answer.on("error", () => res.destroy());
-    });
-    upstream.on("error", (error) => {
-      if (res.headersSent) res.destroy();
-      else refuse(res, 502, `The product did not answer: ${error.message}`);
-    });
-    res.on("close", () => upstream.destroy());
-    req.pipe(upstream);
+      return;
+    }
+    const safe = SAFE_METHODS.has(req.method ?? "GET");
+    if (!safe) options.onUse?.();
+    const declared = Number(req.headers["content-length"] ?? 0);
+    if (safe && declared === 0 && req.headers["transfer-encoding"] === undefined) {
+      req.resume();
+      return forward(req, res, stageOrigin, Buffer.alloc(0));
+    }
+    if (declared > MAX_REPLAYED_BYTES || req.headers["transfer-encoding"] !== undefined) return forward(req, res, stageOrigin, null);
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => forward(req, res, stageOrigin, Buffer.concat(chunks)));
+    req.on("error", () => res.destroy());
   }
 
   function upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
@@ -222,10 +355,17 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
   });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, options.host, resolve);
-  });
+  const listenOn = (wanted: number) =>
+    new Promise<void>((resolve, reject) => {
+      const failed = (error: Error) => reject(error);
+      server.once("error", failed);
+      server.listen(wanted, options.host, () => {
+        server.off("error", failed);
+        resolve();
+      });
+    });
+  if (options.port) await listenOn(options.port).catch(() => listenOn(0));
+  else await listenOn(0);
   const port = (server.address() as AddressInfo).port;
 
   return {

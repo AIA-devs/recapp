@@ -1,0 +1,150 @@
+{
+ "version": 1,
+ "id": "review-upper-edge",
+ "template": "table",
+ "title": "Uppercase column names at the edge of the budget",
+ "tables": [
+  {
+   "id": "wh",
+   "label": "WAREHOUSE",
+   "columns": [
+    {
+     "id": "c0",
+     "label": "MAXIMUM_DOWNLOAD_COUNT"
+    },
+    {
+     "id": "c1",
+     "label": "WAREHOUSE_HANDOVER_DOC"
+    },
+    {
+     "id": "c2",
+     "label": "MONTHLY_MINIMUM_AMOUNT"
+    },
+    {
+     "id": "c3",
+     "label": "DOWNGRADE_WINDOW_HOURS"
+    },
+    {
+     "id": "c4",
+     "label": "UNKNOWN_DOMAIN_HANDLER"
+    },
+    {
+     "id": "c5",
+     "label": "MAIN_WAREHOUSE_COUNTRY"
+    }
+   ],
+   "rows": [
+    {
+     "id": "r1",
+     "cells": {
+      "c0": "V10",
+      "c1": "V11",
+      "c2": "V12",
+      "c3": "V13",
+      "c4": "V14",
+      "c5": "V15"
+     }
+    },
+    {
+     "id": "r2",
+     "cells": {
+      "c0": "V20",
+      "c1": "V21",
+      "c2": "V22",
+      "c3": "V23",
+      "c4": "V24",
+      "c5": "V25"
+     }
+    },
+    {
+     "id": "r3",
+     "cells": {
+      "c0": "V30",
+      "c1": "V31",
+      "c2": "V32",
+      "c3": "V33",
+      "c4": "V34",
+      "c5": "V35"
+     }
+    },
+    {
+     "id": "r4",
+     "cells": {
+      "c0": "V40",
+      "c1": "V41",
+      "c2": "V42",
+      "c3": "V43",
+      "c4": "V44",
+      "c5": "V45"
+     }
+    },
+    {
+     "id": "r5",
+     "cells": {
+      "c0": "V50",
+      "c1": "V51",
+      "c2": "V52",
+      "c3": "V53",
+      "c4": "V54",
+      "c5": "V55"
+     }
+    },
+    {
+     "id": "r6",
+     "cells": {
+      "c0": "V60",
+      "c1": "V61",
+      "c2": "V62",
+      "c3": "V63",
+      "c4": "V64",
+      "c5": "V65"
+     }
+    },
+    {
+     "id": "r7",
+     "cells": {
+      "c0": "V70",
+      "c1": "V71",
+      "c2": "V72",
+      "c3": "V73",
+      "c4": "V74",
+      "c5": "V75"
+     }
+    },
+    {
+     "id": "r8",
+     "cells": {
+      "c0": "V80",
+      "c1": "V81",
+      "c2": "V82",
+      "c3": "V83",
+      "c4": "V84",
+      "c5": "V85"
+     }
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "say": "a"
+  },
+  {
+   "apply": [
+    {
+     "table": "wh",
+     "update": "r1",
+     "cells": {
+      "c1": "DONE"
+     }
+    }
+   ]
+  },
+  {
+   "say": "c"
+  },
+  {
+   "say": "d"
+  }
+ ]
+}
