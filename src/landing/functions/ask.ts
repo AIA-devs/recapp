@@ -23,7 +23,7 @@ type StreamParams = Parameters<Anthropic["beta"]["messages"]["stream"]>[0];
 type MessageStream = ReturnType<Anthropic["beta"]["messages"]["stream"]>;
 
 export const MODEL = "claude-sonnet-5-5";
-export const MAX_TOKENS = 4000;
+export const MAX_TOKENS = 16000;
 export const MAX_TOOL_ROUNDS = 4;
 export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -250,7 +250,7 @@ async function answer(request: Request, data: AskData, env: NodeJS.ProcessEnv): 
     max_tokens: MAX_TOKENS,
     betas: [FALLBACK_BETA],
     fallbacks: "default",
-    output_config: { effort: "low" },
+    output_config: { effort: "high" },
     system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
     tools: ANSWER_TOOLS,
     ...(last ? { tool_choice: { type: "none" } } : {}),
