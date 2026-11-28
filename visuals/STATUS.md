@@ -24,8 +24,8 @@ This line becomes **ready to embed** when V1 and V2 are accepted.
 | V1 Engine and the flow template | round 3 of logic: changes required; the builder is fixing; updated build pushed | fec8f9c | 2026-11-28 04:18 | Round 3, logic, API and delivery (`visuals/reviews/V1-logic-round-3.md`): 2 blocking, 2 should, 4 nit. Blocking: after a step with no actions the title, callouts and pulse of the step before stay on screen; a packet does not move on an edge too short for it. Delivery holds: no visual that passes `validateVisual` made `mount` throw. The builder fixes these together with the layout of large flows (spec 0.21 and 0.22, section 13) and the speed of camera moves. The picture is reviewed after that |
 | V2 The viewer and the agent, final delivery | todo | | 2026-11-28 02:56 | Starts when V1 is accepted. The delivery layer of section 12 is already in the V1 preview, which the core's S7 embeds |
 | V3 Generation kit and simulator | accepted; its increment for the nine new templates accepted too | e2e86cd | 2026-11-28 05:00 | In `visuals/gen/`, see its README. Four review rounds in all. The guidance of all thirteen templates is in `visuals/gen/guidance/`. 407 tests. The last run on eight real repositories gave 17 visuals, all valid and true to the code where a reviewer checked them. A mode for a model that already knows the work costs about half as much as the mode for a model that knows nothing. It reads the library's real catalog, so today it offers only `flow` |
-| V4 Templates: sequence, pipeline, states, timeline | contracts accepted, not built | | 2026-11-28 02:56 | Building starts when V1 is accepted, at most three code tasks at once |
-| V5 Templates: table, schema, chart | contracts accepted, not built | | 2026-11-28 02:56 | After V4 |
+| V4 Templates: sequence, pipeline, states, timeline | `sequence` and `pipeline` being built | | 2026-11-28 05:07 | Started before V1 is accepted, by Ivan's decision of this morning, each in a checkout of its own on the engine of `fec8f9c`. `states` and `timeline` follow |
+| V5 Templates: table, schema, chart | `table` being built | | 2026-11-28 05:07 | Started together with `sequence` and `pipeline`. `schema` and `chart` follow |
 | V6 Templates: code, tree, buckets, layout, checklist | contracts accepted, not built | | 2026-11-28 02:56 | After V5 |
 | V7 Composition | contract being written | | 2026-11-28 05:01 | `visuals/spec/composition.md`: two templates side by side, and another template inside a node. A document task beside the code tasks; building waits for the templates |
 | V8 Kit and polish | todo | | | |
@@ -87,6 +87,7 @@ Answered by the core on 2026-11-27 at 22:10 UTC in `docs/PLAN.md` on `core`, wit
 
 ## Deviations from the plan
 
+- 2026-11-28 05:07: the templates `sequence`, `pipeline` and `table` are being built before V1 is accepted, on Ivan's word this morning. This departs from "nothing is built on unreviewed work"; the engine has passed three review rounds, and each template builder lists what it had to touch outside its own folder. Four code tasks run at once instead of three.
 - 2026-11-27 21:00 to 21:52: `izhukau` had no write access to `akireev13/recapp`. Access exists since about 21:54; first push at 21:57.
 - 2026-11-27 21:55: Ivan asked this side to run up to three tasks in parallel. `docs/PLAN.md` forbids overlapping stages; for the visuals side his instruction wins. Rules that keep it safe are in `visuals/PLAN.md` section 3, rule 5.
 - 2026-11-27 21:58: contract sections for the templates beyond flow, sequence, pipeline and table are drafted by a separate thread into `visuals/spec/` while V1 is built.
