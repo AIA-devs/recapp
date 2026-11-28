@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "release-hard",
+  "template": "pipeline",
+  "title": "How a release reaches production when every text is as long as the contract allows it to be",
+  "item": "Release 3.2.0 for every tenant in every region of the cloud",
+  "lanes": [
+    { "id": "ci", "label": "Continuous integration on the shared runners of the org" },
+    { "id": "ops", "label": "Operations team on call during the release window this week" }
+  ],
+  "stages": [
+    { "id": "build", "label": "Build the signed artifacts for every platform we ship today", "sublabel": "ci/release.yml in the monorepo, fourteen minutes per run", "lane": "ci" },
+    { "id": "test", "label": "Run the whole end-to-end suite against the staging copy", "sublabel": "playwright, 1 400 tests, sharded across twelve runners", "lane": "ci" },
+    { "id": "canary", "label": "Deploy the new version to the canary cluster for an hour", "sublabel": "five percent of traffic, alerts above two percent stop it", "lane": "ops", "change": "changed" },
+    { "id": "rollout", "label": "Roll the release out to every region one after the other", "sublabel": "eu-west first, then us-east, then ap-south, then the rest", "lane": "ops" }
+  ],
+  "steps": [
+    { "say": "Every text here is at the hard limit of the contract.", "title": "Every text in this scene is as long as the contract allows: labels, sublabels, badges and callouts" },
+    { "say": "The build runs.", "at": "build", "set": { "build": { "badge": "fourteen minutes, going" } } },
+    { "say": "The tests run.", "at": "test", "set": { "build": { "badge": null } }, "callout": [{ "at": "test", "text": "The end-to-end suite runs against staging with real data shapes, so a migration that breaks an old row is caught here and not in production at night." }] },
+    { "say": "The canary takes traffic.", "at": "canary", "set": { "canary": { "status": "busy", "badge": "30 min left on canary" } } },
+    { "say": "The rollout goes region by region.", "at": "rollout", "set": { "canary": { "status": null, "badge": null } } },
+    { "say": "Done.", "at": "end" }
+  ]
+}

@@ -69,10 +69,12 @@ export function objectFrames<L, M>(ctx: FrameContext<L, M>): Map<string, ObjectF
     }
     const progress = (key: PatchKey | "mark", changed: boolean): number => {
       const own = timeline.byId.get(key === "mark" ? `mark:${id}` : `set:${id}`);
-      if (own) return actionProgress(own, t);
+      const named = key === "mark" || prev.set.get(id)?.[key] !== cur.set.get(id)?.[key];
+      if (own && (named || !changed)) return actionProgress(own, t);
       if (!changed) return 1;
       const carrier = ctx.carries?.(id, key);
-      return carrier ? actionProgress(timeline.byId.get(carrier), t) : 1;
+      if (carrier) return actionProgress(timeline.byId.get(carrier), t);
+      return own ? actionProgress(own, t) : 1;
     };
     const pulses: PulseFrame[] = [];
     if (prev.pulse.includes(id) && leave > 0) pulses.push({ phase: 0.35, opacity: leave, still: true });
