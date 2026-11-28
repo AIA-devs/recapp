@@ -1,8 +1,8 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { keepFocus } from "../player/focus";
-import { MicIcon } from "../voice/icons";
+import { CloseIcon } from "../voice/icons";
 import { useVoice } from "../voice/VoiceProvider";
-import { VoiceView } from "../voice/VoiceView";
+import { VoiceSettings } from "../voice/VoiceSettings";
 
 export interface PanelTab {
   id: string;
@@ -14,7 +14,7 @@ export function SidePanel({ tabs }: { tabs: PanelTab[] }) {
   const [selected, setSelected] = useState(tabs[0]?.id ?? "");
   const active = tabs.find((tab) => tab.id === selected) ?? tabs[0];
   const voice = useVoice();
-  const mode = voice?.panel ?? "text";
+  const open = voice ? voice.panelOpen : true;
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (tabs.length < 2 || !active || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
@@ -27,13 +27,8 @@ export function SidePanel({ tabs }: { tabs: PanelTab[] }) {
   };
 
   return (
-    <aside className="side-panel" data-testid="side-panel" data-mode={mode} aria-label="Details">
-      {voice && (
-        <div className="voice-panel" data-testid="panel-voice" hidden={mode !== "voice"}>
-          <VoiceView />
-        </div>
-      )}
-      <div className="tabs-row" hidden={mode !== "text"}>
+    <aside className="side-panel" id="side-panel" data-testid="side-panel" aria-label="Details" hidden={!open}>
+      <div className="tabs-row">
         <div className="tabs" role="tablist" aria-label="Details" onKeyDown={onKeyDown}>
           {tabs.map((tab) => {
             const current = tab.id === active?.id;
@@ -56,14 +51,14 @@ export function SidePanel({ tabs }: { tabs: PanelTab[] }) {
           })}
         </div>
         {voice && (
-          <button type="button" className="control tabs-voice" data-testid="voice-open-voice" title="Back to the microphone" onMouseDown={keepFocus} onClick={() => voice.setPanel("voice")}>
-            <MicIcon />
-            <span>Voice</span>
+          <button type="button" className="control panel-close" data-testid="panel-close" aria-label="Hide the panel" title="Hide the panel" onMouseDown={keepFocus} onClick={() => voice.setPanelOpen(false)}>
+            <CloseIcon />
           </button>
         )}
       </div>
+      {voice && <VoiceSettings />}
       {tabs.map((tab) => (
-        <div key={tab.id} className="tab-panel" role="tabpanel" id={`panel-${tab.id}`} aria-labelledby={`tab-${tab.id}`} data-testid={`panel-${tab.id}`} hidden={mode !== "text" || tab.id !== active?.id}>
+        <div key={tab.id} className="tab-panel" role="tabpanel" id={`panel-${tab.id}`} aria-labelledby={`tab-${tab.id}`} data-testid={`panel-${tab.id}`} hidden={tab.id !== active?.id}>
           {tab.content}
         </div>
       ))}

@@ -3,6 +3,7 @@ import type { PlayerController, PlayerState } from "../../../src/player/controll
 import { clock } from "../format";
 import { keepFocus } from "./focus";
 import { NextIcon, PauseIcon, PlayIcon, PreviousIcon, ReplayIcon } from "./icons";
+import { BackToShowButton } from "./ReturnToShow";
 import { SoundControl } from "./SoundControl";
 import { useNarration } from "./useNarration";
 import type { Recordings } from "./useRecordings";
@@ -23,6 +24,7 @@ export function Controls({
   images,
   recordings,
   away,
+  tools,
 }: {
   player: PlayerController;
   state: PlayerState;
@@ -30,6 +32,7 @@ export function Controls({
   images: SnapshotImages;
   recordings: Recordings;
   away: boolean;
+  tools?: ReactNode;
 }) {
   const audioBox = useRef<HTMLDivElement>(null);
   const narration = useNarration(audioBox, player.timeline, recordings, state, away);
@@ -48,6 +51,7 @@ export function Controls({
       <ControlButton label="Next point (Shift+Right)" testId="next-point" disabled={last} onClick={() => player.nextPoint()}>
         <NextIcon />
       </ControlButton>
+      <BackToShowButton />
       {status === "loading" && (
         <span className="controls-note" data-testid="loading-note">
           {images.ready && recordings.total > 0 ? `Loading the narration ${recordings.settled} of ${recordings.total}` : `Loading snapshots ${images.settled} of ${images.total}`}
@@ -58,6 +62,7 @@ export function Controls({
       <span className="time" data-testid="time">
         {clock(state.time)} / {clock(player.timeline.duration)}
       </span>
+      {tools}
     </div>
   );
 }
