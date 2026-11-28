@@ -117,7 +117,7 @@ const GROUPS: { group: string; items: Draft[] }[] = [
       {
         slug: "packet-request",
         title: "Packet: request",
-        note: "A filled accent capsule. It leaves the first node, eases in and out, and vanishes on arrival. 2 s for one line.",
+        note: "A filled accent capsule. It leaves the first node, eases in and out, and vanishes on arrival. 2.4 s for one line.",
         kinds: ["packet"],
         scene: flow("Packet: request", [SHOP, API], [CALL], [{ send: [{ path: ["shop", "api"], label: "order", tone: "request" }] }]),
       },
@@ -164,7 +164,7 @@ const GROUPS: { group: string; items: Draft[] }[] = [
       {
         slug: "packet-two-hops",
         title: "A packet through a node",
-        note: "One packet on a path of two lines: 2 s for each. It slides into the node it passes, which lights softly in the accent, and comes out on the other side without stopping.",
+        note: "One packet on a path of two lines: 2.4 s for each. It slides into the node it passes, which lights softly in the accent, and comes out on the other side without stopping.",
         kinds: ["packet"],
         scene: flow("A packet through a node", [SHOP, API, DB], [CALL, INSERT], [{ send: [{ path: ["shop", "api", "db"], label: "order" }] }]),
       },
@@ -192,7 +192,7 @@ const GROUPS: { group: string; items: Draft[] }[] = [
         title: "A packet repeats while the step is shown",
         note: "After the run ends the packet flies again every 1.5 s plus its own flight. Nothing else repeats.",
         kinds: ["packet"],
-        hold: 8100,
+        hold: 8900,
         scene: flow("A packet repeats", [SHOP, API], [CALL], [{ send: [{ path: ["shop", "api"], label: "order" }] }]),
       },
       {
