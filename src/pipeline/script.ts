@@ -33,7 +33,7 @@ function animated(templates: CatalogEntry[]): string {
 ${templateList(templates)}
 </templates>
 
-You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats. For now tell such a point with say beats, as if the picture were beside them. Leave "template" as an empty string on every other point. Only when no template fits work that has nothing to click, set "visual" to a mermaid diagram of how it works with a one-line caption; otherwise set the visual kind to "none" with empty strings.`;
+You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on every other point. For other work that has nothing to click and no template fits, also set "visual" to a mermaid diagram; otherwise set the visual kind to "none" with empty strings.`;
 }
 
 function screen(mode: ShowMode, run: Run | null | undefined, templates: CatalogEntry[]): string {

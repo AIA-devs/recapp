@@ -9,6 +9,7 @@ function message(error: unknown): string {
 
 export const visuals: Stage = {
   name: "visuals",
+  optional: true,
 
   async run(context) {
     const { recap, adapter } = context;
