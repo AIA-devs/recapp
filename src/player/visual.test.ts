@@ -54,21 +54,68 @@ test("a show beat is captioned like an action and its point shows the visual ins
   assert.ok(diagramOf({ ...drawnPoint(), scene: null }, 0));
 });
 
-test("a point with a picture and nothing to click shows the picture alone, and one with actions shows it beside the page, for visuals and diagrams alike", () => {
+test("a point with a picture and nothing to click shows the picture alone, for visuals and diagrams alike", () => {
   const alone = showWith([drawnPoint()]);
   assert.equal(frameAt(alone, 100).layout, "diagram");
-  const beside = showWith([drawnPoint([open])], [page]);
-  const frame = frameAt(beside, at(segmentOf(beside, 0, 2), 0.5));
-  assert.equal(frame.layout, "split");
-  assert.equal(frame.scene?.step, 0);
-  assert.equal(frame.picture?.snapshotId, 0);
+  assert.equal(frameAt(alone, 100).mixed, false);
   const later = showWith([{ title: "Page", relatesTo: [1], beats: [open], visual: none }, drawnPoint()], [page]);
   assert.equal(frameAt(later, at(segmentOf(later, 1, 0), 0.5)).layout, "diagram");
   assert.equal(frameAt(later, at(segmentOf(later, 0, 0), 0.9)).layout, "browser");
+  assert.equal(frameAt(later, at(segmentOf(later, 0, 0), 0.9)).mixed, false);
   const diagramAfterPage = showWith([{ title: "Page", relatesTo: [1], beats: [open], visual: none }, { ...drawnPoint(), scene: null }], [page]);
   assert.equal(frameAt(diagramAfterPage, at(segmentOf(diagramAfterPage, 1, 0), 0.5)).layout, "diagram");
-  const diagramWithPage = showWith([{ ...drawnPoint([open]), scene: null }], [page]);
-  assert.equal(frameAt(diagramWithPage, at(segmentOf(diagramWithPage, 0, 2), 0.5)).layout, "split");
+});
+
+test("in a point with actions and a visual, the stage has the page from an action and the visual from a show beat, never both", () => {
+  const point: Point = {
+    title: "Limit",
+    relatesTo: [1],
+    beats: [say("Here is the board."), open, say("It opened."), show(0), say("One goes through."), open, say("Back on the page."), show(1), say("Done.")],
+    visual: { kind: "mermaid", source: DIAGRAM, caption: "Fallback" },
+    template: "flow",
+    scene,
+  };
+  const snapshots: Snapshot[] = [{ ...page, beatIndex: 1 }, { ...page, id: 1, beatIndex: 5 }];
+  const played = showWith([point], snapshots);
+  const layoutAt = (beatIndex: number, progress = 0.5) => frameAt(played, at(segmentOf(played, 0, beatIndex), progress));
+  assert.equal(layoutAt(0).layout, "browser");
+  assert.equal(layoutAt(0).mixed, true);
+  assert.equal(layoutAt(1).layout, "browser");
+  assert.equal(layoutAt(2).layout, "browser");
+  assert.equal(layoutAt(3, 0).layout, "diagram");
+  assert.equal(layoutAt(3).scene?.step, 0);
+  assert.equal(layoutAt(4).layout, "diagram");
+  assert.equal(layoutAt(5, 0).layout, "browser");
+  assert.equal(layoutAt(5).scene?.step, 0);
+  assert.equal(layoutAt(6).layout, "browser");
+  assert.equal(layoutAt(7).layout, "diagram");
+  assert.equal(layoutAt(8, 0.99).layout, "diagram");
+  assert.equal(frameAt(played, played.timeline.duration).layout, "diagram");
+  assert.equal(frameAt(played, at(segmentOf(played, 0, 4), 0.5)).picture?.snapshotId, 0);
+});
+
+test("a point that opens with a show beat or says something before it starts on the visual", () => {
+  const first = showWith([drawnPoint([open])], [{ ...page, beatIndex: 0 }]);
+  assert.equal(frameAt(first, 0).layout, "browser");
+  const opening: Point = { ...drawnPoint(), beats: [say("Look at this."), show(0), open, say("On the page.")] };
+  const played = showWith([opening], [{ ...page, beatIndex: 2 }]);
+  assert.equal(frameAt(played, 0).layout, "diagram");
+  assert.equal(frameAt(played, at(segmentOf(played, 0, 1), 0.5)).layout, "diagram");
+  assert.equal(frameAt(played, at(segmentOf(played, 0, 3), 0.5)).layout, "browser");
+});
+
+test("a diagram with actions and no show beat is on the stage until the first action", () => {
+  const point: Point = { ...drawnPoint(), scene: null, beats: [say("How it works."), open, say("On the page.")] };
+  const played = showWith([point], [{ ...page, beatIndex: 1 }]);
+  assert.equal(frameAt(played, 0).layout, "diagram");
+  assert.equal(frameAt(played, at(segmentOf(played, 0, 1), 0.5)).layout, "browser");
+  assert.equal(frameAt(played, at(segmentOf(played, 0, 2), 0.5)).layout, "browser");
+});
+
+test("a point that follows one on the visual starts on its own opening", () => {
+  const played = showWith([drawnPoint(), { ...drawnPoint([open]), beats: [say("Next."), open, show(0)] }], [{ ...page, pointIndex: 1, beatIndex: 1 }]);
+  assert.equal(frameAt(played, at(segmentOf(played, 0, 5), 0.5)).layout, "diagram");
+  assert.equal(frameAt(played, at(segmentOf(played, 1, 0), 0.5)).layout, "browser");
 });
 
 test("seeking anywhere names the step of that moment, forwards and backwards", () => {

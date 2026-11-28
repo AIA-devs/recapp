@@ -682,10 +682,6 @@ pre {
   overflow-wrap: anywhere;
 }
 
-.stage[data-layout="split"] {
-  --screen-width: min(calc((100cqw - var(--space-5)) * var(--stage-split)), calc((100cqh - var(--size-address)) * var(--frame-ratio)));
-}
-
 .stage-cell {
   display: flex;
   flex: none;
@@ -702,14 +698,50 @@ pre {
   height: calc(var(--screen-width) / var(--frame-ratio) + var(--size-address));
 }
 
-.stage[data-layout="split"] .stage-side {
-  flex: 1 1 0;
-  width: auto;
-}
-
 .stage[data-layout="diagram"] .stage-side {
   width: 100cqw;
   height: 100cqh;
+}
+
+.stage-cell[data-off] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.stage-side[data-off] {
+  width: auto;
+  height: auto;
+}
+
+.stage-screen[data-off] {
+  margin: auto;
+  height: fit-content;
+}
+
+.stage-switch {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  height: calc(var(--size-address) - var(--space-3));
+  padding: 0 var(--space-4);
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+  color: var(--color-ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+  transition: border-color var(--motion-fast);
+}
+
+.stage-switch:hover {
+  border-color: var(--color-line-strong);
 }
 
 .browser {
@@ -1591,15 +1623,10 @@ pre {
 
   .stage-screen,
   .stage-side,
-  .stage[data-layout="split"] .stage-side,
   .stage[data-layout="diagram"] .stage-side {
     flex: none;
     width: 100%;
     height: auto;
-  }
-
-  .stage[data-layout="split"] .stage-side {
-    order: -1;
   }
 
   .diagram {

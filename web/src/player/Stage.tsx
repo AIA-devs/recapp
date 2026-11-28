@@ -3,6 +3,7 @@ import type { Box } from "../../../src/presentation.js";
 import { shownAddress } from "../../../src/player/address.js";
 import type { Frame, Position, StageLayout } from "../../../src/player/frame.js";
 import { percent } from "../format";
+import { keepFocus } from "./focus";
 import { CursorIcon } from "./icons";
 import type { SnapshotImages } from "./useSnapshots";
 
@@ -11,14 +12,44 @@ export interface Viewport {
   height: number;
 }
 
-export function Stage({ layout, viewport, screen, side, veil = null }: { layout: StageLayout; viewport: Viewport; screen: ReactNode; side: ReactNode; veil?: ReactNode }) {
+interface StageProps {
+  layout: StageLayout;
+  mixed: boolean;
+  viewport: Viewport;
+  screen: ReactNode;
+  side: ReactNode;
+  veil?: ReactNode;
+  switcher?: ReactNode;
+}
+
+export function Stage({ layout, mixed, viewport, screen, side, veil = null, switcher = null }: StageProps) {
   const style = { "--frame-ratio": viewport.width / viewport.height } as CSSProperties;
+  const screenOff = layout !== "browser";
+  const sideOff = layout !== "diagram";
   return (
     <div className="stage" data-layout={layout} style={style} data-testid="stage">
-      {layout !== "diagram" && <div className="stage-cell stage-screen">{screen}</div>}
-      {side !== null && <div className="stage-cell stage-side">{side}</div>}
+      {(!screenOff || mixed) && (
+        <div className="stage-cell stage-screen" data-off={screenOff || undefined} aria-hidden={screenOff || undefined}>
+          {screen}
+        </div>
+      )}
+      {side !== null && (
+        <div className="stage-cell stage-side" data-off={sideOff || undefined} aria-hidden={sideOff || undefined}>
+          {side}
+        </div>
+      )}
+      {switcher}
       {veil}
     </div>
+  );
+}
+
+export function StageSwitch({ layout, onClick }: { layout: StageLayout; onClick: () => void }) {
+  const label = layout === "browser" ? "Show the diagram" : "Show the page";
+  return (
+    <button type="button" className="stage-switch" data-testid="stage-switch" data-to={layout === "browser" ? "diagram" : "browser"} title={`${label}, and pause the show`} onMouseDown={keepFocus} onClick={onClick}>
+      {label}
+    </button>
   );
 }
 

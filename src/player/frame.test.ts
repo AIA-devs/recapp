@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTimeline, type Presentation } from "../presentation.js";
-import { frameAt, imageFiles, showOf, shownLayout } from "./frame.js";
+import { frameAt, imageFiles, otherLayout, showOf, shownLayout } from "./frame.js";
 import { at, DIAGRAM, NAME_BOX, sampleShow, sampleSource, say, segmentOf, VOTE_BOX } from "./testing.js";
 import { SWAP_AT } from "./timeline.js";
 
@@ -141,11 +141,19 @@ test("a diagram in a point with nothing to click takes the whole stage, even aft
   assert.equal(frameAt(show, 0).diagram, null);
 });
 
-test("a picture that has the whole stage makes room for the page while the live page is in use", () => {
-  assert.equal(shownLayout("diagram", true), "split");
-  assert.equal(shownLayout("diagram", false), "diagram");
-  assert.equal(shownLayout("split", true), "split");
-  assert.equal(shownLayout("browser", true), "browser");
+test("the live page in use takes the stage, and a stage chosen by the viewer holds while the show stays paused at that moment", () => {
+  const still = { pageInUse: false, chosen: null, time: 1000, playing: false };
+  assert.equal(shownLayout("diagram", still), "diagram");
+  assert.equal(shownLayout("diagram", { ...still, pageInUse: true }), "browser");
+  assert.equal(shownLayout("browser", { ...still, pageInUse: true }), "browser");
+  const chosen = { layout: "browser" as const, at: 1000 };
+  assert.equal(shownLayout("diagram", { ...still, chosen }), "browser");
+  assert.equal(shownLayout("diagram", { ...still, chosen, playing: true }), "diagram");
+  assert.equal(shownLayout("diagram", { ...still, chosen, time: 1200 }), "diagram");
+  assert.equal(shownLayout("browser", { ...still, chosen: { layout: "diagram", at: 1000 } }), "diagram");
+  assert.equal(shownLayout("browser", { ...still, pageInUse: true, chosen: { layout: "diagram", at: 1000 } }), "browser");
+  assert.equal(otherLayout("browser"), "diagram");
+  assert.equal(otherLayout("diagram"), "browser");
 });
 
 test("a diagram takes the whole stage when there is no page to show", () => {
