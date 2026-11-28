@@ -47,7 +47,7 @@ test("speech pauses the show at once, stops an answer and becomes a spoken quest
   assert.equal(answering.state.phase, "answering");
   assert.equal(statusLine(answering.state).text, "Answering…");
 
-  const finished = voiceStep(answering.state, { type: "answerFinished", id: "q1", failed: false, acted: false });
+  const finished = voiceStep(answering.state, { type: "answerFinished", id: "q1", failed: false, moved: false });
   assert.equal(finished.state.phase, "answered");
   assert.deepEqual(finished.effects, [{ type: "resumeIn", ms: RESUME_AFTER_MS }]);
   assert.equal(RESUME_AFTER_MS, 2000);
@@ -74,7 +74,7 @@ test("speaking while an answer plays stops it and starts a new question", () => 
   assert.equal(again.state.said, "");
   assert.equal(again.state.questionId, null);
   assert.deepEqual(again.effects, [{ type: "cancelResume" }, { type: "stopAnswer" }, { type: "leaveShow", turn: 2 }]);
-  const late = voiceStep(again.state, { type: "answerFinished", id: "q1", failed: false, acted: false });
+  const late = voiceStep(again.state, { type: "answerFinished", id: "q1", failed: false, moved: false });
   assert.deepEqual(late.effects, []);
   assert.equal(late.state.phase, "hearing");
 });
@@ -86,17 +86,20 @@ test("speaking again after the answer cancels going on with the show", () => {
     { type: "speechEnd" },
     { type: "transcript", turn: 1, text: "First" },
     { type: "asked", turn: 1, id: "q1" },
-    { type: "answerFinished", id: "q1", failed: false, acted: false },
+    { type: "answerFinished", id: "q1", failed: false, moved: false },
   );
   const again = voiceStep(state, { type: "speechStart" });
   assert.equal(again.effects[0]?.type, "cancelResume");
   assert.deepEqual(voiceStep(again.state, { type: "resume" }).effects, []);
 });
 
-test("the show does not go on by itself when the copy acted on the live page or the answer failed", () => {
+test("the show does not go on by itself when the copy moved the viewer or the answer failed", () => {
   const asked = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "Show me" }, { type: "asked", turn: 1, id: "q1" }).state;
-  assert.deepEqual(voiceStep(asked, { type: "answerFinished", id: "q1", failed: false, acted: true }).effects, []);
-  const failed = voiceStep(asked, { type: "answerFinished", id: "q1", failed: true, acted: false });
+  const moved = voiceStep(asked, { type: "answerFinished", id: "q1", failed: false, moved: true });
+  assert.deepEqual(moved.effects, []);
+  assert.equal(moved.state.phase, "idle");
+  assert.equal(statusLine(moved.state).text, "Listening. Just ask.");
+  const failed = voiceStep(asked, { type: "answerFinished", id: "q1", failed: true, moved: false });
   assert.deepEqual(failed.effects, []);
   assert.equal(failed.state.phase, "idle");
 });
@@ -155,7 +158,7 @@ test("when the viewer goes back to the show the answer stops and nothing resumes
   const playing = voiceStep(state, { type: "showPlaying" });
   assert.deepEqual(playing.effects, [{ type: "cancelResume" }, { type: "stopAnswer" }]);
   assert.equal(playing.state.phase, "idle");
-  assert.deepEqual(voiceStep(playing.state, { type: "answerFinished", id: "q1", failed: false, acted: false }).effects, []);
+  assert.deepEqual(voiceStep(playing.state, { type: "answerFinished", id: "q1", failed: false, moved: false }).effects, []);
 });
 
 test("without a microphone or a voice service the view says what is wrong and what to do", () => {

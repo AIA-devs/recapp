@@ -34,7 +34,7 @@ export type VoiceEvent =
   | { type: "asked"; turn: number; id: string }
   | { type: "askFailed"; turn: number; reason: string }
   | { type: "answerStarted"; id: string }
-  | { type: "answerFinished"; id: string; failed: boolean; acted: boolean }
+  | { type: "answerFinished"; id: string; failed: boolean; moved: boolean }
   | { type: "showPlaying" }
   | { type: "resume" };
 
@@ -137,8 +137,8 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
       return { state: { ...state, phase: "answering" }, effects: [] };
     case "answerFinished":
       if (event.id !== state.questionId || (state.phase !== "thinking" && state.phase !== "answering")) return { state, effects: [] };
-      if (event.failed) return { state: { ...state, phase: "idle" }, effects: [] };
-      return { state: { ...state, phase: "answered" }, effects: event.acted ? [] : [{ type: "resumeIn", ms: RESUME_AFTER_MS }] };
+      if (event.failed || event.moved) return { state: { ...state, phase: "idle" }, effects: [] };
+      return { state: { ...state, phase: "answered" }, effects: [{ type: "resumeIn", ms: RESUME_AFTER_MS }] };
     case "showPlaying":
       if (state.phase === "hearing" || state.phase === "transcribing") return { state, effects: [{ type: "cancelResume" }] };
       return { state: { ...state, phase: "idle" }, effects: [{ type: "cancelResume" }, { type: "stopAnswer" }] };
