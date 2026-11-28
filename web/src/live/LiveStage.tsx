@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type CompositionEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent, type CompositionEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { isEscapeTwice, planPress, planTyped, pointerMessage, textMessages, TouchGesture, wheelMessage, type KeyMessage, type KeyPressLike } from "../../../src/live-stage/messages.js";
+import { EMBED_OFF, frameScale, productAddress, type EmbedState } from "../../../src/live-stage/embed.js";
 import { scaleOf, toPage, type PagePoint } from "../../../src/live-stage/point.js";
 import { stageView, type Cover, type Pill, type Toast } from "../../../src/live-stage/view.js";
 import type { Frame } from "../../../src/player/frame.js";
@@ -61,6 +62,14 @@ function byTouch(event: MouseEvent): boolean {
   return (event.nativeEvent as { pointerType?: string }).pointerType === "touch";
 }
 
+function noSubscription(): () => void {
+  return () => {};
+}
+
+function embedOff(): EmbedState {
+  return EMBED_OFF;
+}
+
 function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine: LiveEngine }) {
   const stage = useStage(engine);
   const controls = useShowControls();
@@ -76,9 +85,14 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   const moving = useRef<{ at: PagePoint; frame: number } | null>(null);
   const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
+  const [scale, setScale] = useState(1);
+  const embed = engine.embed;
+  const embedState = useSyncExternalStore(embed?.subscribe ?? noSubscription, embed?.getState ?? embedOff);
+  const framed = embedState.control;
 
   const mode = stage.mode;
-  const onLive = mode === "live";
+  const streamed = mode === "live";
+  const onLive = streamed || framed;
   const taking = mode === "going" || mode === "live";
   const captured = focused && taking;
   const view = stageView(stage, engine.steps, dismissed);
@@ -102,6 +116,16 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
       current = false;
     };
   }, [engine, show, images.ready, images.urls]);
+
+  useEffect(() => {
+    const element = surface.current;
+    if (!element || !embed || typeof ResizeObserver === "undefined") return;
+    const measure = () => setScale(frameScale({ width: element.clientWidth, height: element.clientHeight }, VIEWPORT));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [embed]);
 
   useEffect(() => {
     const element = surface.current;
@@ -153,6 +177,11 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (fromControl(event.target) || engine.getState().mode === "returning") return;
+    if (engine.getState().mode === "show" && engine.takeControl()) {
+      event.preventDefault();
+      giveBack();
+      return;
+    }
     const at = pageAt(event.currentTarget, event.clientX, event.clientY);
     if (!at?.inside) return;
     if (event.pointerType === "touch") {
@@ -292,7 +321,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
     engine.input(held.map((message) => ({ ...message, action: "up" as const })));
   };
 
-  const back = () => engine.dispatch({ type: "back" });
+  const back = () => (framed ? engine.giveBack() : engine.dispatch({ type: "back" }));
   const retry = () => engine.dispatch({ type: "retry" });
   const dismiss = (toast: Toast) => (toast.kind === "warning" ? setDismissed(toast.text) : engine.dispatch({ type: "dismiss" }));
   const onPill = (pill: Pill, event: MouseEvent) => {
@@ -300,7 +329,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
     if (!byTouch(event)) take();
   };
 
-  const address = onLive ? (stage.status?.url ?? "") : frame.address;
+  const address = framed ? productAddress(embedState.place, stage.status?.url ?? (frame.address || null)) : streamed ? (stage.status?.url ?? "") : frame.address;
   const returnAt = returnToShow?.at ?? null;
 
   return (
@@ -311,8 +340,8 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
       after={
         onLive ? (
           <span className="live-actions">
-            <KeysChip captured={captured} onTake={take} onGiveBack={giveBack} />
-            {view.back === "header" && (
+            {streamed && <KeysChip captured={captured} onTake={take} onGiveBack={giveBack} />}
+            {(framed || view.back === "header") && (
               <button type="button" className="live-back" data-testid="back-to-show" title="Back to the show, from the moment you left it" onMouseDown={keepFocus} onClick={back}>
                 <BackIcon />
                 <span className="live-wide">Back to the show{returnAt === null ? "" : ` at ${clock(returnAt)}`}</span>
@@ -335,8 +364,10 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         data-connected={stage.connected}
         data-target={stage.target ?? undefined}
         data-keys={captured || undefined}
+        data-framed={framed || undefined}
+        data-embed={embed ? embedState.frame : undefined}
         role="application"
-        aria-label={onLive ? "The live product. Clicks go to it, and keys once you click into it." : "The show. Click the page to use the live product."}
+        aria-label={framed ? "The live product in a frame" : streamed ? "The live product. Clicks go to it, and keys once you click into it." : "The show. Click the page to use the live product."}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -344,6 +375,19 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         onLostPointerCapture={release}
         onContextMenu={(event) => event.preventDefault()}
       >
+        {embed && (
+          <div className="live-embed-box" data-testid="live-embed-box">
+            <iframe
+              ref={embed.attach}
+              className="live-embed"
+              data-testid="live-embed"
+              title="The product, live"
+              tabIndex={framed ? 0 : -1}
+              aria-hidden={!framed || undefined}
+              style={{ width: VIEWPORT.width, height: VIEWPORT.height, transform: `scale(${scale})` }}
+            />
+          </div>
+        )}
         <textarea
           ref={keyboard}
           className="live-keyboard"
@@ -366,7 +410,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
           onBlur={onBlur}
         />
         <SnapshotScreen frame={frame} viewport={viewport} images={images} />
-        {onLive && <LiveCanvas engine={engine} />}
+        {streamed && <LiveCanvas engine={engine} />}
         {view.banner && (
           <div className="live-banner" data-testid="live-banner" data-kind={view.banner.kind} role="status">
             <span className="spinner" aria-hidden="true" />

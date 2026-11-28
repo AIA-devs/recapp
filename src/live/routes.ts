@@ -5,7 +5,7 @@ import { accessProblem, type Gate } from "./access.js";
 import { Budget, parseMessage, requestOf, type Input } from "./input.js";
 import type { LiveStatus } from "./status.js";
 
-const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|stream|follow))?$/;
+const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|stream|follow|keep))?$/;
 const MAX_MESSAGE_BYTES = 64 * 1024;
 const MAX_BYTES_PER_SECOND = 256 * 1024;
 const MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
@@ -25,6 +25,7 @@ export interface Watched {
   watch(watcher: Watcher): () => void;
   restore(snapshotId: number, fromViewer: boolean): Promise<void>;
   follow(snapshotId: number): LiveStatus;
+  keep(): LiveStatus;
   input(input: Input): string | null;
 }
 
@@ -68,6 +69,7 @@ async function answer(req: IncomingMessage, res: ServerResponse, sessions: Sessi
     if (snapshotId === null) return sendJson(res, 400, { error: "Say which snapshot to follow as ?snapshot=<id>" });
     return sendJson(res, 200, session.follow(snapshotId));
   }
+  if (action === "keep") return sendJson(res, 200, session.keep());
   return sendJson(res, 200, action === "wake" ? session.wake() : await session.sleep());
 }
 

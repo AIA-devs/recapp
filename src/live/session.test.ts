@@ -487,6 +487,14 @@ test("a session nobody uses goes to sleep even with a client connected, and tell
   }
   assert.equal(live.status().state, "ready");
   await until("the session to fall asleep again", () => live.status().state === "asleep", 5000);
+
+  await live.restore(0);
+  for (let turn = 0; turn < 6; turn++) {
+    await pause(250);
+    assert.equal(live.keep().state, "ready", "the page in a frame keeps the session awake while it is used");
+  }
+  await until("the session to fall asleep once nobody keeps it", () => live.status().state === "asleep", 5000);
+  assert.equal(live.keep().state, "asleep", "keeping does not wake a sleeping session");
   leave();
 });
 
