@@ -1,0 +1,215 @@
+{
+ "version": 1,
+ "id": "render-pool-and-batch",
+ "template": "buckets",
+ "title": "Forty renders at once, events sent by 500",
+ "summary": "The render pool is raised from ten to forty workers, and the events the renders emit are sent to the warehouse in batches of 500.",
+ "buckets": [
+  {
+   "id": "waiting",
+   "kind": "queue",
+   "label": "Waiting",
+   "sublabel": "render jobs",
+   "holds": [
+    "j5",
+    "j6"
+   ]
+  },
+  {
+   "id": "pool",
+   "kind": "worker",
+   "label": "Render pool",
+   "sublabel": "10 at a time",
+   "holds": [
+    "j1",
+    "j2",
+    "j3",
+    "j4"
+   ],
+   "ref": [
+    {
+     "file": "render/src/pool.ts",
+     "line": 6,
+     "symbol": "RenderPool"
+    }
+   ],
+   "data": {
+    "limit before": 10,
+    "limit now": 40
+   }
+  },
+  {
+   "id": "batch",
+   "kind": "batch",
+   "label": "Event batch",
+   "sublabel": "sent at 500",
+   "holds": [
+    "e1",
+    "e2",
+    "e3"
+   ],
+   "ref": [
+    {
+     "file": "render/src/events.ts",
+     "line": 11,
+     "symbol": "EventBatch"
+    }
+   ],
+   "data": {
+    "batch size": 500
+   }
+  },
+  {
+   "id": "sent",
+   "kind": "list",
+   "label": "Sent",
+   "sublabel": "warehouse"
+  }
+ ],
+ "items": [
+  {
+   "id": "j1",
+   "label": "Job 1"
+  },
+  {
+   "id": "j2",
+   "label": "Job 2"
+  },
+  {
+   "id": "j3",
+   "label": "Job 3"
+  },
+  {
+   "id": "j4",
+   "label": "Job 4"
+  },
+  {
+   "id": "j5",
+   "label": "Job 5"
+  },
+  {
+   "id": "j6",
+   "label": "Job 6"
+  },
+  {
+   "id": "e1",
+   "label": "Resized"
+  },
+  {
+   "id": "e2",
+   "label": "Uploaded"
+  },
+  {
+   "id": "e3",
+   "label": "Tagged"
+  },
+  {
+   "id": "e4",
+   "label": "Shared"
+  }
+ ],
+ "steps": [
+  {
+   "part": "Before",
+   "say": "Ten render workers are busy and two jobs wait. The batch already holds 499 events.",
+   "set": {
+    "pool": {
+     "status": "busy",
+     "badge": "10 busy"
+    },
+    "batch": {
+     "badge": "499 events"
+    }
+   }
+  },
+  {
+   "say": "One more event arrives, and the batch has its 500.",
+   "holds": {
+    "batch": [
+     "e1",
+     "e2",
+     "e3",
+     "e4"
+    ]
+   },
+   "set": {
+    "batch": {
+     "badge": "full"
+    }
+   },
+   "focus": [
+    "batch"
+   ]
+  },
+  {
+   "say": "The full batch goes to the warehouse in one request.",
+   "holds": {
+    "sent": [
+     "e1",
+     "e2",
+     "e3",
+     "e4"
+    ]
+   },
+   "set": {
+    "batch": {
+     "badge": null
+    },
+    "sent": {
+     "badge": "1 batch"
+    }
+   },
+   "focus": [
+    "batch",
+    "sent"
+   ]
+  },
+  {
+   "part": "After",
+   "title": "Forty workers instead of ten",
+   "say": "The change raises the pool from ten to forty render workers.",
+   "set": {
+    "pool": {
+     "sublabel": "40 at a time",
+     "status": null
+    }
+   },
+   "mark": {
+    "pool": "changed"
+   },
+   "focus": [
+    "pool"
+   ]
+  },
+  {
+   "say": "So the two waiting jobs start at once instead of waiting for a free worker, and twelve renders run.",
+   "holds": {
+    "pool": [
+     "j1",
+     "j2",
+     "j3",
+     "j4",
+     "j5",
+     "j6"
+    ]
+   },
+   "set": {
+    "pool": {
+     "badge": "12 busy"
+    }
+   },
+   "focus": [
+    "waiting",
+    "pool"
+   ]
+  },
+  {
+   "title": "No queue, one call per 500 events",
+   "say": "Renders no longer queue at the busy hour, and their events still cost one call for every five hundred.",
+   "camera": "all",
+   "pulse": [
+    "sent"
+   ]
+  }
+ ]
+}
