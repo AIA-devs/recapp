@@ -251,7 +251,7 @@ async function createWorkingCopy(demo: Demo, sessionId: string): Promise<string>
   await git(cwd, ["add", "-A"]);
   await git(cwd, [
     "-c",
-    `user.name=${demo.title}`,
+    `user.name=${demo.author}`,
     "-c",
     `user.email=team@${demo.folder}.local`,
     "-c",
