@@ -138,7 +138,7 @@ interface LiveStatus {
 - `POST /api/recaps/:id/live/wake` starts the product and the browser if they are not running and returns `LiveStatus` at once.
 - `POST /api/recaps/:id/live/sleep` stops them and returns `LiveStatus`.
 - WebSocket `/api/recaps/:id/live/stream`. Connecting wakes the session.
-  - Server to client, text: `{ "type": "status", ...LiveStatus }` on every change and once on connect, and `{ "type": "refused", "request": "restore", "reason": "..." }` when a request from the client cannot be carried out. Binary: one JPEG of the page, the latest one sent on connect.
+  - Server to client, text: `{ "type": "status", ...LiveStatus }` on every change and once on connect, and `{ "type": "refused", "request": "restore" | "pointer" | "key" | "text" | "unknown", "reason": "..." }` when a request from the client cannot be carried out; pointer moves are not answered. Binary: one JPEG of the page, the latest one sent on connect.
   - Client to server, text:
     - `{ "type": "restore", "snapshotId": 4 }` brings the page to the state right after that snapshot, by replaying the show's actions.
     - `{ "type": "pointer", "action": "move" | "down" | "up" | "wheel", "x": 0, "y": 0, "button": 0, "deltaX": 0, "deltaY": 0 }`
@@ -164,6 +164,12 @@ interface LivePage {
 
 function livePage(recapId: string): LivePage;
 ```
+
+- `findLivePage(recapId): LivePage | null` returns null when the live routes are not registered or the recap does not exist. `livePage(recapId)` is the same but throws `NoLivePage` in those two cases.
+- A `restore` that a newer `restore` replaces before it is done rejects with `Replaced` when it came from code, and ends quietly when it came from the viewer.
+- `act` rejects when the action was refused by the guard (it tried to leave the product or open another window), and its `status` is null when the action opened no page.
+- `RECAPP_LIVE_IDLE_MS` (default 600000) sets how long a live session may go unused before it sleeps. Connecting to the stream wakes a sleeping session but does not count as use.
+- Each RECAPP process lists the process groups it starts in `<RECAPP_HOME>/running/<pid>.json`. A new process stops the groups a dead one left there.
 
 `act` takes the same action fields as a `do` beat of the show. `restore`, `act`, `look` and `screenshot` each wake a sleeping session and wait until it is ready. A `goto` in `act` stays on the product's own origin: the value is resolved against the product's address, and another origin is refused. `screenshot` returns a PNG of the page as it is.
 
