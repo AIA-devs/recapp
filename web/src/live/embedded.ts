@@ -23,6 +23,7 @@ import {
   type EmbedState,
   type FrameAt,
   type FrameStep,
+  type StepTiming,
 } from "../../../src/live-stage/embed.js";
 import { FrameDriver, frameOrigin, type FrameEvent } from "./driver";
 
@@ -69,7 +70,7 @@ export class EmbeddedFrame {
   private broken: number | null = null;
   private doing: number | null = null;
   private playing = false;
-  private keyGapMs: number | null = null;
+  private timing: StepTiming | null = null;
   private typing = "";
   private typedTimer: ReturnType<typeof setTimeout> | null = null;
   private aim: Aim | null = null;
@@ -168,9 +169,9 @@ export class EmbeddedFrame {
     this.pump();
   }
 
-  follow(target: number | null, playing: boolean, keyGapMs: number | null = null): void {
+  follow(target: number | null, playing: boolean, timing: StepTiming | null = null): void {
     this.playing = playing;
-    this.keyGapMs = keyGapMs;
+    this.timing = timing;
     const index = targetIndex(this.order, target);
     if (index === this.target) return;
     this.target = index;
@@ -178,7 +179,7 @@ export class EmbeddedFrame {
     this.pump();
   }
 
-  aimAt(snapshotId: number): void {
+  aimAt(snapshotId: number, centreMs = 0): void {
     const index = targetIndex(this.order, snapshotId);
     const step = index === null ? null : this.steps[index];
     if (!step || this.aiming === snapshotId || this.aim?.snapshotId === snapshotId) return;
@@ -187,7 +188,7 @@ export class EmbeddedFrame {
     this.aiming = snapshotId;
     const ticket = this.loads;
     void this.driver
-      .locate(step.beat)
+      .locate(step.beat, centreMs)
       .then(
         (found) => {
           if (ticket !== this.loads) return;
@@ -429,7 +430,7 @@ export class EmbeddedFrame {
     try {
       let done;
       try {
-        done = await withinLimit(this.driver.perform(step.beat, !shown, STEP_LIMIT_MS, shown ? this.keyGapMs : null), STEP_LIMIT_MS + LOAD_LIMIT_MS, `The step "${step.beat.text}"`);
+        done = await withinLimit(this.driver.perform(step.beat, !shown, STEP_LIMIT_MS, shown ? this.timing : null), STEP_LIMIT_MS + LOAD_LIMIT_MS, `The step "${step.beat.text}"`);
       } catch (error) {
         if (ticket !== this.loads) return;
         if (onFrameFailure(codeOf(error), this.strikes) !== "step") throw new FrameTrouble(`The step "${step.beat.text}" did not finish on the real page: ${messageOf(error)}`);

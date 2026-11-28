@@ -51,6 +51,19 @@ export function actingTarget(moment: Moment, shown: number | null): number | nul
   return moment.pace !== null && moment.own !== null && acted(moment.pace, moment.elapsed) ? moment.own : shown;
 }
 
+export interface StepTiming {
+  keyGapMs: number;
+  result: { afterMs: number; durationMs: number };
+}
+
+export function stepTiming(pace: ActionPace): StepTiming {
+  return { keyGapMs: pace.keyGapMs, result: { afterMs: Math.max(0, pace.resultFrom - pace.actAt), durationMs: Math.max(0, pace.resultUntil - pace.resultFrom) } };
+}
+
+export function centreMs(pace: ActionPace, elapsed: number): number {
+  return Math.max(0, pace.scrollUntil - elapsed);
+}
+
 export function aimingAt(moment: Moment): number | null {
   return moment.pace !== null && moment.own !== null && !acted(moment.pace, moment.elapsed) ? moment.own : null;
 }

@@ -123,6 +123,23 @@ test("a show beat lasts at least as long as its step needs at full length", () =
   );
 });
 
+test("an action that scrolls lasts longer by its scrolls, and a failed one carries none", () => {
+  const snapshot = { id: 0, pointIndex: 0, beatIndex: 1, file: "0000.png", url: "/", status: 200, box: null, before: null };
+  const scroll = { from: 0, aim: 400, landed: 400, result: 600, before: { file: "0000-before-page.png", height: 2000 }, after: { file: "0000-page.png", height: 2000 } };
+  const plain = buildTimeline(presentation, [snapshot], []);
+  const scrolled = buildTimeline(presentation, [{ ...snapshot, scroll }], []);
+  const open = scrolled.segments[1];
+  assert.ok(open);
+  assert.deepEqual(open.scrolls, { toTarget: 400, toResult: 200 });
+  assert.equal(open.end - open.start, actionLength(act("Open"), null, { toTarget: 400, toResult: 200 }));
+  assert.ok(open.end - open.start > (plain.segments[1]?.end ?? 0) - (plain.segments[1]?.start ?? 0));
+  assert.equal(plain.segments[1]?.scrolls, undefined, "a snapshot without scrolls keeps the old pace");
+  const still = buildTimeline(presentation, [{ ...snapshot, scroll: { ...scroll, before: null, after: null } }], []);
+  assert.equal(still.segments[1]?.scrolls, undefined, "nothing to show the scroll with: no scroll");
+  const failed = buildTimeline(presentation, [{ ...snapshot, scroll }], [{ pointIndex: 0, beatIndex: 1, message: "Gone" }]);
+  assert.equal(failed.segments[1]?.scrolls, undefined);
+});
+
 test("a told step lasts at least its animation and at least its sentence and a short rest, and carries the recording", () => {
   const points = [{ title: "Drawn", relatesTo: [], beats: [show(0), show(1), show(2), show(1)], visual: none, scene }];
   const file = (letter: string) => `${letter.repeat(64)}.wav`;

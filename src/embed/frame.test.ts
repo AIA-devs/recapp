@@ -51,6 +51,12 @@ before(async () => {
       return;
     }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "x-frame-options": "DENY" });
+    if (req.url === "/long") {
+      res.end(
+        `<!doctype html><title>Long</title><style>body{margin:0}.gap{height:1500px}button{display:block;height:40px}</style><div class="gap"></div><button onclick="const tiles = document.createElement('section'); tiles.style.height = '120px'; tiles.textContent = 'Expired'; document.body.append(tiles)">Track</button><div style="height:20px"></div>`,
+      );
+      return;
+    }
     res.end(req.url === "/about" ? "<!doctype html><title>About</title><h1>About us</h1><a href='/'>Back</a>" : FORM);
   });
   await new Promise<void>((resolve) => product.listen(0, "127.0.0.1", resolve));
@@ -213,4 +219,22 @@ test("the page in the frame cannot read the stage", { skip: noBrowser }, async (
     }
   });
   assert.equal(refused, "SecurityError");
+});
+
+test("in step with the show, the target glides to the middle as far as the page goes, and the page then glides to what the action added", { skip: noBrowser }, async () => {
+  const ready = stage.next("ready");
+  await stage.link.send("reload", { url: "/long" });
+  await ready;
+  const track = step("Tracks it", "click", { find: "role", role: "button", query: "Track" });
+  const scrolled = () => stage.frame().evaluate(() => window.scrollY);
+  const started = Date.now();
+  const found = await stage.link.send("find", { target: track, centreMs: 400 });
+  assert.ok(Date.now() - started >= 350, "the page glides rather than jumps");
+  assert.equal(await scrolled(), 760);
+  assert.equal(Math.round(found.box.y), 1500 - 760, "the place is where the element is after the scroll");
+  await stage.link.send("act", { step: track, pace: "show", result: { afterMs: 0, durationMs: 300 } });
+  await stage.frame().waitForFunction(() => window.scrollY === 880, null, { timeout: 3000 });
+  await stage.link.send("act", { step: track, pace: "fast" });
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  assert.equal(await scrolled(), 880, "without a plan for the result the page stays where it is");
 });
