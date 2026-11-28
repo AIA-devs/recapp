@@ -932,3 +932,44 @@ test("reads the report of a page and refuses one that is not a report", () => {
     assert.throws(() => parsePointed(bad), (error: unknown) => error instanceof RequestError && error.status === 400);
   }
 });
+
+test("a pointing at an element inside a node carries that node, and the page's report that it opened it reaches the copy", async () => {
+  const root = await mkdtemp(join(tmpdir(), "recapp-ask-"));
+  const { adapter, ask, events, base } = await setup({ root, recaps: [visualRecap("abcd1234", root)], pointedWaitMs: 2000 });
+  const inVisual: Moment = { time: 9000, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null };
+  const results: { text: string; isError: boolean }[] = [];
+  const stream = await events();
+  adapter.script = async (prompt, options) => {
+    assert.match(prompt, /- api: service node "Votes API" \(can be entered\)/);
+    assert.match(prompt, /- limit: function node "Rate limit" \(not drawn at the moment they asked\)/);
+    for (const [ids, opened] of [[["limit"], "api"], [["api"], "api"], [["board"], "nowhere"]] as const) {
+      const calls = stream.frames.filter((frame) => frame.event === "visual").length;
+      const call = fetch(options.env?.[ENDPOINT_VARIABLE] ?? "", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${options.env?.[TOKEN_VARIABLE] ?? ""}` },
+        body: JSON.stringify({ name: "point_at_visual", arguments: { ids } }),
+      });
+      await stream.until(() => stream.frames.filter((frame) => frame.event === "visual").length > calls);
+      const sent = stream.frames.filter((frame) => frame.event === "visual").at(-1)?.data as { id: string; call: number };
+      await fetch(`${base}/questions/${sent.id}/pointed`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: sent.call, state: "pointed", applied: ids, skipped: [], opened }) });
+      results.push((await (await call).json()) as { text: string; isError: boolean });
+    }
+    options.onText("It limits the votes. Is that all you wanted to know about it?");
+  };
+  const id = await ask("What is inside the Votes API?", inVisual);
+  await stream.until(() => stream.finished(id));
+  const sent = stream.frames.filter((frame) => frame.event === "visual").map((frame) => frame.data as { ids: string[]; within?: string });
+  assert.deepEqual(
+    sent.map((frame) => [frame.ids, frame.within]),
+    [
+      [["limit"], "api"],
+      [["api"], undefined],
+      [["board"], undefined],
+    ],
+  );
+  assert.match(results[0]?.text ?? "", /with "Votes API" \(api\) opened, zoomed in on "Rate limit" \(limit\)/);
+  assert.match(results[1]?.text ?? "", /^The viewer now sees the inside of "Votes API" \(api\)/);
+  assert.match(results[2]?.text ?? "", /^The viewer now sees the visual of point 2 zoomed in on "Idea board" \(board\)/);
+  assert.deepEqual(stream.frames.filter((frame) => frame.event === "player"), []);
+  stream.close();
+});

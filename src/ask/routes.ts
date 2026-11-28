@@ -119,7 +119,7 @@ export function parseQuestion(body: unknown, recap: Recap): { text: string; at: 
 }
 
 export function parsePointed(body: unknown): PointingReport {
-  const raw = (typeof body === "object" && body !== null ? body : {}) as { call?: unknown; state?: unknown; applied?: unknown; skipped?: unknown };
+  const raw = (typeof body === "object" && body !== null ? body : {}) as { call?: unknown; state?: unknown; applied?: unknown; skipped?: unknown; opened?: unknown };
   if (!isIndex(raw.call)) throw new RequestError(400, '"call" must be the number of the pointing being reported');
   if (!POINTING_STATES.includes(raw.state as PointingState)) throw new RequestError(400, `"state" must be one of ${POINTING_STATES.join(", ")}`);
   const applied = Array.isArray(raw.applied) ? raw.applied.filter((id): id is string => typeof id === "string").slice(0, MAX_REPORTED) : [];
@@ -127,7 +127,8 @@ export function parsePointed(body: unknown): PointingReport {
     .filter((entry) => typeof entry.id === "string")
     .slice(0, MAX_REPORTED)
     .map((entry) => ({ id: entry.id as string, reason: typeof entry.reason === "string" ? entry.reason.slice(0, 40) : "" }));
-  return { call: raw.call, state: raw.state as PointingState, applied, skipped };
+  const opened = typeof raw.opened === "string" && raw.opened !== "" ? raw.opened.slice(0, 200) : null;
+  return { call: raw.call, state: raw.state as PointingState, applied, skipped, ...(opened ? { opened } : {}) };
 }
 
 export function loopbackHost(host: string): string {

@@ -144,12 +144,14 @@ export interface Pointing {
   pointIndex: number;
   ids: string[];
   text: string;
+  within?: string | null;
 }
 
 export interface PointingResult {
   drawn: boolean;
   applied: string[];
   skipped: { id: string; reason: string }[];
+  opened?: string | null;
 }
 
 export interface PointedPlayer {
@@ -178,12 +180,12 @@ export class VisualPointer {
     };
   };
 
-  show(target: { pointIndex: number; ids: readonly string[]; text: string }, onResult: ((result: PointingResult) => void) | null = null): boolean {
+  show(target: { pointIndex: number; ids: readonly string[]; text: string; within?: string | null }, onResult: ((result: PointingResult) => void) | null = null): boolean {
     const { time, status } = this.player.getState();
     if (status === "playing" || target.ids.length === 0) return false;
     this.shownAt = time;
     this.onResult = onResult;
-    this.current = { serial: ++this.serial, pointIndex: target.pointIndex, ids: [...target.ids], text: target.text };
+    this.current = { serial: ++this.serial, pointIndex: target.pointIndex, ids: [...target.ids], text: target.text, ...(target.within ? { within: target.within } : {}) };
     this.changed();
     return true;
   }
@@ -220,13 +222,30 @@ export class VisualPointer {
   }
 }
 
-export function pointWith(viz: { readonly step: number; setStep(step: number): unknown; point(ids: readonly string[], options: { text?: string; zoom?: boolean }): Omit<PointingResult, "drawn">; clearPoint(): void }, pointing: Pointing, replaces: boolean): PointingResult {
+type Resolved = { applied: readonly string[]; skipped: readonly { id: string; reason: string }[] };
+
+export interface PointedViz {
+  readonly step: number;
+  setStep(step: number): unknown;
+  point(ids: readonly string[], options: { text?: string; zoom?: boolean }): Resolved;
+  clearPoint(): void;
+  open?(id: string | null): Resolved;
+}
+
+export function pointWith(viz: PointedViz, pointing: Pointing, replaces: boolean): PointingResult {
   if (replaces) viz.clearPoint();
+  const target = pointing.ids.length === 1 ? pointing.ids[0] : undefined;
+  if (target !== undefined && viz.open && viz.open(target).applied.includes(target)) return { drawn: true, applied: [target], skipped: [], opened: target };
   const options = pointing.text === "" ? { zoom: true } : { text: pointing.text, zoom: true };
   let result = viz.point(pointing.ids, options);
   if (result.skipped.some((entry) => entry.reason === "hidden")) {
     viz.setStep(viz.step);
     result = viz.point(pointing.ids, options);
   }
-  return { drawn: true, applied: [...result.applied], skipped: result.skipped.map((entry) => ({ id: entry.id, reason: entry.reason })) };
+  let opened: string | null = null;
+  if (result.applied.length === 0 && pointing.within && viz.open && viz.open(pointing.within).applied.includes(pointing.within)) {
+    opened = pointing.within;
+    result = viz.point(pointing.ids, options);
+  }
+  return { drawn: true, applied: [...result.applied], skipped: result.skipped.map((entry) => ({ id: entry.id, reason: entry.reason })), ...(opened ? { opened } : {}) };
 }

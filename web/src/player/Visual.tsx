@@ -95,7 +95,14 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
         guideRef.current?.say(effect.text, effect.pointIndex, effect.target);
       } else {
         const drawn = mounted.current;
-        if (drawn && !guarded(() => drawn.goTo(shown.current, { animate: false }))) fail();
+        const back = () => {
+          if (!drawn) return;
+          drawn.viz.open?.(null);
+          drawn.viz.clearSelection?.();
+          drawn.viz.clearPoint();
+          drawn.goTo(shown.current, { animate: false });
+        };
+        if (drawn && !guarded(back)) fail();
       }
     }
   };
@@ -234,7 +241,10 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
     const replaces = pointedSerial.current !== null;
     pointedSerial.current = pointed.serial;
     let result: PointingResult | null = null;
-    if (!guarded(() => (result = pointWith(drawn.viz, pointed, replaces)))) return fail();
+    const act = () => (result = pointWith(drawn.viz, pointed, replaces));
+    const watched = touch.current;
+    const agent = [pointed.ids.length === 1 ? pointed.ids[0] : undefined, pointed.within ?? undefined].filter((id): id is string => id !== undefined);
+    if (!guarded(() => (watched ? runRef.current(watched.agentShows(agent, act)) : act()))) return fail();
     if (result) pointer?.report(pointed.serial, result);
   }, [pointed, pointer, state]);
 

@@ -330,3 +330,12 @@ test("has nothing to point at in a show without a visual", async () => {
   const { tools: answer } = tools(null);
   assert.deepEqual(await answer.call("point_at_visual", { ids: ["api"] }), { text: "This show has no animated visual with elements that can be pointed at.", isError: true });
 });
+
+test("the copy is told when the viewer now sees inside what it pointed at, or inside the node it was in", async () => {
+  const entered = await pointing(inVisual, (sent) => ({ call: 1, state: "pointed", applied: sent.ids, skipped: [], opened: "api" }));
+  assert.deepEqual(await entered.answer.call("point_at_visual", { ids: ["api"] }), { text: 'The viewer now sees the inside of "Votes API" (api) in the visual of point 2, opened on the picture they are looking at.', isError: false });
+  const nested = await pointing(inVisual, (sent) => ({ call: 1, state: "pointed", applied: sent.ids, skipped: [], opened: "api" }));
+  const told = await nested.answer.call("point_at_visual", { ids: ["limit"] });
+  assert.match(told.text, /^The viewer now sees the visual of point 2 with "Votes API" \(api\) opened, zoomed in on "Rate limit" \(limit\)/);
+  assert.match(TOOLS.find((tool) => tool.name === "point_at_visual")?.description ?? "", /while it is on the screen, the player is not moved\. A single element that can be entered/);
+});
