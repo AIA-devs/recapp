@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { hasDone, inProgress, unknownCount, waitingCount, workPhase } from "../../../src/changes/list.js";
 import { fieldKeyAction } from "../../../src/conversation/field.js";
 import { useConversation, useQuestions } from "../ask/ConversationProvider";
 import { clock } from "../format";
 import { keepFocus } from "../player/focus";
-import { useLive } from "../live/LiveProvider";
-import { BackToShowButton } from "../player/ReturnToShow";
 import { useMoment, useShowControls } from "../player/ShowProvider";
 import { ChangeCard, pointName } from "./ChangeCard";
 import { useChanges, useChangesState } from "./ChangesProvider";
@@ -211,24 +209,7 @@ function AddChange() {
   );
 }
 
-function useShownPanel(): [RefObject<HTMLDivElement | null>, boolean] {
-  const ref = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const panel = ref.current?.closest<HTMLElement>('[role="tabpanel"]');
-    if (!panel) return;
-    const check = () => setShown(!panel.hidden);
-    check();
-    const observer = new MutationObserver(check);
-    observer.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
-    return () => observer.disconnect();
-  }, []);
-  return [ref, shown];
-}
-
 function Dock({ onReview }: { onReview: () => void }) {
-  const live = useLive();
-  const [ref, shown] = useShownPanel();
   const state = useChangesState();
   const conversation = useConversation();
   const busy = inProgress(state.changes);
@@ -236,7 +217,7 @@ function Dock({ onReview }: { onReview: () => void }) {
   const unknown = unknownCount(state.changes);
   const working = busy.length > 0;
   return (
-    <div className="ask-dock changes-dock" data-testid="changes-dock" ref={ref}>
+    <div className="ask-dock changes-dock" data-testid="changes-dock">
       {working ? (
         <p className="ask-notice" role="status" data-testid="changes-working">
           The copy of the thread is working on {busy.length === 1 ? "a change" : `${busy.length} changes`}. Questions wait until it has finished.
@@ -261,7 +242,6 @@ function Dock({ onReview }: { onReview: () => void }) {
           </button>
         </div>
       )}
-      {shown && <BackToShowButton hidden={live?.view === "going" || live?.view === "live"} />}
       <AddChange />
       <button type="button" className="control control-continue changes-review" data-testid="changes-review" onClick={onReview} disabled={working || waiting === 0}>
         {waiting === 0 ? "Review and send" : `Review and send ${waiting === 1 ? "1 change" : `${waiting} changes`}`}
