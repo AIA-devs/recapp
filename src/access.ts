@@ -13,6 +13,8 @@ const LOOPBACK = /^(?:127(?:\.\d{1,3}){3}|::1|::ffff:127(?:\.\d{1,3}){3})$/;
 const WILDCARDS = new Set(["", "0.0.0.0", "::", "[::]"]);
 const COOKIE_MAX_AGE_S = 365 * 24 * 60 * 60;
 const PRIVATE = 0o600;
+const CROSS_SITE = "Cross-site requests are not accepted";
+const FOREIGN_FETCH_SITES = new Set(["cross-site", "same-site"]);
 
 export type Verdict = { allowed: true } | { allowed: false; status: 403; message: string };
 
@@ -47,6 +49,13 @@ export function hostName(header: string | undefined): string | null {
     return null;
   }
   return parsed.hostname.toLowerCase().replace(/\.$/, "");
+}
+
+export function ownOrigin(req: Pick<IncomingMessage, "headers">): boolean {
+  const origin = req.headers.origin;
+  if (origin === undefined) return true;
+  const host = req.headers.host;
+  return host !== undefined && URL.canParse(origin) && new URL(origin).host === host.toLowerCase();
 }
 
 function sameKey(expected: string, given: string): boolean {
@@ -138,7 +147,16 @@ export class Access {
     if (!this.knownHost(host)) {
       return { allowed: false, status: 403, message: `RECAPP does not answer for the address "${host ?? ""}". Open it by this machine's name, localhost, or the address in RECAPP_PUBLIC_URL.` };
     }
+    if (!ownOrigin(req)) return { allowed: false, status: 403, message: CROSS_SITE };
+    if (needsKey && FOREIGN_FETCH_SITES.has(String(req.headers["sec-fetch-site"] ?? ""))) return { allowed: false, status: 403, message: CROSS_SITE };
     if (!needsKey || this.local(req) || this.hasKey(req)) return { allowed: true };
+    return { allowed: false, status: 403, message: "From another machine, RECAPP needs its viewer key. Open the link that recapp start printed." };
+  }
+
+  viewer(req: IncomingMessage): Verdict {
+    const host = req.headers.host;
+    if (!this.knownHost(host)) return { allowed: false, status: 403, message: `RECAPP does not answer for the address "${host ?? ""}".` };
+    if (this.local(req) || this.hasKey(req)) return { allowed: true };
     return { allowed: false, status: 403, message: "From another machine, RECAPP needs its viewer key. Open the link that recapp start printed." };
   }
 
@@ -146,10 +164,6 @@ export class Access {
     const known = this.check(req, false);
     if (!known.allowed) return known;
     if (!this.local(req)) return { allowed: false, status: 403, message: "This action is only available on the machine RECAPP runs on" };
-    const origin = req.headers.origin;
-    if (origin !== undefined && !(URL.canParse(origin) && new URL(origin).host === req.headers.host)) {
-      return { allowed: false, status: 403, message: "Cross-site requests are not accepted" };
-    }
     return { allowed: true };
   }
 

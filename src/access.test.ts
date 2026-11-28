@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { Access, FORWARDING_HEADERS, forwarded, fromThisMachine, hostName, KEY_FILE, loadKey } from "./access.js";
+import { Access, FORWARDING_HEADERS, forwarded, fromThisMachine, hostName, KEY_FILE, loadKey, ownOrigin } from "./access.js";
 
 const KEY = "a".repeat(64);
 const COOKIE = "recapp_key_4821";
@@ -99,6 +99,56 @@ test("keeps starting and stopping to this machine, whatever key a request carrie
   assert.equal(refused(request({ host: "localhost:4821", origin: "http://localhost:4821" }, "127.0.0.1")), "allowed");
   const proxied = new Access({ key: KEY, listenHost: "127.0.0.1", port: 4821, machineName: "box", publicUrl: "https://recapp.example.com" });
   assert.equal(proxied.localOnly(request({ host: "recapp.example.com", cookie: `${COOKIE}=${KEY}` }, "127.0.0.1")).allowed, false);
+});
+
+test("refuses a page from anywhere but RECAPP's own address, whatever key it carries", () => {
+  const cookie = `${COOKIE}=${KEY}`;
+  const refused = (headers: Record<string, string>, remoteAddress = "100.90.1.2", needsKey = true) => {
+    const verdict = access.check(request(headers, remoteAddress, "100.111.31.16"), needsKey);
+    return verdict.allowed ? "allowed" : verdict.message;
+  };
+  assert.equal(refused({ host: "claude-box:4821", cookie }), "allowed");
+  assert.equal(refused({ host: "claude-box:4821", cookie, origin: "http://claude-box:4821" }), "allowed");
+  assert.equal(refused({ host: "Claude-Box:4821", cookie, origin: "http://claude-box:4821" }), "allowed");
+  assert.match(refused({ host: "claude-box:4821", cookie, origin: "http://claude-box:39001" }), /Cross-site/);
+  assert.match(refused({ host: "claude-box:4821", cookie, origin: "http://claude-box" }), /Cross-site/);
+  assert.match(refused({ host: "claude-box:4821", cookie, origin: "https://claude-box:4821.evil.example" }), /Cross-site/);
+  assert.match(refused({ host: "claude-box:4821", cookie, origin: "http://evil.example" }), /Cross-site/);
+  assert.match(refused({ host: "claude-box:4821", cookie, origin: "null" }), /Cross-site/);
+  assert.match(refused({ host: "claude-box:4821", authorization: `Bearer ${KEY}`, origin: "http://claude-box:39001" }), /Cross-site/);
+  assert.match(refused({ host: "localhost:4821", origin: "http://localhost:39001" }, "127.0.0.1"), /Cross-site/);
+  assert.match(refused({ host: "localhost:4821", origin: "http://localhost:39001" }, "127.0.0.1", false), /Cross-site/);
+  assert.equal(refused({ host: "localhost:4821", origin: "http://localhost:4821" }, "127.0.0.1"), "allowed");
+});
+
+test("refuses a request for data that a browser marks as coming from another page, and lets a link to a page through", () => {
+  const cookie = `${COOKIE}=${KEY}`;
+  const verdict = (site: string, needsKey: boolean) => access.check(request({ host: "localhost:4821", cookie, "sec-fetch-site": site }, "127.0.0.1"), needsKey).allowed;
+  assert.equal(verdict("same-origin", true), true);
+  assert.equal(verdict("none", true), true);
+  assert.equal(verdict("same-site", true), false);
+  assert.equal(verdict("cross-site", true), false);
+  assert.equal(verdict("cross-site", false), true);
+  assert.equal(verdict("same-site", false), true);
+});
+
+test("lets a viewer reach the product's own port from RECAPP's page, and nobody without the key", () => {
+  const cookie = `${COOKIE}=${KEY}`;
+  const framed = { host: "claude-box:39001", cookie, "sec-fetch-site": "same-site", "sec-fetch-dest": "iframe" };
+  assert.deepEqual(access.viewer(request(framed, "100.90.1.2", "100.111.31.16")), { allowed: true });
+  assert.equal(access.check(request(framed, "100.90.1.2", "100.111.31.16")).allowed, false);
+  assert.equal(access.viewer(request({ host: "claude-box:39001" }, "100.90.1.2", "100.111.31.16")).allowed, false);
+  assert.equal(access.viewer(request({ host: "localhost:39001" }, "127.0.0.1")).allowed, true);
+  assert.equal(access.viewer(request({ host: "evil.example:39001", cookie }, "100.90.1.2", "100.111.31.16")).allowed, false);
+});
+
+test("takes a request's origin for its own only when it names the very address the request was sent to", () => {
+  assert.equal(ownOrigin({ headers: { host: "claude-box:4821" } }), true);
+  assert.equal(ownOrigin({ headers: { host: "claude-box:4821", origin: "http://claude-box:4821" } }), true);
+  assert.equal(ownOrigin({ headers: { host: "recapp.example.com", origin: "https://recapp.example.com" } }), true);
+  assert.equal(ownOrigin({ headers: { host: "claude-box:4821", origin: "http://claude-box:4822" } }), false);
+  assert.equal(ownOrigin({ headers: { origin: "http://claude-box:4821" } }), false);
+  assert.equal(ownOrigin({ headers: { host: "claude-box:4821", origin: "not an origin" } }), false);
 });
 
 test("knows which connections come from this machine", () => {
