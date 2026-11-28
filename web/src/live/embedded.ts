@@ -1,10 +1,9 @@
 import type { Acted, Pace, Step } from "../../../src/embed/protocol.js";
 import type { PageCommand } from "../../../src/live/frames.js";
-import type { ReplayStep } from "../../../src/live/replay.js";
 import { VIEWPORT } from "../../../src/presentation.js";
 import type { LiveStatus } from "../../../src/live/status.js";
 import type { Position } from "../../../src/player/frame.js";
-import { centerOf, COPY_PRESS_MS, copyMoveMs, EMBED_OFF, inStep, placeIn, planFrame, shownLive, targetIndex, typedTail, type Aim, type CopyCursor, type EmbedState, type FrameAt } from "../../../src/live-stage/embed.js";
+import { centerOf, COPY_PRESS_MS, copyMoveMs, EMBED_OFF, stepMismatch, inStep, placeIn, planFrame, shownLive, targetIndex, typedTail, type Aim, type CopyCursor, type EmbedState, type FrameAt, type FrameStep } from "../../../src/live-stage/embed.js";
 import { FrameDriver, frameOrigin, type FrameEvent } from "./driver";
 
 const LOAD_LIMIT_MS = 10_000;
@@ -30,7 +29,7 @@ export class EmbeddedFrame {
   private readonly listeners = new Set<() => void>();
   private loads = 0;
   private up = false;
-  private steps: ReplayStep[] = [];
+  private steps: FrameStep[] = [];
   private order: number[] = [];
   private at: number | null = null;
   private target: number | null = null;
@@ -85,7 +84,7 @@ export class EmbeddedFrame {
     return this.state.frame !== "failed" && this.steps.length > 0;
   }
 
-  setShow(steps: ReplayStep[] | null): void {
+  setShow(steps: FrameStep[] | null): void {
     this.steps = steps ?? [];
     this.order = this.steps.map((step) => step.snapshotId);
     this.at = null;
@@ -179,6 +178,7 @@ export class EmbeddedFrame {
     }
     this.copying = true;
     this.typing = "";
+    const focused = document.activeElement;
     try {
       if (step.action !== "goto" && step.action !== "press") {
         const found = await this.driver.locate(step);
@@ -198,6 +198,10 @@ export class EmbeddedFrame {
       return { box: done.box, quiet: done.settled, navigating: false, chosen: done.chosen, url: done.page.place, title: done.page.title };
     } finally {
       this.copying = false;
+      if (focused !== this.frame && this.frame && document.activeElement === this.frame) {
+        if (focused instanceof HTMLElement && focused !== document.body && focused.isConnected) focused.focus({ preventScroll: true });
+        else this.frame.blur();
+      }
       this.fadeTyped();
     }
   }
@@ -295,9 +299,18 @@ export class EmbeddedFrame {
     this.doing = index;
     this.typing = "";
     this.set(this.state);
+    const focused = document.activeElement;
     try {
       const done = await this.driver.perform(step.beat, !shown);
       if (ticket !== this.loads) return;
+      const outline = step.beat.action === "fill" ? await this.driver.look().then((seen) => seen.aria, () => null) : null;
+      if (ticket !== this.loads) return;
+      const wrong = stepMismatch(step, { place: done.page.place, outline });
+      if (wrong !== null) {
+        this.broken = index;
+        this.set({ ...this.state, place: done.page.place, note: `The show's step "${step.beat.text}" did not work on the real page: ${wrong}.` });
+        return;
+      }
       this.at = index;
       const aimed = this.aim?.snapshotId === step.snapshotId ? this.aim : null;
       if (aimed) this.rest = centerOf(aimed);
@@ -309,8 +322,16 @@ export class EmbeddedFrame {
       this.set({ ...this.state, note: `The show's step "${step.beat.text}" could not be done on the real page: ${messageOf(error)}.` });
     } finally {
       if (this.doing === index) this.doing = null;
+      this.giveFocusBack(focused);
       this.fadeTyped();
     }
+  }
+
+  private giveFocusBack(focused: Element | null): void {
+    const frame = this.frame;
+    if (!frame || document.activeElement !== frame || focused === frame || this.state.control) return;
+    if (focused instanceof HTMLElement && focused !== document.body && focused.isConnected) focused.focus({ preventScroll: true });
+    else frame.blur();
   }
 
   private fadeTyped(): void {
