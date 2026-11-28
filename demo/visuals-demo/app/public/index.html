@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lockbox · parcel lockers</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="/"><img src="/icon.svg" width="30" height="30" alt=""> Lockbox</a>
+      <span class="tagline">Parcel lockers around town, open 24/7</span>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <section class="column">
+      <h2>Lockers</h2>
+      <p class="muted">Free cells right now. S fits a book, M a shoebox, L a backpack.</p>
+      <div id="lockers" class="lockers"></div>
+    </section>
+
+    <section class="column">
+      <article class="card" id="send">
+        <h2>Send a parcel</h2>
+        <p class="muted">For now, parcels are dropped off at the counter of Central Station. Online drop-off is coming soon.</p>
+      </article>
+
+      <article class="card" id="pickup">
+        <h2>Pick up a parcel</h2>
+        <p class="muted">Come to the locker and ask the staff to open your cell.</p>
+      </article>
+    </section>
+
+    <aside class="column">
+      <article class="card phone">
+        <h2>Recipient's phone</h2>
+        <p class="muted">The text messages Lockbox has sent, newest first. In this test setup they land here instead of a real phone.</p>
+        <ol id="sms" class="sms"></ol>
+      </article>
+    </aside>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
