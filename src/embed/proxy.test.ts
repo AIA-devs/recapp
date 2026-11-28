@@ -71,7 +71,7 @@ before(async () => {
   });
   await new Promise<void>((resolve) => product.listen(0, "127.0.0.1", resolve));
   productPort = (product.address() as AddressInfo).port;
-  proxy = await embedProxies({ gate: access, host: "127.0.0.1", port: RECAPP_PORT })(`http://127.0.0.1:${productPort}/`, () => {
+  proxy = await embedProxies({ gate: access, host: "127.0.0.1", port: RECAPP_PORT, holdMs: 200 })(`http://127.0.0.1:${productPort}/`, () => {
     used += 1;
   });
 });
@@ -222,7 +222,7 @@ test("the proxy follows the product to a new port and says so when the product i
   await new Promise((resolve) => other.close(resolve));
   other.closeAllConnections();
   const gone = await fetch(at("/"));
-  assert.equal(gone.status, 502);
-  assert.match(await gone.text(), /The product did not answer/);
+  assert.equal(gone.status, 503);
+  assert.match(await gone.text(), /The product is not answering/);
   proxy.retarget(`http://127.0.0.1:${productPort}/`);
 });

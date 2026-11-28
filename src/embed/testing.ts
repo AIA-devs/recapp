@@ -35,12 +35,15 @@ export interface Stage {
   origin: string;
   frame(): Frame;
   open(path?: string): Promise<void>;
+  load(path?: string): Promise<void>;
   next(event: DriverEvent["event"], limitMs?: number): Promise<DriverEvent>;
   close(): Promise<void>;
 }
 
 export interface StageOptions {
   admit?: (req: IncomingMessage) => boolean;
+  holdMs?: number;
+  slowPageMs?: number;
 }
 
 export async function openStage(productUrl: string, browser: Browser, options: StageOptions = {}): Promise<Stage> {
@@ -54,6 +57,8 @@ export async function openStage(productUrl: string, browser: Browser, options: S
     gate: { viewer: (req) => (options.admit?.(req) === false ? { allowed: false, status: 403, message: "Refused" } : { allowed: true }) },
     host: "127.0.0.1",
     port: stagePort,
+    holdMs: options.holdMs,
+    slowPageMs: options.slowPageMs,
   })(productUrl, () => {});
   const origin = embedOrigin({ protocol: "http:", hostname: "localhost" }, { port: proxy.port });
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -95,6 +100,9 @@ export async function openStage(productUrl: string, browser: Browser, options: S
       const found = page.frames().find((frame) => frame !== page.mainFrame());
       if (!found) throw new Error("The stage has no frame");
       return found;
+    },
+    async load(path = "/") {
+      await page.evaluate(([to, from]) => (window as unknown as { open_(to: string, from: string): void }).open_(to as string, from as string), [origin + path, origin]);
     },
     async open(path = "/") {
       const ready = next("ready");
