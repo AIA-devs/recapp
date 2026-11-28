@@ -3,6 +3,10 @@
     {
       "source": "/r/:id",
       "destination": "/demo/index.html"
+    },
+    {
+      "source": "/product/tickets/:id",
+      "destination": "/product/ticket.html"
     }
   ],
   "functions": {
