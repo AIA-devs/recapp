@@ -9,12 +9,12 @@ import { make, round, setAttr, setOpacity } from "../../render/svg.js";
 import { TextBlock } from "../../render/text.js";
 import type { TableEngine } from "./engine.js";
 import type { CellFrame, ObjectFrame, TableFrame } from "./frame.js";
-import { BOX, layoutAspect, TABLE_TEXT, TableSizes, valueStyle, valueText, valueWidth, type ColumnBox, type RowBox, type TableBox, type TableLayout } from "./layout.js";
+import { BOX, layoutAspect, TABLE_TEXT, TableSizes, valueRoom, valueStyle, valueText, valueWidth, type ColumnBox, type RowBox, type TableBox, type TableLayout } from "./layout.js";
 import type { TableModel } from "./model.js";
 import type { TableState } from "./state.js";
 import type { CellValue } from "./types.js";
 
-const CELL = { inset: 2, radius: 4, glyphScale: 0.7 } as const;
+const CELL = { inset: 2, radius: 4, glyphScale: 0.7, giveWay: 4 } as const;
 const CAMERA_ROOM = 6;
 const ANCHOR_ROOM = 4;
 const GLYPH_R = 8;
@@ -109,8 +109,8 @@ class CellView {
     return this.align === "right" ? this.rect.x + this.rect.width - BOX.padX : this.rect.x + BOX.padX;
   }
 
-  sideX(newWidth: number): number {
-    const gap = newWidth > 0 ? newWidth + BOX.oldGap : 0;
+  sideX(newRoom: number): number {
+    const gap = newRoom > 0 ? newRoom + BOX.oldGap : 0;
     return this.align === "right" ? this.alignedX() - gap : this.alignedX() + gap;
   }
 
@@ -123,15 +123,30 @@ class CellView {
     const y = this.rect.y + this.rect.height / 2;
     const x = this.alignedX();
     this.value.draw(c.value, x, y, anchor, c.valueIn, c.struck);
-    const newWidth = c.value === undefined ? 0 : valueWidth(c.value, this.env.measure);
-    while (this.olds.length < c.olds.length) this.olds.push(new ValueText(this.doc, this.oldLayer, this.env));
+    const room = (value: CellValue | undefined) => (value === undefined ? 0 : valueRoom(value, this.env.measure));
+    const span = (start: number, width: number): [number, number] => (anchor === "end" ? [start - width, start] : [start, start + width]);
+    const placed = c.olds.map((piece) => ({ piece, at: mix(x, this.sideX(room(piece.beside)), piece.place), width: valueWidth(piece.value, this.env.measure) }));
+    const others = [
+      { extent: span(x, c.value === undefined ? 0 : valueWidth(c.value, this.env.measure)), opacity: c.valueIn },
+      ...placed.filter((p) => !p.piece.leaving).map((p) => ({ extent: span(p.at, p.width), opacity: p.piece.opacity })),
+    ];
+    while (this.olds.length < placed.length) this.olds.push(new ValueText(this.doc, this.oldLayer, this.env));
     this.olds.forEach((view, i) => {
-      const piece = c.olds[i];
-      if (!piece) {
+      const entry = placed[i];
+      if (!entry) {
         view.draw(undefined, 0, 0, anchor, 0, 0);
         return;
       }
-      view.draw(piece.value, mix(x, this.sideX(newWidth), piece.place), y, anchor, piece.opacity, Math.max(piece.struck, c.struck));
+      let opacity = entry.piece.opacity;
+      if (entry.piece.leaving) {
+        const own = span(entry.at, entry.width);
+        for (const other of others) {
+          if (other.opacity <= 0 || other.extent[1] <= other.extent[0]) continue;
+          const distance = Math.max(own[0] - other.extent[1], other.extent[0] - own[1], 0);
+          opacity *= Math.max(0, 1 - CELL.giveWay * other.opacity * (1 - Math.min(1, distance / BOX.oldGap)));
+        }
+      }
+      view.draw(entry.piece.value, entry.at, y, anchor, opacity, Math.max(entry.piece.struck, c.struck));
     });
     pair(c.own).forEach(([mark, amount], i) => {
       const outline = this.outlines[i];
@@ -576,7 +591,7 @@ export class TableView implements SceneView<TableFrame> {
         if (!state.drawn.has(view.id)) continue;
         const values = state.lasting.tables.get(id)?.values;
         const value = values?.has(view.id) ? values.get(view.id) : undefined;
-        const width = value === undefined ? 0 : valueWidth(value, this.env.measure);
+        const width = value === undefined ? 0 : valueRoom(value, this.env.measure);
         const update = state.moment.updates.get(view.id);
         const oldWidth = update?.previous ? valueWidth(update.previous.value, this.env.measure) : 0;
         const total = width + (oldWidth > 0 ? oldWidth + (width > 0 ? BOX.oldGap : 0) : 0);

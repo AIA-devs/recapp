@@ -72,19 +72,44 @@ function drawnLabelPx(input: unknown, measure: Measure): number {
 const round = (value: number) => Math.round(value * 100) / 100;
 
 describe("the size estimate of section 8, in label sizes", () => {
-  it("the example: two tables side by side, 2.4 apart, and the padding of the picture", () => {
+  it("the example: one table below the other, 2.4 apart, since that draws the picture larger, and the padding of the picture", () => {
     const size = tableSizeInLabels(sceneOf(example("table-order-status")));
     const tables = Object.fromEntries([...size.tables].map(([id, t]) => [id, [round(t.width), round(t.height)]]));
-    expect(tables).toEqual({ orders: [42.65, 14.5], history: [28.6, 8] });
-    expect([round(size.width), round(size.height), round(size.pictureWidth), round(size.pictureHeight)]).toEqual([73.65, 14.5, 79.85, 20.5]);
+    expect(tables).toEqual({ orders: [43.35, 14.5], history: [29.8, 8] });
+    expect(size.lines).toEqual([[0], [1]]);
+    expect([round(size.width), round(size.height), round(size.pictureWidth), round(size.pictureHeight)]).toEqual([43.35, 24.9, 49.55, 30.9]);
   });
 
-  it("the table inside the node db of the composition example: 54.05 by 11.6, as the composition contract measures it", () => {
+  it("two tables that are drawn alike either way stand side by side", () => {
     const size = tableSizeInLabels(sceneOf(compositionInside()));
-    expect([round(size.width), round(size.height)]).toEqual([54.05, 11.6]);
+    expect(size.lines).toEqual([[0, 1]]);
+  });
+
+  it("three tables: two side by side above the third when that draws the picture largest, 79.4 by 42.4 as the review measured", () => {
+    const table = (id: string) => ({ id, label: id, columns: Array.from({ length: 3 }, (_, i) => ({ id: `c${String(i)}`, label: `column_${String(i)}` })), rows: Array.from({ length: 6 }, (_, r) => ({ id: `r${String(r)}`, cells: Object.fromEntries(Array.from({ length: 3 }, (_, c) => [`c${String(c)}`, `value-${String(r)}${String(c)}-abcdefg`])) })) });
+    const size = tableSizeInLabels(sceneOf({ version: 1, template: "table", title: "Three", tables: [table("a"), table("b"), table("c")], steps: [{}, {}, {}, {}] }));
+    expect(size.lines).toEqual([[0, 1], [2]]);
+    expect([round(size.pictureWidth), round(size.pictureHeight)]).toEqual([79.4, 42.4]);
+  });
+
+  it("semibold uppercase letters and digits count 0.8, wide characters 1.1 in every font", () => {
+    const scene = withSteps([], {
+      version: 1,
+      template: "table",
+      title: "T",
+      tables: [{ id: "t", label: "ORDERS", columns: [{ id: "a", label: "ID2" }, { id: "b", label: "b" }, { id: "c", label: "住所" }], rows: [{ id: "r", cells: { a: 1, b: "東京都港区", c: "ｘ" } }] }],
+    });
+    const table = tableSizeInLabels(sceneOf(scene)).tables.get("t");
+    expect([...(table?.columns.values() ?? [])].map(round)).toEqual([round(1.2 + 0.8 * 3 + 1.1), round(1.2 + 1.1 * 5), round(1.2 + 1.1 * 2 + 1.1)]);
+    expect(round(table?.title ?? 0)).toBe(round(0.8 * 6 + 1.1));
+  });
+
+  it("the table inside the node db of the composition example: 55.75 by 11.6 with the semibold at 0.65 (54.05 at 0.55)", () => {
+    const size = tableSizeInLabels(sceneOf(compositionInside()));
+    expect([round(size.width), round(size.height)]).toEqual([55.75, 11.6]);
     expect([...size.tables.values()].map((t) => [round(t.width), round(t.height)])).toEqual([
-      [32.2, 9.8],
-      [19.45, 11.6],
+      [32.4, 9.8],
+      [20.95, 11.6],
     ]);
   });
 
@@ -96,7 +121,7 @@ describe("the size estimate of section 8, in label sizes", () => {
       tables: [{ id: "t", label: "t", columns: [{ id: "a", label: "abcd" }, { id: "b", label: "b", sublabel: "ten chars!" }, { id: "c", label: "c" }], rows: [{ id: "r", cells: { a: 1, b: "x", c: null } }] }],
     });
     const columns = tableSizeInLabels(sceneOf(scene)).tables.get("t")?.columns;
-    expect([...(columns?.values() ?? [])].map(round)).toEqual([round(1.2 + 0.55 * 4 + 1.1), round(1.2 + 0.6 * 10), round(1.2 + Math.max(0.55 + 1.1, 0.6 * 4))]);
+    expect([...(columns?.values() ?? [])].map(round)).toEqual([round(1.2 + 0.65 * 4 + 1.1), round(1.2 + 0.6 * 10), round(1.2 + Math.max(0.65 + 1.1, 0.6 * 4))]);
   });
 
   it("an updated cell counts its old and new values with 1.2 between them; a cell that was missing counts its new value only", () => {
@@ -110,8 +135,8 @@ describe("the size estimate of section 8, in label sizes", () => {
   it("labels, sublabels and badges at their longest over all steps; a sublabel adds 1.1 to the height", () => {
     const base = tableSizeInLabels(sceneOf(tableBase())).tables.get("orders");
     const patched = tableSizeInLabels(sceneOf(withSteps([{ set: { orders: { badge: "twelve chars", label: "orders_with_a_long_name" }, "orders.note": { label: "a much longer note label" } } }]))).tables.get("orders");
-    expect(round(patched?.columns.get("note") ?? 0)).toBe(round(1.2 + 0.55 * 24 + 1.1));
-    expect(round(patched?.title ?? 0)).toBe(round(0.55 * 23 + 1.1 + 0.55 * 12 + 1.2));
+    expect(round(patched?.columns.get("note") ?? 0)).toBe(round(1.2 + 0.65 * 24 + 1.1));
+    expect(round(patched?.title ?? 0)).toBe(round(0.65 * 23 + 1.1 + 0.55 * 12 + 1.2));
     expect(round(base?.height ?? 0)).toBe(round(2.5 + 2.5 + 1.1 + 1.8 * 3 + 1.2));
     const log = tableSizeInLabels(sceneOf(tableBase())).tables.get("log");
     expect(round(log?.height ?? 0)).toBe(round(2.5 + 2.5 + 1.2));
@@ -121,7 +146,7 @@ describe("the size estimate of section 8, in label sizes", () => {
     const scene = withSteps([{ apply: [{ table: "orders", insert: { id: "r4", cells: {} } }, { table: "orders", addColumn: { id: "state", label: "state" }, fill: "fresh" }] }]);
     const table = tableSizeInLabels(sceneOf(scene)).tables.get("orders");
     expect(round(table?.height ?? 0)).toBe(round(2.5 + 2.5 + 1.1 + 1.8 * 4 + 1.2));
-    expect(round(table?.columns.get("state") ?? 0)).toBe(round(1.2 + 0.55 * 5 + 1.1));
+    expect(round(table?.columns.get("state") ?? 0)).toBe(round(1.2 + 0.65 * 5 + 1.1));
   });
 
   it("the step title: 0 without one, 2.9 up to 60 characters, 4.5 above", () => {
@@ -154,9 +179,10 @@ describe("the size budget of 3.9 with that estimate", () => {
     expect(warning?.hint).toMatch(/Make the tables lower: show fewer example rows/);
   });
 
-  it("two tables at the recommended limits are over it side by side, as the estimate counts them, though the layout stacks them and draws them at 11 px or more", () => {
+  it("two tables at the recommended limits pass it one below the other, as the layout draws them, at 11 px or more", () => {
     const input = tableFixture("table-limits");
-    expect(budget(input)[0]?.message).toMatch(/114 label sizes wide/);
+    expect(budget(input)).toEqual([]);
+    expect(tableSizeInLabels(sceneOf(input)).lines).toEqual([[0], [1]]);
     expect(sizes(input).layout(REFERENCE_ASPECT).key).toBe("[[0],[1]]");
     expect(drawnLabelPx(input, contractMeasure)).toBeGreaterThanOrEqual(11);
   });
@@ -204,17 +230,12 @@ describe("the layout against the estimate", () => {
     }
   });
 
-  it.each(scenes)("%s: side by side as the estimate counts, or stacked only when that draws larger text", (_name, input) => {
+  it.each(scenes)("%s: the layout takes the arrangement the estimate counts, and draws the picture at its size", (_name, input) => {
     const all = sizes(input);
     const layout = all.layout(REFERENCE_ASPECT);
-    const count = layout.tables.size;
-    if (count < 2) return;
-    const zoom = (w: number, h: number) => Math.min(1208 / w, 648 / h, 1.35);
-    if (layout.key !== JSON.stringify([[...Array(count).keys()]])) {
-      expect(zoom(layout.all.width, layout.all.height)).toBeGreaterThan(zoom(all.estimate.width * 13, all.estimate.height * 13) * 1.01);
-    } else {
-      expect(round(layout.all.width / 13)).toBe(round(all.estimate.width));
-    }
+    expect(layout.key).toBe(JSON.stringify(all.estimate.lines));
+    expect(round(layout.all.width / 13)).toBe(round(all.estimate.width));
+    expect(round(layout.all.height / 13)).toBe(round(all.estimate.height));
   });
 
   it.each(scenes)("%s: a picture within the estimate's budget is drawn with labels of 11 px or more at 1280 by 720", (_name, input) => {

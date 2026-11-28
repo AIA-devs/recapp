@@ -96,7 +96,27 @@ describe("the structure of tables", () => {
 
   it("rejects a change field on an inserted row and on an added column: the operation sets the mark", () => {
     const scene = withSteps([{ apply: [{ table: "orders", insert: { id: "r4", cells: {}, change: "added" } }, { table: "orders", addColumn: { id: "x", label: "x", change: "added" } }] }]);
-    expect(errors(scene)).toEqual(expect.arrayContaining(['steps[0].apply[0].insert.change: Unknown field "change".', 'steps[0].apply[1].addColumn.change: Unknown field "change".']));
+    expect(errors(scene)).toEqual(expect.arrayContaining(['steps[0].apply[0].insert.change: An inserted row takes no "change": insert gives it the mark "added".', 'steps[0].apply[1].addColumn.change: An added column takes no "change": addColumn gives it the mark "added".']));
+    expect(expectError(scene, "steps[0].apply[0].insert.change").hint).toBe('Remove "change" from the row in "insert".');
+  });
+
+  it("needs a column in the definition of a table, with a hint", () => {
+    const scene = tableBase();
+    orders(scene)["columns"] = [];
+    orders(scene)["rows"] = [];
+    expect(expectError(scene, "tables[0].columns", /A table has at least one column in its definition/).hint).toMatch(/a column the work adds still comes with addColumn/);
+  });
+
+  it("names the column in the message about a value too long, and hints the limits of counts", () => {
+    const scene = tableBase();
+    (((orders(scene)["rows"] as Json[])[1] as Json)["cells"] as Json)["note"] = "x".repeat(61);
+    expectError(scene, "tables[0].rows[1].cells.note", /^The value in "note" is 61 characters long; the limit is 60\.$/);
+    const many = withSteps([{ apply: [3, 4, 5, 6, 7, 8].map((n) => insert(`r${String(n + 1)}`)) }]);
+    expect(expectWarning(many, "tables[0].rows").hint).toMatch(/rows are examples/);
+  });
+
+  it("an update without cells hints the columns, not a first column as the example", () => {
+    expect(expectError(withSteps([{ apply: [{ table: "orders", update: "r1" }] }]), "steps[0].apply[0].cells").hint).toBe('Add "cells" with the columns that change, such as { "<column id>": <new value> }. Columns of "orders" here: "id", "total", "note".');
   });
 
   it("needs columns and rows on every table", () => {

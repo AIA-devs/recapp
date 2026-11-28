@@ -14,9 +14,11 @@ export type { ObjectFrame } from "../../core/object-frames.js";
 
 export interface OldPiece {
   value: CellValue;
+  beside: CellValue | undefined;
   place: number;
   opacity: number;
   struck: number;
+  leaving: boolean;
 }
 
 export interface CellFrame {
@@ -100,17 +102,17 @@ export function computeTableFrame(model: TableModel, machine: TableMachine, step
         const second = clamp01(2 * p - 1);
         valueIn = second;
         if (motion === "reduced") {
-          if (first < 1) olds.push({ value: update.previous.value, place: 0, opacity: 1 - first, struck: 0 });
-          if (second > 0) olds.push({ value: update.previous.value, place: 1, opacity: second, struck: 1 });
+          if (first < 1) olds.push({ value: update.previous.value, beside: value, place: 0, opacity: 1 - first, struck: 0, leaving: false });
+          if (second > 0) olds.push({ value: update.previous.value, beside: value, place: 1, opacity: second, struck: 1, leaving: false });
         } else {
-          olds.push({ value: update.previous.value, place: motionCurve(first), opacity: 1, struck: first });
+          olds.push({ value: update.previous.value, beside: value, place: motionCurve(first), opacity: 1, struck: first, leaving: false });
         }
       } else {
         valueIn = p;
       }
     }
     const leaving = prev.moment.updates.get(object.id);
-    if (leaving?.previous && leave > 0) olds.unshift({ value: leaving.previous.value, place: 1, opacity: leave, struck: 1 });
+    if (leaving?.previous && leave > 0) olds.unshift({ value: leaving.previous.value, beside: cellValue(prev, object), place: 1, opacity: leave, struck: 1, leaving: true });
     const frame = objects.get(object.id);
     const wasOver = overridden(prev, object);
     const isOver = overridden(cur, object);
@@ -169,7 +171,7 @@ export function settledTableFrame(model: TableModel, machine: TableMachine, step
       id: object.id,
       value: cellValue(state, object),
       valueIn: 1,
-      olds: update?.previous && amount > 0 ? [{ value: update.previous.value, place: 1, opacity: amount, struck: 1 }] : [],
+      olds: update?.previous && amount > 0 ? [{ value: update.previous.value, beside: cellValue(state, object), place: 1, opacity: amount, struck: 1, leaving: true }] : [],
       struck: removedAmount(drawnMark(state, object)),
       own: tween(mark, mark, 1),
       ownShare: over ? 0 : 1,

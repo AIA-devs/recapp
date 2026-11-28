@@ -275,7 +275,7 @@ export class StepApplier {
       return;
     }
     if (entry.cells === undefined) {
-      this.report.error([...path, "cells"], "An \"update\" needs \"cells\": the new values by column id.", `Add "cells", for example { ${quote(data.columns[0] ?? "column")}: "new value" }.`);
+      this.report.error([...path, "cells"], "An \"update\" needs \"cells\": the new values by column id.", `Add "cells" with the columns that change, such as { "<column id>": <new value> }. Columns of ${quote(info.id)} here: ${quoteList(data.columns)}.`);
       return;
     }
     const keys = Object.keys(entry.cells);

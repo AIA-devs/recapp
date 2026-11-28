@@ -1,0 +1,271 @@
+{
+ "version": 1,
+ "id": "review-limits",
+ "template": "table",
+ "title": "Two tables at the recommended limits",
+ "tables": [
+  {
+   "id": "accounts",
+   "label": "billing_accounts",
+   "columns": [
+    {
+     "id": "account-id",
+     "label": "account_id",
+     "sublabel": "uuid"
+    },
+    {
+     "id": "customer-email",
+     "label": "customer_email"
+    },
+    {
+     "id": "billing-plan",
+     "label": "billing_plan"
+    },
+    {
+     "id": "created-at",
+     "label": "created_at"
+    },
+    {
+     "id": "last-invoice",
+     "label": "last_invoice",
+     "align": "right"
+    },
+    {
+     "id": "status",
+     "label": "status"
+    }
+   ],
+   "rows": [
+    {
+     "id": "r1",
+     "cells": {
+      "account-id": "r1-account-id-abcdefghij",
+      "customer-email": "r1-customer-email-abcdef",
+      "billing-plan": "r1-billing-plan-abcdefgh",
+      "created-at": "r1-created-at-abcdefghij",
+      "last-invoice": "r1-last-invoice-abcdefgh",
+      "status": "r1-status-abcdefghijklmn"
+     }
+    },
+    {
+     "id": "r2",
+     "cells": {
+      "account-id": "r2-account-id-abcdefghij",
+      "customer-email": "r2-customer-email-abcdef",
+      "billing-plan": "r2-billing-plan-abcdefgh",
+      "created-at": "r2-created-at-abcdefghij",
+      "last-invoice": "r2-last-invoice-abcdefgh",
+      "status": "r2-status-abcdefghijklmn"
+     }
+    },
+    {
+     "id": "r3",
+     "cells": {
+      "account-id": "r3-account-id-abcdefghij",
+      "customer-email": "r3-customer-email-abcdef",
+      "billing-plan": "r3-billing-plan-abcdefgh",
+      "created-at": "r3-created-at-abcdefghij",
+      "last-invoice": "r3-last-invoice-abcdefgh",
+      "status": "r3-status-abcdefghijklmn"
+     }
+    },
+    {
+     "id": "r4",
+     "cells": {
+      "account-id": "r4-account-id-abcdefghij",
+      "customer-email": "r4-customer-email-abcdef",
+      "billing-plan": "r4-billing-plan-abcdefgh",
+      "created-at": "r4-created-at-abcdefghij",
+      "last-invoice": "r4-last-invoice-abcdefgh",
+      "status": "r4-status-abcdefghijklmn"
+     }
+    },
+    {
+     "id": "r5",
+     "cells": {
+      "account-id": "r5-account-id-abcdefghij",
+      "customer-email": "r5-customer-email-abcdef",
+      "billing-plan": "r5-billing-plan-abcdefgh",
+      "created-at": "r5-created-at-abcdefghij",
+      "last-invoice": "r5-last-invoice-abcdefgh",
+      "status": "r5-status-abcdefghijklmn"
+     }
+    },
+    {
+     "id": "r6",
+     "cells": {
+      "account-id": "r6-account-id-abcdefghij",
+      "customer-email": "r6-customer-email-abcdef",
+      "billing-plan": "r6-billing-plan-abcdefgh",
+      "created-at": "r6-created-at-abcdefghij",
+      "last-invoice": "r6-last-invoice-abcdefgh",
+      "status": "r6-status-abcdefghijklmn"
+     }
+    },
+    {
+     "id": "r7",
+     "cells": {
+      "account-id": "r7-account-id-abcdefghij",
+      "customer-email": "r7-customer-email-abcdef",
+      "billing-plan": "r7-billing-plan-abcdefgh",
+      "created-at": "r7-created-at-abcdefghij",
+      "last-invoice": "r7-last-invoice-abcdefgh",
+      "status": "r7-status-abcdefghijklmn"
+     }
+    }
+   ]
+  },
+  {
+   "id": "archive",
+   "label": "billing_accounts_archive",
+   "columns": [
+    {
+     "id": "account-id",
+     "label": "account_id",
+     "sublabel": "uuid"
+    },
+    {
+     "id": "customer-email",
+     "label": "customer_email"
+    },
+    {
+     "id": "billing-plan",
+     "label": "billing_plan"
+    },
+    {
+     "id": "created-at",
+     "label": "created_at"
+    },
+    {
+     "id": "last-invoice",
+     "label": "last_invoice",
+     "align": "right"
+    },
+    {
+     "id": "status",
+     "label": "status"
+    }
+   ],
+   "rows": [
+    {
+     "id": "r1",
+     "cells": {
+      "account-id": "r1-account-id-abcdefghij",
+      "customer-email": "r1-customer-email-abcdef",
+      "billing-plan": "r1-billing-plan-abcdefgh",
+      "created-at": "r1-created-at-abcdefghij",
+      "last-invoice": "r1-last-invoice-abcdefgh",
+      "status": "r1-status-abcdefghijklmn"
+     }
+    },
+    {
+     "id": "r2",
+     "cells": {
+      "account-id": "r2-account-id-abcdefghij",
+      "customer-email": "r2-customer-email-abcdef",
+      "billing-plan": "r2-billing-plan-abcdefgh",
+      "created-at": "r2-created-at-abcdefghij",
+      "last-invoice": "r2-last-invoice-abcdefgh",
+      "status": "r2-status-abcdefghijklmn"
+     }
+    },
+    {
+     "id": "r3",
+     "cells": {
+      "account-id": "r3-account-id-abcdefghij",
+      "customer-email": "r3-customer-email-abcdef",
+      "billing-plan": "r3-billing-plan-abcdefgh",
+      "created-at": "r3-created-at-abcdefghij",
+      "last-invoice": "r3-last-invoice-abcdefgh",
+      "status": "r3-status-abcdefghijklmn"
+     }
+    },
+    {
+     "id": "r4",
+     "cells": {
+      "account-id": "r4-account-id-abcdefghij",
+      "customer-email": "r4-customer-email-abcdef",
+      "billing-plan": "r4-billing-plan-abcdefgh",
+      "created-at": "r4-created-at-abcdefghij",
+      "last-invoice": "r4-last-invoice-abcdefgh",
+      "status": "r4-status-abcdefghijklmn"
+     }
+    },
+    {
+     "id": "r5",
+     "cells": {
+      "account-id": "r5-account-id-abcdefghij",
+      "customer-email": "r5-customer-email-abcdef",
+      "billing-plan": "r5-billing-plan-abcdefgh",
+      "created-at": "r5-created-at-abcdefghij",
+      "last-invoice": "r5-last-invoice-abcdefgh",
+      "status": "r5-status-abcdefghijklmn"
+     }
+    },
+    {
+     "id": "r6",
+     "cells": {
+      "account-id": "r6-account-id-abcdefghij",
+      "customer-email": "r6-customer-email-abcdef",
+      "billing-plan": "r6-billing-plan-abcdefgh",
+      "created-at": "r6-created-at-abcdefghij",
+      "last-invoice": "r6-last-invoice-abcdefgh",
+      "status": "r6-status-abcdefghijklmn"
+     }
+    },
+    {
+     "id": "r7",
+     "cells": {
+      "account-id": "r7-account-id-abcdefghij",
+      "customer-email": "r7-customer-email-abcdef",
+      "billing-plan": "r7-billing-plan-abcdefgh",
+      "created-at": "r7-created-at-abcdefghij",
+      "last-invoice": "r7-last-invoice-abcdefgh",
+      "status": "r7-status-abcdefghijklmn"
+     }
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "title": "Before the backfill: seven accounts in each table",
+   "say": "Before."
+  },
+  {
+   "title": "One account is inserted and one is updated",
+   "apply": [
+    {
+     "table": "accounts",
+     "insert": {
+      "id": "r8",
+      "cells": {
+       "account-id": "r8-account-id-abcdefghij",
+       "status": "active"
+      }
+     }
+    },
+    {
+     "table": "accounts",
+     "update": "r1",
+     "cells": {
+      "status": "x"
+     }
+    }
+   ]
+  },
+  {
+   "title": "The archive loses a row",
+   "apply": [
+    {
+     "table": "archive",
+     "delete": "r2"
+    }
+   ]
+  },
+  {
+   "title": "The end",
+   "say": "End."
+  }
+ ]
+}
