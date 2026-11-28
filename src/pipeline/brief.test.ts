@@ -42,13 +42,14 @@ test("asks for the list of messages the person did not write before the brief", 
   assert.ok(BRIEF_ANSWER_SCHEMA.required.includes("items"));
 });
 
-test("takes the messages the person did not write out of the brief", () => {
+test("takes the messages the person did not write, and the items only they asked for, out of the brief", () => {
   const brief: Brief = {
     title: "t",
     summary: "s",
     items: [
       { request: "Voting", sourceMessages: [1, 4], status: "done", result: "r", evidence: "e" },
       { request: "Review", sourceMessages: [4], status: "done", result: "r", evidence: "e" },
+      { request: "Unnamed", sourceMessages: [], status: "done", result: "r", evidence: "e" },
     ],
     decisions: [],
     run: { kind: "none", install: "", start: "", url: "", portEnv: "", notes: "" },
@@ -58,8 +59,11 @@ test("takes the messages the person did not write out of the brief", () => {
   };
   const cleaned = onlyPerson(brief, [4]);
   assert.deepEqual(
-    cleaned.items.map((item) => item.sourceMessages),
-    [[1], []],
+    cleaned.items.map((item) => [item.request, item.sourceMessages]),
+    [
+      ["Voting", [1]],
+      ["Unnamed", []],
+    ],
   );
   assert.deepEqual(cleaned.demo[0]?.shows, [2]);
   assert.deepEqual(brief.items[0]?.sourceMessages, [1, 4]);

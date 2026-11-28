@@ -37,7 +37,7 @@ Below are the user turns of this thread, numbered. Each is shown only by its beg
 ${messageList(requests)}
 </user_messages>
 
-Most of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", and leave them out of "sourceMessages", "shows" and the requests: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.
+Most of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", leave them out of "sourceMessages" and "shows", and write no item for them: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.
 
 Fill in the recap from what happened in this thread:
 
@@ -56,7 +56,9 @@ export function onlyPerson(brief: Brief, dropped: readonly number[]): Brief {
   const gone = new Set(dropped);
   return {
     ...brief,
-    items: brief.items.map((item) => ({ ...item, sourceMessages: item.sourceMessages.filter((index) => !gone.has(index)) })),
+    items: brief.items
+      .map((item) => ({ ...item, sourceMessages: item.sourceMessages.filter((index) => !gone.has(index)) }))
+      .filter((item, index) => item.sourceMessages.length > 0 || brief.items[index]?.sourceMessages.length === 0),
     demo: brief.demo.map((scene) => ({ ...scene, shows: scene.shows.filter((index) => !gone.has(index)) })),
   };
 }
