@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "release-recommended",
+  "template": "pipeline",
+  "title": "How a release reaches production, stage by stage today",
+  "item": "Release 3.2.0 for all tenants",
+  "stages": [
+    { "id": "freeze", "label": "Freeze the release branch now", "sublabel": "release/3.2 is cut from main" },
+    { "id": "build", "label": "Build the signed artifacts", "sublabel": "ci/release.yml, about 14 minutes" },
+    { "id": "migrate", "label": "Run the database migrations", "sublabel": "migrations 0412 to 0419 in order" },
+    { "id": "canary", "label": "Deploy to the canary cluster", "sublabel": "5 % of traffic for thirty minutes", "change": "changed" },
+    { "id": "watch", "label": "Watch the error budget burn", "sublabel": "alerts above 2 % stop the rollout" },
+    { "id": "rollout", "label": "Roll out to every region now", "sublabel": "eu-west, us-east, ap-south" },
+    { "id": "announce", "label": "Announce it in the changelog", "sublabel": "docs/changelog.md and the blog" },
+    { "id": "close", "label": "Close the release milestone", "sublabel": "every issue moves to 3.2.1 or done" }
+  ],
+  "steps": [
+    { "say": "A release passes eight stages.", "title": "Every stage of the release, with the canary stage that changed" },
+    { "say": "The branch is frozen.", "at": "freeze" },
+    { "say": "The artifacts are built and signed.", "at": "build", "callout": [{ "at": "build", "text": "The build is reproducible: the same commit always gives the same signed artifact." }] },
+    { "say": "Migrations run before the new code.", "at": "migrate" },
+    { "say": "The canary now takes five percent.", "at": "canary", "pulse": ["canary"], "callout": [{ "at": "canary", "text": "Changed: the canary takes 5 % of traffic for thirty minutes instead of one host." }] },
+    { "say": "The error budget is watched.", "at": "watch", "set": { "watch": { "status": "busy", "badge": "28 min left" } } },
+    { "say": "The rollout reaches every region.", "at": "rollout", "set": { "watch": { "status": null, "badge": null } } },
+    { "say": "The changelog announces it and the milestone closes.", "at": "end" }
+  ]
+}
