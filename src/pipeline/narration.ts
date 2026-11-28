@@ -115,7 +115,7 @@ export async function narrate(presentation: Presentation, language: string | nul
       if (!line) continue;
       const speech = await spoken(provider, line.text, { language: code, signal: options.signal, home: options.home });
       if (speech.cached) cached++;
-      clips[index] = { pointIndex: line.pointIndex, beatIndex: line.beatIndex, file: speech.file, durationMs: speech.durationMs };
+      clips[index] = { pointIndex: line.pointIndex, beatIndex: line.beatIndex, file: speech.file, durationMs: speech.durationMs, words: speech.words ?? [] };
       done++;
       await options.onProgress?.(done, lines.length);
     }

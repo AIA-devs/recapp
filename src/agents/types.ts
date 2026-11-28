@@ -43,6 +43,7 @@ export interface StreamOptions {
   timeoutMs?: number;
   signal?: AbortSignal;
   onSpawn?(pid: number): void;
+  onTool?(name: string): void;
   onText(delta: string): void;
 }
 

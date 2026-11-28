@@ -34,7 +34,7 @@ export function MicButton() {
   if (!voice || !conversation) return null;
   const { state } = voice;
   const ready = conversation.readiness.ready;
-  const badge = micBadge(state, ready);
+  const badge = micBadge(state, ready, voice.activity);
   const holdMode = ready && state.service === "ready" && state.mic === "ready" && !state.handsFree && !state.muted;
   const label = !ready
     ? conversation.readiness.reason

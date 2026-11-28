@@ -88,9 +88,16 @@ export interface Segment {
   clip?: SegmentClip | null;
 }
 
+export interface ClipWord {
+  text: string;
+  startMs: number;
+  endMs: number;
+}
+
 export interface SegmentClip {
   file: string;
   durationMs: number;
+  words?: ClipWord[];
 }
 
 export interface TimelineClip extends SegmentClip {
@@ -230,7 +237,8 @@ export function buildTimeline(presentation: Presentation, snapshots: Snapshot[],
     let visualStep: number | null = point.scene ? -1 : null;
     point.beats.forEach((beat, beatIndex) => {
       const found = beat.kind === "say" ? clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex) : undefined;
-      const clip = found ? { file: found.file, durationMs: found.durationMs } : null;
+      const clip: SegmentClip | null = found ? { file: found.file, durationMs: found.durationMs } : null;
+      if (clip && found?.words && found.words.length > 0) clip.words = found.words;
       const length = beatLength(point, beat, clip);
       const taken = snapshots.find((snapshot) => snapshot.pointIndex === pointIndex && snapshot.beatIndex === beatIndex);
       if (taken) current = taken.id;

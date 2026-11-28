@@ -2,7 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { recappHome } from "../config.js";
-import type { AudioFormat, VoiceProvider } from "./types.js";
+import type { AudioFormat, SpokenWord, VoiceProvider } from "./types.js";
+import { evenWords } from "./words.js";
 
 export const CACHE_FOLDER = "voice";
 const HASH = /^[a-f0-9]{64}$/;
@@ -15,12 +16,14 @@ export interface CachedSpeech {
   durationMs: number;
   characters: number;
   cached: boolean;
+  words?: SpokenWord[];
 }
 
 interface Stored {
   format: AudioFormat;
   durationMs: number;
   characters: number;
+  words?: SpokenWord[];
   provider: string;
   model: string;
   voiceId: string;
@@ -63,8 +66,11 @@ const running = new Map<string, Promise<CachedSpeech>>();
 
 async function make(provider: VoiceProvider, text: string, hash: string, options: SpokenOptions, home: string): Promise<CachedSpeech> {
   const kept = await stored(hash, home);
-  if (kept) return { hash, file: `${hash}.${kept.format}`, format: kept.format, durationMs: kept.durationMs, characters: kept.characters, cached: true };
+  if (kept && Array.isArray(kept.words)) {
+    return { hash, file: `${hash}.${kept.format}`, format: kept.format, durationMs: kept.durationMs, characters: kept.characters, cached: true, words: kept.words };
+  }
   const made = await provider.speak(text, { language: options.language ?? null, signal: options.signal });
+  const words = made.words && made.words.length > 0 ? made.words : evenWords(text, made.durationMs);
   const dir = folder(home);
   await mkdir(dir, { recursive: true });
   const file = `${hash}.${made.format}`;
@@ -83,9 +89,10 @@ async function make(provider: VoiceProvider, text: string, hash: string, options
     model: provider.model,
     voiceId: provider.voiceId,
     createdAt: new Date().toISOString(),
+    words,
   };
   await writeFile(join(dir, `${hash}.json`), JSON.stringify(record));
-  return { hash, file, format: made.format, durationMs: made.durationMs, characters: text.length, cached: false };
+  return { hash, file, format: made.format, durationMs: made.durationMs, characters: text.length, cached: false, words };
 }
 
 export function spoken(provider: VoiceProvider, text: string, options: SpokenOptions = {}): Promise<CachedSpeech> {

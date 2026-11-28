@@ -1,4 +1,4 @@
-import { textPanels } from "./panel.js";
+import { microphoneOff, openPanel } from "./panel.js";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mkdir } from "node:fs/promises";
@@ -58,7 +58,7 @@ async function playerState(page: Page): Promise<PlayerState> {
 async function openAsk(page: Page, url: string): Promise<void> {
   await page.goto(url, { waitUntil: "load" });
   await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
-  await page.click('[data-testid="tab-ask"]');
+  await openPanel(page, "ask");
   await page.locator('[data-testid="ask"][data-connection="open"]').waitFor({ timeout: 10_000 });
 }
 
@@ -283,8 +283,8 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
   const contexts: BrowserContext[] = [];
   let fixture: FixtureServer | null = null;
   try {
-    const desktop = await textPanels(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
-    const phone = await textPanels(browser.newContext({ viewport: PHONE, colorScheme: "light", hasTouch: true, isMobile: true }));
+    const desktop = await microphoneOff(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
+    const phone = await microphoneOff(browser.newContext({ viewport: PHONE, colorScheme: "light", hasTouch: true, isMobile: true }));
     contexts.push(desktop, phone);
     const page = await desktop.newPage();
     const small = await phone.newPage();
@@ -379,7 +379,7 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
     if (!expect(status === "done", `The answer to "${WHERE_QUESTION}" ${status}: ${short((await card.locator('[data-testid="answer-error"]').textContent().catch(() => "")) ?? "")}`)) return problems;
     expect(looksEnglish(answer), `The answer to the English question is not in English: "${short(answer)}"`);
 
-    const back = page.locator('[data-testid="back-to-show"]');
+    const back = page.locator('[data-testid="panel-ask"] [data-testid="back-to-show"]');
     const links = card.locator('[data-testid="moment-link"]');
     const linkCount = await links.count();
     let returnKept = true;
@@ -417,7 +417,7 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
 
     await page.reload({ waitUntil: "load" });
     await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
-    await page.click('[data-testid="tab-ask"]');
+    await openPanel(page, "ask");
     await page.locator('[data-testid="ask"][data-connection="open"]').waitFor({ timeout: 10_000 });
     const kept = page.locator(`[data-testid="question"][data-id="${id}"]`);
     await kept.waitFor({ timeout: 10_000 }).catch(() => {});
@@ -431,7 +431,7 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
     await fromElsewhere(new RegExp(`/api/recaps/${recap.id}/(events|questions)$`));
     await page.reload({ waitUntil: "load" });
     await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
-    await page.click('[data-testid="tab-ask"]');
+    await openPanel(page, "ask");
     const denied = await page
       .locator('[data-testid="ask-denied"]')
       .waitFor({ timeout: 15_000 })

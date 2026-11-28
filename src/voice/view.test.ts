@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { conversationCaption, initialVoice, listening, micBadge, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
+import { ACTIVITY_LABELS, conversationCaption, notedLine, initialVoice, listening, micBadge, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
 
 function play(state: VoiceState, ...events: VoiceEvent[]): { state: VoiceState; effects: VoiceEffect[] } {
   const effects: VoiceEffect[] = [];
@@ -53,7 +53,7 @@ test("speech pauses the show at once, stops an answer and becomes a spoken quest
   assert.equal(RESUME_AFTER_MS, 2000);
 
   const resumed = voiceStep(finished.state, { type: "resume" });
-  assert.deepEqual(resumed.effects, [{ type: "backToShow" }]);
+  assert.deepEqual(resumed.effects, [{ type: "backToShow", exact: false }]);
   assert.equal(resumed.state.phase, "idle");
   assert.equal(resumed.state.said, "What does this step change?");
 });
@@ -63,7 +63,7 @@ test("an empty transcript asks nothing, says so, and lets the show go on", () =>
   const empty = voiceStep(state, { type: "transcript", turn: 1, text: "   " });
   assert.equal(empty.state.phase, "idle");
   assert.equal(empty.state.note, NOTHING_HEARD);
-  assert.deepEqual(empty.effects, [{ type: "resumeIn", ms: RESUME_AFTER_MS }]);
+  assert.deepEqual(empty.effects, [{ type: "backToShow", exact: true }]);
   assert.equal(statusLine(empty.state).text, NOTHING_HEARD);
 });
 
@@ -149,7 +149,7 @@ test("a sound that was too short lets the show go on", () => {
   const hearing = voiceStep(ready(), { type: "speechStart" }).state;
   const dropped = voiceStep(hearing, { type: "speechDropped" });
   assert.equal(dropped.state.phase, "idle");
-  assert.deepEqual(dropped.effects, [{ type: "resumeIn", ms: RESUME_AFTER_MS }]);
+  assert.deepEqual(dropped.effects, [{ type: "backToShow", exact: true }]);
   assert.deepEqual(voiceStep(ready(), { type: "speechDropped" }).effects, []);
 });
 
@@ -219,4 +219,35 @@ test("the small microphone says in a word or two what is happening", () => {
   assert.deepEqual(micBadge(voiceStep(initialVoice(), { type: "service", service: "off" }).state), { text: "No voice", look: "off", problem: true });
   assert.equal(micBadge(initialVoice()).text, "Opening…");
   assert.equal(micBadge(idle, false).look, "off");
+});
+
+test("while the copy uses a tool the label says what it is doing, from the start of the call", () => {
+  const thinking = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "Make it blue" }, { type: "asked", turn: 1, id: "q1" }).state;
+  assert.equal(micBadge(thinking, true, "change").text, "Writing down your change");
+  assert.equal(micBadge(thinking, true, "page").text, "Trying it on the page");
+  assert.equal(micBadge(thinking, true, "code").text, "Checking the code");
+  assert.equal(micBadge(thinking, true, "thinking").text, "Thinking");
+  assert.equal(micBadge(thinking, true, null).text, "Thinking");
+  const answering = voiceStep(thinking, { type: "answerStarted", id: "q1" }).state;
+  assert.equal(micBadge(answering, true, "change").text, "Writing down your change");
+  assert.equal(micBadge(answering, true, null).text, "Answering");
+  assert.equal(micBadge(ready(), true, "change").text, "Listening");
+  assert.equal(micBadge(play(ready(), { type: "speechStart" }, { type: "speechEnd" }).state).text, "Transcribing");
+  assert.equal(Object.keys(ACTIVITY_LABELS).length, 4);
+});
+
+test("a recorded change shows in the line for a moment, before the sentence being spoken", () => {
+  const thinking = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "Make it blue" }, { type: "asked", turn: 1, id: "q1" }).state;
+  const question = { status: "answering", answer: "Noted.", error: null, speech: [{}] };
+  assert.deepEqual(conversationCaption({ state: thinking, saying: "Noted.", noted: "Make the vote button blue", question }), { kind: "note", text: "Noted: Make the vote button blue" });
+  assert.deepEqual(conversationCaption({ state: thinking, saying: "Noted.", noted: null, question }), { kind: "answer", text: "Noted." });
+  const hearing = voiceStep(thinking, { type: "speechStart" }).state;
+  assert.deepEqual(conversationCaption({ state: hearing, saying: null, noted: "Make the vote button blue", question: null }), { kind: "hearing", text: "" });
+});
+
+test("the note of a recorded change is its first sentence, cut at a word when it is long", () => {
+  assert.equal(notedLine("Please make the vote buttons green. Understood: on the idea board, change the colour of the vote buttons."), "Noted: Please make the vote buttons green.");
+  assert.equal(notedLine("Make it blue\nand larger"), "Noted: Make it blue");
+  const long = notedLine(`Change ${"the very long name of a thing ".repeat(8)}`);
+  assert.ok(long.length <= 120 && long.endsWith("…") && !long.endsWith(" …"), long);
 });

@@ -46,7 +46,7 @@ export type VoiceEffect =
   | { type: "ask"; turn: number; text: string }
   | { type: "resumeIn"; ms: number }
   | { type: "cancelResume" }
-  | { type: "backToShow" };
+  | { type: "backToShow"; exact: boolean };
 
 export interface Step {
   state: VoiceState;
@@ -112,7 +112,7 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
     }
     case "speechDropped":
       if (state.phase !== "hearing") return { state, effects: [] };
-      return { state: { ...state, phase: "idle", note: TOO_SHORT }, effects: [{ type: "resumeIn", ms: RESUME_AFTER_MS }] };
+      return { state: { ...state, phase: "idle", note: TOO_SHORT }, effects: [{ type: "backToShow", exact: true }] };
     case "speechEnd":
       if (state.phase !== "hearing") return { state, effects: [] };
       return { state: { ...state, phase: "transcribing" }, effects: [{ type: "transcribe", turn: state.turn }] };
@@ -120,7 +120,7 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
       const text = event.text.trim();
       if (event.turn !== state.turn) return { state, effects: text === "" ? [] : [{ type: "ask", turn: event.turn, text }] };
       if (state.phase !== "transcribing") return { state, effects: [] };
-      if (text === "") return { state: { ...state, phase: "idle", note: NOTHING_HEARD }, effects: [{ type: "resumeIn", ms: RESUME_AFTER_MS }] };
+      if (text === "") return { state: { ...state, phase: "idle", note: NOTHING_HEARD }, effects: [{ type: "backToShow", exact: true }] };
       return { state: { ...state, phase: "thinking", said: text }, effects: [{ type: "ask", turn: event.turn, text }] };
     }
     case "transcribeFailed":
@@ -144,7 +144,7 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
       return { state: { ...state, phase: "idle", said: "", questionId: null, note: null }, effects: [{ type: "cancelResume" }, { type: "stopAnswer" }] };
     case "resume":
       if (state.phase !== "idle" && state.phase !== "answered") return { state, effects: [] };
-      return { state: { ...state, phase: "idle" }, effects: [{ type: "backToShow" }] };
+      return { state: { ...state, phase: "idle" }, effects: [{ type: "backToShow", exact: false }] };
   }
 }
 
@@ -223,12 +223,22 @@ export interface MicBadge {
   problem: boolean;
 }
 
-export function micBadge(state: VoiceState, ready = true): MicBadge {
+export type ActivityKind = "change" | "page" | "code" | "thinking";
+
+export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
+  change: "Writing down your change",
+  page: "Trying it on the page",
+  code: "Checking the code",
+  thinking: "Thinking",
+};
+
+export function micBadge(state: VoiceState, ready = true, activity: ActivityKind | null = null): MicBadge {
   if (!ready) return { text: "Not ready", look: "off", problem: false };
   if (serviceProblem(state.service)) return { text: "No voice", look: "off", problem: true };
   if (state.service === "unknown") return { text: "Opening…", look: "off", problem: false };
   if (state.phase === "hearing") return { text: "Hearing you", look: "hearing", problem: false };
-  if (state.phase === "transcribing") return { text: "Writing it down", look: "busy", problem: false };
+  if (state.phase === "transcribing") return { text: "Transcribing", look: "busy", problem: false };
+  if ((state.phase === "thinking" || state.phase === "answering") && activity !== null) return { text: ACTIVITY_LABELS[activity], look: "busy", problem: false };
   if (state.phase === "thinking") return { text: "Thinking", look: "busy", problem: false };
   if (state.phase === "answering") return { text: "Answering", look: "busy", problem: false };
   if (state.muted) return { text: "Muted", look: "muted", problem: false };
@@ -244,11 +254,24 @@ export type ConversationCaption = { kind: "hearing" | "said" | "answer" | "note"
 export interface CaptionSource {
   state: VoiceState;
   saying: string | null;
+  noted?: string | null;
   question: { status: string; answer: string; error: string | null; speech?: readonly unknown[] } | null;
 }
 
-export function conversationCaption({ state, saying, question }: CaptionSource): ConversationCaption | null {
+export const NOTED_MS = 4000;
+const NOTED_CHARS = 110;
+
+export function notedLine(text: string): string {
+  const first = (text.trim().split(/\n|(?<=[.!?])\s/)[0] ?? "").trim();
+  if (first.length <= NOTED_CHARS) return `Noted: ${first}`;
+  const cut = first.slice(0, NOTED_CHARS);
+  const space = cut.lastIndexOf(" ");
+  return `Noted: ${(space > NOTED_CHARS / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+export function conversationCaption({ state, saying, noted, question }: CaptionSource): ConversationCaption | null {
   if (state.phase === "hearing" || state.phase === "transcribing") return { kind: "hearing", text: "" };
+  if (noted) return { kind: "note", text: notedLine(noted) };
   if (state.questionId !== null && question) {
     if (question.status === "failed") return { kind: "note", text: `The answer failed. ${question.error ?? "No reason was given."}` };
     if (saying !== null && saying !== "") return { kind: "answer", text: saying };

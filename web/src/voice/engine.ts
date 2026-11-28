@@ -1,12 +1,14 @@
 import type { Moment, Question, SpokenPart } from "../../../src/ask/types.js";
 import { SpeechQueue } from "../../../src/voice/keys.js";
+import type { SpokenWord } from "../../../src/voice/types.js";
 import type { ListenerEvent } from "../../../src/voice/listener.js";
-import { initialVoice, voiceStep, type ServiceState, type VoiceEffect, type VoiceEvent, type VoiceState } from "../../../src/voice/view.js";
+import { initialVoice, NOTED_MS, voiceStep, type ActivityKind, type ServiceState, type VoiceEffect, type VoiceEvent, type VoiceState } from "../../../src/voice/view.js";
 import { uploadWav } from "../../../src/voice/wav.js";
 import { recordingUrl, transcribeUrl, voiceUrl } from "../api";
 import { MicError, Microphone } from "./capture";
 import { getSound, loudness } from "./sound";
 
+const NO_WORDS: readonly SpokenWord[] = [];
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 const SOUND_TAIL_MS = 350;
 const UNBLOCK_WAIT_MS = 400;
@@ -20,7 +22,7 @@ export interface VoiceDeps {
   ask(text: string, at: Moment | null): Promise<{ ok: true; id: string } | { ok: false; error: string }>;
   find(id: string): Question | null;
   showPlaying(): boolean;
-  back(): void;
+  back(exact: boolean): void;
   acted(question: Question): boolean;
 }
 
@@ -57,6 +59,11 @@ export class VoiceEngine {
   private spoken: readonly string[] = [];
   private pointed: string | null = null;
   private saying: string | null = null;
+  private sayingWords: readonly SpokenWord[] = NO_WORDS;
+  private activity: { id: string; kind: ActivityKind; written: number } | null = null;
+  private noted: string | null = null;
+  private notedTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly notedIds = new Set<string>();
 
   constructor(
     public deps: VoiceDeps,
@@ -100,6 +107,7 @@ export class VoiceEngine {
   destroy(): void {
     this.destroyed = true;
     if (this.resumeTimer) clearTimeout(this.resumeTimer);
+    if (this.notedTimer) clearTimeout(this.notedTimer);
     this.stopAudio();
     this.mic?.close();
     this.mic = null;
@@ -144,6 +152,7 @@ export class VoiceEngine {
 
   onQuestions(questions: readonly Question[]): void {
     for (const question of questions) if (question.speech && question.speech.length > 0) this.queue.fill(question.id, question.speech);
+    this.settleActivity();
     this.follow();
   }
 
@@ -263,12 +272,14 @@ export class VoiceEngine {
         this.resumeTimer = null;
         return;
       case "backToShow":
-        return this.deps.back();
+        return this.deps.back(effect.exact);
     }
   }
 
   private stopAudio(): void {
     this.say(null);
+    this.setNoted(null);
+    this.activity = null;
     if (this.current) this.queue.skip(this.current);
     this.current = null;
     const audio = this.audio;
@@ -330,7 +341,7 @@ export class VoiceEngine {
     const audio = new Audio(recordingUrl(this.deps.recapId, part.file));
     audio.volume = loudness(getSound());
     this.audio = audio;
-    this.say(part.text);
+    this.say(part.text, part.words ?? NO_WORDS);
     const done = (event?: unknown) => {
       if (this.audio !== audio) return;
       this.audio = null;
@@ -352,9 +363,54 @@ export class VoiceEngine {
 
   readonly getSaying = (): string | null => this.saying;
 
-  private say(text: string | null): void {
-    if (text === this.saying) return;
+  readonly getActivity = (): ActivityKind | null => (this.activity && this.activity.id === this.state.questionId ? this.activity.kind : null);
+
+  readonly getNoted = (): string | null => this.noted;
+
+  private notify(): void {
+    for (const listener of [...this.listeners]) listener();
+  }
+
+  onActivity(id: string, kind: ActivityKind): void {
+    if (id !== this.state.questionId) return;
+    this.activity = { id, kind, written: this.deps.find(id)?.answer.length ?? 0 };
+    this.notify();
+  }
+
+  onChange(change: { id: string; text: string; questionId: string | null; status: string; removed?: boolean }): void {
+    if (change.removed || change.status !== "noted" || change.questionId === null || change.questionId !== this.state.questionId || this.notedIds.has(change.id)) return;
+    this.notedIds.add(change.id);
+    if (this.activity?.kind === "change") this.activity = null;
+    this.setNoted(change.text);
+  }
+
+  private setNoted(text: string | null): void {
+    if (this.notedTimer) clearTimeout(this.notedTimer);
+    this.notedTimer = text === null ? null : setTimeout(() => this.setNoted(null), NOTED_MS);
+    if (text === this.noted) return;
+    this.noted = text;
+    this.notify();
+  }
+
+  private settleActivity(): void {
+    const activity = this.activity;
+    if (!activity) return;
+    const question = this.deps.find(activity.id);
+    if (activity.id === this.state.questionId && question && question.status === "answering" && question.answer.length <= activity.written) return;
+    this.activity = null;
+    this.notify();
+  }
+
+  readonly getSayingWords = (): readonly SpokenWord[] => this.sayingWords;
+
+  elapsedMs(): number | null {
+    return this.audio ? this.audio.currentTime * 1000 : null;
+  }
+
+  private say(text: string | null, words: readonly SpokenWord[] = NO_WORDS): void {
+    if (text === this.saying && words === this.sayingWords) return;
     this.saying = text;
+    this.sayingWords = words;
     for (const listener of [...this.listeners]) listener();
   }
 }
