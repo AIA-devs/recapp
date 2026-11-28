@@ -94,7 +94,11 @@ test("a spoken question gets its answer spoken sentence by sentence, in order, a
 
   const [stored] = await service.list("abcd1234");
   assert.equal(stored?.status, "done");
-  assert.deepEqual(stored?.speech, speech.map(({ file, durationMs, text }) => ({ file, durationMs, text })));
+  assert.deepEqual(stored?.speech, speech.map(({ file, durationMs, text, words }) => ({ file, durationMs, text, words })));
+  for (const part of speech) {
+    assert.deepEqual(part.words?.map((word) => word.text).join(" "), part.text);
+    assert.ok((part.words ?? []).every((word, index, all) => word.startMs >= 0 && word.endMs <= part.durationMs && (index === 0 || word.startMs >= (all[index - 1]?.startMs ?? 0))));
+  }
   const kept = JSON.parse(await readFile(join(root, "abcd1234", QUESTIONS_FILE), "utf8")) as { questions: Question[] };
   assert.deepEqual(kept.questions[0]?.speech, stored?.speech);
   for (const part of stored?.speech ?? []) {

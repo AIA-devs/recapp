@@ -1,4 +1,4 @@
-import { textPanels } from "./panel.js";
+import { microphoneOff, openPanel, closePanel } from "./panel.js";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
@@ -48,13 +48,12 @@ export interface PlayerReport {
 async function readState(page: Page): Promise<PlayerState> {
   return page.evaluate(() => {
     const byTest = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
-    const current = document.querySelector<HTMLElement>('[data-testid="chapter"][aria-current="step"]');
     const frame = document.querySelector<HTMLImageElement>('img[data-testid="snapshot"]');
     return {
       time: Number(byTest("player")?.dataset.time ?? "NaN"),
       status: byTest("player")?.dataset.status ?? "",
       waiting: byTest("continue") !== null,
-      point: Number(current?.dataset.point ?? "-1"),
+      point: Number(byTest("player")?.dataset.point ?? "-1"),
       frame: frame?.getAttribute("src") ?? null,
       frameBefore: frame?.dataset.before !== undefined,
       frameShown: frame ? !frame.hidden : false,
@@ -88,7 +87,7 @@ function seconds(ms: number): string {
 }
 
 async function checkPhone(browser: Browser, url: string, expect: (ok: boolean, message: string) => boolean): Promise<void> {
-  const context = await textPanels(browser.newContext({ viewport: PHONE, colorScheme: "light" }));
+  const context = await microphoneOff(browser.newContext({ viewport: PHONE, colorScheme: "light" }));
   await context.route(/\/live(\/wake)?$/, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(ASLEEP) }));
   try {
     const page = await context.newPage();
@@ -116,7 +115,7 @@ export async function checkPlayer(url: string, recap: Recap, screensDir: string)
 
   const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
   try {
-    const context = await textPanels(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
+    const context = await microphoneOff(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
     await context.route(/\/live(\/wake)?$/, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(ASLEEP) }));
     const page = await context.newPage();
     page.on("pageerror", (error) => problems.push(`Page error: ${error.message}`));
@@ -167,9 +166,13 @@ export async function checkPlayer(url: string, recap: Recap, screensDir: string)
     );
     expect(fit.controlsBottom <= DESKTOP.height, `At ${DESKTOP.width}x${DESKTOP.height} the controls end at ${Math.round(fit.controlsBottom)} px, below the screen`);
 
-    const briefItems = await page.locator(BRIEF_ITEM).count();
+    expect(!(await page.locator('[data-testid="side-panel"]').isVisible()), "The side panel is open when the page opens");
+    await openPanel(page, "brief");
+    const briefItems = await page.locator(`${BRIEF_ITEM}:visible`).count();
     const expectedItems = recap.brief?.items.length ?? 0;
-    expect(briefItems === expectedItems, `The Brief tab shows ${briefItems} items, but the brief has ${expectedItems}`);
+    expect(briefItems === expectedItems, `The Brief tab of the pulled-out panel shows ${briefItems} items, but the brief has ${expectedItems}`);
+    await closePanel(page);
+    expect((await readFit(page)).scrollWidth <= DESKTOP.width, "Closing the panel left the page wider than the window");
 
     await page.keyboard.press("Space");
     await page.waitForTimeout(1500);

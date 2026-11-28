@@ -1,4 +1,4 @@
-import { textPanels } from "./panel.js";
+import { microphoneOff, openPanel } from "./panel.js";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright";
@@ -205,7 +205,7 @@ async function waitForRecap(base: string, id: string, log: (line: string) => voi
 async function openTab(page: Page, url: string, tab: string): Promise<void> {
   await page.goto(url, { waitUntil: "load" });
   await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
-  await page.click(`[data-testid="tab-${tab}"]`);
+  await openPanel(page, tab);
 }
 
 async function overflows(page: Page): Promise<boolean> {
@@ -240,8 +240,8 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
   const browser: Browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
   const contexts: BrowserContext[] = [];
   try {
-    const desktop = await textPanels(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
-    const phone = await textPanels(browser.newContext({ viewport: PHONE, colorScheme: "light", hasTouch: true, isMobile: true }));
+    const desktop = await microphoneOff(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
+    const phone = await microphoneOff(browser.newContext({ viewport: PHONE, colorScheme: "light", hasTouch: true, isMobile: true }));
     contexts.push(desktop, phone);
     const page = await desktop.newPage();
     const small = await phone.newPage();
@@ -305,7 +305,7 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     expect(stillNoted?.status === "noted", `after the forwarded confirmation the request is ${stillNoted?.status}`);
     log(`changes: confirming from a forwarded request with the viewer key answered ${forwarded.status}: ${short(forwarded.body.error ?? "")}`);
 
-    await page.click('[data-testid="tab-changes"]');
+    await openPanel(page, "changes");
     const item = page.locator(`[data-testid="change"][data-id="${noted.id}"]`);
     await item.waitFor({ timeout: 10_000 });
     const count = (await page.locator('[data-testid="changes-count"]').textContent().catch(() => null)) ?? "";
