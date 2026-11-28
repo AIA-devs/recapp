@@ -28,7 +28,7 @@ const GLYPH_R = 9;
 const TRACK = { probe: 6 } as const;
 const OBSTACLE = { node: 6, label: 3, glyph: GLYPH_R } as const;
 const CAMERA_ROOM = { node: 10, edge: 6 } as const;
-const LIGHT = { body: 0.24, person: 0.4, labelPad: 2, reach: 600 } as const;
+const LIGHT = { body: 1, person: 1, labelPad: 2, reach: 600 } as const;
 const MASK_REACH = 1e5;
 
 interface ShapePaths {

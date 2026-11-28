@@ -89,7 +89,7 @@ What to rely on:
 - `theme` is `"light"` or `"dark"`. Change it later with `mounted.viz.setTheme`.
 - `destroy` removes the picture, its style element and every listener. After it, `goTo` throws.
 - An invalid visual makes `mount` throw `VizValidationError` (exported), whose `issues` are those of `validateVisual`. A visual that passes `validateVisual` never makes it throw.
-- To restyle, set the `--rv-*` variables (`--rv-paper`, `--rv-middle`, `--rv-ink`, `--rv-accent`) with a selector on the library's root element, `.rv-root[data-theme="light"]` or `.rv-root[data-theme="dark"]`. The library sets nothing on the document root.
+- To restyle, set the `--rv-*` variables with a selector on the library's root element, `.rv-root[data-theme="light"]` or `.rv-root[data-theme="dark"]`: `--rv-paper` (node bodies), `--rv-middle` (secondary text, removed), `--rv-ink` (text and lines), `--rv-accent`, and the five tones around them, `--rv-canvas` (background), `--rv-raised` (frames), `--rv-rule` (outlines and rules), `--rv-accent-soft` and `--rv-on-accent`. Each theme has its own values; in the dark theme the paper is the dark tone and the ink the light one. A host that changes the accent sets `--rv-accent-soft` and `--rv-on-accent` with it. The defaults are the palette of the product's Figma design. The library sets nothing on the document root.
 - All text in the picture comes from `data` and `steps`.
 
 ## `mounted.viz`, for more control
