@@ -1,0 +1,68 @@
+import type { Server } from "node:http";
+import type { Beat } from "../presentation.js";
+import type { RecapStore } from "../store.js";
+import { attachLive } from "./routes.js";
+import { IDLE_MS, LiveSession } from "./session.js";
+import type { LiveStatus } from "./status.js";
+
+export type { LiveStatus } from "./status.js";
+
+export interface LivePage {
+  status(): LiveStatus;
+  restore(snapshotId: number): Promise<void>;
+  act(beat: Beat): Promise<{ url: string; status: number | null }>;
+  look(): Promise<{ url: string; title: string; aria: string }>;
+  screenshot(): Promise<Buffer>;
+}
+
+function idleMs(): number {
+  const given = Number(process.env.RECAPP_LIVE_IDLE_MS);
+  return Number.isFinite(given) && given > 0 ? given : IDLE_MS;
+}
+
+class LiveSessions {
+  private readonly sessions = new Map<string, LiveSession>();
+  private closed = false;
+
+  constructor(private readonly store: RecapStore) {}
+
+  find(recapId: string): LiveSession | null {
+    const known = this.sessions.get(recapId);
+    if (known) return known;
+    if (this.closed || !this.store.get(recapId)) return null;
+    const session = new LiveSession(this.store.dirFor(recapId), () => this.store.get(recapId), idleMs());
+    this.sessions.set(recapId, session);
+    return session;
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+    await Promise.allSettled([...this.sessions.values()].map((session) => session.close()));
+  }
+}
+
+let sessions: LiveSessions | null = null;
+let detach: (() => void) | null = null;
+
+export function registerLiveRoutes(server: Server, store: RecapStore): void {
+  sessions = new LiveSessions(store);
+  detach = attachLive(server, sessions);
+}
+
+export async function closeAllLive(): Promise<void> {
+  detach?.();
+  await sessions?.close();
+}
+
+export function livePage(recapId: string): LivePage {
+  if (!sessions) throw new Error("The live pages are not available: the RECAPP process has not registered them");
+  const session = sessions.find(recapId);
+  if (!session) throw new Error(`There is no recap ${recapId}`);
+  return {
+    status: () => session.status(),
+    restore: (snapshotId) => session.restore(snapshotId),
+    act: (beat) => session.act(beat),
+    look: () => session.look(),
+    screenshot: () => session.screenshot(),
+  };
+}
