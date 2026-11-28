@@ -13,8 +13,6 @@
   <a href="docs/REFERENCE.md">Reference</a>
 </p>
 
-![A recap playing: the real product on screen, the cursor typing into its search, the narration in the subtitles line](assets/screenshots/show.png)
-
 You left an agent working for an hour, or for the night. It came back with five screens of text, and you still don't know what it actually did.
 
 Type `/recapp` in that thread instead. You get a show: a voice walks you through what you asked for and what you got, your real product plays on screen with a cursor clicking through it, and you can stop it at any moment to ask a question, try something yourself, or say what should be different.
@@ -27,8 +25,6 @@ Type `/recapp` in that thread instead. You get a show: a voice walks you through
 - **Answers from someone who was there.** Questions go to a copy of your thread that holds the whole conversation. It can read the code and try things on the live page while you watch.
 - **Take the wheel.** Click the screen and it's your app, live, in the state the show was in. "Back to the show" when you're done.
 - **Say what should change.** "Make that button bigger" is written down with the moment and a picture of the page. Nothing is changed until you review the list and send it. Then each change goes to the coding agent on your machine that has the context for it, or to a new one, and you can recap just those changes.
-
-![The brief as the show tells it: three requests, two Done, one Partly done with a note on what was not tested](assets/screenshots/brief.png)
 
 ## Install
 
