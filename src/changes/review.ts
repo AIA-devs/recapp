@@ -1,4 +1,5 @@
 import { markPrompt } from "../agents/mark.js";
+import { COLLECT_MODE, feedbackText } from "./feedback.js";
 import { workPrompt, type PromptRecap, type WorkRules } from "./prompt.js";
 import { isSendable } from "./shape.js";
 import type { ChangeRequest, Mismatch } from "./types.js";
@@ -30,7 +31,8 @@ export function sentPrompt(recap: PromptRecap, changes: ChangeRequest[], rules: 
 
 export function freeze(recap: PromptRecap, changes: readonly ChangeRequest[], left: ReadonlySet<string>, settings: WorkSettings): Frozen {
   const items = changes.filter((change) => isSendable(change) && !left.has(change.id));
-  return { items, prompt: items.length === 0 ? "" : sentPrompt(recap, items, settings), mode: settings.mode, summary: settings.summary };
+  const prompt = items.length === 0 ? "" : settings.mode === COLLECT_MODE ? feedbackText(recap, items) : sentPrompt(recap, items, settings);
+  return { items, prompt, mode: settings.mode, summary: settings.summary };
 }
 
 export function differences(reviewed: readonly Reviewed[], current: readonly ChangeRequest[]): Mismatch[] {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { COLLECT_MODE } from "../../../src/changes/feedback.js";
 import { differences, differenceText, freeze, leftOutByDefault, notedSince, type WorkSettings } from "../../../src/changes/review.js";
 import { isSendable } from "../../../src/changes/shape.js";
 import type { ChangeRequest, Mismatch } from "../../../src/changes/types.js";
@@ -101,16 +102,24 @@ export function ReviewDialog({ open, onClose }: { open: boolean; onClose: () => 
   const count = frozen?.items.length ?? 0;
   const changedNow = refusal?.changed.length ? refusal.changed : drift;
   const stale = refusal !== null || drift.length > 0;
+  const collect = settings?.mode === COLLECT_MODE;
+  const whom = collect ? "the recapp team" : "the copy of the thread";
   return (
     <dialog ref={dialog} className="changes-dialog" data-testid="review" aria-labelledby="review-title" onClose={onClose} onCancel={onClose}>
       <div className="changes-dialog-body">
         <h2 id="review-title" className="changes-dialog-title">
-          {count === 0 ? "Choose what to send" : `Send ${count === 1 ? "this change" : `these ${count} changes`} to the copy of the thread?`}
+          {count === 0 ? "Choose what to send" : `Send ${count === 1 ? "this change" : `these ${count} changes`} to ${whom}?`}
         </h2>
-        <p className="changes-dialog-lead">
-          The copy changes files in <code className="changes-path">{value?.recap.session.cwd ?? "the project"}</code>. Questions wait until it has finished.
-        </p>
-        {settings !== null && (
+        {settings === null ? null : collect ? (
+          <p className="changes-dialog-lead" data-testid="review-collect">
+            {settings.summary}
+          </p>
+        ) : (
+          <p className="changes-dialog-lead">
+            The copy changes files in <code className="changes-path">{value?.recap.session.cwd ?? "the project"}</code>. Questions wait until it has finished.
+          </p>
+        )}
+        {settings !== null && !collect && (
           <div className="changes-mode" data-testid="review-mode" data-mode={settings.mode}>
             <p className="changes-label">Permission mode: {settings.mode}</p>
             <p>{settings.summary}</p>
@@ -146,7 +155,7 @@ export function ReviewDialog({ open, onClose }: { open: boolean; onClose: () => 
         )}
         {frozen !== null && count > 0 && (
           <>
-            <h3 className="changes-label">Exactly what the copy receives</h3>
+            <h3 className="changes-label">{collect ? "Exactly what the team receives" : "Exactly what the copy receives"}</h3>
             <pre className="changes-prompt" data-testid="review-prompt" tabIndex={0}>
               {frozen.prompt}
             </pre>

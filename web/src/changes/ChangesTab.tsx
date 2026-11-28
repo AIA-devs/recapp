@@ -216,6 +216,7 @@ function Dock({ onReview }: { onReview: () => void }) {
   const waiting = waitingCount(state.changes);
   const unknown = unknownCount(state.changes);
   const working = busy.length > 0;
+  const collected = state.changes.some((change) => change.status === "collected");
   return (
     <div className="ask-dock changes-dock" data-testid="changes-dock">
       {working ? (
@@ -225,7 +226,9 @@ function Dock({ onReview }: { onReview: () => void }) {
       ) : (
         <p className="ask-notice" role="status" data-testid="changes-waiting">
           {waiting === 0
-            ? "Nothing is waiting to be sent."
+            ? collected
+              ? "Sent to the recapp team. Thank you: nothing on this page was changed."
+              : "Nothing is waiting to be sent."
             : `${waiting === 1 ? "One change is" : `${waiting} changes are`} waiting to be sent${unknown === 0 ? "." : `, and ${unknown === waiting ? (waiting === 1 ? "it" : "all of them") : unknown === 1 ? "one of them" : `${unknown} of them`} may be done already.`}`}
         </p>
       )}

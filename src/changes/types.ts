@@ -1,7 +1,7 @@
 import type { Moment } from "../ask/types.js";
 import type { Group, Owner } from "./processes.js";
 
-export type ChangeStatus = "noted" | "sent" | "working" | "done" | "failed";
+export type ChangeStatus = "noted" | "sent" | "working" | "done" | "failed" | "collected";
 
 export interface ChangeRequest {
   id: string;

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { SessionRef } from "./agents/types.js";
 import type { Recap, RecapOptions } from "./recap.js";
 
+export const RECAP_ID = /^[a-f0-9]{8}$/;
 const RESTARTED = "RECAPP was restarted before this step finished";
 
 export function markInterrupted(recap: Recap): boolean {
@@ -45,9 +46,10 @@ export class RecapStore {
     }
   }
 
-  create(session: SessionRef, options: RecapOptions, stageNames: string[]): Recap {
-    let id = randomBytes(4).toString("hex");
-    while (this.recaps.has(id)) id = randomBytes(4).toString("hex");
+  create(session: SessionRef, options: RecapOptions, stageNames: string[], wanted?: string): Recap {
+    if (wanted !== undefined && (!RECAP_ID.test(wanted) || this.recaps.has(wanted))) throw new Error(`"${wanted}" cannot be the id of a new recap`);
+    let id = wanted ?? randomBytes(4).toString("hex");
+    while (wanted === undefined && this.recaps.has(id)) id = randomBytes(4).toString("hex");
     const recap: Recap = {
       id,
       createdAt: new Date().toISOString(),

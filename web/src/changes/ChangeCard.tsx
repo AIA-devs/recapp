@@ -16,6 +16,7 @@ export const CHANGE_STATUS: Record<ChangeStatus, Label> = {
   working: { text: "Working", tone: "warn" },
   done: { text: "Done", tone: "ok" },
   failed: { text: "Failed", tone: "bad" },
+  collected: { text: "Sent to the team", tone: "ok" },
 };
 
 export const NOT_KNOWN_STATUS: Label = { text: "Not known", tone: "warn" };
@@ -177,8 +178,8 @@ export const ChangeCard = memo(function ChangeCard({ change, show, question, onS
         )}
       </div>
       <Progress status={change.status} />
-      {change.result !== null && (change.status === "done" || change.status === "failed") && (
-        <p className="change-result" data-tone={change.status === "done" ? "ok" : change.uncertain ? "warn" : "bad"} data-testid="change-result">
+      {change.result !== null && (change.status === "done" || change.status === "failed" || change.status === "collected") && (
+        <p className="change-result" data-tone={change.status === "failed" ? (change.uncertain ? "warn" : "bad") : "ok"} data-testid="change-result">
           {change.result}
         </p>
       )}
