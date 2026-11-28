@@ -35,11 +35,11 @@ export class ReturnPoint {
     this.guide(() => this.player.seek(time));
   }
 
-  back(): void {
+  back(exact = false): void {
     const at = this.at;
     if (at === null) return;
     this.set(null);
-    this.player.playFrom(this.resumeAt(at));
+    this.player.playFrom(exact ? at : this.resumeAt(at));
   }
 
   forget(): void {

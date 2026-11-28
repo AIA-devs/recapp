@@ -97,3 +97,13 @@ test("going back plays from where the return point is told to resume, and keeps 
   assert.deepEqual(player.getState(), { time: 1800, status: "playing" });
   assert.equal(point.get(), null);
 });
+
+test("going back exactly plays from the moment itself, when nothing happened in between", () => {
+  const frames = new TestFrames();
+  const player = new PlayerController(timeline, new FrameClock(frames));
+  const point = new ReturnPoint(player, null, (time) => time - 700);
+  point.leave(2500);
+  point.back(true);
+  assert.deepEqual(player.getState(), { time: 2500, status: "playing" });
+  assert.equal(point.get(), null);
+});

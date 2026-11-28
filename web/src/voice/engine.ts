@@ -22,7 +22,7 @@ export interface VoiceDeps {
   ask(text: string, at: Moment | null): Promise<{ ok: true; id: string } | { ok: false; error: string }>;
   find(id: string): Question | null;
   showPlaying(): boolean;
-  back(): void;
+  back(exact: boolean): void;
   acted(question: Question): boolean;
 }
 
@@ -272,7 +272,7 @@ export class VoiceEngine {
         this.resumeTimer = null;
         return;
       case "backToShow":
-        return this.deps.back();
+        return this.deps.back(effect.exact);
     }
   }
 
