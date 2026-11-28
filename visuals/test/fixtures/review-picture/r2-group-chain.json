@@ -1,0 +1,183 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "A group of six in a chain, and six more",
+ "direction": "right",
+ "nodes": [
+  {
+   "id": "a0",
+   "kind": "service",
+   "label": "Grouped step 1",
+   "group": "pipe"
+  },
+  {
+   "id": "a1",
+   "kind": "service",
+   "label": "Grouped step 2",
+   "group": "pipe"
+  },
+  {
+   "id": "a2",
+   "kind": "service",
+   "label": "Grouped step 3",
+   "group": "pipe"
+  },
+  {
+   "id": "a3",
+   "kind": "service",
+   "label": "Grouped step 4",
+   "group": "pipe"
+  },
+  {
+   "id": "a4",
+   "kind": "service",
+   "label": "Grouped step 5",
+   "group": "pipe"
+  },
+  {
+   "id": "a5",
+   "kind": "service",
+   "label": "Grouped step 6",
+   "group": "pipe"
+  },
+  {
+   "id": "b0",
+   "kind": "function",
+   "label": "Outer step 1"
+  },
+  {
+   "id": "b1",
+   "kind": "function",
+   "label": "Outer step 2"
+  },
+  {
+   "id": "b2",
+   "kind": "function",
+   "label": "Outer step 3"
+  },
+  {
+   "id": "b3",
+   "kind": "function",
+   "label": "Outer step 4"
+  },
+  {
+   "id": "b4",
+   "kind": "function",
+   "label": "Outer step 5"
+  },
+  {
+   "id": "b5",
+   "kind": "function",
+   "label": "Outer step 6"
+  }
+ ],
+ "edges": [
+  {
+   "from": "a0",
+   "to": "a1",
+   "label": "g1"
+  },
+  {
+   "from": "a1",
+   "to": "a2",
+   "label": "g2"
+  },
+  {
+   "from": "a2",
+   "to": "a3",
+   "label": "g3"
+  },
+  {
+   "from": "a3",
+   "to": "a4",
+   "label": "g4"
+  },
+  {
+   "from": "a4",
+   "to": "a5",
+   "label": "g5"
+  },
+  {
+   "from": "b0",
+   "to": "b1",
+   "label": "o1"
+  },
+  {
+   "from": "b1",
+   "to": "b2",
+   "label": "o2"
+  },
+  {
+   "from": "b2",
+   "to": "b3",
+   "label": "o3"
+  },
+  {
+   "from": "b3",
+   "to": "b4",
+   "label": "o4"
+  },
+  {
+   "from": "b4",
+   "to": "b5",
+   "label": "o5"
+  },
+  {
+   "from": "b5",
+   "to": "a0",
+   "label": "into the group"
+  },
+  {
+   "from": "a5",
+   "to": "b0",
+   "label": "loop back",
+   "style": "async"
+  }
+ ],
+ "groups": [
+  {
+   "id": "pipe",
+   "label": "Ingestion pipeline (one grou"
+  }
+ ],
+ "steps": [
+  {
+   "say": "a"
+  },
+  {
+   "say": "b",
+   "send": [
+    {
+     "path": [
+      "b3",
+      "b4",
+      "b5",
+      "a0",
+      "a1"
+     ],
+     "label": "item"
+    }
+   ]
+  },
+  {
+   "say": "c",
+   "focus": [
+    "pipe"
+   ]
+  },
+  {
+   "say": "d",
+   "send": [
+    {
+     "path": [
+      "a4",
+      "a5",
+      "b0"
+     ],
+     "label": "loop",
+     "tone": "event"
+    }
+   ]
+  }
+ ]
+}

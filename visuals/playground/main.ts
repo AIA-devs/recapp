@@ -1,4 +1,5 @@
 import { createViz, listSteps, validateScene, type Viz, type StepInfo } from "../src/index.js";
+import { clockOf } from "../src/runtime/viz.js";
 
 const modules = import.meta.glob("../examples/*.json", { eager: true, import: "default" });
 const examples = new Map<string, unknown>();
@@ -18,7 +19,6 @@ let theme: "light" | "dark" = "light";
 let motion: "full" | "reduced" = "full";
 let scrubbing = false;
 let shownStep = -2;
-let nextStartsAt = 0;
 
 for (const name of [...examples.keys()].sort()) {
   const option = document.createElement("option");
@@ -143,17 +143,14 @@ stepsList.addEventListener("click", (event) => {
   if (!button || !viz) return;
   const n = Number(button.dataset["step"]);
   const animate = n === viz.step + 1;
-  nextStartsAt = animate || n < 0 ? 0 : (viz.steps[n]?.minMs ?? 0);
   void viz.setStep(n, { animate });
   updatePlay();
 });
 $<HTMLButtonElement>("next").addEventListener("click", () => {
-  nextStartsAt = 0;
   void viz?.next();
   updatePlay();
 });
 $<HTMLButtonElement>("prev").addEventListener("click", () => {
-  if (viz) nextStartsAt = viz.step - 1 >= 0 ? (viz.steps[viz.step - 1]?.minMs ?? 0) : 0;
   void viz?.prev();
   updatePlay();
 });
@@ -199,17 +196,10 @@ function updatePlay(): void {
 }
 
 let estimate = 0;
-let lastFrame = performance.now();
-function loop(now: number): void {
-  const delta = now - lastFrame;
-  lastFrame = now;
+function loop(): void {
   if (viz) {
-    if (viz.step !== shownStep) {
-      shownStep = viz.step;
-      estimate = nextStartsAt;
-    }
-    if (viz.step < 0) estimate = 0;
-    else if (!viz.paused && !scrubbing) estimate += delta * Number($<HTMLSelectElement>("rate").value);
+    if (viz.step !== shownStep) shownStep = viz.step;
+    estimate = viz.step < 0 ? 0 : clockOf(viz);
     if (scrubbing) estimate = Number(scrub.value);
     if (!scrubbing) scrub.value = String(Math.min(Number(scrub.max), estimate));
     clock.textContent = `${String(Math.round(estimate))} ms`;

@@ -23,10 +23,9 @@ export const refSchema = z.strictObject({
   symbol: z.string().min(1).optional(),
 });
 
-export const dataSchema = z.record(
-  z.string().min(LIMITS.dataKey.min).max(LIMITS.dataKey.max),
-  z.union([z.string().max(LIMITS.valueText.hard), z.number(), z.boolean()]),
-);
+export const dataSchema = z
+  .record(z.string().min(LIMITS.dataKey.min).max(LIMITS.dataKey.max), z.union([z.string().max(LIMITS.valueText.hard), z.number(), z.boolean()]))
+  .meta({ maxProperties: LIMITS.dataEntries.hard });
 
 export const changeSchema = z.enum(MARKS);
 

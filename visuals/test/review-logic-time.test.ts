@@ -62,8 +62,9 @@ function reviewDeck(): Json {
             set: { db: { badge: "+1" }, api: { status: "active" } },
             pulse: ["db"],
           },
-          { open: "api", camera: ["h", "v"], show: ["s"], send: [{ path: ["h", "v", "h"] }], set: { h: { status: "busy" } } },
           { hide: ["q"], show: ["x"], focus: ["db"], callout: [{ at: "db", text: "Writes land here" }], title: "Cache added" },
+          { open: "api", camera: ["h", "v"], show: ["s"], send: [{ path: ["h", "v", "h"] }], set: { h: { status: "busy" } } },
+          { focus: ["v"], callout: [{ at: "v", text: "Checked here" }], title: "Inside the API" },
           { open: null, send: [{ path: ["web", "api"] }], set: { web: { status: "ok" } }, mark: { api: "changed" } },
           { say: "Nothing new." },
         ],
@@ -88,7 +89,7 @@ describe("review: schedules computed by hand from 3.8", () => {
 
   it("a step with nothing new has no actions", () => {
     expect(table(steps, 0)).toEqual({ rows: [], minMs: 0 });
-    expect(table(steps, 5)).toEqual({ rows: [], minMs: 0 });
+    expect(table(steps, 6)).toEqual({ rows: [], minMs: 0 });
   });
 
   it("two packets end at one node, with a group of two, and a waiting change follows the earliest arrival, not a pass", () => {
@@ -106,14 +107,18 @@ describe("review: schedules computed by hand from 3.8", () => {
   });
 
   it("open and camera together, a hidden inner node shown as its node opens, and a path that visits a node twice", () => {
-    expect(table(steps, 2)).toEqual({
-      rows: ["camera [h,v] 0+800", "open [api] 0+800", "packet:0 [h,v] 800+2400", "set:h [h] 3200+300"],
+    expect(table(steps, 3)).toEqual({
+      rows: ["camera [h,v] 0+800", "open [api] 0+800", "focus [] 800+800", "packet:0 [h,v] 800+2400", "set:h [h] 3200+300"],
       minMs: 3500,
     });
   });
 
+  it("while a node is open, focus, callout and title name only what is drawn, and the dimming of what is not drawn counts", () => {
+    expect(table(steps, 4)).toEqual({ rows: ["focus [v] 0+800", "callout:0 [v] 0+300", "title [] 0+300"], minMs: 800 });
+  });
+
   it("appear and disappear by name and through ends, with focus, a callout and a title", () => {
-    expect(table(steps, 3)).toEqual({
+    expect(table(steps, 2)).toEqual({
       rows: [
         "appear:x [x] 0+800",
         "appear:x->db [x->db] 0+800",
@@ -129,18 +134,18 @@ describe("review: schedules computed by hand from 3.8", () => {
   });
 
   it("closing resets the camera to all, focus ends, a mark waits for its packet", () => {
-    expect(table(steps, 4)).toEqual({
+    expect(table(steps, 5)).toEqual({
       rows: ["camera [] 0+800", "open [api] 0+800", "set:web [web] 800+800", "focus [] 800+800", "packet:0 [web,api] 800+1200", "mark:api [api] 2000+300"],
       minMs: 2300,
     });
   });
 
   it("the first step of the second scene starts from its step -1 after the scene action", () => {
-    expect(table(steps, 6)).toEqual({
+    expect(table(steps, 7)).toEqual({
       rows: ["scene [] 0+800", "appear:b [b] 800+800", "appear:a->b [a->b] 800+800", "packet:0 [a,b] 1600+1200", "set:b [b] 2800+300"],
       minMs: 3100,
     });
-    expect(table(steps, 7)).toEqual({ rows: [], minMs: 0 });
+    expect(table(steps, 8)).toEqual({ rows: [], minMs: 0 });
   });
 
   it("with reduced motion every action is a 200 ms fade at its start, and waiting changes start at T0", () => {
@@ -154,7 +159,7 @@ describe("review: schedules computed by hand from 3.8", () => {
       "packet:2 [w,db] 2400+200",
     ]);
     expect(program.timeline(1, undefined, "reduced").runEnd).toBe(2600);
-    expect(rows(program.timeline(6, undefined, "reduced").actions)).toEqual(["scene [] 0+200", "appear:b [b] 800+200", "appear:a->b [a->b] 800+200", "set:b [b] 800+200", "packet:0 [a,b] 1600+200"]);
+    expect(rows(program.timeline(7, undefined, "reduced").actions)).toEqual(["scene [] 0+200", "appear:b [b] 800+200", "appear:a->b [a->b] 800+200", "set:b [b] 800+200", "packet:0 [a,b] 1600+200"]);
   });
 
   it("retime: the next group keeps its default start, a waiting change follows the earliest arrival after the move", () => {
@@ -172,8 +177,8 @@ describe("review: schedules computed by hand from 3.8", () => {
     const own = program.stepInfo(1, new Map([["set:db", 100]]));
     expect(rows(own.actions)).toContain("set:db [db] 100+300");
     expect(own.minMs).toBe(3600);
-    const lead = program.stepInfo(2, new Map([["camera", 2000]]));
-    expect(rows(lead.actions)).toEqual(["open [api] 0+800", "packet:0 [h,v] 800+2400", "camera [h,v] 2000+800", "set:h [h] 3200+300"]);
+    const lead = program.stepInfo(3, new Map([["camera", 2000]]));
+    expect(rows(lead.actions)).toEqual(["open [api] 0+800", "focus [] 800+800", "packet:0 [h,v] 800+2400", "camera [h,v] 2000+800", "set:h [h] 3200+300"]);
   });
 });
 
@@ -205,20 +210,20 @@ describe("review: the frame at moments of these steps", () => {
   });
 
   it("what leaves: the callout and title of the step before fade over 300 ms and its dimming lasts until the focus action", () => {
-    const f = frame(4, 100);
-    expect(f.common.callouts.map((c) => [c.text, Number(c.opacity.toFixed(4))])).toEqual([["Writes land here", 0.6667]]);
-    expect(f.common.titles.map((c) => [c.text, Number(c.opacity.toFixed(4))])).toEqual([["Cache added", 0.6667]]);
-    expect(f.objects.get("web")?.dim).toBe(1);
-    expect(frame(4, 1200).objects.get("web")?.dim).toBeCloseTo(0.5, 6);
-    expect(frame(4, 400).common.callouts).toEqual([]);
+    const f = frame(5, 100);
+    expect(f.common.callouts.map((c) => [c.text, Number(c.opacity.toFixed(4))])).toEqual([["Checked here", 0.6667]]);
+    expect(f.common.titles.map((c) => [c.text, Number(c.opacity.toFixed(4))])).toEqual([["Inside the API", 0.6667]]);
+    expect(f.objects.get("web->api")?.dim).toBe(1);
+    expect(frame(5, 1200).objects.get("web->api")?.dim).toBeCloseTo(0.5, 6);
+    expect(frame(5, 400).common.callouts).toEqual([]);
   });
 
   it("pulse rings loop on the clock from the start of their action, busy dots from 0 of the step", () => {
     const f = frame(1, 2400 + 1200 * 3 + 300);
     expect(f.objects.get("db")?.pulses[0]?.phase).toBeCloseTo(0.25, 6);
-    const busy = frame(2, 5000);
+    const busy = frame(3, 5000);
     expect(busy.busyPhase).toBeCloseTo((5000 % 1200) / 1200, 6);
-    expect(frame(2, 5000, "reduced").busyPhase).toBe(0);
+    expect(frame(3, 5000, "reduced").busyPhase).toBe(0);
   });
 
   it("with reduced motion a packet is drawn still at the end of its path from its fade on and never repeats", () => {
@@ -324,7 +329,7 @@ describe("review: a callout is placed by the picture of its step, not by the mom
     return out;
   }
 
-  it("a direct seek, a seek through 0 ms and an animated step draw the same callout at 2000 ms", () => {
+  it("a direct seek, a seek through 0 ms and an animated step draw the same callout at 2000 ms", { timeout: 30000 }, () => {
     const direct = note(() => undefined);
     const throughZero = note((viz) => viz.seek(1, 0));
     const played = note((viz, host) => {

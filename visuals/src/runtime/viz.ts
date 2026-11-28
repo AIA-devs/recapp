@@ -1,13 +1,15 @@
 import type { CalloutFrame, Motion, TitleFrame } from "../core/frame.js";
-import { programFrom, type Program, type ProgramScene, type StepInfo } from "../core/program.js";
+import { Program, programFrom, type ProgramScene, type StepInfo } from "../core/program.js";
+import type { Deck, Scene } from "../core/validate.js";
 import type { Measure, Obstacles, Rect, SceneView, TemplateFrame, ViewAt } from "../core/template.js";
-import { actionProgress, schedule, TIMING, type StepTimeline } from "../core/timeline.js";
+import { actionProgress, schedule, type StepTimeline } from "../core/timeline.js";
 import { canvasMeasure } from "../render/measure.js";
 import { make, setAttr, setOpacity, translate, SVG_NS } from "../render/svg.js";
 import { themeCss } from "../render/theme.js";
 import { TEMPLATES } from "../templates/index.js";
 import { CAMERA, fitView, interpolateView, toScreen, viewTransform, type CameraView, type Viewport } from "./camera.js";
-import { HUD, Hud, titleHeight, type Placement } from "./hud.js";
+import { Hud, type Placement, type PlacedNote } from "./hud.js";
+import { HUD, titleInset } from "../render/hud-layout.js";
 
 export type Theme = "light" | "dark" | "auto";
 export type MotionSetting = "full" | "reduced" | "auto";
@@ -179,8 +181,9 @@ class VizImpl implements Viz {
     container: HTMLElement,
     input: unknown,
     options: VizOptions,
+    program?: Program,
   ) {
-    this.program = programFrom(input);
+    this.program = program ?? programFrom(input);
     const step = options.step ?? 0;
     if (!Number.isInteger(step) || step < -1 || step >= this.program.length) {
       throw new RangeError(`The first step must be an integer from -1 to ${String(this.program.length - 1)}; got ${String(step)}.`);
@@ -487,7 +490,7 @@ class VizImpl implements Viz {
     const loops = this.drawNow();
     const pending = this.pending;
     if (pending && (pending.kind === "draw" || this.t >= this.timeline.runEnd)) this.settle(true);
-    const moving = this.running && (this.t < this.timeline.runEnd + TIMING.leave + TIMING.lead || loops);
+    const moving = this.running && (this.t < this.timeline.runEnd || loops);
     if (moving) this.invalidate();
   }
 
@@ -507,6 +510,10 @@ class VizImpl implements Viz {
     this.t += dt * this.rate;
   }
 
+  clock(): number {
+    return this.t;
+  }
+
   goTo(n: number, animate: boolean, within: number | null): void {
     const before = this.current;
     void this.setStep(n, { animate });
@@ -516,9 +523,7 @@ class VizImpl implements Viz {
   private viewport(scene: ProgramScene): Viewport {
     let top = this.titleInsets.get(scene.index);
     if (top === undefined) {
-      let tallest = 0;
-      for (const step of scene.scene.steps) if (step.title !== undefined) tallest = Math.max(tallest, titleHeight(step.title, this.width, this.host.measure));
-      top = tallest > 0 ? HUD.titleY + tallest + HUD.titleGap - CAMERA.pad / 2 : 0;
+      top = titleInset(scene.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), this.width, this.host.measure);
       this.titleInsets.set(scene.index, Math.max(0, top));
     }
     return { width: this.width, height: this.height, top: this.titleInsets.get(scene.index) ?? 0, pad: CAMERA.pad };
@@ -638,13 +643,13 @@ class VizImpl implements Viz {
     };
     if ((this.titleInsets.get(placed.scene.index) ?? 0) > 0) obstacles.rects.push({ x: 0, y: 0, width: Math.min(this.width, HUD.titleMax + 40), height: HUD.titleY + 44 });
     const bounds = { x: 8, y: 8, width: this.width - 16, height: this.height - 16 };
-    const taken: Rect[] = [];
+    const taken: PlacedNote[] = [];
     callouts.forEach((callout, i) => {
       const anchor = view.anchor(callout.at, at);
       if (!anchor) return;
       const screenAnchor = screenRect(anchor);
       const placement = this.hud.place(callout.text, screenAnchor, obstacles, taken, bounds);
-      taken.push({ x: screenAnchor.x + screenAnchor.width / 2 + placement.dx, y: screenAnchor.y + screenAnchor.height / 2 + placement.dy, width: placement.width, height: placement.height });
+      taken.push({ bubble: { x: screenAnchor.x + screenAnchor.width / 2 + placement.dx, y: screenAnchor.y + screenAnchor.height / 2 + placement.dy, width: placement.width, height: placement.height }, leader: this.hud.leader(screenAnchor, placement) });
       out.set(`callout:${String(step)}:${String(i)}`, placement);
     });
     return out;
@@ -674,9 +679,18 @@ function checkMotion(motion: unknown): MotionSetting {
   return motion as MotionSetting;
 }
 
+export function clockOf(viz: Viz): number {
+  if (!(viz instanceof VizImpl)) throw new TypeError("clockOf needs a visual made by this library.");
+  return viz.clock();
+}
+
 export function goToWithin(viz: Viz, n: number, animate: boolean, within: number | null): void {
   if (!(viz instanceof VizImpl)) throw new TypeError("goTo needs a visual made by this library.");
   viz.goTo(n, animate, within);
+}
+
+export function createVizFromValue(host: Host, container: HTMLElement, value: Scene | Deck, options: VizOptions = {}): Viz {
+  return new VizImpl(host, container, value, options, new Program(value));
 }
 
 export function createVizWithHost(host: Host, container: HTMLElement, input: unknown, options: VizOptions = {}): Viz {

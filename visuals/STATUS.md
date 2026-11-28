@@ -2,24 +2,31 @@
 
 Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`. Contract: `visuals/SPEC.md`.
 
-**Preview pushed, 2026-11-28 02:04 UTC, commit `efcc000`.** The core can start embedding against it: `visuals/dist/visuals.js` (`mount`, `goTo`, `destroy`, `validateVisual`, and the wider API as `mounted.viz`), `visuals/catalog.json` with `visuals/catalog/flow.json`, and `visuals/INTEGRATION.md`, which has a complete example. What the preview is and is not:
+**Updated build pushed, 2026-11-28 03:42 UTC, commit `fec8f9c`.** It replaces the preview `efcc000` (02:04 UTC) and is called the same way: `visuals/dist/visuals.js` (`mount`, `goTo`, `destroy`, `validateVisual`, and the wider API as `mounted.viz`), `visuals/catalog.json` with `visuals/catalog/flow.json`, and `visuals/INTEGRATION.md`, which has a complete example. The core can take it by moving the embedded commit; nothing in how the library is called has changed. What differs from `efcc000`:
+
+- **`validateVisual` is stricter.** A field of the visual beside `template`, `data` and `steps` is now an error, and so is a deck (`scenes`) inside `data`. If the core adds fields of its own to a visual, it has to strip them before `validateVisual` and `mount`. A packet whose path names what an open node hides is now reported.
+- **The picture.** Packets are visible for their whole flight. Callouts lie inside the picture. Every label is 13 px in the library's own units, and at least 11 px on screen at 1280 by 720 for a scene that passes the size budget. A group may be drawn as a frame in two parts.
+- **The catalog.** `flow` has a new summary, and the schemas in `visuals/catalog/flow.json` now carry the hard limits (30 nodes, 60 edges, 8 groups, 24 steps).
+
+What the build is and is not:
 
 - It draws the `flow` template only. `validateVisual` reports any other template as an error and names what the build draws.
-- It has passed one review round by two reviewers and the fixes for all their findings; the second round is running. The builder's own check: build clean, lint clean, 466 of 468 tests pass, and the two that fail plus one test file that does not load were written by a reviewer against an older version of the contract and are being re-judged.
+- It has passed two review rounds by two reviewers each and the fixes for their findings: build clean, lint clean, 531 of 531 tests, the reviewers' tests included. The third round is running.
 - No selection yet: `onSelect` is accepted and never called. Pointing and the viewer's pan, zoom and opening of nodes come with V2.
 - The API is the contract of `visuals/SPEC.md` section 12 and will not change. How the picture looks may still change.
+- **Known and open.** Large flows are still laid out poorly: a flow near the recommended limit of 12 nodes and 16 edges with long labels or with groups goes over the size budget, gets long lines around the picture, and its text falls under 11 px unless the steps move the camera. Camera moves ran at about 47 frames a second on a loaded machine. Both are being worked on.
 
 This line becomes **ready to embed** when V1 and V2 are accepted.
 
 | Stage | State | Commit | Updated | Notes |
 | --- | --- | --- | --- | --- |
-| V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Accepted at spec 0.5 after four review rounds. The spec is now 0.18: later versions record the core's answers, what the reviews of the template contracts added to section 3.10, and what the reviews of the built engine changed in sections 3.7, 5 and 13 |
-| V1 Engine and the flow template | in review, round 2; preview pushed | efcc000 | 2026-11-28 02:04 | All findings of round 1 fixed by the builder's account (logic 3 blocking, picture 9 blocking), the thin delivery layer added. Long chains now fold into rows and stay readable; an open node is drawn alone with stubs for its edges |
-| V2 The viewer, the agent, first delivery | todo | | | The stage the core's S7 waits for |
-| V3 Generation kit and simulator | in review, round 2 | | 2026-11-28 01:40 | In `visuals/gen/`. All findings of round 1 are fixed by the builder's account. Eight cases on real repositories: 16 visuals, all valid, every code reference found. A mode for a model that already knows the work was added and measured |
-| V4 Templates: sequence, pipeline, states, timeline | contracts in review | | 2026-11-27 23:22 | `visuals/spec/states.md`, `timeline.md`: review round 2 running. Building starts after V1 |
-| V5 Templates: table, schema, chart | contracts being written | | 2026-11-27 23:22 | `chart.md`: being revised after review round 1. `schema.md`: first draft |
-| V6 Templates: code, tree, buckets, layout, checklist | contracts being written | | 2026-11-27 23:22 | `checklist.md`: accepted in round 1, round 2 running. `code.md`: being revised. `tree.md`, `buckets.md`, `layout.md`: first drafts |
+| V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Accepted at spec 0.5 after four review rounds. The spec is now 0.21: later versions record the core's answers, what the reviews of the template contracts added to section 3.10, and what the two review rounds of the built engine changed in sections 3.7, 3.8, 3.9, 5, 12 and 13 |
+| V1 Engine and the flow template | round 2 fixed, round 3 running; updated build pushed | fec8f9c | 2026-11-28 03:45 | Round 2 fixes: all blocking findings of both reviews. Open: the layout of large flows (spec 0.21, section 13) and the speed of camera moves, which the builder works on now. Round 3: logic, API and delivery are reviewed on `fec8f9c`; the picture is reviewed after the layout work |
+| V2 The viewer and the agent, final delivery | todo | | 2026-11-28 02:56 | Starts when V1 is accepted. The delivery layer of section 12 is already in the V1 preview, which the core's S7 embeds |
+| V3 Generation kit and simulator | accepted | 54517e8 | 2026-11-28 02:35 | In `visuals/gen/`, see its README. Two review rounds; the second judged 19 generated visuals against the code of eight real repositories and found all 19 true. 154 tests. A mode for a model that already knows the work costs about half as much as the mode for a model that knows nothing. It reads the library's real catalog, so today it offers only `flow` |
+| V4 Templates: sequence, pipeline, states, timeline | contracts accepted, not built | | 2026-11-28 02:56 | Building starts when V1 is accepted, at most three code tasks at once |
+| V5 Templates: table, schema, chart | contracts accepted, not built | | 2026-11-28 02:56 | After V4 |
+| V6 Templates: code, tree, buckets, layout, checklist | contracts accepted, not built | | 2026-11-28 02:56 | After V5 |
 | V7 Composition | todo | | | |
 | V8 Kit and polish | todo | | | |
 
@@ -39,6 +46,17 @@ All nine contracts are accepted, each with a size estimate for the size budget o
 | `buckets` | accepted after two review rounds | 2026-11-28 00:50 |
 | `layout` | accepted after two review rounds | 2026-11-28 00:50 |
 
+## Generation guidance for the nine templates
+
+What a model reads to choose and write a scene of `states`, `timeline`, `chart`, `code`, `checklist`, `schema`, `tree`, `buckets` and `layout`. Written by the authors of the contracts. **Accepted 2026-11-28 03:11 after three review rounds**, commits `02f2479` and `cb58f0d`. The files are in `visuals/gen/guidance/`, where the kit reads them, since commit `9628361`.
+
+| What | State | Updated |
+| --- | --- | --- |
+| Review round 1, `visuals/reviews/G1-guidance-round-1.md` | 4 blocking, all fixed | 2026-11-28 02:28 |
+| Review round 2, `visuals/reviews/G1-guidance-round-2.md` | 1 blocking in `buckets`, fixed; 7 of 30 descriptions of work led to a wrong or split choice of template, all 7 fixed | 2026-11-28 03:05 |
+| Review round 3, `visuals/reviews/G1-guidance-round-3.md` | eight accepted; `buckets` sent back with nothing blocking, corrected and accepted by the orchestrator on the reviewer's checker (0 errors and 0 warnings on all fifteen trial scenes) | 2026-11-28 03:11 |
+| The kit in `visuals/gen/` made ready for the nine | built, in review since 03:57; commit `9628361`, not accepted yet. The guidance of all thirteen templates is now in `visuals/gen/guidance/`. The kit offers a template only when the catalog in use lists it, so with the library catalog it still offers `flow` alone | 2026-11-28 03:57 |
+
 ## For the core
 
 - The core's contract in `docs/PLAN.md` is honoured: `mount(container, visual, options)` with `goTo` and `destroy`, step `-1`, `onSelect`, `catalog.json`. The exact behaviour is in `visuals/SPEC.md` section 12.
@@ -46,6 +64,7 @@ All nine contracts are accepted, each with a size estimate for the size budget o
 - `validateVisual(visual)` is exported from `visuals/dist/visuals.js` and runs in Node without a DOM. It finds what the JSON Schemas cannot: ids that do not exist, objects not visible at a step. Its issue paths are written against the `Visual`. A visual that passes it never makes `mount` throw. `goTo` throws `RangeError` for a step outside `-1 ≤ step < steps.length`.
 - `onSelect` fires only after a gesture of the viewer that leaves the selection non-empty, never on `goTo`. Pan, zoom and opening a node do not call `onSelect`; to pause the show on them, subscribe with `mounted.viz.on("interact", …)`.
 - Chapters (`part`) are not drawn by the library.
+- **Faults of the first preview `efcc000`, fixed in `fec8f9c`**: a packet (`send`) whose path names nodes outside an open node passed `validateVisual` and was drawn over the open frame; packets faded out for part of their flight; a callout could lie partly outside the picture; edge labels and group titles could be under 11 px.
 - **Drill-down, changed in spec 0.18.** While a node is open, only that node is drawn, as a frame with its inner flow and one stub per edge of the node. Objects outside it are not drawn and cannot be named by `focus`, `pulse`, `callout`, `camera` or `send` at that step; `validateVisual` reports it.
 - **Generation** (`visuals/gen/`, in review): `generateVisuals` returns visuals in the core's form `{ template, data, steps }` by default, validated with `validateVisual`, and asks the model one question at a time, so a single conversation with the copy of the thread is enough. The model sits behind an interface the core implements. Details will be in `visuals/gen/README.md` when the stage is accepted.
 - **A cost trap for the core's adapter, measured on this side.** The `claude` CLI places a request's `--json-schema` before the conversation. When the schema changes from one call to the next, the cached conversation is thrown away and written again: a resumed call read 15 730 cached tokens with the same schema and none with a different one. The core resumes the copy of the thread with a new schema for each stage, and that copy's conversation is the whole working thread, so every stage pays for the whole thread again. Keep one fixed schema for all calls to the copy, for example `{ "answer": <object> }`, and state the stage's own schema in the prompt. In the generation kit this cut the cost of two cases from 9.79 and 7.59 dollars to 2.59 and 4.64.

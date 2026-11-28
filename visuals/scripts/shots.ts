@@ -32,6 +32,20 @@ async function targets(only: string | undefined): Promise<Target[]> {
   for (const [dir, prefix] of SOURCES) {
     for (const file of (await readdir(join(ROOT, dir))).filter((f) => f.endsWith(".json")).sort()) files.push([dir, file, `${prefix}${file.replace(/\.json$/, "")}`]);
   }
+  for (const run of (await readdir(join(ROOT, "gen", "runs")).catch(() => [] as string[])).sort()) {
+    const base = join("gen", "runs", run);
+    const dirs = await readdir(join(ROOT, base)).catch(() => [] as string[]);
+    const picks = [...(dirs.includes("latest") ? ["latest"] : []), ...dirs.filter((d) => d.startsWith("review2-copy"))];
+    for (const pick of picks) {
+      const visuals = join(base, pick, "visuals");
+      for (const visual of (await readdir(join(ROOT, visuals)).catch(() => [] as string[])).sort()) {
+        const file = join(visuals, visual, "final.scene.json");
+        const text = await readFile(join(ROOT, file), "utf8").catch(() => null);
+        if (text === null || (JSON.parse(text) as { template?: string }).template !== "flow") continue;
+        files.push([join(visuals, visual), "final.scene.json", `gen-${run}-${visual}`]);
+      }
+    }
+  }
   const out: Target[] = [];
   for (const [dir, file, name] of files) {
     if (only && !name.includes(only)) continue;

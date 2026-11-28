@@ -77,12 +77,15 @@ export class RefChecker<L, M> {
       const ends = this.index.ends(line);
       return ends !== undefined && ((ends[0] === a && ends[1] === b) || (ends[0] === b && ends[1] === a));
     });
-    if (joining.length === 0) return `No line joins ${quote(a)} and ${quote(b)}.`;
+    const lineTypes = [...this.index.types.values()].filter((t) => t.line);
+    const noun = (id: string | undefined) => (id === undefined ? lineTypes[0]?.noun : this.index.typeOf(id)?.noun) ?? "line";
+    if (joining.length === 0) return `No ${noun(undefined)} joins ${quote(a)} and ${quote(b)}.`;
     const described = joining.map((line) => {
       const ends = this.index.ends(line);
       return `${quote(line)} (from ${quote(ends?.[0] ?? "")} to ${quote(ends?.[1] ?? "")})`;
     });
-    return `${joining.length === 1 ? "The line" : "The lines"} between ${quote(a)} and ${quote(b)}: ${described.join(", ")}. Use ${joining.length === 1 ? "its" : "one of their"} id${joining.length === 1 ? "" : "s"}.`;
+    const word = noun(joining[0]);
+    return `${joining.length === 1 ? `The ${word}` : `The ${word}s`} between ${quote(a)} and ${quote(b)}: ${described.join(", ")}. Use ${joining.length === 1 ? "its" : "one of their"} id${joining.length === 1 ? "" : "s"}.`;
   }
 
   exists(path: PathPart[], id: string, field: string, candidates?: Iterable<string>): SceneObject | undefined {

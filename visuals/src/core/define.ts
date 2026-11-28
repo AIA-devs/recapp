@@ -18,6 +18,7 @@ export function defineTemplate<Parsed, Scene extends SceneBase, F extends Templa
   return {
     name: spec.name,
     summary: spec.summary,
+    example: spec.example,
     schema: spec.schema,
     css: spec.css ?? "",
     validate(input, ctx) {

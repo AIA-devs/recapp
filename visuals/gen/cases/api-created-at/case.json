@@ -1,0 +1,14 @@
+{
+  "name": "api-created-at",
+  "kind": "API with a database change",
+  "repo": "https://github.com/fastapi/full-stack-fastapi-template",
+  "change": {
+    "title": "Add created_at field to User and Item models and update endpoints",
+    "url": "https://github.com/fastapi/full-stack-fastapi-template/pull/2144",
+    "base": "2720308701fef9d22505013d4c417bfe3afb4530",
+    "head": "3c1f7c4cdb67dff619898d66236cf6e09cb7c3e2",
+    "depth": 2
+  },
+  "asked": "Users and items should remember when they were created, and the API should give that back. Add a created_at to both and make the list endpoints show the newest first.",
+  "done": "Added a created_at field to the User and Item models and updated the endpoints. (The pull request has no other description.)"
+}

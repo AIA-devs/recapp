@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "analytics-scrubber",
+  "template": "buckets",
+  "title": "Events are scrubbed before they are batched",
+  "summary": "The analytics SDK now removes email addresses and phone numbers from every event before it joins the batch of up to 500 events that is sent to the provider.",
+  "buckets": [
+    {"id": "queue", "kind": "queue", "label": "Event queue", "sublabel": "in memory", "holds": ["e1", "e2", "e3", "e4"], "ref": [{"file": "sdk/src/queue.ts", "line": 8, "symbol": "EventQueue"}]},
+    {"id": "scrubber", "kind": "worker", "label": "Scrubber", "capacity": 1, "hidden": true, "change": "added", "ref": [{"file": "sdk/src/scrub.ts", "line": 14, "symbol": "scrubEvent"}], "note": "Removes values that look like email addresses or phone numbers from an event's properties, then hands the event on."},
+    {"id": "batch", "kind": "batch", "label": "Batch", "sublabel": "500 or 10 s", "holds": ["b1", "b2"], "ref": [{"file": "sdk/src/batch.ts", "line": 21, "symbol": "Batcher"}], "data": {"max events": 500, "flush after": "10 s"}, "note": "Sent to the provider in one request when it holds 500 events or 10 seconds after its first event."},
+    {"id": "sent", "kind": "list", "label": "Sent"}
+  ],
+  "items": [
+    {"id": "b1", "label": "Page view"},
+    {"id": "b2", "label": "Search"},
+    {"id": "e1", "label": "Page view"},
+    {"id": "e2", "label": "Sign-up", "note": "Its properties hold the email address typed into the form."},
+    {"id": "e3", "label": "Add to cart"},
+    {"id": "e4", "label": "Sign-up", "note": "A second sign-up, with an email address in its properties."}
+  ],
+  "steps": [
+    {"part": "Before", "say": "The SDK keeps new events in a queue and collects them into a batch, which it sends when it holds 500 events or after ten seconds.", "focus": ["queue", "batch"]},
+    {"say": "A page view leaves the queue and joins the batch as it is.", "holds": {"batch": ["b1", "b2", "e1"]}},
+    {"say": "A sign-up joins the batch the same way, with the email address the user typed still in its properties.", "holds": {"batch": ["b1", "b2", "e1", "e2"]}, "callout": [{"at": "batch", "text": "Email address sent to the provider as is"}]},
+    {"part": "After", "title": "A scrubber before the batch", "say": "Now every event passes a scrubber on its way to the batch. Adding to the cart carries nothing personal and goes through unchanged.", "show": ["scrubber"], "holds": {"batch": ["b1", "b2", "e1", "e2", "e3"]}, "via": {"e3": ["scrubber"]}, "focus": ["scrubber", "batch"]},
+    {"say": "The next sign-up loses its email address in the scrubber before it joins the batch.", "holds": {"batch": ["b1", "b2", "e1", "e2", "e3", "e4"]}, "via": {"e4": ["scrubber"]}, "pulse": ["scrubber"]},
+    {"say": "The batch has reached its limit of 500 events.", "set": {"batch": {"status": "error", "badge": "full"}, "e4": {"badge": "no email"}}, "focus": ["batch"]},
+    {"say": "So the SDK sends it in one request, and the batch starts again empty. Every event sent from now on has passed the scrubber.", "holds": {"sent": ["b1", "b2", "e1", "e2", "e3", "e4"]}, "set": {"batch": {"status": null, "badge": null}}, "focus": ["sent"]}
+  ]
+}

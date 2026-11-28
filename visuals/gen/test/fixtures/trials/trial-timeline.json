@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "video-transcode-parallel",
+  "template": "timeline",
+  "title": "Uploaded videos are playable after 35 s, not 127",
+  "summary": "The renditions of an uploaded video used to be transcoded one after another. They now run together, and the video is playable as soon as the smallest one is ready.",
+  "unit": "s",
+  "lanes": [
+    {"id": "upload", "label": "Upload", "sublabel": "browser to storage"},
+    {"id": "t1080", "label": "Transcode 1080p", "ref": [{"file": "media/jobs/transcode.py", "line": 41, "symbol": "transcode"}]},
+    {"id": "t720", "label": "Transcode 720p", "ref": [{"file": "media/jobs/transcode.py", "line": 41, "symbol": "transcode"}]},
+    {"id": "t480", "label": "Transcode 480p", "ref": [{"file": "media/jobs/transcode.py", "line": 41, "symbol": "transcode"}]},
+    {"id": "thumb", "label": "Thumbnail", "ref": [{"file": "media/jobs/thumbnail.py", "line": 12, "symbol": "make_thumbnail"}]}
+  ],
+  "spans": [
+    {"id": "up", "lane": "upload", "label": "upload", "start": 0, "end": 20, "data": {"file size": "380 MB"}},
+    {"id": "r1080", "lane": "t1080", "label": "1080p", "start": 20, "end": 80},
+    {"id": "r720", "lane": "t720", "label": "720p", "start": 80, "end": 110},
+    {"id": "r480", "lane": "t480", "label": "480p", "start": 110, "end": 125},
+    {"id": "rthumb", "lane": "thumb", "label": "thumbnail", "start": 125, "end": 127}
+  ],
+  "events": [
+    {"id": "playable", "label": "playable", "time": 127, "note": "The player page stops showing \"processing\" and starts the video.", "ref": [{"file": "media/jobs/pipeline.py", "line": 58, "symbol": "mark_playable"}]}
+  ],
+  "steps": [
+    {"part": "Before", "say": "This is what happened after a video was uploaded. Each rendition was transcoded one after another, and the video became playable after about two minutes."},
+    {"say": "The upload itself takes twenty seconds. Only then does the first transcode start.", "now": 20, "focus": ["up"]},
+    {"say": "At eighty seconds the 1080p rendition is ready, but 720p and 480p have not started yet.", "now": 80, "focus": ["r1080", "r720", "r480"]},
+    {"say": "The video becomes playable only when the thumbnail is done, at 127 seconds.", "now": 127, "pulse": ["playable"]},
+    {"part": "After", "title": "Renditions in parallel", "say": "This work starts the three transcodes and the thumbnail together, as soon as the upload is done.", "now": 0, "times": {"r720": {"start": 20, "end": 50}, "r480": {"start": 20, "end": 35}, "rthumb": {"start": 20, "end": 22}, "playable": {"time": 35}}, "mark": {"r720": "changed", "r480": "changed", "rthumb": "changed", "playable": "changed"}, "focus": ["r1080", "r720", "r480", "rthumb"]},
+    {"say": "Now the video is playable at thirty-five seconds, as soon as the 480p rendition is ready.", "now": 35, "set": {"playable": {"status": "ok"}}, "pulse": ["playable"]},
+    {"say": "The 1080p rendition still needs until eighty seconds, so viewers who start early see the smaller one first.", "now": 80, "focus": ["r1080"]}
+  ]
+}

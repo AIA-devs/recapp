@@ -1,3 +1,7 @@
+import { TEXT } from "../../render/fonts.js";
+
+const PACKET_HALO = 3;
+
 export const FLOW_CSS = `
 .rv-root .rv-packet-request .rv-packet-shape { fill: var(--rv-accent-fill); stroke: var(--rv-accent-fill); }
 .rv-root .rv-packet-request text { fill: var(--rv-on-accent); }
@@ -10,5 +14,6 @@ export const FLOW_CSS = `
 .rv-root .rv-packet-error .rv-packet-shape { fill: var(--rv-strong); stroke: var(--rv-strong); }
 .rv-root .rv-packet-error text { fill: var(--rv-on-strong); }
 .rv-root .rv-packet-error .rv-packet-cross { stroke: var(--rv-on-strong); stroke-width: 1.6; stroke-linecap: round; fill: none; }
-.rv-root .rv-packet text { font-size: 10.5px; font-weight: 600; }
+.rv-root .rv-packet-halo { fill: var(--rv-bg); stroke: var(--rv-bg); stroke-width: ${PACKET_HALO * 2}px; stroke-linejoin: round; opacity: 0.9; }
+.rv-root .rv-packet text { font-size: ${TEXT.packet.size}px; font-weight: ${TEXT.packet.weight}; }
 `;

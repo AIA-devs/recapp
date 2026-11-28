@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "team-members-layout",
+  "template": "layout",
+  "title": "The team page loads visibly and removes carefully",
+  "summary": "The member list shows a skeleton while it loads and an error with a retry button when loading fails, and removing a member now needs their email typed into the dialog.",
+  "screen": {"id": "page", "label": "Team members", "sublabel": "TeamPage", "arrange": "column", "ref": [{"file": "web/src/pages/TeamPage.tsx"}], "children": [
+    {"id": "header", "label": "Header", "arrange": "row", "children": [
+      {"id": "page-title", "kind": "text", "label": "Page title", "grow": true},
+      {"id": "invite", "kind": "button", "label": "Invite"}
+    ]},
+    {"id": "members", "label": "Members", "sublabel": "MemberList", "arrange": "stack", "ref": [{"file": "web/src/team/MemberList.tsx"}], "children": [
+      {"id": "rows", "kind": "text", "label": "Member rows"},
+      {"id": "loading", "kind": "image", "label": "Row skeleton", "hidden": true, "change": "added", "ref": [{"file": "web/src/team/MemberSkeleton.tsx"}]},
+      {"id": "load-error", "label": "Load error", "hidden": true, "change": "added", "children": [
+        {"id": "error-text", "kind": "text", "label": "Error message"},
+        {"id": "retry", "kind": "button", "label": "Retry"}
+      ]}
+    ]},
+    {"id": "remove-dialog", "kind": "modal", "label": "Remove member", "sublabel": "RemoveMemberDialog", "hidden": true, "change": "changed", "ref": [{"file": "web/src/team/RemoveMemberDialog.tsx"}], "children": [
+      {"id": "member-name", "kind": "text", "label": "Member name"},
+      {"id": "confirm-email", "kind": "input", "label": "Email confirmation", "hidden": true, "change": "added"},
+      {"id": "dialog-buttons", "label": "Dialog buttons", "arrange": "row", "children": [
+        {"id": "cancel", "kind": "button", "label": "Cancel", "grow": true},
+        {"id": "remove", "kind": "button", "label": "Remove", "change": "changed", "note": "Disabled until the typed email matches the member's."}
+      ]}
+    ]}
+  ]},
+  "steps": [
+    {"part": "Before", "say": "This is the team page: a header with the invite button, and the list of members under it."},
+    {"part": "Loading", "say": "While the list loads, it now shows a skeleton of rows in the same place, instead of an empty area.", "show": ["loading"], "hide": ["rows"], "set": {"loading": {"status": "busy"}}, "focus": ["members"]},
+    {"say": "When loading fails, an error with a retry button takes the place of the skeleton.", "show": ["load-error"], "hide": ["loading"], "set": {"loading": {"status": null}, "error-text": {"status": "error"}}, "focus": ["load-error"], "callout": [{"at": "retry", "text": "Loads the list again"}]},
+    {"say": "Once a retry succeeds, the rows are back.", "show": ["rows"], "hide": ["load-error"], "set": {"error-text": {"status": null}}, "focus": ["members"]},
+    {"part": "Removing", "say": "Removing a member opens the same dialog as before, over the page.", "show": ["remove-dialog"], "focus": ["remove-dialog"]},
+    {"say": "The dialog now asks for the member's email address, and its remove button stays disabled until the typed address matches.", "show": ["confirm-email"], "set": {"remove": {"status": "off"}}, "focus": ["confirm-email", "remove"], "callout": [{"at": "confirm-email", "text": "Must match the member's email"}]},
+    {"say": "With the matching address typed, the button is enabled, so a member is no longer removed by one slip of the mouse.", "set": {"remove": {"status": null}, "confirm-email": {"status": "ok"}}, "focus": ["remove"]}
+  ]
+}

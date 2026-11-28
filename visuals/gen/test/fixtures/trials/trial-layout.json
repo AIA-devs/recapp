@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "dashboard-revenue-card",
+  "template": "layout",
+  "title": "The revenue card shows loading and errors",
+  "summary": "The dashboard's revenue card now has a loading state and an error state with a retry button, and the date range opens in a picker.",
+  "screen": {"id": "dashboard", "label": "Dashboard", "sublabel": "DashboardPage", "arrange": "column", "ref": [{"file": "web/src/pages/Dashboard.tsx", "line": 10, "symbol": "DashboardPage"}], "children": [
+    {"id": "top-bar", "label": "Top bar", "arrange": "row", "children": [
+      {"id": "page-title", "kind": "text", "label": "Page title", "grow": true},
+      {"id": "range-button", "kind": "button", "label": "Date range", "change": "changed"}
+    ]},
+    {"id": "cards", "label": "Cards", "arrange": "row", "children": [
+      {"id": "revenue-card", "label": "Revenue card", "sublabel": "RevenueCard", "arrange": "stack", "grow": true, "ref": [{"file": "web/src/dashboard/RevenueCard.tsx", "line": 12, "symbol": "RevenueCard"}], "children": [
+        {"id": "figure", "kind": "text", "label": "Revenue figure"},
+        {"id": "skeleton", "kind": "text", "label": "Loading lines", "hidden": true, "change": "added"},
+        {"id": "error-state", "label": "Error state", "hidden": true, "change": "added", "children": [
+          {"id": "error-text", "kind": "text", "label": "Error message"},
+          {"id": "retry", "kind": "button", "label": "Retry"}
+        ]}
+      ]},
+      {"id": "orders-card", "kind": "text", "label": "Orders card"}
+    ]},
+    {"id": "range-picker", "kind": "modal", "label": "Range picker", "sublabel": "RangePicker", "hidden": true, "change": "added", "ref": [{"file": "web/src/dashboard/RangePicker.tsx", "line": 4, "symbol": "RangePicker"}], "children": [
+      {"id": "range-from", "kind": "input", "label": "From date"},
+      {"id": "range-to", "kind": "input", "label": "To date"},
+      {"id": "range-apply", "kind": "button", "label": "Apply"}
+    ]}
+  ]},
+  "steps": [
+    {"part": "Before", "say": "The dashboard shows a revenue card and an orders card under a bar with the date range."},
+    {"part": "Loading", "say": "While the numbers load, the revenue card now shows placeholder lines instead of a zero.", "show": ["skeleton"], "hide": ["figure"], "set": {"revenue-card": {"status": "busy"}}, "focus": ["revenue-card"]},
+    {"say": "When the numbers arrive, the figure takes their place.", "show": ["figure"], "hide": ["skeleton"], "set": {"revenue-card": {"status": null}}, "focus": ["revenue-card"]},
+    {"part": "Errors", "say": "If the request fails, the card says so and offers a retry, instead of staying empty.", "show": ["error-state"], "hide": ["figure"], "set": {"revenue-card": {"status": "error"}}, "focus": ["error-state"], "callout": [{"at": "retry", "text": "Asks for the numbers again"}]},
+    {"say": "A retry that succeeds brings the figure back.", "show": ["figure"], "hide": ["error-state"], "set": {"revenue-card": {"status": null}}, "focus": ["revenue-card"]},
+    {"part": "Date range", "say": "The date range button now opens a picker over the page, with a start and an end date.", "show": ["range-picker"], "set": {"range-button": {"status": "active"}}, "focus": ["range-picker"], "callout": [{"at": "range-from", "text": "Starts at the first of the month"}]},
+    {"say": "Applying the range closes the picker again.", "hide": ["range-picker"], "set": {"range-button": {"status": null}}, "focus": ["range-button"]},
+    {"title": "Two card states and a picker", "say": "So the card now shows its loading and its errors, and the date range has a picker of its own.", "pulse": ["revenue-card", "range-button"]}
+  ]
+}

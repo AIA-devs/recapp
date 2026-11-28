@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "profile-save-bar",
+  "template": "layout",
+  "title": "Profile edits get a save bar and a safety net",
+  "summary": "On the phone, the profile screen shows a save bar that stays in view once a field changes, and asks before leaving with unsaved changes.",
+  "screen": {"id": "profile", "label": "Profile screen", "sublabel": "ProfileScreen", "arrange": "column", "ref": [{"file": "app/src/screens/ProfileScreen.tsx", "line": 18, "symbol": "ProfileScreen"}], "children": [
+    {"id": "top", "label": "Top bar", "arrange": "row", "children": [
+      {"id": "back", "kind": "button", "label": "Back", "change": "changed", "note": "Now checks for unsaved changes before it leaves."},
+      {"id": "heading", "kind": "text", "label": "Screen title", "grow": true}
+    ]},
+    {"id": "form", "label": "Profile form", "sublabel": "ProfileForm", "children": [
+      {"id": "avatar", "kind": "image", "label": "Avatar"},
+      {"id": "name", "kind": "input", "label": "Name field"},
+      {"id": "bio", "kind": "input", "label": "Bio field"},
+      {"id": "old-save", "kind": "button", "label": "Save", "note": "Sat under the last field, out of view on most phones."}
+    ]},
+    {"id": "save-bar", "label": "Save bar", "sublabel": "SaveBar", "arrange": "row", "hidden": true, "change": "added", "ref": [{"file": "app/src/profile/SaveBar.tsx", "line": 7, "symbol": "SaveBar"}], "children": [
+      {"id": "unsaved", "kind": "text", "label": "Unsaved note", "grow": true},
+      {"id": "save", "kind": "button", "label": "Save"}
+    ]},
+    {"id": "leave-dialog", "kind": "modal", "label": "Leave dialog", "sublabel": "DiscardDialog", "hidden": true, "change": "added", "ref": [{"file": "app/src/profile/DiscardDialog.tsx", "line": 5, "symbol": "DiscardDialog"}], "children": [
+      {"id": "leave-text", "kind": "text", "label": "Question"},
+      {"id": "keep", "kind": "button", "label": "Keep editing"},
+      {"id": "discard", "kind": "button", "label": "Discard"}
+    ]}
+  ]},
+  "steps": [
+    {"part": "Before", "say": "Before this work, the profile screen had its save button under the last field, out of view on most phones.", "focus": ["old-save"]},
+    {"part": "Editing", "title": "A bar that stays in view", "say": "Now, as soon as a field changes, a save bar appears at the bottom and stays there while you scroll.", "show": ["save-bar"], "mark": {"old-save": "removed"}, "set": {"save-bar": {"badge": "sticky"}, "name": {"status": "active"}}, "focus": ["save-bar", "name"]},
+    {"say": "Pressing save shows that it is working until the profile is stored.", "set": {"save": {"status": "busy"}, "name": {"status": null}}, "focus": ["save"]},
+    {"part": "Leaving", "say": "Pressing back with unsaved changes now opens a dialog instead of dropping them.", "show": ["leave-dialog"], "set": {"save": {"status": null}, "back": {"status": "active"}}, "focus": ["leave-dialog"]},
+    {"say": "Keep editing closes the dialog. Discard leaves the screen and throws the changes away.", "focus": ["keep", "discard"], "callout": [{"at": "discard", "text": "The only way to lose an edit"}]},
+    {"title": "Edits are saved or dropped on purpose", "say": "A change on this screen is now either saved from a bar that is always in reach, or dropped on purpose.", "hide": ["leave-dialog"], "set": {"back": {"status": null}}, "pulse": ["save-bar"]}
+  ]
+}

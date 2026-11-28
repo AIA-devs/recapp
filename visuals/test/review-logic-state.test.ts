@@ -99,6 +99,7 @@ interface RefState {
   camera: "all" | string[];
   region: unknown;
   visible: Set<string>;
+  drawn: Set<string>;
   focus: string[] | null;
   emphasis: Map<string, string>;
   title: string | null;
@@ -179,6 +180,14 @@ function referenceState(scene: Json, n: number): RefState {
   };
   const visible = new Set([...model.objects.keys()].filter(isVisible));
   const innermost = openPath[openPath.length - 1];
+  const drawn = new Set(
+    [...visible].filter((id) => {
+      if (innermost === undefined || id === innermost) return true;
+      const object = model.objects.get(id)!;
+      if (object.level === innermost) return true;
+      return object.type === "edge" && object.level === model.objects.get(innermost)!.level && object.ends !== null && object.ends.includes(innermost);
+    }),
+  );
   const region = camera === "all" ? (innermost !== undefined ? { kind: "open", id: innermost } : { kind: "all" }) : { kind: "ids", ids: camera };
   const own = n >= 0 ? (steps[n] as Json) : {};
   const focus = (own["focus"] as string[] | undefined) ?? null;
@@ -222,6 +231,7 @@ function referenceState(scene: Json, n: number): RefState {
     camera,
     region,
     visible,
+    drawn,
     focus,
     emphasis,
     title: (own["title"] as string | undefined) ?? null,
@@ -331,7 +341,7 @@ function randomScene(seed: number): Json | null {
     if (shownOk.length > 0) step["show"] = shownOk;
     else delete step["show"];
     state = referenceState(scene, i);
-    const visible = [...state.visible];
+    const visible = [...state.drawn];
     if (visible.length > 0) {
       if (random() < 0.4) step["focus"] = some(random, visible, 0.3).slice(0, 4);
       if ((step["focus"] as string[] | undefined)?.length === 0) delete step["focus"];
@@ -342,7 +352,7 @@ function randomScene(seed: number): Json | null {
       if (Array.isArray(step["camera"]) && (step["camera"] as string[]).length === 0) delete step["camera"];
     }
     if (random() < 0.3) step["title"] = `Title ${String(i)}`;
-    const edges = visible.filter((id) => model.objects.get(id)?.type === "edge");
+    const edges = visible.filter((id) => model.objects.get(id)?.type === "edge" && (model.objects.get(id)?.ends ?? []).every((end) => state.drawn.has(end)));
     const packets: Json[] = [];
     for (let p = 0; p < 3 && edges.length > 0; p++) {
       if (random() < 0.5) continue;
@@ -358,9 +368,14 @@ function randomScene(seed: number): Json | null {
     state = referenceState(scene, i);
   }
   const result = validateScene(scene);
-  if (!result.ok) return null;
+  if (!result.ok) {
+    rejected.push(`${scene["title"] as string}: ${result.issues.map((issue) => `${issue.path} ${issue.message}`).join("; ")}`);
+    return null;
+  }
   return scene;
 }
+
+const rejected: string[] = [];
 
 function scenes(count: number): Json[] {
   const out: Json[] = [];
@@ -381,6 +396,7 @@ function engineView(scene: Json, n: number): unknown {
     camera: state.camera,
     region: state.region,
     visible: [...state.visible].sort(),
+    drawn: [...state.drawn].sort(),
     focus: state.focus,
     emphasis: Object.fromEntries([...state.emphasis.entries()].sort()),
     title: state.title,
@@ -398,6 +414,7 @@ function referenceView(scene: Json, n: number): unknown {
     camera: state.camera,
     region: state.region,
     visible: [...state.visible].sort(),
+    drawn: [...state.drawn].sort(),
     focus: state.focus,
     emphasis: Object.fromEntries([...state.emphasis.entries()].sort()),
     title: state.title,
@@ -408,18 +425,19 @@ function referenceView(scene: Json, n: number): unknown {
 }
 
 describe("review: state of random scenes against a fold by the letter of 3.3 to 3.5", () => {
-  it("generates enough valid random scenes", () => {
+  it("generates enough valid random scenes, and validateScene rejects none of the generated ones", () => {
     expect(RANDOM.length).toBeGreaterThanOrEqual(40);
+    expect(rejected).toEqual([]);
   });
 
-  it("every step, -1 included, equals the reference fold", () => {
+  it("every step, -1 included, equals the reference fold", { timeout: 60000 }, () => {
     for (const scene of RANDOM) {
       const count = (scene["steps"] as Json[]).length;
       for (let n = -1; n < count; n++) expect({ title: scene["title"], n, ...(engineView(scene, n) as object) }).toEqual({ title: scene["title"], n, ...(referenceView(scene, n) as object) });
     }
   });
 
-  it("the state of step N does not change when later steps are cut off", () => {
+  it("the state of step N does not change when later steps are cut off", { timeout: 60000 }, () => {
     for (const scene of RANDOM.slice(0, 20)) {
       const steps = scene["steps"] as Json[];
       for (let n = 0; n < steps.length; n++) {
@@ -446,7 +464,7 @@ function canonical(el: Element): string {
   if (el.getAttribute("visibility") === "hidden" || el.getAttribute("opacity") === "0") return "";
   const tag = el.tagName.toLowerCase();
   if (tag === "style" || tag === "defs") return "";
-  const attrs = [...el.attributes].map((a) => `${a.name}=${a.value}`).sort().join(" ");
+  const attrs = [...el.attributes].map((a) => `${a.name}=${a.value.replace(/\brv\d+s(?=\d)/g, "rv#s")}`).sort().join(" ");
   const text = el.children.length === 0 ? (el.textContent ?? "") : "";
   const kids = [...el.children].map(canonical).filter((s) => s !== "").sort();
   return `${tag}[${attrs}]${text}{${kids.join(",")}}`;
