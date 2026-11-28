@@ -274,6 +274,16 @@ Against `visuals/SPEC.md` 0.31 these sentences would have to change:
 
 What changes for a host: the meaning of `--rv-paper` and `--rv-ink` in the dark theme is now the product's. `main` sets `.visual .rv-root[data-theme] { --rv-paper: var(--color-surface); --rv-middle: var(--color-muted); --rv-ink: var(--color-ink); --rv-accent: var(--color-accent) }` in `web/src/app.css`, with `#111111`, `#a1a1a1`, `#ededed` and `#7f73ff`: with this library that is exactly Figma's dark theme. With the library before this change the same rule drew the dark theme with a light background (`--rv-bg` was mixed from `--rv-ink`). The playground's `stage.css` now passes the same four as `main` does, in both themes.
 
+### Dimmed things stay readable: focus dims to 72 % (2026-11-28)
+
+The demo's integrator, on the product's dark page: dimmed things are nearly unreadable, the dimmed messages of a sequence dark grey on black. Figma's diagram page shows the same rule as the contract, "Focus dims everything else to 35 %" (the nodes "dimmed 35 %" in both themes). At 35 % a dimmed sublabel or line label falls to 1.6:1 on its surface in both themes, and the dark theme's accent text to 1.6:1. Built on the branch `fix-dark-readability`: `DIM_OPACITY` in `visuals/src/render/facts.ts` is 0.72, the one value every template and every line uses. It is the lowest value at which every dimmed text keeps about 3:1 on its surface in both themes: the worst cases are a middle-tone label on a group frame in the light theme (2.96:1) and an accent label on a group frame in the dark theme (3.10:1). Dimmed ink text keeps 7.2:1 (light) and 8.6:1 (dark), against 17.2:1 and 16.9:1 live.
+
+Against `visuals/SPEC.md` 0.31 this sentence would have to change:
+
+- **Section 13, the selection point**: "focus dims a whole object, signs included, to 35 % opacity" becomes "focus dims a whole object, signs included, to 72 % opacity, so that its text keeps about 3:1 on its surface in both themes".
+
+The callouts were left as they are: Figma's page draws a callout as an ink bubble with text in the surface colour, in both themes ("callout · ink on paper, never over text"), which is what the library draws, so in the dark theme it is a light bubble. Two other looks for Ivan to choose from are in the report of this branch.
+
 ## Found while building the playground
 
 None yet.
