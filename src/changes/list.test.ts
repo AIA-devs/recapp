@@ -14,6 +14,7 @@ const change = (id: string, status: ChangeRequest["status"], notedAt = `2026-11-
   result: null,
   attempts: 0,
   uncertain: false,
+  agent: null,
 });
 
 const put = (data: ChangeRequest): ChangeMessage => ({ event: "change", data });

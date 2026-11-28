@@ -34,6 +34,7 @@ export interface ToolServer {
 
 export interface StreamOptions {
   copyId: string;
+  start?: { name: string };
   model?: string;
   tools?: string[];
   toolServers?: Record<string, ToolServer>;
@@ -58,6 +59,44 @@ export interface WorkPermissions {
   summary: string;
 }
 
+export type AgentKind = "running" | "thread" | "new";
+
+export type AgentStatus = "idle" | "busy" | "stopped" | "new";
+
+export interface LocalAgent {
+  id: string;
+  kind: AgentKind;
+  name: string;
+  origin: boolean;
+  status: AgentStatus;
+  cwd: string | null;
+  where: string | null;
+  requests: string[];
+  holds: boolean;
+  problem: string | null;
+}
+
+export interface AgentScope {
+  session: SessionRef;
+  exclude: readonly string[];
+}
+
+export interface DeliverOptions {
+  model?: string;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+export interface Delivered {
+  msgId: string;
+}
+
+export interface PeerTurn {
+  seen: boolean;
+  finished: boolean;
+  reply: string | null;
+}
+
 export interface AgentAdapter {
   readonly name: string;
   detect(env: NodeJS.ProcessEnv, cwd: string): SessionRef | null;
@@ -66,4 +105,7 @@ export interface AgentAdapter {
   ask<T>(session: SessionRef, prompt: string, schema: object, options?: AskOptions): Promise<AskResult<T>>;
   stream(session: SessionRef, prompt: string, options: StreamOptions): Promise<StreamResult>;
   workPermissions?(session: SessionRef): Promise<WorkPermissions>;
+  localAgents?(scope: AgentScope): Promise<LocalAgent[]>;
+  deliver?(session: SessionRef, agent: LocalAgent, text: string, options?: DeliverOptions): Promise<Delivered>;
+  peerTurn?(sessionId: string, msgId: string): Promise<PeerTurn>;
 }
