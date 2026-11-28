@@ -99,7 +99,7 @@ test("speech has to last before it counts, and starts where the sound began", ()
   assert.equal(detector.state, "speech");
 });
 
-test("nothing starts in the first second after the microphone opens, which is taken as the room", () => {
+test("nothing starts in the first two seconds after the microphone opens, which is taken as the room", () => {
   const detector = new SpeechDetector();
   assert.deepEqual(run(detector, 0.03, DETECTOR.settleMs), []);
   assert.ok(detector.startThreshold(false) >= 0.03 * DETECTOR.overRoom);
@@ -115,11 +115,11 @@ test("a click or a cough is dropped", () => {
 
 test("in a quiet room the turn ends about a second after the viewer stops", () => {
   const detector = new SpeechDetector();
-  const found = turns(play(detector, mix(steady(0.002), talk(VOICE, WORD, 2000, 5000)), 9000));
+  const found = turns(play(detector, mix(steady(0.002), talk(VOICE, WORD, 3000, 6000)), 10_000));
   assert.equal(found.length, 1);
-  assert.equal(found[0]?.began, 2000);
+  assert.equal(found[0]?.began, 3000);
   assert.equal(found[0]?.reason, "silence");
-  const after = ending(found[0], 5000);
+  const after = ending(found[0], 6000);
   assert.ok(after >= 900 && after <= 1300, `ended ${after} ms after`);
 });
 
@@ -150,15 +150,15 @@ for (const [name, share] of [
 
 test("talk in the room that begins while the viewer speaks, at a third of the viewer's level, does not keep the turn open", () => {
   const detector = new SpeechDetector();
-  const found = turns(play(detector, mix(steady(0.002), talk(VOICE, WORD, 2000, 5000), talk(VOICE / 3, OTHER, 3000)), 30_000));
+  const found = turns(play(detector, mix(steady(0.002), talk(VOICE, WORD, 3000, 6000), talk(VOICE / 3, OTHER, 4000)), 30_000));
   assert.equal(found.length, 1, JSON.stringify(found));
-  const after = ending(found[0], 5000);
+  const after = ending(found[0], 6000);
   assert.ok(after >= 900 && after <= 1500, `ended ${after} ms after`);
 });
 
 test("once the viewer has spoken, talk at a third of that level starts no turn even after quiet", () => {
   const detector = new SpeechDetector();
-  const first = turns(play(detector, mix(steady(0.002), talk(VOICE, WORD, 1000, 4000)), 8000));
+  const first = turns(play(detector, mix(steady(0.002), talk(VOICE, WORD, 3000, 6000)), 10_000));
   assert.equal(first.length, 1);
   const later = turns(play(detector, mix(steady(0.002), talk(VOICE / 3, OTHER, 2000, 20_000)), 25_000));
   assert.deepEqual(later, []);
@@ -166,18 +166,18 @@ test("once the viewer has spoken, talk at a third of that level starts no turn e
 
 test("without a viewer heard yet, talk that begins after quiet can start a turn: the limit of telling by level", () => {
   const detector = new SpeechDetector();
-  const found = turns(play(detector, mix(steady(0.002), talk(VOICE / 3, OTHER, 2000, 40_000)), 45_000));
+  const found = turns(play(detector, mix(steady(0.002), talk(VOICE / 3, OTHER, 3000, 40_000)), 45_000));
   assert.equal(found.length, 1);
   assert.equal(found[0]?.reason, "limit");
 });
 
 test("a pause of half a second inside a sentence does not end the turn", () => {
   const detector = new SpeechDetector();
-  const voice = mix(steady(0.002), talk(VOICE, WORD, 1000, 3000), talk(VOICE, WORD, 3500, 5000));
-  const found = turns(play(detector, voice, 9000));
+  const voice = mix(steady(0.002), talk(VOICE, WORD, 3000, 5000), talk(VOICE, WORD, 5500, 7000));
+  const found = turns(play(detector, voice, 11_000));
   assert.equal(found.length, 1);
-  assert.equal(found[0]?.began, 1000);
-  const after = ending(found[0], 5000);
+  assert.equal(found[0]?.began, 3000);
+  const after = ending(found[0], 7000);
   assert.ok(after >= 900 && after <= 1300, `ended ${after} ms after`);
 });
 
@@ -192,11 +192,11 @@ test("a pause of half a second inside a sentence does not end the turn with talk
 
 test("a turn is cut at twenty seconds and what came after it is taken as the room", () => {
   const detector = new SpeechDetector();
-  const found = turns(play(detector, mix(steady(0.002), talk(VOICE, WORD, 1000, 26_000)), 30_000));
+  const found = turns(play(detector, mix(steady(0.002), talk(VOICE, WORD, 3000, 28_000)), 32_000));
   assert.equal(found.length, 1);
-  assert.equal(found[0]?.began, 1000);
+  assert.equal(found[0]?.began, 3000);
   assert.equal(found[0]?.reason, "limit");
-  assert.equal(found[0]?.ended, 1000 + DETECTOR.maxMs);
+  assert.equal(found[0]?.ended, 3000 + DETECTOR.maxMs);
 });
 
 test("while the page makes sound the threshold is higher and speech must last longer", () => {
@@ -223,7 +223,7 @@ test("closing the microphone forgets the room and the voice", () => {
 
 test("the viewer's level is forgotten after a while", () => {
   const detector = new SpeechDetector();
-  play(detector, mix(steady(0.002), talk(VOICE, WORD, 1000, 4000)), 8000);
+  play(detector, mix(steady(0.002), talk(VOICE, WORD, 3000, 6000)), 10_000);
   assert.ok(detector.knownVoice() > 0);
   play(detector, steady(0.002), DETECTOR.voiceForgetMs);
   assert.equal(detector.knownVoice(), 0);
