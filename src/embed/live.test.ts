@@ -22,6 +22,8 @@ let project = "";
 let dir = "";
 let session: LiveSession;
 
+let notes = "";
+
 function recap(): Recap {
   return {
     id: "0a1b2c3d",
@@ -30,7 +32,7 @@ function recap(): Recap {
     options: { model: null, language: null, reset: false },
     stages: [],
     requests: [],
-    brief: { title: "Counter", summary: "", items: [], decisions: [], run: { kind: "web_app", install: "", start: "node server.js", url: "http://localhost:4999", portEnv: "PORT", reset: "", notes: "" }, demo: [], questions: [], risks: [] },
+    brief: { title: "Counter", summary: "", items: [], decisions: [], run: { kind: "web_app", install: "", start: "node server.js", url: "http://localhost:4999", portEnv: "PORT", reset: "", notes }, demo: [], questions: [], risks: [] },
     copyId: null,
     presentation: { points: [{ title: "Counting", relatesTo: [], visual: { kind: "none", source: "", caption: "" }, beats: [{ kind: "do", text: "Open the counter", action: "goto", find: "", role: "", query: "", value: "/" }] }] },
     product: null,
@@ -82,4 +84,28 @@ test("the product's frame address appears with the live page and goes away with 
   await session.sleep();
   assert.equal(session.status().embed, undefined);
   await assert.rejects(fetch(`http://127.0.0.1:${port}/`));
+});
+
+test("a product that uses more than one port gets no frame address, and the live page says why", { skip: noBrowser }, async () => {
+  notes = "The page calls its API at http://localhost:3000/api.";
+  session.wake();
+  await until("the live page", () => session.status().state === "ready" || session.status().state === "failed");
+  const status = session.status();
+  notes = "";
+  assert.equal(status.state, "ready", status.error ?? "");
+  assert.equal(status.embed, undefined);
+  assert.match(status.embedProblem ?? "", /more than one port \(3000 and 4999\)/);
+  await session.sleep();
+  assert.equal(session.status().embedProblem, undefined);
+});
+
+test("a proxy that cannot start leaves the live page working and says what went wrong", { skip: noBrowser }, async () => {
+  const failing = new LiveSession(dir, recap, { embed: () => Promise.reject(new Error("no port is free")) });
+  failing.wake();
+  await until("the live page", () => failing.status().state === "ready" || failing.status().state === "failed");
+  const status = failing.status();
+  await failing.close();
+  assert.equal(status.state, "ready", status.error ?? "");
+  assert.equal(status.embed, undefined);
+  assert.equal(status.embedProblem, "The product could not be put in a frame: no port is free");
 });
