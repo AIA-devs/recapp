@@ -1,18 +1,31 @@
 import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { isAbsolute, join } from "node:path";
+import { Access } from "./access.js";
+import { embedProxies } from "./embed/index.js";
 import { adapterFor, agentNames } from "./agents/index.js";
-import { stopAllApps } from "./app.js";
+import { keepProductRegistry, killAllAppsNow, stopAllApps, stopLeftProducts } from "./app.js";
+import { askRoutes } from "./ask/index.js";
+import { cachedSpeech } from "./voice/cache.js";
+import { CONTENT_TYPES, RECORDING_PATH, refersTo } from "./voice/route.js";
+import { choiceRoutes } from "./voice/choice-route.js";
+import { voiceRoutes } from "./voice/routes.js";
+import { changeRoutes } from "./changes/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
+import { closeAllLive, registerLiveRoutes } from "./live/index.js";
 import { runPipeline, stages } from "./pipeline/index.js";
-import type { Recap, RecapOptions } from "./recap.js";
+import { narrationRoutes } from "./pipeline/narration-route.js";
+import type { Recap, RecapOptions, RecapScope, RecapStatus, RecapSummary, RecapView } from "./recap.js";
+import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
-import { VIEWER_HTML } from "./viewer.js";
+import { LIBRARY_URL } from "./player/visual.js";
+import { bundlePath } from "./visuals/library.js";
+import { libraryFile, WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
+const SHUTDOWN_LIMIT_MS = 15_000;
 const SESSION_ID = /^[A-Za-z0-9_-]{8,80}$/;
-const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 class HttpError extends Error {
   constructor(
@@ -28,19 +41,9 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-function sendHtml(res: ServerResponse, html: string): void {
-  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-  res.end(html);
-}
-
-function requireLocal(req: IncomingMessage): void {
-  if (!LOOPBACK.has(req.socket.remoteAddress ?? "")) {
-    throw new HttpError(403, "This action is only available on the machine RECAPP runs on");
-  }
-  const origin = req.headers.origin;
-  if (origin === undefined) return;
-  const sameHost = URL.canParse(origin) && new URL(origin).host === req.headers.host;
-  if (!sameHost) throw new HttpError(403, "Cross-site requests are not accepted");
+function requireLocal(req: IncomingMessage, access: Access): void {
+  const verdict = access.localOnly(req);
+  if (!verdict.allowed) throw new HttpError(verdict.status, verdict.message);
 }
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
@@ -68,6 +71,21 @@ function optionalString(value: unknown, name: string): string | null {
   return value;
 }
 
+export function optionsFrom(body: unknown): RecapOptions {
+  const asked = (body ?? {}) as { model?: unknown; language?: unknown; reset?: unknown };
+  return {
+    model: optionalString(asked.model, "model"),
+    language: optionalString(asked.language, "language"),
+    reset: optionalFlag(asked.reset, "reset"),
+  };
+}
+
+export function optionalFlag(value: unknown, name: string): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== "boolean") throw new HttpError(400, `"${name}" must be true or false`);
+  return value;
+}
+
 async function sessionFrom(body: unknown): Promise<SessionRef> {
   const raw = (body as { session?: Record<string, unknown> } | null)?.session;
   if (typeof raw !== "object" || raw === null) throw new HttpError(400, 'The request needs a "session"');
@@ -91,21 +109,38 @@ async function sessionFrom(body: unknown): Promise<SessionRef> {
   return { agent, sessionId, cwd, agentBin, agentPid };
 }
 
-function overallStatus(recap: Recap): string {
+export function overallStatus(recap: Recap, running: boolean): RecapStatus {
+  if (running) return "preparing";
   if (recap.stages.some((stage) => stage.status === "failed")) return "failed";
   if (recap.stages.every((stage) => stage.status === "done")) return "ready";
   return "preparing";
 }
 
-function summary(recap: Recap): object {
+function summary(recap: Recap, running: boolean): RecapSummary {
   return {
     id: recap.id,
     createdAt: recap.createdAt,
     agent: recap.session.agent,
     cwd: recap.session.cwd,
     title: recap.brief?.title ?? null,
-    status: overallStatus(recap),
+    status: overallStatus(recap, running),
   };
+}
+
+let shuttingDown = false;
+const pipelines = new Set<AbortController>();
+
+async function shutdown(reason: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${new Date().toISOString()} RECAPP is stopping: ${reason}`);
+  for (const controller of pipelines) controller.abort();
+  setTimeout(() => {
+    killAllAppsNow();
+    process.exit(1);
+  }, SHUTDOWN_LIMIT_MS);
+  await Promise.allSettled([stopAllApps(), closeAllRecorders(), closeAllLive()]);
+  process.exit(0);
 }
 
 export async function serve(): Promise<void> {
@@ -113,45 +148,65 @@ export async function serve(): Promise<void> {
   const port = daemonPort();
   const baseUrl = publicBaseUrl(host, port);
   const store = new RecapStore(join(recappHome(), "recaps"));
+  const preparing = new Set<string>();
   await store.load();
+  const access = await Access.open(recappHome(), host, port);
+  const ask = askRoutes({ store, host, port });
+  const voice = voiceRoutes({ store });
+
+  async function begin(session: SessionRef, options: RecapOptions, scope: RecapScope | null = null): Promise<Recap> {
+    const adapter = adapterFor(session.agent);
+    if (!adapter) throw new HttpError(400, "Unknown agent");
+    const recap = store.create(
+      session,
+      options,
+      stages.map((stage) => stage.name),
+    );
+    if (scope) recap.scope = scope;
+    await store.save(recap);
+    preparing.add(recap.id);
+    const controller = new AbortController();
+    pipelines.add(controller);
+    void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated), controller.signal).finally(() => {
+      pipelines.delete(controller);
+      preparing.delete(recap.id);
+    });
+    return recap;
+  }
+
+  const changes = changeRoutes({ store, ask, access, baseUrl, port, startRecap: begin, preparing: (id: string) => preparing.has(id) });
+  const narrations = narrationRoutes({ store, preparing: (id: string) => preparing.has(id) });
+  const voiceChoice = choiceRoutes();
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", "http://recapp.local");
     const path = url.pathname;
     const method = req.method ?? "GET";
+    const verdict = access.check(req, path.startsWith("/api/"));
+    if (!verdict.allowed) throw new HttpError(verdict.status, verdict.message);
+    if (access.admit(req, res)) return;
 
-    if (method === "GET" && path === "/api/health") return sendJson(res, 200, { name: "recapp", version: VERSION });
-    if (method === "GET" && path === "/api/recaps") return sendJson(res, 200, store.list().map(summary));
+    if (method === "GET" && path === "/api/health") return sendJson(res, 200, { name: "recapp", version: VERSION, pid: process.pid });
+    if (method === "GET" && path === "/api/recaps") return sendJson(res, 200, store.list().map((recap) => summary(recap, preparing.has(recap.id))));
 
     if (method === "POST" && path === "/api/recaps") {
-      requireLocal(req);
+      requireLocal(req, access);
       const body = await readJson(req);
       const session = await sessionFrom(body);
-      const options: RecapOptions = {
-        model: optionalString((body as { model?: unknown }).model, "model"),
-        language: optionalString((body as { language?: unknown }).language, "language"),
-      };
-      const adapter = adapterFor(session.agent);
-      if (!adapter) throw new HttpError(400, "Unknown agent");
-      const recap = store.create(
-        session,
-        options,
-        stages.map((stage) => stage.name),
-      );
-      await store.save(recap);
-      void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated));
-      return sendJson(res, 201, { id: recap.id, url: `${baseUrl}/r/${recap.id}` });
+      const options = optionsFrom(body);
+      const recap = await begin(session, options);
+      return sendJson(res, 201, { id: recap.id, url: access.link(`${baseUrl}/r/${recap.id}`) });
     }
 
     if (method === "POST" && path === "/api/shutdown") {
-      requireLocal(req);
+      requireLocal(req, access);
       sendJson(res, 200, { ok: true });
-      stopAllApps();
-      setImmediate(() => process.exit(0));
+      const agent = String(req.headers["user-agent"] ?? "").slice(0, 80);
+      setImmediate(() => void shutdown(`asked by a request from ${req.socket.remoteAddress ?? "an unknown address"}${agent ? ` (${agent})` : ""}`));
       return;
     }
 
-    const imageMatch = /^\/api\/recaps\/([a-f0-9]{8})\/snapshots\/(\d{4}\.png)$/.exec(path);
+    const imageMatch = /^\/api\/recaps\/([a-f0-9]{8})\/snapshots\/(\d{4}(?:-before)?\.png)$/.exec(path);
     if (method === "GET" && imageMatch) {
       const image = await readFile(join(store.dirFor(imageMatch[1] ?? ""), "snapshots", imageMatch[2] ?? "")).catch(() => null);
       if (!image) throw new HttpError(404, "No such snapshot");
@@ -160,14 +215,50 @@ export async function serve(): Promise<void> {
       return;
     }
 
+    const recording = RECORDING_PATH.exec(path);
+    if (method === "GET" && recording) {
+      const recap = store.get(recording[1] ?? "");
+      const file = recording[2] ?? "";
+      const kept = recap && refersTo(recap, await ask.service.list(recap.id), file) ? await cachedSpeech(file) : null;
+      const audio = kept ? await readFile(kept.path).catch(() => null) : null;
+      if (!kept || !audio) throw new HttpError(404, "No such recording");
+      res.writeHead(200, { "content-type": CONTENT_TYPES[kept.format], "content-length": audio.length, "cache-control": "private, max-age=31536000, immutable" });
+      res.end(audio);
+      return;
+    }
+
     const recapMatch = /^\/api\/recaps\/([a-f0-9]{8})$/.exec(path);
     if (method === "GET" && recapMatch) {
       const recap = store.get(recapMatch[1] ?? "");
       if (!recap) throw new HttpError(404, "No such recap");
-      return sendJson(res, 200, { ...recap, status: overallStatus(recap) });
+      const view: RecapView = { ...recap, status: overallStatus(recap, preparing.has(recap.id)) };
+      return sendJson(res, 200, view);
     }
 
-    if (method === "GET" && (path === "/" || /^\/r\/[a-f0-9]{8}$/.test(path))) return sendHtml(res, VIEWER_HTML);
+    if (await voice(req, res)) return;
+    if (await ask(req, res)) return;
+    if (await changes(req, res)) return;
+    if (await narrations(req, res)) return;
+    if (await voiceChoice(req, res)) return;
+
+    if (method === "GET" && path === LIBRARY_URL) {
+      const file = await libraryFile(bundlePath());
+      if (!file) throw new HttpError(404, "The visuals library is not installed");
+      res.writeHead(200, { "content-type": file.type, "cache-control": file.cache, "x-content-type-options": "nosniff" });
+      res.end(file.body);
+      return;
+    }
+
+    if (method === "GET" && !path.startsWith("/api/")) {
+      const file = await webFile(WEB_ROOT, path).catch((error: unknown) => {
+        throw error instanceof WebAppMissing ? new HttpError(503, error.message) : error;
+      });
+      if (file) {
+        res.writeHead(200, { "content-type": file.type, "cache-control": file.cache, "x-content-type-options": "nosniff" });
+        res.end(file.body);
+        return;
+      }
+    }
 
     throw new HttpError(404, "Not found");
   }
@@ -182,14 +273,24 @@ export async function serve(): Promise<void> {
     });
   });
 
+  registerLiveRoutes(server, store, access, embedProxies({ gate: access, host, port }));
+  keepProductRegistry(join(recappHome(), "running"));
+  const left = await stopLeftProducts();
+  for (const product of left.stopped) {
+    console.log(`${new Date().toISOString()} Stopped a product an earlier RECAPP process left running: ${product.pid} ${product.command}`);
+  }
+  if (left.skipped) console.log(`${new Date().toISOString()} ${left.skipped}`);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, host, resolve);
   });
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.once(signal, () => {
-      stopAllApps();
-      process.exit(0);
+    process.on(signal, () => {
+      if (shuttingDown) {
+        killAllAppsNow();
+        process.exit(1);
+      }
+      void shutdown(`received ${signal}`);
     });
   }
   console.log(`${new Date().toISOString()} RECAPP ${VERSION} listening on ${baseUrl}`);

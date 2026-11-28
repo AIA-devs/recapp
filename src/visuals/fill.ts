@@ -1,0 +1,354 @@
+import { languageRule } from "../pipeline/language.js";
+import type { Beat, Point, PointScene, Presentation, SceneVisual, ShowAnswer, VisualEntry } from "../presentation.js";
+import type { CatalogEntry, Issue, Library } from "./library.js";
+
+export const MAX_REPAIRS = 2;
+export const MAX_VISUALS = 3;
+
+export type AskCopy = (prompt: string) => Promise<ShowAnswer>;
+
+export interface Wanted {
+  pointIndex: number;
+  point: Point;
+  template: string;
+}
+
+export interface Skipped {
+  pointIndex: number;
+  template: string;
+  reason: string;
+}
+
+export interface Filled {
+  pointIndex: number;
+  template: string;
+  scene: PointScene;
+  beats: Beat[];
+  repairs: number;
+  warnings: Issue[];
+}
+
+export interface Dropped {
+  pointIndex: number;
+  template: string;
+  issues: Issue[];
+  repairs: number;
+}
+
+export interface FillResult {
+  filled: Filled[];
+  dropped: Dropped[];
+  asks: number;
+  error: string | null;
+}
+
+export interface FillOptions {
+  ask: AskCopy;
+  library: Library;
+  wanted: Wanted[];
+  language: string | null;
+  onRepair?(points: number[], round: number): Promise<void>;
+}
+
+interface Attempt {
+  wanted: Wanted;
+  entry: VisualEntry | null;
+  issues: Issue[];
+  warnings: Issue[];
+  repairs: number;
+}
+
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+export function templateList(templates: CatalogEntry[]): string {
+  return templates.map((entry) => `- ${entry.name}: ${oneLine(entry.summary)}`).join("\n");
+}
+
+export function selectWanted(presentation: Presentation, templates: CatalogEntry[]): { wanted: Wanted[]; skipped: Skipped[] } {
+  const known = new Set(templates.map((entry) => entry.name));
+  const wanted: Wanted[] = [];
+  const skipped: Skipped[] = [];
+  presentation.points.forEach((point, pointIndex) => {
+    const template = (point.template ?? "").trim();
+    if (template === "") return;
+    if (!known.has(template)) skipped.push({ pointIndex, template, reason: `there is no template "${template}"` });
+    else if (wanted.length >= MAX_VISUALS) skipped.push({ pointIndex, template, reason: `the show already has ${MAX_VISUALS} visuals` });
+    else wanted.push({ pointIndex, point, template });
+  });
+  return { wanted, skipped };
+}
+
+export function beatLine(beat: Beat, index: number): string {
+  if (beat.kind === "show") return `${index + 1}. show step ${beat.step ?? "?"}: ${oneLine(beat.text)}`;
+  if (beat.kind === "do") return `${index + 1}. do ${beat.action}${beat.query ? ` "${beat.query}"` : ""}${beat.value ? ` ${beat.value}` : ""}: ${oneLine(beat.text)}`;
+  return `${index + 1}. say: ${oneLine(beat.text)}`;
+}
+
+function pointBlock(wanted: Wanted): string {
+  const beats = wanted.point.beats.map(beatLine).join("\n");
+  return `<point number="${wanted.pointIndex + 1}" template="${wanted.template}" title="${oneLine(wanted.point.title).replace(/"/g, "'")}">\n${beats}\n</point>`;
+}
+
+export function fillPrompt(wanted: Wanted[], files: Map<string, string>, language: string | null): string {
+  const templates = [...files.entries()].map(([name, file]) => `<template name="${name}">\n${file.trim()}\n</template>`).join("\n\n");
+  return `Now fill in the animated visuals you asked for. RECAPP draws each one beside the page, or alone when there is no page, and plays one step of it at each "show" beat.
+
+The templates you picked, each with what it is for, the JSON Schema of its "data" and of one step, and an example:
+
+${templates}
+
+The points that get a visual, with their beats as you wrote them:
+
+${wanted.map(pointBlock).join("\n\n")}
+
+Answer with "points" as an empty list and one entry in "visuals" for each of these points:
+- "point": the point's number.
+- "template": the template's name.
+- "data": every field of the scene except "template" and "steps", as the schema and the example show, such as "title", "nodes" and "edges".
+- "steps": what changes, one step at a time. A step is a state: the picture at a step must make sense to someone who jumps straight to it.
+- "beats": all of the point's beats again, in order, with a "show" beat where each step plays. A show beat has kind "show", "step" the number of the step counted from 0, "text" a caption of what changes on screen in at most eight words, and empty strings in the other fields. Show every step once, in order. The narration stays in say beats around them: one before a show beat can say what is about to happen, one after it what it means. Keep the do beats exactly as they are and keep the say beats, rewording one only where it has to match the picture. Set "step" to 0 on say and do beats.
+
+What makes a good visual:
+- It shows the real thing this work built or changed. Name the parts as they are in the code, such as the route, the function and the file where data is kept, and give "ref" with the file for the parts you can point to. Mark what this work added or changed with "change".
+- It is small enough to read at a glance: three to eight nodes, labels of at most 28 characters, packet labels of at most 18, three to seven steps.
+- Each step shows one change worth seeing: a request that travels along the edges ("send", with "tone" "response" for an answer and "error" for a refusal), a status or a badge that changes ("set"), what to look at ("focus"), or a short note pinned to an object ("callout").
+- Steps carry no "say": what you say stays in the say beats.
+- Every id a step names exists in "data". "focus", "pulse", "callout", "camera" and "send" name only objects that are visible at that step.
+
+${languageRule(language)} The labels, titles and notes in the pictures are prose too.`;
+}
+
+function issueLine(issue: Issue): string {
+  const where = issue.path === "" ? "" : `${issue.path}: `;
+  return `- ${where}${oneLine(issue.message)}${issue.hint ? ` ${oneLine(issue.hint)}` : ""}`;
+}
+
+export function repairPrompt(attempts: Attempt[]): string {
+  const blocks = attempts.map((attempt) => {
+    const lines = [`Point ${attempt.wanted.pointIndex + 1} (${attempt.entry?.template ?? attempt.wanted.template}):`, ...attempt.issues.map(issueLine)];
+    if (attempt.warnings.length > 0) lines.push("Worth fixing too, though the visual would work without it:", ...attempt.warnings.map(issueLine));
+    return lines.join("\n");
+  });
+  return `RECAPP checked the visuals and found problems that stop these from being drawn. Correct each one and give its whole entry again in "visuals", with "point", "template", "data", "steps" and "beats", and "points" as an empty list. Leave out the entries that are not listed here: they are fine.
+
+${blocks.join("\n\n")}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+export function normalBeat(raw: unknown): Beat {
+  const beat = isRecord(raw) ? raw : {};
+  const kind = beat.kind === "do" || beat.kind === "show" ? beat.kind : "say";
+  if (kind === "show") {
+    const step = typeof beat.step === "number" && Number.isFinite(beat.step) ? beat.step : -1;
+    return { kind, text: text(beat.text), action: "", find: "", role: "", query: "", value: "", step };
+  }
+  return {
+    kind,
+    text: text(beat.text),
+    action: text(beat.action) as Beat["action"],
+    find: text(beat.find) as Beat["find"],
+    role: text(beat.role),
+    query: text(beat.query),
+    value: text(beat.value),
+  };
+}
+
+export function beatIssues(beats: Beat[], steps: number): Issue[] {
+  const issues: Issue[] = [];
+  let next = 0;
+  beats.forEach((beat, index) => {
+    if (beat.kind !== "show") return;
+    const step = beat.step ?? -1;
+    const path = `beats[${index}].step`;
+    if (!Number.isInteger(step) || step < 0 || step >= steps) {
+      const range = steps > 0 ? `This visual has steps 0 to ${steps - 1}.` : "This visual has no steps.";
+      issues.push({ path, message: `The visual has no step ${step}.`, hint: `Steps are counted from 0. ${range}` });
+      return;
+    }
+    if (step !== next) issues.push({ path, message: `This show beat names step ${step}, but the next step to show is ${next}.`, hint: "Show every step once, in order, starting from 0." });
+    next = Math.max(next, step + 1);
+  });
+  if (next === 0 && issues.length === 0) {
+    issues.push({ path: "beats", message: "No beat shows a step of the visual, so it would never move.", hint: 'Add a beat of kind "show" for each step, with "step" its number counted from 0.' });
+  } else if (next < steps) {
+    issues.push({ path: "beats", message: `Steps ${next} to ${steps - 1} are never shown.`, hint: "Show every step once, in order, or leave out the steps you do not show." });
+  }
+  return issues;
+}
+
+const DO_FIELDS = ["action", "find", "role", "query", "value"] as const;
+
+function doLine(beat: Beat): string {
+  return `${beat.action}${beat.find ? ` ${beat.find}` : ""}${beat.role ? ` ${beat.role}` : ""}${beat.query ? ` "${beat.query}"` : ""}${beat.value ? ` ${beat.value}` : ""}`;
+}
+
+export function keptBeats(beats: Beat[], original: Beat[]): { beats: Beat[]; issues: Issue[] } {
+  const issues: Issue[] = [];
+  const before = original.filter((beat) => beat.kind === "do");
+  const after = beats.filter((beat) => beat.kind === "do");
+  if (after.length !== before.length) {
+    const expected = before.length === 0 ? "This point has no do beats: leave them out." : `This point has ${before.length}: ${before.map(doLine).join("; ")}.`;
+    issues.push({ path: "beats", message: `The do beats changed: there are ${after.length} instead of ${before.length}.`, hint: `Keep the do beats exactly as they were, in the same order. ${expected}` });
+  }
+  const said = original.filter((beat) => beat.kind === "say").length;
+  const saying = beats.filter((beat) => beat.kind === "say").length;
+  if (saying < said) {
+    issues.push({ path: "beats", message: `There are ${saying} say beats instead of at least ${said}.`, hint: "Keep the narration: every say beat of the point, reworded only where it has to match the picture." });
+  }
+  if (issues.length > 0) return { beats, issues };
+  let index = 0;
+  const restored = beats.map((beat) => {
+    if (beat.kind !== "do") return beat;
+    const source = before[index++] as Beat;
+    const same = DO_FIELDS.every((field) => beat[field] === source[field]);
+    return same ? beat : { ...source };
+  });
+  return { beats: restored, issues };
+}
+
+export function visualOf(entry: VisualEntry): SceneVisual {
+  return { template: entry.template, data: entry.data, steps: entry.steps };
+}
+
+export function entryIssues(entry: VisualEntry, library: Library, original: Beat[]): { issues: Issue[]; warnings: Issue[] } {
+  const checked = library.validate(visualOf(entry));
+  const steps = Array.isArray(entry.steps) ? entry.steps.length : 0;
+  const kept = keptBeats(entry.beats, original);
+  entry.beats = kept.beats;
+  return { issues: [...checked.issues, ...beatIssues(entry.beats, steps), ...kept.issues], warnings: checked.warnings };
+}
+
+function entryOf(raw: unknown): VisualEntry | null {
+  if (!isRecord(raw)) return null;
+  const point = raw.point;
+  if (typeof point !== "number" || !Number.isInteger(point)) return null;
+  return {
+    point,
+    template: text(raw.template),
+    data: raw.data as Record<string, unknown>,
+    steps: raw.steps as Record<string, unknown>[],
+    beats: Array.isArray(raw.beats) ? raw.beats.map(normalBeat) : [],
+  };
+}
+
+function absorb(answer: ShowAnswer, attempts: Attempt[], library: Library): void {
+  const entries = Array.isArray(answer.visuals) ? answer.visuals.map(entryOf).filter((entry): entry is VisualEntry => entry !== null) : [];
+  for (const attempt of attempts) {
+    const entry = entries.find((candidate) => candidate.point === attempt.wanted.pointIndex + 1);
+    if (!entry) {
+      if (!attempt.entry) {
+        attempt.issues = [{ path: "", message: `There is no entry in "visuals" for point ${attempt.wanted.pointIndex + 1}.`, hint: "Give one entry for it." }];
+      }
+      continue;
+    }
+    attempt.entry = entry;
+    const checked = entryIssues(entry, library, attempt.wanted.point.beats);
+    attempt.issues = checked.issues;
+    attempt.warnings = checked.warnings;
+  }
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export async function fillVisuals(options: FillOptions): Promise<FillResult> {
+  const { ask, library, language } = options;
+  const files = new Map<string, string>();
+  const dropped: Dropped[] = [];
+  const attempts: Attempt[] = [];
+  for (const wanted of options.wanted) {
+    if (!files.has(wanted.template)) {
+      const file = await library.templateFile(wanted.template);
+      if (file !== null) files.set(wanted.template, file);
+    }
+    if (files.has(wanted.template)) attempts.push({ wanted, entry: null, issues: [], warnings: [], repairs: 0 });
+    else dropped.push({ pointIndex: wanted.pointIndex, template: wanted.template, repairs: 0, issues: [{ path: "template", message: `The file of the template "${wanted.template}" could not be read.` }] });
+  }
+  let asks = 0;
+  let error: string | null = null;
+  if (attempts.length > 0) {
+    try {
+      asks++;
+      absorb(await ask(fillPrompt(attempts.map((attempt) => attempt.wanted), files, language)), attempts, library);
+      for (let round = 1; round <= MAX_REPAIRS; round++) {
+        const failing = attempts.filter((attempt) => attempt.issues.length > 0);
+        if (failing.length === 0) break;
+        for (const attempt of failing) attempt.repairs++;
+        await options.onRepair?.(
+          failing.map((attempt) => attempt.wanted.pointIndex),
+          round,
+        );
+        asks++;
+        absorb(await ask(repairPrompt(failing)), failing, library);
+      }
+    } catch (caught) {
+      error = message(caught);
+      for (const attempt of attempts) {
+        if (!attempt.entry) attempt.issues = [{ path: "", message: `The copy did not answer: ${error}` }];
+      }
+    }
+  }
+  const filled: Filled[] = [];
+  for (const attempt of attempts) {
+    const { wanted, entry } = attempt;
+    if (!entry || attempt.issues.length > 0) {
+      dropped.push({ pointIndex: wanted.pointIndex, template: entry?.template || wanted.template, issues: attempt.issues, repairs: attempt.repairs });
+      continue;
+    }
+    const visual = visualOf(entry);
+    let stepMs: number[];
+    try {
+      stepMs = library.stepMs(visual);
+    } catch (caught) {
+      dropped.push({ pointIndex: wanted.pointIndex, template: entry.template, repairs: attempt.repairs, issues: [{ path: "steps", message: `The library could not time the steps: ${message(caught)}` }] });
+      continue;
+    }
+    filled.push({ pointIndex: wanted.pointIndex, template: entry.template, scene: { visual, stepMs }, beats: entry.beats, repairs: attempt.repairs, warnings: attempt.warnings });
+  }
+  dropped.sort((a, b) => a.pointIndex - b.pointIndex);
+  return { filled, dropped, asks, error };
+}
+
+export function applyFill(presentation: Presentation, result: FillResult): void {
+  for (const filled of result.filled) {
+    const point = presentation.points[filled.pointIndex];
+    if (!point) continue;
+    point.beats = filled.beats;
+    point.scene = filled.scene;
+  }
+  for (const dropped of result.dropped) {
+    const point = presentation.points[dropped.pointIndex];
+    if (point) point.scene = null;
+  }
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+export function fillNote(result: FillResult, skipped: Skipped[], seconds: number): string {
+  const parts: string[] = [];
+  const drawn = result.filled.map((filled) => {
+    const repaired = filled.repairs > 0 ? `, after ${plural(filled.repairs, "repair", "repairs")}` : "";
+    return `point ${filled.pointIndex + 1} (${filled.template}, ${plural(filled.scene.visual.steps.length, "step", "steps")}${repaired})`;
+  });
+  parts.push(drawn.length > 0 ? `${plural(drawn.length, "visual", "visuals")} drawn in ${seconds} s: ${drawn.join(", ")}.` : `No visual could be drawn (${seconds} s).`);
+  for (const dropped of result.dropped) {
+    const first = dropped.issues[0];
+    const why = first ? `${first.path ? `${first.path}: ` : ""}${oneLine(first.message)}` : "it did not pass the check";
+    const tries = dropped.repairs > 0 ? ` after ${plural(dropped.repairs, "repair", "repairs")}` : "";
+    parts.push(`Point ${dropped.pointIndex + 1} is told without its ${dropped.template} visual${tries}: ${why}${dropped.issues.length > 1 ? ` (and ${dropped.issues.length - 1} more)` : ""}.`);
+  }
+  for (const skip of skipped) parts.push(`Point ${skip.pointIndex + 1} is told without a visual: ${skip.reason}.`);
+  return parts.join(" ");
+}

@@ -1,0 +1,14 @@
+{
+  "name": "idea-board",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A small board where people post ideas for the product.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "reset": "node reset.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

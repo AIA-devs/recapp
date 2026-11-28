@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { stopAllApps } from "../app.js";
+import { LiveSession } from "../live/session.js";
+import type { Recap } from "../recap.js";
+import { embedProxies } from "./index.js";
+import { DRIVER_PATH } from "./protocol.js";
+import { noBrowser } from "./testing.js";
+
+const PRODUCT = `
+const http = require("http");
+http.createServer((req, res) => {
+  res.setHeader("content-type", "text/html");
+  res.end("<!doctype html><html><head><title>Counter</title></head><body><h1>Counter on " + process.env.PORT + "</h1></body></html>");
+}).listen(Number(process.env.PORT), "127.0.0.1");
+`;
+
+let project = "";
+let dir = "";
+let session: LiveSession;
+
+function recap(): Recap {
+  return {
+    id: "0a1b2c3d",
+    createdAt: new Date().toISOString(),
+    session: { agent: "claude-code", sessionId: "test-session", cwd: project },
+    options: { model: null, language: null, reset: false },
+    stages: [],
+    requests: [],
+    brief: { title: "Counter", summary: "", items: [], decisions: [], run: { kind: "web_app", install: "", start: "node server.js", url: "http://localhost:4999", portEnv: "PORT", reset: "", notes: "" }, demo: [], questions: [], risks: [] },
+    copyId: null,
+    presentation: { points: [{ title: "Counting", relatesTo: [], visual: { kind: "none", source: "", caption: "" }, beats: [{ kind: "do", text: "Open the counter", action: "goto", find: "", role: "", query: "", value: "/" }] }] },
+    product: null,
+    snapshots: [{ id: 0, pointIndex: 0, beatIndex: 0, file: "9000.png", url: "http://localhost:4999/", status: 200, box: null, before: null }],
+    failures: [],
+    timeline: null,
+  };
+}
+
+async function until(what: string, done: () => boolean): Promise<void> {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    if (done()) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.fail(`Waited too long for ${what}`);
+}
+
+before(async () => {
+  if (noBrowser) return;
+  project = await mkdtemp(join(tmpdir(), "recapp-embed-project-"));
+  dir = await mkdtemp(join(tmpdir(), "recapp-embed-recap-"));
+  await writeFile(join(project, "server.js"), PRODUCT);
+  const gate = { viewer: () => ({ allowed: true }) as const };
+  session = new LiveSession(dir, recap, { embed: embedProxies({ gate, host: "127.0.0.1", port: 4821 }) });
+});
+
+after(async () => {
+  if (noBrowser) return;
+  await session.close();
+  await stopAllApps();
+  await rm(project, { recursive: true, force: true });
+  await rm(dir, { recursive: true, force: true });
+});
+
+test("the product's frame address appears with the live page and goes away with it", { skip: noBrowser }, async () => {
+  assert.equal(session.status().embed, undefined);
+  session.wake();
+  await until("the live page", () => session.status().state === "ready" || session.status().state === "failed");
+  const status = session.status();
+  assert.equal(status.state, "ready", status.error ?? "");
+  const port = status.embed?.port ?? 0;
+  assert.ok(port > 0);
+  const page = await fetch(`http://127.0.0.1:${port}/`);
+  const body = await page.text();
+  assert.match(body, /<h1>Counter on \d+<\/h1>/);
+  assert.ok(body.includes(`<script src="${DRIVER_PATH}"></script>`));
+  assert.equal(page.headers.get("content-security-policy"), "frame-ancestors http://127.0.0.1:4821");
+  await session.sleep();
+  assert.equal(session.status().embed, undefined);
+  await assert.rejects(fetch(`http://127.0.0.1:${port}/`));
+});
