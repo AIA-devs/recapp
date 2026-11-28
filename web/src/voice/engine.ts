@@ -28,7 +28,6 @@ export interface VoiceDeps {
 }
 
 export interface VoicePreferences {
-  handsFree: boolean;
   muted: boolean;
 }
 
@@ -269,14 +268,9 @@ export class VoiceEngine {
 
   private run(effect: VoiceEffect): void {
     switch (effect.type) {
-      case "listen": {
-        const mic = this.mic;
-        if (!mic) return;
-        mic.listener.setOpen(effect.open);
-        if (effect.held) mic.listener.hold();
-        else mic.listener.release();
+      case "listen":
+        this.mic?.listener.setOpen(effect.open);
         return;
-      }
       case "leaveShow":
         if (this.deps.showPlaying()) this.interrupted = true;
         this.moments.set(effect.turn, this.deps.leave(this.pending));

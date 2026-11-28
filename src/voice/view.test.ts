@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTIVITY_LABELS, conversationCaption, hintFor, NOT_CAUGHT, notedLine, initialVoice, listening, micBadge, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
+import { ACTIVITY_LABELS, conversationCaption, hintFor, NOT_CAUGHT, notedLine, initialVoice, listening, micBadge, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, storedVoice, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
 
 function play(state: VoiceState, ...events: VoiceEvent[]): { state: VoiceState; effects: VoiceEffect[] } {
   const effects: VoiceEffect[] = [];
@@ -13,15 +13,15 @@ function play(state: VoiceState, ...events: VoiceEvent[]): { state: VoiceState; 
   return { state: current, effects };
 }
 
-function ready(preferences: { handsFree?: boolean; muted?: boolean } = {}): VoiceState {
+function ready(preferences: { muted?: boolean } = {}): VoiceState {
   return play(initialVoice(preferences), { type: "service", service: "ready" }, { type: "mic", mic: "ready" }).state;
 }
 
-test("it is hands-free by default and opens the microphone once both sides are ready", () => {
+test("unmuted, the microphone listens all the time once both sides are ready", () => {
   const first = voiceStep(initialVoice(), { type: "service", service: "ready" });
   assert.deepEqual(first.effects, []);
   const second = voiceStep(first.state, { type: "mic", mic: "ready" });
-  assert.deepEqual(second.effects, [{ type: "listen", open: true, held: false }]);
+  assert.deepEqual(second.effects, [{ type: "listen", open: true }]);
   assert.equal(listening(second.state), true);
   assert.equal(statusLine(second.state).text, "Listening. Just ask.");
 });
@@ -125,24 +125,41 @@ test("faults of transcribing and asking are shown and nothing is asked", () => {
   assert.equal(refused.state.phase, "idle");
 });
 
-test("with hands-free off the microphone listens only while it is held", () => {
-  const off = voiceStep(ready(), { type: "handsFree", on: false });
-  assert.deepEqual(off.effects, [{ type: "listen", open: false, held: false }]);
-  assert.equal(statusLine(off.state).text, "Hold the microphone or the V key and speak.");
-  const held = voiceStep(off.state, { type: "hold" });
-  assert.deepEqual(held.effects, [{ type: "listen", open: false, held: true }]);
-  assert.deepEqual(voiceStep(held.state, { type: "hold" }).effects, []);
-  const released = voiceStep(held.state, { type: "release" });
-  assert.deepEqual(released.effects, [{ type: "listen", open: false, held: false }]);
-  assert.deepEqual(voiceStep(ready(), { type: "hold" }).effects, []);
+test("muted and unmuted are the only two states: mute closes the microphone, unmute opens it again", () => {
+  const muted = voiceStep(ready(), { type: "mute", on: true });
+  assert.deepEqual(muted.effects, [{ type: "listen", open: false }]);
+  assert.equal(listening(muted.state), false);
+  assert.equal(statusLine(muted.state).text, "The microphone is muted.");
+  assert.deepEqual(voiceStep(muted.state, { type: "mute", on: true }).effects, []);
+  const unmuted = voiceStep(muted.state, { type: "mute", on: false });
+  assert.deepEqual(unmuted.effects, [{ type: "listen", open: true }]);
+  assert.equal(listening(unmuted.state), true);
+  assert.equal(statusLine(unmuted.state).text, "Listening. Just ask.");
+  assert.deepEqual(micBadge(unmuted.state), { text: "Listening", look: "listening", problem: false });
+  const heard = play(unmuted.state, { type: "speechStart" }, { type: "speechEnd" });
+  assert.equal(heard.state.phase, "transcribing");
+  assert.deepEqual(heard.effects.at(-1), { type: "transcribe", turn: 1 });
 });
 
-test("mute closes the microphone in both modes", () => {
-  const muted = voiceStep(ready(), { type: "mute", on: true });
-  assert.deepEqual(muted.effects, [{ type: "listen", open: false, held: false }]);
-  assert.equal(statusLine(muted.state).text, "The microphone is muted.");
-  assert.deepEqual(voiceStep(play(muted.state, { type: "handsFree", on: false }).state, { type: "hold" }).effects, []);
-  assert.deepEqual(voiceStep(muted.state, { type: "mute", on: false }).effects, [{ type: "listen", open: true, held: false }]);
+test("a microphone muted before it opened stays closed until it is unmuted", () => {
+  const muted = ready({ muted: true });
+  assert.equal(listening(muted), false);
+  assert.deepEqual(micBadge(muted), { text: "Muted", look: "muted", problem: false });
+  assert.deepEqual(voiceStep(muted, { type: "mute", on: false }).effects, [{ type: "listen", open: true }]);
+});
+
+test("only muted is kept between visits, and an old hands-free choice is ignored", () => {
+  assert.deepEqual(storedVoice(null), { muted: false });
+  assert.deepEqual(storedVoice('{"muted":true}'), { muted: true });
+  assert.deepEqual(storedVoice('{"handsFree":true,"muted":true}'), { muted: true });
+  assert.deepEqual(storedVoice('{"handsFree":false,"muted":false}'), { muted: false });
+  assert.deepEqual(storedVoice('{"handsFree":false}'), { muted: false });
+  assert.deepEqual(storedVoice("not json"), { muted: false });
+  assert.deepEqual(storedVoice("null"), { muted: false });
+  const old = play(initialVoice(storedVoice('{"handsFree":false}')), { type: "service", service: "ready" }, { type: "mic", mic: "ready" });
+  assert.deepEqual(old.effects, [{ type: "listen", open: true }]);
+  assert.deepEqual(micBadge(old.state), { text: "Listening", look: "listening", problem: false });
+  assert.equal(statusLine(old.state).text, "Listening. Just ask.");
 });
 
 test("a sound that was too short lets the show go on", () => {
@@ -214,7 +231,6 @@ test("the small microphone says in a word or two what is happening", () => {
   assert.equal(micBadge(thinking).text, "Thinking");
   assert.equal(micBadge(voiceStep(thinking, { type: "answerStarted", id: "q1" }).state).text, "Answering");
   assert.deepEqual(micBadge(voiceStep(idle, { type: "mute", on: true }).state), { text: "Muted", look: "muted", problem: false });
-  assert.deepEqual(micBadge(voiceStep(idle, { type: "handsFree", on: false }).state), { text: "Hold to speak (V)", look: "hold", problem: false });
   assert.deepEqual(micBadge(voiceStep(idle, { type: "mic", mic: "insecure" }).state), { text: "No microphone", look: "off", problem: true });
   assert.deepEqual(micBadge(voiceStep(initialVoice(), { type: "service", service: "off" }).state), { text: "No voice", look: "off", problem: true });
   assert.equal(micBadge(initialVoice()).text, "Opening…");
