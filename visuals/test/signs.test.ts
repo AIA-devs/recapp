@@ -3,7 +3,9 @@ import type { Rect } from "../src/core/template.js";
 import { subtractRect } from "../src/layout/geometry.js";
 import { bandStrokes, SIGN } from "../src/render/signs.js";
 import { packetCovers } from "../src/templates/flow/view.js";
+import { readFileSync } from "node:fs";
 import { lastView, overlaps, rig, viewerOf, visible } from "./sign-rig.js";
+import type { Json } from "./helpers.js";
 
 describe("the viewer's signs", () => {
   it("are not dimmed by a step's focus, while the object under them stays dimmed", () => {
@@ -18,6 +20,25 @@ describe("the viewer's signs", () => {
     expect(signs.length).toBe(1);
     expect(signs[0]?.getAttribute("opacity")).toBeNull();
     expect(visible(r, ".rv-sign-bracket").length).toBe(1);
+  });
+
+  it("keep a dimmed message's halo at full strength and leave its status glyph out of it", () => {
+    const scene = JSON.parse(readFileSync(new URL("./fixtures/sequence/combos.json", import.meta.url), "utf8")) as Json;
+    const r = rig(2, scene);
+    r.viz.select(["sync-plain"]);
+    r.host.frame();
+    expect(r.viz.getSelection()?.items[0]?.state.emphasis).toBe("dimmed");
+    expect(r.viz.getSelection()?.items[0]?.state.status).toBe("error");
+    const signs = visible(r, ".rv-sign");
+    expect(signs.length).toBe(1);
+    expect(signs[0]?.getAttribute("opacity")).toBeNull();
+    expect(visible(r, ".rv-sign-line.rv-sign-select").length).toBe(1);
+    const message = (lastView(r).shapes?.({ step: 2, frame: null }) ?? []).find((shape) => shape.id === "sync-plain");
+    if (!message || message.form !== "line") throw new Error("no message shape");
+    const covers = lastView(r).covers?.() ?? [];
+    const onLine = covers.filter((cover) => message.points.some((p) => p.x >= cover.rect.x && p.x <= cover.rect.x + cover.rect.width && p.y >= cover.rect.y && p.y <= cover.rect.y + cover.rect.height));
+    expect(onLine.length).toBeGreaterThan(0);
+    expect(r.container.querySelector(".rv-sign-shapes")?.getAttribute("mask")).toMatch(/^url\(#/);
   });
 
   it("follow the silhouette of a node that is not a box, and frame it with the brackets", () => {

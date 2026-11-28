@@ -326,7 +326,7 @@ export class SignLayer {
     if (outline) {
       for (const el of [view.point, view.focus, view.hover, view.select]) setOpacity(el, 0);
       const box = outline.box;
-      show(view.bracket, entry.selected, "rv-sign-bracket", brackets(grow(box, SIGN.select), SIGN.bracket));
+      show(view.bracket, entry.selected, "rv-sign-bracket", brackets(grow(screenRect(shape.rect, toScreen), SIGN.select), SIGN.bracket));
       const out = SIGN.point + SIGN.pointWidth / 2 + 1;
       this.pointer(view, entry.pointed && first, { x: box.x - out * 0.72, y: box.y - out * 0.72 }, 180);
       return;

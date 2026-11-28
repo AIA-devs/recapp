@@ -2,6 +2,7 @@ import type { Rect, SceneView } from "../src/core/template.js";
 import { mountWithHost, type Mounted } from "../src/delivery.js";
 import type { Viewer } from "../src/runtime/viewer.js";
 import type { Viz } from "../src/runtime/viz.js";
+import type { Json } from "./helpers.js";
 import { FakeHost } from "./host.js";
 import { shopScene, visualOf } from "./selection-fixtures.js";
 
@@ -13,10 +14,10 @@ export interface Rig {
   root: HTMLElement;
 }
 
-export function rig(step: number): Rig {
+export function rig(step: number, scene: Json = shopScene()): Rig {
   const host = new FakeHost(1280, 720);
   const container = host.container();
-  const mounted = mountWithHost(host, container, visualOf(shopScene()), { theme: "light" });
+  const mounted = mountWithHost(host, container, visualOf(scene), { theme: "light" });
   host.frame();
   mounted.goTo(step, { animate: false });
   host.run(100);
