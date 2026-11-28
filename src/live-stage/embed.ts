@@ -4,7 +4,7 @@ import type { StageMode } from "./machine.js";
 import type { Size } from "./point.js";
 
 export interface EmbedState {
-  frame: "off" | "loading" | "ready" | "failed";
+  frame: "off" | "loading" | "ready" | "failed" | "none";
   control: boolean;
   problem: string | null;
   place: string | null;
@@ -16,6 +16,8 @@ export interface EmbedState {
   aim: Aim | null;
   rest: Position | null;
   copy: CopyCursor | null;
+  ended: string | null;
+  offered: boolean;
 }
 
 export interface CopyCursor {
@@ -34,7 +36,7 @@ export interface Aim {
   height: number;
 }
 
-export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, broken: false, typed: null, aim: null, rest: null, copy: null });
+export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, broken: false, typed: null, aim: null, rest: null, copy: null, ended: null, offered: false });
 
 export const ACT_AT = MOVE_UNTIL;
 export const TYPED_SHOWN = 18;
@@ -85,7 +87,7 @@ export interface EmbedPill {
 }
 
 export function embedPill(state: EmbedState, mode: StageMode): EmbedPill | null {
-  if (mode !== "show" || state.control || state.waiting) return null;
+  if (mode !== "show" || state.control || state.waiting || state.frame === "none") return null;
   if (state.frame === "failed") {
     return { text: "Recording · the product cannot be shown live here", short: "Recording", tone: "warn", title: `${(state.problem ?? "The product's page did not load in a frame").replace(/[.\s]+$/, "")}. Click the page to open it the other way.` };
   }
@@ -227,4 +229,26 @@ export function stepMismatch(step: FrameStep, seen: StepSeen): string | null {
     }
   }
   return null;
+}
+
+export const FRAME_RETRIES = 1;
+
+export type FailureOutcome = "step" | "reload" | "fallback";
+
+export function onFrameFailure(code: string | null, strikes: number): FailureOutcome {
+  if (code !== null && code !== "timeout" && code !== "gone") return "step";
+  return strikes < FRAME_RETRIES ? "reload" : "fallback";
+}
+
+export class TimedOut extends Error {
+  readonly code = "timeout";
+}
+
+export function withinLimit<T>(work: Promise<T>, limitMs: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new TimedOut(`${what} took longer than ${Math.round(limitMs / 1000)} s`)), limitMs);
+  });
+  work.catch(() => {});
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }

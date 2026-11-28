@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACT_AT, actingTarget, fieldValues, stepMismatch, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
+import { ACT_AT, actingTarget, fieldValues, onFrameFailure, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -161,4 +161,23 @@ test("a step that left the page at another address than the recording is a step 
   assert.equal(stepMismatch(send, { place: "/requests", outline: null }), null);
   assert.equal(stepMismatch(send, { place: "/#request", outline: null }), "the page is at /#request instead of /requests");
   assert.equal(stepMismatch({ ...send, url: "" }, { place: "/#request", outline: null }), null);
+});
+
+test("a step the page refused is a step that did not work; a page that stopped answering is loaded once more, then left for the recording", () => {
+  assert.equal(onFrameFailure("not-found", 0), "step");
+  assert.equal(onFrameFailure("covered", 1), "step");
+  assert.equal(onFrameFailure("timeout", 0), "reload");
+  assert.equal(onFrameFailure(null, 0), "reload", "a page without the driver, or one that never said it was ready");
+  assert.equal(onFrameFailure("gone", 1), "fallback");
+  assert.equal(onFrameFailure(null, 1), "fallback");
+});
+
+test("nothing the stage waits for may take longer than its limit", async () => {
+  assert.equal(await withinLimit(Promise.resolve(7), 50, "Nothing"), 7);
+  await assert.rejects(withinLimit(new Promise(() => {}), 20, "Putting the data back"), (error: unknown) => error instanceof TimedOut && error.code === "timeout" && /^Putting the data back took longer than 0 s$/.test(error.message));
+  await assert.rejects(withinLimit(Promise.reject(new Error("refused")), 50, "x"), /refused/);
+});
+
+test("with embedding switched off the stage says nothing about it", () => {
+  assert.equal(embedPill({ ...EMBED_OFF, frame: "none" }, "show"), null);
 });

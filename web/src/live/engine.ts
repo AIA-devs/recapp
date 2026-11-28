@@ -66,6 +66,7 @@ export class LiveEngine {
       back: () => this.command({ type: "back" }),
       wake: () => void fetch(this.url("/wake"), { method: "POST", cache: "no-store" }).catch(() => null),
       putBack: () => this.putBack(),
+      otherWay: () => this.dispatch({ type: "open" }),
     });
     this.embed.subscribe(() => {
       this.syncKeep();
