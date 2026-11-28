@@ -3,7 +3,8 @@ import type { SceneFrame } from "../../../src/player/frame.js";
 import { DiagramTouch, type TouchEffect } from "../../../src/player/diagramTouch.js";
 import { placeReportOf, pointWith, selectionReportOf, visualMove, type PointingResult } from "../../../src/player/visual.js";
 import { useVoice } from "../voice/VoiceProvider";
-import { loadLibrary, type MountedVisual } from "./library";
+import { takeAhead } from "./aheadVisual";
+import { loadLibrary, type LibrarySelection, type MountedVisual } from "./library";
 import { useReturnPoint } from "./ReturnToShow";
 import { useShowControls } from "./ShowProvider";
 import { useScheme } from "./useScheme";
@@ -114,6 +115,7 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
     const stops: (() => void)[] = [];
     const element = container.current;
     const shared = controlsRef.current;
+    let host: HTMLElement | null = null;
     loadLibrary().then(
       (library) => {
         if (!current || !element || !shared) return;
@@ -122,12 +124,11 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
           const act = (effects: () => TouchEffect[]) => {
             if (watched) runRef.current(effects());
           };
-          const created = library.mount(element, visual, {
-            theme: schemeRef.current,
-            fullLength: true,
-            onSelect: (selected) =>
-              act(() => watched?.onPicked({ id: selected.id, label: selected.label, type: selected.type, text: selected.text }, selectionReportOf(selected.payload)?.openPath ?? []) ?? []),
-          });
+          const onSelect = (selected: LibrarySelection) =>
+            act(() => watched?.onPicked({ id: selected.id, label: selected.label, type: selected.type, text: selected.text }, selectionReportOf(selected.payload)?.openPath ?? []) ?? []);
+          const taken = takeAhead(visual, pointIndex, onSelect);
+          if (taken) element.appendChild((host = taken.host));
+          const created = taken?.mounted ?? library.mount(element, visual, { theme: schemeRef.current, fullLength: true, onSelect });
           const viz = created.viz;
           watched = new DiagramTouch(pointIndex, shared.selection, shared.place, typeof viz.getPlace === "function");
           touch.current = watched;
@@ -164,6 +165,7 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
       const drawn = mounted.current;
       mounted.current = null;
       if (drawn) guarded(() => drawn.destroy());
+      host?.remove();
       touch.current?.dispose();
       touch.current = null;
       shared?.selection.clear(pointIndex);
