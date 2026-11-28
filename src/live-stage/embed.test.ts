@@ -1,12 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACT_AT, actingTarget, currentOption, LIST_ACT_AT, LIST_CLOSE_AT, LIST_OPEN_AT, LIST_PICK_AT, LIST_ROW_PX, listedAt, listPlace, optionIndex, optionPoint, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
+import { ACT_AT, actingTarget, currentOption, LIST_ACT_AT, LIST_CLOSE_AT, LIST_OPEN_AT, LIST_PICK_AT, LIST_ROW_PX, listedAt, listPlace, optionIndex, optionPoint, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, productPath, productPlace, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
   assert.equal(placeIn("http://localhost:4999/requests?r=2"), "/requests?r=2");
   assert.equal(placeIn("/?r=3#request"), "/?r=3#request");
   assert.equal(placeIn("about"), "/about");
+});
+
+test("a product served under a path of the stage's own origin is sent there and its places are read back without that path", () => {
+  assert.equal(productPath("/", "/product"), "/product/");
+  assert.equal(productPath("/tickets/1054?__recapp_fresh=1", "/product/"), "/product/tickets/1054?__recapp_fresh=1");
+  assert.equal(productPath("/?q=refund", ""), "/?q=refund");
+  assert.equal(productPlace("/product/", "/product"), "/");
+  assert.equal(productPlace("/product", "/product"), "/");
+  assert.equal(productPlace("/product?q=refund", "/product"), "/?q=refund");
+  assert.equal(productPlace("/product/tickets/1054", "/product/"), "/tickets/1054");
+  assert.equal(productPlace("/production/x", "/product"), "/production/x");
+  assert.equal(productPlace("/demo/", "/product"), "/demo/");
+  assert.equal(productPlace("/tickets/1054", ""), "/tickets/1054");
 });
 
 test("the frame keeps the page's size and is scaled down to the stage as the pictures are", () => {

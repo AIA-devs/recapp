@@ -28,7 +28,7 @@ import {
   type FrameAt,
   type FrameStep,
 } from "../../../src/live-stage/embed.js";
-import { FrameDriver, frameOrigin, listState, type FrameEvent, type SelectState } from "./driver";
+import { FrameDriver, frameBase, frameOrigin, listState, type FrameEvent, type SelectState } from "./driver";
 import { askToggle } from "../player/toggle";
 
 const LOAD_LIMIT_MS = 10_000;
@@ -160,9 +160,10 @@ export class EmbeddedFrame {
     if (failed && (this.state.waiting || this.state.control)) this.stop(this.whyNot());
     const running = status?.state === "ready";
     const origin = running ? frameOrigin(status?.embed) : this.driver.origin;
+    const base = running ? frameBase(status?.embed) : this.driver.base;
     if (origin !== null && !this.state.offered) this.set({ ...this.state, offered: true });
     const waking = running && !this.up;
-    const moved = this.driver.setOrigin(origin);
+    const moved = this.driver.setOrigin(origin, base);
     if (moved) {
       this.loads++;
       this.at = null;

@@ -127,6 +127,25 @@ export function placeIn(url: string): string {
   return address.pathname + address.search + address.hash;
 }
 
+function rootOf(base: string): string {
+  return base.replace(/\/+$/, "");
+}
+
+export function productPath(place: string, base: string): string {
+  const root = rootOf(base);
+  if (root === "") return place;
+  return place.startsWith("/") ? root + place : `${root}/${place}`;
+}
+
+export function productPlace(path: string, base: string): string {
+  const root = rootOf(base);
+  if (root === "" || !path.startsWith(root)) return path;
+  const rest = path.slice(root.length);
+  if (rest === "") return "/";
+  if (rest.startsWith("/")) return rest;
+  return /^[?#]/.test(rest) ? `/${rest}` : path;
+}
+
 export function frameScale(box: Size, page: Size): number {
   if (!(box.width > 0 && box.height > 0 && page.width > 0 && page.height > 0)) return 1;
   return Math.min(box.width / page.width, box.height / page.height);

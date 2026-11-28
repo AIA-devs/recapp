@@ -3,7 +3,8 @@ import type { pageScroll, ScrollPace, scrollMoves } from "./scroll.js";
 
 export interface DriverConfig {
   protocol: number;
-  stageOrigin: string;
+  stageOrigin: string | null;
+  freshPrefixes: string[] | null;
   targetTimeoutMs: number;
   keyGapMs: number;
   quietMs: number;
@@ -28,7 +29,18 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
   const framed = window.parent !== window;
   const freshMark = "__recapp_fresh";
   const opened = new URL(location.href);
-  if (framed && opened.searchParams.has(freshMark)) {
+  const stageOrigin = config.stageOrigin ?? location.origin;
+  const prefixes = config.freshPrefixes;
+  const fresh = framed && opened.searchParams.has(freshMark);
+  if (fresh && prefixes !== null) {
+    for (const area of ["localStorage", "sessionStorage"] as const) {
+      try {
+        const storage = window[area];
+        const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? "");
+        for (const key of keys) if (prefixes.some((prefix) => key.startsWith(prefix))) storage.removeItem(key);
+      } catch {}
+    }
+  } else if (fresh) {
     try {
       localStorage.clear();
     } catch {}
@@ -45,6 +57,8 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
     try {
       if ("caches" in window) void caches.keys().then((all) => all.forEach((key) => void caches.delete(key)), () => {});
     } catch {}
+  }
+  if (fresh) {
     opened.searchParams.delete(freshMark);
     history.replaceState(history.state, "", opened.pathname + opened.search + opened.hash);
   }
@@ -54,7 +68,7 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
   const tell = (message: object): void => {
     const full = { recapp: config.protocol, ...message };
-    if (framed) window.parent.postMessage(full, config.stageOrigin);
+    if (framed) window.parent.postMessage(full, stageOrigin);
     else scope.__recappEvent?.(full as DriverEvent);
   };
 
@@ -1052,8 +1066,8 @@ export function driver(config: DriverConfig, planScroll: typeof scrollMoves, scr
 
   if (framed) {
     window.addEventListener("message", (event) => {
-      if (event.origin !== config.stageOrigin || event.source !== window.parent || !wellFormed(event.data)) return;
-      void answer(event.data).then((reply) => window.parent.postMessage(reply, config.stageOrigin));
+      if (event.origin !== stageOrigin || event.source !== window.parent || !wellFormed(event.data)) return;
+      void answer(event.data).then((reply) => window.parent.postMessage(reply, stageOrigin));
     });
   }
 

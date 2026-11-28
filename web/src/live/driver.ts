@@ -1,6 +1,6 @@
 import { DriverLink, embedOrigin, fromFrame, type Acted, type Limit, type NativeList, type EmbedAddress, type Pace, type Seen, type SerializedPage, type Step } from "../../../src/embed/protocol.js";
 import type { Beat, Box } from "../../../src/presentation.js";
-import { currentOption, placeIn } from "../../../src/live-stage/embed.js";
+import { currentOption, placeIn, productPath, productPlace } from "../../../src/live-stage/embed.js";
 
 export interface FramePage {
   place: string;
@@ -49,11 +49,12 @@ export const NO_DRIVER = "The frame showed a page without RECAPP's driver: an er
 
 export function frameOrigin(embed: EmbedAddress | null | undefined): string | null {
   if (!embed) return null;
-  return embedOrigin({ protocol: window.location.protocol, hostname: window.location.hostname }, embed);
+  if (embed.port === undefined) return embed.path === undefined ? null : window.location.origin;
+  return embedOrigin({ protocol: window.location.protocol, hostname: window.location.hostname }, { port: embed.port });
 }
 
-function pageOf(place: { url: string; title: string }): FramePage {
-  return { place: placeIn(place.url || "/"), title: place.title };
+export function frameBase(embed: EmbedAddress | null | undefined): string {
+  return embed?.path ?? "";
 }
 
 export function stepOf(beat: Pick<Beat, "text" | "action" | "find" | "role" | "query" | "value">): Step {
@@ -63,6 +64,7 @@ export function stepOf(beat: Pick<Beat, "text" | "action" | "find" | "role" | "q
 export class FrameDriver {
   private frame: HTMLIFrameElement | null = null;
   private current: string | null = null;
+  private root = "";
   private page: FramePage | null = null;
   private readyWaiters: { after: number; done: (page: FramePage) => void; fail: (error: Error) => void }[] = [];
   private readonly listeners = new Set<(event: FrameEvent) => void>();
@@ -86,9 +88,14 @@ export class FrameDriver {
     return this.page;
   }
 
-  setOrigin(origin: string | null): boolean {
-    if (origin === this.current) return false;
+  get base(): string {
+    return this.root;
+  }
+
+  setOrigin(origin: string | null, base = ""): boolean {
+    if (origin === this.current && base === this.root) return false;
     this.current = origin;
+    this.root = base;
     this.forget("The product moved to another address");
     return true;
   }
@@ -115,7 +122,7 @@ export class FrameDriver {
     await this.blank(frame);
     if (this.frame !== frame || this.current !== origin) throw new Error("The frame was replaced while it was loading");
     const readies = this.readies;
-    frame.src = new URL(place, origin).href;
+    frame.src = new URL(productPath(place, this.root), origin).href;
     return this.untilNewPage(readies, limitMs);
   }
 
@@ -142,13 +149,15 @@ export class FrameDriver {
     this.mustBeReady();
     const readies = this.readies;
     const pace: Pace = fast ? "fast" : "show";
-    const acted: Acted | { navigating: true } = await this.link.send("act", { step: stepOf(beat), pace }, limitMs);
+    const step = stepOf(beat);
+    if (this.root !== "" && step.action === "goto") step.value = productPath(placeIn(step.value), this.root);
+    const acted: Acted | { navigating: true } = await this.link.send("act", { step, pace }, limitMs);
     if (acted.navigating || this.readies !== readies || !this.page) {
       const page = await this.untilNewPage(readies, NAVIGATION_LIMIT_MS);
       const full = "box" in acted ? acted : null;
       return { box: full?.box ?? null, settled: true, chosen: full?.chosen ?? null, list: full?.list ?? null, limit: full?.limit ?? null, page };
     }
-    const page = pageOf(acted);
+    const page = this.pageOf(acted);
     this.page = page;
     return { box: acted.box, settled: acted.quiet, chosen: acted.chosen, list: acted.list ?? null, limit: acted.limit ?? null, page };
   }
@@ -174,6 +183,10 @@ export class FrameDriver {
     this.forget("The stage was closed");
     this.listeners.clear();
     this.frame = null;
+  }
+
+  private pageOf(place: { url: string; title: string }): FramePage {
+    return { place: productPlace(placeIn(place.url || "/"), this.root), title: place.title };
   }
 
   private blank(frame: HTMLIFrameElement): Promise<void> {
@@ -251,7 +264,7 @@ export class FrameDriver {
     switch (message.event) {
       case "ready": {
         this.readies++;
-        const page = pageOf(message);
+        const page = this.pageOf(message);
         this.page = page;
         const waiting = this.readyWaiters;
         this.readyWaiters = waiting.filter((waiter) => waiter.after >= this.readies);
@@ -260,7 +273,7 @@ export class FrameDriver {
         return;
       }
       case "moved": {
-        const page = pageOf(message);
+        const page = this.pageOf(message);
         if (this.page) this.page = page;
         this.emit({ kind: "moved", page });
         return;

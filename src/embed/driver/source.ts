@@ -4,6 +4,7 @@ import { pageScroll, SCROLL_PACE, scrollMoves } from "./scroll.js";
 
 export const DRIVER_DEFAULTS: Omit<DriverConfig, "stageOrigin"> = Object.freeze({
   protocol: PROTOCOL,
+  freshPrefixes: null,
   targetTimeoutMs: 4000,
   keyGapMs: 45,
   quietMs: 120,
@@ -16,7 +17,7 @@ export const DRIVER_DEFAULTS: Omit<DriverConfig, "stageOrigin"> = Object.freeze(
   scroll: SCROLL_PACE,
 });
 
-export function driverSource(stageOrigin: string, overrides: Partial<Omit<DriverConfig, "stageOrigin">> = {}): string {
+export function driverSource(stageOrigin: string | null, overrides: Partial<Omit<DriverConfig, "stageOrigin">> = {}): string {
   const config: DriverConfig = { ...DRIVER_DEFAULTS, ...overrides, stageOrigin };
   return `(${driver.toString()})(${JSON.stringify(config)}, ${scrollMoves.toString()}, ${pageScroll.toString()});\n`;
 }

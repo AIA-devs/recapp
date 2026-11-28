@@ -8,7 +8,8 @@ export const DEFAULT_LIMIT_MS = 15_000;
 export const ACT_LIMIT_MS = 60_000;
 
 export interface EmbedAddress {
-  port: number;
+  port?: number;
+  path?: string;
 }
 
 export interface PageAddress {
@@ -16,12 +17,12 @@ export interface PageAddress {
   hostname: string;
 }
 
-export function embedOrigin(page: PageAddress, embed: EmbedAddress): string {
+export function embedOrigin(page: PageAddress, embed: { port: number }): string {
   const host = page.hostname.includes(":") && !page.hostname.startsWith("[") ? `[${page.hostname}]` : page.hostname;
   return `${page.protocol}//${host}:${embed.port}`;
 }
 
-export function embedUrl(page: PageAddress, embed: EmbedAddress, path = "/"): string {
+export function embedUrl(page: PageAddress, embed: { port: number }, path = "/"): string {
   return embedOrigin(page, embed) + (path.startsWith("/") ? path : `/${path}`);
 }
 
