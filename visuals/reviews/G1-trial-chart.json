@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "api-image-size",
+  "template": "chart",
+  "title": "The API image is a quarter of its size",
+  "summary": "A two-stage build leaves the build tools out of the API image, which deploys three times faster, at the cost of a slower CI build.",
+  "tiles": [
+    {"id": "pull", "label": "Image pull on deploy", "value": 14, "unit": "s", "before": 48, "better": "lower", "hidden": true, "note": "Median of the last ten deploys before and the first ten after, from the deploy log."},
+    {"id": "build", "label": "CI build", "value": 6.1, "unit": "min", "before": 4.2, "better": "lower", "hidden": true, "note": "The build stage is not cached between runs yet."}
+  ],
+  "plot": {
+    "id": "layers",
+    "label": "Image size by layer",
+    "kind": "bar",
+    "stacked": true,
+    "unit": "MB",
+    "note": "Sizes from docker history in the agent's report.",
+    "ref": [{"file": "api/Dockerfile", "line": 1}],
+    "categories": [
+      {"id": "before", "label": "Before"},
+      {"id": "after", "label": "After", "hidden": true, "change": "added"}
+    ],
+    "series": [
+      {"id": "base", "label": "Base image", "values": {"before": 120, "after": 80}},
+      {"id": "deps", "label": "Dependencies", "values": {"before": 410, "after": 230}},
+      {"id": "tools", "label": "Build tools", "values": {"before": 710, "after": null}, "note": "Compilers and headers needed only to build the native modules."}
+    ]
+  },
+  "steps": [
+    {"part": "Before", "say": "Before this work, the API image was 1240 megabytes, as the agent measured it with docker history.", "camera": ["layers"]},
+    {"say": "More than half of it was build tools that the running service never uses.", "focus": ["tools"], "callout": [{"at": "tools.before", "text": "Compilers kept in the final image"}]},
+    {"part": "After", "title": "Two stages, one small image", "say": "The image is now built in two stages, and only the app and its runtime dependencies reach the final one: 310 megabytes.", "show": ["after"], "focus": ["after"]},
+    {"say": "Deploys pull the smaller image in 14 seconds instead of 48.", "show": ["pull"], "focus": ["pull"], "camera": "all"},
+    {"say": "The cost is the CI build, which now takes 6.1 minutes instead of 4.2, because the build stage is not cached yet.", "show": ["build"], "focus": ["build"], "callout": [{"at": "build", "text": "Accepted until the cache is shared"}]}
+  ]
+}

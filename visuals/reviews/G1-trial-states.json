@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "preview-env-sleep",
+  "template": "states",
+  "title": "Unused preview environments now sleep",
+  "summary": "A preview environment of a pull request used to run until the pull request closed. It now sleeps after thirty idle minutes and wakes on the next visit.",
+  "direction": "down",
+  "item": "PR 812",
+  "start": "requested",
+  "states": [
+    {"id": "requested", "label": "Requested", "sublabel": "requested", "note": "The pull request was opened, and a preview was asked for.", "ref": [{"file": "previews/models.py", "line": 14, "symbol": "PreviewStatus"}]},
+    {"id": "building", "label": "Building", "sublabel": "building", "ref": [{"file": "previews/models.py", "line": 15}]},
+    {"id": "live", "label": "Live", "sublabel": "live", "note": "The container runs and the preview answers at its own address.", "ref": [{"file": "previews/models.py", "line": 16}]},
+    {"id": "sleeping", "label": "Sleeping", "sublabel": "sleeping", "change": "added", "hidden": true, "note": "New: the container is stopped, but its disk and address are kept.", "ref": [{"file": "previews/models.py", "line": 17}], "data": {"idle limit": "30 min"}},
+    {"id": "waking", "label": "Waking up", "sublabel": "waking", "change": "added", "hidden": true, "note": "New: the first visit starts the container again; the visitor sees a short loading page.", "ref": [{"file": "previews/models.py", "line": 18}]},
+    {"id": "deleted", "label": "Deleted", "sublabel": "deleted", "final": true, "ref": [{"file": "previews/models.py", "line": 19}]}
+  ],
+  "transitions": [
+    {"from": "requested", "to": "building", "label": "build starts", "ref": [{"file": "previews/build.py", "line": 22, "symbol": "start_build"}]},
+    {"from": "building", "to": "live", "label": "build passes", "ref": [{"file": "previews/build.py", "line": 61, "symbol": "on_build_done"}]},
+    {"from": "live", "to": "deleted", "label": "PR closed", "ref": [{"file": "previews/hooks.py", "line": 30, "symbol": "on_pull_request_closed"}]},
+    {"from": "live", "to": "sleeping", "label": "idle 30 min", "change": "added", "hidden": true, "ref": [{"file": "previews/idle.py", "line": 12, "symbol": "put_idle_to_sleep"}]},
+    {"from": "sleeping", "to": "waking", "label": "first visit", "change": "added", "hidden": true, "ref": [{"file": "previews/proxy.py", "line": 47, "symbol": "wake_on_request"}]},
+    {"from": "waking", "to": "live", "label": "app is up", "change": "added", "hidden": true},
+    {"from": "sleeping", "to": "deleted", "label": "PR closed", "change": "added", "hidden": true, "ref": [{"file": "previews/hooks.py", "line": 30, "symbol": "on_pull_request_closed"}]}
+  ],
+  "steps": [
+    {"part": "Before", "say": "This is the life of a preview environment, one for each pull request. It is built, goes live, and is deleted when the pull request closes."},
+    {"say": "A pull request is opened, and a preview is requested for it.", "at": "requested"},
+    {"say": "The build of the preview starts.", "at": "building"},
+    {"say": "The build passes, and the preview is live at its own address.", "at": "live"},
+    {"say": "Before this work, a live preview kept its container running, used or not, until the pull request closed.", "at": "deleted", "callout": [{"at": "live->deleted", "text": "Often days with no visitor"}]},
+    {"part": "After", "title": "Previews that nobody visits go to sleep", "say": "This work lets an unused preview sleep. Take a preview that has just gone live.", "show": ["sleeping", "waking", "live->sleeping", "sleeping->waking", "waking->live", "sleeping->deleted"], "at": "live", "focus": ["sleeping", "waking"]},
+    {"say": "After thirty minutes without a visit, its container is stopped and the preview sleeps.", "at": "sleeping", "callout": [{"at": "live->sleeping", "text": "Checked every five minutes"}]},
+    {"say": "The next visit wakes it. The container starts again, and a few seconds later the preview is live.", "via": ["sleeping->waking", "waking->live"]},
+    {"say": "Unused again, it goes back to sleep.", "at": "sleeping"},
+    {"say": "When the pull request closes, the sleeping preview is deleted, as a live one would be.", "at": "deleted", "pulse": ["deleted"]}
+  ]
+}
