@@ -151,6 +151,7 @@ async function liveStatus(liveUrl: string): Promise<LiveStatus> {
 
 interface Ideas {
   text: string;
+  votes: number | null;
   titles: string[];
   of(title: string): number | null;
 }
@@ -162,7 +163,7 @@ async function ideas(origin: string): Promise<Ideas> {
   const list = (Array.isArray(data) ? data : ((data as { ideas?: unknown[] }).ideas ?? [])).filter(
     (idea): idea is { title: string } => typeof idea === "object" && idea !== null && typeof (idea as { title?: unknown }).title === "string",
   );
-  return { text, titles: list.map((idea) => idea.title), of: (title) => countVotes(list.filter((idea) => idea.title === title)) };
+  return { text, votes: countVotes(data), titles: list.map((idea) => idea.title), of: (title) => countVotes(list.filter((idea) => idea.title === title)) };
 }
 
 async function postIdea(origin: string, title: string): Promise<void> {
@@ -181,38 +182,44 @@ function namedIn(words: string, titles: string[]): string | null {
 }
 
 class VoteWatch {
-  title: string | null = null;
-  first: number | null = null;
-  last: number | null = null;
+  readonly title: string | null;
+  lastTotal: number | null = null;
+  lastNamed: number | null = null;
   addedAt: number | null = null;
   private running = true;
   private readonly done: Promise<void>;
 
   constructor(
     private readonly origin: string,
-    private readonly words: string,
+    words: string,
+    private readonly baseline: Ideas,
   ) {
+    this.title = namedIn(words, baseline.titles);
     this.done = this.poll();
+  }
+
+  private get baseTotal(): number | null {
+    return this.baseline.votes;
   }
 
   private async poll(): Promise<void> {
     while (this.running) {
       const now = await ideas(this.origin).catch(() => null);
       if (now) {
-        this.title ??= namedIn(this.words, now.titles);
-        const votes = this.title === null ? null : now.of(this.title);
-        if (votes !== null) {
-          this.first ??= votes;
-          this.last = votes;
-          if (this.addedAt === null && this.first !== null && votes === this.first + 1) this.addedAt = Date.now();
-        }
+        this.lastTotal = now.votes;
+        this.lastNamed = this.title === null ? null : now.of(this.title);
+        if (this.addedAt === null && this.baseTotal !== null && now.votes === this.baseTotal + 1) this.addedAt = Date.now();
       }
       await sleep(25);
     }
   }
 
   get exactlyOne(): boolean {
-    return this.first !== null && this.last === this.first + 1;
+    const base = this.baseTotal;
+    if (base === null || this.lastTotal !== base + 1) return false;
+    if (this.title === null) return true;
+    const before = this.baseline.of(this.title);
+    return before !== null && this.lastNamed === before + 1;
   }
 
   async settle(limitMs: number): Promise<void> {
@@ -224,7 +231,9 @@ class VoteWatch {
   }
 
   describe(): string {
-    return `"${this.title}" went from ${this.first} to ${this.last} votes`;
+    const total = `the votes over all ideas went from ${this.baseTotal} to ${this.lastTotal}`;
+    if (this.title === null) return `${total}; the step names no idea, so only the total was watched`;
+    return `${total}, and "${this.title}" went from ${this.baseline.of(this.title)} to ${this.lastNamed}`;
   }
 }
 
@@ -536,6 +545,9 @@ async function checkWith(
   };
 
   try {
+    await outsideRestore(before.id);
+    const baseline = await ideas(await productOrigin());
+    log(`live page: from a clean start, snapshot ${before.id} has ${baseline.votes} votes; every vote below is counted against that`);
     await fetch(`${liveUrl}/sleep`, { method: "POST", signal: AbortSignal.timeout(30_000) });
     await resetData();
     expect((await liveStatus(liveUrl)).state === "asleep", "The live session did not go to sleep before the page was opened");
@@ -583,7 +595,7 @@ async function checkWith(
     expect(playing.player === "playing", `The show is ${playing.player} instead of playing before the click`);
     expect(shownFiles.has(fileOf(playing.picture)), `Before the click the frame shows ${fileOf(playing.picture)}, not snapshot ${before.id} or the picture taken just before the vote`);
 
-    const watch = new VoteWatch(await productOrigin(), words);
+    const watch = new VoteWatch(await productOrigin(), words, baseline);
     await sleep(200);
     const at = await onScreen(page, vote.x, vote.y);
     const clicked = Date.now();
@@ -597,8 +609,7 @@ async function checkWith(
     expect((await look(page)).marker, "The live marker is not shown on the live page");
     await arrived(page, before, "After the click");
     await watch.settle(EFFECT_LIMIT_MS);
-    if (watch.title === null) log(`live page: the clicked step "${words.trim()}" names no idea, so its vote could not be counted by name`);
-    else expect(watch.exactlyOne, `The click on the vote button inside the frame did not add exactly one vote in the product: ${watch.describe()}`);
+    expect(watch.exactlyOne, `The click on the vote button inside the frame did not add exactly one vote in the product: ${watch.describe()}`);
     expect(sockets.open === 1, `While live the page has ${sockets.open} live streams open instead of one`);
     log(`live page: the click went live in ${liveMs} ms and its vote reached the product ${watch.addedAt === null ? "never" : `${watch.addedAt - clicked} ms`} after the click: ${watch.describe()}`);
     await until(page, "a frame of the live page", 5000, (seen) => seen.frames > 0);
@@ -747,7 +758,7 @@ async function checkWith(
       await resetData();
       await seek(page, window.start + 100, timeline.duration);
       await sleep(300);
-      const replacedWatch = new VoteWatch(await productOrigin(), words);
+      const replacedWatch = new VoteWatch(await productOrigin(), words, baseline);
       await sleep(200);
       const asked = sockets.restores();
       const spot = await onScreen(page, vote.x, vote.y);
@@ -759,7 +770,7 @@ async function checkWith(
       outsider.close();
       await arrived(page, before, "After a restore that was replaced");
       await replacedWatch.settle(EFFECT_LIMIT_MS);
-      if (replacedWatch.title !== null) expect(replacedWatch.exactlyOne, `After its restore was replaced, the click did not add exactly one vote: ${replacedWatch.describe()}`);
+      expect(replacedWatch.exactlyOne, `After its restore was replaced, the click did not add exactly one vote: ${replacedWatch.describe()}`);
       const askedAgain = sockets.restores() - asked;
       expect(askedAgain >= 2, `The page asked for its restore ${askedAgain} times, so the replaced restore was not asked for again`);
       log(`live page: a restore replaced by another viewer's was asked for again (${askedAgain} restores), the page went live at snapshot ${before.id}, and ${replacedWatch.describe()}`);
@@ -797,7 +808,7 @@ async function checkWith(
     await sleep(300);
     await small.locator(SURFACE).scrollIntoViewIfNeeded();
     await shoot(small, "phone", "01-show-playing");
-    const phoneWatch = new VoteWatch(await productOrigin(), words);
+    const phoneWatch = new VoteWatch(await productOrigin(), words, baseline);
     await sleep(200);
     const tapAt = await onScreen(small, vote.x, vote.y);
     const tapped = Date.now();
@@ -807,7 +818,7 @@ async function checkWith(
     await phoneWatch.settle(EFFECT_LIMIT_MS);
     expect(phoneLive.marker, "The live marker is not shown on the phone");
     expect(phoneLive.keysChip, "The way to give the keyboard back is not visible on the phone");
-    if (phoneWatch.title !== null) expect(phoneWatch.exactlyOne, `A tap on the vote button at ${PHONE.width}x${PHONE.height} did not add exactly one vote: ${phoneWatch.describe()}`);
+    expect(phoneWatch.exactlyOne, `A tap on the vote button at ${PHONE.width}x${PHONE.height} did not add exactly one vote: ${phoneWatch.describe()}`);
     expect(phoneLive.scrollWidth <= PHONE.width, `On the live page at ${PHONE.width} px the page scrolls sideways to ${phoneLive.scrollWidth} px`);
     log(`live page: a tap at ${PHONE.width}x${PHONE.height} went live and voted once, ${phoneWatch.addedAt === null ? "never" : `${phoneWatch.addedAt - tapped} ms`} after the tap: ${phoneWatch.describe()}`);
     await until(small, "a frame of the live page on the phone", 5000, (seen) => seen.frames > 0);
