@@ -138,11 +138,13 @@ a {
   justify-content: center;
 }
 
+.bar-inner .button,
 .hero-actions .button {
   border-radius: 8px;
   justify-content: center;
 }
 
+.bar-inner .button-accent,
 .hero-actions .button-accent {
   min-width: 136px;
 }
