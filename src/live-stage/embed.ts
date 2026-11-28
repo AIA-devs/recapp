@@ -1,5 +1,5 @@
-import { RING_SCALE_FROM, RING_SCALE_GROWTH, type Position, type Ring } from "../player/frame.js";
-import { acted, clickShare, travelled, type ActionPace } from "../player/pace.js";
+import { RING_SCALE_FROM, RING_SCALE_GROWTH, type Position, type Ring, type Show } from "../player/frame.js";
+import { acted, clickShare, segmentPace, travelled, type ActionPace } from "../player/pace.js";
 import type { ViewerInput, ViewerPress } from "../embed/protocol.js";
 import { actionForKey } from "../player/keys.js";
 import type { Beat } from "../presentation.js";
@@ -17,7 +17,6 @@ export interface EmbedState {
   inStep: boolean;
   waiting: boolean;
   note: string | null;
-  broken: boolean;
   typed: string | null;
   aim: Aim | null;
   rest: Position | null;
@@ -46,7 +45,7 @@ export interface Aim {
   wanted?: number | null;
 }
 
-export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, broken: false, typed: null, aim: null, rest: null, copy: null, list: null, ended: null, offered: false });
+export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, typed: null, aim: null, rest: null, copy: null, list: null, ended: null, offered: false });
 
 export const TYPED_SHOWN = 18;
 
@@ -96,27 +95,38 @@ export function listTimes(pace: ActionPace): ListTimes {
   return { open: pace.moveUntil, pick: pace.actAt, act: pace.actAt + (pace.actUntil - pace.actAt) * LIST_ACT_SHARE, close: pace.actUntil };
 }
 
+export function resumeOnPage(show: Pick<Show, "timeline" | "points">, left: number, resumed: number): number {
+  let at = resumed;
+  for (const segment of show.timeline.segments) {
+    if (segment.kind !== "do" || segment.snapshotId === null) continue;
+    const beat = show.points[segment.pointIndex]?.beats[segment.beatIndex];
+    if (!beat || beat.kind !== "do") continue;
+    const pace = segmentPace(beat, segment);
+    const done = Math.ceil(segment.start + (beat.action === "select" ? listTimes(pace).act : pace.actAt)) + 1;
+    if (done > resumed && done <= left) at = Math.max(at, done);
+  }
+  return at;
+}
+
 export type FramePlan = { kind: "none" } | { kind: "fresh" } | { kind: "step"; index: number };
 
 export interface FrameAt {
   at: number | null;
   target: number | null;
   dirty: boolean;
-  broken: number | null;
   doing?: number | null;
 }
 
 export function planFrame(seen: FrameAt): FramePlan {
-  const { at, target, dirty, broken } = seen;
+  const { at, target, dirty } = seen;
   if (target === null) return { kind: "none" };
   if (dirty || at === null || at > target) return { kind: "fresh" };
   if (at === target) return { kind: "none" };
-  if (broken !== null && broken <= target) return { kind: "none" };
   return { kind: "step", index: at + 1 };
 }
 
 export function inStep(seen: FrameAt): boolean {
-  if (seen.target === null || seen.dirty || (seen.broken !== null && seen.broken <= seen.target)) return false;
+  if (seen.target === null || seen.dirty) return false;
   return seen.at === seen.target || (seen.doing === seen.target && seen.at === seen.target - 1);
 }
 
@@ -136,19 +146,13 @@ export function frameKeepsFocus(state: Pick<EmbedState, "control" | "waiting">):
   return state.control || state.waiting;
 }
 
-export interface EmbedPill {
-  text: string;
-  short: string;
-  tone: "ok" | "warn" | "busy";
-  title: string;
-}
+export type LiveLook = "loading" | "catching-up" | "failed" | "live";
 
-export function embedPill(state: EmbedState): EmbedPill | null {
-  if (state.control || state.waiting || state.frame === "failed") return null;
-  if (state.broken) return { text: "Recording · a step did not work on the real page", short: "Recording", tone: "warn", title: state.note ?? "A step of the show could not be done on the real page" };
-  if (state.inStep && state.frame === "ready") return { text: "The real product · use it any time", short: "Live", tone: "ok", title: "This is the product itself, following the show. Click or type in it to take over." };
-  if (state.frame === "off") return null;
-  return { text: "Recording · the real page is catching up", short: "Catching up", tone: "busy", title: "The real page is being brought to this moment of the show" };
+export function liveLook(state: EmbedState): LiveLook {
+  if (state.frame === "failed" || (state.ended !== null && !state.control && !state.waiting)) return "failed";
+  if (state.place === null) return "loading";
+  if (state.control) return "live";
+  return state.frame === "ready" && state.inStep && !state.waiting ? "live" : "catching-up";
 }
 
 export function typedTail(typed: string): string {
