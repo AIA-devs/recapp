@@ -231,7 +231,7 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
     const before = await settleAt(desktop, beforeTime);
     expectStep(before, `At ${seconds(before.time)}, before the first show beat,`);
     if (before.time >= first.start) warnings.push(`Seeking to just before the first show beat landed at ${seconds(before.time)}, after it starts at ${seconds(first.start)}`);
-    const expectedLayout = clicks ? "beside" : "diagram";
+    const expectedLayout = clicks ? "split" : "diagram";
     expect(before.layout === expectedLayout, `Point ${pointIndex + 1} ${clicks ? "has" : "has no"} browser actions, but the stage is laid out as ${before.layout} instead of ${expectedLayout}`);
 
     await desktop.click(PLAY_PAUSE);
@@ -311,7 +311,7 @@ export async function checkVisuals(url: string, recap: Recap, screensDir: string
 
     const variants: [string, Recap | null, string][] = [
       ["alone", aloneVariant(recap, pointIndex), "diagram"],
-      ["beside-the-page", besideVariant(recap, pointIndex), "beside"],
+      ["beside-the-page", besideVariant(recap, pointIndex), "split"],
     ];
     for (const [name, variant, layout] of variants) {
       const variantTimeline = variant?.timeline;

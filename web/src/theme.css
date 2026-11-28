@@ -87,8 +87,7 @@
   --size-continue: 520px;
   --size-ask-field: 160px;
   --size-ask-picture: 200px;
-  --stage-split: 0.6;
-  --stage-split-visual: 0.55;
+  --stage-split: 0.55;
 
   --opacity-mark: 0.55;
   --opacity-disabled: 0.45;

@@ -132,10 +132,10 @@ test("a step that could not be shown says so and keeps the last page", () => {
   assert.equal(frameAt(failed, segmentOf(failed, 1, 4).start).failure, null);
 });
 
-test("a diagram is drawn beside the page once the product is on screen", () => {
+test("a diagram in a point with nothing to click takes the whole stage, even after the product was on screen", () => {
   const point = segmentOf(show, 2, 0);
   const frame = frameAt(show, at(point, 0.5));
-  assert.equal(frame.layout, "split");
+  assert.equal(frame.layout, "diagram");
   assert.deepEqual(frame.diagram, { pointIndex: 2, source: DIAGRAM, caption: "One vote" });
   assert.equal(frameAt(show, 0).layout, "browser");
   assert.equal(frameAt(show, 0).diagram, null);
