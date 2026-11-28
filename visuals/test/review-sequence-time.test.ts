@@ -37,9 +37,9 @@ describe("review V4: the actions of a step, computed by hand (3.8, section 6)", 
       minMs: 1300,
     }));
 
-  it("step 3: a camera move makes T0 = 800; mark, pulse and the message start there", () =>
+  it("step 3: a camera move makes T0 = 800; the message starts there, and its mark and pulse wait for it (contract 0.27)", () =>
     expect(rows(scene, 3)).toEqual({
-      rows: ["camera [api,db] 0+800", "mark:fill [fill] 800+800", "pulse:fill [fill] 800+300", "message:fill [fill] 800+500"],
+      rows: ["camera [api,db] 0+800", "message:fill [fill] 800+500", "mark:fill [fill] 1300+300", "pulse:fill [fill] 1300+300"],
       minMs: 1600,
     }));
 
@@ -53,19 +53,19 @@ describe("review V4: the actions of a step, computed by hand (3.8, section 6)", 
 
   it("step 6: messages passed while their participant is being hidden have no action", () => expect(rows(scene, 6)).toEqual({ rows: ["disappear:cache [cache] 0+800"], minMs: 800 }));
 
-  it("step 7: appear first, then four messages one after another from T1 = 800", () =>
+  it("step 7: appear first, then four messages one after another from T1 = 800, and the set on the last waits for it (contract 0.27)", () =>
     expect(rows(scene, 7)).toEqual({
       rows: [
         "appear:cache [cache] 0+800",
         "appear:probe [probe] 0+800",
         "appear:miss [miss] 0+800",
-        "set:answer [answer] 0+800",
         "message:read [read] 800+500",
         "message:rows [rows] 1300+500",
         "message:fill [fill] 1800+500",
         "message:answer [answer] 2300+500",
+        "set:answer [answer] 2800+300",
       ],
-      minMs: 2800,
+      minMs: 3100,
     }));
 
   it("step 7 with reduced motion: every action is a fade of 200 ms, and the messages start at T0 = 0", () => {
