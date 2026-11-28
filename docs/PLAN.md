@@ -255,6 +255,39 @@ interface ChangeRequest {
 - While it works, the copy runs in its own process group with a marker in its environment; when the work ends, the group and every process carrying the marker are stopped.
 - Known limits of carrying out changes: a process that leaves both the group and the marker, such as a container started in the background, is not stopped by RECAPP; and while the copy works, its commands run on this machine, so only its instructions keep it away from RECAPP's own local-only routes (a second confirmation is refused by the server while work is running, the others are not).
 
+### Voice interface (S3; the skeleton is on `core`, S3a and S3b build on it)
+
+The skeleton in `src/voice/` was written by the orchestrator and is tested. Extend it, do not reshape it without need:
+
+- `types.ts`: `VoiceProvider { name, model, voiceId, speak(text, { language, signal }) -> { audio, format, durationMs }, transcribe(audio, { mimeType, language, signal }) -> { text, language } }`.
+- `config.ts`: `voiceProvider()` gives ElevenLabs when a key is found in `ELEVENLABS_API_KEY` or in `<RECAPP_HOME>/elevenlabs.key`, and `null` otherwise. `RECAPP_VOICE=off` turns voice off, `RECAPP_VOICE=fake` gives the fake voice. `RECAPP_VOICE_ID`, `RECAPP_VOICE_MODEL` and `RECAPP_TRANSCRIBE_MODEL` replace the defaults.
+- `elevenlabs.ts`: both directions over the REST API. `fake.ts`: a tone whose length follows the length of the text, and a transcript taken from `RECAPP_FAKE_TRANSCRIPT`. `mp3.ts`: the length of an mp3 from its frames.
+- `cache.ts`: `spoken(provider, text, { language, signal, home }) -> { hash, file, format, durationMs, characters, cached }` keeps every recording in `<RECAPP_HOME>/voice/<hash>.<mp3|wav>`; the hash covers provider, model, voice, language and text. `cachedSpeech(file)` finds one by its file name. Everything RECAPP says goes through `spoken`, so a sentence is paid for once, however often a show is played or prepared again.
+
+Checked on 2026-11-28 with the person's key: `POST /v1/text-to-speech/{voice_id}?output_format=mp3_44100_128` with `model_id: eleven_flash_v2_5` returns a Russian sentence of 90 characters in about 0.4 s; `POST /v1/speech-to-text` (multipart, `model_id=scribe_v2`, `file`) returns its text in about 0.45 s, English words inside Russian speech included. The key may read voices (`GET /v2/voices`), and has no permission to list models or read the subscription.
+
+Rules of the timeline (S3a):
+
+- Only `say` beats are spoken. The text of `do` and `show` beats is not.
+- A `say` beat with a recording lasts as long as the recording plus 250 ms. Without one it lasts what the length of its text gives, as before.
+- After the last beat of every point but the last come 2,000 ms in which nothing new is said and the picture stays. The show does not stop at the end of a point: it stops at its own end, or when the viewer pauses, asks, or takes the live page.
+- The `narration` stage runs after the snapshots, because a repaired browser step can rewrite `say` beats. It is optional. At most 12,000 characters are spoken per recap; what is beyond plays without voice and the stage says so.
+
+Between the two parts:
+
+- Recap data (S3a): `Recap.narration: { provider, model, voiceId, characters, clips: { pointIndex, beatIndex, file, durationMs }[] } | null`.
+- Recordings (S3a provides the route, S3b uses it): `GET /api/recaps/:id/voice/<file>` serves a recording from the cache only when that recap refers to it, as a narration clip or as the speech of one of its answers (`Question.speech`). The access rule is the one of the snapshots.
+- Sound (S3a provides `web/src/voice/sound.ts`): `useSound() -> { muted, volume, setMuted, setVolume }`, kept in the viewer's browser. Narration and spoken answers both obey it.
+- Who may make sound: narration only while the show is playing; an answer only while the show is paused for its question. Speech stops when the show plays again or the viewer goes back.
+- Availability (S3b): `GET /api/recaps/:id/voice` returns `{ provider: string | null, speak: boolean, transcribe: boolean }`.
+- Transcription (S3b): `POST /api/recaps/:id/voice/transcribe` with the recording as the body (`audio/webm`, `audio/mp4`, `audio/ogg` or `audio/wav`, at most 2 MB) returns `{ text, language }`. 409 when there is no voice provider, 413, 415, and 429 beyond twelve a minute per recap.
+- Spoken answers (S3b): `POST /api/recaps/:id/questions` accepts `"spoken": true`. The server then speaks the answer sentence by sentence while it streams: marks of formatting, code blocks and moment links are not read out, and at most 1,500 characters per answer are spoken. `Question` gains `speech: { file, durationMs, text }[]`, and the event stream carries `speech`: `{ id, index, file, durationMs, text }`.
+- The key never reaches the browser: the page talks only to RECAPP.
+
+Who owns which files: S3a owns `src/pipeline/narration*`, the timeline in `src/presentation.ts`, `src/player/*`, `web/src/player/*`, `web/src/voice/sound*`, the recordings route, and the changes the no-stop rule forces on existing e2e checks. S3b owns the transcription and availability routes, the speech of answers under `src/ask/` and `web/src/ask/`, and `web/src/voice/microphone*`. Both add one line each to `src/daemon.ts` and `src/e2e/run.ts`, a field each to the shared types, and a section each to `README.md`.
+
+The secret: on the server of the people the key is in `~/.recapp/elevenlabs.key`, readable by its owner only. Never print it, log it, commit it, copy it into a fixture, a URL, an error message or an e2e folder. Tests and the e2e use `RECAPP_VOICE=fake`. Calls to the real service happen only in a check that is asked for explicitly, and stay under 1,500 characters per thread.
+
 ## Core stages
 
 | Stage | What is built | Model |
@@ -265,7 +298,7 @@ interface ChangeRequest {
 | S4 | Live page and viewer input, sleep and wake | Fable high, hard |
 | S5 | Questions and answers with actions on the live page | Fable high, hard |
 | S6 | Change requests: collect, review, send | Opus xhigh |
-| S3 | Spoken narration | Opus xhigh |
+| S3 | Voice: spoken narration (S3a) and voice questions (S3b), ElevenLabs | Opus xhigh |
 | S7 | Visuals library plugged in | Opus xhigh |
 | S8 | Install flow, and the recap of this night made with RECAPP | Opus xhigh |
 
@@ -286,12 +319,25 @@ Accepted when: `npm test` and `npm run e2e` pass twice in a row from a clean sta
 
 Accepted when: e2e passes on the new page, the timeline logic has unit tests, and the page fits a 1440x820 screen and a phone width.
 
-### S3. Spoken narration
+### S3. Voice: spoken narration and voice questions
 
-- A voice provider interface. Tonight it has one implementation that needs no key: the browser's built-in voice. A hosted provider is added behind the same interface once the people have chosen one and given a key.
-- Narration audio is made during preparation, one file per spoken beat. Real audio length sets the timeline, and the audio is the clock of the player.
+Asked for by Andrei on 2026-11-28 after the night: ElevenLabs for the voice, the length of the show set by what is really said plus two seconds between points, no stop at the end of a point, questions asked by voice, and every recording made once and kept. The rules and the interface are in "Voice interface (S3)". Two parts, built in parallel on the skeleton in `src/voice/`.
 
-Accepted when: the show plays with voice in sync with the snapshots, seeking keeps them in sync, and the provider interface is covered by tests with a fake provider that returns audio of known length.
+S3a, narration:
+
+- A pipeline stage `narration`, after the snapshots, makes one recording per `say` beat through the speech cache. The timeline is built from the real lengths. Without a voice provider, or when it fails, the show plays as before with captions only, and the stage says why.
+- The show no longer stops at the end of a point. It goes on to the next point after two seconds.
+- The player plays the recordings in step with its own clock: play, pause, seeking, switching points. A sound control (mute, volume) in the controls.
+
+Accepted when, with the fake voice in `npm run e2e`: every `say` beat has a recording and the timeline is the sum the rules give; the show plays through every point without stopping; after play, pause, seeking back and forth and a point change the audio position is within 150 ms of the player's clock; preparing the same thread again makes no new call to the provider. With the real key, in a check that is asked for explicitly: one short recap is spoken. Questions, the live page and change requests still pause the show and return to the moment.
+
+S3b, voice questions:
+
+- A microphone control in the Ask tab and one key held down anywhere on the page: recording starts, the show pauses at that moment, releasing sends the recording to RECAPP, which has it transcribed and asks the question.
+- An answer to a spoken question is spoken too, sentence by sentence while it is still being written, through the same speech cache, and kept with the question.
+- Where the browser gives no microphone (a page that is neither https nor localhost) the control is replaced by a note that says so.
+
+Accepted when, with Chromium's fake microphone and the fake voice in `npm run e2e`: a held control records and a release sends; the transcript becomes a question at the moment the recording began; the answer's speech arrives in order and is played; the show stays paused and Back stops the speech. Transcription refuses a request without the key from another machine, a body that is too large or of the wrong type, and more than twelve a minute. With the real key, in a check that is asked for explicitly: a spoken question is transcribed and answered.
 
 ### S4. Live page and viewer input, sleep and wake
 

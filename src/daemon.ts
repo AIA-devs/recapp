@@ -5,6 +5,8 @@ import { Access } from "./access.js";
 import { adapterFor, agentNames } from "./agents/index.js";
 import { keepProductRegistry, killAllAppsNow, stopAllApps, stopLeftProducts } from "./app.js";
 import { askRoutes } from "./ask/index.js";
+import { cachedSpeech } from "./voice/cache.js";
+import { CONTENT_TYPES, RECORDING_PATH, refersTo } from "./voice/route.js";
 import { changeRoutes } from "./changes/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
@@ -124,9 +126,10 @@ function summary(recap: Recap, running: boolean): RecapSummary {
 let shuttingDown = false;
 const pipelines = new Set<AbortController>();
 
-async function shutdown(): Promise<void> {
+async function shutdown(reason: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
+  console.log(`${new Date().toISOString()} RECAPP is stopping: ${reason}`);
   for (const controller of pipelines) controller.abort();
   setTimeout(() => {
     killAllAppsNow();
@@ -191,7 +194,8 @@ export async function serve(): Promise<void> {
     if (method === "POST" && path === "/api/shutdown") {
       requireLocal(req, access);
       sendJson(res, 200, { ok: true });
-      setImmediate(() => void shutdown());
+      const agent = String(req.headers["user-agent"] ?? "").slice(0, 80);
+      setImmediate(() => void shutdown(`asked by a request from ${req.socket.remoteAddress ?? "an unknown address"}${agent ? ` (${agent})` : ""}`));
       return;
     }
 
@@ -201,6 +205,18 @@ export async function serve(): Promise<void> {
       if (!image) throw new HttpError(404, "No such snapshot");
       res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" });
       res.end(image);
+      return;
+    }
+
+    const recording = RECORDING_PATH.exec(path);
+    if (method === "GET" && recording) {
+      const recap = store.get(recording[1] ?? "");
+      const file = recording[2] ?? "";
+      const kept = recap && refersTo(recap, await ask.service.list(recap.id), file) ? await cachedSpeech(file) : null;
+      const audio = kept ? await readFile(kept.path).catch(() => null) : null;
+      if (!kept || !audio) throw new HttpError(404, "No such recording");
+      res.writeHead(200, { "content-type": CONTENT_TYPES[kept.format], "content-length": audio.length, "cache-control": "private, max-age=31536000, immutable" });
+      res.end(audio);
       return;
     }
 
@@ -264,7 +280,7 @@ export async function serve(): Promise<void> {
         killAllAppsNow();
         process.exit(1);
       }
-      void shutdown();
+      void shutdown(`received ${signal}`);
     });
   }
   console.log(`${new Date().toISOString()} RECAPP ${VERSION} listening on ${baseUrl}`);
