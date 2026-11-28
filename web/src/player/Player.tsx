@@ -34,7 +34,7 @@ export function Player() {
     [show],
   );
   const marks = useMemo(() => (show ? marksOf(show.timeline) : null), [show]);
-  const lines = useMemo<CaptionLine[]>(() => show?.cues.map((cue) => ({ text: cue.text, acting: cue.acting })) ?? [], [show]);
+  const lines = useMemo<CaptionLine[]>(() => show?.cues.map((cue) => ({ text: cue.text, acting: cue.acting, words: cue.words?.map((word) => word.text) })) ?? [], [show]);
 
   useEffect(() => {
     show?.points.forEach((point, index) => {
@@ -71,7 +71,7 @@ export function Player() {
           ) : null
         }
       />
-      <Captions lines={lines} current={frame.cueIndex} spoken={spoken} />
+      <Captions lines={lines} current={frame.cueIndex} spokenWords={frame.spokenWords} spoken={spoken} />
       <Timeline player={player} time={state.time} marks={marks} chapters={chapters} />
       <Controls
         player={player}

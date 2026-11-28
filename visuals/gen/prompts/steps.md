@@ -57,5 +57,5 @@ Before you answer, go through every step once more:
 
 1. Every thing its `say` names is an object of the picture, visible in this step, and {{reached}}. Rephrase or move what is not.
 2. It makes one point. Split a step that makes two.
-3. `say` has at most three sentences and 320 characters, no colours, no description of the drawing, no file paths, nothing a narrator cannot read aloud. Four to ten steps, at most four packets and three callouts in a step. The code counts all of these.
+3. `say` has at most three sentences and 320 characters, no colours, no description of the drawing, no file paths, nothing a narrator cannot read aloud. Four to ten steps, {{stepCounts}}. The code counts all of these.
 4. Statuses and badges set earlier still hold, or are reset here.

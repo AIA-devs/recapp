@@ -7,6 +7,7 @@ This is the part of SPEC section 12 that the core needs. Everything here works i
 - `visuals/dist/visuals.js`: one ES module. Load it in the browser with `<script type="module">` or `import`. It needs no bundler and makes no network requests. It also imports in Node 22 without a DOM, where `validateVisual`, `validateScene` and `listSteps` run.
 - `visuals/catalog.json`: `{ "version": 1, "templates": [{ "name", "summary" }] }`, one entry per template this build draws. Give it to the copy so that it can pick a template.
 - `visuals/catalog/<name>.json`: one template in the core's format: `name`, `summary`, `dataSchema`, `stepSchema` (JSON Schema, from the validator's own schemas) and `example` (`data` and `steps`). Give it to the copy for the template it picked.
+- Validating against the schemas: validate `data` against `dataSchema` and each step against `stepSchema`, each schema as it is given, not embedded in a schema of your own (they refer to themselves from their root and have no `$id`). The number of steps, one to 24, is in `stepSchema.$defs.steps`: apply it to the `steps` array. How deep `inside` nests is checked by `validateVisual` only, which reports it with a path and a hint; the schemas do not limit it.
 
 This build draws one template: `flow`. Every other name is an error in `validateVisual` and makes `mount` throw.
 
