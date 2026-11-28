@@ -127,8 +127,9 @@ process.stdin.on("end", () => {
     assert.deepEqual(JSON.parse(schemaOf(seen[0]?.args ?? []) ?? "{}").required, ["answer"]);
     assert.deepEqual(seen[0]?.args.slice(1, 4), ["--resume", SESSION, "--fork-session"]);
     assert.deepEqual(seen[1]?.args.slice(1, 3), ["--resume", "copy-7"]);
-    assert.ok(seen[0]?.input.startsWith("Give the beats.") && seen[0].input.includes(JSON.stringify(schema)));
-    assert.match(seen[1]?.input ?? "", /^RECAPP checked your answer[\s\S]*answer\.beats\[0\]\.text is missing/);
+    assert.ok(seen[0]?.input.startsWith(markPrompt("Give the beats.")) && seen[0].input.includes(JSON.stringify(schema)));
+    assert.ok(seen[1]?.input.startsWith(markPrompt("RECAPP checked your answer")));
+    assert.match(seen[1]?.input ?? "", /answer\.beats\[0\]\.text is missing/);
   } finally {
     delete process.env.RECAPP_CLAUDE_BIN;
   }
