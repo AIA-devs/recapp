@@ -6,7 +6,7 @@ import type { TemplateFrame } from "../../core/template.js";
 import { actionProgress, packetProgress, TIMING, type StepTimeline } from "../../core/timeline.js";
 import type { FlowModel, FlowObject } from "./model.js";
 import type { Tone } from "./schema.js";
-import { innermostOpen, isStub, type FlowLasting, type FlowMoment, type Hop } from "./state.js";
+import { innermostOpen, isStub, type FlowLasting, type FlowMoment, type FlowState, type Hop } from "./state.js";
 import type { FlowStep } from "./types.js";
 
 export type { ObjectFrame } from "../../core/object-frames.js";
@@ -37,6 +37,7 @@ export interface FlowFrame extends TemplateFrame {
   highlight: Map<string, number>;
   packets: PacketFrame[];
   busyPhase: number;
+  viewState?: FlowState;
 }
 
 export type FlowMachine = StepMachine<FlowObject, FlowStep, FlowLasting, FlowMoment>;
