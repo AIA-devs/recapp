@@ -42,7 +42,7 @@ export function Transport({
       <ControlButton label={playLabel} testId="play" className="transport-play" state={status} disabled={status === "loading"} onClick={onToggle}>
         <Icon name={playing ? "pause" : status === "ended" ? "replay" : "play"} />
       </ControlButton>
-      <ControlButton label="Next point (Shift+Right)" testId="next-point" disabled={last} onClick={() => player.nextPoint()}>
+      <ControlButton label="Next point (Shift+Right)" testId="next-point" disabled={last || status === "ended"} onClick={() => player.nextPoint()}>
         <Icon name="skip-forward" />
       </ControlButton>
       {lead}

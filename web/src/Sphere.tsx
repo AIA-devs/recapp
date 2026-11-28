@@ -39,7 +39,7 @@ interface Source {
 const TAU = Math.PI * 2;
 const HALF_PI = Math.PI / 2;
 const CAMERA = 3.4;
-const FILL = 0.8;
+const BLEED = 0.08;
 const TILT = 0.36;
 const ROLL = -0.14;
 const LIGHT_X = -0.5;
@@ -55,8 +55,11 @@ const SHINE = 0.5;
 const EASE = 0.42;
 const EASE_STILL = 0.55;
 const STRIPE = 0.5;
-const ASSEMBLE = 0.9;
-const ASSEMBLE_SPREAD = 1.6;
+const ASSEMBLE = 0.6;
+const ASSEMBLE_SPREAD = 1.4;
+const ASSEMBLE_FRONT = 0.3;
+const ASSEMBLE_GHOST = 0.16;
+const ASSEMBLE_FROM = 0.82;
 const PEAK_FALL = 2.5;
 const PEAK_FLOOR = 0.04;
 const STILL_ANGLE = 0.7;
@@ -191,6 +194,7 @@ function reducedQuery(): MediaQueryList | null {
 
 export function Sphere({
   size,
+  span,
   pitch,
   dot,
   mood,
@@ -201,6 +205,7 @@ export function Sphere({
   testId,
 }: {
   size: number;
+  span: number;
   pitch: number;
   dot: number;
   mood: SphereMood;
@@ -217,14 +222,16 @@ export function Sphere({
   live.current.level = level;
   live.current.speech = speech;
   const wake = useRef<() => void>(() => undefined);
+  const bleed = Math.ceil(span * BLEED);
 
   useEffect(() => {
     const element = canvas.current;
     const context = element?.getContext("2d");
     if (!element || !context) return;
 
-    const half = size / 2;
-    const focal = FILL * Math.max(1, half - dot * 0.5) * Math.sqrt(CAMERA * CAMERA - 1);
+    const extent = size + bleed * 2;
+    const half = extent / 2;
+    const focal = Math.max(1, span / 2) * Math.sqrt(CAMERA * CAMERA - 1);
     const field = fieldOf(Math.max(0.04, (pitch * (CAMERA - 1)) / focal));
     const unit = (dot / pitch) * field.step;
     const ripple = 6 + 4 * Math.min(1, Math.max(0, (size - 40) / 200));
@@ -276,8 +283,8 @@ export function Sphere({
       const next = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
       if (next === ratio) return;
       ratio = next;
-      element.width = Math.round(size * ratio);
-      element.height = Math.round(size * ratio);
+      element.width = Math.round(extent * ratio);
+      element.height = Math.round(extent * ratio);
     };
 
     const compute = (dt: number) => {
@@ -312,7 +319,7 @@ export function Sphere({
       const outward = time * SPEAK_SPEED * ripple;
       const inward = time * HEAR_SPEED * ripple;
       const calm = still ? 0.4 : 0;
-      const forming = assembling >= 0 && assembling < ASSEMBLE + ASSEMBLE_SPREAD + 0.35;
+      const forming = assembling >= 0 && assembling < ASSEMBLE + ASSEMBLE_SPREAD;
       const { bx, by, bz, seed, sx, sy, sz, side, alpha, tint } = field;
 
       for (let i = 0; i < field.count; i++) {
@@ -371,10 +378,11 @@ export function Sphere({
         let r = radius + lift;
         let fade = 1;
         if (forming) {
-          const a = Math.min(1, Math.max(0, (assembling - (0.5 - 0.5 * (by[i] ?? 0)) * ASSEMBLE_SPREAD - (seed[i] ?? 0) * 0.35) / ASSEMBLE));
+          const order = (1 - ASSEMBLE_FRONT) * (seed[i] ?? 0) + ASSEMBLE_FRONT * (0.5 - 0.5 * z);
+          const a = Math.min(1, Math.max(0, (assembling - order * ASSEMBLE_SPREAD) / ASSEMBLE));
           const e = 1 - (1 - a) * (1 - a) * (1 - a);
-          r *= 0.3 + 0.7 * e;
-          fade = a;
+          r *= ASSEMBLE_FROM + (1 - ASSEMBLE_FROM) * e;
+          fade = ASSEMBLE_GHOST + (1 - ASSEMBLE_GHOST) * a;
           glint += 2.4 * a * (1 - a);
         }
 
@@ -404,11 +412,11 @@ export function Sphere({
     const paint = () => {
       const { sx, sy, sz, side, alpha, tint } = field;
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      context.clearRect(0, 0, size, size);
+      context.clearRect(0, 0, extent, extent);
       if (look.glow > 0.01) {
         context.globalAlpha = look.glow * (0.32 + 0.06 * Math.sin(time * TAU * BREATH_HZ));
         context.fillStyle = halo;
-        context.fillRect(0, 0, size, size);
+        context.fillRect(0, 0, extent, extent);
       }
       for (let pass = 0; pass < 2; pass++) {
         const front = pass === 1;
@@ -498,7 +506,7 @@ export function Sphere({
       document.removeEventListener("visibilitychange", onVisible);
       query?.removeEventListener("change", onMotion);
     };
-  }, [size, pitch, dot]);
+  }, [size, span, bleed, pitch, dot]);
 
   useEffect(() => {
     wake.current();
@@ -511,7 +519,7 @@ export function Sphere({
       data-mood={mood}
       data-tone={accent ? "accent" : undefined}
       data-testid={testId}
-      style={{ width: size, height: size }}
+      style={{ width: size + bleed * 2, height: size + bleed * 2, margin: -bleed }}
       aria-hidden="true"
     />
   );

@@ -26,7 +26,8 @@ export function presenceOf(state: VoiceState | null, badge: MicBadge | null, hin
   const hinted = hint !== null && badge.text === hint;
   if (speaking && !badge.problem && !hinted) return { text: "Speaking", mood: "speaking", accent: false };
   if (badge.look === "listening" || badge.look === "hold") return { text: badge.text, mood: "listening", accent: false };
-  return { text: badge.text, mood: badge.look === "muted" || badge.problem ? "muted" : "idle", accent: false };
+  if (badge.look === "muted") return { text: "Idle", mood: "muted", accent: false };
+  return { text: badge.text, mood: badge.problem ? "muted" : "idle", accent: false };
 }
 
 export function VoiceRow({ speaking, lead, after, children }: { speaking: boolean; lead?: ReactNode; after?: ReactNode; children: ReactNode }) {
@@ -77,7 +78,7 @@ export function VoiceRow({ speaking, lead, after, children }: { speaking: boolea
     >
       {lead}
       <div className="presence">
-        <Sphere size={40} pitch={4} dot={2} mood={presence.mood} accent={presence.accent} level={() => level.current} testId="presence-avatar" />
+        <Sphere size={40} span={38} pitch={4} dot={2} mood={presence.mood} accent={presence.accent} level={() => level.current} testId="presence-avatar" />
         <span className="presence-state" role="status" data-testid="voice-status" data-problem={badge?.problem || undefined} title={presence.text}>
           {presence.text}
         </span>

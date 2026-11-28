@@ -78,7 +78,7 @@ export function Preparation({ recap, compact = false }: { recap: RecapView; comp
   return (
     <section className="prep" data-testid="preparation" data-status={recap.status}>
       <div className="prep-column">
-        <Sphere size={240} pitch={10} dot={5.5} mood={failed ? "idle" : "preparing"} className="prep-sphere" />
+        <Sphere size={240} span={215} pitch={10} dot={5.5} mood={failed ? "idle" : "preparing"} className="prep-sphere" />
         <p className="prep-progress">{progress(recap, now)}</p>
         <div className="prep-card">
           <div className="prep-head">

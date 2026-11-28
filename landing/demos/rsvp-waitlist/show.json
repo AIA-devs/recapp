@@ -1,0 +1,731 @@
+{
+  "language": "English",
+  "requests": [
+    "Hey! I need an RSVP page for our supper club this Friday (Dec 4). It's the Larkspur Supper Club, rooftop dinner at 7:30pm, only 12 seats. People should leave their name and email and get a confirmation that they're in.\n\n10 people already said yes in our group chat, add them so it doesn't look empty: Maya Chen, Theo Okafor, Priya Raman, Jonas Weber, Lucía Ortega, Sam Whitfield, Hana Sato, Marcus Bell, Ingrid Larsen, Omar Haddad.\n\nKeep it a simple static page for now (plain HTML/CSS/JS, no server stuff), we'll put it on Vercel. Make it look really nice, it goes out to our list tomorrow morning.",
+    "Looks gorgeous. English please, my cofounder reads these too.\n\nNo server for now. Just keep the RSVPs in the browser so it works when I click through it tonight, we'll hook up a real backend next week.\n\nAnd when it's full, people should be able to join a waitlist instead and see their place in line.",
+    "Last thing: if someone cancels, the first person on the waitlist should get the seat automatically, and the page should show that it happened."
+  ],
+  "knowledge": [],
+  "product": {
+    "start": "node /home/orchestrator/.t3/worktrees/talkable/design-player-landing/landing/demos/rsvp-waitlist/serve.js",
+    "url": "http://127.0.0.1:4310/",
+    "portEnv": "PORT"
+  },
+  "brief": {
+    "title": "Larkspur Supper Club RSVP page with waitlist",
+    "summary": "There's a static RSVP page (index.html, styles.css, script.js) with a rooftop night design, a round table of 12 seats, and the 10 group-chat guests already seated. RSVPs, the waitlist and automatic promotion after a cancellation all work in the code, but everything is saved only in the visitor's own browser. None of it has been opened in a browser or tested, because every shell command in this session needed approval and none were run. Nothing is committed to git.",
+    "items": [
+      {
+        "request": "An RSVP page for the Larkspur Supper Club: rooftop dinner, Friday Dec 4 at 7:30pm, 12 seats",
+        "status": "not_verified",
+        "result": "The page shows the club name, 'A rooftop supper for twelve', the date, the time and 'On the rooftop'. It has a round table with 12 seats and a candle, and a counter of seats left. There's no street address, because none was given.",
+        "evidence": "Not checked. The page was never opened in a browser, and even a JavaScript syntax check couldn't run."
+      },
+      {
+        "request": "Guests leave their name and email and get a confirmation that they're in",
+        "status": "done_differently",
+        "result": "The form asks for name and email and checks both. After submitting, the page itself shows 'You're in, <first name>.' with the date and time. No email is sent to the guest or to you, and you don't receive the RSVPs anywhere.",
+        "evidence": "Not checked in a browser. Based on reading the code."
+      },
+      {
+        "request": "Add the 10 people from the group chat so the page doesn't look empty",
+        "status": "not_verified",
+        "result": "Maya Chen, Theo Okafor, Priya Raman, Jonas Weber, Lucía Ortega, Sam Whitfield, Hana Sato, Marcus Bell, Ingrid Larsen and Omar Haddad hold 10 seats. Their initials appear at the table and their full names in a guest list, so 2 seats are open.",
+        "evidence": "Not checked in a browser."
+      },
+      {
+        "request": "Make it look really nice",
+        "status": "not_verified",
+        "result": "Dark night-sky theme with twinkling stars, a flickering candle, gold and lavender accents and serif headings. The layout works on phones and on desktop.",
+        "evidence": "Never viewed. You said 'Looks gorgeous' after the first version, but no screenshot was taken during this session."
+      },
+      {
+        "request": "A plain HTML/CSS/JS static page with no server, to deploy on Vercel",
+        "status": "done",
+        "result": "Three plain files and no build step, ready to drop onto Vercel as a static site.",
+        "evidence": "Checked by reading the files. Not deployed."
+      },
+      {
+        "request": "Keep RSVPs in the browser so you can click through it tonight",
+        "status": "not_verified",
+        "result": "RSVPs, the waitlist and the current guest are saved in the browser's local storage and survive a reload. Adding ?reset to the URL clears the test data.",
+        "evidence": "Not checked in a browser."
+      },
+      {
+        "request": "When the table is full, people can join a waitlist and see their place in line",
+        "status": "not_verified",
+        "result": "Once all 12 seats are taken, the form becomes 'Join the waitlist' and tells the visitor what place they'd get ('you'll be 3rd in line'). After joining they see 'You're 2nd on the waitlist, <name>.' with a #2 badge. The table card shows how many people are waiting. Entering the same email again shows the existing place and doesn't add a duplicate.",
+        "evidence": "Not checked in a browser. Based on reading the code."
+      },
+      {
+        "request": "When someone cancels, the first person on the waitlist gets the seat automatically, and the page shows it",
+        "status": "not_verified",
+        "result": "The confirmation has 'Can't make it? Cancel my RSVP' with a Yes/Keep it check. When a seated guest cancels, the first person on the waitlist takes the seat and everyone behind moves up one place. A banner reads 'A seat opened up — <name> moved up from the waitlist', and that guest's seat gets a lavender ring. If the promoted guest enters their email again, they see 'You're in' with a 'moved up from the waitlist' badge. People on the waitlist can leave it the same way.",
+        "evidence": "Not checked in a browser. The waitlist order was checked only by reading the code."
+      }
+    ],
+    "decisions": [
+      {
+        "decision": "The guest gets an on-page confirmation, not an email",
+        "reason": "A static page with no server can't send email."
+      },
+      {
+        "decision": "The 10 group-chat guests can't cancel through the page",
+        "reason": "They have no email on file. To free one of their seats, delete their name from GUESTS in script.js."
+      },
+      {
+        "decision": "Guests are identified by email, and a repeat email shows the existing RSVP instead of adding a new one",
+        "reason": "Prevents duplicate seats or waitlist places, and lets someone come back to cancel."
+      },
+      {
+        "decision": "Added the 'RSVP for someone else' button and the ?reset URL parameter",
+        "reason": "So you can add several test guests from one browser and start over tonight."
+      },
+      {
+        "decision": "Cancelling asks 'Yes, cancel / Keep it' first",
+        "reason": "To prevent giving up a seat by accident."
+      },
+      {
+        "decision": "The promotion banner shows only the most recent move",
+        "reason": "Keeps the table card simple."
+      },
+      {
+        "decision": "Full guest names are shown on the public page",
+        "reason": "That's what was asked for. Shortening them to 'Maya C.' was offered but not done."
+      },
+      {
+        "decision": "No address on the page, only 'On the rooftop'",
+        "reason": "No address was given."
+      }
+    ],
+    "install": "Nothing to install. Needs only python3, or just open index.html in a browser.",
+    "notes": "All data lives in the browser's localStorage. To start from a clean state, open the page with ?reset added to the URL.",
+    "questions": [
+      {
+        "question": "Can we send this to the list tomorrow morning?",
+        "answer": "Not safely. Each visitor's browser keeps only its own RSVPs, so every guest would see '2 seats left' and get 'You're in', and you wouldn't receive any of the RSVPs. It needs the backend, or at least a form service like Formspree, before real guests use it."
+      },
+      {
+        "question": "Do guests get an email confirmation?",
+        "answer": "No. The confirmation is shown only on the page."
+      },
+      {
+        "question": "How do I free a seat held by one of the 10 group-chat guests?",
+        "answer": "Delete their name from the GUESTS list at the top of script.js. The first person on the waitlist then takes that seat."
+      },
+      {
+        "question": "How do I clear my test data?",
+        "answer": "Open the page with ?reset at the end of the URL."
+      },
+      {
+        "question": "Was it tested?",
+        "answer": "No. Shell commands needed approval and weren't run, so the page was never opened or syntax-checked during this work."
+      }
+    ],
+    "risks": [
+      "Nothing was run or viewed. A typo in the JavaScript could break the form entirely.",
+      "RSVPs are saved per browser, so guests can't see each other's RSVPs, the 12-seat limit doesn't hold across people, and you have no record of who signed up.",
+      "A promoted guest isn't told in any way other than coming back and entering their email again.",
+      "The promotion banner shows only the latest move and stays until that person cancels or the data is reset.",
+      "Full guest names are visible on a public page.",
+      "No street address on the page.",
+      "Changes are not committed to git."
+    ]
+  },
+  "points": [
+    {
+      "title": "Hi, I'm recapp",
+      "beats": [
+        {
+          "goto": "/",
+          "text": "Open the Larkspur RSVP page"
+        },
+        {
+          "say": "Hi, I'm recapp. When your coding agent is done, I show you what it built, instead of making you read about it. Here's a real one."
+        }
+      ]
+    },
+    {
+      "title": "What you asked for",
+      "visual": {
+        "template": "table",
+        "data": {
+          "title": "Three requests, three statuses",
+          "summary": "What the founder asked for in three messages, and the status each request got in the brief.",
+          "tables": [
+            {
+              "id": "requests",
+              "label": "Your requests",
+              "columns": [
+                {
+                  "id": "asked",
+                  "label": "You asked for"
+                },
+                {
+                  "id": "status",
+                  "label": "Status"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "rsvp",
+                  "cells": {
+                    "asked": "RSVP and confirmation"
+                  },
+                  "note": "Done differently: the confirmation is shown on the page, no email is sent."
+                },
+                {
+                  "id": "waitlist",
+                  "cells": {
+                    "asked": "Waitlist and place in line"
+                  },
+                  "note": "Written, but never opened in a browser by the agent."
+                },
+                {
+                  "id": "cancel",
+                  "cells": {
+                    "asked": "Cancelled seat to first in line"
+                  },
+                  "note": "Written, but never opened in a browser by the agent. The waitlist order was checked only by reading the code."
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "title": "Three messages, three requests",
+            "focus": [
+              "requests.asked"
+            ]
+          },
+          {
+            "apply": [
+              {
+                "table": "requests",
+                "update": "rsvp",
+                "cells": {
+                  "status": "Done differently"
+                }
+              }
+            ],
+            "focus": [
+              "requests#rsvp"
+            ]
+          },
+          {
+            "apply": [
+              {
+                "table": "requests",
+                "update": "waitlist",
+                "cells": {
+                  "status": "Not verified"
+                }
+              },
+              {
+                "table": "requests",
+                "update": "cancel",
+                "cells": {
+                  "status": "Not verified"
+                }
+              }
+            ],
+            "focus": [
+              "requests#waitlist",
+              "requests#cancel"
+            ],
+            "callout": [
+              {
+                "at": "requests#cancel",
+                "text": "Never opened in a browser"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "hover": {
+            "css": "h1"
+          },
+          "text": "Point at the page's title"
+        },
+        {
+          "say": "Last night an agent built this RSVP page for a rooftop supper club."
+        },
+        {
+          "show": 0,
+          "text": "The three requests"
+        },
+        {
+          "say": "You asked for three things. Here's what you got."
+        },
+        {
+          "show": 1,
+          "text": "RSVP: done differently"
+        },
+        {
+          "say": "RSVPs with a confirmation: done, a bit differently."
+        },
+        {
+          "show": 2,
+          "text": "Waitlist and cancellation: not verified"
+        },
+        {
+          "say": "The waitlist and the cancellation: not verified. The agent never opened the page, so let's click it for real."
+        }
+      ]
+    },
+    {
+      "title": "Filling the table",
+      "beats": [
+        {
+          "say": "Ten from the group chat are in. Two seats left."
+        },
+        {
+          "fill": {
+            "label": "Your name"
+          },
+          "value": "Elena Petrova",
+          "text": "Type Elena's name"
+        },
+        {
+          "fill": {
+            "label": "Email"
+          },
+          "value": "elena.petrova@gmail.com",
+          "text": "Type Elena's email"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Count me in"
+          },
+          "text": "Send Elena's RSVP"
+        },
+        {
+          "say": "Elena gets one, confirmed right on the page."
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "RSVP for someone else"
+          },
+          "text": "Start the next RSVP"
+        },
+        {
+          "fill": {
+            "label": "Your name"
+          },
+          "value": "Daniel Kim",
+          "text": "Type Daniel's name"
+        },
+        {
+          "fill": {
+            "label": "Email"
+          },
+          "value": "daniel.kim@fastmail.com",
+          "text": "Type Daniel's email"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Count me in"
+          },
+          "text": "Send Daniel's RSVP"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "RSVP for someone else"
+          },
+          "text": "Start the next RSVP"
+        },
+        {
+          "say": "Daniel took the last seat, so the form becomes a waitlist."
+        },
+        {
+          "fill": {
+            "label": "Your name"
+          },
+          "value": "Noah Fischer",
+          "text": "Type Noah's name"
+        },
+        {
+          "fill": {
+            "label": "Email"
+          },
+          "value": "noah@fischer.studio",
+          "text": "Type Noah's email"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Put me on the waitlist"
+          },
+          "text": "Put Noah on the waitlist"
+        },
+        {
+          "say": "Noah is first in line."
+        }
+      ]
+    },
+    {
+      "title": "Someone cancels",
+      "beats": [
+        {
+          "click": {
+            "role": "button",
+            "name": "RSVP for someone else"
+          },
+          "text": "Go back to the form"
+        },
+        {
+          "say": "Daniel can't make it, so he finds his RSVP and cancels."
+        },
+        {
+          "fill": {
+            "label": "Your name"
+          },
+          "value": "Daniel Kim",
+          "text": "Type Daniel's name"
+        },
+        {
+          "fill": {
+            "label": "Email"
+          },
+          "value": "daniel.kim@fastmail.com",
+          "text": "Type Daniel's email"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Put me on the waitlist"
+          },
+          "text": "Bring back Daniel's RSVP"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Can't make it? Cancel my RSVP"
+          },
+          "text": "Cancel Daniel's RSVP"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Yes, cancel"
+          },
+          "text": "Confirm the cancellation"
+        },
+        {
+          "say": "His seat goes straight to Noah, and the page says so."
+        }
+      ]
+    },
+    {
+      "title": "The rule behind it",
+      "visual": {
+        "template": "table",
+        "data": {
+          "title": "One list, in sign-up order",
+          "summary": "Ten seats are fixed in the code. Every RSVP joins one list: the first two are seated, the rest wait. A cancellation removes a row and everyone behind it moves up one.",
+          "tables": [
+            {
+              "id": "guests",
+              "label": "GUESTS",
+              "note": "The ten group-chat guests, hard-coded in script.js. They hold seats 1 to 10 and have no email on file, so they cannot cancel through the page.",
+              "ref": [
+                {
+                  "file": "script.js",
+                  "symbol": "GUESTS"
+                }
+              ],
+              "columns": [
+                {
+                  "id": "seat",
+                  "label": "seat",
+                  "align": "right"
+                },
+                {
+                  "id": "name",
+                  "label": "name"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "g1",
+                  "cells": {
+                    "seat": 1,
+                    "name": "Maya Chen"
+                  }
+                },
+                {
+                  "id": "g2",
+                  "cells": {
+                    "seat": 2,
+                    "name": "Theo Okafor"
+                  }
+                },
+                {
+                  "id": "g3",
+                  "cells": {
+                    "seat": 3,
+                    "name": "Priya Raman"
+                  }
+                },
+                {
+                  "id": "g4",
+                  "cells": {
+                    "seat": 4,
+                    "name": "Jonas Weber"
+                  }
+                },
+                {
+                  "id": "g5",
+                  "cells": {
+                    "seat": 5,
+                    "name": "Lucía Ortega"
+                  }
+                },
+                {
+                  "id": "g6",
+                  "cells": {
+                    "seat": 6,
+                    "name": "Sam Whitfield"
+                  }
+                },
+                {
+                  "id": "g7",
+                  "cells": {
+                    "seat": 7,
+                    "name": "Hana Sato"
+                  }
+                },
+                {
+                  "id": "g8",
+                  "cells": {
+                    "seat": 8,
+                    "name": "Marcus Bell"
+                  }
+                },
+                {
+                  "id": "g9",
+                  "cells": {
+                    "seat": 9,
+                    "name": "Ingrid Larsen"
+                  }
+                },
+                {
+                  "id": "g10",
+                  "cells": {
+                    "seat": 10,
+                    "name": "Omar Haddad"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "entries",
+              "label": "entries",
+              "note": "The list of RSVPs saved in this browser's localStorage under larkspur-rsvp-2026-12-04. The ten group-chat guests are not in it: they are fixed in GUESTS in script.js.",
+              "ref": [
+                {
+                  "file": "script.js",
+                  "symbol": "statusOf"
+                }
+              ],
+              "columns": [
+                {
+                  "id": "n",
+                  "label": "#",
+                  "align": "right"
+                },
+                {
+                  "id": "name",
+                  "label": "name"
+                },
+                {
+                  "id": "email",
+                  "label": "email"
+                },
+                {
+                  "id": "place",
+                  "label": "place",
+                  "sublabel": "from the position",
+                  "note": "Not stored: worked out from the row's position. The first OPEN_SEATS rows (two) are seated, the rest are on the waitlist."
+                }
+              ],
+              "rows": [
+                {
+                  "id": "elena",
+                  "cells": {
+                    "n": 1,
+                    "name": "Elena Petrova",
+                    "email": "elena.petrova@gmail.com",
+                    "place": "Seat 11"
+                  }
+                },
+                {
+                  "id": "daniel",
+                  "cells": {
+                    "n": 2,
+                    "name": "Daniel Kim",
+                    "email": "daniel.kim@fastmail.com",
+                    "place": "Seat 12"
+                  }
+                },
+                {
+                  "id": "noah",
+                  "cells": {
+                    "n": 3,
+                    "name": "Noah Fischer",
+                    "email": "noah@fischer.studio",
+                    "place": "Waitlist #1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "title": "Ten seats fixed in the code",
+            "focus": [
+              "guests"
+            ]
+          },
+          {
+            "title": "One list, in sign-up order",
+            "focus": [
+              "entries"
+            ]
+          },
+          {
+            "focus": [
+              "entries#elena",
+              "entries#daniel",
+              "entries#noah"
+            ],
+            "callout": [
+              {
+                "at": "entries#daniel",
+                "text": "First two: the last two seats"
+              },
+              {
+                "at": "entries#noah",
+                "text": "Everyone after: waitlist"
+              }
+            ]
+          },
+          {
+            "title": "Daniel cancels",
+            "apply": [
+              {
+                "table": "entries",
+                "delete": "daniel"
+              }
+            ],
+            "focus": [
+              "entries#daniel"
+            ]
+          },
+          {
+            "title": "Noah moves up",
+            "apply": [
+              {
+                "table": "entries",
+                "update": "noah",
+                "cells": {
+                  "n": 2,
+                  "place": "Seat 12"
+                }
+              }
+            ],
+            "focus": [
+              "entries#noah"
+            ],
+            "callout": [
+              {
+                "at": "entries#noah",
+                "text": "Moved up by position, no separate step"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "show": 0,
+          "text": "Ten seats fixed in the code"
+        },
+        {
+          "say": "Under the hood, ten seats are fixed in the code."
+        },
+        {
+          "show": 1,
+          "text": "One list, in sign-up order"
+        },
+        {
+          "say": "Every new RSVP goes into one list, in sign-up order."
+        },
+        {
+          "show": 2,
+          "text": "The first two are seated, the rest wait"
+        },
+        {
+          "say": "The first two get the last two seats. Everyone after them waits."
+        },
+        {
+          "show": 3,
+          "text": "Daniel is taken out"
+        },
+        {
+          "show": 4,
+          "text": "Noah moves up into seat twelve"
+        },
+        {
+          "say": "When Daniel cancels, his row goes, everyone behind moves up one, and Noah lands in seat twelve."
+        }
+      ]
+    },
+    {
+      "title": "Done differently",
+      "beats": [
+        {
+          "say": "The confirmation is on the page, not an email: a static page can't send one."
+        },
+        {
+          "say": "And RSVPs stay in each visitor's own browser: fine for tonight, but it needs a backend before it goes out."
+        }
+      ]
+    },
+    {
+      "title": "Your turn",
+      "beats": [
+        {
+          "say": "Your turn. It's real: click the page and try it."
+        },
+        {
+          "say": "Or ask me: what happens if two people cancel at once?"
+        }
+      ]
+    },
+    {
+      "title": "Anything to change?",
+      "beats": [
+        {
+          "say": "Anything you'd change? Say it. I'll write it down, and nothing changes until you send it."
+        }
+      ]
+    },
+    {
+      "title": "That's recapp",
+      "beats": [
+        {
+          "say": "That's recapp. When your agent is done, type /recapp in its thread."
+        }
+      ]
+    }
+  ]
+}
