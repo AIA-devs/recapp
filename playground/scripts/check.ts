@@ -174,6 +174,34 @@ async function place(page: Page): Promise<void> {
   expect("going back out removes the line", back !== null && (await line()) === null && (await drawn(page, "db")));
 }
 
+async function selectedSigns(page: Page): Promise<number> {
+  return page.evaluate(() => [...document.querySelectorAll(".rv-root .rv-sign-select, .rv-root .rv-sign-bracket")].filter((element) => element.closest('[visibility="hidden"]') === null && element.getBoundingClientRect().width > 0).length);
+}
+
+async function agent(page: Page): Promise<void> {
+  await page.goto("about:blank");
+  await open(page, "#/s/flow/playground/clickable-nodes?step=1&theme=light&layout=diagram&size=fit");
+  const line = async () => ((await page.locator('[data-testid="place"]').count()) === 0 ? null : await text(page, '[data-testid="place"]'));
+  const options = await page.locator('[data-testid="agent-pick"] option').allTextContents();
+  expect("the stand-in for the agent lists the objects of the step and marks those that can be entered", options.some((option) => option.includes("Orders API · api") && option.includes("can be entered")) && options.some((option) => option.includes("Events · queue") && !option.includes("can be entered")), options.slice(0, 4).join(" | "));
+  await page.selectOption('[data-testid="agent-pick"]', "api");
+  await page.click('[data-testid="agent-show"]');
+  await page.waitForTimeout(700);
+  const inside = await line();
+  expect("the agent shows a node with an inside: the inner picture and the place line appear", (await drawn(page, "handler")) && !(await drawn(page, "db")) && inside?.startsWith('The viewer is looking inside "Orders API" in the picture') === true && inside.endsWith("The viewer opened it."), inside ?? "no line");
+  expect("the agent's showing asks nothing", (await page.locator('[data-testid="ask"]').count()) === 0);
+  await page.click('[data-testid="agent-back"]');
+  await page.waitForTimeout(700);
+  expect("the picture is put back after the agent opened a node", (await drawn(page, "db")) && !(await drawn(page, "handler")) && (await line()) === null && (await selectedSigns(page)) === 0);
+  await page.selectOption('[data-testid="agent-pick"]', "queue");
+  await page.click('[data-testid="agent-show"]');
+  await page.waitForTimeout(700);
+  expect("the agent shows a plain node: it is selected and pointed at, and nothing is entered", (await selectedSigns(page)) > 0 && (await drawn(page, "db")) && (await line()) === null && (await page.locator('[data-testid="ask"]').count()) === 0);
+  await page.click('[data-testid="agent-back"]');
+  await page.waitForTimeout(700);
+  expect("the picture is put back after the agent pointed", (await selectedSigns(page)) === 0 && (await drawn(page, "db")));
+}
+
 async function main(): Promise<void> {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -205,6 +233,7 @@ async function main(): Promise<void> {
   await clicks(page);
   await templateClicks(page);
   await place(page);
+  await agent(page);
 
   await open(page, "#/s/flow/order-emails?step=4&t=1500");
   expect("a link opens the step and the moment", (await text(page, '[data-testid="ref"]')).includes("flow/order-emails step 4") && (await text(page, '[data-testid="clock"]')).startsWith("1.50s"));

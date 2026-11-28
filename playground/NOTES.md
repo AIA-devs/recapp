@@ -149,6 +149,32 @@ Five faults seen on screen after selection, clickable nodes and the soft passage
 - **When the hover note goes.** Section 10 says only "Resting the pointer on an object for 400 ms shows its `note`." Built: the note goes with the hover when the pointer leaves the object, and also when the picture changes under a still pointer: a step change, entering a node (by click, key or `point`), going back, or `clearPoint` closing what it opened. It comes back 400 ms after the pointer next moves onto an object. Proposed, after that sentence: "The note goes away when the pointer leaves the object and when the picture changes under it: a step change, opening or closing a node. It shows again when the pointer next rests on an object."
 - **Where the hover note goes.** Section 13 already says the note is placed as callouts are. It now is: the callout search places it, without a leader, so it may sit on any side of its object, not only above. Nothing to change in the contract.
 
+### The agent shows a component: `open` from code, and `select` and `point` as the agent uses them (2026-11-28)
+
+When the viewer asks the agent "tell me about this component", the agent selects the component, or goes into it if it can be entered, and talks about it. There was no call that opens a node the way the viewer's click does. Built on this branch: `viz.open` in `visuals/src/runtime/viewer.ts` and `viz.ts`, the reason `"no-inside"` in `core/selection.ts`, tests in `visuals/test/agent.test.ts` and, for the four templates, `agentChecks` in `visuals/test/selection-rig.ts`. The playground shows a stand-in for it under the stage (`playground/src/ask/AgentShows.tsx`). Against `visuals/SPEC.md` 0.31:
+
+- **Section 11, the table of members**, after `viz.getPlace()` (or after `viz.getSelection()`):
+
+  | Member | Meaning |
+  |---|---|
+  | `viz.open(id)` | Open the node `id` in the view as the viewer's click on it does: that node and every node that contains it are open, the camera fits it in 400 ms of real time, and it becomes the selection. `viz.open(null)` closes what the view opened and returns the picture and the camera to the step's own. Not part of the step state: the next `setStep` discards it, as it discards the viewer's view |
+
+- **Section 11, "Ids in `select`, `point` and `fit`"** becomes "Ids in `select`, `point`, `fit` and `open`", and the sentence on what they return: "The four methods return `{ applied: string[], skipped: { id: string, reason: "unknown" | "hidden" | "no-inside" }[] }` and never throw because of an id." Add: "`open` takes one id or `null`. It skips an unknown id as `"unknown"`, an object that is not a node with `inside` as `"no-inside"`, and a node that is not visible at the step as `"hidden"`. A node counts as visible for `open` when the viewer could reach it at this step by opening or closing nodes in the view, as for `describeElement`: an inner node of a closed node can be opened, and so can a node outside the node the step opened. `open(null)` returns empty lists."
+- **Section 10, "The view"**, add after the sentence on `point`: "`open(id)` changes the view as the viewer's click on the node does: ids that stop being drawn are dropped from the selection, the selection becomes the node, and `select` fires once if the payload changed, then `place` if the place changed. It removes the pointing and its bubble; what an earlier `point` opened is then kept, and `clearPoint` no longer closes it. On the node that is already the innermost one open, it only makes the node the selection. `open(null)` closes what the view opened, what `point` opened included, removes the pointing, drops the ids that stop being drawn and moves the camera back to the step's value."
+- **Section 10, "The place"** (the paragraph proposed above): `byViewer` is `true` after `open` when the innermost open node differs from the step's own, as after the viewer's click: the product cannot tell the agent's opening from the viewer's, and does not need to, since the viewer sees the same picture either way.
+- **Section 11, `interact`**: "Not fired for calls made from code" stays and covers `open`.
+- **Section 12, `onSelect`**: "`onSelect` is not called on step changes, on `select()` from code, or when the selection becomes empty" becomes "… on step changes, on `select()` or `open()` from code, or when the selection becomes empty".
+- **Section 5, "The viewer"**, add at the end: "Code opens a node in the view with `viz.open` (section 11)."
+
+**Settled while checking `select` and `point` for the agent** (no change to the code was needed; tests in all four templates):
+
+- `select([id])` on a drawn object draws the selection, fires `select` once with the full payload of section 10 (the same as `describeElement` gives for that object at that step), and fires no `interact` and calls no `onSelect`. On an inner object of a closed node it is skipped as `"hidden"` and opens nothing.
+- **`select` does not move the camera.** After a zoom, an object outside the camera's view is selected but stays unseen. The contract's camera rules for `select` stay; the agent that wants it seen calls `point([id], { zoom: true })` with it, or `fit([id])`. Proposed, in the row of `select`: "It does not move the camera; with `point(ids, { zoom: true })` the agent brings the objects into view."
+- `point([id], { zoom: true })` brings the object into view, draws the halo and the bubble, and leaves the selection and its events alone; `clearPoint()` returns the camera to where it was.
+- A step change removes the pointing and discards what `open` opened, and the selection follows the rules of section 10 for the new step.
+
+**What the product's agent does** (platform): for a node with `inside` that the viewer asks about, `viz.open(id)`; for anything else `viz.select([id])` then `viz.point([id], { zoom: true })`; when the show goes on, `mounted.goTo(step, { animate: false })` with the current step, or `viz.clearPoint()`, `viz.open(null)` and `viz.clearSelection()` to put the picture back without a step change.
+
 ## Found while building the playground
 
 None yet.
