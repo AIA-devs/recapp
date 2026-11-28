@@ -25,3 +25,10 @@ export function recordedText(request: string, understood: string): string {
   if (meant === "" || meant === asked) return asked;
   return `${asked}\n\n${UNDERSTOOD} ${meant}`;
 }
+
+export function changeParts(text: string): { request: string; understood: string } {
+  const mark = `\n\n${UNDERSTOOD} `;
+  const at = text.indexOf(mark);
+  if (at === -1) return { request: text, understood: "" };
+  return { request: text.slice(0, at), understood: text.slice(at + mark.length) };
+}

@@ -25,9 +25,9 @@ function tools(live: FakeLivePage | null, moment: Moment = at) {
 test("offers the answer tools under the recapp server", () => {
   assert.deepEqual(
     TOOLS.map((tool) => tool.name),
-    ["look_at_page", "act_on_page", "point_at_moment", "point_at_visual", "continue_show", "record_change"],
+    ["look_at_page", "act_on_page", "point_at_moment", "point_at_visual", "continue_show", "record_change", "edit_change", "remove_change"],
   );
-  assert.deepEqual(allowedToolNames(), ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__continue_show", "mcp__recapp__record_change"]);
+  assert.deepEqual(allowedToolNames(), ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__continue_show", "mcp__recapp__record_change", "mcp__recapp__edit_change", "mcp__recapp__remove_change"]);
 });
 
 test("continue_show lets the show go on once the reply is said, and is refused where nobody can go on", async () => {

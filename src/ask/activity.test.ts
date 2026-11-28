@@ -7,6 +7,8 @@ import { allowedToolNames } from "./tools.js";
 
 test("a tool call of the copy becomes what the viewer is told", () => {
   assert.equal(activityOf("mcp__recapp__record_change"), "change");
+  assert.equal(activityOf("mcp__recapp__edit_change"), "edit");
+  assert.equal(activityOf("mcp__recapp__remove_change"), "remove");
   assert.equal(activityOf("mcp__recapp__look_at_page"), "page");
   assert.equal(activityOf("mcp__recapp__act_on_page"), "page");
   assert.equal(activityOf("mcp__recapp__point_at_moment"), "thinking");
@@ -15,7 +17,7 @@ test("a tool call of the copy becomes what the viewer is told", () => {
   assert.equal(activityOf("TodoWrite"), "thinking");
   assert.equal(activityOf("mcp__other__record_change"), "thinking");
   for (const tool of allowedToolNames()) assert.ok(activityOf(tool) in ACTIVITY_LABELS, tool);
-  assert.deepEqual(ACTIVITY_LABELS, { change: "Writing down your change", page: "Trying it on the page", visual: "Showing it on the diagram", code: "Checking the code", thinking: "Thinking" });
+  assert.deepEqual(ACTIVITY_LABELS, { change: "Writing down your change", edit: "Updating your change", remove: "Removing your change", page: "Trying it on the page", visual: "Showing it on the diagram", code: "Checking the code", thinking: "Thinking" });
 });
 
 test("the stream announces a tool call when it starts, before its input is written", () => {

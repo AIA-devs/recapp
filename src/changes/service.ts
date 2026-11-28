@@ -18,7 +18,7 @@ import { OUTCOME_SCHEMA, outcomePrompt, portVariable, readOutcomes } from "./pro
 import { MAX_CHANGES, MAX_SEND } from "./request.js";
 import { differences, sentPrompt, type Reviewed, type WorkSettings } from "./review.js";
 import { isSendable } from "./shape.js";
-import { ALREADY_NOTED, NOTED_RESULT, recordArguments } from "./tool.js";
+import { ALREADY_NOTED, changeId, EDITED_RESULT, editArguments, editedText, noSuchChange, NOTED_RESULT, recordArguments, REMOVED_RESULT, SENT_CHANGE } from "./tool.js";
 import type { ChangeRequest, ChangeUpdate, RunningWork, WorkRun } from "./types.js";
 
 export const WORK_TIMEOUT_MS = 20 * 60 * 1000;
@@ -177,6 +177,36 @@ export class ChangeService {
       return { text: message(error), isError: true };
     }
     return { text: NOTED_RESULT, isError: false };
+  }
+
+  async amend(recapId: string, question: Question, args: Record<string, unknown>): Promise<ToolResult> {
+    if (question.status !== "answering") return { text: "This answer is over, so nothing can be changed from it.", isError: true };
+    try {
+      const edit = editArguments(args);
+      const change = await this.answerable(recapId, edit.id);
+      await this.edit(recapId, change.id, editedText(change.text, edit));
+    } catch (error) {
+      return { text: message(error), isError: true };
+    }
+    return { text: EDITED_RESULT, isError: false };
+  }
+
+  async discard(recapId: string, question: Question, args: Record<string, unknown>): Promise<ToolResult> {
+    if (question.status !== "answering") return { text: "This answer is over, so nothing can be removed from it.", isError: true };
+    try {
+      const change = await this.answerable(recapId, changeId(args));
+      await this.remove(recapId, change.id);
+    } catch (error) {
+      return { text: message(error), isError: true };
+    }
+    return { text: REMOVED_RESULT, isError: false };
+  }
+
+  private async answerable(recapId: string, id: string): Promise<ChangeRequest> {
+    const change = (await this.book(recapId)).get(id);
+    if (!change) throw new Error(noSuchChange(id));
+    if (!isSendable(change)) throw new Error(SENT_CHANGE);
+    return change;
   }
 
   async add(recapId: string, text: string, at: Moment, onLive = false): Promise<ChangeRequest> {

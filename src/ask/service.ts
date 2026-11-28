@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { AgentAdapter, ToolServer } from "../agents/types.js";
+import type { CurrentChange } from "../changes/current.js";
 import type { Recap } from "../recap.js";
 import { activityOf } from "./activity.js";
 import { QuestionBook } from "./book.js";
@@ -62,6 +63,9 @@ export interface AskExtension {
   ready(recapId: string): Promise<void>;
   initialEvents(recapId: string): HubEvent[];
   recordChange(recapId: string, question: Question, live: LivePage | null, args: Record<string, unknown>): Promise<ToolResult>;
+  editChange(recapId: string, question: Question, args: Record<string, unknown>): Promise<ToolResult>;
+  removeChange(recapId: string, question: Question, args: Record<string, unknown>): Promise<ToolResult>;
+  currentChanges(recapId: string): Promise<CurrentChange[]>;
 }
 
 interface Active {
@@ -106,6 +110,7 @@ export class AskService {
   private readonly active = new Map<string, Active>();
   private readonly silenced = new Set<string>();
   private extension: AskExtension | null = null;
+  private readonly toldChanges = new Map<string, string>();
 
   constructor(private readonly options: AskServiceOptions) {
     this.hub = new EventHub(options.streamsPerRecap, options.maxStreams);
@@ -338,6 +343,7 @@ export class AskService {
 
       const live = this.liveFor(recapId);
       const visuals = showVisuals(recap.presentation, await (this.options.describe ?? libraryDescribe)().catch(() => null));
+      const extension = this.extension;
       const tools = new AnswerTools({
         live,
         at: question.at,
@@ -353,8 +359,13 @@ export class AskService {
         onGoOn: () => {
           if (question.status === "answering") question.goOn = true;
         },
-        onRecordChange: this.extension ? (args) => (this.extension as AskExtension).recordChange(recapId, question, live, args) : undefined,
+        onRecordChange: extension ? (args) => extension.recordChange(recapId, question, live, args) : undefined,
+        onEditChange: extension ? (args) => extension.editChange(recapId, question, args) : undefined,
+        onRemoveChange: extension ? (args) => extension.removeChange(recapId, question, args) : undefined,
       });
+      const listed = extension ? await extension.currentChanges(recapId).catch(() => null) : null;
+      const told = listed === null ? null : `${copyId}\n${JSON.stringify(listed)}`;
+      const changes = told !== null && this.toldChanges.get(recapId) !== told ? listed : null;
       const token = randomBytes(32).toString("hex");
       const abort = new AbortController();
       const speechStop = question.speech && !this.silenced.delete(questionId) ? new AbortController() : null;
@@ -363,7 +374,7 @@ export class AskService {
       const outline = !book.session.outlined;
       let streamed = false;
       try {
-        const result = await adapter.stream(recap.session, questionPrompt(recap, question.text, question.at, live ? statusOf(live) : null, { outline, visuals }), {
+        const result = await adapter.stream(recap.session, questionPrompt(recap, question.text, question.at, live ? statusOf(live) : null, { outline, visuals, changes }), {
           copyId,
           model: recap.options.model ?? undefined,
           toolServers: { [TOOL_SERVER]: this.options.toolServer },
@@ -385,6 +396,7 @@ export class AskService {
           },
         });
         streamed = true;
+        if (listed !== null) this.toldChanges.set(recapId, `${result.copyId}\n${JSON.stringify(listed)}`);
         if (speech) await Promise.race([speech.end(), new Promise((resolve) => setTimeout(resolve, SPEECH_TAIL_MS).unref())]).catch(() => {});
         book.session.copyId = result.copyId;
         if (outline) book.session.outlined = true;

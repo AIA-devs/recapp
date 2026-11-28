@@ -6,6 +6,7 @@ import { livePage } from "../ask/live.js";
 import { notReady, parseQuestion, RequestError, type AskRoutes } from "../ask/routes.js";
 import type { LivePageSource, RecapSource } from "../ask/service.js";
 import type { Recap, RecapOptions, RecapScope } from "../recap.js";
+import { currentChanges } from "./current.js";
 import { changeTextFrom, reviewedFrom } from "./request.js";
 import { ChangeRefusal, ChangeService } from "./service.js";
 
@@ -86,6 +87,9 @@ export function changeRoutes(options: ChangeRoutesOptions): ChangeRoutes {
     ready: (recapId) => service.ready(recapId),
     initialEvents: (recapId) => service.initialEvents(recapId),
     recordChange: (recapId, question, live, args) => service.record(recapId, question, live, args),
+    editChange: (recapId, question, args) => service.amend(recapId, question, args),
+    removeChange: (recapId, question, args) => service.discard(recapId, question, args),
+    currentChanges: async (recapId) => currentChanges(await service.list(recapId)),
   });
   process.once("exit", () => service.stopAll());
   void service.recover().catch((error: unknown) => console.error("Could not look for change requests left in progress:", error));
