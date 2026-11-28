@@ -1,0 +1,14 @@
+{
+  "name": "chisty-dom",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The landing page of a small flat-cleaning service.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "reset": "node reset.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
