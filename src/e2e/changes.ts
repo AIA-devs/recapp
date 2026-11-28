@@ -345,7 +345,7 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
       log(`changes: one "Back to the show" control is on screen, ${inControls ? "beside the player's controls" : "in the live frame"}`);
       await shoot(page, "changes-06-back-to-show.png");
       await backs.click();
-      await page.waitForTimeout(600);
+      await page.locator('[data-testid="player"][data-status="playing"]').waitFor({ timeout: 10_000 }).catch(() => {});
       const resumed = await page.locator('[data-testid="player"]').getAttribute("data-status");
       expect(resumed === "playing", `"Back to the show" after a change's moment left the show ${resumed}`);
       if (resumed === "playing") await page.click('[data-testid="play"]');

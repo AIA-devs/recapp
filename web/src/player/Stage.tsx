@@ -11,12 +11,13 @@ export interface Viewport {
   height: number;
 }
 
-export function Stage({ layout, viewport, screen, side }: { layout: StageLayout; viewport: Viewport; screen: ReactNode; side: ReactNode }) {
+export function Stage({ layout, viewport, screen, side, veil = null }: { layout: StageLayout; viewport: Viewport; screen: ReactNode; side: ReactNode; veil?: ReactNode }) {
   const style = { "--frame-ratio": viewport.width / viewport.height } as CSSProperties;
   return (
     <div className="stage" data-layout={layout} style={style} data-testid="stage">
       {layout !== "diagram" && <div className="stage-cell stage-screen">{screen}</div>}
       {side !== null && <div className="stage-cell stage-side">{side}</div>}
+      {veil}
     </div>
   );
 }

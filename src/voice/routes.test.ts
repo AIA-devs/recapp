@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sampleRecap } from "../ask/testing.js";
 import type { Recap } from "../recap.js";
+import { BRIDGE_LINES } from "./bridge.js";
 import { fakeVoice } from "./fake.js";
+import { refersTo } from "./route.js";
 import { HEARD_KEPT, heardFolder } from "./heard.js";
 import { MAX_RECORDING_BYTES, recordingType, voiceRoutes } from "./routes.js";
 import type { VoiceProvider } from "./types.js";
@@ -20,8 +22,8 @@ after(() => {
   }
 });
 
-async function setup(voice: () => Promise<VoiceProvider | null>, clock?: () => number, debug?: { home: string }, recap: Recap = sampleRecap()) {
-  const routes = voiceRoutes({ store: { get: (id) => (id === "abcd1234" ? recap : null) }, voice, now: clock, debug: () => debug !== undefined, home: debug?.home });
+async function setup(voice: () => Promise<VoiceProvider | null>, clock?: () => number, debug?: { home: string }, recap: Recap = sampleRecap(), more: Partial<Parameters<typeof voiceRoutes>[0]> = {}) {
+  const routes = voiceRoutes({ store: { get: (id) => (id === "abcd1234" ? recap : null) }, voice, now: clock, debug: () => debug !== undefined, home: debug?.home, ...more });
   const server = createServer((req, res) => {
     void routes(req, res).then((handled) => {
       if (!handled) {
@@ -156,4 +158,61 @@ test("recordings are kept for examination only when asked for, the last ten of t
   } finally {
     await rm(home, { recursive: true, force: true });
   }
+});
+
+test("the lines that lead back to the show are spoken once in the recap's voice and kept with it", async () => {
+  const home = await mkdtemp(join(tmpdir(), "recapp-bridge-"));
+  try {
+    const recap = sampleRecap();
+    recap.narration = { provider: "fake", model: "tone", voiceId: "river", characters: 10, clips: [{ pointIndex: 0, beatIndex: 1, file: `${"a".repeat(64)}.wav`, durationMs: 900 }] };
+    const asked: string[] = [];
+    let spokenTimes = 0;
+    const saved: Recap[] = [];
+    const voiceFor = async (voiceId: string): Promise<VoiceProvider> => {
+      asked.push(voiceId);
+      const voice = fakeVoice({}, voiceId);
+      return {
+        ...voice,
+        async speak(text, options) {
+          spokenTimes++;
+          return voice.speak(text, options);
+        },
+      };
+    };
+    const { base } = await setup(async () => null, undefined, { home }, recap, { voiceFor, store: { get: (id) => (id === "abcd1234" ? recap : null), save: async (changed) => void saved.push(structuredClone(changed)) } });
+    const first = (await (await fetch(`${base}/abcd1234/voice/bridge`)).json()) as { lines: { file: string; durationMs: number; text: string; words?: { text: string }[] }[] };
+    assert.deepEqual(first.lines.map((line) => line.text), [...BRIDGE_LINES]);
+    assert.ok(first.lines.every((line) => /^[a-f0-9]{64}\.wav$/.test(line.file) && line.durationMs > 0 && (line.words?.length ?? 0) > 0));
+    assert.deepEqual(asked, ["river"]);
+    assert.equal(spokenTimes, BRIDGE_LINES.length);
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0]?.bridge?.voiceId, "river");
+    assert.ok(first.lines.every((line) => refersTo(recap, [], line.file)));
+    const second = (await (await fetch(`${base}/abcd1234/voice/bridge`)).json()) as typeof first;
+    assert.deepEqual(second, first);
+    assert.equal(spokenTimes, BRIDGE_LINES.length);
+    recap.narration.voiceId = "brian";
+    await fetch(`${base}/abcd1234/voice/bridge`);
+    assert.deepEqual(asked, ["river", "brian"]);
+    assert.equal(recap.bridge?.voiceId, "brian");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("a recap without a narration, or in another language, gets no line and nothing is spoken", async () => {
+  let asked = 0;
+  const voiceFor = async () => {
+    asked++;
+    return fakeVoice({});
+  };
+  const silent = await setup(async () => null, undefined, undefined, sampleRecap(), { voiceFor });
+  assert.deepEqual(await (await fetch(`${silent.base}/abcd1234/voice/bridge`)).json(), { lines: [] });
+  const russian = sampleRecap();
+  russian.options.language = "Russian";
+  russian.narration = { provider: "fake", model: "tone", voiceId: "river", characters: 10, clips: [{ pointIndex: 0, beatIndex: 1, file: `${"a".repeat(64)}.wav`, durationMs: 900 }] };
+  const other = await setup(async () => null, undefined, undefined, russian, { voiceFor });
+  assert.deepEqual(await (await fetch(`${other.base}/abcd1234/voice/bridge`)).json(), { lines: [] });
+  assert.equal(asked, 0);
+  assert.equal((await fetch(`${other.base}/00000000/voice/bridge`)).status, 404);
 });
