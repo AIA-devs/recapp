@@ -988,6 +988,8 @@
         }, 0);
     }
     const place = () => ({ url: location.pathname + location.search + location.hash, title: document.title });
+    let touched = null;
+    const sealed = () => `${place().url}\n${outline().replace(/ \[focused\]/g, "")}`;
     const OUTLINE_LEAVES = new Set(["button", "link", "heading", "textbox", "searchbox", "combobox", "checkbox", "radio", "img", "option", "slider", "spinbutton", "switch", "tab", "menuitem", "progressbar", "separator"]);
     const OUTLINE_SKIPPED = new Set(["paragraph", "strong", "emphasis", "code", "time", "mark", "subscript", "superscript", "term", "definition", "deletion", "insertion", "blockquote", "caption", "document", "presentation", "rowgroup", "generic"]);
     function outline() {
@@ -1046,6 +1048,7 @@
         return out.length > config.outlineLimit ? `${out.slice(0, config.outlineLimit)}\n… (the page goes on)` : out;
     }
     async function act(step, pace, id, keyGapMs, result) {
+        touched = null;
         const startedAt = performance.now();
         if (result)
             view.watchChanges();
@@ -1132,6 +1135,11 @@
             }
             case "ping":
                 return {};
+            case "touched": {
+                const before = touched;
+                touched = null;
+                return { before, now: sealed() };
+            }
             default:
                 throw fail("unsupported", "The page's driver does not know this command");
         }
@@ -1263,6 +1271,8 @@
         window.addEventListener(type, (event) => {
             if (!event.isTrusted)
                 return;
+            if (type !== "wheel" && touched === null)
+                touched = sealed();
             const press = event instanceof KeyboardEvent ? { key: event.key, shiftKey: event.shiftKey, altKey: event.altKey, ctrlKey: event.ctrlKey, metaKey: event.metaKey, repeat: event.repeat } : undefined;
             tell({ event: "viewer", input: VIEWER_INPUTS[type], ...(press ? { press } : {}) });
         }, { capture: true, passive: true });
