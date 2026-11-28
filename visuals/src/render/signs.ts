@@ -22,7 +22,6 @@ export const SIGN = {
 } as const;
 
 const REACH = 1e5;
-let layers = 0;
 
 export const SIGN_CSS = `
 .rv-root .rv-sign path { fill: none; }
@@ -162,8 +161,8 @@ class Band {
   private readonly line: SVGPathElement;
   private readonly cut: SVGPathElement;
 
-  constructor(doc: Document, parent: Element, id: string, kind: BandKind) {
-    const mask = make(doc, "mask", { id, maskUnits: "userSpaceOnUse", x: -REACH, y: -REACH, width: 2 * REACH, height: 2 * REACH }, parent);
+  constructor(doc: Document, parent: Element, defs: Element, id: string, kind: BandKind) {
+    const mask = make(doc, "mask", { id, maskUnits: "userSpaceOnUse", x: -REACH, y: -REACH, width: 2 * REACH, height: 2 * REACH }, defs);
     make(doc, "rect", { x: -REACH, y: -REACH, width: 2 * REACH, height: 2 * REACH, fill: "white" }, mask);
     this.cut = make(doc, "path", { class: "rv-band-cut" }, mask);
     this.root = make(doc, "g", { mask: `url(#${id})` }, parent);
@@ -218,13 +217,17 @@ export class SignLayer {
   private readonly coverMask: SVGMaskElement;
   private readonly coverPaths: SVGPathElement[] = [];
 
+  private readonly defs: SVGDefsElement;
+
   constructor(
     private readonly doc: Document,
     parent: Element,
+    id: string,
   ) {
-    this.id = `rv-signs-${String(++layers)}`;
+    this.id = id;
     this.root = make(doc, "g", { class: "rv-signs" }, parent);
-    this.coverMask = make(doc, "mask", { id: `${this.id}-covers`, maskUnits: "userSpaceOnUse", x: -REACH, y: -REACH, width: 2 * REACH, height: 2 * REACH }, this.root);
+    this.defs = make(doc, "defs", {}, this.root);
+    this.coverMask = make(doc, "mask", { id: `${this.id}-covers`, maskUnits: "userSpaceOnUse", x: -REACH, y: -REACH, width: 2 * REACH, height: 2 * REACH }, this.defs);
     make(doc, "rect", { x: -REACH, y: -REACH, width: 2 * REACH, height: 2 * REACH, fill: "white" }, this.coverMask);
     this.shapesRoot = make(doc, "g", { class: "rv-sign-shapes" }, this.root);
     this.backRoot = make(doc, "g", { class: "rv-back" }, this.root);
@@ -238,7 +241,7 @@ export class SignLayer {
     if (!view) {
       const root = make(this.doc, "g", { class: "rv-sign" }, this.shapesRoot);
       const outline = make(this.doc, "g", { class: "rv-sign-outline" }, root);
-      const band = (kind: BandKind) => new Band(this.doc, outline, `${this.id}-${String(i)}-${kind}`, kind);
+      const band = (kind: BandKind) => new Band(this.doc, outline, this.defs, `${this.id}-${String(i)}-${kind}`, kind);
       view = {
         root,
         outline,

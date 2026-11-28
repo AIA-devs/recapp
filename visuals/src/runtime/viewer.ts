@@ -134,6 +134,7 @@ export class Viewer {
     private readonly signParent: Element,
     tipParent: Element,
     measure: Measure,
+    private readonly idPrefix = "rv",
   ) {
     this.marquee = new Marquee(doc, tipParent);
     this.noteTip = new Tip(doc, tipParent, measure, "note");
@@ -646,7 +647,7 @@ export class Viewer {
     this.last = { view, at, camera, viewport, shapes: null };
     if (this.signsView !== view) {
       this.signs?.root.remove();
-      this.signs = new SignLayer(this.doc, this.signParent);
+      this.signs = new SignLayer(this.doc, this.signParent, `${this.idPrefix}s-sign`);
       this.signsView = view;
     }
     const project = (p: Spot) => toScreen(camera, viewport, p.x, p.y);
