@@ -4,7 +4,7 @@ import { questionFor } from "../ask/question";
 import { formatRef, routeOfRef, type Ref } from "../data/address";
 import { checkEntry, type EntryCheck } from "../data/check";
 import type { SceneEntry } from "../data/scenes";
-import type { LibrarySelection, MountedVisual } from "../product/library";
+import type { LibraryPlace, LibrarySelection, MountedVisual } from "../product/library";
 import { PlayerTop } from "../product/PlayerTop";
 import { BrowserFrame, Stage, VIEWPORT } from "../product/Stage";
 import { VisualView, type VisualSource } from "../product/VisualView";
@@ -57,6 +57,7 @@ export function Player({ entry, start }: { entry: SceneEntry; start: Ref | null 
   const version = useTransportVersion(transport);
   const [action, setAction] = useState<string | null>(null);
   const [selected, setSelected] = useState<LibrarySelection | null>(null);
+  const [place, setPlace] = useState<LibraryPlace | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [canvas, setCanvas] = useState<{ width: number; height: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -203,7 +204,7 @@ export function Player({ entry, start }: { entry: SceneEntry; start: Ref | null 
                     </div>
                   </BrowserFrame>
                 }
-                side={source ? <VisualView key={entry.id} source={source} scheme={view.scheme} skin={view.skin} onMounted={setMounted} onSelect={setSelected} onInteract={pause} /> : <Unavailable check={check} loading={libraryState.status === "loading"} failed={libraryState.status === "failed" ? libraryState.reason : null} />}
+                side={source ? <VisualView key={entry.id} source={source} scheme={view.scheme} skin={view.skin} onMounted={setMounted} onSelect={setSelected} onInteract={pause} onPlace={setPlace} /> : <Unavailable check={check} loading={libraryState.status === "loading"} failed={libraryState.status === "failed" ? libraryState.reason : null} />}
               />
             </PlayerTop>
           </div>
@@ -216,6 +217,9 @@ export function Player({ entry, start }: { entry: SceneEntry; start: Ref | null 
               </p>
             )}
           </div>
+          <p className="place-line" title="Where the viewer is inside the picture, as the library tells the product. The product sends it with a question.">
+            {place && <span data-testid="place">{place.text}</span>}
+          </p>
           <StepStrip transport={transport} steps={steps} step={step} />
           <Scrubber transport={transport} step={step} />
           <Controls transport={transport} step={step} playing={playing} autoplay={view.autoplay} rate={view.rate} onAutoplay={(autoplay) => setView({ autoplay })} onRate={(rate) => setView({ rate })}>
