@@ -1,4 +1,4 @@
-import type { Acted, Command, DriverEvent, FailureCode, Found, Pace, Seen, SerializedPage, Step, Target } from "../protocol.js";
+import type { Acted, Command, DriverEvent, FailureCode, Found, Limit, NativeList, Pace, Seen, SerializedPage, Step, Target } from "../protocol.js";
 
 export interface DriverConfig {
   protocol: number;
@@ -537,7 +537,9 @@ export function driver(config: DriverConfig): void {
     hoverOver(hit, point);
     mouse(hit, "pointerdown", point, true);
     if (mouse(hit, "mousedown", point)) {
-      const focus = focusTarget(hit) ?? focusTarget(el);
+      const label = hit.closest("label");
+      const labelled = label instanceof HTMLLabelElement && label.control instanceof HTMLElement && !(label.control as HTMLInputElement).disabled ? label.control : null;
+      const focus = focusTarget(hit) ?? focusTarget(el) ?? labelled;
       if (focus) focusOn(focus);
       else unfocus();
     }
@@ -607,7 +609,10 @@ export function driver(config: DriverConfig): void {
     if (!typable(el) && !editable(el)) return;
     if (!el.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, cancelable: true, composed: true, data: text, inputType: "insertText" }))) return;
     if (typable(el)) setValue(el, el.value + text);
-    else if (editable(el)) el.append(text);
+    else if (editable(el)) {
+      el.append(text);
+      el.normalize();
+    }
     el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, data: text, inputType: "insertText" }));
   }
 
@@ -639,6 +644,7 @@ export function driver(config: DriverConfig): void {
     if (!picker && !typable(field) && !editable(field)) throw fail("unsupported", "The target is not something text can be typed into");
     if ((field as HTMLInputElement).disabled || (field as HTMLInputElement).readOnly) throw fail("failed", "The field does not take input now");
     focusOn(field as HTMLElement);
+    if (picker && picker.type === "file") throw fail("unsupported", "A file cannot be put into the field by a script in the viewer's page, and the file dialog cannot be opened by one either");
     if (picker) {
       setValue(picker, value);
       if (picker.value !== value) throw fail("failed", `The field does not take "${shortly(value)}": it holds "${shortly(picker.value)}"`);
@@ -675,6 +681,83 @@ export function driver(config: DriverConfig): void {
       field.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, data: value, inputType: "insertReplacementText" }));
       if (norm(field.innerText) !== norm(value)) throw fail("failed", `The field did not take the text: it holds "${shortly(norm(field.innerText))}"`);
     }
+  }
+
+  function listOf(select: HTMLSelectElement): NativeList {
+    const options = [...select.options].map((option) => ({
+      value: option.value,
+      label: norm(option.label || option.textContent),
+      disabled: option.disabled || (option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled),
+      selected: option.selected,
+    }));
+    const chosen = options.find((option) => option.selected) ?? null;
+    return { box: boxOf(select), options, chosen: chosen ? chosen.label : null, multiple: select.multiple, disabled: select.disabled };
+  }
+
+  const PICKERS = /^(date|time|datetime-local|month|week|color)$/;
+  const NO_LIST = "A script cannot open a native list of options, so nothing opened in the page";
+  const NO_FILE = "A script cannot open the file dialog or put a file into the field in the viewer's page, so no file was chosen";
+  const NO_PICKER = "A script cannot open the browser's own calendar, clock or colour picker, so none opened; the value of the field can be set by filling it";
+  const NO_HOVER = "The pointer's events were sent to the page, but a script cannot put the browser's own pointer there, so what the page shows only through its :hover styles, such as a menu or a tooltip, did not appear";
+
+  function limitOf(control: Element | null): Limit | null {
+    if (control instanceof HTMLSelectElement) return { kind: "native-list", text: NO_LIST, list: listOf(control) };
+    if (control instanceof HTMLInputElement && control.type === "file") return { kind: "file-dialog", text: NO_FILE, list: null };
+    if (control instanceof HTMLInputElement && PICKERS.test(control.type)) return { kind: "picker", text: NO_PICKER, list: null };
+    return null;
+  }
+
+  let asked: Limit | null = null;
+  let lastLimit: Limit | null = null;
+  const inputClick = HTMLInputElement.prototype.click;
+  HTMLInputElement.prototype.click = function (this: HTMLInputElement) {
+    if (this.type === "file" || this.type === "color") asked = limitOf(this) ?? asked;
+    return inputClick.call(this);
+  };
+  for (const kind of [HTMLInputElement, HTMLSelectElement]) {
+    const proto = kind.prototype as { showPicker?: () => void };
+    const native = proto.showPicker;
+    if (typeof native !== "function") continue;
+    proto.showPicker = function (this: HTMLInputElement | HTMLSelectElement) {
+      asked = limitOf(this) ?? asked;
+      return native.call(this);
+    };
+  }
+
+  function hoverLimit(el: Element): Limit | null {
+    const chain: Element[] = [];
+    for (let at: Element | null = el; at; at = at.parentElement) chain.push(at);
+    const hovering = (rules: CSSRuleList): boolean => {
+      for (const rule of rules) {
+        const inner = (rule as CSSGroupingRule).cssRules;
+        if (rule instanceof CSSStyleRule && rule.selectorText.includes(":hover")) {
+          for (const selector of rule.selectorText.split(",")) {
+            const at = selector.indexOf(":hover");
+            if (at < 0) continue;
+            const subject = selector.slice(0, at).trim() || "*";
+            try {
+              if (chain.some((one) => one.matches(subject))) return true;
+            } catch {}
+          }
+        }
+        if (inner && inner.length > 0 && hovering(inner)) return true;
+      }
+      return false;
+    };
+    for (const sheet of [...document.styleSheets, ...(document.adoptedStyleSheets ?? [])]) {
+      try {
+        if (hovering(sheet.cssRules)) return { kind: "hover", text: NO_HOVER, list: null };
+      } catch {}
+    }
+    return null;
+  }
+
+  function opensByKey(el: Element, value: string): Limit | null {
+    const chord = chordOf(value);
+    const control = limitOf(el);
+    if (!control) return null;
+    const opens = chord.key === " " || chord.key === "F4" || (chord.altKey && /^Arrow(Down|Up)$/.test(chord.key)) || (chord.key === "Enter" && control.kind !== "picker");
+    return opens ? control : null;
   }
 
   function optionsOf(select: HTMLSelectElement): string[] {
@@ -811,7 +894,8 @@ export function driver(config: DriverConfig): void {
         if (child instanceof HTMLInputElement || child instanceof HTMLTextAreaElement) {
           if (/^(textbox|searchbox|spinbutton|slider|combobox)$/.test(role) && child.value !== "") line += `: ${child.type === "password" ? "•".repeat(child.value.length) : child.value}`;
         } else if (child instanceof HTMLSelectElement) {
-          line += `: ${norm(child.selectedOptions[0]?.label || child.selectedOptions[0]?.textContent)} [options: ${optionsOf(child).join(" | ")}]`;
+          const options = listOf(child).options.map((option) => (option.disabled ? `${option.label} (cannot be chosen)` : option.label));
+          line += `: ${norm(child.selectedOptions[0]?.label || child.selectedOptions[0]?.textContent)} [options: ${options.join(" | ")}]`;
         } else if (role === "link" && child.getAttribute("href")) {
           line += ` [url=${child.getAttribute("href")}]`;
         }
@@ -831,21 +915,37 @@ export function driver(config: DriverConfig): void {
     }
     let box: Acted["box"] = null;
     let chosen: string | null = null;
+    let limit: Limit | null = null;
+    let list: NativeList | null = null;
+    asked = null;
+    lastLimit = null;
     if (step.action === "press") {
       if (step.value === "") throw fail("failed", `The step "${step.text}" does not say which key to press`);
+      const at = focused();
+      limit = opensByKey(at, step.value);
       press(step.value);
+      if (at instanceof HTMLSelectElement && at.isConnected) list = listOf(at);
     } else {
       const el = await waitFor(step, step.text);
       box = boxOf(el);
-      if (step.action === "click") click(el);
-      else if (step.action === "fill") await fill(el, step.value, id, pace);
+      const control = controlOf(el);
+      if (step.action === "click") {
+        const hit = topAt(el);
+        click(el);
+        limit = limitOf(hit.closest("select, input")) ?? (control instanceof HTMLInputElement && control.type === "file" ? limitOf(control) : null);
+      } else if (step.action === "fill") await fill(el, step.value, id, pace);
       else if (step.action === "select") chosen = choose(el, step.value);
-      else if (step.action === "hover") hoverOver(topAt(el), middle(el));
-      else throw fail("failed", `The step "${step.text}" has no action`);
+      else if (step.action === "hover") {
+        hoverOver(topAt(el), middle(el));
+        limit = hoverLimit(el);
+      } else throw fail("failed", `The step "${step.text}" has no action`);
+      if (control instanceof HTMLSelectElement && control.isConnected) list = listOf(control);
     }
+    limit = limit ?? asked;
+    lastLimit = limit;
     changed();
     const settled = await quiet(config.settleLimitMs);
-    return { box, quiet: settled, navigating: leavingSoon(), chosen, ...place() };
+    return { box, quiet: settled, navigating: leavingSoon(), chosen, list: list ?? limit?.list ?? null, limit, ...place() };
   }
 
   async function run(command: Command): Promise<object> {
@@ -856,13 +956,14 @@ export function driver(config: DriverConfig): void {
       case "find": {
         const el = await waitFor(command.target, command.target.query);
         const control = controlOf(el);
-        const found: Found = { box: boxOf(el), options: control instanceof HTMLSelectElement ? optionsOf(control) : null };
+        const found: Found = { box: boxOf(el), options: control instanceof HTMLSelectElement ? optionsOf(control) : null, list: control instanceof HTMLSelectElement ? listOf(control) : null };
         return found;
       }
       case "act":
         return act(command.step, command.pace, command.id);
       case "look": {
-        const seen: Seen = { ...place(), viewport: { width: innerWidth, height: innerHeight }, scroll: { x: scrollX, y: scrollY }, aria: outline() };
+        const seen: Seen = { ...place(), viewport: { width: innerWidth, height: innerHeight }, scroll: { x: scrollX, y: scrollY }, aria: outline(), limit: lastLimit };
+        lastLimit = null;
         return seen;
       }
       case "quiet":
