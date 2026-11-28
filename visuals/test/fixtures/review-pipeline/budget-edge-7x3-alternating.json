@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "review-budget-edge-7x3-alternating",
+  "template": "pipeline",
+  "title": "Seven stages alternating three lanes, just inside the size budget",
+  "item": "write rows to le",
+  "lanes": [
+    {"id": "l0", "label": "build image pu"},
+    {"id": "l1", "label": "image push wid"},
+    {"id": "l2", "label": "push wide Mmm"}
+  ],
+  "stages": [
+    {"id": "s0", "label": "check the se", "sublabel": "the session", "lane": "l0"},
+    {"id": "s1", "label": "write rows t", "sublabel": "ledger build", "lane": "l1"},
+    {"id": "s2", "label": "ledger build", "sublabel": "Mmm queue wo", "lane": "l2"},
+    {"id": "s3", "label": "push wide Mm", "sublabel": "WWW map inde", "lane": "l0"},
+    {"id": "s4", "label": "queue worker", "sublabel": "the session", "lane": "l1"},
+    {"id": "s5", "label": "for WWW map", "sublabel": "ledger build", "lane": "l2"},
+    {"id": "s6", "label": "index all ch", "sublabel": "Mmm queue wo", "lane": "l0"}
+  ],
+  "steps": [
+    {"say": "a"},
+    {"say": "b", "at": "s0"},
+    {"say": "c", "at": "s6"},
+    {"say": "d", "at": "end"}
+  ]
+}

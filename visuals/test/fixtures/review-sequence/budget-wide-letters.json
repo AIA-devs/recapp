@@ -1,0 +1,138 @@
+{
+ "version": 1,
+ "template": "sequence",
+ "title": "Wide capitals at the recommended limits",
+ "participants": [
+  {
+   "id": "p0",
+   "kind": "service",
+   "label": "MW MW MW MW MW"
+  },
+  {
+   "id": "p1",
+   "kind": "service",
+   "label": "MW MW MW MW MW"
+  },
+  {
+   "id": "p2",
+   "kind": "service",
+   "label": "MW MW MW MW MW"
+  },
+  {
+   "id": "p3",
+   "kind": "service",
+   "label": "MW MW MW MW MW"
+  },
+  {
+   "id": "p4",
+   "kind": "service",
+   "label": "MW MW MW MW MW"
+  },
+  {
+   "id": "p5",
+   "kind": "service",
+   "label": "MW MW MW MW MW"
+  }
+ ],
+ "messages": [
+  {
+   "id": "m0",
+   "from": "p0",
+   "to": "p1",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m1",
+   "from": "p1",
+   "to": "p2",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m2",
+   "from": "p2",
+   "to": "p3",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m3",
+   "from": "p3",
+   "to": "p4",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m4",
+   "from": "p4",
+   "to": "p5",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m5",
+   "from": "p0",
+   "to": "p1",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m6",
+   "from": "p1",
+   "to": "p2",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m7",
+   "from": "p2",
+   "to": "p3",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m8",
+   "from": "p3",
+   "to": "p4",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m9",
+   "from": "p4",
+   "to": "p5",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m10",
+   "from": "p0",
+   "to": "p1",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m11",
+   "from": "p1",
+   "to": "p2",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m12",
+   "from": "p2",
+   "to": "p3",
+   "label": "WM WM WM WM WM WM WM WM "
+  },
+  {
+   "id": "m13",
+   "from": "p3",
+   "to": "p4",
+   "label": "WM WM WM WM WM WM WM WM "
+  }
+ ],
+ "steps": [
+  {
+   "say": "a"
+  },
+  {
+   "say": "b",
+   "at": "end"
+  },
+  {
+   "say": "c"
+  },
+  {
+   "say": "d"
+  }
+ ]
+}

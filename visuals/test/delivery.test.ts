@@ -6,7 +6,7 @@ import { VizValidationError } from "../src/core/issues.js";
 import { GO_TO_WITHIN_MS, mountWithHost, validateVisual, visualPath, type Visual } from "../src/delivery.js";
 import { createVizWithHost } from "../src/runtime/viz.js";
 import { TEMPLATES } from "../src/templates/index.js";
-import { clone, example, type Json } from "./helpers.js";
+import { clone, example, NOT_DRAWN, type Json } from "./helpers.js";
 import { FakeHost, picture } from "./host.js";
 
 const ROOT = new URL("../", import.meta.url);
@@ -74,8 +74,8 @@ describe("validateVisual", () => {
     expect(visualPath('["odd key"]')).toBe('data["odd key"]');
   });
 
-  it("reports a template this build does not draw as an error on template, listing what it draws", () => {
-    for (const template of ["sequence", "flwo"]) {
+  it("reports a template this build does not draw as an error on template, listing what it draws (the first the contract names that is not registered, and an unknown name; only the unknown name once every one is drawn)", () => {
+    for (const template of [...(NOT_DRAWN === undefined ? [] : [NOT_DRAWN]), "flwo"]) {
       const result = validateVisual({ template, data: { title: "T" }, steps: [{}] });
       expect(result.ok).toBe(false);
       if (result.ok) continue;
@@ -96,11 +96,11 @@ describe("validateVisual", () => {
 });
 
 describe("mount", () => {
-  it("shows step -1, and throws VizValidationError on an invalid visual", { timeout: 30000 }, () => {
+  it("shows step -1, and throws VizValidationError on an invalid visual (a template this build does not draw: the first the contract names that is not registered, an unknown name once every one is drawn)", { timeout: 30000 }, () => {
     const { m } = mounted();
     expect(m.viz.step).toBe(-1);
     const host = new FakeHost();
-    expect(() => mountWithHost(host, host.container(), { template: "sequence", data: { title: "T" }, steps: [{}] }, { theme: "dark" })).toThrow(VizValidationError);
+    expect(() => mountWithHost(host, host.container(), { template: NOT_DRAWN ?? "flwo", data: { title: "T" }, steps: [{}] }, { theme: "dark" })).toThrow(VizValidationError);
   });
 
   it("goTo jumps without animation, and throws RangeError out of range", { timeout: 30000 }, () => {
@@ -231,7 +231,7 @@ describe("the catalog", () => {
 });
 
 describe("the built module in Node without a DOM", () => {
-  it("imports, and validateVisual, validateScene and listSteps run", () => {
+  it("imports, and validateVisual, validateScene and listSteps run (a template it does not draw: the first the contract names that is not registered, an unknown name once every one is drawn)", () => {
     const dist = new URL("dist/visuals.js", ROOT);
     if (!existsSync(dist)) return;
     const script = `
@@ -241,10 +241,10 @@ describe("the built module in Node without a DOM", () => {
       const visual = lib.validateVisual({ template, data, steps });
       const plain = lib.validateScene(scene);
       const listed = lib.listSteps(scene);
-      const bad = lib.validateVisual({ template: "sequence", data: { title: "T" }, steps: [{}] });
+      const bad = lib.validateVisual({ template: process.argv[2], data: { title: "T" }, steps: [{}] });
       console.log(JSON.stringify({ visual: visual.ok, plain: plain.ok, steps: listed.length, bad: bad.ok, mount: typeof lib.mount }));
     `;
-    const out = execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify(example("flow-order-emails"))], { encoding: "utf8" });
+    const out = execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify(example("flow-order-emails")), NOT_DRAWN ?? "flwo"], { encoding: "utf8" });
     expect(JSON.parse(out.trim())).toEqual({ visual: true, plain: true, steps: 8, bad: false, mount: "function" });
   });
 });

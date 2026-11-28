@@ -1,0 +1,152 @@
+{
+ "version": 1,
+ "template": "sequence",
+ "title": "Camera on two participants while the cursor moves",
+ "participants": [
+  {
+   "id": "shop",
+   "kind": "user",
+   "label": "Shopper"
+  },
+  {
+   "id": "page",
+   "kind": "client",
+   "label": "Checkout page"
+  },
+  {
+   "id": "api",
+   "kind": "service",
+   "label": "Orders API"
+  },
+  {
+   "id": "jobs",
+   "kind": "queue",
+   "label": "Payment jobs"
+  },
+  {
+   "id": "ledger",
+   "kind": "database",
+   "label": "Ledger"
+  },
+  {
+   "id": "psp",
+   "kind": "external",
+   "label": "Payment provider"
+  }
+ ],
+ "messages": [
+  {
+   "id": "buy",
+   "from": "shop",
+   "to": "page",
+   "label": "clicks Pay now"
+  },
+  {
+   "id": "post",
+   "from": "page",
+   "to": "api",
+   "label": "POST /orders with cart"
+  },
+  {
+   "id": "reserve",
+   "from": "api",
+   "to": "ledger",
+   "label": "reserve stock for 10 min"
+  },
+  {
+   "id": "held",
+   "from": "ledger",
+   "to": "api",
+   "label": "reservation id",
+   "style": "reply"
+  },
+  {
+   "id": "enqueue",
+   "from": "api",
+   "to": "jobs",
+   "label": "enqueue charge job",
+   "style": "async"
+  },
+  {
+   "id": "accepted",
+   "from": "api",
+   "to": "page",
+   "label": "202 Accepted",
+   "style": "reply"
+  },
+  {
+   "id": "charge",
+   "from": "jobs",
+   "to": "psp",
+   "label": "charge card"
+  },
+  {
+   "id": "declined",
+   "from": "psp",
+   "to": "jobs",
+   "label": "card declined",
+   "style": "reply"
+  },
+  {
+   "id": "read",
+   "from": "jobs",
+   "to": "ledger",
+   "label": "read the reservation"
+  },
+  {
+   "id": "row",
+   "from": "ledger",
+   "to": "jobs",
+   "label": "reservation row",
+   "style": "reply"
+  },
+  {
+   "id": "write",
+   "from": "jobs",
+   "to": "ledger",
+   "label": "write payment row"
+  },
+  {
+   "id": "done",
+   "from": "ledger",
+   "to": "jobs",
+   "label": "written",
+   "style": "reply"
+  },
+  {
+   "id": "notify",
+   "from": "jobs",
+   "to": "page",
+   "label": "push: order paid",
+   "style": "async"
+  },
+  {
+   "id": "show",
+   "from": "page",
+   "to": "shop",
+   "label": "shows the receipt"
+  }
+ ],
+ "steps": [
+  {
+   "say": "All."
+  },
+  {
+   "say": "Zoom to jobs and ledger with one message between them.",
+   "at": "read",
+   "camera": [
+    "jobs",
+    "ledger"
+   ]
+  },
+  {
+   "say": "Same camera value; the cursor adds three messages between them.",
+   "at": "done"
+  },
+  {
+   "say": "Back to all.",
+   "at": "end",
+   "camera": "all"
+  }
+ ]
+}
