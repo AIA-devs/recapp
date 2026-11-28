@@ -230,6 +230,12 @@ export class Viewer {
     this.sync();
   }
 
+  relayout(): void {
+    if (this.move?.to.kind === "view") this.move = null;
+    this.pointPlace = null;
+    if (this.last) this.last.shapes = null;
+  }
+
   returnToStep(): void {
     const now = this.now();
     this.pointing = null;

@@ -72,7 +72,7 @@ src/
     hud.ts                 the step title and callouts, drawn in screen space and placed clear of objects
     viewer.ts              Viewer: the selection, the viewer's view (opened nodes, pan, zoom, fit), pointing, hover,
                            keyboard focus, hit testing, the select event and onSelect
-    input.ts               Input: pointer, wheel, pinch and keyboard gestures, the double-click, one interact per gesture
+    input.ts               Input: pointer, wheel, pinch and keyboard gestures, a click that enters a node, one interact per gesture
   templates/
     registry.ts            one export line per template
     index.ts               TEMPLATES (what this build draws), SPEC_TEMPLATES (what the spec plans)
