@@ -136,14 +136,6 @@
     });
   });
 
-  document.querySelectorAll('[data-action="example"]').forEach(function (button) {
-    button.addEventListener("click", function () {
-      scrollToPlayer(function () {
-        show(config.exampleRecapId, {});
-      });
-    });
-  });
-
   function typing(target) {
     if (!(target instanceof Element)) return false;
     if (target.isContentEditable) return true;
