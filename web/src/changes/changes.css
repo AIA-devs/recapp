@@ -47,7 +47,7 @@
   border-color: var(--color-bad);
 }
 
-.change-text {
+.changes .change-text {
   margin-top: 0;
   font-weight: var(--weight-normal);
   line-height: var(--leading-normal);
@@ -59,7 +59,7 @@
   overflow-wrap: anywhere;
 }
 
-.change-picture img {
+.changes .change-picture img {
   max-height: var(--size-ask-picture);
 }
 
@@ -84,7 +84,7 @@
   gap: var(--space-3);
 }
 
-.change-field {
+.changes .change-field {
   width: 100%;
   font-size: var(--text-md);
   line-height: var(--leading-normal);
@@ -142,12 +142,12 @@
   text-decoration: none;
 }
 
-.changes-dock {
+.changes .changes-dock {
   gap: var(--space-4);
 }
 
 @media (min-width: 861px) {
-  .changes-dock {
+  .changes .changes-dock {
     bottom: calc(var(--space-6) * -1);
     padding-bottom: calc(var(--space-1) + var(--space-6));
   }
@@ -165,7 +165,7 @@
   min-width: 0;
 }
 
-.changes-review {
+.changes .changes-review {
   width: 100%;
   max-width: none;
 }

@@ -223,7 +223,7 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     await page.click('[data-testid="ask-field"]');
     await page.keyboard.type(QUESTION);
     await page.keyboard.press("Enter");
-    const card = page.locator('[data-testid="question"]:last-child');
+    const card = page.locator('[data-testid="question"]', { has: page.locator('[data-testid="question-text"]', { hasText: QUESTION }) }).last();
     await card.waitFor({ timeout: 10_000 });
     const questionId = (await card.getAttribute("data-id")) ?? "";
     const asked = Date.now();
@@ -306,6 +306,26 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     const shownText = (await item.locator('[data-testid="change-text"]').textContent()) ?? "";
     const stored = (await api<ChangeRequest[]>(base, `${prefix}/changes`)).body.find((change) => change.id === noted.id);
     expect(shownText === EDITED && stored?.text === EDITED, `after editing, the tab shows "${short(shownText)}" and RECAPP keeps "${short(stored?.text ?? "")}"`);
+
+    await page.click('[data-testid="change-add-open"]');
+    await page.locator('[data-testid="change-add-field"]').fill("Make the page title a little bigger");
+    await page.locator('[data-testid="change-add-field"]').press("Enter");
+    const byHand = page.locator('[data-testid="change"]', { hasText: "Make the page title a little bigger" });
+    const addedByHand = await byHand
+      .waitFor({ timeout: 10_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (expect(addedByHand, "a change added by hand did not appear in the tab")) {
+      expect((await byHand.getAttribute("data-status")) === "noted", "a change added by hand is not noted");
+      await byHand.locator('[data-testid="change-remove"]').click();
+      const gone = await byHand
+        .waitFor({ state: "detached", timeout: 10_000 })
+        .then(() => true)
+        .catch(() => false);
+      const kept = (await api<ChangeRequest[]>(base, `${prefix}/changes`)).body.filter((change) => change.status === "noted");
+      expect(gone && kept.length === 1 && kept[0]?.id === noted.id, `removing the change added by hand left ${kept.length} noted requests`);
+    }
+    expect(sameFolder(before, await folderState(cwd)), "the project changed while change requests were added and removed");
 
     await page.click('[data-testid="changes-review"]');
     const dialog = page.locator('[data-testid="review"]');
@@ -398,7 +418,11 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
       expect(made.session.sessionId === copyNow, `the new recap is of session ${made.session.sessionId}, not of the copy ${copyNow}`);
       const told = JSON.stringify([made.brief, made.presentation]);
       if (!/green/i.test(told)) log("changes: warning: the new recap does not mention the green button");
-      await openTab(page, `${base}/r/${newId}`, "brief");
+      const greenPoint = Math.max(0, made.presentation?.points.findIndex((point) => /green/i.test(point.title)) ?? 0);
+      const shown = made.timeline?.segments.find((segment) => segment.pointIndex === greenPoint && segment.snapshotId !== null) ?? made.timeline?.segments.find((segment) => segment.snapshotId !== null);
+      const showAt = shown ? Math.round(shown.start + (shown.end - shown.start) * 0.95) : 0;
+      await openTab(page, `${base}/r/${newId}?t=${showAt}`, "brief");
+      await page.waitForTimeout(500);
       await shoot(page, "changes-05-new-recap.png");
     }
   } catch (error) {
