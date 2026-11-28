@@ -3,16 +3,9 @@
     .pose { visibility: hidden; }
     .pose:first-of-type { visibility: visible; }
     @media (prefers-reduced-motion: no-preference) {
-      .sky {
-        --crossing: 44s;
-        animation: drift var(--crossing) steps(136, end) infinite;
-      }
-      /* Transfer light one grid cell left between successive positions of the strip. */
-      .sky > use { animation: starlight calc(var(--crossing) / 136) linear infinite; }
-      .sky > use:first-child { animation-direction: reverse; }
+      .sky { animation: drift 44s linear infinite; }
       .pose { animation: var(--pose) var(--beat) step-end var(--delay) infinite; }
     }
-    @keyframes starlight { from { opacity: 0; } to { opacity: 1; } }
     @keyframes drift { to { transform: translateX(-1360px); } }
     @keyframes pose-0 {
       0% { visibility: visible; }
@@ -181,11 +174,10 @@
       <rect x="1042" y="332" opacity="0.272029" width="6" height="6"/>
       <rect x="2" y="242" opacity="0.109665" width="6" height="6"/>
     </g>
-    <g id="star-strip"><use href="#stars"/><use href="#stars" x="1360"/></g>
   </defs>
   <g class="sky">
-    <use href="#star-strip"/>
-    <use href="#star-strip" x="-10" opacity="0"/>
+    <use href="#stars"/>
+    <use href="#stars" x="1360"/>
   </g>
   <g class="bird" style="--beat:3s; --delay:-0.24s">
     <path opacity="0.04" d="M222 272h6v6h-6zM232 272h6v6h-6zM252 272h6v6h-6zM262 272h6v6h-6zM192 282h6v6h-6zM212 282h6v6h-6zM222 282h6v6h-6zM242 282h6v6h-6zM252 282h6v6h-6zM182 292h6v6h-6zM202 292h6v6h-6zM212 292h6v6h-6zM222 292h6v6h-6zM232 292h6v6h-6zM172 302h6v6h-6zM202 302h6v6h-6zM212 302h6v6h-6zM262 302h6v6h-6zM282 302h6v6h-6zM202 312h6v6h-6zM212 312h6v6h-6zM242 312h6v6h-6zM262 312h6v6h-6zM172 322h6v6h-6zM272 322h6v6h-6zM312 322h6v6h-6zM362 322h6v6h-6zM372 322h6v6h-6zM382 322h6v6h-6z"/>
