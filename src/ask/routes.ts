@@ -8,6 +8,7 @@ import type { Recap } from "../recap.js";
 import { livePage } from "./live.js";
 import { AskService, TooMany, type LivePageSource, type RecapSource } from "./service.js";
 import type { Moment } from "./types.js";
+import type { VoiceProvider } from "../voice/types.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_QUESTION_CHARS = 4000;
@@ -107,8 +108,9 @@ function selectedOf(raw: unknown, data: Entry | null): SelectedElement {
   return { id: value.id, label: found.label, type: found.type, text };
 }
 
-export function parseQuestion(body: unknown, recap: Recap): { text: string; at: Moment } {
-  const raw = (typeof body === "object" && body !== null ? body : {}) as { text?: unknown; at?: unknown };
+export function parseQuestion(body: unknown, recap: Recap): { text: string; at: Moment; spoken: boolean } {
+  const raw = (typeof body === "object" && body !== null ? body : {}) as { text?: unknown; at?: unknown; spoken?: unknown };
+  if (raw.spoken !== undefined && typeof raw.spoken !== "boolean") throw new RequestError(400, '"spoken" must be true or false');
   if (typeof raw.text !== "string" || raw.text.trim() === "") throw new RequestError(400, 'The question needs a "text"');
   const text = raw.text.trim();
   if (text.length > MAX_QUESTION_CHARS) throw new RequestError(400, `The question is longer than ${MAX_QUESTION_CHARS} characters`);
@@ -129,6 +131,7 @@ export function parseQuestion(body: unknown, recap: Recap): { text: string; at: 
   const selected = at.selected === undefined || at.selected === null ? null : selectedOf(at.selected, data);
   return {
     text,
+    spoken: raw.spoken === true,
     at: { time: Math.min(duration, Math.max(0, Math.round(at.time))), pointIndex: at.pointIndex, beatIndex: at.beatIndex, snapshotId: at.snapshotId, url, ...(selected ? { selected } : {}) },
   };
 }
@@ -157,6 +160,8 @@ export interface AskRoutesOptions {
   maxWaiting?: number;
   streamsPerRecap?: number;
   maxStreams?: number;
+  voice?: () => Promise<VoiceProvider | null>;
+  voiceHome?: string;
 }
 
 export type AskRoutes = ((req: IncomingMessage, res: ServerResponse) => Promise<boolean>) & { service: AskService };
@@ -171,6 +176,8 @@ export function askRoutes(options: AskRoutesOptions): AskRoutes {
     maxWaiting: options.maxWaiting,
     streamsPerRecap: options.streamsPerRecap,
     maxStreams: options.maxStreams,
+    voice: options.voice,
+    voiceHome: options.voiceHome,
     toolServer: { command: process.execPath, args: [cli, "mcp"] },
     toolEndpoint: (recapId, questionId) => `${base}/internal/recaps/${recapId}/questions/${questionId}/tools`,
   });
@@ -198,8 +205,8 @@ export function askRoutes(options: AskRoutesOptions): AskRoutes {
         const body = await readJson(req);
         const reason = notReady(recap);
         if (reason) throw new RequestError(409, reason);
-        const { text, at } = parseQuestion(body, recap);
-        const question = await service.ask(recap.id, text, at).catch((error: unknown) => {
+        const { text, at, spoken } = parseQuestion(body, recap);
+        const question = await service.ask(recap.id, text, at, { spoken }).catch((error: unknown) => {
           throw error instanceof TooMany ? new RequestError(429, error.message) : error;
         });
         sendJson(res, 201, { id: question.id });
