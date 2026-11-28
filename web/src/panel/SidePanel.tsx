@@ -11,9 +11,11 @@ export interface PanelTab {
 }
 
 export function SidePanel({ tabs }: { tabs: PanelTab[] }) {
-  const [selected, setSelected] = useState(tabs[0]?.id ?? "");
-  const active = tabs.find((tab) => tab.id === selected) ?? tabs[0];
+  const [own, setOwn] = useState(tabs[0]?.id ?? "");
   const voice = useVoice();
+  const selected = voice ? (voice.panelTab ?? tabs[0]?.id ?? "") : own;
+  const setSelected = voice ? voice.setPanelTab : setOwn;
+  const active = tabs.find((tab) => tab.id === selected) ?? tabs[0];
   const open = voice ? voice.panelOpen : true;
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
