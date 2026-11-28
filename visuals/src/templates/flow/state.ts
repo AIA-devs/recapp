@@ -83,7 +83,7 @@ export function flowHooks(model: FlowModel): TemplateHooks<FlowStep, FlowLasting
       packets: (step?.send ?? []).map((packet, index) => ({
         index,
         path: [...packet.path],
-        hops: resolveHops(model, packet.path, context.visible),
+        hops: resolveHops(model, packet.path, context.drawn),
         label: packet.label ?? null,
         tone: packet.tone,
         withPrevious: packet.with === "previous" && index > 0,

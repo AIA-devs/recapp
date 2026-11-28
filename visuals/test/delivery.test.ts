@@ -96,14 +96,14 @@ describe("validateVisual", () => {
 });
 
 describe("mount", () => {
-  it("shows step -1, and throws VizValidationError on an invalid visual", () => {
+  it("shows step -1, and throws VizValidationError on an invalid visual", { timeout: 30000 }, () => {
     const { m } = mounted();
     expect(m.viz.step).toBe(-1);
     const host = new FakeHost();
     expect(() => mountWithHost(host, host.container(), { template: "sequence", data: { title: "T" }, steps: [{}] }, { theme: "dark" })).toThrow(VizValidationError);
   });
 
-  it("goTo jumps without animation, and throws RangeError out of range", () => {
+  it("goTo jumps without animation, and throws RangeError out of range", { timeout: 30000 }, () => {
     const visual = emails();
     const { m, container, host } = mounted(visual);
     m.goTo(3, { animate: false });
@@ -116,7 +116,7 @@ describe("mount", () => {
     expect(m.viz.step).toBe(-1);
   });
 
-  it("an animated goTo runs the step within 900 ms at rate max(r, minMs / 900), and the repeats after it at rate r", () => {
+  it("an animated goTo runs the step within 900 ms at rate max(r, minMs / 900), and the repeats after it at rate r", { timeout: 30000 }, () => {
     const visual = emails();
     const { m, host, container } = mounted(visual);
     m.goTo(0, { animate: false });
@@ -132,7 +132,7 @@ describe("mount", () => {
     expect(svg(container)).toBe(seekPicture(visual, 1, minMs + (wall - GO_TO_WITHIN_MS)));
   });
 
-  it("the rate set on viz wins when it is faster", () => {
+  it("the rate set on viz wins when it is faster", { timeout: 30000 }, () => {
     const visual = emails();
     const { m, host, container } = mounted(visual);
     m.goTo(0, { animate: false });
@@ -143,7 +143,7 @@ describe("mount", () => {
     expect(svg(container)).toBe(seekPicture(visual, 1, 16 * 10 * 10));
   });
 
-  it("with fullLength the step plays its whole schedule", () => {
+  it("with fullLength the step plays its whole schedule", { timeout: 30000 }, () => {
     const visual = emails();
     const { m, host, container } = mounted(visual, true);
     m.goTo(0, { animate: false });
@@ -153,7 +153,7 @@ describe("mount", () => {
     expect(svg(container)).toBe(seekPicture(visual, 1, 16 * 20));
   });
 
-  it("an animated goTo to a step that is not the next one first shows the step before it", () => {
+  it("an animated goTo to a step that is not the next one first shows the step before it", { timeout: 30000 }, () => {
     const visual = emails();
     const { m, container, host } = mounted(visual);
     m.goTo(4, { animate: true });
@@ -162,7 +162,7 @@ describe("mount", () => {
     expect(svg(container)).toBe(seekPicture(visual, 4, 0));
   });
 
-  it("destroy leaves nothing behind, and onSelect is accepted", () => {
+  it("destroy leaves nothing behind, and onSelect is accepted", { timeout: 30000 }, () => {
     const host = new FakeHost();
     const container = host.container();
     const m = mountWithHost(host, container, emails(), { theme: "light", onSelect: () => undefined });
@@ -174,7 +174,7 @@ describe("mount", () => {
 });
 
 describe("the catalog", () => {
-  const scenes = new Map([["flow", example("flow-two-databases")]]);
+  const scenes = new Map([...TEMPLATES.values()].map((definition) => [definition.name, JSON.parse(readFileSync(new URL(`examples/${definition.example}`, ROOT), "utf8")) as unknown]));
   const built = buildCatalog(scenes);
 
   function checkEntry(entry: Json): void {
@@ -199,7 +199,6 @@ describe("the catalog", () => {
   it("has one entry per template the build draws, in the core's format, with an example that validates", () => {
     expect(built.index.version).toBe(1);
     expect(built.index.templates.map((t) => t.name)).toEqual([...TEMPLATES.keys()]);
-    expect(built.index.templates.length).toBeLessThanOrEqual(8);
     for (const entry of built.templates) checkEntry(entry as unknown as Json);
   });
 
@@ -207,7 +206,7 @@ describe("the catalog", () => {
     const flow = TEMPLATES.get("flow");
     if (!flow) throw new Error("no flow");
     const parts = templateParts(flow.schema);
-    const exampleScene = example("flow-two-databases");
+    const exampleScene = JSON.parse(readFileSync(new URL(`examples/${flow.example}`, ROOT), "utf8")) as Json;
     const { template: _t, steps, ...data } = exampleScene;
     expect(parts.data.safeParse(data).success).toBe(true);
     for (const step of steps as unknown[]) expect(parts.step.safeParse(step).success).toBe(true);

@@ -1,0 +1,273 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "Depth two with long path labels",
+ "direction": "right",
+ "nodes": [
+  {
+   "id": "client",
+   "kind": "client",
+   "label": "Web app"
+  },
+  {
+   "id": "svc",
+   "kind": "service",
+   "label": "Order management service xxs",
+   "sublabel": "eight inner steps",
+   "inside": {
+    "direction": "right",
+    "nodes": [
+     {
+      "id": "i0",
+      "kind": "service",
+      "label": "Inner step 1"
+     },
+     {
+      "id": "i1",
+      "kind": "function",
+      "label": "Inner step 2"
+     },
+     {
+      "id": "i2",
+      "kind": "worker",
+      "label": "Inner step 3"
+     },
+     {
+      "id": "i3",
+      "kind": "agent",
+      "label": "Inner step four, which opens",
+      "inside": {
+       "direction": "right",
+       "nodes": [
+        {
+         "id": "deep-a",
+         "kind": "function",
+         "label": "Parse the request body (AST)"
+        },
+        {
+         "id": "deep-b",
+         "kind": "function",
+         "label": "Validate against JSON schema"
+        },
+        {
+         "id": "deep-c",
+         "kind": "cache",
+         "label": "Memoise the validated result"
+        }
+       ],
+       "edges": [
+        {
+         "from": "deep-a",
+         "to": "deep-b",
+         "label": "ast"
+        },
+        {
+         "from": "deep-b",
+         "to": "deep-c",
+         "label": "store"
+        },
+        {
+         "from": "deep-c",
+         "to": "deep-a",
+         "label": "cache hit, skip parse",
+         "style": "async"
+        }
+       ]
+      }
+     },
+     {
+      "id": "i4",
+      "kind": "database",
+      "label": "Inner step 5"
+     },
+     {
+      "id": "i5",
+      "kind": "cache",
+      "label": "Inner step 6",
+      "group": "ig"
+     },
+     {
+      "id": "i6",
+      "kind": "storage",
+      "label": "Inner step 7",
+      "group": "ig"
+     },
+     {
+      "id": "i7",
+      "kind": "queue",
+      "label": "Inner step 8"
+     }
+    ],
+    "edges": [
+     {
+      "from": "i0",
+      "to": "i1",
+      "label": "e1"
+     },
+     {
+      "from": "i1",
+      "to": "i2",
+      "label": "e2"
+     },
+     {
+      "from": "i2",
+      "to": "i3",
+      "label": "e3"
+     },
+     {
+      "from": "i3",
+      "to": "i4",
+      "label": "e4"
+     },
+     {
+      "from": "i4",
+      "to": "i5",
+      "label": "e5"
+     },
+     {
+      "from": "i5",
+      "to": "i6",
+      "label": "e6"
+     },
+     {
+      "from": "i6",
+      "to": "i7",
+      "label": "e7"
+     }
+    ],
+    "groups": [
+     {
+      "id": "ig",
+      "label": "Inner group"
+     }
+    ]
+   },
+   "change": "changed"
+  },
+  {
+   "id": "db",
+   "kind": "database",
+   "label": "Orders DB"
+  },
+  {
+   "id": "ext",
+   "kind": "external",
+   "label": "Payment provider",
+   "change": "added"
+  }
+ ],
+ "edges": [
+  {
+   "from": "client",
+   "to": "svc",
+   "label": "POST /orders"
+  },
+  {
+   "from": "svc",
+   "to": "db",
+   "label": "INSERT"
+  },
+  {
+   "from": "svc",
+   "to": "ext",
+   "label": "charge",
+   "style": "async"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Overview.",
+   "send": [
+    {
+     "path": [
+      "client",
+      "svc",
+      "db"
+     ],
+     "label": "order"
+    }
+   ]
+  },
+  {
+   "say": "Open the service.",
+   "open": "svc",
+   "set": {
+    "svc": {
+     "status": "error",
+     "badge": "3 failures"
+    }
+   },
+   "send": [
+    {
+     "path": [
+      "i0",
+      "i1",
+      "i2",
+      "i3",
+      "i4",
+      "i5",
+      "i6",
+      "i7"
+     ],
+     "label": "order"
+    }
+   ],
+   "callout": [
+    {
+     "at": "i3",
+     "text": "This one opens again"
+    }
+   ]
+  },
+  {
+   "say": "Open deeper.",
+   "open": "i3",
+   "set": {
+    "i3": {
+     "status": "active",
+     "badge": "hot"
+    }
+   },
+   "mark": {
+    "i3": "added"
+   },
+   "send": [
+    {
+     "path": [
+      "deep-a",
+      "deep-b",
+      "deep-c"
+     ],
+     "label": "ast"
+    }
+   ]
+  },
+  {
+   "say": "Back up one.",
+   "open": "svc",
+   "focus": [
+    "i0",
+    "i1"
+   ]
+  },
+  {
+   "say": "Close all.",
+   "open": null,
+   "camera": "all",
+   "focus": [
+    "svc",
+    "ext"
+   ],
+   "send": [
+    {
+     "path": [
+      "svc",
+      "ext"
+     ],
+     "label": "charge",
+     "tone": "event"
+    }
+   ]
+  }
+ ]
+}

@@ -9,16 +9,17 @@ export interface TextStyle extends FontSpec {
 }
 
 export const TEXT = {
-  label: { size: 13.5, weight: 600, family: "sans", line: 18 },
-  sublabel: { size: 11.5, weight: 400, family: "sans", line: 15 },
-  sublabelMono: { size: 11, weight: 400, family: "mono", line: 15 },
-  edgeLabel: { size: 11.5, weight: 500, family: "sans", line: 15 },
-  groupLabel: { size: 11.5, weight: 600, family: "sans", line: 14 },
-  badge: { size: 10.5, weight: 600, family: "sans", line: 13 },
-  packet: { size: 10.5, weight: 600, family: "sans", line: 13 },
+  label: { size: 13, weight: 600, family: "sans", line: 17 },
+  sublabel: { size: 12, weight: 400, family: "sans", line: 15 },
+  sublabelMono: { size: 12, weight: 400, family: "mono", line: 15 },
+  edgeLabel: { size: 13, weight: 500, family: "sans", line: 17 },
+  groupLabel: { size: 13, weight: 600, family: "sans", line: 16 },
+  badge: { size: 12, weight: 600, family: "sans", line: 14 },
+  packet: { size: 13, weight: 600, family: "sans", line: 15 },
   callout: { size: 12.5, weight: 400, family: "sans", line: 17 },
   title: { size: 15, weight: 600, family: "sans", line: 20 },
-  frameTitle: { size: 12.5, weight: 600, family: "sans", line: 16 },
+  frameTitle: { size: 13, weight: 600, family: "sans", line: 17 },
+  stubName: { size: 13, weight: 600, family: "sans", line: 17 },
 } as const satisfies Record<string, TextStyle>;
 
 export function fontString(font: FontSpec & { italic?: boolean }): string {

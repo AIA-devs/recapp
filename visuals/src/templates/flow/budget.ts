@@ -1,8 +1,10 @@
+import { SIZE_BUDGET } from "../../core/limits.js";
+import { PICTURE } from "../../core/picture.js";
 import type { SizeEstimate } from "../../core/template.js";
 import { quoteList } from "../../core/words.js";
-import { TEXT } from "../../render/fonts.js";
+import { titleInset } from "../../render/hud-layout.js";
 import { estimateMeasure } from "../../render/measure.js";
-import { computeFlowLayout, REFERENCE_ASPECT } from "./layout.js";
+import { computeFlowLayout, REFERENCE_ASPECT, SMALLEST_LABEL } from "./layout.js";
 import { FlowModel } from "./model.js";
 import type { FlowScene } from "./types.js";
 
@@ -22,23 +24,29 @@ export function estimateFlowSize(scene: FlowScene): SizeEstimate {
   return estimate;
 }
 
+export function pictureInLabels(width: number, height: number, top: number): { width: number; height: number } {
+  const zoom = PICTURE.minText / SMALLEST_LABEL;
+  return {
+    width: ((width * zoom + 2 * PICTURE.pad) / PICTURE.width) * SIZE_BUDGET.width,
+    height: ((height * zoom + 2 * PICTURE.pad + top) / PICTURE.height) * SIZE_BUDGET.height,
+  };
+}
+
 function computeEstimate(scene: FlowScene): SizeEstimate {
   const model = new FlowModel(scene);
   const layout = computeFlowLayout(model, estimateMeasure, REFERENCE_ASPECT);
-  const unit = TEXT.label.size;
-  let width = layout.top.width / unit;
-  let height = layout.top.height / unit;
+  const top = titleInset(scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), PICTURE.width, estimateMeasure);
+  const over = (size: { width: number; height: number }) => Math.max(size.width / SIZE_BUDGET.width, size.height / SIZE_BUDGET.height);
+  let size = pictureInLabels(layout.top.width, layout.top.height, top);
   let where = "the top level";
   const opened = new Set<string>();
   for (const step of scene.steps) if (typeof step.open === "string") for (const id of [...model.ancestors(step.open), step.open]) opened.add(id);
   for (const id of opened) {
     const frame = layout.frames.get(id);
     if (!frame) continue;
-    const w = frame.bounds.width / unit;
-    const h = frame.bounds.height / unit;
-    if (Math.max(w / 110, h / 60) > Math.max(width / 110, height / 60)) {
-      width = w;
-      height = h;
+    const inner = pictureInLabels(frame.bounds.width, frame.bounds.height, top);
+    if (over(inner) > over(size)) {
+      size = inner;
       where = `the inside of "${id}"`;
     }
   }
@@ -48,10 +56,12 @@ function computeEstimate(scene: FlowScene): SizeEstimate {
     .sort((a, b) => b.length - a.length || a.localeCompare(b))
     .slice(0, 3);
   const longest = labels.length > 0 ? ` (the longest: ${quoteList(labels)})` : "";
+  const groups = [...model.objects.values()].filter((o) => o.type === "group").length;
+  const grouped = groups > 0 ? ", fewer groups" : "";
   return {
-    width,
-    height,
-    narrower: `Make ${where} narrower: shorten the longest labels${longest}, leave out nodes and edges the story does not need, or move a part into a node's "inside". Steps whose "camera" names only a few objects still show those readable.`,
+    width: size.width,
+    height: size.height,
+    narrower: `Make ${where} narrower: shorten the longest labels${longest}, leave out nodes and edges the story does not need${grouped}, or move a part into a node's "inside". Steps whose "camera" names only a few objects still show those readable.`,
     lower: `Make ${where} lower: fewer nodes side by side, shorter sublabels, or split it into scenes of a deck. Steps whose "camera" names only a few objects still show those readable.`,
   };
 }

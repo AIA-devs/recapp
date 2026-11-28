@@ -7,6 +7,7 @@ export interface ObjectType {
   readonly line: boolean;
   readonly hideable: boolean;
   readonly label?: "required" | "optional" | "absent";
+  readonly noun?: string;
   readonly patch: {
     readonly status: readonly Status[] | null;
     readonly badge: boolean;

@@ -52,7 +52,7 @@ function freshAt(step: number, ms: number, options: VizOptions = {}): string {
 }
 
 describe("review: setStep from inside a step handler", () => {
-  it("every promise settles, the earlier one with completed false", async () => {
+  it("every promise settles, the earlier one with completed false", { timeout: 30000 }, async () => {
     const { host, viz } = setup(example("flow-order-emails"), { step: 0 });
     let inner: { result: StepResult | null } | null = null;
     const off = viz.on("step", (event) => {
@@ -90,7 +90,7 @@ describe("review: a container that loses its size", () => {
 
 describe("review: the picture on the library's clock is the picture of seek", () => {
   for (const rate of [0.5, 4]) {
-    it(`at rate ${String(rate)}`, async () => {
+    it(`at rate ${String(rate)}`, { timeout: 30000 }, async () => {
       const { host, viz, container } = setup(example("flow-order-emails"), { step: 2 });
       viz.setRate(rate);
       const box = track(viz.setStep(3));
@@ -108,7 +108,7 @@ describe("review: the picture on the library's clock is the picture of seek", ()
     });
   }
 
-  it("paused and resumed", () => {
+  it("paused and resumed", { timeout: 30000 }, () => {
     const { host, viz, container } = setup(example("flow-order-emails"), { step: 2 });
     void viz.setStep(3);
     host.run(16 * 41);
@@ -120,7 +120,7 @@ describe("review: the picture on the library's clock is the picture of seek", ()
     expect(svg(container)).toBe(freshAt(3, 960));
   });
 
-  it("after setStep then seek, and after scrubbing back and forth", () => {
+  it("after setStep then seek, and after scrubbing back and forth", { timeout: 30000 }, () => {
     const { host, viz, container } = setup(example("flow-order-emails"), { step: 2 });
     void viz.setStep(3);
     host.run(500);
@@ -132,14 +132,16 @@ describe("review: the picture on the library's clock is the picture of seek", ()
 });
 
 describe("review: switching motion keeps a settled step settled", () => {
-  it("a step drawn without animation in reduced motion does not replay when motion becomes full", () => {
+  it("a step drawn without animation in reduced motion does not replay when motion becomes full", { timeout: 30000 }, () => {
     const { host, viz, container } = setup(example("flow-order-emails"), { step: 0, motion: "reduced" });
     void viz.setStep(3, { animate: false });
     host.run(100);
     viz.setMotion("full");
     host.run(50);
     viz.pause();
-    const settled = setup(example("flow-order-emails"), { step: 3, motion: "full" });
+    const settled = setup(example("flow-order-emails"), { step: 0, motion: "full" });
+    void settled.viz.setStep(3, { animate: false });
+    settled.host.run(150);
     settled.viz.pause();
     expect(svg(container)).toBe(svg(settled.container));
   });

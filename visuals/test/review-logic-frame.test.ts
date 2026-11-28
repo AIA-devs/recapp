@@ -40,7 +40,9 @@ function buckets(steps: BucketStep[], hooks: Partial<TemplateHooks<BucketStep, B
 
 describe("review: 3.10 point 3, a container whose parts change from step to step", () => {
   it("visibility and focus use the container of the current step", () => {
-    const machine = buckets([{}, { move: "b2", focus: ["b2"] }, { hide: ["b2"] }, { hide: ["b1"], show: ["b2"] }]);
+    const machine = buckets([{}, { move: "b2", focus: ["b2"] }, { hide: ["b2"] }, { hide: ["b1"], show: ["b2"] }], {
+      containers: (id, lasting) => (id === "x" ? [lasting.holder] : undefined),
+    });
     expect(machine.state(1).lasting.holder).toBe("b2");
     expect(machine.state(1).emphasis.get("x")).toBe("focused");
     expect(machine.state(2).visible.has("x")).toBe(false);

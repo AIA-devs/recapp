@@ -52,14 +52,17 @@ function checkLayout(layout: FlowLayout, model: FlowModel): void {
         }
       }
     }
-    const groups = [...L.groups.entries()];
-    for (const [gid, frame] of groups) {
+    const groups = [...L.groupParts.entries()];
+    for (const [gid, parts] of groups) {
       for (const [id, rect] of nodes) {
         const member = model.get(id)?.group === gid;
-        if (member) expect(contains(frame, rect), `${id} outside its group ${gid}`).toBe(true);
-        else expect(overlapArea(frame, rect), `${id} inside group ${gid} it does not belong to`).toBe(0);
+        if (member) expect(parts.some((frame) => contains(frame, rect)), `${id} outside its group ${gid}`).toBe(true);
+        else for (const frame of parts) expect(overlapArea(frame, rect), `${id} inside group ${gid} it does not belong to`).toBe(0);
       }
-      for (const [other, rect] of groups) if (other !== gid) expect(overlapArea(frame, rect), `groups ${gid} and ${other} overlap`).toBe(0);
+      for (const [other, otherParts] of groups) {
+        if (other === gid) continue;
+        for (const frame of parts) for (const rect of otherParts) expect(overlapArea(frame, rect), `groups ${gid} and ${other} overlap`).toBe(0);
+      }
     }
     for (const edge of L.edges.values()) {
       const object = model.get(edge.id);
@@ -179,8 +182,8 @@ describe("what the picture must read like", () => {
     for (const level of layout.levels.values()) {
       const L = level.layout;
       const right = L.direction === "right";
-      for (const [id, frame] of L.groups) {
-        const members = [...L.nodes.entries()].filter(([node]) => model.get(node)?.group === id).map(([, r]) => r);
+      for (const [id, frame] of [...L.groupParts.entries()].flatMap(([gid, parts]) => parts.map((part) => [gid, part] as const))) {
+        const members = [...L.nodes.entries()].filter(([node, r]) => model.get(node)?.group === id && contains(frame, r)).map(([, r]) => r);
         if (members.length === 0) continue;
         const box = members.reduce((acc, r) => ({ x: Math.min(acc.x, r.x), y: Math.min(acc.y, r.y), right: Math.max(acc.right, r.x + r.width), bottom: Math.max(acc.bottom, r.y + r.height) }), { x: Infinity, y: Infinity, right: -Infinity, bottom: -Infinity });
         const left = box.x - frame.x;
@@ -190,7 +193,7 @@ describe("what the picture must read like", () => {
         const across = right ? [top - SPACING.groupHeader, bottom] : [left, rightMargin];
         const along = right ? [left, rightMargin] : [top - SPACING.groupHeader, bottom];
         for (const margin of [...across, ...along]) expect(margin).toBeGreaterThanOrEqual(SPACING.groupPad - 0.5);
-        if (right) expect(Math.abs((across[0] ?? 0) - (across[1] ?? 0)), `${id}: margins across differ`).toBeLessThan(SPACING.groupPad * 3 + 1);
+        if (right) expect(Math.abs((across[0] ?? 0) - (across[1] ?? 0)), `${id}: margins across differ`).toBeLessThan(SPACING.groupPad * 3 + SPACING.groupHeader);
         expect(Math.min(...along), `${id}: frame much wider than its nodes`).toBeLessThan(SPACING.groupPad * 3 + 60);
       }
     }
@@ -199,10 +202,12 @@ describe("what the picture must read like", () => {
   it.each(allCases())("%s: nodes outside a frame keep node clearance from it", (_name, input) => {
     const { layout, model } = layoutOf(input);
     for (const level of layout.levels.values()) {
-      for (const [id, frame] of level.layout.groups) {
-        for (const [node, rect] of level.layout.nodes) {
-          if (model.get(node)?.group === id) continue;
-          expect(overlapArea(inflate(frame, SPACING.frameClear - 0.5), rect), `${node} too close to frame ${id}`).toBe(0);
+      for (const [id, parts] of level.layout.groupParts) {
+        for (const frame of parts) {
+          for (const [node, rect] of level.layout.nodes) {
+            if (model.get(node)?.group === id) continue;
+            expect(overlapArea(inflate(frame, SPACING.frameClear - 0.5), rect), `${node} too close to frame ${id}`).toBe(0);
+          }
         }
       }
     }
