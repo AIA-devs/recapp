@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "api-keys-schema",
+  "template": "schema",
+  "title": "API keys move out of the users table",
+  "summary": "The plain-text token on users is replaced by a table of hashed API keys, each with a scope and a time it was last used.",
+  "entities": [
+    {"id": "users", "label": "users", "sublabel": "Postgres", "ref": [{"file": "db/models/user.py", "line": 12, "symbol": "User"}], "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "email", "label": "email", "type": "text", "key": "unique"},
+      {"id": "api-token", "label": "api_token", "type": "text", "note": "One token per user, stored as it was issued.", "ref": [{"file": "db/models/user.py", "line": 18, "symbol": "User"}]}
+    ]},
+    {"id": "api-keys", "label": "api_keys", "sublabel": "Postgres", "hidden": true, "change": "added", "note": "One row per key. A user can hold several and revoke each.", "ref": [{"file": "db/migrations/0031_api_keys.py", "line": 9, "symbol": "upgrade"}], "fields": [
+      {"id": "id", "label": "id", "type": "uuid", "key": "primary"},
+      {"id": "user-id", "label": "user_id", "type": "uuid"},
+      {"id": "key-hash", "label": "key_hash", "type": "text", "key": "unique", "note": "SHA-256 of the key. The key itself is shown once and never stored."},
+      {"id": "scope", "label": "scope", "type": "api_scope"},
+      {"id": "last-used-at", "label": "last_used_at", "type": "timestamptz", "nullable": true},
+      {"id": "revoked-at", "label": "revoked_at", "type": "timestamptz", "nullable": true}
+    ]},
+    {"id": "api-scope", "kind": "type", "label": "api_scope", "sublabel": "Postgres enum", "hidden": true, "change": "added", "fields": [
+      {"id": "read", "label": "read"},
+      {"id": "write", "label": "write"},
+      {"id": "admin", "label": "admin"}
+    ]}
+  ],
+  "relations": [
+    {"id": "key-owner", "from": "api-keys.user-id", "to": "users.id", "cardinality": "many-to-one", "label": "belongs to", "hidden": true, "change": "added", "ref": [{"file": "db/migrations/0031_api_keys.py", "line": 14, "symbol": "upgrade"}]},
+    {"id": "key-scope", "from": "api-keys.scope", "to": "api-scope", "cardinality": "many-to-one", "hidden": true, "change": "added"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "Before this work, every user had one API token, kept in the users table exactly as it was issued.", "focus": ["users.api-token"], "callout": [{"at": "users.api-token", "text": "Readable by anyone with database access"}]},
+    {"part": "The new table", "title": "A table of API keys", "say": "Keys now live in a table of their own. Each row stores a hash of the key, never the key itself.", "show": ["api-keys", "key-owner"], "focus": ["api-keys"]},
+    {"say": "Each key belongs to one user, and a user can hold several keys, one per script or integration.", "focus": ["key-owner"], "callout": [{"at": "key-owner", "text": "Many keys, one user"}]},
+    {"say": "A key also has a scope. The allowed scopes are read, write and admin.", "show": ["api-scope", "key-scope"], "focus": ["api-keys.scope", "api-scope"]},
+    {"part": "The old token", "say": "During the switch the old token column may be empty, so that new users get no token at all.", "alter": {"users.api-token": {"nullable": true}}, "mark": {"users.api-token": "changed"}, "focus": ["users.api-token"]},
+    {"say": "A later migration drops the old token column for good.", "mark": {"users.api-token": "removed"}, "focus": ["users.api-token"], "pulse": ["users.api-token"]},
+    {"title": "Keys are hashed and can be revoked", "say": "Now a leaked database no longer leaks working keys, and a single key can be revoked without touching the others.", "camera": "all", "pulse": ["api-keys.revoked-at"]}
+  ]
+}

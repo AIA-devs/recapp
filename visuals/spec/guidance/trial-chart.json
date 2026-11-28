@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "webp-thumbnails",
+  "template": "chart",
+  "title": "WebP thumbnails are half the size",
+  "summary": "Thumbnails are now encoded as WebP, which brings every kind of image under the size budget and halves the storage, at the cost of a slower encode.",
+  "tiles": [
+    {"id": "storage", "label": "Thumbnail storage", "sublabel": "per day", "value": 19, "unit": "GB", "before": 41, "better": "lower", "hidden": true, "note": "New thumbnails written to the bucket in one day, from the agent's benchmark."},
+    {"id": "encode", "label": "Encode time", "sublabel": "per thumbnail", "value": 31, "unit": "ms", "before": 18, "better": "lower", "hidden": true, "note": "Median time of the encode in the upload worker."}
+  ],
+  "plot": {
+    "id": "sizes",
+    "label": "Average thumbnail size",
+    "kind": "bar",
+    "delta": true,
+    "unit": "KB",
+    "note": "Measured on 10 000 uploads of each kind, before and after the change.",
+    "ref": [{"file": "media/thumbs/encode.py", "line": 22, "symbol": "encode_thumbnail"}],
+    "categories": [
+      {"id": "photos", "label": "Photos"},
+      {"id": "shots", "label": "Screenshots"},
+      {"id": "drawings", "label": "Drawings"},
+      {"id": "avatars", "label": "Avatars"}
+    ],
+    "series": [
+      {"id": "old", "label": "JPEG and PNG", "role": "before", "values": {"photos": 84, "shots": 120, "drawings": 46, "avatars": 12}},
+      {"id": "new", "label": "WebP", "role": "after", "hidden": true, "change": "added", "values": {"photos": 38, "shots": 52, "drawings": 30, "avatars": 9}}
+    ],
+    "thresholds": [
+      {"id": "budget", "label": "budget 60 KB", "value": 60, "note": "The gallery page loads up to 40 thumbnails at once."}
+    ]
+  },
+  "steps": [
+    {"part": "Before", "say": "These are the average thumbnail sizes before the change, measured on ten thousand uploads of each kind of image.", "focus": ["old"], "camera": ["sizes"]},
+    {"say": "Photos and screenshots were over the budget of sixty kilobytes, which made the gallery slow to load on phones.", "set": {"old.photos": {"status": "error"}, "old.shots": {"status": "error"}}, "pulse": ["budget"]},
+    {"part": "After", "title": "Every kind under the budget", "say": "With WebP, every kind of image is under the budget. Screenshots shrank the most, from 120 to 52 kilobytes.", "show": ["new"], "set": {"old.photos": {"status": null}, "old.shots": {"status": null}}, "focus": ["new", "shots"]},
+    {"say": "Over a whole day, new thumbnails now take 19 gigabytes of storage instead of 41.", "show": ["storage"], "focus": ["storage"], "camera": "all"},
+    {"say": "The cost is the encode: each thumbnail now takes 31 milliseconds instead of 18. It runs in the upload worker, so no one waits for it.", "show": ["encode"], "focus": ["encode"], "callout": [{"at": "encode", "text": "Accepted: it runs in the background"}]}
+  ]
+}
