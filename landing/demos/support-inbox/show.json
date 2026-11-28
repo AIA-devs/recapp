@@ -415,25 +415,13 @@
                 }
               ],
               "inside": {
-                "direction": "right",
+                "direction": "down",
                 "nodes": [
-                  {
-                    "id": "query",
-                    "kind": "function",
-                    "label": "Read the query",
-                    "sublabel": "a bad value gets a 400",
-                    "note": "q, status, priority, view and overdue. A status, priority or view that does not exist, or overdue other than 1, is refused with a 400.",
-                    "ref": [
-                      {
-                        "file": "landing/demos/support-inbox/app/server.js"
-                      }
-                    ]
-                  },
                   {
                     "id": "search",
                     "kind": "function",
                     "label": "Search",
-                    "sublabel": "priority, every word",
+                    "sublabel": "priority and every word",
                     "note": "Keeps tickets of the chosen priority where every search word appears in the subject, the customer's name or email, or a message. Case does not matter.",
                     "ref": [
                       {
@@ -458,7 +446,7 @@
                   {
                     "id": "count",
                     "kind": "function",
-                    "label": "Count per tab",
+                    "label": "Count the tabs",
                     "sublabel": "every filter but its own",
                     "note": "Each group of tabs is counted with every filter except its own, so each tab shows how many tickets it would list.",
                     "ref": [
@@ -503,10 +491,6 @@
                 ],
                 "edges": [
                   {
-                    "from": "query",
-                    "to": "search"
-                  },
-                  {
                     "from": "search",
                     "to": "filter"
                   },
@@ -526,20 +510,6 @@
               }
             },
             {
-              "id": "assign",
-              "kind": "service",
-              "label": "POST …/assignee",
-              "sublabel": "team members only",
-              "change": "added",
-              "note": "Saves the assignee chosen on the ticket page. Anyone who is not on the team is refused with a 400; an unknown ticket gets a 404.",
-              "ref": [
-                {
-                  "file": "landing/demos/support-inbox/app/store.js",
-                  "symbol": "setAssignee"
-                }
-              ]
-            },
-            {
               "id": "inbox",
               "kind": "file",
               "label": "data/inbox.json",
@@ -555,31 +525,18 @@
           "edges": [
             {
               "from": "page",
-              "to": "list",
-              "label": "?q=refund&status=open"
+              "to": "list"
             },
             {
               "from": "list",
               "to": "inbox",
-              "label": "read",
-              "style": "data"
-            },
-            {
-              "from": "page",
-              "to": "assign",
-              "label": "assignee"
-            },
-            {
-              "from": "assign",
-              "to": "inbox",
-              "label": "save",
               "style": "data"
             }
           ]
         },
         "steps": [
           {
-            "focus": [
+            "camera": [
               "page",
               "list",
               "inbox"
@@ -590,7 +547,8 @@
                   "page",
                   "list"
                 ],
-                "label": "?q=refund"
+                "label": "refund · open",
+                "tone": "request"
               },
               {
                 "path": [
@@ -600,24 +558,88 @@
                 "label": "read",
                 "tone": "data"
               }
+            ],
+            "set": {
+              "inbox": {
+                "badge": "24 tickets"
+              }
+            }
+          },
+          {
+            "focus": [
+              "list"
+            ],
+            "pulse": [
+              "list"
+            ],
+            "callout": [
+              {
+                "at": "list",
+                "text": "All the work happens here"
+              }
             ]
           },
           {
             "open": "list",
-            "pulse": [
-              "search",
-              "filter"
-            ]
+            "send": [
+              {
+                "path": [
+                  "search",
+                  "filter"
+                ],
+                "label": "3 of 24",
+                "tone": "data"
+              },
+              {
+                "path": [
+                  "filter",
+                  "count"
+                ],
+                "label": "2 open",
+                "tone": "data"
+              },
+              {
+                "path": [
+                  "count",
+                  "overdue"
+                ],
+                "label": "+ tab counts",
+                "tone": "data"
+              },
+              {
+                "path": [
+                  "overdue",
+                  "sort"
+                ],
+                "label": "2 tickets",
+                "tone": "data"
+              }
+            ],
+            "set": {
+              "search": {
+                "badge": "3 tickets"
+              },
+              "filter": {
+                "badge": "2 open"
+              }
+            }
           },
           {
             "camera": [
-              "filter",
               "count"
             ],
+            "focus": [
+              "count"
+            ],
+            "set": {
+              "count": {
+                "badge": "3 counted"
+              }
+            },
             "callout": [
               {
                 "at": "count",
-                "text": "Each row of tabs: every filter except its own"
+                "text": "Open 2 · Pending 0 · Solved 1"
               }
             ]
           },
@@ -626,18 +648,51 @@
               "overdue",
               "sort"
             ],
+            "focus": [
+              "overdue",
+              "sort"
+            ],
             "set": {
               "overdue": {
                 "status": "active",
-                "badge": "5 of 24"
+                "badge": "1 of 2"
               }
             },
+            "send": [
+              {
+                "path": [
+                  "overdue",
+                  "sort"
+                ],
+                "label": "#1038 · 1 day",
+                "tone": "error"
+              }
+            ],
             "callout": [
               {
                 "at": "overdue",
                 "text": "Urgent 1 h · High 4 h · Normal 1 day · Low 2 days"
               }
             ]
+          },
+          {
+            "open": null,
+            "camera": "all",
+            "send": [
+              {
+                "path": [
+                  "list",
+                  "page"
+                ],
+                "label": "2 tickets",
+                "tone": "response"
+              }
+            ],
+            "set": {
+              "page": {
+                "badge": "#1038 first"
+              }
+            }
           }
         ]
       },
@@ -654,24 +709,38 @@
         },
         {
           "show": 1,
+          "text": "All in one endpoint"
+        },
+        {
+          "say": "All of the work happens in one place, the list endpoint. Let's look inside."
+        },
+        {
+          "show": 2,
           "text": "Inside the list endpoint"
         },
         {
           "say": "Inside, it keeps tickets that match the priority and every search word, then applies status, view and overdue."
         },
         {
-          "show": 2,
+          "show": 3,
           "text": "Counting the tabs"
         },
         {
           "say": "Each row of tabs is counted with every filter but its own, so a tab shows what it would list."
         },
         {
-          "show": 3,
+          "show": 4,
           "text": "Overdue, worked out every time"
         },
         {
           "say": "Overdue is worked out on every request, never stored: open, the customer wrote last, and waiting past the limit for its priority."
+        },
+        {
+          "show": 5,
+          "text": "Back to the page"
+        },
+        {
+          "say": "The page gets two tickets back, with the overdue one on top."
         }
       ]
     },
