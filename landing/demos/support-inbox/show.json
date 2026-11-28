@@ -784,7 +784,8 @@
           "say": "Want something changed? In your own project, tell me, and I hand it to a copy of the agent that built it."
         },
         {
-          "say": "That's recapp."
+          "say": "That's recapp.",
+          "outro": true
         }
       ]
     }

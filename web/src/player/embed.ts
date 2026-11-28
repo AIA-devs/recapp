@@ -126,12 +126,15 @@ export function useEmbedStart(embed: boolean, player: PlayerController | null, s
   return { fresh, play };
 }
 
-export function useEndedNotice(embed: boolean, status: PlayerStatus): void {
+export function useEndedNotice(embed: boolean, status: PlayerStatus, holdMs = 0): void {
   const last = useRef(status);
   useEffect(() => {
     const before = last.current;
     last.current = status;
     if (!embed || status !== "ended" || before === "ended" || window.parent === window) return;
-    window.parent.postMessage({ type: ENDED_MESSAGE }, "*");
-  }, [embed, status]);
+    const notify = () => window.parent.postMessage({ type: ENDED_MESSAGE }, "*");
+    if (holdMs <= 0) return notify();
+    const timer = setTimeout(notify, holdMs);
+    return () => clearTimeout(timer);
+  }, [embed, status, holdMs]);
 }
