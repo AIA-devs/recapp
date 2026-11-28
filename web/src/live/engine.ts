@@ -8,6 +8,7 @@ import type { PlayerController } from "../../../src/player/controller.js";
 import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
 import type { ReplayStep } from "../../../src/live/replay.js";
+import { ACT_AT, actingTarget } from "../../../src/live-stage/embed.js";
 import { embedOrigin } from "./driver";
 import { EmbeddedFrame } from "./embedded";
 import { LiveStream, streamUrl } from "./stream";
@@ -158,7 +159,11 @@ export class LiveEngine {
     const state = attached.player.getState();
     const frame = frameAt(attached.show, state.time);
     if (this.embed && this.embedded()) {
-      this.embed.follow(restoreTarget(frame.picture, attached.steps));
+      const segment = attached.show.timeline.segments[frame.segmentIndex];
+      const own = segment?.kind === "do" ? (segment.snapshotId ?? null) : null;
+      const target = actingTarget({ acting: frame.acting, progress: frame.progress, own }, restoreTarget(frame.picture, attached.steps));
+      this.embed.follow(target, state.status === "playing");
+      if (frame.acting && own !== null && frame.progress < ACT_AT) this.embed.aimAt(own);
       return;
     }
     const target = this.follower.next({
