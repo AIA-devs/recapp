@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "id": "trial-row-ids",
+  "template": "composition",
+  "title": "Trial: a row and a line with the same id",
+  "panels": [
+    {
+      "id": "source",
+      "template": "code",
+      "panes": [
+        {
+          "id": "settle-ts",
+          "label": "api/src/settle.ts",
+          "start": 5,
+          "lines": [
+            "export async function settle(id: number) {",
+            {
+              "id": "status",
+              "label": "the update",
+              "lines": [
+                {
+                  "id": "r2",
+                  "text": "  await db.update(refunds, id, { status: \"succeeded\" })"
+                }
+              ]
+            },
+            "}"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "template": "table",
+      "tables": [
+        {
+          "id": "refunds",
+          "label": "refunds",
+          "columns": [
+            {
+              "id": "id",
+              "label": "id",
+              "align": "right"
+            },
+            {
+              "id": "status",
+              "label": "status"
+            }
+          ],
+          "rows": [
+            {
+              "id": "r1",
+              "cells": {
+                "id": 7,
+                "status": "succeeded"
+              }
+            },
+            {
+              "id": "r2",
+              "cells": {
+                "id": 8,
+                "status": "failed"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "say": "This statement settles one refund.",
+      "tie": [
+        {
+          "from": "r2",
+          "to": "refunds#r2"
+        }
+      ]
+    },
+    {
+      "say": "The row of refund 8 is now succeeded.",
+      "apply": [
+        {
+          "table": "refunds",
+          "update": "r2",
+          "cells": {
+            "status": "succeeded"
+          }
+        }
+      ],
+      "tie": [
+        {
+          "from": "status",
+          "to": "refunds#r2.status"
+        }
+      ]
+    }
+  ]
+}

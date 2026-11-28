@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "id": "trial-numbers-wait",
+  "template": "composition",
+  "title": "Trial: a tie to a pane and a block that appears",
+  "panels": [
+    {
+      "id": "system",
+      "template": "flow",
+      "direction": "down",
+      "nodes": [
+        {
+          "id": "queue",
+          "kind": "queue",
+          "label": "Events"
+        },
+        {
+          "id": "mailer",
+          "kind": "worker",
+          "label": "Mailer"
+        },
+        {
+          "id": "provider",
+          "kind": "external",
+          "label": "Email service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "queue",
+          "to": "mailer",
+          "label": "consume",
+          "style": "async"
+        },
+        {
+          "from": "mailer",
+          "to": "provider",
+          "label": "send"
+        }
+      ]
+    },
+    {
+      "id": "source",
+      "template": "code",
+      "panes": [
+        {
+          "id": "mailer-ts",
+          "label": "worker/src/mailer.ts",
+          "start": 22,
+          "lines": [
+            "export async function sendConfirmation(order: Order) {",
+            {
+              "id": "old-send",
+              "text": "  await provider.send(order.email, body(order))"
+            },
+            {
+              "id": "retry",
+              "label": "retry loop",
+              "change": "added",
+              "hidden": true,
+              "lines": [
+                "  for (let attempt = 1; attempt <= 3; attempt++) {",
+                {
+                  "id": "try-send",
+                  "text": "    try { return await provider.send(order.email, body(order)) }"
+                },
+                {
+                  "id": "wait",
+                  "text": "    catch (err) { await sleep(backoff(attempt)) }"
+                },
+                "  }"
+              ]
+            },
+            "}"
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "say": "This is the function the mailer runs.",
+      "tie": [
+        {
+          "from": "mailer",
+          "to": "mailer-ts"
+        }
+      ]
+    },
+    {
+      "say": "When the next event arrives, the mailer runs the new loop.",
+      "send": [
+        {
+          "path": [
+            "queue",
+            "mailer"
+          ],
+          "label": "order 1042"
+        }
+      ],
+      "show": [
+        "retry"
+      ],
+      "tie": [
+        {
+          "from": "mailer",
+          "to": "mailer-ts"
+        }
+      ]
+    }
+  ]
+}

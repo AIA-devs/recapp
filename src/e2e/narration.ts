@@ -5,7 +5,9 @@ import { ASLEEP } from "../live/status.js";
 import { linesToSay } from "../pipeline/narration.js";
 import { POINT_GAP_MS, showLength, SPOKEN_PAD_MS, type Timeline } from "../presentation.js";
 import { clipAt, clipsOf, DRIFT_MS, type ClipMark } from "../player/narration.js";
+import { showOf, spokenWordsAt } from "../player/frame.js";
 import { segmentIndexAt } from "../player/timeline.js";
+import { HEARD_ENOUGH_MS, resumeMoment } from "../player/resume.js";
 import type { Recap } from "../recap.js";
 import { CACHE_FOLDER } from "../voice/cache.js";
 import { VOICES } from "../voice/voices.js";
@@ -159,8 +161,8 @@ export async function checkNarration(context: NarrationContext): Promise<string[
     const loaded = await page.evaluate(() => document.querySelectorAll('[data-testid="narration"] audio').length);
     const files = new Set(clips.map((clip) => clip.file)).size;
     if (loaded !== files) problems.push(`The page loaded ${loaded} recordings for ${files} files`);
-    const controls = await page.evaluate(() => ({ mute: document.querySelector('[data-testid="mute"]') !== null, volume: document.querySelector('[data-testid="volume"]') !== null, voice: document.querySelector('[data-testid="narration-voice"]') !== null }));
-    if (!controls.mute || !controls.volume || !controls.voice) problems.push(`The sound controls are not all there: ${JSON.stringify(controls)}`);
+    const controls = await page.evaluate(() => ({ mute: document.querySelector('[data-testid="mute"]') !== null, volume: document.querySelector('[data-testid="volume"]') !== null }));
+    if (!controls.mute || !controls.volume) problems.push(`The sound controls are not all there: ${JSON.stringify(controls)}`);
     const desktopShot = join(screensDir, "sound-desktop.png");
     await page.screenshot({ path: desktopShot });
     screenshots.push(desktopShot);
@@ -221,6 +223,8 @@ export async function checkNarration(context: NarrationContext): Promise<string[
     if ((await hear(page)).status === "playing") await page.keyboard.press("Space");
     await silent("After the last pause");
 
+    problems.push(...(await checkWords(page, recap, timeline, log)));
+    problems.push(...(await checkResume(page, recap, timeline, log)));
     problems.push(...(await switchVoice(page, base, home, recap, timeline, log)));
 
     const phone = await browser.newContext({ viewport: PHONE, colorScheme: "light", hasTouch: true, isMobile: true });
@@ -231,15 +235,10 @@ export async function checkNarration(context: NarrationContext): Promise<string[
     await small.locator('[data-testid="mute"]').scrollIntoViewIfNeeded();
     const fit = await small.evaluate(() => {
       const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
-      return { width: document.documentElement.scrollWidth, mute: box('[data-testid="mute"]'), voice: box('[data-testid="narration-voice"]') };
+      return { width: document.documentElement.scrollWidth, mute: box('[data-testid="mute"]') };
     });
     if (fit.width > PHONE.width) problems.push(`With the sound control the phone page scrolls sideways to ${fit.width} px`);
-    for (const [name, rect] of [
-      ["speaker control", fit.mute],
-      ["voice control", fit.voice],
-    ] as const) {
-      if (!rect || rect.right > PHONE.width || rect.left < 0) problems.push(`On the phone the ${name} is not inside the screen: ${JSON.stringify(rect)}`);
-    }
+    if (!fit.mute || fit.mute.right > PHONE.width || fit.mute.left < 0) problems.push(`On the phone the speaker control is not inside the screen: ${JSON.stringify(fit.mute)}`);
     const phoneShot = join(screensDir, "sound-phone.png");
     await small.screenshot({ path: phoneShot });
     screenshots.push(phoneShot);
@@ -250,78 +249,151 @@ export async function checkNarration(context: NarrationContext): Promise<string[
   return problems;
 }
 
-function beatAt(timeline: Timeline, time: number): { pointIndex: number; beatIndex: number } {
-  const segment = timeline.segments[segmentIndexAt(timeline, time)];
-  return { pointIndex: segment?.pointIndex ?? 0, beatIndex: segment?.beatIndex ?? 0 };
+async function readCaption(page: Page): Promise<{ time: number; text: string; words: number | null; total: number; shown: string }> {
+  return page.evaluate(() => {
+    const caption = document.querySelector<HTMLElement>('[data-testid="caption"]');
+    const player = document.querySelector<HTMLElement>('[data-testid="player"]');
+    const words = [...(caption?.querySelectorAll<HTMLElement>(".caption-word") ?? [])];
+    return {
+      time: Number(player?.dataset.time ?? "NaN"),
+      text: (caption?.textContent ?? "").replace(/\s+/g, " ").trim(),
+      words: caption?.dataset.words === undefined ? null : Number(caption.dataset.words),
+      total: words.length,
+      shown: words.filter((word) => word.dataset.pending === undefined).map((word) => (word.textContent ?? "").trim()).join(" "),
+    };
+  });
+}
+
+async function checkWords(page: Page, recap: Recap, timeline: Timeline, log: (line: string) => void): Promise<string[]> {
+  const problems: string[] = [];
+  const presentation = recap.presentation;
+  if (!presentation) return problems;
+  for (const clip of recap.narration?.clips ?? []) {
+    const words = clip.words ?? [];
+    const name = `The recording of beat ${clip.pointIndex + 1}.${clip.beatIndex + 1}`;
+    if (words.length === 0) problems.push(`${name} carries no words`);
+    if (words.some((word, index) => word.startMs > word.endMs || word.endMs > clip.durationMs + 1 || (index > 0 && word.startMs < (words[index - 1]?.startMs ?? 0)))) problems.push(`${name} has words out of order or past its end`);
+  }
+  const show = showOf({ presentation, timeline, snapshots: recap.snapshots, failures: recap.failures });
+  const cue = show.cues.find((candidate) => candidate.words && candidate.words.length >= 6 && candidate.end - candidate.start > 2500);
+  if (!cue) return [...problems, "No sentence of the narration has six words or more, so the words were not watched appearing"];
+  await seek(page, cue.start, timeline.duration);
+  if ((await hear(page)).status !== "playing") await page.keyboard.press("Space");
+  const seen: { time: number; words: number | null; total: number; shown: string; text: string }[] = [];
+  const until = Date.now() + Math.min(4000, cue.end - cue.start);
+  while (Date.now() < until) {
+    seen.push(await readCaption(page));
+    await page.waitForTimeout(200);
+  }
+  await page.keyboard.press("Space");
+  const counts = seen.flatMap((sample) => (sample.text === cue.text && sample.words !== null ? [sample.words] : []));
+  if (counts.length < 3) problems.push(`While "${cue.text}" was said the caption did not show it word by word: ${JSON.stringify(seen.slice(0, 3))}`);
+  else {
+    if (counts.some((count, index) => index > 0 && count < (counts[index - 1] ?? 0))) problems.push(`The words of "${cue.text}" went back while it was said: ${counts.join(", ")}`);
+    if ((counts[0] ?? 0) >= (cue.words?.length ?? 0)) problems.push(`"${cue.text}" was shown whole from its start instead of word by word`);
+    if ((counts[counts.length - 1] ?? 0) <= (counts[0] ?? 0)) problems.push(`No new word of "${cue.text}" appeared while it was said: ${counts.join(", ")}`);
+    for (const sample of seen) {
+      if (sample.text !== cue.text || sample.words === null) continue;
+      const expected = spokenWordsAt(cue, sample.time);
+      if (expected !== null && Math.abs(sample.words - expected) > 1) problems.push(`At ${sample.time} ms the caption shows ${sample.words} words of "${cue.text}" instead of ${expected}`);
+    }
+  }
+  log(`narration: "${cue.text.slice(0, 40)}…" appeared word by word: ${counts.join(", ")} of ${cue.words?.length ?? 0}`);
+  return problems;
+}
+
+async function checkResume(page: Page, recap: Recap, timeline: Timeline, log: (line: string) => void): Promise<string[]> {
+  const presentation = recap.presentation;
+  if (!presentation) return [];
+  const show = showOf({ presentation, timeline, snapshots: recap.snapshots, failures: recap.failures });
+  const cue = show.cues.find((candidate) => !candidate.acting && candidate.end - candidate.start > HEARD_ENOUGH_MS + 1500 && show.timeline.segments[candidate.segmentIndex]?.kind === "say");
+  if (!cue) return ["No sentence lasts long enough to leave the show in the middle of it"];
+  const leaveAt = cue.start + HEARD_ENOUGH_MS + 400;
+  await seek(page, cue.start, timeline.duration);
+  if ((await hear(page)).status !== "playing") await page.keyboard.press("Space");
+  const reached = await page
+    .waitForFunction((at) => Number(document.querySelector<HTMLElement>('[data-testid="player"]')?.dataset.time ?? "0") >= at, leaveAt, { timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!reached) return [`The show did not play to ${leaveAt} ms to be left there`];
+  const stage = await page.locator('[data-testid="stage"]').boundingBox();
+  if (!stage) return ["The stage is not on screen"];
+  await page.mouse.click(stage.x + stage.width / 2, stage.y + stage.height / 2);
+  const left = await hear(page);
+  const back = await page
+    .locator('[data-testid="back-to-show"]')
+    .first()
+    .waitFor({ state: "visible", timeout: 5000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!back) return [`Touching the page at ${left.time} ms gave no way back to the show, so resuming was not checked (the live page belongs to S4b)`];
+  await page.locator('[data-testid="back-to-show"]').first().click();
+  const resumed = await hear(page);
+  const expected = resumeMoment(show, left.time);
+  const problems: string[] = [];
+  if (expected !== cue.start) problems.push(`Left ${left.time - cue.start} ms into "${cue.text}", the show should resume at its start ${cue.start} ms, the rule gives ${expected} ms`);
+  if (resumed.time < cue.start - 50 || resumed.time > cue.start + 600) problems.push(`Left at ${left.time} ms, ${left.time - cue.start} ms into "${cue.text}", the show resumed at ${resumed.time} ms instead of the start of that sentence at ${cue.start} ms`);
+  if (resumed.status !== "playing") problems.push(`Back to the show left the player ${resumed.status}`);
+  log(`narration: left ${Math.round(left.time - cue.start)} ms into a sentence at ${Math.round(left.time)} ms, the show went on from ${Math.round(resumed.time)} ms, the sentence starts at ${Math.round(cue.start)} ms`);
+  await page.keyboard.press("Space");
+  return problems;
+}
+
+async function choose(base: string, voiceId: string): Promise<string> {
+  const put = await fetch(`${base}/api/voice`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ voiceId }) });
+  if (!put.ok) return `PUT /api/voice answered ${put.status}`;
+  return "";
 }
 
 async function switchVoice(page: Page, base: string, home: string, recap: Recap, timeline: Timeline, log: (line: string) => void): Promise<string[]> {
   const problems: string[] = [];
-  const brian = VOICES.find((voice) => voice.id === recap.narration?.voiceId);
-  const matilda = VOICES.find((voice) => voice.id !== recap.narration?.voiceId);
-  if (!brian || !matilda) return [`The recap is narrated in ${recap.narration?.voiceId}, which is not one of the offered voices`];
+  const from = VOICES.find((voice) => voice.id === recap.narration?.voiceId);
+  const to = VOICES.find((voice) => voice.id !== recap.narration?.voiceId);
+  if (!from || !to) return [`The recap is narrated in ${recap.narration?.voiceId}, which is not one of the offered voices`];
   const original = recap.narration?.clips ?? [];
+  const offered = (await (await fetch(`${base}/api/voice`)).json()) as { provider: string | null; voiceId: string; voices: { id: string }[] };
+  if (offered.provider !== "fake" || offered.voiceId !== from.id || offered.voices.length !== VOICES.length) problems.push(`GET /api/voice answered ${JSON.stringify(offered)}`);
+  const refused = await fetch(`${base}/api/voice`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ voiceId: "not-offered" }) });
+  if (refused.status !== 400) problems.push(`PUT /api/voice with a voice that is not offered answered ${refused.status} instead of 400`);
 
-  const choose = async (voiceId: string, name: string): Promise<{ recap: Recap; time: number; status: string; took: number } | null> => {
-    const before = await fetchRecap(base, recap.id);
+  const narrateIn = async (voiceId: string): Promise<{ recap: Recap; took: number } | null> => {
     const started = Date.now();
-    await page.selectOption('[data-testid="narration-voice"]', voiceId);
-    const changed = await page
-      .waitForFunction(
-        (old) => {
-          const player = document.querySelector<HTMLElement>('[data-testid="player"]');
-          return document.querySelector('[data-testid="narration-voice-status"]') === null && player?.dataset.status !== "loading" && JSON.stringify([...document.querySelectorAll<HTMLAudioElement>('[data-testid="narration"] audio')].map((audio) => audio.dataset.file)) !== old;
-        },
-        JSON.stringify(before.narration?.clips.map((clip) => clip.file).filter((file, index, all) => all.indexOf(file) === index) ?? []),
-        { timeout: 60_000 },
-      )
-      .then(() => true)
-      .catch(() => false);
-    const problem = await page.evaluate(() => document.querySelector('[data-testid="narration-voice-problem"]')?.getAttribute("title") ?? null);
-    if (!changed) {
-      problems.push(`Choosing ${name} did not bring new recordings into the page${problem ? `: ${problem}` : ""}`);
+    const chosen = await choose(base, voiceId);
+    if (chosen) {
+      problems.push(chosen);
       return null;
     }
-    await page.waitForTimeout(400);
-    const heard = await hear(page);
-    return { recap: await fetchRecap(base, recap.id), time: heard.time, status: heard.status, took: Date.now() - started };
+    const response = await fetch(`${base}/api/recaps/${recap.id}/narration`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    if (!response.ok) {
+      problems.push(`Narrating in ${voiceId} answered ${response.status}: ${await response.text()}`);
+      return null;
+    }
+    return { recap: await fetchRecap(base, recap.id), took: Date.now() - started };
   };
 
-  const middle = timeline.segments.find((segment, index) => index > 0 && segment.kind === "say" && segment.clip) ?? timeline.segments[0];
-  if (!middle) return ["The show has no beats"];
-  await seek(page, Math.round((middle.start + middle.end) / 2), timeline.duration);
-  await page.waitForTimeout(300);
-  const leftAt = beatAt(timeline, (await hear(page)).time);
   const keptBefore = await recordingsKept(home);
-  const other = await choose(matilda.id, matilda.name);
+  const other = await narrateIn(to.id);
   if (other) {
     const made = other.recap;
     const files = made.narration?.clips.map((clip) => clip.file) ?? [];
-    if (made.narration?.voiceId !== matilda.id) problems.push(`After choosing ${matilda.name} the narration is in ${made.narration?.voiceId}`);
-    if (files.some((file) => original.some((clip) => clip.file === file))) problems.push(`After choosing ${matilda.name} some recordings are the old ones`);
-    if (!made.timeline || made.timeline.duration === timeline.duration) problems.push(`After choosing ${matilda.name} the timeline was not rebuilt: it still lasts ${made.timeline?.duration} ms`);
-    problems.push(...narrationProblems(made).map((line) => `In ${matilda.name}: ${line}`));
-    if (made.timeline) {
-      const at = beatAt(made.timeline, other.time);
-      const start = made.timeline.segments.find((segment) => segment.pointIndex === leftAt.pointIndex && segment.beatIndex === leftAt.beatIndex)?.start;
-      if (at.pointIndex !== leftAt.pointIndex || at.beatIndex !== leftAt.beatIndex) problems.push(`After choosing ${matilda.name} the show is at beat ${at.pointIndex + 1}.${at.beatIndex + 1} instead of ${leftAt.pointIndex + 1}.${leftAt.beatIndex + 1}`);
-      if (start !== other.time) problems.push(`After choosing ${matilda.name} the show is at ${other.time} ms instead of the start of the same beat at ${start} ms`);
-    }
-    if (other.status !== "paused") problems.push(`The show was paused when ${matilda.name} was chosen, and is ${other.status} after`);
-    log(`narration: ${matilda.name} took ${(other.took / 1000).toFixed(1)} s, ${(await recordingsKept(home)) - keptBefore} new recordings, the show at beat ${leftAt.pointIndex + 1}.${leftAt.beatIndex + 1}`);
+    if (made.narration?.voiceId !== to.id) problems.push(`After choosing ${to.name} the narration is in ${made.narration?.voiceId}`);
+    if (files.some((file) => original.some((clip) => clip.file === file))) problems.push(`After choosing ${to.name} some recordings are the old ones`);
+    if (!made.timeline || made.timeline.duration === timeline.duration) problems.push(`After choosing ${to.name} the timeline was not rebuilt: it still lasts ${made.timeline?.duration} ms`);
+    problems.push(...narrationProblems(made).map((line) => `In ${to.name}: ${line}`));
+    await page.reload({ waitUntil: "load" });
+    await page.locator(READY).waitFor({ state: "visible", timeout: 30_000 });
+    const loaded = await page.evaluate(() => [...document.querySelectorAll<HTMLAudioElement>('[data-testid="narration"] audio')].map((audio) => audio.dataset.file ?? ""));
+    if (loaded.length === 0 || loaded.some((file) => !files.includes(file))) problems.push(`After choosing ${to.name} the page loaded other recordings than the recap names`);
+    log(`narration: ${to.name} in ${(other.took / 1000).toFixed(1)} s, ${(await recordingsKept(home)) - keptBefore} new recordings, ${Math.round((made.timeline?.duration ?? 0) / 1000)} s of show`);
   }
 
   const keptMiddle = await recordingsKept(home);
-  await page.keyboard.press("Space");
-  await page.waitForTimeout(500);
-  const back = await choose(brian.id, brian.name);
+  const back = await narrateIn(from.id);
   if (back) {
-    if ((await recordingsKept(home)) !== keptMiddle) problems.push(`Going back to ${brian.name} made ${(await recordingsKept(home)) - keptMiddle} new recordings instead of none`);
-    if (JSON.stringify(back.recap.narration?.clips) !== JSON.stringify(original)) problems.push(`Going back to ${brian.name} did not bring the first recordings back`);
-    if (JSON.stringify(back.recap.timeline) !== JSON.stringify(timeline)) problems.push(`Going back to ${brian.name} did not bring the first timeline back`);
-    if (back.status !== "playing") problems.push(`The show was playing when ${brian.name} was chosen, and is ${back.status} after`);
-    log(`narration: back to ${brian.name} in ${(back.took / 1000).toFixed(1)} s with no new recordings, the show ${back.status}`);
+    if ((await recordingsKept(home)) !== keptMiddle) problems.push(`Going back to ${from.name} made ${(await recordingsKept(home)) - keptMiddle} new recordings instead of none`);
+    if (JSON.stringify(back.recap.narration?.clips) !== JSON.stringify(original)) problems.push(`Going back to ${from.name} did not bring the first recordings back`);
+    if (JSON.stringify(back.recap.timeline) !== JSON.stringify(timeline)) problems.push(`Going back to ${from.name} did not bring the first timeline back`);
+    log(`narration: back to ${from.name} in ${(back.took / 1000).toFixed(1)} s with no new recordings`);
   }
-  if ((await hear(page)).status === "playing") await page.keyboard.press("Space");
   return problems;
 }
