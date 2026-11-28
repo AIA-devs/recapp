@@ -1,0 +1,493 @@
+{
+  "name": "sequence",
+  "summary": "The order of calls and replies between two to six parties, read top to bottom: a protocol, a login or token exchange, a handshake, a retry, a race between two callers. Not for many components at once or for where data is stored (flow).",
+  "dataSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "title",
+      "participants",
+      "messages"
+    ],
+    "properties": {
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "summary": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      },
+      "participants": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 10,
+        "items": {
+          "$ref": "#/$defs/participant"
+        }
+      },
+      "messages": {
+        "type": "array",
+        "maxItems": 40,
+        "items": {
+          "$ref": "#/$defs/message"
+        }
+      }
+    },
+    "$defs": {
+      "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "ref": {
+        "type": "array",
+        "maxItems": 8,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "symbol": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "data": {
+        "type": "object",
+        "maxProperties": 12,
+        "additionalProperties": {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        }
+      },
+      "change": {
+        "enum": [
+          "added",
+          "changed",
+          "removed"
+        ]
+      },
+      "participant": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "ref": {
+            "$ref": "#/$defs/ref"
+          },
+          "data": {
+            "$ref": "#/$defs/data"
+          },
+          "change": {
+            "$ref": "#/$defs/change"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "user",
+              "client",
+              "service",
+              "function",
+              "worker",
+              "agent",
+              "database",
+              "cache",
+              "storage",
+              "queue",
+              "file",
+              "external",
+              "generic"
+            ]
+          }
+        }
+      },
+      "message": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "from",
+          "to",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "ref": {
+            "$ref": "#/$defs/ref"
+          },
+          "data": {
+            "$ref": "#/$defs/data"
+          },
+          "change": {
+            "$ref": "#/$defs/change"
+          },
+          "from": {
+            "$ref": "#/$defs/id"
+          },
+          "to": {
+            "$ref": "#/$defs/id"
+          },
+          "style": {
+            "enum": [
+              "sync",
+              "async",
+              "reply"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "stepSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "say": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 600
+      },
+      "part": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "show": {
+        "$ref": "#/$defs/ids"
+      },
+      "hide": {
+        "$ref": "#/$defs/ids"
+      },
+      "set": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/patch"
+        }
+      },
+      "mark": {
+        "type": "object",
+        "additionalProperties": {
+          "enum": [
+            "added",
+            "changed",
+            "removed",
+            "none"
+          ]
+        }
+      },
+      "camera": {
+        "anyOf": [
+          {
+            "const": "all"
+          },
+          {
+            "$ref": "#/$defs/ids"
+          }
+        ]
+      },
+      "focus": {
+        "$ref": "#/$defs/ids"
+      },
+      "pulse": {
+        "$ref": "#/$defs/ids"
+      },
+      "callout": {
+        "type": "array",
+        "maxItems": 6,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "at",
+            "text"
+          ],
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        }
+      },
+      "at": {
+        "type": "string",
+        "description": "\"start\", \"end\", or the id of a message (sequence) or stage (pipeline)"
+      }
+    },
+    "$defs": {
+      "ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "patch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "idle",
+              "active",
+              "busy",
+              "ok",
+              "error",
+              "off",
+              null
+            ]
+          },
+          "badge": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 24
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "sublabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          }
+        }
+      }
+    }
+  },
+  "example": {
+    "data": {
+      "title": "Login with a refresh token",
+      "summary": "The access token now lives 15 minutes and is renewed silently with a refresh token.",
+      "participants": [
+        {
+          "id": "browser",
+          "kind": "client",
+          "label": "Browser"
+        },
+        {
+          "id": "api",
+          "kind": "service",
+          "label": "API",
+          "ref": [
+            {
+              "file": "api/src/middleware/auth.ts"
+            }
+          ]
+        },
+        {
+          "id": "auth",
+          "kind": "service",
+          "label": "Auth service",
+          "change": "changed",
+          "note": "Issues and checks tokens. Now issues two tokens instead of one.",
+          "ref": [
+            {
+              "file": "auth/src/tokens.ts",
+              "symbol": "issuePair"
+            }
+          ]
+        },
+        {
+          "id": "db",
+          "kind": "database",
+          "label": "Sessions",
+          "note": "Stores refresh tokens so they can be revoked."
+        }
+      ],
+      "messages": [
+        {
+          "id": "login",
+          "from": "browser",
+          "to": "auth",
+          "label": "POST /login"
+        },
+        {
+          "id": "save",
+          "from": "auth",
+          "to": "db",
+          "label": "save refresh token",
+          "change": "added"
+        },
+        {
+          "id": "pair",
+          "from": "auth",
+          "to": "browser",
+          "label": "access + refresh",
+          "style": "reply",
+          "change": "changed",
+          "note": "Access token: 15 minutes. Refresh token: 30 days, in an HttpOnly cookie."
+        },
+        {
+          "id": "call",
+          "from": "browser",
+          "to": "api",
+          "label": "GET /orders"
+        },
+        {
+          "id": "expired",
+          "from": "api",
+          "to": "browser",
+          "label": "401 expired",
+          "style": "reply"
+        },
+        {
+          "id": "refresh",
+          "from": "browser",
+          "to": "auth",
+          "label": "POST /refresh",
+          "change": "added"
+        },
+        {
+          "id": "check",
+          "from": "auth",
+          "to": "db",
+          "label": "is it revoked?",
+          "change": "added"
+        },
+        {
+          "id": "rotate",
+          "from": "auth",
+          "to": "auth",
+          "label": "rotate refresh token",
+          "style": "async",
+          "change": "added",
+          "note": "The old refresh token is replaced, so a stolen one stops working."
+        },
+        {
+          "id": "newpair",
+          "from": "auth",
+          "to": "browser",
+          "label": "new access token",
+          "style": "reply",
+          "change": "added"
+        },
+        {
+          "id": "retry",
+          "from": "browser",
+          "to": "api",
+          "label": "GET /orders",
+          "note": "The same request, repeated with the new token. The user notices nothing."
+        },
+        {
+          "id": "ok",
+          "from": "api",
+          "to": "browser",
+          "label": "200 OK",
+          "style": "reply"
+        }
+      ]
+    },
+    "steps": [
+      {
+        "part": "Logging in",
+        "say": "Four parties take part: the browser, our API, the auth service and the sessions store."
+      },
+      {
+        "say": "The user logs in. The auth service saves a refresh token and returns two tokens: a short-lived access token and a long-lived refresh token.",
+        "at": "pair",
+        "callout": [
+          {
+            "at": "pair",
+            "text": "Access: 15 min. Refresh: 30 days"
+          }
+        ]
+      },
+      {
+        "part": "Fifteen minutes later",
+        "say": "Some time later the browser asks for orders. The access token has expired, so the API answers 401.",
+        "at": "expired",
+        "set": {
+          "api": {
+            "status": "error"
+          }
+        }
+      },
+      {
+        "say": "This is the new behaviour. The browser quietly asks the auth service for a new access token. The service checks that the refresh token was not revoked.",
+        "at": "newpair",
+        "focus": [
+          "refresh",
+          "check",
+          "rotate",
+          "newpair"
+        ],
+        "set": {
+          "api": {
+            "status": "idle"
+          }
+        }
+      },
+      {
+        "say": "The browser repeats the request with the new token and gets its answer. The user stays logged in and sees no error.",
+        "at": "end",
+        "pulse": [
+          "ok"
+        ]
+      }
+    ]
+  }
+}
