@@ -1,25 +1,3 @@
-export const HOLD_KEY_CODE = "KeyV";
-
-export interface HoldPress {
-  code: string;
-  repeat: boolean;
-  altKey: boolean;
-  ctrlKey: boolean;
-  metaKey: boolean;
-  shiftKey: boolean;
-}
-
-export type HoldTarget = "text" | "page";
-
-export function startsHold(press: HoldPress, target: HoldTarget): boolean {
-  if (press.code !== HOLD_KEY_CODE || press.repeat || target === "text") return false;
-  return !(press.altKey || press.ctrlKey || press.metaKey || press.shiftKey);
-}
-
-export function endsHold(press: Pick<HoldPress, "code">): boolean {
-  return press.code === HOLD_KEY_CODE;
-}
-
 export class SpeechQueue<Part extends { file: string }> {
   private readonly parts = new Map<string, Part[]>();
   private readonly played = new Map<string, number>();

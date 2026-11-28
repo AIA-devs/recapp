@@ -57,7 +57,40 @@ test("while the page makes sound the threshold is higher and speech must last lo
 
 test("an utterance is cut at the limit", () => {
   const detector = new SpeechDetector();
-  const events = run(detector, 0.1, 61_000);
+  const events: DetectorEvent[] = [];
+  for (let passed = 0; passed < 61_000; passed += 300) events.push(...run(detector, 0.1, 200), ...run(detector, 0.002, 100));
   assert.deepEqual(events.map((event) => event.type), ["maybe", "start", "end", "maybe", "start"]);
-  assert.deepEqual(events[2], { type: "end", reason: "limit", quietMs: 0 });
+  assert.equal(events[2]?.type === "end" && events[2].reason, "limit");
+});
+
+test("a single click in the silence after speech does not restart the wait", () => {
+  const detector = new SpeechDetector();
+  run(detector, 0.1, 400);
+  assert.deepEqual(run(detector, 0.001, 400), []);
+  assert.deepEqual(run(detector, 0.3, 20), []);
+  assert.deepEqual(run(detector, 0.001, 600)[0], { type: "end", reason: "silence", quietMs: DETECTOR.hangoverMs });
+});
+
+test("steady noise lifts both thresholds above itself, speech does not", () => {
+  const detector = new SpeechDetector();
+  for (let index = 0; index < 150; index++) detector.feed(index % 2 === 0 ? 0.013 : 0.0146, FRAME);
+  assert.equal(detector.state, "quiet");
+  const noisy = detector.thresholds();
+  assert.ok(noisy.off > 0.0146 && noisy.on > noisy.off, JSON.stringify(noisy));
+  for (let passed = 0; passed < 3000; passed += 300) {
+    run(detector, 0.1, 200);
+    run(detector, 0.002, 100);
+  }
+  assert.ok(detector.thresholds().off <= noisy.off);
+});
+
+test("cutting ends speech where it is, drops a sound that has not counted yet, and is nothing in quiet", () => {
+  const detector = new SpeechDetector();
+  assert.equal(detector.cut(), null);
+  run(detector, 0.1, 80);
+  assert.deepEqual(detector.cut(), { type: "dropped" });
+  run(detector, 0.1, 400);
+  run(detector, 0.001, 300);
+  assert.deepEqual(detector.cut(), { type: "end", reason: "cut", quietMs: 300 });
+  assert.equal(detector.state, "quiet");
 });
