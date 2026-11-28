@@ -12,7 +12,7 @@ import { TEXT } from "../src/render/fonts.js";
 import { estimateMeasure, wrap } from "../src/render/measure.js";
 import { computeSequenceLayout, REFERENCE_ASPECT, type SequenceLayout } from "../src/templates/sequence/layout.js";
 import { SequenceModel } from "../src/templates/sequence/model.js";
-import { shapePaths } from "../src/templates/sequence/shapes.js";
+import { headTextTop, shapePaths } from "../src/templates/sequence/shapes.js";
 import type { SequenceScene } from "../src/templates/sequence/types.js";
 import { clone, example, type Json } from "./helpers.js";
 import { sequenceFixture } from "./sequence-fixtures.js";
@@ -88,10 +88,9 @@ function headFacts(input: Json, step: number): HeadFacts[] {
     const { box, rect } = head;
     const paths = shapePaths(box);
     const labelX = box.centred ? box.textX - box.textWidth / 2 : box.textX;
-    // The view centres the text block of the label between textTop and textBottom.
     const lines = wrap(participant.label, TEXT.label, box.textWidth, estimateMeasure).length;
     const textHeight = lines * TEXT.label.line;
-    const labelTop = box.textTop + (box.textBottom - box.textTop - textHeight) / 2;
+    const labelTop = headTextTop(box, textHeight);
     const value = badges.get(participant.id) ?? null;
     let badge: Rect | null = null;
     if (value !== null) {
