@@ -69,6 +69,7 @@ async function main(): Promise<void> {
       }
       const intervals: number[] = [];
       const moving: boolean[] = [];
+      const fading: boolean[] = [];
       let last = 0;
       let stop = false;
       let stepStart = 0;
@@ -77,7 +78,9 @@ async function main(): Promise<void> {
         if (last) {
           intervals.push(now - last);
           const t = now - stepStart;
-          moving.push((viz.steps[current]?.actions ?? []).some((a) => (a.kind === "focus" || a.kind === "camera" || a.kind === "open") && t >= a.start && t <= a.start + a.duration));
+          const running = (kinds: string[]) => (viz.steps[current]?.actions ?? []).some((a) => kinds.includes(a.kind) && t >= a.start && t <= a.start + a.duration);
+          moving.push(running(["camera", "open"]));
+          fading.push(running(["focus"]));
         }
         last = now;
         if (!stop) native(sample);
@@ -95,7 +98,7 @@ async function main(): Promise<void> {
       }
       stop = true;
       measuring = false;
-      return { createMs, frameCost, callbackCost, intervals, moving, steps: viz.steps.length };
+      return { createMs, frameCost, callbackCost, intervals, moving, fading, steps: viz.steps.length };
     },
     { scene: scene as Record<string, unknown>, playMs: PLAY_MS },
   );
@@ -106,15 +109,21 @@ async function main(): Promise<void> {
   const total = result.intervals.reduce((a, b) => a + b, 0);
   const fps = result.intervals.length / (total / 1000);
   const dropped = result.intervals.filter((v) => v > 25).length;
-  const inMotion = result.intervals.filter((_, i) => result.moving[i]);
-  const motionDropped = inMotion.filter((v) => v > 25).length;
-  const motionFps = inMotion.length / (inMotion.reduce((a, b) => a + b, 0) / 1000 || 1);
+  const share = (flags: boolean[]) => {
+    const list = result.intervals.filter((_, i) => flags[i]);
+    const over = list.filter((v) => v > 25).length;
+    return { count: list.length, over, fps: list.length / (list.reduce((a, b) => a + b, 0) / 1000 || 1) };
+  };
+  const camera = share(result.moving);
+  const focus = share(result.fading);
   console.log(`${target.name}: ${String(result.steps)} steps, ${String(WIDTH)}x${String(HEIGHT)}.`);
   console.log(`  Creation (validation, layout, DOM): ${result.createMs.toFixed(1)} ms.`);
   console.log(`  Frame cost (frame function and DOM update), ${String(result.frameCost.length)} frames: mean ${cost.mean.toFixed(2)} ms, p95 ${cost.p95.toFixed(2)} ms, max ${cost.max.toFixed(2)} ms.`);
   console.log(`  Library frame callbacks during playback: mean ${live.mean.toFixed(2)} ms, p95 ${live.p95.toFixed(2)} ms, max ${live.max.toFixed(2)} ms.`);
   console.log(`  Playback ${String(PLAY_MS / 1000)} s: ${fps.toFixed(1)} fps, interval p95 ${gaps.p95.toFixed(1)} ms, max ${gaps.max.toFixed(1)} ms, ${String(dropped)} of ${String(result.intervals.length)} frames over 25 ms.`);
-  console.log(`  During focus fades, camera moves and opening: ${motionFps.toFixed(1)} fps, ${String(motionDropped)} of ${String(inMotion.length)} frames over 25 ms (${(inMotion.length > 0 ? (100 * motionDropped) / inMotion.length : 0).toFixed(1)} %).`);
+  for (const [what, m] of [["camera moves and opening", camera], ["focus fades", focus]] as const) {
+    console.log(`  During ${what}: ${m.fps.toFixed(1)} fps, ${String(m.over)} of ${String(m.count)} frames over 25 ms (${(m.count > 0 ? (100 * m.over) / m.count : 0).toFixed(1)} %).`);
+  }
   if (fps < 58 || live.p95 > 8) failed = true;
   }
   await browser.close();

@@ -81,7 +81,7 @@ export function objectFrames<L, M>(ctx: FrameContext<L, M>): Map<string, ObjectF
       const ring = pulseRing(pulseAction.start, t, motion);
       if (ring) pulses.push(ring);
     }
-    const dim = !wasDrawn && isDrawn ? dimValue(cur, id) : wasDrawn && !isDrawn && visible > 0 ? dimValue(prev, id) : mix(dimValue(prev, id), dimValue(cur, id), focusP);
+    const dim = !wasDrawn && isDrawn ? dimValue(cur, id) : mix(dimValue(prev, id), dimValue(cur, id), focusP);
     out.set(id, {
       id,
       visible,

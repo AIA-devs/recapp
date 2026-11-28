@@ -1,4 +1,4 @@
-import { MONO, SANS } from "./fonts.js";
+import { MONO, SANS, TEXT } from "./fonts.js";
 
 export const CSS = `
 .rv-root {
@@ -34,6 +34,7 @@ export const CSS = `
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
+.rv-root, .rv-root * { transition: none; animation: none; }
 .rv-root * { letter-spacing: normal; word-spacing: normal; text-transform: none; font-style: normal; font-variant: normal; text-shadow: none; }
 .rv-root[data-theme="light"] {
   --rv-bg: color-mix(in srgb, var(--rv-paper) 91%, var(--rv-middle));
@@ -42,7 +43,7 @@ export const CSS = `
   --rv-open-fill: color-mix(in srgb, var(--rv-paper) 94%, var(--rv-middle));
   --rv-line: var(--rv-ink);
   --rv-edge: color-mix(in srgb, var(--rv-ink) 74%, var(--rv-middle));
-  --rv-mid: var(--rv-middle);
+  --rv-mid: color-mix(in srgb, var(--rv-middle) 86%, var(--rv-ink));
   --rv-frame-line: color-mix(in srgb, var(--rv-middle) 70%, var(--rv-paper));
   --rv-text: var(--rv-ink);
   --rv-text-2: color-mix(in srgb, var(--rv-ink) 52%, var(--rv-middle));
@@ -89,8 +90,8 @@ export const CSS = `
 .rv-root .rv-body { fill: var(--rv-surface); }
 .rv-root .rv-open-body { fill: var(--rv-open-fill); }
 .rv-root .rv-hatch-line { stroke: var(--rv-hatch); stroke-width: 2.2; }
-.rv-root .rv-frame-prefix { fill: var(--rv-text-2); font-size: 12.5px; font-weight: 600; }
-.rv-root .rv-stub-name { fill: var(--rv-text); font-size: 12px; font-weight: 600; }
+.rv-root .rv-frame-prefix { fill: var(--rv-text-2); font-size: ${TEXT.frameTitle.size}px; font-weight: ${TEXT.frameTitle.weight}; }
+.rv-root .rv-stub-name { fill: var(--rv-text); font-size: ${TEXT.stubName.size}px; font-weight: ${TEXT.stubName.weight}; }
 .rv-root .rv-group-fill { stroke: none; }
 .rv-root .rv-group-outline { fill: none; }
 .rv-root .rv-outline { fill: none; stroke: var(--rv-line); stroke-width: 1.35; stroke-linejoin: round; }
@@ -100,15 +101,15 @@ export const CSS = `
 .rv-root .rv-detail { fill: none; stroke: var(--rv-line); stroke-width: 1.2; opacity: 0.55; }
 .rv-root .rv-kind { fill: none; stroke: var(--rv-text-2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .rv-root .rv-kind .rv-solid { fill: var(--rv-text-2); stroke: none; }
-.rv-root .rv-label { fill: var(--rv-text); font-size: 13.5px; font-weight: 600; }
-.rv-root .rv-sublabel { fill: var(--rv-text-2); font-size: 11.5px; font-weight: 400; }
-.rv-root .rv-sublabel.rv-mono { font-size: 11px; }
+.rv-root .rv-label { fill: var(--rv-text); font-size: ${TEXT.label.size}px; font-weight: ${TEXT.label.weight}; }
+.rv-root .rv-sublabel { fill: var(--rv-text-2); font-size: ${TEXT.sublabel.size}px; font-weight: ${TEXT.sublabel.weight}; }
+.rv-root .rv-sublabel.rv-mono { font-size: ${TEXT.sublabelMono.size}px; }
 .rv-root .rv-strike { stroke: var(--rv-mid); stroke-width: 1.3; }
 .rv-root .rv-group-frame { fill: var(--rv-frame-fill); stroke: var(--rv-frame-line); stroke-width: 1.1; }
 .rv-root .rv-group-frame.rv-m-added { stroke: var(--rv-accent-line); stroke-width: 2; }
 .rv-root .rv-group-frame.rv-m-changed { stroke: var(--rv-accent-line); stroke-width: 2; stroke-dasharray: 6 4; }
 .rv-root .rv-group-frame.rv-m-removed { stroke: var(--rv-mid); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.rv-root .rv-group-label { fill: var(--rv-text-2); font-size: 11.5px; font-weight: 600; }
+.rv-root .rv-group-label { fill: var(--rv-text-2); font-size: ${TEXT.groupLabel.size}px; font-weight: ${TEXT.groupLabel.weight}; }
 .rv-root .rv-edge-line { fill: none; stroke: var(--rv-edge); stroke-width: 1.5; stroke-linecap: round; }
 .rv-root .rv-edge-line.rv-s-async { stroke-dasharray: 7 5; }
 .rv-root .rv-edge-line.rv-s-data { stroke-dasharray: 1.5 4.5; stroke-width: 2; }
@@ -117,7 +118,7 @@ export const CSS = `
 .rv-root .rv-arrow { fill: var(--rv-edge); }
 .rv-root .rv-arrow.rv-m-added, .rv-root .rv-arrow.rv-m-changed { fill: var(--rv-accent-line); }
 .rv-root .rv-arrow.rv-m-removed { fill: var(--rv-mid); }
-.rv-root .rv-edge-label { fill: var(--rv-text-2); font-size: 11.5px; font-weight: 500; }
+.rv-root .rv-edge-label { fill: var(--rv-text-2); font-size: ${TEXT.edgeLabel.size}px; font-weight: ${TEXT.edgeLabel.weight}; }
 .rv-root .rv-edge-highlight { fill: none; stroke: var(--rv-halo); stroke-width: 9; stroke-linecap: round; }
 .rv-root .rv-ring { fill: none; stroke: var(--rv-ring); stroke-width: 1.6; }
 .rv-root .rv-halo-line { fill: none; stroke: var(--rv-ring); stroke-linecap: round; }
@@ -133,12 +134,12 @@ export const CSS = `
 .rv-root .rv-glyph-mid { fill: none; stroke: var(--rv-mid); stroke-width: 1.6; stroke-linecap: round; }
 .rv-root .rv-dot-ink { fill: var(--rv-text); }
 .rv-root .rv-badge-box { fill: var(--rv-surface); stroke: var(--rv-line); stroke-width: 1.1; }
-.rv-root .rv-badge-text { fill: var(--rv-text); font-size: 10.5px; font-weight: 600; }
+.rv-root .rv-badge-text { fill: var(--rv-text); font-size: ${TEXT.badge.size}px; font-weight: ${TEXT.badge.weight}; }
 .rv-root .rv-frame-rule { stroke: var(--rv-frame-line); stroke-width: 1; }
-.rv-root .rv-title-text { fill: var(--rv-text); font-size: 15px; font-weight: 600; }
+.rv-root .rv-title-text { fill: var(--rv-text); font-size: ${TEXT.title.size}px; font-weight: ${TEXT.title.weight}; }
 .rv-root .rv-title-rule { fill: var(--rv-frame-line); }
 .rv-root .rv-note-box { fill: var(--rv-note-bg); }
-.rv-root .rv-note-text { fill: var(--rv-note-text); font-size: 12.5px; font-weight: 400; }
+.rv-root .rv-note-text { fill: var(--rv-note-text); font-size: ${TEXT.callout.size}px; font-weight: ${TEXT.callout.weight}; }
 .rv-root .rv-note-leader { stroke: var(--rv-note-bg); stroke-width: 1.4; fill: none; }
 .rv-root .rv-note-dot { fill: var(--rv-note-bg); stroke: var(--rv-bg); stroke-width: 1.5; }
 .rv-root .rv-placeholder-box { fill: var(--rv-surface); stroke: var(--rv-frame-line); stroke-width: 1.2; stroke-dasharray: 5 4; }

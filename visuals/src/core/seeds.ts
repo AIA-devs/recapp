@@ -10,6 +10,7 @@ export interface CarrierContext<L, M> {
   prev: StepState<L, M>;
   cur: StepState<L, M>;
   gate: ((id: string, lasting: L) => boolean) | null;
+  drawn?: ((id: string, lasting: L, visible: ReadonlySet<string>) => boolean) | null;
 }
 
 function sameList(a: readonly string[], b: readonly string[]): boolean {
@@ -32,6 +33,8 @@ function levelCarrier<L, M>(ctx: CarrierContext<L, M>, id: string, depth: number
 
 export function visibilityCarrier<L, M>(ctx: CarrierContext<L, M>, id: string): VisibilityCarrier {
   if (ctx.prev.visible.has(id) === ctx.cur.visible.has(id)) return { kind: "template" };
+  const drawn = ctx.drawn;
+  if (drawn && (!drawn(id, ctx.prev.lasting, ctx.prev.visible) || !drawn(id, ctx.cur.lasting, ctx.cur.visible))) return { kind: "template" };
   return levelCarrier(ctx, id, 0);
 }
 

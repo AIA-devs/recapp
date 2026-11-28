@@ -99,6 +99,7 @@ export interface SceneEngine<F extends TemplateFrame = TemplateFrame> {
 export interface TemplateDefinition {
   readonly name: string;
   readonly summary: string;
+  readonly example: string;
   readonly schema: z.ZodType;
   readonly css: string;
   validate(input: unknown, ctx: CheckContext): SceneBase | undefined;
@@ -115,6 +116,7 @@ export interface SizeEstimate {
 export interface TemplateSpec<Parsed, Scene extends SceneBase, F extends TemplateFrame> {
   name: string;
   summary: string;
+  example: string;
   schema: z.ZodType<Parsed>;
   css?: string;
   size?(scene: Scene): SizeEstimate | null;

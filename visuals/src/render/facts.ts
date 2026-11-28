@@ -6,7 +6,7 @@ import { make, round, setAttr, setOpacity, translate } from "./svg.js";
 
 export const DIM_OPACITY = 0.35;
 
-export const BADGE = { height: 18, pad: 16, overhang: 8 } as const;
+export const BADGE = { height: 19, pad: 16, overhang: 8 } as const;
 
 export function badgeWidthFor(value: string, measure: { width(text: string, font: typeof TEXT.badge): number }): number {
   return Math.ceil(measure.width(value, TEXT.badge)) + BADGE.pad;

@@ -89,10 +89,10 @@ export const nodeSchema: z.ZodType<NodeInput> = z.strictObject({
 export const insideSchema: z.ZodType<InsideInput> = z.strictObject({
   direction: z.enum(DIRECTIONS).optional(),
   get nodes(): z.ZodArray<z.ZodType<NodeInput>> {
-    return z.array(nodeSchema).min(1);
+    return z.array(nodeSchema).min(1).max(LIMITS.nodesPerLevel.hard);
   },
-  edges: z.array(edgeSchema).optional(),
-  groups: z.array(groupSchema).optional(),
+  edges: z.array(edgeSchema).max(LIMITS.edgesPerLevel.hard).optional(),
+  groups: z.array(groupSchema).max(LIMITS.groupsPerLevel.hard).optional(),
 });
 
 export const packetSchema = z.strictObject({
@@ -104,9 +104,9 @@ export const packetSchema = z.strictObject({
 
 export const flowContentShape = {
   direction: z.enum(DIRECTIONS).optional(),
-  nodes: z.array(nodeSchema).min(1),
-  edges: z.array(edgeSchema).optional(),
-  groups: z.array(groupSchema).optional(),
+  nodes: z.array(nodeSchema).min(1).max(LIMITS.nodesPerLevel.hard),
+  edges: z.array(edgeSchema).max(LIMITS.edgesPerLevel.hard).optional(),
+  groups: z.array(groupSchema).max(LIMITS.groupsPerLevel.hard).optional(),
 };
 
 export const flowStepShape = {

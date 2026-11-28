@@ -10,7 +10,9 @@ import type { FlowScene } from "./types.js";
 
 export const flow = defineTemplate<FlowSceneInput, FlowScene, FlowFrame>({
   name: "flow",
-  summary: "Use for a system of services, queues, databases, users and outside systems, and what travels between them: who calls whom, in which order, and what changed; a node can open to show a smaller flow inside it. Do not use it for code line by line, for rows of data, or for a long exchange of messages between two or three parties over time.",
+  summary:
+    "Things that send requests, jobs or data to each other: services, workers, queues, databases, caches, outside APIs, or the functions inside one component, with packets moving along the arrows and drill-down into a node. Not for the exact order of a back-and-forth between a few parties (sequence), one line of stages (pipeline), row values (table), or what piles up in a queue, a cache or a batch and which item moves on next (buckets).",
+  example: "flow-two-databases.json",
   schema: flowSceneSchema,
   css: FLOW_CSS,
   normalise: normaliseFlow,
