@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "id": "trial-close-then-insert",
+  "template": "composition",
+  "title": "Trial: the other panel comes back with a change in it",
+  "panels": [
+    {
+      "id": "system",
+      "template": "flow",
+      "direction": "right",
+      "nodes": [
+        {
+          "id": "admin",
+          "kind": "client",
+          "label": "Admin panel"
+        },
+        {
+          "id": "api",
+          "kind": "service",
+          "label": "Refunds API",
+          "inside": {
+            "template": "code",
+            "panes": [
+              {
+                "id": "create-ts",
+                "label": "api/src/refunds.ts",
+                "start": 18,
+                "lines": [
+                  "export async function createRefund(order: Order) {",
+                  {
+                    "id": "insert-call",
+                    "text": "  await db.insert(refunds, pending(order))"
+                  },
+                  "}"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "db",
+          "kind": "database",
+          "label": "Postgres"
+        }
+      ],
+      "edges": [
+        {
+          "from": "admin",
+          "to": "api",
+          "label": "refund"
+        },
+        {
+          "from": "api",
+          "to": "db",
+          "label": "writes"
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "template": "table",
+      "tables": [
+        {
+          "id": "refunds",
+          "label": "refunds",
+          "columns": [
+            {
+              "id": "id",
+              "label": "id",
+              "align": "right"
+            },
+            {
+              "id": "status",
+              "label": "status"
+            }
+          ],
+          "rows": [
+            {
+              "id": "r1",
+              "cells": {
+                "id": 7,
+                "status": "succeeded"
+              }
+            },
+            {
+              "id": "r2",
+              "cells": {
+                "id": 8,
+                "status": "failed"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "say": "The refunds API writes one row per refund.",
+      "tie": [
+        {
+          "from": "db",
+          "to": "refunds"
+        }
+      ]
+    },
+    {
+      "say": "Inside the API, the handler inserts a pending row first.",
+      "open": "api",
+      "focus": [
+        "insert-call"
+      ]
+    },
+    {
+      "say": "Back outside, the row is written when the statement reaches Postgres.",
+      "open": null,
+      "send": [
+        {
+          "path": [
+            "api",
+            "db"
+          ],
+          "label": "INSERT"
+        }
+      ],
+      "apply": [
+        {
+          "table": "refunds",
+          "insert": {
+            "id": "r3",
+            "cells": {
+              "id": 9,
+              "status": "pending"
+            }
+          }
+        }
+      ],
+      "tie": [
+        {
+          "from": "api->db",
+          "to": "refunds#r3"
+        }
+      ]
+    }
+  ]
+}
