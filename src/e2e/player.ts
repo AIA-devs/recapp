@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { ASLEEP } from "../live/status.js";
+import { shownAddress } from "../player/address.js";
 import { diagramOf, frameAt, showOf } from "../player/frame.js";
 import { pointIndexAt, SWAP_AT } from "../player/timeline.js";
 import type { Recap } from "../recap.js";
@@ -29,6 +30,7 @@ interface PlayerState {
   frameLoaded: boolean;
   target: boolean;
   address: string;
+  shownAddress: string;
   says: string;
 }
 
@@ -59,7 +61,8 @@ async function readState(page: Page): Promise<PlayerState> {
       frameShown: frame ? !frame.hidden : false,
       frameLoaded: frame ? frame.complete && frame.naturalWidth > 0 : false,
       target: byTest("target") !== null,
-      address: byTest("address")?.textContent ?? "",
+      address: byTest("address")?.dataset.url ?? "",
+      shownAddress: byTest("address")?.textContent ?? "",
       says: byTest("caption")?.textContent ?? "",
     };
   });
@@ -270,7 +273,8 @@ export async function checkPlayer(url: string, recap: Recap, screensDir: string)
       expect(seen.status === "paused", `After seeking ${where} the player is ${seen.status} instead of paused`);
       expect(seen.frameShown && (seen.frame ?? "").endsWith(`/snapshots/${target.snapshot.file}`), `After seeking ${where} the page shows ${seen.frame ?? "no snapshot"} instead of ${target.snapshot.file}`);
       expect(seen.frameLoaded, `After seeking ${where} the snapshot image did not load`);
-      expect(seen.address === target.snapshot.url, `After seeking ${where} the address reads "${seen.address}" instead of "${target.snapshot.url}"`);
+      expect(seen.address === target.snapshot.url, `After seeking ${where} the address is "${seen.address}" instead of "${target.snapshot.url}"`);
+      expect(seen.shownAddress === shownAddress(target.snapshot.url), `After seeking ${where} the address bar reads "${seen.shownAddress}" instead of "${shownAddress(target.snapshot.url)}", the path inside the product`);
       expect(seen.says === caption && target.text.replace(/\s+/g, " ").includes(caption), `After seeking ${where} the caption reads "${seen.says}" instead of "${caption}"`);
       expect(seen.point === target.pointIndex, `After seeking ${where} point ${seen.point + 1} is current instead of point ${target.pointIndex + 1}`);
     };

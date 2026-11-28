@@ -178,6 +178,36 @@ export function looksEnglish(text: string): boolean {
   return words < 12 || common / words >= 0.05;
 }
 
+const OFFER = /\b(let me know|if you(?:'d| would)? (?:like|want|prefer)|would you like|do you want|want me to|shall i|i can (?:also |then )?(?:note|change|show|add|make|walk|take|point)|happy to|feel free)\b/i;
+const SENTENCE_END = /[.!?…]+["'”’)\]]*(?:\s+|$)/;
+
+export function sentencesOf(text: string): string[] {
+  return text
+    .split(SENTENCE_END)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => /\p{L}/u.test(sentence));
+}
+
+export function endsWithOffer(answer: string): boolean {
+  const sentences = sentencesOf(answer);
+  const last = sentences[sentences.length - 1] ?? "";
+  return OFFER.test(last) || /\?\s*$/.test(answer.trim());
+}
+
+export const SHORT_ANSWER_SENTENCES = 3;
+export const SHORT_ANSWER_CHARS = 450;
+
+export function shortAnswerProblems(question: string, answer: string): string[] {
+  const problems: string[] = [];
+  const sentences = sentencesOf(answer);
+  if (sentences.length > SHORT_ANSWER_SENTENCES || answer.trim().length > SHORT_ANSWER_CHARS) {
+    problems.push(`The answer to "${question}" is not short: ${sentences.length} sentences and ${answer.trim().length} characters`);
+  }
+  if (endsWithOffer(answer)) problems.push(`The answer to "${question}" ends with an offer or a question back: "${sentences[sentences.length - 1] ?? answer.trim()}"`);
+  if (/^\s*(?:[-*#>]|\d+[.)]\s)|```|\*\*/m.test(answer)) problems.push(`The answer to "${question}" uses lists, headings or code marks, which cannot be read aloud`);
+  return problems;
+}
+
 export function languageProblems(recap: Recap): string[] {
   const brief = recap.brief;
   const parts: [string, string][] = [];

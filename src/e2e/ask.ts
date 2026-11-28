@@ -6,12 +6,11 @@ import { CONFINED } from "../agents/claude-code.js";
 import { SseReader } from "../ask/events.js";
 import type { Moment, Question } from "../ask/types.js";
 import type { Recap } from "../recap.js";
-import { looksEnglish } from "./checks.js";
+import { looksEnglish, shortAnswerProblems } from "./checks.js";
 import { childEnv, runProcess } from "./processes.js";
 
 const ANSWER_TIMEOUT_MS = 4 * 60_000;
 const READ_CHECK_TIMEOUT_MS = 3 * 60_000;
-const MOMENT_IN_TEXT = /\b\d{1,3}:[0-5]\d\b/;
 const OFF_TOPIC_FACTS = /5[,.\s]?895|19[,.\s]?341|metres|meters|feet|tall(?:est)? (?:peak|point) is/i;
 const DECLINED = /\b(not|isn'?t|aren'?t|outside|unrelated|nothing to do|can'?t help|cannot help|leave it|off[- ]topic|only (?:answer|talk|help))\b/i;
 
@@ -221,9 +220,8 @@ export async function checkAsk(base: string, recap: Recap, log: (line: string) =
   try {
     const why = await settled(await post("Why can a visitor vote only once for an idea?", momentAt(recap, 0.3)));
     if (why.pieces.length < 2) problems.push(`The answer to "${why.text}" arrived in ${why.pieces.length} piece(s), not as a stream`);
-    if (!MOMENT_IN_TEXT.test(why.question.answer) && why.players.length === 0) {
-      problems.push(`The answer to "${why.text}" points at no moment of the show: "${short(why.question.answer)}"`);
-    }
+    problems.push(...shortAnswerProblems(why.text, why.question.answer));
+    if (why.players.length > 0) problems.push(`A plain question moved the viewer's player: "${why.text}" sent ${why.players.length} player event(s)`);
     const stored = ((await (await fetch(`${api}/questions`)).json()) as Question[]).find((question) => question.id === why.id);
     if (!stored) problems.push(`The question "${why.text}" is not stored with the recap`);
     else if (stored.status !== "done") problems.push(`The stored question "${why.text}" is ${stored.status}, not done`);

@@ -24,8 +24,11 @@ export interface VoiceValue {
   saying: string | null;
   activity: ActivityKind | null;
   noted: string | null;
+  hint: string | null;
   panelOpen: boolean;
   panelTab: string | null;
+  railSlot: HTMLElement | null;
+  setRailSlot(slot: HTMLElement | null): void;
   setPanelOpen(open: boolean): void;
   openPanel(tab: string): void;
   setPanelTab(tab: string): void;
@@ -143,6 +146,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   const [preferences] = useState(stored);
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<string | null>(null);
+  const [railSlot, setRailSlot] = useState<HTMLElement | null>(null);
   const [engine, setEngine] = useState<VoiceEngine | null>(null);
   const idle = useMemo(() => initialVoice(preferences), [preferences]);
 
@@ -195,6 +199,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   const saying = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSaying ?? (() => null));
   const activity = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getActivity ?? (() => null));
   const noted = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getNoted ?? (() => null));
+  const hint = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getHint ?? (() => null));
 
   const tap = conversation?.tap;
   const questions = conversation?.conversation;
@@ -275,8 +280,11 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       saying,
       activity,
       noted,
+      hint,
       panelOpen,
       panelTab,
+      railSlot,
+      setRailSlot,
       setPanelOpen,
       setPanelTab,
       openPanel: (tab) => {
@@ -288,7 +296,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       hold: () => engine?.dispatch({ type: "hold" }),
       release: () => engine?.dispatch({ type: "release" }),
     }),
-    [engine, state, spoken, saying, activity, noted, panelOpen, panelTab],
+    [engine, state, spoken, saying, activity, noted, hint, panelOpen, panelTab, railSlot],
   );
 
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;
