@@ -21,6 +21,8 @@ Usage:
       Remove the skill that recapp install put there.
   recapp status
       List recaps and where they stand.
+  recapp narrate <recap id>
+      Add or redo the spoken narration of a recap that is ready, and rebuild its timeline.
   recapp serve
       Run the RECAPP process in the foreground.
   recapp stop
@@ -28,7 +30,7 @@ Usage:
 
 Environment:
   RECAPP_PORT (default 4821), RECAPP_HOST (default 127.0.0.1), RECAPP_HOME (default ~/.recapp),
-  RECAPP_ALLOW_RESET=1 (the same as --reset)`;
+  RECAPP_ALLOW_RESET=1 (the same as --reset), RECAPP_VOICE (off or fake), ELEVENLABS_API_KEY`;
 
 function localUrl(path: string): string {
   return `http://127.0.0.1:${daemonPort()}${path}`;
@@ -135,6 +137,16 @@ async function status(): Promise<void> {
   for (const recap of recaps) console.log(`${recap.id}  ${recap.status.padEnd(9)}  ${recap.title ?? "(preparing)"}  ${recap.cwd}`);
 }
 
+async function narrate(args: string[]): Promise<void> {
+  const id = args[0];
+  if (!id || !/^[a-f0-9]{8}$/.test(id)) fail("Name the recap to narrate: recapp narrate <recap id>. recapp status lists them.");
+  await ensureProcess();
+  const response = await fetch(localUrl(`/api/recaps/${id}/narration`), { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  const body = (await response.json()) as { note?: string; duration?: number; error?: string };
+  if (!response.ok) fail(`RECAPP could not narrate the recap: ${body.error ?? response.statusText}`);
+  console.log(`${body.note ?? "Narrated"}.\nThe show now lasts ${Math.round((body.duration ?? 0) / 1000)} s.`);
+}
+
 async function stop(): Promise<void> {
   if (!(await healthy())) {
     console.log("RECAPP is not running.");
@@ -151,6 +163,7 @@ const commands: Record<string, () => Promise<void>> = {
   install: () => skill(rest, false),
   uninstall: () => skill(rest, true),
   status,
+  narrate: () => narrate(rest),
   serve: () => import("./daemon.js").then((module) => module.serve()),
   stop,
   mcp: () => import("./ask/mcp.js").then((module) => module.serveMcp()),
