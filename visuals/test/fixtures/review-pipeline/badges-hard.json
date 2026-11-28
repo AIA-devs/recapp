@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "review-badges-hard",
+  "template": "pipeline",
+  "title": "Short stages with badges at the hard length",
+  "item": "Job 9",
+  "lanes": [
+    {"id": "api", "label": "API"},
+    {"id": "db", "label": "DB"}
+  ],
+  "stages": [
+    {"id": "get", "label": "Get", "lane": "api"},
+    {"id": "put", "label": "Put", "lane": "api", "change": "changed"},
+    {"id": "save", "label": "Save", "lane": "db", "change": "added"},
+    {"id": "ack", "label": "Ack", "lane": "api"}
+  ],
+  "steps": [
+    {"say": "Badges as long as the contract allows.", "set": {
+      "get": {"badge": "retried four times today"}, "put": {"badge": "slow: 2.4 s at p99 now", "status": "busy"},
+      "save": {"badge": "row 18 223 of 18 224 ok", "status": "error"}, "ack": {"badge": "skipped for this tenant", "status": "off"},
+      "api": {"badge": "three replicas in eu-1"}, "db": {"badge": "primary moved to eu-2"}
+    }, "mark": {"api": "changed", "db": "added"}},
+    {"say": "The item moves.", "at": "put"},
+    {"say": "It moves on.", "at": "save"},
+    {"say": "Done.", "at": "end"}
+  ]
+}

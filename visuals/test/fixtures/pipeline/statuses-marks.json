@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "combos",
+  "template": "pipeline",
+  "title": "Every status with every mark, badges and focus",
+  "item": "Job 42",
+  "lanes": [
+    { "id": "edge", "label": "Edge", "change": "added" },
+    { "id": "core", "label": "Core", "change": "changed" },
+    { "id": "legacy", "label": "Legacy", "change": "removed" }
+  ],
+  "stages": [
+    { "id": "a", "label": "Idle and added", "sublabel": "nothing yet", "lane": "edge", "change": "added" },
+    { "id": "b", "label": "Active and changed", "sublabel": "cursor here", "lane": "edge", "change": "changed" },
+    { "id": "c", "label": "Busy and removed", "sublabel": "dots move", "lane": "core", "change": "removed" },
+    { "id": "d", "label": "Ok, no mark", "sublabel": "done", "lane": "core" },
+    { "id": "e", "label": "Error and changed", "sublabel": "hatched", "lane": "legacy", "change": "changed" },
+    { "id": "f", "label": "Off and added", "sublabel": "skipped", "lane": "legacy", "change": "added" }
+  ],
+  "steps": [
+    { "say": "Every stage shows a different combination." },
+    { "say": "Statuses are set on every stage.", "at": "b", "set": {
+      "c": { "status": "busy", "badge": "retry 2" },
+      "d": { "status": "ok", "badge": "12 ms" },
+      "e": { "status": "error", "badge": "timeout" },
+      "f": { "status": "off", "badge": "skipped" },
+      "edge": { "badge": "2 stages" },
+      "legacy": { "badge": "going away" }
+    } },
+    { "say": "Focus dims what is not about the failure.", "focus": ["e", "core"], "pulse": ["e"], "callout": [{ "at": "e", "text": "Error, changed, badged, dimmed neighbours: all four facts show." }, { "at": "legacy", "text": "A removed lane keeps its place." }] },
+    { "say": "Marks change and clear.", "mark": { "a": "none", "d": "added", "core": "none" }, "set": { "b": { "label": "Active, label changed", "sublabel": "set by a step" } } },
+    { "say": "The item moves past the failure; the error stays until it is returned.", "at": "f", "set": { "e": { "status": null } } },
+    { "say": "Everything returns to the derived statuses.", "at": "end", "set": { "c": { "status": null, "badge": null }, "d": { "status": null }, "f": { "status": null } } }
+  ]
+}

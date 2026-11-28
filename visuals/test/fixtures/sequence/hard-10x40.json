@@ -1,0 +1,338 @@
+{
+ "version": 1,
+ "id": "hard-10x40",
+ "template": "sequence",
+ "title": "Ten parties, forty messages",
+ "participants": [
+  {
+   "id": "p0",
+   "kind": "user",
+   "label": "Party 0"
+  },
+  {
+   "id": "p1",
+   "kind": "client",
+   "label": "Party 1"
+  },
+  {
+   "id": "p2",
+   "kind": "service",
+   "label": "Party 2"
+  },
+  {
+   "id": "p3",
+   "kind": "function",
+   "label": "Party 3"
+  },
+  {
+   "id": "p4",
+   "kind": "worker",
+   "label": "Party 4"
+  },
+  {
+   "id": "p5",
+   "kind": "agent",
+   "label": "Party 5"
+  },
+  {
+   "id": "p6",
+   "kind": "database",
+   "label": "Party 6"
+  },
+  {
+   "id": "p7",
+   "kind": "cache",
+   "label": "Party 7"
+  },
+  {
+   "id": "p8",
+   "kind": "queue",
+   "label": "Party 8"
+  },
+  {
+   "id": "p9",
+   "kind": "external",
+   "label": "Party 9"
+  }
+ ],
+ "messages": [
+  {
+   "id": "m0",
+   "from": "p0",
+   "to": "p1",
+   "label": "call 0"
+  },
+  {
+   "id": "m1",
+   "from": "p1",
+   "to": "p4",
+   "label": "call 1",
+   "style": "reply"
+  },
+  {
+   "id": "m2",
+   "from": "p2",
+   "to": "p7",
+   "label": "call 2"
+  },
+  {
+   "id": "m3",
+   "from": "p3",
+   "to": "p0",
+   "label": "call 3",
+   "style": "async"
+  },
+  {
+   "id": "m4",
+   "from": "p4",
+   "to": "p3",
+   "label": "call 4",
+   "style": "reply"
+  },
+  {
+   "id": "m5",
+   "from": "p5",
+   "to": "p6",
+   "label": "call 5"
+  },
+  {
+   "id": "m6",
+   "from": "p6",
+   "to": "p9",
+   "label": "call 6"
+  },
+  {
+   "id": "m7",
+   "from": "p7",
+   "to": "p2",
+   "label": "call 7",
+   "style": "reply"
+  },
+  {
+   "id": "m8",
+   "from": "p8",
+   "to": "p5",
+   "label": "call 8"
+  },
+  {
+   "id": "m9",
+   "from": "p9",
+   "to": "p8",
+   "label": "call 9"
+  },
+  {
+   "id": "m10",
+   "from": "p0",
+   "to": "p1",
+   "label": "call 10",
+   "style": "async"
+  },
+  {
+   "id": "m11",
+   "from": "p1",
+   "to": "p4",
+   "label": "call 11"
+  },
+  {
+   "id": "m12",
+   "from": "p2",
+   "to": "p7",
+   "label": "call 12"
+  },
+  {
+   "id": "m13",
+   "from": "p3",
+   "to": "p0",
+   "label": "call 13",
+   "style": "reply"
+  },
+  {
+   "id": "m14",
+   "from": "p4",
+   "to": "p3",
+   "label": "call 14"
+  },
+  {
+   "id": "m15",
+   "from": "p5",
+   "to": "p6",
+   "label": "call 15"
+  },
+  {
+   "id": "m16",
+   "from": "p6",
+   "to": "p9",
+   "label": "call 16",
+   "style": "reply"
+  },
+  {
+   "id": "m17",
+   "from": "p7",
+   "to": "p2",
+   "label": "call 17",
+   "style": "async"
+  },
+  {
+   "id": "m18",
+   "from": "p8",
+   "to": "p5",
+   "label": "call 18"
+  },
+  {
+   "id": "m19",
+   "from": "p9",
+   "to": "p8",
+   "label": "call 19",
+   "style": "reply"
+  },
+  {
+   "id": "m20",
+   "from": "p0",
+   "to": "p1",
+   "label": "call 20"
+  },
+  {
+   "id": "m21",
+   "from": "p1",
+   "to": "p4",
+   "label": "call 21"
+  },
+  {
+   "id": "m22",
+   "from": "p2",
+   "to": "p7",
+   "label": "call 22",
+   "style": "reply"
+  },
+  {
+   "id": "m23",
+   "from": "p3",
+   "to": "p0",
+   "label": "call 23"
+  },
+  {
+   "id": "m24",
+   "from": "p4",
+   "to": "p3",
+   "label": "call 24",
+   "style": "async"
+  },
+  {
+   "id": "m25",
+   "from": "p5",
+   "to": "p6",
+   "label": "call 25",
+   "style": "reply"
+  },
+  {
+   "id": "m26",
+   "from": "p6",
+   "to": "p9",
+   "label": "call 26"
+  },
+  {
+   "id": "m27",
+   "from": "p7",
+   "to": "p2",
+   "label": "call 27"
+  },
+  {
+   "id": "m28",
+   "from": "p8",
+   "to": "p5",
+   "label": "call 28",
+   "style": "reply"
+  },
+  {
+   "id": "m29",
+   "from": "p9",
+   "to": "p8",
+   "label": "call 29"
+  },
+  {
+   "id": "m30",
+   "from": "p0",
+   "to": "p1",
+   "label": "call 30"
+  },
+  {
+   "id": "m31",
+   "from": "p1",
+   "to": "p4",
+   "label": "call 31",
+   "style": "async"
+  },
+  {
+   "id": "m32",
+   "from": "p2",
+   "to": "p7",
+   "label": "call 32"
+  },
+  {
+   "id": "m33",
+   "from": "p3",
+   "to": "p0",
+   "label": "call 33"
+  },
+  {
+   "id": "m34",
+   "from": "p4",
+   "to": "p3",
+   "label": "call 34",
+   "style": "reply"
+  },
+  {
+   "id": "m35",
+   "from": "p5",
+   "to": "p6",
+   "label": "call 35"
+  },
+  {
+   "id": "m36",
+   "from": "p6",
+   "to": "p9",
+   "label": "call 36"
+  },
+  {
+   "id": "m37",
+   "from": "p7",
+   "to": "p2",
+   "label": "call 37",
+   "style": "reply"
+  },
+  {
+   "id": "m38",
+   "from": "p8",
+   "to": "p5",
+   "label": "call 38",
+   "style": "async"
+  },
+  {
+   "id": "m39",
+   "from": "p9",
+   "to": "p8",
+   "label": "call 39"
+  }
+ ],
+ "steps": [
+  {
+   "say": "Start."
+  },
+  {
+   "say": "Half.",
+   "at": "m19",
+   "camera": [
+    "m15",
+    "m16",
+    "m17",
+    "m18",
+    "m19"
+   ]
+  },
+  {
+   "say": "End.",
+   "at": "end",
+   "camera": "all"
+  }
+ ]
+}

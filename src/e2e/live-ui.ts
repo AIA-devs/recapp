@@ -9,6 +9,7 @@ import { NOT_SENT, REPLACED } from "../live-stage/machine.js";
 import { toScreen } from "../live-stage/point.js";
 import { restoreTarget, stepsOf, type ShowStep } from "../live-stage/target.js";
 import { frameAt, showOf, type Show } from "../player/frame.js";
+import { resumeMoment } from "../player/resume.js";
 import { VIEWPORT, type Box, type Snapshot } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { countVotes } from "./live.js";
@@ -666,7 +667,8 @@ async function checkWith(
     const resumed = await look(page);
     expect(resumed.mode === "show" && !resumed.marker, `After "Back to the show" the stage is ${resumed.mode} and the live marker is ${resumed.marker ? "still shown" : "gone"}`);
     expect(resumed.player === "playing", `After "Back to the show" the show is ${resumed.player} instead of playing`);
-    expect(resumed.time >= left.time && resumed.time <= left.time + 1500, `The show was left at ${left.time} ms and continued at ${resumed.time} ms`);
+    const resumeAt = resumeMoment(show, left.time);
+    expect(resumed.time >= resumeAt && resumed.time <= resumeAt + 1500, `The show was left at ${left.time} ms and continued at ${resumed.time} ms instead of from the start of its sentence at ${resumeAt} ms`);
     await sleep(300);
     expect(sockets.open === 0, "The live stream stayed open after going back to the show");
     log(`live page: back to the show at ${left.time} ms, playing at ${resumed.time} ms, and the stream was closed`);
@@ -1179,7 +1181,8 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
       await sleep(600);
       const resumed = await look(page);
       expect(resumed.mode === "show" && resumed.player === "playing", `"Back to the show" after the answer left the stage ${resumed.mode} and the show ${resumed.player}`);
-      expect(resumed.time >= moment - 50 && resumed.time <= moment + 1500, `The show was first left at ${moment} ms for the question and continued at ${resumed.time} ms`);
+      const resumeAt = resumeMoment(show, moment);
+      expect(resumed.time >= resumeAt - 50 && resumed.time <= resumeAt + 1500, `The show was first left at ${moment} ms for the question and continued at ${resumed.time} ms instead of from the start of its sentence at ${resumeAt} ms`);
       log(`live ask: back from the ${seen.mode === "live" ? "live page" : "answer"} to the show, playing from ${resumed.time} ms, where the question first left it`);
     }
     await context.close();

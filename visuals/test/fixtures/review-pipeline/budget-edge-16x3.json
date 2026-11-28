@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "review-budget-edge-16x3",
+  "template": "pipeline",
+  "title": "Sixteen stages in three lanes, just inside the size budget",
+  "item": "write rows to le",
+  "lanes": [
+    {"id": "l0", "label": "build image pu"},
+    {"id": "l1", "label": "image push wid"},
+    {"id": "l2", "label": "push wide Mmm"}
+  ],
+  "stages": [
+    {"id": "s0", "label": "check the sessio", "sublabel": "the session", "lane": "l0"},
+    {"id": "s1", "label": "write rows to le", "sublabel": "ledger build", "lane": "l0"},
+    {"id": "s2", "label": "ledger build ima", "sublabel": "Mmm queue wo", "lane": "l0"},
+    {"id": "s3", "label": "push wide Mmm qu", "sublabel": "WWW map inde", "lane": "l0"},
+    {"id": "s4", "label": "queue worker Wai", "sublabel": "the session", "lane": "l0"},
+    {"id": "s5", "label": "for WWW map inde", "sublabel": "ledger build", "lane": "l0"},
+    {"id": "s6", "label": "index all check", "sublabel": "Mmm queue wo", "lane": "l1"},
+    {"id": "s7", "label": "the session writ", "sublabel": "WWW map inde", "lane": "l1"},
+    {"id": "s8", "label": "rows to ledger b", "sublabel": "the session", "lane": "l1"},
+    {"id": "s9", "label": "build image push", "sublabel": "ledger build", "lane": "l1"},
+    {"id": "s10", "label": "wide Mmm queue w", "sublabel": "Mmm queue wo", "lane": "l1"},
+    {"id": "s11", "label": "worker Wait for", "sublabel": "WWW map inde", "lane": "l2"},
+    {"id": "s12", "label": "WWW map index al", "sublabel": "the session", "lane": "l2"},
+    {"id": "s13", "label": "all check the se", "sublabel": "ledger build", "lane": "l2"},
+    {"id": "s14", "label": "session write ro", "sublabel": "Mmm queue wo", "lane": "l2"},
+    {"id": "s15", "label": "to ledger build", "sublabel": "WWW map inde", "lane": "l2"}
+  ],
+  "steps": [
+    {"say": "a"},
+    {"say": "b", "at": "s0"},
+    {"say": "c", "at": "s15"},
+    {"say": "d", "at": "end"}
+  ]
+}
