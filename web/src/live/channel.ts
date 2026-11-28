@@ -1,7 +1,7 @@
 import type { PageCommand } from "../../../src/live/frames.js";
 
 const RETRY_MS = [500, 1000, 2000, 4000, 8000];
-const STREAM_LIMIT = 48 * 1024;
+const SOCKET_LIMIT = 48 * 1024;
 
 export type PageRunner = (command: PageCommand) => Promise<object>;
 
@@ -33,7 +33,7 @@ export class FrameChannel {
   private ready = false;
 
   constructor(
-    private readonly streamUrl: string,
+    private readonly socketUrl: string,
     private readonly pagedUrl: string,
     private readonly run: PageRunner,
   ) {
@@ -71,7 +71,7 @@ export class FrameChannel {
       reply = { type: "paged", id: command.id, ok: false, ...failureOf(error) };
     }
     const body = JSON.stringify(reply);
-    if (body.length < STREAM_LIMIT && this.say(reply)) return;
+    if (body.length < SOCKET_LIMIT && this.say(reply)) return;
     await fetch(this.pagedUrl, { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body }).catch(() => null);
   }
 
@@ -79,7 +79,7 @@ export class FrameChannel {
     if (this.closed) return;
     let socket: WebSocket;
     try {
-      socket = new WebSocket(this.streamUrl);
+      socket = new WebSocket(this.socketUrl);
     } catch {
       this.later();
       return;
