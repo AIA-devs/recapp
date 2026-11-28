@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_SPOKEN_CHARS, momentInWords, numberInWords, speakable, SpeechCutter } from "./speech.js";
+import { MAX_SPOKEN_CHARS, momentInWords, numberInWords, speakable, SpeechCutter, spokenLimit } from "./speech.js";
 
 const DURATION = 120_000;
 
@@ -106,4 +106,11 @@ test("text without any sentence end is still cut into parts", () => {
   const parts = cutter.push(`${"word ".repeat(120)}`);
   assert.ok(parts.length >= 1);
   assert.ok(parts.every((part) => part.length <= 400));
+});
+
+test("the limit of spoken characters can only be lowered", () => {
+  assert.equal(spokenLimit({}), 1500);
+  assert.equal(spokenLimit({ RECAPP_VOICE_ANSWER_CHARS: "150" }), 150);
+  assert.equal(spokenLimit({ RECAPP_VOICE_ANSWER_CHARS: " 200 " }), 200);
+  for (const value of ["0", "-5", "5000", "many", "1.5", ""]) assert.equal(spokenLimit({ RECAPP_VOICE_ANSWER_CHARS: value }), 1500, value);
 });

@@ -1,7 +1,13 @@
 import { answerPieces } from "../conversation/moments.js";
 
 export const MAX_SPOKEN_CHARS = 1500;
+export const SPOKEN_CHARS_VARIABLE = "RECAPP_VOICE_ANSWER_CHARS";
 export const MIN_PART_CHARS = 24;
+
+export function spokenLimit(env: NodeJS.ProcessEnv = process.env): number {
+  const asked = Number((env[SPOKEN_CHARS_VARIABLE] ?? "").trim() || Number.NaN);
+  return Number.isInteger(asked) && asked > 0 && asked <= MAX_SPOKEN_CHARS ? asked : MAX_SPOKEN_CHARS;
+}
 export const MAX_PART_CHARS = 400;
 
 const FENCE = "```";

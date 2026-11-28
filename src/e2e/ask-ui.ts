@@ -379,7 +379,7 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
     if (!expect(status === "done", `The answer to "${WHERE_QUESTION}" ${status}: ${short((await card.locator('[data-testid="answer-error"]').textContent().catch(() => "")) ?? "")}`)) return problems;
     expect(looksEnglish(answer), `The answer to the English question is not in English: "${short(answer)}"`);
 
-    const back = page.locator('[data-testid="panel-ask"] [data-testid="back-to-show"]');
+    const back = page.locator('.controls [data-testid="back-to-show"]');
     const links = card.locator('[data-testid="moment-link"]');
     const linkCount = await links.count();
     let returnKept = true;

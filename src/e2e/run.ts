@@ -1,7 +1,7 @@
 import { type ChildProcess } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
 import { lstat, mkdir, readdir, readFile, rm, stat, symlink, unlink, writeFile } from "node:fs/promises";
-import { hostname } from "node:os";
+import { homedir, hostname } from "node:os";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import type { Recap } from "../recap.js";
@@ -18,7 +18,9 @@ import { CLI, DEMO_APP, E2E_RUNS, LOCK, ROOT } from "./paths.js";
 import { openLibrary } from "../visuals/library.js";
 import { checkNarration } from "./narration.js";
 import { checkPlayer } from "./player.js";
-import { checkRealVoice } from "./voice-real.js";
+import { checkRealVoice, REAL_SENTENCE } from "./voice-real.js";
+import { checkRealConversation, REAL_ANSWER_CHARACTERS } from "./voice-real-conversation.js";
+import { elevenLabsKey } from "../voice/config.js";
 import {
   assertRunning,
   childEnv,
@@ -151,15 +153,15 @@ class RecappProcess {
     });
   }
 
-  static env(port: number): NodeJS.ProcessEnv {
-    return childEnv({ RECAPP_HOME: home, RECAPP_PORT: String(port), RECAPP_HOST: "127.0.0.1", RECAPP_VOICE: "fake" });
+  static env(port: number, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+    return childEnv({ RECAPP_HOME: home, RECAPP_PORT: String(port), RECAPP_HOST: "127.0.0.1", RECAPP_VOICE: values.voice === "real" ? "off" : "fake", ...extra });
   }
 
-  static async start(port: number, logPath: string): Promise<RecappProcess> {
+  static async start(port: number, logPath: string, extra: Record<string, string> = {}): Promise<RecappProcess> {
     const output = openSync(logPath, "a");
     let child: ChildProcess;
     try {
-      child = spawnOwned(process.execPath, [CLI, "serve"], { cwd: home, env: RecappProcess.env(port), stdio: ["ignore", output, output] });
+      child = spawnOwned(process.execPath, [CLI, "serve"], { cwd: home, env: RecappProcess.env(port, extra), stdio: ["ignore", output, output] });
     } finally {
       closeSync(output);
     }
@@ -312,7 +314,7 @@ async function main(summary: Summary): Promise<void> {
     if (values.voice === "real") {
       problems.push(...(await checkRealVoice(home, log)));
       log(problems.length === 0 ? "The real voice spoke one sentence, the route served it, and the second time it came from the cache" : "The real voice check found problems");
-      return;
+      if (problems.length > 0) return;
     }
 
     demoBefore = await demoAppState();
@@ -354,6 +356,21 @@ async function main(summary: Summary): Promise<void> {
       return;
     }
     log(`Recap ready: ${recap.presentation?.points.length ?? 0} points, ${recap.snapshots.length} snapshots, ${Math.round((recap.timeline?.duration ?? 0) / 1000)} s of show, product at ${recap.product?.url}`);
+
+    if (values.voice === "real") {
+      const key = await elevenLabsKey(process.env, join(homedir(), ".recapp"));
+      if (!key) {
+        problems.push("No ElevenLabs key was found for the conversation with the real voice");
+        return;
+      }
+      await recapp.stop();
+      const realLog = join(runDir, "recapp-real-voice.log");
+      recapp = await RecappProcess.start(port, realLog, { RECAPP_VOICE: "", ELEVENLABS_API_KEY: key, RECAPP_VOICE_ANSWER_CHARS: String(REAL_ANSWER_CHARACTERS) });
+      const conversation = await checkRealConversation({ base: recapp.url(""), home, recapId: id, key, spent: REAL_SENTENCE.length, logs: [realLog, join(runDir, "recapp.log")], log });
+      problems.push(...conversation);
+      log(conversation.length === 0 ? "A question spoken by the real voice was transcribed and answered aloud, and the word times of the recordings match their text" : "The conversation with the real voice found problems");
+      return;
+    }
 
     assertRunning();
     const playerStarted = Date.now();
