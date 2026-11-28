@@ -32,7 +32,7 @@ node --experimental-strip-types demo/visuals-demo/demo.ts restart
 node --experimental-strip-types demo/visuals-demo/demo.ts link      # print the links again
 ```
 
-The script always uses the home `/home/ivan_zhukau_work/.recapp-visuals-demo` and port 4830, listens on all addresses, and sets `RECAPP_PUBLIC_URL=http://100.70.248.69:4830` so the Tailscale address is accepted (with the viewer key). Set `RECAPP_HOME`, `RECAPP_PORT` or `RECAPP_PUBLIC_URL` to change them. It needs `npm run build` done once.
+The script always uses the home `/home/ivan_zhukau_work/.recapp-visuals-demo` and port 4830, listens on all addresses, sets `RECAPP_PUBLIC_URL=http://100.70.248.69:4830` so the Tailscale address is accepted (with the viewer key), and `RECAPP_EMBED_PORT=4831`: the stage shows the real Lockbox page in a frame served by RECAPP's proxy on that port, on all addresses, for the same viewer key (its cookie is sent to every port of the host). Set `RECAPP_HOME`, `RECAPP_PORT`, `RECAPP_PUBLIC_URL` or `RECAPP_EMBED_PORT` to change them; `demo.ts` drops every other `RECAPP_` variable, so setting one in `keeper.sh` has no effect. It needs `npm run build` done once.
 
 ## Running it outside agent scopes
 
@@ -49,7 +49,7 @@ A unit has neither your shell's PATH nor its environment, so `keeper.sh` puts `~
 
 A browser opens the microphone only on a secure address, and `http://100.70.248.69:4830` is not one. `tailscale serve` needs root on this machine. Two ways:
 
-- an ssh tunnel from the laptop: `ssh -N -L 4830:localhost:4830 <this machine>`, then open `http://localhost:4830/r/<recap id>` (no key needed: it counts as this machine). The live product frame uses another port and falls back to the recording there.
+- an ssh tunnel from the laptop: `ssh -N -L 4830:localhost:4830 <this machine>`, then open `http://localhost:4830/r/<recap id>` (no key needed: it counts as this machine). Add `-L 4831:localhost:4831` for the live product frame; without it the frame cannot load and the stage plays the recorded snapshots.
 - in Chrome, add `http://100.70.248.69:4830` to `chrome://flags/#unsafely-treat-insecure-origin-as-secure` and restart Chrome.
 
 ## Update the library
