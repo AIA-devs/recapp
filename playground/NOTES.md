@@ -94,6 +94,87 @@ Three gaps between the library and the product (`web/src/player/Visual.tsx` on `
 
 **A consequence in the playground's stand-in.** `playground/src/ask/question.ts` asks nothing for an element whose own id is in its `openPath` (a click that entered). Going back out with the node still selected now gives an element without it, so the stand-in asks about that node. That is what the product's own rule would do too; say if it should not.
 
+### A packet takes 2.4 s for each edge (2026-11-28)
+
+Ivan, watching a diagram in the live product: the packets fly too fast. Only the speed changes. Built on this branch: `TIMING.packetPerEdge` in `visuals/src/core/timeline.ts` goes from 1200 to 2400; it is the one place the number lives (flow's `state.ts` reads it, nothing else does). The 1200 of `TIMING.loop` (a pulse ring, the busy dots) is another thing and stays.
+
+**3.8, the packet sentence.** Today:
+
+> A packet takes 1200 ms for each edge of its path, whatever the length of the edge on screen.
+
+Proposed:
+
+> A packet takes 2400 ms for each edge of its path, whatever the length of the edge on screen.
+
+Everything else in 3.8 stays as written and follows by itself: a group starts when every packet of the group before it has arrived (so a group that starts at T1 and flies k edges arrives at T1 + 2400 k), a waiting change starts at the arrival, the repeats are counted from P1 − P0 + 1500 with the new times, and `minMs` is the latest end. Not changed: 800 ms of a camera move, an `appear` and an ordinary action, 500 ms of a message, 800 ms of the pipeline token, 300 ms of a callout, a pulse and a title and of a waiting change, the 1500 ms before a repeat, reduced motion (packets do not move; they fade in 200 ms at their start, and a start in a later group is later too: with two groups of one edge a packet of the second group now fades in at 3200, not at 2400).
+
+**3.8, the example.** Today:
+
+> Example: `deck-catalog-cache.json` flat step 3 is `scene` (0, 800), `packet:0` (800, 2400), `set:cache` (3200, 300), with `minMs` 3500.
+
+Proposed:
+
+> Example: `deck-catalog-cache.json` flat step 3 is `scene` (0, 800), `packet:0` (800, 4800), `set:cache` (5600, 300), with `minMs` 5900.
+
+**Other sentences that state a time that changes.** `visuals/SPEC.md`, `visuals/INTEGRATION.md`, `visuals/STATUS.md` and `visuals/spec/composition.md`; the other `visuals/spec/*.md` files speak of their own movers (`move` of states, `now` of timeline, 1200 ms each) and do not change.
+
+- SPEC section 12 (the bullet on `fullLength: true`) and INTEGRATION (the bullet on `fullLength: true`): "often 2 to 5 seconds" becomes "often 2 to 8 seconds". The steps of `flow-order-emails` now run from 2.7 to 8.3 s (a step with three packets one after another and a pulse after them is the long one).
+- STATUS ("Length of an animated `goTo`"): "A step of a visual often needs 2 to 5 seconds: a packet takes 1.2 seconds per edge." becomes "A step of a visual often needs 2 to 8 seconds: a packet takes 2.4 seconds per edge." The 900 ms bound of `goTo` is not a time of the packet and stays; only the rate it plays at, `max(r, minMs / 900)`, is now higher for the same step (for the step that ran 4700 ms: 8300 / 900, about 9.2, not 5.2).
+- `spec/composition.md`, section 11.4: "arrives at T1 + 1200 k" becomes "arrives at T1 + 2400 k". Section 17, rule 4: "1200 ms for each edge (3.8)" becomes "2400 ms for each edge (3.8)".
+- `spec/composition.md`, the hand tables (composition is not built yet, so no test states them; the numbers follow from the rule):
+  - `composition-mailer-retry.json` steps[3]: `packet:0` (800, 2400, ends 3200), `tie:0` unchanged, `packet:1` (3200, 2400, ends 5600), `set:mailer` (5600, 300, ends 5900), `minMs` 5900; "arrives at `mailer` at 3200" becomes 5600.
+  - `composition-refund-rows.json` steps[3]: `packet:0` (0, 2400, ends 2400), `insert:refunds#r3` (2400, 800, ends 3200), `tie:0` (3200, 300, ends 3500), `minMs` 3500; "arrives at 1200" becomes 2400. If the core moves `packet:0` to 1000, the packet runs 1000 to 3400, the insert 3400 to 4200, the tie 4200 to 4500.
+  - `composition-refund-rows.json` steps[5]: `packet:0` (800, 2400, ends 3200), `update:refunds#r3.status` (3200, 800, ends 4000), `minMs` 4000; "arrives at 2000" becomes 3200.
+  - `flow-webhook-signature-code.json` steps[5]: `packet:0` (800, 2400, ends 3200), `set:hooks` (3200, 300, ends 3500), `minMs` 3500.
+
+**What was tuned to the old time in the passage of a node, and what was decided for each.**
+
+- The fades of an end node that is too small to hide the packet (`fadeIn`, `fadeOut`) and the half weight of the part inside a node: these are lengths on the track, not times. They move with the flight. Unchanged.
+- The 8 % of the time (`PASSAGE.settle`) that the track is made to spend inside an end node: a share of the flight, not milliseconds. Unchanged; it is now 192 ms, not 96 ms.
+- The light of a node that is passed, and of the first node while the packet leaves it: a function of where the packet is, not of the clock. It rises and falls as the packet slides in and out, so it is slower now, with the packet. Unchanged.
+- The 300 ms rise of the light of the first node (`PASSAGE.lead`): stays at 300 ms. It only keeps the light from switching on at the first frame; the light itself follows the packet's position and takes its time from there, so stretching the ramp would only delay the first node's light.
+- The 300 ms fall of the light of the last node after the arrival (`PASSAGE.tail`): stays at 300 ms. A `set`, a `mark` or a `pulse` on the node where a packet arrives starts at the arrival and lasts 300 ms; the light now falls in step with that change. If the light lasted longer than the change that comes with it, the node would stay lit after what the packet brought has been drawn. The landing window (`duration + 300`) follows the new duration by itself.
+
+**Tests.** 160 lines of expectations that follow from the packet's time were changed, in 10 files of `visuals/test/` (54 in `actions.test.ts`, 43 in `review-logic-time.test.ts`, 26 in `frame.test.ts`, 16 in `review3-logic-time.test.ts`, 8 in `review2-logic-open.test.ts`, 6 in `viz.test.ts`, 3 in `review3-logic-delivery.test.ts`, 2 in `review2-logic-delivery.test.ts`, 1 each in `review-logic-api.test.ts` and `review3-logic-state.test.ts`). 65 tests failed in the first run on the new number: 63 were edited, 1 (the built module in Node without a DOM) passed after `npm run build`, and 1 was only a timeout of the loaded machine and passed unchanged. Where a test looked at a moment that depended on the old time (a frame of a flight, a moment between the run and a repeat, a wait for the end of a run), the moment was moved to the same place of the new schedule (a frame at 0.45 of a repeating flight is now at 10880 ms, not 9500; the first repeat of step 3 starts at 9800, not 8600); the thing it checks was not changed. Where the moment belongs to a loop that is not the packet's (the 1200 ms ring of a pulse), the moment stayed and the expected phase of the ring moved. `signs.test.ts` scans 0 to 1200 ms for a packet crossing a ring and still finds one, so it is unchanged.
+
+**Playground.** The notes of the tiles A06 ("2.4 s for one line") and A12 ("2.4 s for each") state the new time. The tile "A packet repeats while the step is shown" (A15) holds 8900 ms after the run instead of 6500: with a flight of 2.4 s and 1.5 s of pause, the second repeat ends 7800 ms after the run, so the tile now ends 1.1 s after it, as it did after the old second repeat (5400 + 1100).
+
+### The viewer's signs and the hover note: what was settled (2026-11-28)
+
+Five faults seen on screen after selection, clickable nodes and the soft passage were merged: a ring over a passing packet, a box ring around silhouettes that are not boxes, a selection dimmed with its object, a note left behind after entering a node or a step change, and signs and notes over glyphs, badges and text. Built in `visuals/src/render/signs.ts`, `runtime/viewer.ts`, `runtime/hud.ts` and the views of the four templates. Where the contract is silent or can be read two ways, this is what the code does, with the sentence proposed for it.
+
+- **Whose signs focus dims.** Section 13 says "focus dims a whole object, signs included, to 35 % opacity", and "a selected object that is dimmed … still shows all four facts". Read here as the object's own signs: its mark, status glyph, badge and pulse. The viewer's signs (selection, hover, keyboard focus) and the agent's pointing belong to the viewer, not to the step, and keep full strength on a dimmed object, which stays dimmed under them. The code already drew them that way; the dimmed ring reported in the brief did not show at `anim/packet-through-dimmed` step 1 in this build, and a test now holds it (`visuals/test/signs.test.ts`, a node in flow and a message in sequence). Proposed: "focus dims a whole object and its own signs (mark, status, badge, pulse) to 35 % opacity; the viewer's selection, hover and keyboard focus and the agent's pointing are not dimmed".
+- **A ring on a silhouette.** Section 13 says "a solid accent ring 4 px out" without saying out of what. Read as out of the silhouette's own outline: on a cylinder, pipe, person, cloud and page the ring, the hover ring, the dotted focus ring and the pointing halo follow the outline at their distances; on the person that is a contour around head and shoulders, not a box around figure and name. The brackets stay where they are on a box: at the corners of the node, 4 px out, so on a person they frame figure and name. On the small figure, brackets on the figure's own box fused with the ring. The dots of a focus ring on a silhouette are spaced along the outline, so they spread a little on tight curves. Proposed, in the selection point of section 13: "The rings and the halo follow the outline of the silhouette; the brackets stand at the corners of the node."
+- **What signs leave whole.** Section 13 says that where a ring or a halo meets a glyph or a badge, "the glyph or the badge is drawn whole above it". Built as the sign stopping 1.5 px short of the glyph or badge, which looks the same because every glyph and badge is an opaque chip, and covers the brackets too. The same rule is extended to packets and to the pipeline token, which the contract does not name: a packet sliding into a node passes through the band where the ring is, and the ring stopped there fuses with an accent packet or cuts through its label. On a person, which hides a packet in two boxes rather than in its outline, only the part of the packet that is seen leaves a gap. Proposed: "Signs never cover a packet, the pipeline token, a glyph or a badge: where a ring, a halo or a bracket meets one, it stops short of it and the packet, token, glyph or badge is drawn whole."
+- **When the hover note goes.** Section 10 says only "Resting the pointer on an object for 400 ms shows its `note`." Built: the note goes with the hover when the pointer leaves the object, and also when the picture changes under a still pointer: a step change, entering a node (by click, key or `point`), going back, or `clearPoint` closing what it opened. It comes back 400 ms after the pointer next moves onto an object. Proposed, after that sentence: "The note goes away when the pointer leaves the object and when the picture changes under it: a step change, opening or closing a node. It shows again when the pointer next rests on an object."
+- **Where the hover note goes.** Section 13 already says the note is placed as callouts are. It now is: the callout search places it, without a leader, so it may sit on any side of its object, not only above. Nothing to change in the contract.
+
+### The agent shows a component: `open` from code, and `select` and `point` as the agent uses them (2026-11-28)
+
+When the viewer asks the agent "tell me about this component", the agent selects the component, or goes into it if it can be entered, and talks about it. There was no call that opens a node the way the viewer's click does. Built on this branch: `viz.open` in `visuals/src/runtime/viewer.ts` and `viz.ts`, the reason `"no-inside"` in `core/selection.ts`, tests in `visuals/test/agent.test.ts` and, for the four templates, `agentChecks` in `visuals/test/selection-rig.ts`. The playground shows a stand-in for it under the stage (`playground/src/ask/AgentShows.tsx`). Against `visuals/SPEC.md` 0.31:
+
+- **Section 11, the table of members**, after `viz.getPlace()` (or after `viz.getSelection()`):
+
+  | Member | Meaning |
+  |---|---|
+  | `viz.open(id)` | Open the node `id` in the view as the viewer's click on it does: that node and every node that contains it are open, the camera fits it in 400 ms of real time, and it becomes the selection. `viz.open(null)` closes what the view opened and returns the picture and the camera to the step's own. Not part of the step state: the next `setStep` discards it, as it discards the viewer's view |
+
+- **Section 11, "Ids in `select`, `point` and `fit`"** becomes "Ids in `select`, `point`, `fit` and `open`", and the sentence on what they return: "The four methods return `{ applied: string[], skipped: { id: string, reason: "unknown" | "hidden" | "no-inside" }[] }` and never throw because of an id." Add: "`open` takes one id or `null`. It skips an unknown id as `"unknown"`, an object that is not a node with `inside` as `"no-inside"`, and a node that is not visible at the step as `"hidden"`. A node counts as visible for `open` when the viewer could reach it at this step by opening or closing nodes in the view, as for `describeElement`: an inner node of a closed node can be opened, and so can a node outside the node the step opened. `open(null)` returns empty lists."
+- **Section 10, "The view"**, add after the sentence on `point`: "`open(id)` changes the view as the viewer's click on the node does: ids that stop being drawn are dropped from the selection, the selection becomes the node, and `select` fires once if the payload changed, then `place` if the place changed. It removes the pointing and its bubble; what an earlier `point` opened is then kept, and `clearPoint` no longer closes it. On the node that is already the innermost one open, it only makes the node the selection. `open(null)` closes what the view opened, what `point` opened included, removes the pointing, drops the ids that stop being drawn and moves the camera back to the step's value."
+- **Section 10, "The place"** (the paragraph proposed above): `byViewer` is `true` after `open` when the innermost open node differs from the step's own, as after the viewer's click: the product cannot tell the agent's opening from the viewer's, and does not need to, since the viewer sees the same picture either way.
+- **Section 11, `interact`**: "Not fired for calls made from code" stays and covers `open`.
+- **Section 12, `onSelect`**: "`onSelect` is not called on step changes, on `select()` from code, or when the selection becomes empty" becomes "… on step changes, on `select()` or `open()` from code, or when the selection becomes empty".
+- **Section 5, "The viewer"**, add at the end: "Code opens a node in the view with `viz.open` (section 11)."
+
+**Settled while checking `select` and `point` for the agent** (no change to the code was needed; tests in all four templates):
+
+- `select([id])` on a drawn object draws the selection, fires `select` once with the full payload of section 10 (the same as `describeElement` gives for that object at that step), and fires no `interact` and calls no `onSelect`. On an inner object of a closed node it is skipped as `"hidden"` and opens nothing.
+- **`select` does not move the camera.** After a zoom, an object outside the camera's view is selected but stays unseen. The contract's camera rules for `select` stay; the agent that wants it seen calls `point([id], { zoom: true })` with it, or `fit([id])`. Proposed, in the row of `select`: "It does not move the camera; with `point(ids, { zoom: true })` the agent brings the objects into view."
+- `point([id], { zoom: true })` brings the object into view, draws the halo and the bubble, and leaves the selection and its events alone; `clearPoint()` returns the camera to where it was.
+- A step change removes the pointing and discards what `open` opened, and the selection follows the rules of section 10 for the new step.
+
+**What the product's agent does** (platform): for a node with `inside` that the viewer asks about, `viz.open(id)`; for anything else `viz.select([id])` then `viz.point([id], { zoom: true })`; when the show goes on, `mounted.goTo(step, { animate: false })` with the current step, or `viz.clearPoint()`, `viz.open(null)` and `viz.clearSelection()` to put the picture back without a step change.
+
 ## Found while building the playground
 
 None yet.

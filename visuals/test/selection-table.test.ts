@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { describeElement } from "../src/delivery.js";
 import type { Json } from "./helpers.js";
-import { described, describesEveryObject, order, rig, selected, spot, viewerChecks, viewerOf } from "./selection-rig.js";
+import { described, describesEveryObject, order, rig, selected, spot, agentChecks, viewerChecks, viewerOf } from "./selection-rig.js";
 import { visualOf } from "./selection-fixtures.js";
 
 function ordersScene(): Json {
@@ -125,6 +125,7 @@ describe("table: every object of the example is described at every step where it
 });
 
 describe("table: the viewer", () => {
+  agentChecks(ordersScene, 1, "orders#r1.total", "orders.id");
   viewerChecks(ordersScene, 1, "orders#r1.total", "orders.id", "orders.status");
 });
 

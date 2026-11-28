@@ -175,3 +175,74 @@ export function viewerChecks(scene: () => Json, step: number, first: string, sec
     expect(r.elements).toEqual([]);
   });
 }
+
+function worldOf(r: Rig): string {
+  return r.root.querySelector(".rv-world")?.getAttribute("transform") ?? "";
+}
+
+export function shown(root: Element, selector: string): number {
+  const visible = (el: Element | null): boolean => el === null || (el.getAttribute("visibility") !== "hidden" && visible(el.parentElement));
+  return [...root.querySelectorAll(selector)].filter((el) => visible(el)).length;
+}
+
+function onScreen(r: Rig, id: string): boolean {
+  const at = viewerOf(r.viz).spotOf(id);
+  return at !== null && at.x >= 0 && at.x <= 1280 && at.y >= 0 && at.y <= 720;
+}
+
+export function agentChecks(scene: () => Json, step: number, first: string, second: string): void {
+  it("the agent selects from code: the sign is drawn and select carries the full payload, with no interact and no onSelect", () => {
+    const r = rig(scene(), step);
+    const camera = worldOf(r);
+    expect(r.viz.select([first])).toEqual({ applied: [first], skipped: [] });
+    r.host.frame();
+    expect(shown(r.root, ".rv-sign-select, .rv-sign-bracket")).toBeGreaterThan(0);
+    expect(r.selects).toHaveLength(1);
+    expect(r.selects[0]).toEqual(describeElement(visualOf(scene()), first, step)?.payload);
+    expect(r.selects[0]?.text).toContain(`(id ${first})`);
+    expect(worldOf(r)).toBe(camera);
+    expect(r.interacts).toEqual([]);
+    expect(r.elements).toEqual([]);
+  });
+
+  it("the agent points with zoom: the object comes into view, the selection stays, clearPoint returns the camera", () => {
+    const r = rig(scene(), step);
+    const camera = worldOf(r);
+    r.viz.select([first]);
+    const count = r.selects.length;
+    expect(r.viz.point([second], { text: "This one", zoom: true })).toEqual({ applied: [second], skipped: [] });
+    r.host.run(600);
+    expect(worldOf(r)).not.toBe(camera);
+    expect(onScreen(r, second)).toBe(true);
+    expect(shown(r.root, ".rv-sign-pointer")).toBe(1);
+    expect(selected(r)).toEqual([first]);
+    expect(r.selects).toHaveLength(count);
+    r.viz.clearPoint();
+    r.host.run(600);
+    expect(worldOf(r)).toBe(camera);
+    expect(shown(r.root, ".rv-sign-pointer")).toBe(0);
+    expect(selected(r)).toEqual([first]);
+    expect(r.interacts).toEqual([]);
+    expect(r.elements).toEqual([]);
+  });
+
+  it("a step change clears the pointing and returns the camera", () => {
+    const r = rig(scene(), step);
+    r.viz.point([second], { text: "This one", zoom: true });
+    r.host.run(600);
+    const target = step + 1 < r.viz.steps.length ? step + 1 : step - 1;
+    r.mounted.goTo(target, { animate: false });
+    r.host.run(600);
+    expect(shown(r.root, ".rv-sign-pointer")).toBe(0);
+    expect(r.root.querySelector(".rv-point-tip")?.getAttribute("visibility")).toBe("hidden");
+  });
+
+  it("open from code opens nothing in this template and says why", () => {
+    const r = rig(scene(), step);
+    expect(r.viz.open(first)).toEqual({ applied: [], skipped: [{ id: first, reason: "no-inside" }] });
+    expect(r.viz.open("ghost")).toEqual({ applied: [], skipped: [{ id: "ghost", reason: "unknown" }] });
+    expect(r.viz.open(null)).toEqual({ applied: [], skipped: [] });
+    expect(r.selects).toEqual([]);
+    expect(r.interacts).toEqual([]);
+  });
+}

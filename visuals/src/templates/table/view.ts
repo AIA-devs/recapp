@@ -1,9 +1,9 @@
 import type { CameraRegion } from "../../core/frame.js";
 import { mix } from "../../core/frame.js";
 import { MARKS, type Mark } from "../../core/schema.js";
-import type { CameraState, Framing, Obstacles, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
+import type { CameraState, Cover, Framing, Obstacles, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, union, type Point } from "../../layout/geometry.js";
-import { badgeWidthFor, BadgeSlot, dimOpacity, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
+import { badgeWidthFor, BadgeSlot, dimOpacity, GLYPH_HALF, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
 import { baselineOffset } from "../../render/fonts.js";
 import { markGlyph } from "../../render/glyphs.js";
 import { make, round, setAttr, setOpacity } from "../../render/svg.js";
@@ -115,8 +115,15 @@ class CellView {
     return this.align === "right" ? this.alignedX() - gap : this.alignedX() + gap;
   }
 
+  private shown = 0;
+
+  covers(): Cover[] {
+    return [this.glyph.cover(GLYPH_HALF.mark, 0, 0, this.shown)].filter((cover): cover is Cover => cover !== null);
+  }
+
   draw(f: ObjectFrame | undefined, c: CellFrame | undefined): void {
     const opacity = f && c ? f.visible * dimOpacity(f) : 0;
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     setOpacity(this.ringRoot, opacity);
     if (!f || !c || opacity <= 0) return;
@@ -193,8 +200,15 @@ class RowView {
     return { x: this.table.x, y: this.table.y + this.box.y, width, height: BOX.row };
   }
 
+  private shown = 0;
+
+  covers(): Cover[] {
+    return [this.glyph.cover(GLYPH_HALF.mark, 0, 0, this.shown)].filter((cover): cover is Cover => cover !== null);
+  }
+
   draw(f: ObjectFrame | undefined, width: number): void {
     const opacity = f ? f.visible * dimOpacity(f) : 0;
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     setOpacity(this.ringRoot, opacity);
     if (!f || opacity <= 0) return;
@@ -258,8 +272,15 @@ class ColumnView {
     return { x: this.table.x + this.box.x, y: this.table.y + BOX.title, width: this.box.width, height: bottom - (this.table.y + BOX.title) };
   }
 
+  private shown = 0;
+
+  covers(): Cover[] {
+    return [this.glyph.cover(GLYPH_HALF.mark, 0, 0, this.shown)].filter((cover): cover is Cover => cover !== null);
+  }
+
   draw(f: ObjectFrame | undefined, bottom: number): void {
     const opacity = f ? f.visible * dimOpacity(f) : 0;
+    this.shown = opacity;
     setOpacity(this.root, opacity);
     setOpacity(this.ringRoot, opacity);
     if (!f || opacity <= 0) return;
@@ -340,8 +361,15 @@ class FrameView {
     return { x: this.box.x + BOX.titlePadX, y: this.box.y, width: Math.max(1, this.titleWidth), height: BOX.title };
   }
 
+  private shown = 0;
+
+  covers(): Cover[] {
+    return [this.glyph.cover(GLYPH_HALF.mark, 0, 0, this.shown), this.badge.cover(0, 0, this.shown)].filter((cover): cover is Cover => cover !== null);
+  }
+
   draw(f: ObjectFrame | undefined, width: number, height: number, rowShares: readonly number[]): void {
     const opacity = f ? f.visible * dimOpacity(f) : 0;
+    this.shown = opacity;
     setOpacity(this.back, opacity);
     setOpacity(this.front, opacity);
     if (!f || opacity <= 0) return;
@@ -619,6 +647,15 @@ export class TableView implements SceneView<TableFrame> {
       for (const view of parts.rows) view.draw(frame.objects.get(view.id), size.width);
       for (const view of parts.cells) view.draw(frame.objects.get(view.id), frame.cells.get(view.id));
     }
+  }
+
+  covers(): readonly Cover[] {
+    const out: Cover[] = [];
+    for (const parts of this.parts.values()) {
+      out.push(...parts.frame.covers());
+      for (const view of [...parts.columns, ...parts.rows, ...parts.cells]) out.push(...view.covers());
+    }
+    return out;
   }
 
   shapes(at: ViewAt<TableFrame>): Shape[] {
