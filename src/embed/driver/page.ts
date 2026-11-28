@@ -637,7 +637,7 @@ export function driver(config: DriverConfig): void {
     return text.length > 80 ? `${text.slice(0, 80)}…` : text;
   }
 
-  async function fill(el: Element, value: string, id: number, pace: Pace): Promise<void> {
+  async function fill(el: Element, value: string, id: number, gap: number): Promise<void> {
     const field = controlOf(el);
     if (field instanceof HTMLSelectElement) throw fail("unsupported", "A list is chosen from, not typed into: the step should select");
     const picker = field instanceof HTMLInputElement && !TYPED.test(field.type) ? field : null;
@@ -655,8 +655,8 @@ export function driver(config: DriverConfig): void {
     if (erase(field, true)) {
       if (textIn(field) !== "") throw fail("failed", `The field could not be emptied before typing: it still holds "${shortly(textIn(field))}"`);
       tell({ event: "typed", id, key: "Backspace" });
-      if (pace === "show") await sleep(config.keyGapMs * 3);
     }
+    if (gap > 0) await sleep(gap * 3);
     for (const char of value) {
       const chord = plain(char === "\n" ? "Enter" : char);
       if (key(field, "keydown", chord)) {
@@ -665,7 +665,7 @@ export function driver(config: DriverConfig): void {
       }
       key(field, "keyup", chord);
       tell({ event: "typed", id, key: char });
-      if (pace === "show") await sleep(config.keyGapMs);
+      if (gap > 0) await sleep(gap);
     }
     if (typable(field)) {
       const wanted = field instanceof HTMLInputElement ? value.replace(/[\r\n]/g, "") : value.replace(/\r\n?/g, "\n");
@@ -908,7 +908,8 @@ export function driver(config: DriverConfig): void {
     return out.length > config.outlineLimit ? `${out.slice(0, config.outlineLimit)}\n… (the page goes on)` : out;
   }
 
-  async function act(step: Step, pace: Pace, id: number): Promise<Acted | { navigating: true }> {
+  async function act(step: Step, pace: Pace, id: number, keyGapMs: unknown): Promise<Acted | { navigating: true }> {
+    const gap = pace !== "show" ? 0 : typeof keyGapMs === "number" && Number.isFinite(keyGapMs) && keyGapMs >= 0 ? Math.min(keyGapMs, 1000) : config.keyGapMs;
     if (step.action === "goto") {
       go(insideProduct(step.value));
       return { box: null, quiet: false, navigating: true, chosen: null, ...place() };
@@ -933,7 +934,7 @@ export function driver(config: DriverConfig): void {
         const hit = topAt(el);
         click(el);
         limit = limitOf(hit.closest("select, input")) ?? (control instanceof HTMLInputElement && control.type === "file" ? limitOf(control) : null);
-      } else if (step.action === "fill") await fill(el, step.value, id, pace);
+      } else if (step.action === "fill") await fill(el, step.value, id, gap);
       else if (step.action === "select") chosen = choose(el, step.value);
       else if (step.action === "hover") {
         hoverOver(topAt(el), middle(el));
@@ -960,7 +961,7 @@ export function driver(config: DriverConfig): void {
         return found;
       }
       case "act":
-        return act(command.step, command.pace, command.id);
+        return act(command.step, command.pace, command.id, command.keyGapMs);
       case "look": {
         const seen: Seen = { ...place(), viewport: { width: innerWidth, height: innerHeight }, scroll: { x: scrollX, y: scrollY }, aria: outline(), limit: lastLimit };
         lastLimit = null;

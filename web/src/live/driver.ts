@@ -115,11 +115,12 @@ export class FrameDriver {
     return { box: found.box, options: found.options };
   }
 
-  async perform(beat: Pick<Beat, "text" | "action" | "find" | "role" | "query" | "value">, fast: boolean, limitMs?: number): Promise<Performed> {
+  async perform(beat: Pick<Beat, "text" | "action" | "find" | "role" | "query" | "value">, fast: boolean, limitMs?: number, keyGapMs: number | null = null): Promise<Performed> {
     this.mustBeReady();
     const readies = this.readies;
     const pace: Pace = fast ? "fast" : "show";
-    const acted: Acted | { navigating: true } = await this.link.send("act", { step: stepOf(beat), pace }, limitMs);
+    const body = keyGapMs === null ? { step: stepOf(beat), pace } : { step: stepOf(beat), pace, keyGapMs };
+    const acted: Acted | { navigating: true } = await this.link.send("act", body, limitMs);
     if (acted.navigating || this.readies !== readies || !this.page) {
       const page = await this.untilNewPage(readies, NAVIGATION_LIMIT_MS);
       return { box: "box" in acted ? acted.box : null, settled: true, chosen: "chosen" in acted ? acted.chosen : null, page };

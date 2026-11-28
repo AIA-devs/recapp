@@ -69,6 +69,7 @@ export class EmbeddedFrame {
   private broken: number | null = null;
   private doing: number | null = null;
   private playing = false;
+  private keyGapMs: number | null = null;
   private typing = "";
   private typedTimer: ReturnType<typeof setTimeout> | null = null;
   private aim: Aim | null = null;
@@ -167,8 +168,9 @@ export class EmbeddedFrame {
     this.pump();
   }
 
-  follow(target: number | null, playing: boolean): void {
+  follow(target: number | null, playing: boolean, keyGapMs: number | null = null): void {
     this.playing = playing;
+    this.keyGapMs = keyGapMs;
     const index = targetIndex(this.order, target);
     if (index === this.target) return;
     this.target = index;
@@ -427,7 +429,7 @@ export class EmbeddedFrame {
     try {
       let done;
       try {
-        done = await withinLimit(this.driver.perform(step.beat, !shown, STEP_LIMIT_MS), STEP_LIMIT_MS + LOAD_LIMIT_MS, `The step "${step.beat.text}"`);
+        done = await withinLimit(this.driver.perform(step.beat, !shown, STEP_LIMIT_MS, shown ? this.keyGapMs : null), STEP_LIMIT_MS + LOAD_LIMIT_MS, `The step "${step.beat.text}"`);
       } catch (error) {
         if (ticket !== this.loads) return;
         if (onFrameFailure(codeOf(error), this.strikes) !== "step") throw new FrameTrouble(`The step "${step.beat.text}" did not finish on the real page: ${messageOf(error)}`);

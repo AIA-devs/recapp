@@ -14,7 +14,7 @@ import {
   previousPointTime,
   queryWithTime,
   segmentIndexAt,
-  SWAP_AT,
+  swapTime,
   timeFromQuery,
 } from "./timeline.js";
 
@@ -74,7 +74,8 @@ test("steps to the next point and back to the start of this or the previous one"
 });
 
 test("marks every point and every moment a snapshot appears", () => {
-  const marks = marksOf(timeline);
+  const { points } = sampleShow();
+  const marks = marksOf(timeline, points);
   assert.deepEqual(
     marks.chapters.map((mark) => [mark.pointIndex, mark.start, mark.end]),
     timeline.points.map((range, index) => [index, range.start, range.end]),
@@ -83,11 +84,12 @@ test("marks every point and every moment a snapshot appears", () => {
   assert.equal(marks.snapshots.length, 3);
   assert.deepEqual(
     marks.snapshots.map((mark) => mark.time),
-    actions.map((segment) => segment.start + (segment.end - segment.start) * SWAP_AT),
+    actions.map((segment) => swapTime(points, segment)),
   );
+  assert.ok(marks.snapshots.every((mark, index) => mark.time > (actions[index]?.start ?? 0) && mark.time < (actions[index]?.end ?? 0)));
   assert.ok(marks.snapshots.every((mark) => !mark.failed));
   assert.deepEqual(
-    marksOf(sampleShow({ failFill: true }).timeline).snapshots.map((mark) => mark.failed),
+    marksOf(sampleShow({ failFill: true }).timeline, points).snapshots.map((mark) => mark.failed),
     [false, false, true],
   );
 });
@@ -122,7 +124,7 @@ test("points with no beats get no chapter and are stepped over", () => {
   const two = gapped.points[3];
   assert.ok(one && two);
   assert.deepEqual(playablePoints(gapped), [1, 3]);
-  assert.deepEqual(marksOf(gapped).chapters.map((mark) => mark.pointIndex), [1, 3]);
+  assert.deepEqual(marksOf(gapped, []).chapters.map((mark) => mark.pointIndex), [1, 3]);
   assert.equal(nextPlayablePoint(gapped, 1), 3);
   assert.equal(nextPlayablePoint(gapped, 3), null);
   assert.equal(nextPointTime(gapped, 0), two.start);
