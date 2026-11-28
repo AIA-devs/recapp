@@ -34496,7 +34496,8 @@ var _landing_function_default = askHandler({
 						"find": "",
 						"role": "",
 						"query": "",
-						"value": ""
+						"value": "",
+						"mic": true
 					},
 					{
 						"kind": "do",
@@ -35034,7 +35035,8 @@ var _landing_function_default = askHandler({
 					"find": "",
 					"role": "",
 					"query": "",
-					"value": ""
+					"value": "",
+					"mic": true
 				}, {
 					"kind": "say",
 					"text": "That's recapp.",
@@ -35042,7 +35044,8 @@ var _landing_function_default = askHandler({
 					"find": "",
 					"role": "",
 					"query": "",
-					"value": ""
+					"value": "",
+					"outro": true
 				}],
 				"visual": {
 					"kind": "none",
