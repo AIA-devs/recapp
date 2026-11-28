@@ -7,13 +7,14 @@ import type { LineRoute } from "../../render/line.js";
 import type { SequenceModel } from "./model.js";
 import { HEAD_STYLES, sizeHead, type HeadBox, type HeadStyle } from "./shapes.js";
 
-export const COLUMN = { gap: 32, compactGap: 20 } as const;
+export const COLUMN = { gap: 32, compactGap: 20, narrowGap: 12, badgeClear: 20 } as const;
 
 export const MESSAGE = {
   labelGap: 5,
   statusRoom: 8,
   markRoom: 17,
   pad: 14,
+  narrowPad: 9,
   rowGap: 15,
   firstGap: 22,
   lastGap: 24,
@@ -24,13 +25,14 @@ export const MESSAGE = {
   emptyLifeline: 60,
 } as const;
 
-export const WRAPS = [80, 110, 150, 200, 260] as const;
+export const WRAPS = [60, 80, 110, 150, 200, 260] as const;
 export const EDGE_ROOM = 10;
 export const SMALLEST_LABEL = Math.min(TEXT.label.size, TEXT.edgeLabel.size);
 export const READABLE_ZOOM = PICTURE.minText / SMALLEST_LABEL;
 export const ASPECT_STEP = 1.25;
 export const REFERENCE_ASPECT = 16 / 9;
 const TIE = 0.95;
+const TIE_BELOW = 0.99;
 
 export function layoutAspect(aspect: number): number {
   const k = Math.round(Math.log(Math.max(0.05, aspect) / REFERENCE_ASPECT) / Math.log(ASPECT_STEP));
@@ -57,6 +59,7 @@ export interface PlacedMessage {
   self: boolean;
   from: number;
   to: number;
+  gap: number | null;
   y: number;
   route: LineRoute;
   label: MessageLabel;
@@ -66,7 +69,7 @@ export interface PlacedMessage {
 export interface SequenceLayout {
   aspect: number;
   wrap: number;
-  compact: boolean;
+  style: PlanStyle;
   heads: Map<string, PlacedHead>;
   messages: Map<string, PlacedMessage>;
   top: Rect;
@@ -116,8 +119,8 @@ function corner(a: Point, c: Point, b: Point): Cubic {
   return [a, { x: a.x + (c.x - a.x) * k, y: a.y + (c.y - a.y) * k }, { x: b.x + (c.x - b.x) * k, y: b.y + (c.y - b.y) * k }, b];
 }
 
-function selfLoopExtent(label: MessageLabel): number {
-  return MESSAGE.loopWidth + MESSAGE.loopLabelGap + label.statusRoom + label.width + MESSAGE.pad;
+function selfLoopExtent(label: MessageLabel, pad: number): number {
+  return MESSAGE.loopWidth + MESSAGE.loopLabelGap + label.statusRoom + label.width + pad;
 }
 
 function rowHeight(self: boolean, label: MessageLabel): number {
@@ -125,47 +128,84 @@ function rowHeight(self: boolean, label: MessageLabel): number {
   return label.statusRoom + label.height + MESSAGE.labelGap;
 }
 
+export type PlanStyle = keyof typeof HEAD_STYLES;
+
+const STYLES: readonly { name: PlanStyle; gap: number; pad: number }[] = [
+  { name: "narrow", gap: COLUMN.narrowGap, pad: MESSAGE.narrowPad },
+  { name: "compact", gap: COLUMN.compactGap, pad: MESSAGE.pad },
+  { name: "normal", gap: COLUMN.gap, pad: MESSAGE.pad },
+];
+
 interface Plan {
-  wrap: number;
   width: number;
   height: number;
   layout: SequenceLayout;
 }
 
-function plan(model: SequenceModel, measure: Measure, wrapWidth: number, compact: boolean, aspect: number): Plan {
-  const scene = model.scene;
-  const style: HeadStyle = compact ? HEAD_STYLES.compact : HEAD_STYLES.normal;
-  const gap = compact ? COLUMN.compactGap : COLUMN.gap;
-  const boxes = scene.participants.map((participant) => sizeHead(participant.kind, variants(model, participant.id), measure, style));
-  const labels = new Map(scene.messages.map((message) => [message.id, sizeMessageLabel(model, message.id, wrapWidth, measure)]));
-  const columns = new Map(scene.participants.map((participant, index) => [participant.id, index]));
-  const count = boxes.length;
-  const need: number[][] = Array.from({ length: count }, () => new Array<number>(count).fill(0));
-  const require = (i: number, j: number, distance: number) => {
-    const row = need[i];
-    if (row && distance > (row[j] ?? 0)) row[j] = distance;
+function badgesOf(model: SequenceModel, id: string): string[] {
+  const out = new Set<string>();
+  for (const step of model.scene.steps) {
+    const value = step.set?.[id]?.badge;
+    if (typeof value === "string") out.add(value);
+  }
+  return [...out];
+}
+
+function chooseGaps(model: SequenceModel, labels: ReadonlyMap<string, MessageLabel>, columns: ReadonlyMap<string, number>, need: number[], pad: number): Map<string, number> {
+  const gaps = new Map<string, number>();
+  const raise = (gap: number, distance: number) => {
+    need[gap] = Math.max(need[gap] ?? 0, distance);
   };
-  for (let i = 0; i + 1 < count; i++) require(i, i + 1, ((boxes[i]?.width ?? 0) + (boxes[i + 1]?.width ?? 0)) / 2 + gap);
-  const right = new Array<number>(count).fill(0);
-  for (const message of scene.messages) {
+  const wide: { id: string; from: number; to: number; width: number }[] = [];
+  for (const message of model.scene.messages) {
     const a = columns.get(message.from);
     const b = columns.get(message.to);
     const label = labels.get(message.id);
-    if (a === undefined || b === undefined || !label) continue;
-    if (a === b) {
-      const extent = selfLoopExtent(label);
-      if (a + 1 < count) require(a, a + 1, extent);
-      right[a] = Math.max(right[a] ?? 0, extent);
-      continue;
-    }
-    require(Math.min(a, b), Math.max(a, b), label.width + 2 * MESSAGE.pad);
+    if (a === undefined || b === undefined || !label || a === b || gaps.has(message.id)) continue;
+    const width = label.width + 2 * pad;
+    if (Math.abs(b - a) === 1) {
+      const gap = Math.min(a, b);
+      gaps.set(message.id, gap);
+      raise(gap, width);
+    } else wide.push({ id: message.id, from: a, to: b, width });
   }
+  for (const message of wide) {
+    const lo = Math.min(message.from, message.to);
+    const hi = Math.max(message.from, message.to);
+    const order = Array.from({ length: hi - lo }, (_, i) => (message.from < message.to ? lo + i : hi - 1 - i));
+    let chosen = order[0] ?? lo;
+    for (const gap of order) if ((need[gap] ?? 0) > (need[chosen] ?? 0)) chosen = gap;
+    gaps.set(message.id, chosen);
+    raise(chosen, message.width);
+  }
+  return gaps;
+}
+
+function plan(model: SequenceModel, measure: Measure, wrapWidth: number, planStyle: (typeof STYLES)[number], aspect: number): Plan {
+  const scene = model.scene;
+  const style: HeadStyle = HEAD_STYLES[planStyle.name];
+  const pad = planStyle.pad;
+  const boxes = scene.participants.map((participant) => sizeHead(participant.kind, variants(model, participant.id), measure, style, badgesOf(model, participant.id)));
+  const labels = new Map(scene.messages.map((message) => [message.id, sizeMessageLabel(model, message.id, wrapWidth, measure)]));
+  const columns = new Map<string, number>();
+  scene.participants.forEach((participant, index) => {
+    if (!columns.has(participant.id)) columns.set(participant.id, index);
+  });
+  const count = boxes.length;
+  const badged = scene.participants.map((participant) => badgesOf(model, participant.id).length > 0);
+  const need = Array.from({ length: Math.max(0, count - 1) }, (_, i) => ((boxes[i]?.width ?? 0) + (boxes[i + 1]?.width ?? 0)) / 2 + Math.max(planStyle.gap, badged[i] ? COLUMN.badgeClear : 0));
+  const right = new Array<number>(count).fill(0);
+  for (const message of scene.messages) {
+    const a = columns.get(message.from);
+    const label = labels.get(message.id);
+    if (a === undefined || !label || message.from !== message.to) continue;
+    const extent = selfLoopExtent(label, pad);
+    if (a + 1 < count) need[a] = Math.max(need[a] ?? 0, extent);
+    right[a] = Math.max(right[a] ?? 0, extent);
+  }
+  const gaps = chooseGaps(model, labels, columns, need, pad);
   const xs: number[] = [];
-  for (let j = 0; j < count; j++) {
-    let x = (boxes[j]?.width ?? 0) / 2;
-    for (let i = 0; i < j; i++) x = Math.max(x, (xs[i] ?? 0) + (need[i]?.[j] ?? 0));
-    xs.push(x);
-  }
+  for (let j = 0; j < count; j++) xs.push(j === 0 ? (boxes[0]?.width ?? 0) / 2 : (xs[j - 1] ?? 0) + (need[j - 1] ?? 0));
   const headHeight = Math.max(0, ...boxes.map((box) => box.height));
   const heads = new Map<string, PlacedHead>();
   scene.participants.forEach((participant, index) => {
@@ -204,6 +244,7 @@ function plan(model: SequenceModel, measure: Measure, wrapWidth: number, compact
         self: true,
         from: xa,
         to: xa,
+        gap: a + 1 < count ? a : null,
         y: top,
         route: {
           segments,
@@ -216,18 +257,20 @@ function plan(model: SequenceModel, measure: Measure, wrapWidth: number, compact
           start: { x: xa, y: top },
         },
         label,
-        band: { x: xa, y: Math.min(top, labelRect.y), width: selfLoopExtent(label), height: Math.max(bottom, labelRect.y + labelRect.height) - Math.min(top, labelRect.y) },
+        band: { x: xa, y: Math.min(top, labelRect.y), width: selfLoopExtent(label, pad), height: Math.max(bottom, labelRect.y + labelRect.height) - Math.min(top, labelRect.y) },
       });
       lastLine = Math.max(bottom, labelRect.y + labelRect.height);
     } else {
       const lineY = y + height;
-      const mid = { x: (xa + xb) / 2, y: lineY };
+      const gap = gaps.get(message.id) ?? Math.min(a, b);
+      const mid = { x: ((xs[gap] ?? xa) + (xs[gap + 1] ?? xb)) / 2, y: lineY };
       const labelRect = { x: mid.x - label.width / 2, y: lineY - MESSAGE.labelGap - label.height, width: label.width, height: label.height };
       messages.set(message.id, {
         id: message.id,
         self: false,
         from: xa,
         to: xb,
+        gap,
         y: lineY,
         route: {
           segments: [straight({ x: xa, y: lineY }, { x: xb, y: lineY })],
@@ -262,7 +305,7 @@ function plan(model: SequenceModel, measure: Measure, wrapWidth: number, compact
     maxX = 0;
   }
   const top = { x: minX - EDGE_ROOM, y: -EDGE_ROOM, width: maxX - minX + 2 * EDGE_ROOM, height: bottom + EDGE_ROOM };
-  return { wrap: wrapWidth, width: top.width, height: top.height, layout: { aspect, wrap: wrapWidth, compact, heads, messages, top } };
+  return { width: top.width, height: top.height, layout: { aspect, wrap: wrapWidth, style: planStyle.name, heads, messages, top } };
 }
 
 export function predictedZoom(width: number, height: number, aspect: number): number {
@@ -273,12 +316,13 @@ export function predictedZoom(width: number, height: number, aspect: number): nu
 }
 
 export function computeSequenceLayout(model: SequenceModel, measure: Measure, aspect: number): SequenceLayout {
-  const plans = [true, false].flatMap((compact) => WRAPS.map((wrapWidth) => plan(model, measure, wrapWidth, compact, aspect)));
+  const plans = STYLES.flatMap((style) => WRAPS.map((wrapWidth) => plan(model, measure, wrapWidth, style, aspect)));
   const zooms = plans.map((p) => predictedZoom(p.width, p.height, aspect));
   const best = Math.max(...zooms);
+  const floor = best >= READABLE_ZOOM ? Math.max(READABLE_ZOOM, best * TIE) : best * TIE_BELOW;
   let chosen = plans[0] as Plan;
   plans.forEach((p, i) => {
-    if ((zooms[i] ?? 0) >= best * TIE) chosen = p;
+    if ((zooms[i] ?? 0) >= floor) chosen = p;
   });
   return chosen.layout;
 }

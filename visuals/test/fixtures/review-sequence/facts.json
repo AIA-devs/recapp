@@ -1,0 +1,268 @@
+{
+ "version": 1,
+ "template": "sequence",
+ "title": "Every fact on every kind",
+ "participants": [
+  {
+   "id": "user",
+   "kind": "user",
+   "label": "Shopper",
+   "change": "changed"
+  },
+  {
+   "id": "external",
+   "kind": "external",
+   "label": "Payment provider",
+   "change": "added"
+  },
+  {
+   "id": "queue",
+   "kind": "queue",
+   "label": "Jobs",
+   "change": "removed"
+  },
+  {
+   "id": "database",
+   "kind": "database",
+   "label": "Ledger",
+   "change": "changed"
+  },
+  {
+   "id": "file",
+   "kind": "file",
+   "label": "Config file",
+   "change": "added"
+  },
+  {
+   "id": "service",
+   "kind": "service",
+   "label": "Orders API",
+   "change": "changed"
+  }
+ ],
+ "messages": [
+  {
+   "id": "a",
+   "from": "user",
+   "to": "external",
+   "label": "pay",
+   "change": "changed"
+  },
+  {
+   "id": "b",
+   "from": "external",
+   "to": "queue",
+   "label": "queue it",
+   "style": "async",
+   "change": "removed"
+  },
+  {
+   "id": "self1",
+   "from": "queue",
+   "to": "queue",
+   "label": "retry",
+   "change": "added"
+  },
+  {
+   "id": "c",
+   "from": "queue",
+   "to": "database",
+   "label": "write",
+   "style": "reply",
+   "change": "changed"
+  },
+  {
+   "id": "self2",
+   "from": "service",
+   "to": "service",
+   "label": "tick",
+   "style": "async",
+   "change": "changed"
+  },
+  {
+   "id": "d",
+   "from": "file",
+   "to": "user",
+   "label": "long reply back to the shopper",
+   "style": "reply"
+  }
+ ],
+ "steps": [
+  {
+   "say": "error",
+   "at": "end",
+   "set": {
+    "user": {
+     "status": "error",
+     "badge": "retry 12345!"
+    },
+    "external": {
+     "status": "error",
+     "badge": "retry 12345!"
+    },
+    "queue": {
+     "status": "error",
+     "badge": "retry 12345!"
+    },
+    "database": {
+     "status": "error",
+     "badge": "retry 12345!"
+    },
+    "file": {
+     "status": "error",
+     "badge": "retry 12345!"
+    },
+    "service": {
+     "status": "error",
+     "badge": "retry 12345!"
+    },
+    "a": {
+     "status": "error"
+    },
+    "b": {
+     "status": "error"
+    },
+    "self1": {
+     "status": "error"
+    },
+    "c": {
+     "status": "error"
+    },
+    "self2": {
+     "status": "error"
+    },
+    "d": {
+     "status": "error"
+    }
+   },
+   "focus": [
+    "a",
+    "self1"
+   ]
+  },
+  {
+   "say": "busy and active",
+   "set": {
+    "user": {
+     "status": "busy"
+    },
+    "external": {
+     "status": "busy"
+    },
+    "queue": {
+     "status": "busy"
+    },
+    "database": {
+     "status": "busy"
+    },
+    "file": {
+     "status": "busy"
+    },
+    "service": {
+     "status": "busy"
+    },
+    "a": {
+     "status": "active"
+    },
+    "b": {
+     "status": "active"
+    },
+    "self1": {
+     "status": "active"
+    },
+    "c": {
+     "status": "active"
+    },
+    "self2": {
+     "status": "active"
+    },
+    "d": {
+     "status": "active"
+    }
+   }
+  },
+  {
+   "say": "off",
+   "set": {
+    "user": {
+     "status": "off"
+    },
+    "external": {
+     "status": "off"
+    },
+    "queue": {
+     "status": "off"
+    },
+    "database": {
+     "status": "off"
+    },
+    "file": {
+     "status": "off"
+    },
+    "service": {
+     "status": "off"
+    },
+    "a": {
+     "status": "off"
+    },
+    "b": {
+     "status": "off"
+    },
+    "self1": {
+     "status": "off"
+    },
+    "c": {
+     "status": "off"
+    },
+    "self2": {
+     "status": "off"
+    },
+    "d": {
+     "status": "off"
+    }
+   },
+   "callout": [
+    {
+     "at": "self1",
+     "text": "Callout on a call to itself"
+    },
+    {
+     "at": "user",
+     "text": "Callout on a person"
+    },
+    {
+     "at": "external",
+     "text": "On the cloud"
+    }
+   ]
+  },
+  {
+   "say": "ok",
+   "set": {
+    "user": {
+     "status": "ok"
+    },
+    "external": {
+     "status": "ok"
+    },
+    "queue": {
+     "status": "ok"
+    },
+    "database": {
+     "status": "ok"
+    },
+    "file": {
+     "status": "ok"
+    },
+    "service": {
+     "status": "ok"
+    }
+   },
+   "pulse": [
+    "external",
+    "self2",
+    "c"
+   ]
+  }
+ ]
+}

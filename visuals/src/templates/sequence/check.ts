@@ -36,6 +36,9 @@ function checkStructure(model: SequenceModel, scene: SequenceScene, sink: IssueS
   }
   countLimit(sink, ["participants"], scene.participants.length, SEQUENCE_LIMITS.participants, "participants in a sequence", "Leave out parties the story does not need, or split the exchange into several sequences.");
   countLimit(sink, ["messages"], scene.messages.length, SEQUENCE_LIMITS.messages, "messages in a sequence", "Leave out calls the story does not talk about, merge a call and its trivial answer, or split the exchange into several sequences.");
+  if (scene.participants.length === 1) {
+    sink.warn(["participants"], "A sequence with one participant shows no exchange between parties; two to six read best.", "Add the parties it calls or answers, or show the work of one party with another template.");
+  }
   const participants = scene.participants.map((participant) => participant.id);
   scene.participants.forEach((participant, index) => checkObjectFields(sink, ["participants", index], participant));
   scene.messages.forEach((message, index) => {
