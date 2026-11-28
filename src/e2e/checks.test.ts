@@ -39,7 +39,7 @@ const brief: Brief = {
     { request: "Reset", sourceMessages: [3], status: "done", result: "", evidence: "" },
   ],
   decisions: [],
-  run: { kind: "web_app", install: "", start: "npm start", url: "http://localhost:4870", portEnv: "PORT", notes: "" },
+  run: { kind: "web_app", install: "", start: "npm start", url: "http://localhost:4870", portEnv: "PORT", reset: "", notes: "" },
   demo: [],
   questions: [],
   risks: [],
@@ -54,7 +54,7 @@ function recap(): Recap {
     id: "abcdef12",
     createdAt: "2026-11-27T00:00:00.000Z",
     session: { agent: "claude-code", sessionId: "11111111-2222-3333-4444-555555555555", cwd: "/tmp/demo" },
-    options: { model: "sonnet", language: null },
+    options: { model: "sonnet", language: null, reset: false },
     stages: ["brief", "script", "app", "snapshots"].map((name) => ({
       name,
       status: "done",

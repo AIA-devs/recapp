@@ -11,7 +11,7 @@ const brief = {
   summary: "Votes work.",
   items: [{ request: "Add voting", sourceMessages: [1], status: "done", result: "Visitors vote.", evidence: "curl" }],
   decisions: [{ decision: "Three votes", reason: "Asked" }],
-  run: { kind: "web_app", install: "", start: "npm start", url: "http://localhost:4870", portEnv: "PORT", notes: "" },
+  run: { kind: "web_app", install: "", start: "npm start", url: "http://localhost:4870", portEnv: "PORT", reset: "npm run reset", notes: "" },
   demo: [{ title: "Vote", shows: [1], steps: ["Click vote"] }],
   questions: [],
   risks: [],

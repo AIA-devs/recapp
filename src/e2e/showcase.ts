@@ -90,13 +90,11 @@ async function prepare(): Promise<Recap> {
   const lock = await acquireLock(LOCK, `npm run showcase (pid ${process.pid})`);
   if (lock.staleRun) console.log(`Took over the lock of run ${lock.staleRun}, which is gone`);
   const thread = await ensureDemoThread({ model: values.model, fresh: false, log: (line) => console.log(`thread: ${line}`) });
-  const reset = await runProcess("npm", ["run", "reset", "--silent"], { cwd: thread.cwd, env: childEnv(), timeoutMs: 60_000 });
-  if (reset.code !== 0) throw new Error(`npm run reset failed in ${thread.cwd}: ${(reset.stderr || reset.stdout).trim()}`);
   const port = await freePort();
   const env = childEnv({ RECAPP_HOME: HOME, RECAPP_PORT: String(port), RECAPP_HOST: "127.0.0.1" });
   const recapp = await serve(process.execPath, [CLI, "serve"], port, env, join(HOME, "prepare.log"), true);
   try {
-    const started = await runProcess(process.execPath, [CLI, "start", "--session", thread.sessionId, "--cwd", thread.cwd, "--model", values.model, "--language", values.language], {
+    const started = await runProcess(process.execPath, [CLI, "start", "--session", thread.sessionId, "--cwd", thread.cwd, "--model", values.model, "--language", values.language, "--reset"], {
       cwd: HOME,
       env,
       timeoutMs: 30_000,

@@ -26,7 +26,7 @@ function recap(id: string, createdAt: string, statuses: StageStatus[], cwd = "/d
     id,
     createdAt,
     session: { agent: "claude-code", sessionId: "session-1234", cwd },
-    options: { model: null, language: null },
+    options: { model: null, language: null, reset: false },
     stages: statuses.map((status, index) => ({ name: `stage${index}`, status, note: null, error: null, startedAt: null, finishedAt: null })),
     requests: [],
     brief: null,

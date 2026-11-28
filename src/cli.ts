@@ -7,13 +7,14 @@ import { parseArgs } from "node:util";
 import { agentNames, detectSession } from "./agents/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonPort, recappHome, VERSION } from "./config.js";
-import { withoutSessionVars } from "./env.js";
+import { resetAllowed, withoutSessionVars } from "./env.js";
 
 const USAGE = `RECAPP ${VERSION}
 
 Usage:
-  recapp start [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>]
+  recapp start [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset]
       Prepare a recap of an agent thread. Run it from inside the thread, or pass --session.
+      --reset lets RECAPP run the project's own data reset command before it shows the product.
   recapp install [--project] [--cwd <dir>]
       Put the /recapp skill where Claude Code finds it: your skills folder, or with --project the project's .claude/skills.
   recapp uninstall [--project] [--cwd <dir>]
@@ -26,7 +27,8 @@ Usage:
       Stop the RECAPP process.
 
 Environment:
-  RECAPP_PORT (default 4821), RECAPP_HOST (default 127.0.0.1), RECAPP_HOME (default ~/.recapp)`;
+  RECAPP_PORT (default 4821), RECAPP_HOST (default 127.0.0.1), RECAPP_HOME (default ~/.recapp),
+  RECAPP_ALLOW_RESET=1 (the same as --reset)`;
 
 function localUrl(path: string): string {
   return `http://127.0.0.1:${daemonPort()}${path}`;
@@ -78,6 +80,7 @@ async function start(args: string[]): Promise<void> {
       cwd: { type: "string" },
       model: { type: "string" },
       language: { type: "string" },
+      reset: { type: "boolean", default: false },
     },
   });
   const cwd = resolve(values.cwd ?? process.cwd());
@@ -94,7 +97,7 @@ async function start(args: string[]): Promise<void> {
   const response = await fetch(localUrl("/api/recaps"), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ session, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null }),
+    body: JSON.stringify({ session, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null, reset: resetAllowed(values.reset, process.env) }),
   });
   const body = (await response.json()) as { url?: string; error?: string };
   if (!response.ok || !body.url) fail(`RECAPP could not start the recap: ${body.error ?? response.statusText}`);

@@ -65,7 +65,7 @@ test("takes the messages the person did not write, and the items only they asked
       { request: "Unnamed", sourceMessages: [], status: "done", result: "r", evidence: "e" },
     ],
     decisions: [],
-    run: { kind: "none", install: "", start: "", url: "", portEnv: "", notes: "" },
+    run: { kind: "none", install: "", start: "", url: "", portEnv: "", reset: "", notes: "" },
     demo: [{ title: "Vote", shows: [4, 2], steps: [] }],
     questions: [],
     risks: [],
