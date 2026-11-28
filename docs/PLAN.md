@@ -138,13 +138,16 @@ interface LiveStatus {
 - `POST /api/recaps/:id/live/wake` starts the product and the browser if they are not running and returns `LiveStatus` at once.
 - `POST /api/recaps/:id/live/sleep` stops them and returns `LiveStatus`.
 - WebSocket `/api/recaps/:id/live/stream`. Connecting wakes the session.
-  - Server to client, text: `{ "type": "status", ...LiveStatus }` on every change and once on connect. Binary: one JPEG of the page, the latest one sent on connect.
+  - Server to client, text: `{ "type": "status", ...LiveStatus }` on every change and once on connect, and `{ "type": "refused", "request": "restore", "reason": "..." }` when a request from the client cannot be carried out. Binary: one JPEG of the page, the latest one sent on connect.
   - Client to server, text:
     - `{ "type": "restore", "snapshotId": 4 }` brings the page to the state right after that snapshot, by replaying the show's actions.
     - `{ "type": "pointer", "action": "move" | "down" | "up" | "wheel", "x": 0, "y": 0, "button": 0, "deltaX": 0, "deltaY": 0 }`
     - `{ "type": "key", "action": "down" | "up", "key": "Enter", "code": "Enter", "shift": false, "control": false, "alt": false, "meta": false }`
     - `{ "type": "text", "text": "hello" }` for typed or pasted text.
-- The session sleeps after preparation and after ten idle minutes. Nothing of it runs while asleep.
+- The session sleeps after preparation and after ten idle minutes. Idle means no viewer input and no `act`, `restore`, `look` or `screenshot` for that long; an open stream alone does not keep it awake. Nothing of it runs while asleep.
+- A restore asked for while another is running replaces it: the status ends at the snapshot of the newest request.
+- The page stays inside the product. A navigation or a new page outside the product's origin is refused and named in `warning`. A dialog the page opens is answered with Cancel and reported in `warning`.
+- A pointer `move` does not set `offScript`. A key that types a character types it by itself, so a client sends `key` or `text` for one press, not both. Input that arrives while the session is waking or restoring is dropped.
 - Replaying the show cannot undo what earlier actions changed in the product's data. The brief may name a `reset` command: one that puts the product's data back to a known state, given only when the project already has such a command. RECAPP runs it before recording the show and before a replay from a clean browser, and only when the person allowed it with `recapp start --reset` or `RECAPP_ALLOW_RESET=1`. Without that the page is brought as close as replay allows and `warning` says so.
 - Every `goto`, in the show, in a replay and in `act`, stays on the product's own origin.
 
