@@ -259,10 +259,19 @@ export interface CaptionSource {
 }
 
 export const NOTED_MS = 4000;
+const NOTED_CHARS = 110;
+
+export function notedLine(text: string): string {
+  const first = (text.trim().split(/\n|(?<=[.!?])\s/)[0] ?? "").trim();
+  if (first.length <= NOTED_CHARS) return `Noted: ${first}`;
+  const cut = first.slice(0, NOTED_CHARS);
+  const space = cut.lastIndexOf(" ");
+  return `Noted: ${(space > NOTED_CHARS / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
 
 export function conversationCaption({ state, saying, noted, question }: CaptionSource): ConversationCaption | null {
   if (state.phase === "hearing" || state.phase === "transcribing") return { kind: "hearing", text: "" };
-  if (noted) return { kind: "note", text: `Noted: ${noted}` };
+  if (noted) return { kind: "note", text: notedLine(noted) };
   if (state.questionId !== null && question) {
     if (question.status === "failed") return { kind: "note", text: `The answer failed. ${question.error ?? "No reason was given."}` };
     if (saying !== null && saying !== "") return { kind: "answer", text: saying };
