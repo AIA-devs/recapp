@@ -103,7 +103,9 @@ test("tells the copy to open what can be entered instead of seeking, to seek onl
 
 test("an element is drawn at the moment only when the picture has built it by that step and it is at the level on the screen", () => {
   const recap = visualRecap();
-  const at: Moment = { time: 9000, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null };
+  const first = recap.timeline?.segments.find((segment) => segment.pointIndex === 1 && segment.visualStep === 0);
+  assert.ok(first);
+  const at: Moment = { time: first.start, pointIndex: 1, beatIndex: first.beatIndex, snapshotId: null, url: null };
   const notes = stageNotes(recap, at);
   assert.ok(notes);
   const element = (id: string, steps: number[]) => ({ id, type: "node", kind: null, label: id, steps, dimmed: [] });
