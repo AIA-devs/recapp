@@ -1,10 +1,11 @@
 import type { CalloutFrame, Motion, TitleFrame } from "../core/frame.js";
-import { Program, programFrom, type ProgramScene, type StepInfo } from "../core/program.js";
+import type { Program, ProgramScene, StepInfo } from "../core/program.js";
+import { programFrom, programOf } from "../scenes.js";
 import type { Deck, Scene } from "../core/validate.js";
 import type { Measure, Obstacles, Rect, SceneView, TemplateFrame, ViewAt } from "../core/template.js";
-import { actionProgress, schedule, type StepTimeline } from "../core/timeline.js";
+import { actionProgress, leaveEnd, schedule, type StepTimeline } from "../core/timeline.js";
 import { canvasMeasure } from "../render/measure.js";
-import { make, setAttr, setOpacity, translate, SVG_NS } from "../render/svg.js";
+import { make, round, setAttr, setOpacity, translate, SVG_NS } from "../render/svg.js";
 import { themeCss } from "../render/theme.js";
 import { TEMPLATES } from "../templates/index.js";
 import { CAMERA, fitView, interpolateView, toScreen, viewTransform, type CameraView, type Viewport } from "./camera.js";
@@ -148,6 +149,7 @@ class VizImpl implements Viz {
   private readonly svg: SVGSVGElement;
   private readonly stage: SVGGElement;
   private readonly hud: Hud;
+  private layerTransform = "";
   private readonly views = new Map<number, Placed>();
   private readonly prefix: string;
   private readonly listeners = new Map<string, Set<(payload: never) => void>>();
@@ -378,6 +380,7 @@ class VizImpl implements Viz {
     this.guard();
     this.running = false;
     this.lastTime = null;
+    if (this.layerTransform) this.drawNow();
   }
 
   resume(): void {
@@ -490,7 +493,9 @@ class VizImpl implements Viz {
     const loops = this.drawNow();
     const pending = this.pending;
     if (pending && (pending.kind === "draw" || this.t >= this.timeline.runEnd)) this.settle(true);
-    const moving = this.running && (this.t < this.timeline.runEnd || loops);
+    // The clock runs until the run is over and what leaves from step N−1 has left, then stops unless
+    // something loops, so the picture on the clock is the picture of seek(n, t) at every t.
+    const moving = this.running && (this.t < Math.max(this.timeline.runEnd, leaveEnd(this.motion)) || loops);
     if (moving) this.invalidate();
   }
 
@@ -578,10 +583,14 @@ class VizImpl implements Viz {
         for (const note of old.common.callouts) notes.push({ frame: { ...note, opacity: note.opacity * (1 - sceneP) }, placed: beforePlaced, at: { step: oldStep, frame: old }, camera: oldCamera, target: oldCamera, viewport: oldViewport });
       }
     }
-    this.place(placed, camera.view, frame.common.camera.fade, viewport);
+    const p = frame.common.camera.p;
+    const composited = this.running && !crossing && frame.common.camera.fade >= 1 && p > 0 && p < 1;
+    const drawn = composited ? camera.from : camera.view;
+    this.place(placed, drawn, frame.common.camera.fade, viewport);
+    this.composite(composited ? { from: camera.from, view: camera.view, viewport } : null);
     setAttr(placed.view.element, "visibility", null);
     setOpacity(placed.view.element, sceneP);
-    placed.view.draw(frame, { zoom: camera.view.zoom, fromZoom: camera.from.zoom, toZoom: camera.to.zoom, p: frame.common.camera.p });
+    placed.view.draw(frame, { zoom: drawn.zoom, fromZoom: camera.from.zoom, toZoom: camera.to.zoom, p });
     this.crossFade(placed, camera.from, frame.common.camera.fade, viewport);
     this.hud.drawTitles(titles, this.width);
     for (const note of frame.common.callouts) {
@@ -609,6 +618,37 @@ class VizImpl implements Viz {
     }
   }
 
+  // While the camera moves in playback, the scene stays drawn at the camera the move starts from and the
+  // svg is moved as a whole by a CSS transform on its own compositing layer, so the browser only composites
+  // the move instead of painting the picture again in every frame. The HUD inside the svg gets the inverse
+  // transform, so titles and callouts stay where they are on screen. When the move ends, or the visual is
+  // paused or sought, the scene is drawn at the real camera and the layer is dropped, so the picture is
+  // rasterised sharp again.
+  private composite(move: { from: CameraView; view: CameraView; viewport: Viewport } | null): void {
+    let transform = "";
+    let inverse: string | null = null;
+    if (move) {
+      const f = viewTransform(move.from, move.viewport);
+      const c = viewTransform(move.view, move.viewport);
+      const r = c.scale / f.scale;
+      const dx = c.x - r * f.x;
+      const dy = c.y - r * f.y;
+      transform = `translate(${round(dx)}px, ${round(dy)}px) scale(${String(Math.round(r * 1e6) / 1e6)})`;
+      inverse = translate(-dx / r, -dy / r, 1 / r);
+    }
+    setAttr(this.hud.root, "transform", inverse);
+    if (transform === this.layerTransform) return;
+    this.layerTransform = transform;
+    if (transform) {
+      this.svg.style.transform = transform;
+      this.svg.style.willChange = "transform";
+    } else {
+      this.svg.style.removeProperty("transform");
+      this.svg.style.removeProperty("will-change");
+      if (this.svg.style.length === 0) this.svg.removeAttribute("style");
+    }
+  }
+
   private crossFade(placed: Placed, from: CameraView, fade: number, viewport: Viewport): void {
     if (fade >= 1) return;
     const copy = placed.view.content.cloneNode(true) as SVGGElement;
@@ -627,7 +667,7 @@ class VizImpl implements Viz {
     if (known) return known;
     const out = new Map<string, Placement>();
     this.placements.set(key, out);
-    const definition = step >= 0 ? (placed.scene.scene.steps[step] as { callout?: { at: string; text: string }[] } | undefined) : undefined;
+    const definition = step >= 0 ? (placed.scene.scene.steps[step] as { callout?: { at: string; text: string }[]; focus?: string[] } | undefined) : undefined;
     const callouts = definition?.callout ?? [];
     if (callouts.length === 0) return out;
     const view = placed.view;
@@ -644,11 +684,15 @@ class VizImpl implements Viz {
     if ((this.titleInsets.get(placed.scene.index) ?? 0) > 0) obstacles.rects.push({ x: 0, y: 0, width: Math.min(this.width, HUD.titleMax + 40), height: HUD.titleY + 44 });
     const bounds = { x: 8, y: 8, width: this.width - 16, height: this.height - 16 };
     const taken: PlacedNote[] = [];
+    const focused = (definition?.focus ?? []).flatMap((id) => {
+      const rect = view.anchor(id, at);
+      return rect ? [screenRect(rect)] : [];
+    });
     callouts.forEach((callout, i) => {
       const anchor = view.anchor(callout.at, at);
       if (!anchor) return;
       const screenAnchor = screenRect(anchor);
-      const placement = this.hud.place(callout.text, screenAnchor, obstacles, taken, bounds);
+      const placement = this.hud.place(callout.text, screenAnchor, obstacles, taken, bounds, focused);
       taken.push({ bubble: { x: screenAnchor.x + screenAnchor.width / 2 + placement.dx, y: screenAnchor.y + screenAnchor.height / 2 + placement.dy, width: placement.width, height: placement.height }, leader: this.hud.leader(screenAnchor, placement) });
       out.set(`callout:${String(step)}:${String(i)}`, placement);
     });
@@ -690,7 +734,12 @@ export function goToWithin(viz: Viz, n: number, animate: boolean, within: number
 }
 
 export function createVizFromValue(host: Host, container: HTMLElement, value: Scene | Deck, options: VizOptions = {}): Viz {
-  return new VizImpl(host, container, value, options, new Program(value));
+  return new VizImpl(host, container, value, options, programOf(value));
+}
+
+/** A visual of a program made elsewhere, for instance with a template of the tests' own (ARCHITECTURE 4.1 row 13). */
+export function createVizFromProgram(host: Host, container: HTMLElement, program: Program, options: VizOptions = {}): Viz {
+  return new VizImpl(host, container, program.value, options, program);
 }
 
 export function createVizWithHost(host: Host, container: HTMLElement, input: unknown, options: VizOptions = {}): Viz {

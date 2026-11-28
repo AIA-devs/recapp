@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { validateScene } from "../src/core/validate.js";
+import { validateScene } from "../src/index.js";
 
 const ROOT = new URL("../", import.meta.url);
 

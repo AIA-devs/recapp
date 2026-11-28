@@ -1,5 +1,6 @@
 import { mp3DurationMs } from "./mp3.js";
 import type { VoiceProvider } from "./types.js";
+import { wordsFromAlignment, type Alignment } from "./words.js";
 
 const API = "https://api.elevenlabs.io";
 const OUTPUT_FORMAT = "mp3_44100_128";
@@ -36,15 +37,17 @@ export function elevenLabs(key: string, settings: ElevenLabsSettings): VoiceProv
     async speak(text, options = {}) {
       const body: Record<string, unknown> = { text, model_id: settings.model };
       if (options.language) body.language_code = options.language;
-      const response = await fetch(`${API}/v1/text-to-speech/${encodeURIComponent(settings.voiceId)}?output_format=${OUTPUT_FORMAT}`, {
+      const response = await fetch(`${API}/v1/text-to-speech/${encodeURIComponent(settings.voiceId)}/with-timestamps?output_format=${OUTPUT_FORMAT}`, {
         method: "POST",
         headers: { "xi-api-key": key, "content-type": "application/json" },
         body: JSON.stringify(body),
         signal: limited(options.signal, SPEAK_TIMEOUT_MS),
       });
       if (!response.ok) throw await refusal(response, "to speak");
-      const audio = Buffer.from(await response.arrayBuffer());
-      return { audio, format: "mp3", durationMs: mp3DurationMs(audio) };
+      const parsed = (await response.json()) as { audio_base64?: unknown; alignment?: Alignment | null };
+      if (typeof parsed.audio_base64 !== "string") throw new Error("ElevenLabs answered without audio");
+      const audio = Buffer.from(parsed.audio_base64, "base64");
+      return { audio, format: "mp3", durationMs: mp3DurationMs(audio), words: wordsFromAlignment(parsed.alignment) };
     },
 
     async transcribe(audio, options) {

@@ -31,10 +31,21 @@ function levelCarrier<L, M>(ctx: CarrierContext<L, M>, id: string, depth: number
   return { kind: "own", id };
 }
 
-export function visibilityCarrier<L, M>(ctx: CarrierContext<L, M>, id: string): VisibilityCarrier {
+export function visibilityCarrier<L, M>(ctx: CarrierContext<L, M>, id: string, depth = 0): VisibilityCarrier {
   if (ctx.prev.visible.has(id) === ctx.cur.visible.has(id)) return { kind: "template" };
   const drawn = ctx.drawn;
   if (drawn && (!drawn(id, ctx.prev.lasting, ctx.prev.visible) || !drawn(id, ctx.cur.lasting, ctx.cur.visible))) return { kind: "template" };
+  // A line that becomes visible or not because an end did goes with that end (3.8, appear): when the
+  // template's action carries the end in or out of the picture, it carries the line too. An end drawn at
+  // neither step (the far end of a stub) carries nothing.
+  const ends = ctx.index.get(id)?.ends;
+  if (ends && depth < 8) {
+    for (const end of ends) {
+      if (ctx.prev.visible.has(end) === ctx.cur.visible.has(end)) continue;
+      if (!ctx.prev.drawn.has(end) && !ctx.cur.drawn.has(end)) continue;
+      if (visibilityCarrier(ctx, end, depth + 1).kind === "template") return { kind: "template" };
+    }
+  }
   return levelCarrier(ctx, id, 0);
 }
 

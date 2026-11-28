@@ -8,6 +8,13 @@ const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, "shots");
 const WIDTH = 1280;
 const HEIGHT = 720;
+// Phone-width containers (the picture review's S3 and the core's player at 390 px): the examples and the
+// model-written fixtures at the end of every step, light theme, as <name>/<W>x<H>-<step>-light-end.png.
+const NARROW: [number, number][] = [
+  [390, 700],
+  [390, 300],
+];
+const NARROW_SOURCES = ["", "model-"];
 const MOMENTS: [string, number | null][] = [
   ["25", 0.25],
   ["50", 0.5],
@@ -65,7 +72,7 @@ async function targets(only: string | undefined): Promise<Target[]> {
   return out;
 }
 
-async function shoot(page: Page, target: Target, theme: "light" | "dark"): Promise<number> {
+async function shoot(page: Page, target: Target, theme: "light" | "dark", narrow: [number, number] | null = null): Promise<number> {
   await page.evaluate(
     ({ input, theme }) => {
       const w = window as unknown as { viz?: { destroy(): void }; lib: { createViz: (el: HTMLElement, input: unknown, o: object) => unknown } };
@@ -82,6 +89,7 @@ async function shoot(page: Page, target: Target, theme: "light" | "dark"): Promi
     }, step);
     for (const [moment, fraction] of MOMENTS) {
       if (step < 0 && fraction !== null) continue;
+      if (narrow && fraction !== null) continue;
       await page.evaluate(
         ({ n, ms }) => {
           (window as unknown as { viz: { seek(n: number, ms: number): void } }).viz.seek(n, ms);
@@ -90,7 +98,8 @@ async function shoot(page: Page, target: Target, theme: "light" | "dark"): Promi
       );
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       const label = step < 0 ? "start" : String(step);
-      await page.screenshot({ path: join(OUT, target.name, `${label}-${theme}-${moment}.png`) });
+      const prefix = narrow ? `${String(narrow[0])}x${String(narrow[1])}-` : "";
+      await page.screenshot({ path: join(OUT, target.name, `${prefix}${label}-${theme}-${moment}.png`) });
       count++;
     }
   }
@@ -100,7 +109,9 @@ async function shoot(page: Page, target: Target, theme: "light" | "dark"): Promi
 async function main(): Promise<void> {
   const only = process.argv[2];
   if (!only) await rm(OUT, { recursive: true, force: true });
-  const server = await serve(ROOT, { "/harness.html": harness(WIDTH, HEIGHT) });
+  const pages: Record<string, string> = { "/harness.html": harness(WIDTH, HEIGHT) };
+  for (const [w, h] of NARROW) pages[`/harness-${String(w)}x${String(h)}.html`] = harness(w, h);
+  const server = await serve(ROOT, pages);
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
   const errors: string[] = [];
@@ -111,10 +122,24 @@ async function main(): Promise<void> {
   await page.goto(`${server.url}/harness.html`);
   await page.waitForFunction(() => (window as unknown as { harnessReady?: boolean }).harnessReady === true);
   let total = 0;
-  for (const target of await targets(only)) {
+  const list = await targets(only);
+  for (const target of list) {
     await mkdir(join(OUT, target.name), { recursive: true });
     for (const theme of ["light", "dark"] as const) total += await shoot(page, target, theme);
     console.log(`${target.name}: done`);
+  }
+  const narrowTargets = list.filter((t) => NARROW_SOURCES.some((p) => (p === "" ? !/^(model|stress|gen)-/.test(t.name) : t.name.startsWith(p))));
+  for (const size of NARROW) {
+    const narrowPage = await browser.newPage({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1 });
+    narrowPage.on("pageerror", (error) => errors.push(error.message));
+    narrowPage.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await narrowPage.goto(`${server.url}/harness-${String(size[0])}x${String(size[1])}.html`);
+    await narrowPage.waitForFunction(() => (window as unknown as { harnessReady?: boolean }).harnessReady === true);
+    for (const target of narrowTargets) total += await shoot(narrowPage, target, "light", size);
+    await narrowPage.close();
+    console.log(`${String(size[0])}x${String(size[1])}: ${String(narrowTargets.length)} scenes done`);
   }
   await browser.close();
   await server.close();

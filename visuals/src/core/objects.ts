@@ -6,6 +6,7 @@ export interface ObjectType {
   readonly name: string;
   readonly line: boolean;
   readonly hideable: boolean;
+  /** Not read by the engine. Kept only because the round-1 reviewers' fixtures (test/review-logic-frame.test.ts) still pass it. */
   readonly label?: "required" | "optional" | "absent";
   readonly noun?: string;
   readonly patch: {

@@ -29,11 +29,11 @@ test("outlines the show with the time every point and beat starts, rounded into 
       "0:00 Point 1. Where things stand",
       "  0:00 do, could not be shown: Open the idea board",
       "  0:02 say: Voting works, and every idea starts at zero.",
-      "0:05 Point 2. Taking a vote back",
-      "  0:05 say: Clicking again takes the vote back.",
-      "  0:07 do: Take the vote back   <- asked here",
-      "  0:09 say: The vote is returned.",
-      "0:10 End of the show",
+      "0:07 Point 2. Taking a vote back",
+      "  0:07 say: Clicking again takes the vote back.",
+      "  0:09 do: Take the vote back   <- asked here",
+      "  0:11 say: The vote is returned.",
+      "0:12 End of the show",
     ].join("\n"),
   );
   for (const segment of recap.timeline.segments) {
@@ -63,14 +63,14 @@ test("gives the copy the question, the rules after it, and the outline with the 
   assert.ok(first.indexOf("How to answer:") > first.indexOf("</question>"), "the rules come after the question");
   assert.match(first, /Answer in the language the question is written in/);
   assert.match(first, /read aloud/);
-  assert.match(first, /from the outline below, written as m:ss/);
+  assert.match(first, /from the outline below,? written as m:ss/);
   assert.match(first, /point_at_moment/);
   assert.match(first, /look_at_page/);
   assert.match(first, /act_on_page/);
   assert.match(first, /Never read out keys, tokens, passwords or other secrets/);
   assert.match(first, /not about this work.*one short sentence, and say nothing else/);
   assert.match(first, /You cannot change the project/);
-  assert.match(first, / {2}0:07 do: Take the vote back {3}<- asked here/);
+  assert.match(first, / {2}0:09 do: Take the vote back {3}<- asked here/);
   assert.doesNotMatch(first, /What the brief said|Decided without asking/);
 
   const later = questionPrompt(sampleRecap(), "And the badge?", at, null, { outline: false });

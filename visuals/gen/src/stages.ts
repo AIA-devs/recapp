@@ -1,10 +1,10 @@
-import { catalogList, contentAnswerSchema, filterGuide, getTemplate, guidanceOf, notOffered, splitSections, stepsAnswerSchema, wholeAnswerSchema, type Catalog, type TemplateDoc } from "./catalog.js";
+import { catalogList, contentAnswerSchema, filterGuide, getTemplate, guidanceOf, mentionedTemplates, notOffered, splitSections, stepsAnswerSchema, summaryOf, wholeAnswerSchema, type Catalog, type TemplateDoc } from "./catalog.js";
 import { fromVisual, isVisualShape, scenePathToVisualPath, toVisual } from "./forms.js";
 import type { JsonSchema, Model, ModelAnswer, ModelRequest } from "./model/types.js";
 import { renderPrompt } from "./prompts.js";
 import { measureLimits } from "./limits.js";
 import { sceneObjects } from "./objects.js";
-import { limitsText, preparesText, reachedText, sizesText } from "./templates.js";
+import { limitsText, preparesText, reachedText, sizesText, sourcesText, stepCountsText } from "./templates.js";
 import { checkRefs, refIssues } from "./refs.js";
 import { rubricForModel, type RubricPoint } from "./rubric.js";
 import type { RunDir } from "./run.js";
@@ -303,16 +303,25 @@ async function refChecksFor(candidate: unknown, env: StageEnv, spec: LoopSpec): 
   return checkRefs(scene, repo);
 }
 
+const PLAN_TEMPLATE_HINT = "Keep the template of the plan";
+
+export function templateOf(candidate: unknown): string | null {
+  return isRecord(candidate) && typeof candidate.template === "string" ? candidate.template : null;
+}
+
 export function offeredOnly(result: ValidationResult, candidate: unknown, catalog: Catalog, planned: string): ValidationResult {
-  const template = isRecord(candidate) && typeof candidate.template === "string" ? candidate.template : null;
-  if (template === null || catalog.templates.has(template)) return result;
-  const issue: Issue = { path: "template", message: `The template "${template}" is not offered in this run: the catalog in use lists only ${[...catalog.templates.keys()].map((name) => `"${name}"`).join(", ")}.`, hint: `Keep the template of the plan, "${planned}", and its content.` };
+  const template = templateOf(candidate);
+  if (template === null || template === planned) return result;
+  const message = catalog.templates.has(template)
+    ? `The template "${template}" is not the template of the plan: this visual was planned, checked and written as "${planned}".`
+    : `The template "${template}" is not offered in this run: the catalog in use lists only ${[...catalog.templates.keys()].map((name) => `"${name}"`).join(", ")}.`;
+  const issue: Issue = { path: "template", message, hint: `${PLAN_TEMPLATE_HINT}, "${planned}", and its content.` };
   return { ok: false, issues: [issue, ...(result.ok ? [] : result.issues)], warnings: result.warnings };
 }
 
 export function bestRound(rounds: ValidationRound[]): number {
   let best = rounds.length - 1;
-  const score = (round: ValidationRound): number => (round.ok ? 0 : 1_000_000 + round.issues.length * 10_000) + round.refIssues.length * 100 + (round.breaches?.length ?? 0);
+  const score = (round: ValidationRound): number => (round.issues.some((issue) => issue.path === "template" && issue.hint?.startsWith(PLAN_TEMPLATE_HINT) === true) ? 1_000_000_000 : 0) + (round.ok ? 0 : 1_000_000 + round.issues.length * 10_000) + round.refIssues.length * 100 + (round.breaches?.length ?? 0);
   for (let index = rounds.length - 1; index >= 0; index--) {
     if (score(rounds[index] as ValidationRound) < score(rounds[best] as ValidationRound)) best = index;
   }
@@ -411,9 +420,10 @@ export async function validateLoop(env: StageEnv, spec: LoopSpec, first: unknown
 }
 
 export function notOfferedText(catalog: Catalog): string {
-  const others = notOffered(catalog);
+  const summaries = [...catalog.templates.values()].map((doc) => summaryOf(doc)).join("\n");
+  const others = mentionedTemplates(summaries, notOffered(catalog));
   if (others.length === 0) return "";
-  return `Only these can be chosen in this run. A summary may name another template, such as ${others.map((name) => `\`${name}\``).join(", ")}: those are not available here. When a part of the work would need one of them, leave that part out of the visuals and name it in \`skipped\`.\n`;
+  return `Only these can be chosen in this run. The summaries also name ${others.map((name) => `\`${name}\``).join(", ")}: ${others.length === 1 ? "that template is" : "those templates are"} not available here. When a part of the work would need one of them, leave that part out of the visuals, name it in \`skipped\`, and tell the rest with the templates listed.\n`;
 }
 
 export async function runOutline(env: StageEnv): Promise<string[]> {
@@ -423,6 +433,7 @@ export async function runOutline(env: StageEnv): Promise<string[]> {
     catalog: catalogList(env.catalog),
     notOffered: notOfferedText(env.catalog),
     sizes: sizesText([...env.catalog.templates.keys()]),
+    sources: sourcesText([...env.catalog.templates.keys()]),
     guide: env.once("guide:Choosing visuals", guideSection(env.catalog, "Choosing visuals")),
     maxVisuals: String(MAX_VISUALS),
   });
@@ -431,7 +442,12 @@ export async function runOutline(env: StageEnv): Promise<string[]> {
   let checked = checkOutline(answer.data, env.catalog);
   if (checked.problems.length > 0) {
     env.log(`outline: ${checked.problems.length} problems, asking again`);
-    answer = await env.ask({ key: "outline/retry", stage: "outline", round: 1, prompt: prompt + retryNote(checked.problems, answer.data), schema });
+    const first = checked.problems;
+    try {
+      answer = await env.ask({ key: "outline/retry", stage: "outline", round: 1, prompt: prompt + retryNote(checked.problems, answer.data), schema });
+    } catch (error) {
+      throw new Error(`The outline could not be used: ${first.join(" ")} Asking again failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
     checked = checkOutline(answer.data, env.catalog);
     if (checked.problems.length > 0) throw new Error(`The outline is still unusable: ${checked.problems.join(" ")}`);
   }
@@ -492,6 +508,7 @@ export async function runSteps(env: StageEnv, id: string): Promise<string[]> {
     ids: idIndex(objects, doc.name),
     prepares: preparesText(t),
     reached: reachedText(t),
+    stepCounts: stepCountsText(t),
     stepSchema: env.mode === "copy" ? "It is part of the shape of the answer, given at the end of this request or earlier in this conversation." : fence(JSON.stringify(doc.stepSchema)),
     templateSteps: env.once(`guidance:${t}:Steps`, guidanceOf(doc, "Steps")),
     templateMistakes: env.once(`guidance:${t}:Mistakes`, guidanceOf(doc, "Mistakes")),
@@ -636,6 +653,7 @@ export async function runCheck(env: StageEnv, id: string): Promise<string[]> {
     form: env.form === "visual" ? "visual (the core's form: template, data, steps)" : "scene",
     template: doc.name,
     limits: limitsText(doc.name),
+    stepCounts: stepCountsText(doc.name),
     json: fence(candidate),
     failures: failures.map((failure) => `- ${failure.point}: ${failure.reason}`).join("\n"),
     fixes: fixes.length ? fixes.map((fix) => `- ${fix}`).join("\n") : "(none suggested)",
