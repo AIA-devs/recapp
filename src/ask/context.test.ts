@@ -63,7 +63,7 @@ test("gives the copy the question, the rules after it, and the outline with the 
   assert.ok(first.indexOf("How to answer:") > first.indexOf("</question>"), "the rules come after the question");
   assert.match(first, /Answer in the language the question is written in/);
   assert.match(first, /read aloud/);
-  assert.match(first, /from the outline below, written as m:ss/);
+  assert.match(first, /from the outline below,? written as m:ss/);
   assert.match(first, /point_at_moment/);
   assert.match(first, /look_at_page/);
   assert.match(first, /act_on_page/);
