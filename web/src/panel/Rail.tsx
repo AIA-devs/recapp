@@ -80,13 +80,14 @@ function PanelButtons() {
 }
 
 export function Rail({ chapters, current, player }: { chapters: Chapter[]; current: number; player: PlayerController }) {
+  const voice = useVoice();
+  const covered = voice?.panelOpen === true;
   return (
-    <aside className="rail" data-testid="rail" aria-label="Microphone, points and panel">
-      <div className="rail-mic">
-        <MicButton large />
-      </div>
+    <aside className="rail" data-testid="rail" data-covered={covered || undefined} aria-label="Microphone, points and panel">
+      <div className="rail-mic">{!covered && <MicButton large />}</div>
       <Points chapters={chapters} current={current} player={player} />
       <PanelButtons />
+      <div className="rail-panel" ref={voice?.setRailSlot} />
     </aside>
   );
 }
