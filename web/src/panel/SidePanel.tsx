@@ -1,4 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { MicButton } from "../voice/MicButton";
 import { keepFocus } from "../player/focus";
 import { CloseIcon } from "../voice/icons";
 import { useVoice } from "../voice/VoiceProvider";
@@ -28,8 +30,9 @@ export function SidePanel({ tabs }: { tabs: PanelTab[] }) {
     document.getElementById(`tab-${next.id}`)?.focus();
   };
 
-  return (
-    <aside className="side-panel" id="side-panel" data-testid="side-panel" aria-label="Details" hidden={!open}>
+  const slot = voice?.railSlot ?? null;
+  const panel = (
+    <aside className="side-panel" id="side-panel" data-testid="side-panel" data-place={slot ? "rail" : "page"} aria-label="Details" hidden={!open}>
       <div className="tabs-row">
         <div className="tabs" role="tablist" aria-label="Details" onKeyDown={onKeyDown}>
           {tabs.map((tab) => {
@@ -52,6 +55,7 @@ export function SidePanel({ tabs }: { tabs: PanelTab[] }) {
             );
           })}
         </div>
+        {voice && open && <MicButton />}
         {voice && (
           <button type="button" className="control panel-close" data-testid="panel-close" aria-label="Hide the panel" title="Hide the panel" onMouseDown={keepFocus} onClick={() => voice.setPanelOpen(false)}>
             <CloseIcon />
@@ -66,4 +70,5 @@ export function SidePanel({ tabs }: { tabs: PanelTab[] }) {
       ))}
     </aside>
   );
+  return slot ? createPortal(panel, slot) : panel;
 }
