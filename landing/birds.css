@@ -1,0 +1,93 @@
+.hero {
+  background: url("assets/birds-in-flight.svg") center top / auto 71% no-repeat;
+}
+
+.cta {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(72px, 9.72vw, 140px) var(--gutter);
+  color: var(--bg);
+  background: var(--lime);
+}
+
+.cta::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: url("assets/birds-at-rest.svg") center / 100% auto no-repeat;
+}
+
+.cta-body {
+  gap: 28px;
+  text-align: center;
+}
+
+.cta-title,
+.cta-description {
+  margin: 0;
+}
+
+.cta-title {
+  font-size: clamp(36px, 4.45vw, 64px);
+  font-weight: 400;
+  line-height: 1.34;
+  letter-spacing: -0.045em;
+}
+
+.cta-description {
+  font-size: clamp(16px, 1.4vw, 20px);
+  line-height: 1.5;
+}
+
+.cta-actions {
+  gap: 20px;
+}
+
+.cta-actions .button {
+  min-height: 50px;
+  justify-content: center;
+  border: 1px solid var(--bg);
+  border-radius: 8px;
+}
+
+.cta-watch,
+.cta-install:hover {
+  color: var(--lime);
+  background: var(--bg);
+}
+
+.cta-install,
+.cta-watch:hover {
+  color: var(--bg);
+  background: var(--lime);
+}
+
+.cta-actions .button:focus-visible {
+  outline-color: var(--bg);
+  outline-offset: 4px;
+}
+
+@media (max-width: 640px) {
+  .hero {
+    background-size: contain;
+    background-position: center 4%;
+  }
+
+  .cta::before {
+    background-position: center top;
+  }
+
+  .cta {
+    padding-top: clamp(110px, 28vw, 158px);
+  }
+
+  .cta-body {
+    gap: 20px;
+  }
+
+  .cta-actions {
+    gap: 12px;
+  }
+}
