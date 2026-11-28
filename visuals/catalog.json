@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "name": "flow",
+      "summary": "Use for a system of services, queues, databases, users and outside systems, and what travels between them: who calls whom, in which order, and what changed; a node can open to show a smaller flow inside it. Do not use it for code line by line, for rows of data, or for a long exchange of messages between two or three parties over time."
+    }
+  ]
+}

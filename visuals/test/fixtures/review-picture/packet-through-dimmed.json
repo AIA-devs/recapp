@@ -1,0 +1,95 @@
+{
+ "version": 1,
+ "template": "flow",
+ "title": "Packet through dimmed and open-bodied nodes",
+ "direction": "right",
+ "nodes": [
+  {
+   "id": "a",
+   "kind": "client",
+   "label": "Start"
+  },
+  {
+   "id": "b",
+   "kind": "service",
+   "label": "Dimmed middle"
+  },
+  {
+   "id": "c",
+   "kind": "service",
+   "label": "Off middle"
+  },
+  {
+   "id": "d",
+   "kind": "user",
+   "label": "Person middle"
+  },
+  {
+   "id": "e",
+   "kind": "external",
+   "label": "Cloud middle"
+  },
+  {
+   "id": "f",
+   "kind": "database",
+   "label": "End"
+  }
+ ],
+ "edges": [
+  {
+   "from": "a",
+   "to": "b",
+   "label": "one"
+  },
+  {
+   "from": "c",
+   "to": "b",
+   "label": "two"
+  },
+  {
+   "from": "c",
+   "to": "d",
+   "label": "three"
+  },
+  {
+   "from": "d",
+   "to": "e",
+   "label": "four"
+  },
+  {
+   "from": "e",
+   "to": "f",
+   "label": "five"
+  }
+ ],
+ "steps": [
+  {
+   "say": "x",
+   "set": {
+    "c": {
+     "status": "off"
+    }
+   }
+  },
+  {
+   "say": "through",
+   "focus": [
+    "a",
+    "f"
+   ],
+   "send": [
+    {
+     "path": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+     ],
+     "label": "long journey"
+    }
+   ]
+  }
+ ]
+}

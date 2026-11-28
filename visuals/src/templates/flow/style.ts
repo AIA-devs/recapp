@@ -1,0 +1,14 @@
+export const FLOW_CSS = `
+.rv-root .rv-packet-request .rv-packet-shape { fill: var(--rv-accent-fill); stroke: var(--rv-accent-fill); }
+.rv-root .rv-packet-request text { fill: var(--rv-on-accent); }
+.rv-root .rv-packet-response .rv-packet-shape { fill: var(--rv-surface); stroke: var(--rv-accent-line); stroke-width: 1.6; }
+.rv-root .rv-packet-response text { fill: var(--rv-accent-text); }
+.rv-root .rv-packet-event .rv-packet-shape { fill: var(--rv-accent-fill); stroke: var(--rv-accent-fill); }
+.rv-root .rv-packet-event text { fill: var(--rv-on-accent); }
+.rv-root .rv-packet-data .rv-packet-shape { fill: var(--rv-surface); stroke: var(--rv-strong); stroke-width: 1.4; }
+.rv-root .rv-packet-data text { fill: var(--rv-text); }
+.rv-root .rv-packet-error .rv-packet-shape { fill: var(--rv-strong); stroke: var(--rv-strong); }
+.rv-root .rv-packet-error text { fill: var(--rv-on-strong); }
+.rv-root .rv-packet-error .rv-packet-cross { stroke: var(--rv-on-strong); stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.rv-root .rv-packet text { font-size: 10.5px; font-weight: 600; }
+`;

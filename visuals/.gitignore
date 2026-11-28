@@ -1,4 +1,6 @@
 node_modules/
-dist/
 shots/
+.playground-dist/
+perf/
 .DS_Store
+!dist/
