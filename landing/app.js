@@ -113,6 +113,8 @@
   }
 
   holdScrollWhileLoading();
+  var picked = new URLSearchParams(location.search).get("demo");
+  if (picked && /^[0-9a-f]{8}$/.test(picked)) config.tourRecapId = picked;
   show(config.tourRecapId, { embed: "landing" });
 
   function postPlay() {

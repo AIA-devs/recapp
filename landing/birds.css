@@ -1,6 +1,6 @@
 .hero {
   --flight-art: url("assets/birds-in-flight-smooth.svg");
-  background: var(--flight-art) center top / 100% auto no-repeat;
+  background: var(--flight-art) center top / 100% 100% no-repeat;
 }
 
 .classic-flight .hero {
@@ -83,7 +83,7 @@
     content: "";
     align-self: stretch;
     flex: 0 1 62vw;
-    background: var(--flight-art) center top / contain no-repeat;
+    background: var(--flight-art) center top / 100% 100% no-repeat;
   }
 
   .cta::before {
