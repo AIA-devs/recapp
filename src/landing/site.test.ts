@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { after, test } from "node:test";
+import { sampleRecap } from "../ask/testing.js";
+import { buildTimeline } from "../presentation.js";
+import type { Recap } from "../recap.js";
+import { BRIDGE_LINES } from "../voice/bridge.js";
+import { speechHash } from "../voice/cache.js";
+import { buildSite, landingConfig, SiteError, VERCEL_CONFIG, type FunctionsOptions } from "./site.js";
+
+const roots: string[] = [];
+after(() => Promise.all(roots.map((root) => rm(root, { recursive: true, force: true }))));
+
+const NARRATION = { provider: "elevenlabs", model: "eleven_flash_v2_5", voiceId: "voice-1" };
+const clipName = (index: number) => `${String(index).repeat(64)}.mp3`;
+
+function fixtureRecap(): Recap {
+  const recap = sampleRecap("abcd1234", "/work/project");
+  recap.stages = [{ name: "brief", status: "done", note: null, error: null, startedAt: null, finishedAt: null }];
+  recap.snapshots = recap.snapshots.map((snapshot) => (snapshot.id === 1 ? { ...snapshot, before: { file: "0001-before.png", url: snapshot.url } } : snapshot));
+  const clips = [
+    { pointIndex: 0, beatIndex: 1, file: clipName(1), durationMs: 1500, words: [{ text: "Voting", startMs: 0, endMs: 300 }] },
+    { pointIndex: 1, beatIndex: 0, file: clipName(2), durationMs: 1200 },
+    { pointIndex: 1, beatIndex: 2, file: clipName(1), durationMs: 1500 },
+  ];
+  recap.narration = { ...NARRATION, characters: 80, clips };
+  recap.timeline = buildTimeline(recap.presentation ?? { points: [] }, recap.snapshots, [], clips);
+  return recap;
+}
+
+async function fixture(recap: Recap = fixtureRecap()) {
+  const root = await mkdtemp(join(tmpdir(), "recapp-landing-"));
+  roots.push(root);
+  const home = join(root, "home");
+  const repo = join(root, "repo");
+  const recapDir = join(home, "recaps", recap.id);
+  await mkdir(join(recapDir, "snapshots"), { recursive: true });
+  await mkdir(join(home, "voice"), { recursive: true });
+  await mkdir(join(repo, "visuals", "dist"), { recursive: true });
+  await mkdir(join(repo, "landing", "demo", "data", "ffff0000"), { recursive: true });
+  await mkdir(join(repo, "landing", "api"), { recursive: true });
+  await writeFile(join(recapDir, "recap.json"), JSON.stringify(recap, null, 2));
+  for (const file of ["0000.png", "0001.png", "0001-before.png", "0002.png", "0000.aria.yml"]) await writeFile(join(recapDir, "snapshots", file), `image ${file}`);
+  for (const file of [clipName(1), clipName(2), clipName(3)]) await writeFile(join(home, "voice", file), `audio ${file}`);
+  const bridge = BRIDGE_LINES.map((text, index) => ({ text, hash: speechHash({ name: NARRATION.provider, model: NARRATION.model, voiceId: NARRATION.voiceId }, text, "en"), durationMs: 900 + index }));
+  for (const line of bridge) {
+    await writeFile(join(home, "voice", `${line.hash}.mp3`), `audio ${line.text}`);
+    await writeFile(join(home, "voice", `${line.hash}.json`), JSON.stringify({ format: "mp3", durationMs: line.durationMs, characters: line.text.length, words: [{ text: "Back", startMs: 0, endMs: 200 }] }));
+  }
+  await writeFile(join(home, "tour.json"), JSON.stringify({ recapId: recap.id }));
+  await writeFile(join(repo, "visuals", "dist", "visuals.js"), "export const library = true;\n");
+  await writeFile(join(repo, "landing", "demo", "stale.txt"), "old");
+  await writeFile(join(repo, "landing", "demo", "data", "ffff0000", "recap.json"), "{}");
+  await writeFile(join(repo, "landing", "api", "stale.mjs"), "old");
+  const calls: FunctionsOptions[] = [];
+  const options = {
+    home,
+    repoRoot: repo,
+    web: async (repoRoot: string) => {
+      await mkdir(join(repoRoot, "landing", "demo", "assets"), { recursive: true });
+      await writeFile(join(repoRoot, "landing", "demo", "index.html"), "<!doctype html>");
+    },
+    functions: async (given: FunctionsOptions) => {
+      calls.push(given);
+      await mkdir(given.outDir, { recursive: true });
+      await writeFile(join(given.outDir, "ask.mjs"), "export default {};");
+      return ["api/ask.mjs"];
+    },
+  };
+  return { root, home, repo, recap, bridge, calls, options };
+}
+
+async function tree(dir: string): Promise<Record<string, string>> {
+  const files: Record<string, string> = {};
+  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    files[relative(dir, path)] = createHash("sha256").update(await readFile(path)).digest("hex");
+  }
+  return files;
+}
+
+test("the build lays out the landing with only the files the show uses", async () => {
+  const { home, repo, recap, bridge, calls, options } = await fixture();
+  const built = await buildSite(options);
+  assert.deepEqual(built, { recapId: "abcd1234", snapshots: 3, recordings: 2, bridge: 4, functions: ["api/ask.mjs"] });
+  const landing = join(repo, "landing");
+  const files = Object.keys(await tree(landing)).sort();
+  assert.deepEqual(
+    files,
+    [
+      "api/ask.mjs",
+      "config.js",
+      "demo/data/abcd1234/bridge.json",
+      "demo/data/abcd1234/recap.json",
+      "demo/data/abcd1234/snapshots/0000.png",
+      "demo/data/abcd1234/snapshots/0001-before.png",
+      "demo/data/abcd1234/snapshots/0001.png",
+      ...[clipName(1), clipName(2), ...bridge.map((line) => `${line.hash}.mp3`)].map((file) => `demo/data/abcd1234/voice/${file}`).sort(),
+      "demo/index.html",
+      "demo/lib/visuals.js",
+      "vercel.json",
+    ].sort(),
+  );
+  const served = JSON.parse(await readFile(join(landing, "demo", "data", "abcd1234", "recap.json"), "utf8")) as unknown;
+  assert.deepEqual(served, { ...recap, status: "ready" });
+  assert.deepEqual(JSON.parse(await readFile(join(landing, "demo", "data", "abcd1234", "bridge.json"), "utf8")), {
+    lines: bridge.map((line) => ({ file: `${line.hash}.mp3`, durationMs: line.durationMs, text: line.text, words: [{ text: "Back", startMs: 0, endMs: 200 }] })),
+  });
+  assert.equal(await readFile(join(landing, "demo", "lib", "visuals.js"), "utf8"), "export const library = true;\n");
+  assert.equal(await readFile(join(landing, "demo", "data", "abcd1234", "snapshots", "0001-before.png"), "utf8"), "image 0001-before.png");
+  assert.deepEqual(JSON.parse(await readFile(join(landing, "vercel.json"), "utf8")), VERCEL_CONFIG);
+  assert.deepEqual(VERCEL_CONFIG, {
+    rewrites: [{ source: "/r/:id", destination: "/demo/index.html" }],
+    functions: { "api/ask.mjs": { maxDuration: 120 }, "api/transcribe.mjs": { maxDuration: 30 } },
+  });
+  assert.equal(await readFile(join(landing, "config.js"), "utf8"), landingConfig("abcd1234"));
+  assert.equal(landingConfig("abcd1234"), 'window.RECAPP_LANDING = {\n  recappOrigin: "",\n  tourRecapId: "abcd1234",\n  exampleRecapId: "abcd1234",\n  viewerKey: ""\n};\n');
+  assert.deepEqual(calls, [{ home, recapId: "abcd1234", repoRoot: repo, outDir: join(landing, "api") }]);
+});
+
+test("building twice gives the same files", async () => {
+  const { repo, options } = await fixture();
+  await buildSite(options);
+  const first = await tree(join(repo, "landing"));
+  await buildSite({ ...options, recapId: "abcd1234" });
+  assert.deepEqual(await tree(join(repo, "landing")), first);
+});
+
+test("without functions the build leaves landing/api alone", async () => {
+  const { repo, calls, options } = await fixture();
+  const built = await buildSite({ ...options, functions: null });
+  assert.deepEqual(built.functions, []);
+  assert.deepEqual(calls, []);
+  assert.equal(await readFile(join(repo, "landing", "api", "stale.mjs"), "utf8"), "old");
+});
+
+test("a recording the show refers to that is missing stops the build before anything is replaced", async () => {
+  const { home, repo, options } = await fixture();
+  await rm(join(home, "voice", clipName(2)));
+  await assert.rejects(buildSite(options), (error: unknown) => error instanceof SiteError && error.message.includes(clipName(2)));
+  assert.equal(await readFile(join(repo, "landing", "demo", "stale.txt"), "utf8"), "old");
+});
+
+test("a missing bridge line, a recap that is not ready or an unknown recap stop the build", async () => {
+  const missingLine = await fixture();
+  await rm(join(missingLine.home, "voice", `${missingLine.bridge[2]?.hash}.json`));
+  await assert.rejects(buildSite(missingLine.options), (error: unknown) => error instanceof SiteError && error.message.includes(BRIDGE_LINES[2]));
+
+  const preparing = fixtureRecap();
+  preparing.stages = [{ name: "narration", status: "running", note: null, error: null, startedAt: null, finishedAt: null }];
+  await assert.rejects(buildSite((await fixture(preparing)).options), (error: unknown) => error instanceof SiteError && /not ready/.test(error.message));
+
+  const unknown = await fixture();
+  await assert.rejects(buildSite({ ...unknown.options, recapId: "ffff0000" }), (error: unknown) => error instanceof SiteError && /ffff0000/.test(error.message));
+});

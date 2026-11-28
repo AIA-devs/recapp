@@ -5,13 +5,15 @@ import { defineConfig } from "vite";
 
 const recapp = process.env.RECAPP_URL ?? `http://127.0.0.1:${process.env.RECAPP_PORT ?? "4821"}`;
 const inRepo = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const staticBuild = process.env.VITE_RECAPP_STATIC === "1";
 
 export default defineConfig({
   root: inRepo("."),
+  base: staticBuild ? "/demo/" : "/",
   publicDir: inRepo("../assets"),
   plugins: [react()],
   build: {
-    outDir: inRepo("../dist/web"),
+    outDir: inRepo(staticBuild ? "../landing/demo" : "../dist/web"),
     emptyOutDir: true,
     chunkSizeWarningLimit: 2000,
   },

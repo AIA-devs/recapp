@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { demoDataUrl, SNAPSHOTS_FOLDER, VOICE_FOLDER } from "../../src/landing/static/paths.js";
+import { STATIC_BASE } from "./static/mode";
 
 export type Loaded<T> = { state: "loading" } | { state: "ready"; data: T } | { state: "missing"; message: string };
 
@@ -14,6 +16,7 @@ function errorOf(text: string, fallback: string): string {
 }
 
 export function snapshotUrl(recapId: string, file: string): string {
+  if (STATIC_BASE !== null) return demoDataUrl(STATIC_BASE, recapId, SNAPSHOTS_FOLDER, file);
   return `/api/recaps/${encodeURIComponent(recapId)}/snapshots/${encodeURIComponent(file)}`;
 }
 
@@ -30,6 +33,7 @@ export function eventsUrl(recapId: string): string {
 }
 
 export function answerPictureUrl(recapId: string, file: string): string {
+  if (STATIC_BASE !== null) return snapshotUrl(recapId, file);
   return `/api/recaps/${encodeURIComponent(recapId)}/answers/${encodeURIComponent(file)}`;
 }
 
@@ -42,6 +46,7 @@ export function transcribeUrl(recapId: string): string {
 }
 
 export function recordingUrl(recapId: string, file: string): string {
+  if (STATIC_BASE !== null) return file.startsWith("blob:") ? file : demoDataUrl(STATIC_BASE, recapId, VOICE_FOLDER, file);
   return `${voiceUrl(recapId)}/${encodeURIComponent(file)}`;
 }
 

@@ -1,0 +1,274 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { pointingTime } from "../../ask/visual.js";
+import { NOTED_RESULT } from "../../changes/tool.js";
+import { askHandler, DECLINED, FALLBACK_BETA, MAX_TOOL_ROUNDS, NO_KEY, UNAVAILABLE } from "./ask.js";
+import { askBody, claudeStream, fakeServer, framesOf, postJson, testAskData, textBlock, thinkingBlock, toolBlock, turn, type ClaudeEvent, type FakeServer, type Frame } from "./testing.js";
+
+interface SentBody {
+  model?: unknown;
+  max_tokens?: unknown;
+  stream?: unknown;
+  thinking?: unknown;
+  output_config?: unknown;
+  fallbacks?: unknown;
+  tool_choice?: unknown;
+  system?: { type: string; text: string; cache_control?: unknown }[];
+  tools?: { name: string; description: string; input_schema: unknown; eager_input_streaming?: unknown }[];
+  messages?: { role: string; content: unknown }[];
+}
+
+function sent(server: FakeServer, index: number): SentBody {
+  const request = server.received[index];
+  assert.ok(request, `request ${index} reached the fake API`);
+  return JSON.parse(request.body.toString("utf8")) as SentBody;
+}
+
+async function claude(rounds: ClaudeEvent[][]): Promise<FakeServer> {
+  let next = 0;
+  return fakeServer((_request, res) => {
+    const events = rounds[Math.min(next, rounds.length - 1)] ?? [];
+    next += 1;
+    claudeStream(res, events);
+  });
+}
+
+const env = (server: FakeServer, extra: Record<string, string> = {}): NodeJS.ProcessEnv => ({ ANTHROPIC_API_KEY: "test-key", ANTHROPIC_BASE_URL: server.url, ...extra });
+const named = (frames: Frame[]) => frames.map((frame) => frame.event);
+
+test("streams a tool round then text, runs the tools itself and sends their results back", async () => {
+  const data = await testAskData();
+  const api = await claude([
+    turn(
+      [
+        thinkingBlock(0),
+        textBlock(1, "Let me ", "show you."),
+        toolBlock(2, "toolu_1", "point_at_visual", { ids: ["api"], text: "here" }),
+        toolBlock(3, "toolu_2", "point_at_moment", { moment: "0:02" }),
+        toolBlock(4, "toolu_3", "record_change", { request: "Make it blue", understood: "The Votes API box is blue" }),
+      ],
+      "tool_use",
+    ),
+    turn([textBlock(0, "It counts the vote.")], "end_turn"),
+  ]);
+  try {
+    const response = await askHandler(data, env(api)).fetch(postJson(askBody()));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "text/event-stream; charset=utf-8");
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-accel-buffering"), "no");
+    const frames = await framesOf(response);
+    const visual = data.visuals.find((candidate) => candidate.pointIndex === 1);
+    assert.ok(visual);
+    const at = { time: 1000, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null };
+    assert.deepEqual(frames, [
+      { event: "answer", data: { delta: "Let me " } },
+      { event: "answer", data: { delta: "show you." } },
+      { event: "activity", data: { kind: "visual" } },
+      { event: "activity", data: { kind: "thinking" } },
+      { event: "activity", data: { kind: "change" } },
+      { event: "visual", data: { call: 1, pointIndex: 1, ids: ["api"], text: "here", time: pointingTime(data.show.timeline, visual, ["api"], at) } },
+      { event: "player", data: { seek: 2000 } },
+      { event: "change", data: { request: "Make it blue", understood: "The Votes API box is blue" } },
+      { event: "answer", data: { delta: "\n\nIt counts the vote." } },
+      { event: "done", data: { answer: "Let me show you.\n\nIt counts the vote." } },
+    ]);
+
+    assert.equal(api.received.length, 2);
+    const request = api.received[0];
+    assert.equal(request?.path, "/v1/messages");
+    assert.equal(request?.headers.authorization, "Bearer test-key");
+    assert.match(String(request?.headers["anthropic-beta"]), new RegExp(FALLBACK_BETA));
+    const first = sent(api, 0);
+    assert.equal(first.model, "claude-sonnet-5-5");
+    assert.equal(first.max_tokens, 4000);
+    assert.equal(first.stream, true);
+    assert.equal(first.thinking, undefined);
+    assert.equal(first.tool_choice, undefined);
+    assert.deepEqual(first.output_config, { effort: "low" });
+    assert.equal(first.fallbacks, "default");
+    assert.deepEqual(first.system?.map((block) => block.cache_control), [{ type: "ephemeral" }]);
+    assert.deepEqual(
+      first.tools?.map((tool) => [tool.name, tool.eager_input_streaming]),
+      [
+        ["point_at_moment", true],
+        ["point_at_visual", true],
+        ["record_change", true],
+      ],
+    );
+    assert.equal(first.messages?.length, 1);
+    assert.match(String(first.messages?.[0]?.content), /<question>\nWhat happens to the vote\?\n<\/question>/);
+
+    const second = sent(api, 1);
+    assert.deepEqual(second.system, first.system);
+    assert.deepEqual(second.tools, first.tools);
+    assert.deepEqual(second.messages?.[1], {
+      role: "assistant",
+      content: [
+        { type: "thinking", thinking: "", signature: "c2lnbmVk" },
+        { type: "text", text: "Let me show you." },
+        { type: "tool_use", id: "toolu_1", name: "point_at_visual", input: { ids: ["api"], text: "here" } },
+        { type: "tool_use", id: "toolu_2", name: "point_at_moment", input: { moment: "0:02" } },
+        { type: "tool_use", id: "toolu_3", name: "record_change", input: { request: "Make it blue", understood: "The Votes API box is blue" } },
+      ],
+    });
+    assert.deepEqual(second.messages?.[2], {
+      role: "user",
+      content: [
+        { type: "tool_result", tool_use_id: "toolu_1", content: 'The viewer now sees the visual of point 2 zoomed in on "Votes API" (api), with the pointer saying "here".' },
+        { type: "tool_result", tool_use_id: "toolu_2", content: "The viewer's player is now at 0:02." },
+        { type: "tool_result", tool_use_id: "toolu_3", content: NOTED_RESULT },
+      ],
+    });
+  } finally {
+    await api.close();
+  }
+});
+
+test("a pointing at ids the visual does not draw fails in its result and moves nothing", async () => {
+  const data = await testAskData();
+  const api = await claude([
+    turn([toolBlock(0, "toolu_1", "point_at_visual", { ids: ["nowhere"] }), toolBlock(1, "toolu_2", "look_at_page", {})], "tool_use"),
+    turn([textBlock(0, "No such part.")], "end_turn"),
+  ]);
+  try {
+    const frames = await framesOf(await askHandler(data, env(api)).fetch(postJson(askBody())));
+    assert.deepEqual(named(frames), ["activity", "activity", "answer", "done"]);
+    const results = sent(api, 1).messages?.[2]?.content as { tool_use_id: string; is_error?: boolean; content: string }[];
+    assert.equal(results[0]?.is_error, true);
+    assert.match(results[0]?.content ?? "", /^The visual of point 2 has no element "nowhere"\./);
+    assert.deepEqual(results[1], { type: "tool_result", tool_use_id: "toolu_2", is_error: true, content: "There is no tool named look_at_page." });
+  } finally {
+    await api.close();
+  }
+});
+
+test("earlier questions of the page go in as earlier turns", async () => {
+  const data = await testAskData();
+  const api = await claude([turn([textBlock(0, "Yes.")], "end_turn")]);
+  try {
+    const history = [
+      { text: "What is the API?", at: { time: 0, pointIndex: 0, beatIndex: 0, snapshotId: 0, url: null }, answer: "It takes the votes." },
+      { text: "Did it fail?", at: { time: 0, pointIndex: 0, beatIndex: 0, snapshotId: null, url: null }, answer: "" },
+    ];
+    const frames = await framesOf(await askHandler(data, env(api)).fetch(postJson(askBody({ history }))));
+    assert.deepEqual(named(frames), ["answer", "done"]);
+    const messages = sent(api, 0).messages ?? [];
+    assert.deepEqual(
+      messages.map((entry) => entry.role),
+      ["user", "assistant", "user"],
+    );
+    assert.match(String(messages[0]?.content), /<question>\nWhat is the API\?\n<\/question>/);
+    assert.match(String(messages[0]?.content), /The screen showed the product at http:\/\/localhost:4870\/ \(snapshot 0\)\./);
+    assert.equal(messages[1]?.content, "It takes the votes.");
+    assert.match(String(messages[2]?.content), /<question>\nWhat happens to the vote\?\n<\/question>/);
+  } finally {
+    await api.close();
+  }
+});
+
+test("after the last tool round the copy must answer without tools", async () => {
+  const data = await testAskData();
+  const seek = turn([toolBlock(0, "toolu_1", "point_at_moment", { moment: "0:01" })], "tool_use");
+  const api = await claude([seek, seek, seek, seek, turn([textBlock(0, "Here.")], "end_turn")]);
+  try {
+    const frames = await framesOf(await askHandler(data, env(api)).fetch(postJson(askBody())));
+    assert.equal(frames.at(-1)?.event, "done");
+    assert.equal(api.received.length, MAX_TOOL_ROUNDS + 1);
+    assert.deepEqual(
+      api.received.map((_request, index) => sent(api, index).tool_choice),
+      [undefined, undefined, undefined, undefined, { type: "none" }],
+    );
+  } finally {
+    await api.close();
+  }
+});
+
+test("a refusal ends the stream with an error after what was already said", async () => {
+  const data = await testAskData();
+  const api = await claude([turn([textBlock(0, "Partly")], "refusal", { stop_details: { type: "refusal", category: "cyber", explanation: null } })]);
+  try {
+    const frames = await framesOf(await askHandler(data, env(api)).fetch(postJson(askBody())));
+    assert.deepEqual(frames, [
+      { event: "answer", data: { delta: "Partly" } },
+      { event: "error", data: { error: DECLINED } },
+    ]);
+  } finally {
+    await api.close();
+  }
+});
+
+test("answers 502 when the Claude API fails before anything streamed", async () => {
+  const data = await testAskData();
+  const api = await fakeServer((_request, res) => {
+    res.writeHead(400, { "content-type": "application/json" });
+    res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "bad" } }));
+  });
+  try {
+    const response = await askHandler(data, env(api)).fetch(postJson(askBody()));
+    assert.equal(response.status, 502);
+    assert.equal(response.headers.get("content-type"), "application/json; charset=utf-8");
+    assert.deepEqual(await response.json(), { error: UNAVAILABLE });
+  } finally {
+    await api.close();
+  }
+});
+
+test("refuses bad requests before calling the API", async () => {
+  const data = await testAskData();
+  const api = await claude([turn([textBlock(0, "Never.")], "end_turn")]);
+  const handler = askHandler(data, env(api));
+  const status = async (request: Request) => {
+    const response = await handler.fetch(request);
+    const body = (await response.json()) as { error?: unknown };
+    assert.equal(typeof body.error, "string");
+    return response.status;
+  };
+  try {
+    assert.equal(await status(new Request("http://landing.test/api/ask")), 405);
+    assert.equal(await status(postJson(askBody(), { "content-type": "text/plain" })), 415);
+    assert.equal(await status(postJson(JSON.stringify({ ...askBody(), padding: "x".repeat(64 * 1024) }))), 413);
+    assert.equal(await status(postJson("{not json")), 400);
+    assert.equal(await status(postJson([])), 400);
+    assert.equal(await status(postJson(askBody({ recapId: "ffff0000" }))), 404);
+    assert.equal(await status(postJson(askBody({ recapId: 7 }))), 400);
+    assert.equal(await status(postJson(askBody({}, { text: "   " }))), 400);
+    assert.equal(await status(postJson(askBody({}, { text: "x".repeat(2001) }))), 400);
+    assert.equal(await status(postJson(askBody({}, { spoken: "yes" }))), 400);
+    assert.equal(await status(postJson(askBody({}, { at: { time: 0, pointIndex: 9, beatIndex: 0, snapshotId: null, url: null } }))), 400);
+    assert.equal(await status(postJson(askBody({}, { at: { time: 0, pointIndex: 0, beatIndex: 0, snapshotId: 7, url: null } }))), 400);
+    assert.equal(await status(postJson(askBody({}, { at: { time: 0, pointIndex: 1, beatIndex: 0, snapshotId: null, url: null, selected: { id: "nowhere", text: "" } } }))), 400);
+    assert.equal(await status(postJson(askBody({}, { at: { time: 0, pointIndex: 0, beatIndex: 0, snapshotId: null, url: null, selected: { id: "api", text: "" } } }))), 400);
+    const earlier = { text: "Why?", at: { time: 0, pointIndex: 0, beatIndex: 0, snapshotId: null, url: null }, answer: "Because." };
+    assert.equal(await status(postJson(askBody({ history: Array.from({ length: 7 }, () => earlier) }))), 400);
+    assert.equal(await status(postJson(askBody({ history: [{ ...earlier, answer: "x".repeat(4001) }] }))), 400);
+    assert.equal(await status(postJson(askBody({ history: [{ ...earlier, text: "x".repeat(2001) }] }))), 400);
+    assert.equal(await status(postJson(askBody({ history: [{ ...earlier, answer: 3 }] }))), 400);
+    assert.equal(await status(postJson(askBody({ history: {} }))), 400);
+    assert.equal(api.received.length, 0);
+  } finally {
+    await api.close();
+  }
+});
+
+test("answers 503 without an API key", async () => {
+  const data = await testAskData();
+  const response = await askHandler(data, {}).fetch(postJson(askBody()));
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: NO_KEY });
+});
+
+test("clamps the moment and points at the selected element of the visual", async () => {
+  const data = await testAskData();
+  const api = await claude([turn([textBlock(0, "It is the API.")], "end_turn")]);
+  try {
+    const at = { time: 99_999_999, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null, selected: { id: "api", text: "The box in the middle" } };
+    const frames = await framesOf(await askHandler(data, env(api)).fetch(postJson(askBody({}, { at }))));
+    assert.equal(frames.at(-1)?.event, "done");
+    const prompt = String(sent(api, 0).messages?.[0]?.content);
+    assert.match(prompt, /they had selected the node "Votes API" \(id api\)/);
+    assert.match(prompt, /<picture_element>\nThe box in the middle\n<\/picture_element>/);
+  } finally {
+    await api.close();
+  }
+});

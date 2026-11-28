@@ -6,9 +6,10 @@ import { livePage } from "../ask/live.js";
 import { notReady, parseQuestion, RequestError, type AskRoutes } from "../ask/routes.js";
 import type { LivePageSource, RecapSource } from "../ask/service.js";
 import type { Recap, RecapOptions, RecapScope } from "../recap.js";
-import type { Reviewed } from "./review.js";
-import { ChangeRefusal, ChangeService, MAX_SEND } from "./service.js";
-import { changeProblem, cleanText } from "./text.js";
+import { changeTextFrom, reviewedFrom } from "./request.js";
+import { ChangeRefusal, ChangeService } from "./service.js";
+
+export { changeTextFrom, reviewedFrom };
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_SEND_BYTES = 512 * 1024;
@@ -17,7 +18,6 @@ const CHANGE = /^\/api\/recaps\/([a-f0-9]{8})\/changes\/([a-f0-9]{12})$/;
 const SEND = /^\/api\/recaps\/([a-f0-9]{8})\/changes\/send$/;
 const NEW_RECAP = /^\/api\/recaps\/([a-f0-9]{8})\/changes\/recap$/;
 const PERMISSIONS = /^\/api\/recaps\/([a-f0-9]{8})\/changes\/permissions$/;
-const CHANGE_ID = /^[a-f0-9]{12}$/;
 export const REMOTE_VARIABLE = "RECAPP_REMOTE_CHANGES";
 export const CONFIRM_HERE = `Changes can be sent to the copy of the thread from the machine RECAPP runs on only. To let a viewer with the key send them from another machine, start RECAPP with ${REMOTE_VARIABLE}=1.`;
 
@@ -67,26 +67,6 @@ function requireSameOrigin(req: IncomingMessage): void {
   const origin = req.headers.origin;
   if (origin === undefined) return;
   if (!(URL.canParse(origin) && new URL(origin).host === req.headers.host)) throw new RequestError(403, "Cross-site requests are not accepted");
-}
-
-export function changeTextFrom(body: Record<string, unknown>): string {
-  if (typeof body.text !== "string") throw new RequestError(400, 'The change request needs a "text"');
-  const problem = changeProblem(body.text);
-  if (problem) throw new RequestError(400, problem);
-  return cleanText(body.text);
-}
-
-export function reviewedFrom(body: Record<string, unknown>): { reviewed: Reviewed[]; mode: string; prompt: string } {
-  const { ids, texts, mode, prompt } = body;
-  if (!Array.isArray(ids) || ids.length === 0) throw new RequestError(400, 'Send "ids", the change requests to carry out');
-  if (ids.length > MAX_SEND) throw new RequestError(400, `At most ${MAX_SEND} change requests can be sent at once`);
-  if (!ids.every((id): id is string => typeof id === "string" && CHANGE_ID.test(id))) throw new RequestError(400, '"ids" must list change request ids');
-  if (!Array.isArray(texts) || texts.length !== ids.length || !texts.every((text): text is string => typeof text === "string")) {
-    throw new RequestError(400, 'Send "texts", the text of each listed request as it was reviewed');
-  }
-  if (typeof mode !== "string" || mode === "") throw new RequestError(400, 'Send "mode", the permission mode the review showed');
-  if (typeof prompt !== "string" || prompt === "") throw new RequestError(400, 'Send "prompt", exactly what the review showed would go to the copy');
-  return { reviewed: ids.map((id, index) => ({ id, text: texts[index] as string })), mode, prompt };
 }
 
 export function changeRoutes(options: ChangeRoutesOptions): ChangeRoutes {
