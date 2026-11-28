@@ -1,4 +1,4 @@
-import { DriverLink, embedOrigin, fromFrame, type Acted, type Limit, type NativeList, type EmbedAddress, type Pace, type Seen, type SerializedPage, type Step } from "../../../src/embed/protocol.js";
+import { DriverLink, embedOrigin, fromFrame, type Acted, type Limit, type NativeList, type EmbedAddress, type Pace, type Seen, type SerializedPage, type Step, type ViewerInput } from "../../../src/embed/protocol.js";
 import type { Beat, Box } from "../../../src/presentation.js";
 import { currentOption, placeIn } from "../../../src/live-stage/embed.js";
 
@@ -39,7 +39,7 @@ export type FrameEvent =
   | { kind: "moved"; page: FramePage }
   | { kind: "leaving" }
   | { kind: "typed"; key: string }
-  | { kind: "viewer"; input: string }
+  | { kind: "viewer"; input: ViewerInput }
   | { kind: "lost" };
 
 const NAVIGATION_LIMIT_MS = 20_000;
