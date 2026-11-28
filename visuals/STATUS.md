@@ -31,7 +31,7 @@ This line becomes **ready to embed** when V1 and V2 are accepted.
 | V4 Templates: sequence, pipeline, states, timeline | `sequence` and `pipeline` being built | | 2026-11-28 05:07 | Started before V1 is accepted, by Ivan's decision of this morning, each in a checkout of its own on the engine of `fec8f9c`. `states` and `timeline` follow |
 | V5 Templates: table, schema, chart | `table` being built | | 2026-11-28 05:07 | Started together with `sequence` and `pipeline`. `schema` and `chart` follow |
 | V6 Templates: code, tree, buckets, layout, checklist | contracts accepted, not built | | 2026-11-28 02:56 | After V5 |
-| V7 Composition | contract being written | | 2026-11-28 05:01 | `visuals/spec/composition.md`: two templates side by side, and another template inside a node. A document task beside the code tasks; building waits for the templates |
+| V7 Composition | contract reviewed, being corrected | | 2026-11-28 06:03 | `visuals/spec/composition.md`: two templates side by side (`flow`, `code`, `table`), and a `flow` node that opens to rows or code. One review, `visuals/reviews/V7-composition-round-1.md`: 6 blocking, 15 should, 10 nit; the author applies them, then the orchestrator accepts. Building waits for the templates |
 | V8 Kit and polish | todo | | | |
 
 ## Template contracts
