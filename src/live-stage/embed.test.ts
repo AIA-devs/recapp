@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACT_AT, actingTarget, drawnCursor, EMBED_OFF, embedOriginFrom, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, reloadsPage, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
+import { ACT_AT, actingTarget, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -9,27 +9,10 @@ test("the frame is sent to the place inside the product, whatever origin the sho
   assert.equal(placeIn("about"), "/about");
 });
 
-test("only a change of document reloads the frame; a new fragment on the same document does not", () => {
-  assert.equal(reloadsPage(null, "/#request"), true);
-  assert.equal(reloadsPage("/", "/#request"), false);
-  assert.equal(reloadsPage("/#top", "/#request"), false);
-  assert.equal(reloadsPage("/", "/requests"), true);
-  assert.equal(reloadsPage("/?r=2#request", "/?r=3#request"), true);
-  assert.equal(reloadsPage("/requests", "/requests"), true, "going to the same address without a fragment loads it again");
-});
-
 test("the frame keeps the page's size and is scaled down to the stage as the pictures are", () => {
   assert.equal(frameScale({ width: 640, height: 400 }, { width: 1280, height: 800 }), 0.5);
   assert.equal(frameScale({ width: 1002, height: 900 }, { width: 1280, height: 800 }), 1002 / 1280);
   assert.equal(frameScale({ width: 0, height: 400 }, { width: 1280, height: 800 }), 1);
-});
-
-test("the embedded product's origin is the machine of the page on the proxy's port", () => {
-  assert.equal(embedOriginFrom("?embed=4942&t=45000", "http:", "claude-box"), "http://claude-box:4942");
-  assert.equal(embedOriginFrom("?t=4", "http:", "claude-box"), null);
-  assert.equal(embedOriginFrom("?embed=evil.example", "http:", "claude-box"), null);
-  assert.equal(embedOriginFrom("?embed=99999", "http:", "claude-box"), null);
-  assert.equal(embedOriginFrom("?embed=4942", "http:", "::1"), "http://[::1]:4942");
 });
 
 test("the address bar shows the frame's place on the product's address", () => {
@@ -96,6 +79,7 @@ test("the stage shows the real page only while it is in step with the show and n
 
 test("the small note says when the recording is shown because the product cannot be embedded or a step failed", () => {
   assert.equal(embedPill({ ...EMBED_OFF, frame: "failed", problem: "The product's page did not load in the frame within 10 s" }, "show")?.text, "Recording · the product cannot be shown live here");
+  assert.equal(embedPill({ ...EMBED_OFF, frame: "failed", problem: "The product listens on more than one port." }, "show")?.title, "The product listens on more than one port. Click the page to open it the other way.", "the reason why it cannot be embedded is said on hover");
   assert.equal(embedPill({ ...READY, inStep: false, broken: true, note: "The show's step \"Send\" failed." }, "show")?.title, "The show's step \"Send\" failed.");
   assert.equal(embedPill(READY, "show")?.tone, "ok");
   assert.equal(embedPill({ ...READY, inStep: false }, "show")?.short, "Catching up");
@@ -133,4 +117,22 @@ test("before the real element is found, and between steps, the cursor is where i
   assert.deepEqual(drawnCursor({ acting: true, action: "click", step: 7, aim: { snapshotId: 6, x: 0, y: 0, width: 10, height: 10 }, rest: null, recorded, page: PAGE_SIZE, progress: 0.7 }), recorded);
   assert.deepEqual(drawnCursor({ acting: false, action: "", step: null, aim: null, rest: { x: 50, y: 60 }, recorded, page: PAGE_SIZE, progress: 0.3 }), { cursor: { x: 50, y: 60 }, ring: null });
   assert.deepEqual(drawnCursor({ acting: false, action: "", step: null, aim: null, rest: null, recorded, page: PAGE_SIZE, progress: 0.3 }), { cursor: { x: 5, y: 6 }, ring: null });
+});
+
+test("the copy's cursor takes longer over a longer way, within limits", () => {
+  assert.equal(copyMoveMs({ x: 100, y: 100 }, { x: 110, y: 100 }), COPY_MOVE_FLOOR_MS);
+  assert.equal(copyMoveMs({ x: 0, y: 0 }, { x: 1280, y: 800 }), COPY_MOVE_CEILING_MS);
+  const middle = copyMoveMs({ x: 0, y: 0 }, { x: 600, y: 600 });
+  assert.ok(middle > COPY_MOVE_FLOOR_MS && middle <= COPY_MOVE_CEILING_MS);
+});
+
+test("the copy's cursor glides to the element, eased, and the ring of its click grows and fades there", () => {
+  const copy = { from: { x: 100, y: 100 }, to: { x: 500, y: 300 }, startedAt: 1000, moveMs: 400, ringAt: 1580 };
+  assert.deepEqual(copyCursorAt(copy, 1000), { cursor: { x: 100, y: 100 }, ring: null });
+  assert.deepEqual(copyCursorAt(copy, 1200).cursor, { x: 300, y: 200 });
+  assert.deepEqual(copyCursorAt(copy, 1400), { cursor: { x: 500, y: 300 }, ring: null });
+  const ring = copyCursorAt(copy, 1580 + COPY_RING_MS / 2).ring;
+  assert.ok(ring && ring.x === 500 && ring.y === 300 && ring.opacity === 0.5);
+  assert.equal(copyCursorAt(copy, 1580 + COPY_RING_MS).ring, null);
+  assert.equal(copyCursorAt({ ...copy, ringAt: null }, 1600).ring, null, "a fill shows no ring");
 });
