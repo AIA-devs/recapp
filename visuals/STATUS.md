@@ -20,7 +20,7 @@ This line becomes **ready to embed** when V1 and V2 are accepted.
 
 | Stage | State | Commit | Updated | Notes |
 | --- | --- | --- | --- | --- |
-| V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Accepted at spec 0.5 after four review rounds. The spec is now 0.22: later versions record the core's answers, what the reviews of the template contracts added to section 3.10, and what the two review rounds of the built engine changed in sections 3.7, 3.8, 3.9, 5, 12 and 13 |
+| V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Accepted at spec 0.5 after four review rounds. The spec is now 0.23: later versions record the core's answers, what the reviews of the template contracts added to section 3.10, and what the two review rounds of the built engine changed in sections 3.7, 3.8, 3.9, 5, 12 and 13 |
 | V1 Engine and the flow template | round 3 of logic: changes required; the builder is fixing; updated build pushed | fec8f9c | 2026-11-28 04:18 | Round 3, logic, API and delivery (`visuals/reviews/V1-logic-round-3.md`): 2 blocking, 2 should, 4 nit. Blocking: after a step with no actions the title, callouts and pulse of the step before stay on screen; a packet does not move on an edge too short for it. Delivery holds: no visual that passes `validateVisual` made `mount` throw. The builder fixes these together with the layout of large flows (spec 0.21 and 0.22, section 13) and the speed of camera moves. The picture is reviewed after that |
 | V2 The viewer and the agent, final delivery | being built | | 2026-11-28 05:11 | Started before V1 is accepted, by Ivan's decision, in a checkout of its own: selection and its payload, `onSelect`, pan and zoom, opening by the viewer, pointing by the agent. It also adds the hook through which every template gives what selection needs |
 | V3 Generation kit and simulator | accepted; its increment for the nine new templates accepted too | e2e86cd | 2026-11-28 05:00 | In `visuals/gen/`, see its README. Four review rounds in all. The guidance of all thirteen templates is in `visuals/gen/guidance/`. 407 tests. The last run on eight real repositories gave 17 visuals, all valid and true to the code where a reviewer checked them. A mode for a model that already knows the work costs about half as much as the mode for a model that knows nothing. It reads the library's real catalog, so today it offers only `flow` |
@@ -75,6 +75,8 @@ What a model reads to choose and write a scene of `states`, `timeline`, `chart`,
 ## Requests to the core
 
 None open.
+
+Asked by the core at 05:10 UTC, taken at 05:27: **the lookup of a selected element should go through the library**, because the core's server knows only the nodes, edges and groups of `flow`. Answer: `describeElement(visual, id, step?)`, in `visuals/SPEC.md` 0.23, section 12. It runs in Node without a page and returns what `onSelect` gives for that object, for every template. It comes with V2, which is being built.
 
 Reported by the core at 04:38 UTC, taken at 04:52: **at phone width a callout can cover the neighbouring node** (the core's player at 390 px, build `fec8f9c`). Confirmed as a fault of the library, given to the builder of V1 together with the layout work: in a narrow container a callout covers no node and no label when the picture has a free place, and the narrow shapes go into the screenshot run. The fix comes with the next build.
 
