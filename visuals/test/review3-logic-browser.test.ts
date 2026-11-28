@@ -103,12 +103,12 @@ describe("review 3: the example of INTEGRATION.md, run as written in Chromium (s
 
     await page.evaluate(() => (window as unknown as { onSeek: (n: number) => void }).onSeek(3));
     await page.waitForTimeout(200);
-    const dimmed = await page.evaluate(() => [...document.querySelectorAll("[opacity]")].filter((el) => el.getAttribute("opacity") === "0.35").map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()));
+    const dimmed = await page.evaluate(() => [...document.querySelectorAll("[opacity]")].filter((el) => el.getAttribute("opacity") === "0.72").map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()));
     expect(dimmed.some((text) => text.includes("Postgres"))).toBe(true);
 
     await page.evaluate(() => (window as unknown as { onShowBeat: (n: number) => void }).onShowBeat(2));
     await page.waitForTimeout(1000);
-    const after = await page.evaluate(() => [...document.querySelectorAll("[opacity]")].filter((el) => el.getAttribute("opacity") === "0.35").map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()));
+    const after = await page.evaluate(() => [...document.querySelectorAll("[opacity]")].filter((el) => el.getAttribute("opacity") === "0.72").map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()));
     expect(after.some((text) => text.includes("Orders API"))).toBe(true);
 
     await page.evaluate(() => (window as unknown as { onClose: () => void }).onClose());
