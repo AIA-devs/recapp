@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { diagramOf, sceneOfPoint } from "../../../src/player/frame.js";
 import { marksOf, nextPlayablePoint, playablePoints } from "../../../src/player/timeline.js";
+import { LiveStage } from "../live/LiveStage";
 import { Captions, type CaptionLine } from "./Captions";
 import { Chapters, type Chapter } from "./Chapters";
 import { Controls } from "./Controls";
@@ -8,7 +9,7 @@ import { DiagramView } from "./Diagram";
 import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
 import { useMoment, useShowControls } from "./ShowProvider";
-import { BrowserFrame, SnapshotScreen, Stage } from "./Stage";
+import { Stage } from "./Stage";
 import { Timeline } from "./Timeline";
 import { useScheme } from "./useScheme";
 import { VisualBoundary, VisualView } from "./Visual";
@@ -51,11 +52,7 @@ export function Player() {
       <Stage
         layout={frame.layout}
         viewport={viewport}
-        screen={
-          <BrowserFrame address={frame.address}>
-            <SnapshotScreen frame={frame} viewport={viewport} images={images} />
-          </BrowserFrame>
-        }
+        screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
         side={
           frame.scene ? (
             <VisualBoundary key={`visual-${frame.scene.pointIndex}`}>

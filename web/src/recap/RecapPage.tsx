@@ -5,6 +5,7 @@ import { AskTab } from "../ask/AskTab";
 import { ConversationProvider } from "../ask/ConversationProvider";
 import { Chip } from "../Chip";
 import { RECAP_STATUS } from "../format";
+import { LiveProvider } from "../live/LiveProvider";
 import { BriefTab } from "../panel/BriefTab";
 import { SidePanel } from "../panel/SidePanel";
 import { Player } from "../player/Player";
@@ -63,37 +64,39 @@ export function RecapPage({ id }: { id: string }) {
 
   return (
     <ShowProvider recap={playable?.recap ?? null}>
-      <div className="recap-page" data-testid="recap" data-status={recap.status}>
-        <header className="recap-header">
-          <a className="brand" href="/">
-            RECAPP
-          </a>
-          <h1 className="recap-title" title={recap.brief?.title}>
-            {recap.brief?.title ?? "Preparing a recap of this thread"}
-          </h1>
-          <Chip label={status} testId="recap-status" />
-        </header>
-        <main className="recap-main">
-          {playable ? (
-            <>
-              {recap.status !== "ready" && <Preparation recap={recap} compact />}
-              <Player />
-            </>
-          ) : (
-            <Preparation recap={recap} />
-          )}
-        </main>
-        <ReturnProvider recapId={recap.id}>
-          <ConversationProvider recap={recap}>
-            <SidePanel
-              tabs={[
-                { id: "brief", label: "Brief", content: <BriefTab recap={recap} /> },
-                { id: "ask", label: "Ask", content: <AskTab /> },
-              ]}
-            />
-          </ConversationProvider>
-        </ReturnProvider>
-      </div>
+      <ReturnProvider recapId={recap.id}>
+        <LiveProvider recap={playable?.recap ?? null}>
+          <div className="recap-page" data-testid="recap" data-status={recap.status}>
+            <header className="recap-header">
+              <a className="brand" href="/">
+                RECAPP
+              </a>
+              <h1 className="recap-title" title={recap.brief?.title}>
+                {recap.brief?.title ?? "Preparing a recap of this thread"}
+              </h1>
+              <Chip label={status} testId="recap-status" />
+            </header>
+            <main className="recap-main">
+              {playable ? (
+                <>
+                  {recap.status !== "ready" && <Preparation recap={recap} compact />}
+                  <Player />
+                </>
+              ) : (
+                <Preparation recap={recap} />
+              )}
+            </main>
+            <ConversationProvider recap={recap}>
+              <SidePanel
+                tabs={[
+                  { id: "brief", label: "Brief", content: <BriefTab recap={recap} /> },
+                  { id: "ask", label: "Ask", content: <AskTab /> },
+                ]}
+              />
+            </ConversationProvider>
+          </div>
+        </LiveProvider>
+      </ReturnProvider>
     </ShowProvider>
   );
 }

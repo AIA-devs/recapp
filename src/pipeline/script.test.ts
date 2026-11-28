@@ -5,7 +5,7 @@ import type { Brief } from "../recap.js";
 import { languageRule } from "./language.js";
 import { prompt, showMode, withoutBrowserBeats, writtenShow } from "./script.js";
 
-const run = (kind: Brief["run"]["kind"], url = "http://localhost:4870"): Brief["run"] => ({ kind, install: "", start: "npm start", url, portEnv: "PORT", notes: "" });
+const run = (kind: Brief["run"]["kind"], url = "http://localhost:4870"): Brief["run"] => ({ kind, install: "", start: "npm start", url, portEnv: "PORT", reset: "", notes: "" });
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
 const act: Beat = { kind: "do", text: "Open", action: "goto", find: "", role: "", query: "", value: "/" };
 

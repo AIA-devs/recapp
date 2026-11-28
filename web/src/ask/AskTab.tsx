@@ -8,6 +8,7 @@ import { answerPictureUrl } from "../api";
 import { Chip } from "../Chip";
 import { clock, type Label } from "../format";
 import { keepFocus } from "../player/focus";
+import { useLive } from "../live/LiveProvider";
 import { BackToShowButton } from "../player/ReturnToShow";
 import { useMoment, useShowControls } from "../player/ShowProvider";
 import { AnswerText, MomentLink } from "./AnswerText";
@@ -240,6 +241,7 @@ function useFollowNewest(change: string): { end: RefObject<HTMLDivElement | null
 export function AskTab() {
   const value = useConversation();
   const controls = useShowControls();
+  const live = useLive();
   const questions = useQuestions();
   const { end, follow, unfollow } = useFollowNewest(questions.map((question) => `${question.status}:${question.answer.length}:${question.actions.length}`).join(","));
   const ask = value?.ask;
@@ -277,7 +279,7 @@ export function AskTab() {
       )}
       <div className="ask-dock" data-testid="ask-dock">
         <Notices />
-        <BackToShowButton />
+        <BackToShowButton hidden={live?.view === "going" || live?.view === "live"} />
         <QuestionField send={send} begin={value.begin} cancel={value.cancel} disabledReason={disabledReason} context={<AskingAt />} />
       </div>
       <Announcer />
