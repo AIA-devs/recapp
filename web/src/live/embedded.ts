@@ -41,6 +41,7 @@ export class EmbeddedFrame {
   private aiming: number | null = null;
   private rest: Position | null = null;
   private working = false;
+  private unembeddable = false;
   private readonly stopEvents: () => void;
 
   constructor(private readonly host: EmbedHost) {
@@ -90,14 +91,19 @@ export class EmbeddedFrame {
     const running = status?.state === "ready" || status?.state === "restoring";
     const origin = running ? frameOrigin(status?.embed) : this.driver.origin;
     if (running && origin === null) {
-      if (this.state.frame !== "failed") {
+      const problem = status?.embedProblem || NOT_EMBEDDABLE;
+      if (this.state.frame !== "failed" || this.state.problem !== problem) {
         this.loads++;
         this.at = null;
-        this.set({ ...this.state, frame: "failed", control: false, waiting: false, problem: NOT_EMBEDDABLE });
+        this.unembeddable = true;
+        this.set({ ...this.state, frame: "failed", control: false, waiting: false, problem });
       }
       return;
     }
-    if (running && this.state.frame === "failed" && this.state.problem === NOT_EMBEDDABLE) this.set({ ...this.state, frame: "off", problem: null });
+    if (running && this.state.frame === "failed" && this.unembeddable) {
+      this.unembeddable = false;
+      this.set({ ...this.state, frame: "off", problem: null });
+    }
     if (this.driver.setOrigin(origin)) {
       this.loads++;
       this.at = null;
