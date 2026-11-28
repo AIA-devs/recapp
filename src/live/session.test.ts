@@ -11,7 +11,7 @@ import { freePort, planLaunch, startApp, stopAllApps } from "../app.js";
 import type { Beat, Presentation, Snapshot } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { closeAllRecorders, Recorder, StepError } from "../recorder.js";
-import { LiveSession, type Watcher } from "./session.js";
+import { LiveSession, type SessionOptions, type Watcher } from "./session.js";
 import type { LiveStatus } from "./status.js";
 
 const hasBrowser = await chromium.launch({ headless: true }).then(
@@ -29,7 +29,8 @@ const page = () => '<!doctype html><title>Counter</title><h1>Counter</h1><p id="
   '<button onclick="fetch(\\'/add\\', { method: \\'POST\\' }).then((r) => r.text()).then((t) => { document.getElementById(\\'count\\').textContent = \\'Count: \\' + t; })">Add</button>' +
   '<input aria-label="Note">' +
   '<a href="' + other + '/left">Leave</a> <a target="_blank" href="' + other + '/window">Elsewhere</a> <a href="/about">About</a>' +
-  '<button onclick="document.title = String(confirm(\\'Really?\\'))">Ask</button>';
+  '<button onclick="document.title = String(confirm(\\'Really?\\'))">Ask</button>' +
+  '<button onclick="for (;;) {}">Hang</button>';
 http.createServer((req, res) => {
   if (req.method === "POST" && req.url === "/add") { fs.writeFileSync("count.txt", String(read() + 1)); return res.end(String(read())); }
   if (req.url === "/count") return res.end(String(read()));
@@ -93,8 +94,8 @@ function unrecorded(beats: Beat[]): Recap {
   return recapWith(snapshots, { presentation: showOf(beats) });
 }
 
-function session(of: () => Recap | null = () => recap, idleMs?: number): LiveSession {
-  const made = new LiveSession(dir, of, idleMs);
+function session(of: () => Recap | null = () => recap, options: SessionOptions = {}): LiveSession {
+  const made = new LiveSession(dir, of, options);
   sessions.push(made);
   return made;
 }
@@ -134,12 +135,12 @@ function originOf(live: LiveSession): string {
   return new URL(live.status().url ?? "").origin;
 }
 
-function productProcesses(): number {
-  let found = 0;
+function productPids(): number[] {
+  const found: number[] = [];
   for (const entry of readdirSync("/proc")) {
     if (!/^\d+$/.test(entry)) continue;
     try {
-      if (readFileSync(`/proc/${entry}/cmdline`, "utf8").split("\0").join(" ").includes("node server.js") && readFileSync(`/proc/${entry}/environ`, "utf8").includes(`OTHER_PORT=${(other.address() as AddressInfo).port}`)) found++;
+      if (readFileSync(`/proc/${entry}/cmdline`, "utf8").split("\0").join(" ").includes("node server.js") && readFileSync(`/proc/${entry}/environ`, "utf8").includes(`OTHER_PORT=${(other.address() as AddressInfo).port}`)) found.push(Number(entry));
     } catch {}
   }
   return found;
@@ -244,35 +245,53 @@ test("the page is restored exactly, continued without starting over, and warns w
   assert.equal(await answers(origin), false, "the product stops with the session");
 });
 
-test("the project's reset command runs before a replay from a clean browser, only when the person allowed it", { skip }, async () => {
+test("with permission the product is stopped, its data put back and it is started again before a replay from a clean browser", { skip }, async () => {
   await writeFile(join(project, "count.txt"), "7");
   const allowed = recapWith(recap.snapshots, { reset: "rm -f count.txt", allowed: true });
   const live = session(() => allowed);
+  await live.look();
+  const before = productPids();
   await live.restore(1);
   assert.deepEqual([live.status().snapshotId, live.status().warning], [1, null], "data left by the preparation is put back first");
   assert.equal(await count(originOf(live)), 1);
+  const after = productPids();
+  assert.equal(after.length, 1);
+  assert.notDeepEqual(after, before, "the product that held the old data was stopped and a new one started");
   await live.act(ADD);
   await live.act(ADD);
   await live.restore(0);
-  assert.deepEqual([live.status().snapshotId, live.status().offScript, live.status().warning], [0, false, null], "what the viewer changed is put back too");
+  assert.deepEqual([live.status().state, live.status().snapshotId, live.status().offScript, live.status().warning], ["ready", 0, false, null], "what the viewer changed is put back too");
   await live.restore(2);
   assert.equal(await count(originOf(live)), 2, "going on from a snapshot does not reset again");
+  assert.equal(productPids().length, 1);
   await live.sleep();
+});
 
-  await writeFile(join(project, "count.txt"), "7");
+test("without permission nothing is reset, and the warning says so even when the page matches", { skip }, async () => {
   const refused = recapWith(recap.snapshots, { reset: "rm -f count.txt", allowed: false });
   const careful = session(() => refused);
   await careful.restore(1);
-  assert.match(careful.status().warning ?? "", /not exactly at snapshot 1/);
-  assert.match(careful.status().warning ?? "", /"rm -f count.txt", but RECAPP was not allowed to run it\. Start the recap with --reset/);
-  assert.equal(await count(originOf(careful)), 8, "nothing was reset without permission");
+  assert.match(careful.status().warning ?? "", /^The product's data was not put back before this replay: the project has a command for that, "rm -f count.txt", but RECAPP was not allowed to run it\. Start the recap with --reset/);
+  assert.doesNotMatch(careful.status().warning ?? "", /not exactly/, "the page still matches, and that is not denied");
   await careful.sleep();
 
-  const broken = recapWith(recap.snapshots, { reset: "echo cannot reach the database >&2; exit 4", allowed: true });
+  await writeFile(join(project, "count.txt"), "7");
+  await careful.restore(1);
+  assert.match(careful.status().warning ?? "", /not exactly at snapshot 1/);
+  assert.match(careful.status().warning ?? "", /but RECAPP was not allowed to run it/);
+  assert.equal(await count(originOf(careful)), 8, "nothing was reset without permission");
+  await careful.sleep();
+});
+
+test("a reset that fails is told with its exit code, never with what it printed, and the product still runs", { skip }, async () => {
+  const broken = recapWith(recap.snapshots, { reset: "echo postgres://admin:secret@db is down >&2; exit 4", allowed: true });
   const unlucky = session(() => broken);
   await unlucky.restore(1);
-  assert.match(unlucky.status().warning ?? "", /failed: .*ended with code 4/s);
-  assert.match(unlucky.status().warning ?? "", /cannot reach the database/);
+  const warning = unlucky.status().warning ?? "";
+  assert.match(warning, /The product's data was not put back before this replay: The reset command ".*" ended with code 4\. What it printed is in /);
+  assert.equal(warning.split("is down").length, 2, "the output is not in the warning, only the command the brief gave");
+  assert.deepEqual([unlucky.status().state, unlucky.status().snapshotId], ["ready", 1]);
+  assert.equal(await count(originOf(unlucky)), 1);
   await unlucky.sleep();
 });
 
@@ -345,7 +364,7 @@ test("a show that opens another window is replayed with the page left where it w
   await live.restore(2);
   const status = live.status();
   assert.deepEqual([status.state, status.snapshotId, status.offScript], ["ready", 2, false]);
-  assert.match(status.warning ?? "", /could not be checked against snapshot 2/);
+  assert.match(status.warning ?? "", /could not be checked against snapshot 2: RECAPP has no record of what that snapshot's page contained/);
   assert.match(status.warning ?? "", /tried to open .*\/window in another window/);
   assert.equal(new URL(status.url ?? "").pathname, "/");
   assert.equal(await count(originOf(live)), 1);
@@ -420,7 +439,7 @@ test("frames are made only while somebody watches, and a new watcher gets the pa
 });
 
 test("a session nobody uses goes to sleep even with a client connected, and tells the client", { skip }, async () => {
-  const live = session(() => recap, 600);
+  const live = session(() => recap, { idleMs: 600 });
   const { statuses, leave } = watching(live);
   await until("the session to wake", () => live.status().state === "ready");
   const origin = (await live.act(OPEN)).url;
@@ -436,6 +455,21 @@ test("a session nobody uses goes to sleep even with a client connected, and tell
   assert.equal(live.status().state, "ready");
   await until("the session to fall asleep again", () => live.status().state === "asleep", 5000);
   leave();
+});
+
+test("clients that only connect and reconnect do not keep the session awake", { skip }, async () => {
+  const live = session(() => recap, { idleMs: 800 });
+  await live.restore(0);
+  const began = Date.now();
+  let asleepAfter = 0;
+  while (Date.now() - began < 5000 && asleepAfter === 0) {
+    const visitor = watching(live);
+    await pause(150);
+    visitor.leave();
+    if (visitor.statuses.some((status) => status.state === "asleep" || status.state === "waking")) asleepAfter = Date.now() - began;
+  }
+  assert.ok(asleepAfter > 0 && asleepAfter < 3000, `the session fell asleep ${asleepAfter} ms after its last use`);
+  await live.sleep();
 });
 
 test("a newer restore from the viewer takes over, and the status never stops at the older one", { skip }, async () => {
@@ -464,13 +498,38 @@ test("a newer restore from the viewer takes over, and the status never stops at 
   await live.sleep();
 });
 
-test("sleep while waking, and wake again at once, never run two products", { skip }, async () => {
+test("a restore that is replaced tells the code that asked for it, and an action waiting behind it finds the page ready", { skip }, async () => {
+  const live = session();
+  const { statuses, leave } = watching(live);
+  await until("the session to wake", () => live.status().state === "ready");
+
+  const fromCode = live.restore(2);
+  const newer = live.restore(1);
+  await assert.rejects(fromCode, /A newer restore took over/);
+  await newer;
+  assert.deepEqual([live.status().state, live.status().snapshotId], ["ready", 1]);
+
+  const far = live.restore(2, true);
+  await until("the replay to begin", () => live.status().state === "restoring");
+  const acting = live.act(ADD);
+  const last = live.restore(0, true);
+  await far;
+  await acting;
+  await last;
+  const acted = statuses.find((status) => status.offScript);
+  assert.equal(acted?.state, "ready", "the action ran on a page whose status was ready, not still restoring");
+  assert.deepEqual([live.status().state, live.status().snapshotId, live.status().offScript], ["ready", 0, false]);
+  leave();
+  await live.sleep();
+});
+
+test("sleep while waking answers at once, and waking again never runs two products", { skip }, async () => {
   const live = session();
   assert.equal(live.wake().state, "waking");
-  const first = live.sleep();
-  assert.equal(live.status().state, "asleep");
-  await first;
-  assert.equal(productProcesses(), 0, "sleep returns only when what was starting has been stopped");
+  const began = Date.now();
+  assert.equal((await live.sleep()).state, "asleep");
+  assert.ok(Date.now() - began < 200, `sleep answered after ${Date.now() - began} ms`);
+  await until("what was starting to be stopped", () => productPids().length === 0, 10_000);
 
   live.wake();
   void live.sleep();
@@ -478,11 +537,11 @@ test("sleep while waking, and wake again at once, never run two products", { ski
   void live.sleep();
   assert.equal(live.wake().state, "waking");
   await until("the session to be ready", () => live.status().state === "ready");
-  assert.equal(productProcesses(), 1);
+  assert.equal(productPids().length, 1);
   await live.restore(0);
   assert.equal(new URL(live.status().url ?? "").pathname, "/");
   await live.sleep();
-  assert.equal(productProcesses(), 0);
+  assert.equal(productPids().length, 0);
 });
 
 test("sleep in the middle of a restore stops everything and the restore says so", { skip }, async () => {
@@ -493,7 +552,54 @@ test("sleep in the middle of a restore stops everything and the restore says so"
   const [outcome, status] = await Promise.all([restoring.then(() => "restored", (error: unknown) => (error instanceof Error ? error.message : String(error))), live.sleep()]);
   assert.match(outcome, /put to sleep/);
   assert.equal(status.state, "asleep");
-  assert.equal(productProcesses(), 0);
+  assert.equal(productPids().length, 0);
+});
+
+test("a page that hangs fails the session after the limit instead of holding it awake, and it can be woken again", { skip }, async () => {
+  const live = session(() => recap, { idleMs: 60_000, stepLimitMs: 2500, quickLimitMs: 2500 });
+  await live.restore(0);
+  const began = Date.now();
+  await assert.rejects(live.act(press("Hang")), /The page stopped answering: "Press Hang" was not finished after 3 s\. It was stopped/);
+  assert.ok(Date.now() - began < 9000, `gave up after ${Date.now() - began} ms`);
+  assert.equal(live.status().state, "failed");
+  assert.match(live.status().error ?? "", /The page stopped answering/);
+  await until("the product and the browser to stop", () => productPids().length === 0 && browsersOfThisProcess().length === 0, 8000);
+
+  const { leave } = watching(live);
+  await live.restore(0);
+  const key = (action: "down" | "up", name: string) => live.input({ type: "key", action, key: name, code: name, shift: false, control: false, alt: false, meta: false });
+  for (const name of ["Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Enter"]) {
+    key("down", name);
+    key("up", name);
+  }
+  await until("the session to give up on the page the viewer's input hung", () => live.status().state === "failed", 9000);
+  assert.match(live.status().error ?? "", /The live page did not answer for 3 s while a viewer's input was being passed to it\. It was stopped/);
+  await until("everything to stop again", () => productPids().length === 0 && browsersOfThisProcess().length === 0, 8000);
+  leave();
+
+  await live.restore(1);
+  assert.deepEqual([live.status().state, live.status().snapshotId], ["ready", 1], "later calls are not blocked behind the hung one");
+  await live.sleep();
+});
+
+test("frames are tried again when the screencast does not start", { skip }, async () => {
+  const live = session();
+  await live.restore(0);
+  const cdp = (live as unknown as { running: { view: { cdp: { send: (method: string, params?: unknown) => Promise<unknown> } } } }).running.view.cdp;
+  const send = cdp.send.bind(cdp);
+  let refusedOnce = false;
+  cdp.send = (method, params) => {
+    if (method === "Page.startScreencast" && !refusedOnce) {
+      refusedOnce = true;
+      return Promise.reject(new Error("the browser was busy"));
+    }
+    return send(method, params);
+  };
+  const { frames, leave } = watching(live);
+  await until("a frame after the second try", () => frames.length > 0, 5000);
+  assert.equal(refusedOnce, true);
+  leave();
+  await live.sleep();
 });
 
 test("a product that stops on its own fails the session with the reason, and it can be woken again", { skip }, async () => {

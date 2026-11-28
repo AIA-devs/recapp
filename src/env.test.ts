@@ -13,7 +13,7 @@ test("the reset is allowed by the flag or by the environment, and by nothing els
   for (const value of ["", "0", "true", "yes"]) assert.equal(resetAllowed(false, { RECAPP_ALLOW_RESET: value }), false, value);
 });
 
-test("the mark of another RECAPP process is not passed on to what this one starts", () => {
-  const clean = withoutSessionVars({ PATH: "/bin", RECAPP_PRODUCT_OWNER: "1:2", CLAUDECODE: "1", RECAPP_HOME: "/tmp/x" });
+test("the permission to reset is not passed on to anything RECAPP starts, the local process included", () => {
+  const clean = withoutSessionVars({ PATH: "/bin", RECAPP_ALLOW_RESET: "1", CLAUDECODE: "1", RECAPP_HOME: "/tmp/x" });
   assert.deepEqual(clean, { PATH: "/bin", RECAPP_HOME: "/tmp/x" });
 });

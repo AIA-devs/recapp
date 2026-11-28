@@ -2,11 +2,11 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from "playwright";
-import { freePort, planLaunch, runReset, startApp, type RunningApp } from "../app.js";
-import { GUARDED_CONTEXT, guardPage, insideProduct, type Refusal } from "../guard.js";
+import { freePort, planLaunch, runReset, startApp, type LaunchPlan, type RunningApp } from "../app.js";
+import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "../guard.js";
 import { VIEWPORT, type Beat } from "../presentation.js";
 import type { Recap } from "../recap.js";
-import { ariaFileOf, ariaOf, runBeat } from "../recorder.js";
+import { ariaFileOf, ariaOf, PageHung, runBeat, STEP_LIMIT_MS, within } from "../recorder.js";
 import { IdleTimer } from "./idle.js";
 import { forPlatform, keyPlan, leavesScript, modifierChanges, nextPress, queueInput, type Button, type Input, type KeyInput, type PointerInput, type Press } from "./input.js";
 import { exactness, planReplay, replaySteps } from "./replay.js";
@@ -16,10 +16,12 @@ import { advance, ASLEEP, type LiveEvent, type LiveStatus } from "./status.js";
 export type { Watcher } from "./routes.js";
 
 export const IDLE_MS = 10 * 60_000;
+const QUICK_LIMIT_MS = 20_000;
+const RESTART_LIMIT_MS = 180_000;
 const FRAME_QUALITY = 80;
 const FRAME_GAP_MS = 40;
 const FIRST_FRAME_MS = 300;
-const PRODUCT_CHECK_MS = 2000;
+const CAST_RETRY_MS = 1000;
 const INPUTS_PER_TURN = 25;
 const REFUSALS_KEPT = 3;
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -31,6 +33,18 @@ const NO_INPUT: Record<LiveStatus["state"], string> = {
   failed: "The live page is not running, so it takes no input",
   ready: "The live page is not running, so it takes no input",
 };
+
+export interface SessionOptions {
+  idleMs?: number;
+  stepLimitMs?: number;
+  quickLimitMs?: number;
+}
+
+export class Replaced extends Error {
+  constructor() {
+    super("A newer restore took over before this one was done");
+  }
+}
 
 interface View {
   context: BrowserContext;
@@ -45,10 +59,18 @@ interface Running {
   app: RunningApp;
   browser: Browser;
   view: View;
+  swapping: boolean;
 }
 
 interface Heard extends Refusal {
   at: number;
+}
+
+interface Task {
+  doing: string;
+  limitMs: number;
+  waking?: boolean;
+  quiet?: boolean;
 }
 
 function messageOf(error: unknown): string {
@@ -96,11 +118,13 @@ export class LiveSession {
   private closed = false;
   private readonly watchers = new Set<Watcher>();
   private readonly idle: IdleTimer;
+  private readonly stepLimitMs: number;
+  private readonly quickLimitMs: number;
   private frame: Buffer | null = null;
   private position: number | null = null;
   private changes = 0;
   private dataChanged = false;
-  private viewerRestores = 0;
+  private restores = 0;
   private replaying = false;
   private restoreNote: string | null = null;
   private heard: Heard[] = [];
@@ -115,9 +139,11 @@ export class LiveSession {
   constructor(
     private readonly dir: string,
     private readonly recap: () => Recap | null,
-    idleMs: number = IDLE_MS,
+    options: SessionOptions = {},
   ) {
-    this.idle = new IdleTimer(idleMs, () => void this.sleep());
+    this.idle = new IdleTimer(options.idleMs ?? IDLE_MS, () => void this.sleep());
+    this.stepLimitMs = options.stepLimitMs ?? STEP_LIMIT_MS;
+    this.quickLimitMs = options.quickLimitMs ?? QUICK_LIMIT_MS;
   }
 
   status(): LiveStatus {
@@ -126,7 +152,6 @@ export class LiveSession {
 
   wake(): LiveStatus {
     if (this.closed) return this.status();
-    this.idle.touch();
     if (this.current.state === "asleep" || this.current.state === "failed") {
       this.apply({ type: "wake" });
       const wake = ++this.wakes;
@@ -136,6 +161,7 @@ export class LiveSession {
   }
 
   async sleep(): Promise<LiveStatus> {
+    const waking = this.current.state === "waking";
     this.wakes++;
     const run = this.running;
     this.running = null;
@@ -143,13 +169,14 @@ export class LiveSession {
     this.apply({ type: "slept" });
     const stopped = this.power.then(() => (run ? this.stop(run) : undefined));
     this.power = stopped;
-    await stopped;
+    if (!waking) await stopped;
     return this.status();
   }
 
   async close(): Promise<void> {
     this.closed = true;
     await this.sleep();
+    await this.power;
   }
 
   watch(watcher: Watcher): () => void {
@@ -164,20 +191,24 @@ export class LiveSession {
       watching = false;
       this.watchers.delete(watcher);
       this.syncCast();
-      if (this.watchers.size === 0 && this.running) void this.job((run) => this.releaseInputs(run.view), false).catch(() => {});
+      if (this.watchers.size === 0 && this.running) {
+        void this.job((run) => this.releaseInputs(run.view), { doing: "the keys a viewer held were being let go", limitMs: this.quickLimitMs, waking: false, quiet: true }).catch(() => {});
+      }
     };
   }
 
   restore(snapshotId: number, fromViewer = false): Promise<void> {
     const recap = this.recap();
-    if (!recap?.snapshots.some((snapshot) => snapshot.id === snapshotId)) {
-      return Promise.reject(new Error(`This recap has no snapshot ${snapshotId}`));
-    }
-    const ticket = fromViewer ? ++this.viewerRestores : null;
-    const superseded = () => ticket !== null && ticket !== this.viewerRestores;
-    this.wake();
-    return this.job(async (run) => {
-      if (superseded()) return;
+    const index = recap ? [...recap.snapshots].sort((a, b) => a.id - b.id).findIndex((snapshot) => snapshot.id === snapshotId) : -1;
+    if (!recap || index < 0) return Promise.reject(new Error(`This recap has no snapshot ${snapshotId}`));
+    const ticket = ++this.restores;
+    const replaced = () => ticket !== this.restores;
+    const handOver = () => {
+      if (!fromViewer) throw new Replaced();
+    };
+    const limitMs = this.quickLimitMs + (index + 1) * this.stepLimitMs + RESTART_LIMIT_MS;
+    return this.use(async (run) => {
+      if (replaced()) return handOver();
       this.replaying = true;
       try {
         const steps = replaySteps(recap.presentation, recap.snapshots);
@@ -195,8 +226,9 @@ export class LiveSession {
         this.apply({ type: "restoring", fresh: plan.fresh }, run);
         let aboutReset: string | null = null;
         if (plan.fresh) {
-          aboutReset = await this.resetData(recap);
-          if (!run.view.pristine) await this.replaceView(run);
+          const reset = await this.resetData(run, recap);
+          aboutReset = reset.note;
+          if (reset.restarted || !run.view.pristine) await this.replaceView(run);
           this.position = null;
           this.dataChanged = this.changes > 0;
         } else {
@@ -204,64 +236,69 @@ export class LiveSession {
         }
         run.view.pristine = false;
         for (const id of plan.play) {
-          if (superseded()) return;
+          if (replaced()) return handOver();
           const step = steps.find((candidate) => candidate.snapshotId === id);
           if (!step) throw new Error(`The show has no snapshot ${id}`);
-          await runBeat(run.view.page, this.onProduct(step.beat, run, recap), run.app.url);
+          await runBeat(run.view.page, this.onProduct(step.beat, run, recap), run.app.url, { limitMs: this.stepLimitMs });
           if (this.running !== run) throw new Error("The live page was put to sleep");
           this.position = id;
           this.apply({ type: "reached", snapshotId: id }, run);
         }
-        if (superseded()) return;
-        const difference = await this.compare(run, recap, snapshotId);
-        this.restoreNote = difference === null ? null : sentences(difference, aboutReset);
+        if (replaced()) return handOver();
+        this.restoreNote = sentences(await this.compare(run, recap, snapshotId), aboutReset);
         this.apply({ type: "restored", warning: this.warning() }, run);
       } catch (error) {
+        if (error instanceof Replaced || error instanceof PageHung || this.running !== run) throw error;
         const reached = this.position;
         this.position = null;
         const where = reached === null ? "before the first snapshot" : `after snapshot ${reached}`;
         const reason = messageOf(error).replace(/[.\s]+$/, "");
         this.restoreNote = `The live page could not be brought to snapshot ${snapshotId}. Replaying stopped ${where}: ${reason}. The action that failed may have changed the page, so it is not known to be at any snapshot.`;
         this.apply({ type: "restored", warning: this.warning(), offScript: true }, run);
-        void this.checkProduct(run);
         throw new Error(this.restoreNote);
       } finally {
         this.replaying = false;
       }
-    });
+    }, { doing: `it was being brought to snapshot ${snapshotId}`, limitMs });
   }
 
   act(beat: Beat): Promise<{ url: string; status: number | null }> {
-    this.wake();
-    return this.job(async (run) => {
-      const step = this.onProduct(beat, run, this.recap());
-      await this.releaseInputs(run.view);
-      this.leaveScript(run);
-      const before = this.refusals;
-      run.view.navigationStatus = null;
-      try {
-        await runBeat(run.view.page, step, run.app.url);
-      } catch (error) {
-        void this.checkProduct(run);
-        throw error;
-      }
-      const refused = this.heard.find((refusal) => refusal.breaks && refusal.at > before);
-      if (refused) throw new Error(refused.text);
-      return { url: run.view.page.url(), status: run.view.navigationStatus };
-    });
+    return this.use(
+      async (run) => {
+        this.settle(run);
+        const step = this.onProduct(beat, run, this.recap());
+        await this.releaseInputs(run.view);
+        this.leaveScript(run);
+        const before = this.refusals;
+        run.view.navigationStatus = null;
+        await runBeat(run.view.page, step, run.app.url, { limitMs: this.stepLimitMs });
+        const refused = this.heard.find((refusal) => refusal.breaks && refusal.at > before);
+        if (refused) throw new Error(refused.text);
+        return { url: run.view.page.url(), status: run.view.navigationStatus };
+      },
+      { doing: `"${beat.text}" was being done on it`, limitMs: this.stepLimitMs + this.quickLimitMs },
+    );
   }
 
   look(): Promise<{ url: string; title: string; aria: string }> {
-    this.wake();
-    return this.job(async (run) => {
-      const page = run.view.page;
-      return { url: page.url(), title: await page.title(), aria: await ariaOf(page) };
-    });
+    return this.use(
+      async (run) => {
+        this.settle(run);
+        const page = run.view.page;
+        return { url: page.url(), title: await page.title(), aria: await ariaOf(page) };
+      },
+      { doing: "it was being read", limitMs: this.quickLimitMs },
+    );
   }
 
   screenshot(): Promise<Buffer> {
-    this.wake();
-    return this.job((run) => run.view.page.screenshot({ type: "png", scale: "css" }));
+    return this.use(
+      (run) => {
+        this.settle(run);
+        return run.view.page.screenshot({ type: "png", scale: "css" });
+      },
+      { doing: "a picture of it was being taken", limitMs: this.quickLimitMs },
+    );
   }
 
   input(input: Input): string | null {
@@ -270,6 +307,12 @@ export class LiveSession {
     if (!queueInput(this.inputs, input)) return "Too much input is waiting for the live page, so this was dropped";
     this.pump();
     return null;
+  }
+
+  private use<T>(work: (run: Running) => Promise<T>, task: Task): Promise<T> {
+    this.idle.touch();
+    this.wake();
+    return this.job(work, task);
   }
 
   private apply(event: LiveEvent, run?: Running): void {
@@ -292,6 +335,10 @@ export class LiveSession {
 
   private warning(): string | null {
     return sentences(this.restoreNote, ...this.heard.map((refusal) => refusal.text));
+  }
+
+  private settle(run: Running): void {
+    if (this.current.state === "restoring") this.apply({ type: "restored", warning: this.warning() }, run);
   }
 
   private onRefusal(view: View, refusal: Refusal): void {
@@ -320,20 +367,22 @@ export class LiveSession {
     this.press = null;
   }
 
-  private job<T>(work: (run: Running) => Promise<T>, waking = true): Promise<T> {
+  private job<T>(work: (run: Running) => Promise<T>, task: Task): Promise<T> {
     const result = this.lane.then(async () => {
-      if (waking) this.wake();
+      if (task.waking !== false) this.wake();
       await this.starting;
       const run = this.running;
       if (!run) throw new Error(this.current.error ?? "The live page is asleep");
-      this.idle.hold();
+      if (!task.quiet) this.idle.hold();
       try {
-        return await work(run);
+        const late = () => new PageHung(`The live page did not answer for ${Math.round(task.limitMs / 1000)} s while ${task.doing}`);
+        return await within(work(run), task.limitMs, late);
       } catch (error) {
+        if (error instanceof PageHung) await this.fail(run, `${error.message}. It was stopped, together with the product, and can be woken again.`);
         if (this.running !== run) throw new Error(this.current.error ?? "The live page was put to sleep");
         throw error;
       } finally {
-        this.idle.release();
+        if (!task.quiet) this.idle.release();
       }
     });
     this.lane = result.catch(() => {});
@@ -352,17 +401,21 @@ export class LiveSession {
     return recap;
   }
 
+  private async launch(recap: Recap, preferred: number | null): Promise<LaunchPlan> {
+    const run = recap.brief?.run ?? { start: "", url: "", portEnv: "" };
+    const portEnv = run.portEnv ?? "";
+    return planLaunch({ start: run.start, url: run.url, portEnv }, portEnv.trim() === "" ? null : await pickPort(preferred));
+  }
+
   private async start(wake: number): Promise<void> {
     let app: RunningApp | null = null;
     let browser: Browser | null = null;
     try {
       const recap = this.prepared();
-      const run = recap.brief?.run ?? { start: "", url: "", portEnv: "" };
-      const portEnv = run.portEnv ?? "";
-      const plan = planLaunch({ start: run.start, url: run.url, portEnv }, portEnv.trim() === "" ? null : await pickPort(recap.product?.port ?? null));
+      const plan = await this.launch(recap, recap.product?.port ?? null);
       const [startedApp, startedBrowser] = await Promise.allSettled([
         startApp(plan, recap.session.cwd, join(this.dir, "live.log")),
-        chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false }),
+        chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false, ...GUARDED_LAUNCH }),
       ]);
       if (startedApp.status === "fulfilled") app = startedApp.value;
       if (startedBrowser.status === "fulfilled") browser = startedBrowser.value;
@@ -371,10 +424,10 @@ export class LiveSession {
       if (!app || !browser) throw new Error("The live page could not be started");
       const view = await this.openView(browser, app.url);
       if (wake !== this.wakes) throw new Error("The live page was put to sleep while it was waking");
-      const running: Running = { app, browser, view };
+      const running: Running = { app, browser, view, swapping: false };
       this.running = running;
       browser.on("disconnected", () => void this.fail(running, "The browser showing the live page stopped"));
-      void app.exited.then(() => this.fail(running, `The product stopped on its own while the live page was open. What it printed is in ${join(this.dir, "live.log")}`));
+      this.watchProduct(running, app);
       this.idle.start();
       this.apply({ type: "woken" });
       this.syncCast();
@@ -382,6 +435,13 @@ export class LiveSession {
       await Promise.allSettled([browser?.close(), app?.stop()]);
       if (wake === this.wakes) this.apply({ type: "failed", error: messageOf(error) });
     }
+  }
+
+  private watchProduct(run: Running, app: RunningApp): void {
+    void app.exited.then(() => {
+      if (run.app !== app || run.swapping) return;
+      void this.fail(run, `The product stopped on its own while the live page was open. What it printed is in ${join(this.dir, "live.log")}`);
+    });
   }
 
   private async stop(run: Running): Promise<void> {
@@ -398,27 +458,36 @@ export class LiveSession {
     await stopped;
   }
 
-  private async checkProduct(run: Running): Promise<void> {
-    const answers = await fetch(run.app.url, { signal: AbortSignal.timeout(PRODUCT_CHECK_MS), redirect: "manual" }).then(
-      () => true,
-      () => false,
-    );
-    if (!answers) await this.fail(run, `The product stopped answering at ${run.app.url}`);
-  }
-
-  private async resetData(recap: Recap): Promise<string | null> {
+  private async resetData(run: Running, recap: Recap): Promise<{ note: string | null; restarted: boolean }> {
     const command = (recap.brief?.run.reset ?? "").trim();
-    if (command === "") return null;
+    if (command === "") return { note: null, restarted: false };
+    const unchanged = "The product's data was not put back before this replay";
     if (recap.options.reset !== true) {
-      return `The project has a command that puts its data back, "${command}", but RECAPP was not allowed to run it. Start the recap with --reset to allow that.`;
+      return { note: `${unchanged}: the project has a command for that, "${command}", but RECAPP was not allowed to run it. Start the recap with --reset to allow that.`, restarted: false };
     }
+    const port = Number(new URL(run.app.url).port) || null;
+    run.swapping = true;
+    let note: string | null = null;
     try {
-      await runReset(command, recap.session.cwd, join(this.dir, "live.log"));
-      this.changes = 0;
-      return null;
+      await run.app.stop();
+      await runReset(command, recap.session.cwd, join(this.dir, "live.log")).catch((error: unknown) => {
+        note = `${unchanged}: ${messageOf(error).replace(/[.\s]+$/, "")}.`;
+      });
+      const app = await startApp(await this.launch(recap, port), recap.session.cwd, join(this.dir, "live.log"));
+      if (this.running !== run) {
+        await app.stop();
+        throw new Error("The live page was put to sleep");
+      }
+      run.app = app;
+      this.watchProduct(run, app);
     } catch (error) {
-      return `The command that puts the product's data back, "${command}", failed: ${messageOf(error).replace(/[.\s]+$/, "")}.`;
+      await this.fail(run, `The product did not start again after it was stopped to put its data back: ${messageOf(error)}`);
+      throw error;
+    } finally {
+      run.swapping = false;
     }
+    this.changes = 0;
+    return { note, restarted: true };
   }
 
   private onProduct(beat: Beat, run: Running, recap: Recap | null): Beat {
@@ -463,7 +532,11 @@ export class LiveSession {
 
   private syncCast(): void {
     const view = this.running?.view;
-    if (view) void this.cast(view).catch(() => {});
+    if (!view) return;
+    void this.cast(view).catch(() => {
+      view.casting = false;
+      if (this.running?.view === view) setTimeout(() => this.syncCast(), CAST_RETRY_MS).unref();
+    });
   }
 
   private async cast(view: View): Promise<void> {
@@ -472,14 +545,14 @@ export class LiveSession {
     view.casting = wanted;
     if (!wanted) {
       this.frame = null;
-      await view.cdp.send("Page.stopScreencast");
+      await view.cdp.send("Page.stopScreencast").catch(() => {});
       return;
     }
     await view.cdp.send("Page.startScreencast", { format: "jpeg", quality: FRAME_QUALITY, maxWidth: VIEWPORT.width, maxHeight: VIEWPORT.height });
     await new Promise((resolve) => setTimeout(resolve, FIRST_FRAME_MS));
     if (this.running?.view !== view || !view.casting || this.frame !== null) return;
-    const picture = await view.page.screenshot({ type: "jpeg", quality: FRAME_QUALITY, scale: "css" });
-    if (this.running?.view === view && view.casting && this.frame === null) this.pushFrame(picture);
+    const picture = await view.page.screenshot({ type: "jpeg", quality: FRAME_QUALITY, scale: "css", timeout: this.quickLimitMs }).catch(() => null);
+    if (picture && this.running?.view === view && view.casting && this.frame === null) this.pushFrame(picture);
   }
 
   private async compare(run: Running, recap: Recap, snapshotId: number): Promise<string | null> {
@@ -506,7 +579,7 @@ export class LiveSession {
   private pump(): void {
     if (this.draining) return;
     this.draining = true;
-    this.job((run) => this.drain(run), false).catch(() => {
+    this.job((run) => this.drain(run), { doing: "a viewer's input was being passed to it", limitMs: this.quickLimitMs, waking: false }).catch(() => {
       this.draining = false;
       this.inputs.length = 0;
     });
@@ -514,6 +587,7 @@ export class LiveSession {
 
   private async drain(run: Running): Promise<void> {
     try {
+      this.settle(run);
       for (let taken = 0; taken < INPUTS_PER_TURN; taken++) {
         const input = this.inputs.shift();
         if (!input) return;
@@ -526,7 +600,7 @@ export class LiveSession {
       }
     } finally {
       this.draining = false;
-      if (this.inputs.length > 0) this.pump();
+      if (this.inputs.length > 0 && this.running === run) this.pump();
     }
   }
 

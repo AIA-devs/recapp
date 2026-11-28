@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import type { Beat } from "./presentation.js";
-import { ariaFileOf, closeAllRecorders, Recorder, StepError } from "./recorder.js";
+import { ariaFileOf, closeAllRecorders, PageHung, Recorder, StepError } from "./recorder.js";
 
 test("what a snapshot's page contained is kept next to its picture", () => {
   assert.equal(ariaFileOf("0004.png"), "0004.aria.yml");
@@ -55,7 +55,8 @@ before(async () => {
   product = createServer((req, res) => {
     if (req.url === "/away") return res.writeHead(302, { location: `${elsewhere}/by-redirect` }).end();
     res.setHeader("content-type", "text/html");
-    res.end(`<title>Product</title><h1>Page ${req.url}</h1><a href="/second">Second</a> <a href="${elsewhere}/by-link">Leave</a> <a target="_blank" href="${elsewhere}/by-window">Elsewhere</a>`);
+    if (req.url === "/empty") return res.end("");
+    res.end(`<title>Product</title><h1>Page ${req.url}</h1><a href="/second">Second</a> <a href="${elsewhere}/by-link">Leave</a> <a target="_blank" href="${elsewhere}/by-window">Elsewhere</a> <button onclick="for (;;) {}">Hang</button>`);
   });
   origin = await listen(product);
 });
@@ -114,4 +115,41 @@ test("a page whose content cannot be saved is still a good step", { skip }, asyn
   assert.deepEqual([first.id, second.id], [0, 1]);
   assert.equal(existsSync(join(dir, "0000.png")), true);
   assert.equal(existsSync(join(dir, "0001.aria.yml")), true);
+});
+
+test("an address written the way the brief has it is opened on the product as it runs now", { skip }, async () => {
+  const dir = await folder();
+  const recorder = await Recorder.open(dir, origin, ["http://localhost:4870"]);
+  const opened = await recorder.run(0, 0, beat("Open the page the brief names", "goto", { value: "http://localhost:4870/second?tab=1" }), origin);
+  await recorder.close();
+  assert.equal(opened.url, `${origin}/second?tab=1`);
+  assert.equal(opened.status, 200);
+});
+
+test("an empty page is recorded as empty, so a later check has something to compare with", { skip }, async () => {
+  const dir = await folder();
+  const recorder = await Recorder.open(dir, origin);
+  await recorder.run(0, 0, beat("Open an empty page", "goto", { value: "/empty" }), origin);
+  await recorder.close();
+  assert.equal(existsSync(join(dir, "0000.aria.yml")), true);
+  assert.equal(await readFile(join(dir, "0000.aria.yml"), "utf8"), "");
+});
+
+test("a page that hangs fails its step after the limit, and the steps after it at once, without asking for a repair", { skip }, async () => {
+  const dir = await folder();
+  const recorder = await Recorder.open(dir, origin, [], 2500);
+  await recorder.run(0, 0, beat("Open the product", "goto", { value: "/" }), origin);
+  const began = Date.now();
+  await assert.rejects(recorder.run(0, 1, beat("Press the button that never returns", "click", { find: "role", role: "button", query: "Hang" }), origin), (error: unknown) => {
+    assert.ok(error instanceof PageHung);
+    assert.ok(!(error instanceof StepError), "a hung page is not a step the copy could repair");
+    assert.match(error.message, /The page stopped answering: "Press the button that never returns" was not finished after 3 s/);
+    return true;
+  });
+  assert.ok(Date.now() - began < 8000, `gave up after ${Date.now() - began} ms`);
+  const again = Date.now();
+  await assert.rejects(recorder.run(0, 2, follow("Second"), origin), /stopped answering earlier in the show/);
+  assert.ok(Date.now() - again < 500);
+  await recorder.close();
+  assert.deepEqual((await readdir(dir)).sort(), ["0000.aria.yml", "0000.png"]);
 });

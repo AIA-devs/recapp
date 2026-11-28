@@ -30,7 +30,7 @@ class LiveSessions {
     const known = this.sessions.get(recapId);
     if (known) return known;
     if (this.closed || !this.store.get(recapId)) return null;
-    const session = new LiveSession(this.store.dirFor(recapId), () => this.store.get(recapId), idleMs());
+    const session = new LiveSession(this.store.dirFor(recapId), () => this.store.get(recapId), { idleMs: idleMs() });
     this.sessions.set(recapId, session);
     return session;
   }
