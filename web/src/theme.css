@@ -116,7 +116,6 @@
   --size-cursor: 22px;
   --size-ring: 44px;
   --size-ring-border: 3px;
-  --size-target-border: 2px;
   --size-quote-border: 2px;
   --size-spinner: 16px;
   --size-spinner-border: 2px;
@@ -192,6 +191,5 @@
   --shadow-frame: var(--shadow-window);
   --shadow-raised: 0 12px 32px rgb(0 0 0 / 0.5);
   --shadow-head: 0 1px 3px rgb(0 0 0 / 0.6);
-  --shadow-target: 0 0 0 4px rgb(127 115 255 / 0.25);
   --shadow-cursor: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45));
 }
