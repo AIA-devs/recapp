@@ -331,3 +331,46 @@ test("returns the picture to its step when the viewer's own view hides what is p
   const never = fakeViz(["limit"]);
   assert.deepEqual(pointWith(never.viz, { serial: 1, pointIndex: 1, ids: ["mail", "limit"], text: "" }, false), { drawn: true, applied: ["limit"], skipped: [{ id: "mail", reason: "hidden" }] });
 });
+
+function openingViz(drawn: string[], enterable: string[], inside: Record<string, string[]> = {}) {
+  const base = fakeViz(drawn);
+  const shown = [...drawn];
+  const viz = {
+    ...base.viz,
+    point(ids: readonly string[], options: { text?: string; zoom?: boolean }) {
+      base.calls.push(`point ${ids.join(",")} ${JSON.stringify(options)}`);
+      return { applied: ids.filter((id) => shown.includes(id)), skipped: ids.filter((id) => !shown.includes(id)).map((id) => ({ id, reason: "hidden" })) };
+    },
+    open(id: string | null) {
+      base.calls.push(`open ${id}`);
+      if (id === null || !enterable.includes(id)) return { applied: [], skipped: id === null ? [] : [{ id, reason: "no-inside" }] };
+      shown.push(...(inside[id] ?? []));
+      return { applied: [id], skipped: [] };
+    },
+  };
+  return { calls: base.calls, viz };
+}
+
+test("one element that can be entered is opened as the viewer's click opens it, and nothing is pointed at", () => {
+  const library = openingViz(["api", "mail"], ["api"], { api: ["limit"] });
+  assert.deepEqual(pointWith(library.viz, { serial: 1, pointIndex: 1, ids: ["api"], text: "Here" }, false), { drawn: true, applied: ["api"], skipped: [], opened: "api" });
+  assert.deepEqual(library.calls, ["open api"]);
+});
+
+test("an element that cannot be entered is pointed at, and one inside a closed node is pointed at once its node is opened", () => {
+  const plain = openingViz(["api", "mail"], ["api"]);
+  assert.deepEqual(pointWith(plain.viz, { serial: 1, pointIndex: 1, ids: ["mail"], text: "" }, false), { drawn: true, applied: ["mail"], skipped: [] });
+  assert.deepEqual(plain.calls, ["open mail", 'point mail {"zoom":true}']);
+  const nested = openingViz(["api", "mail"], ["api"], { api: ["limit"] });
+  assert.deepEqual(pointWith(nested.viz, { serial: 1, pointIndex: 1, ids: ["limit"], text: "", within: "api" }, false), { drawn: true, applied: ["limit"], skipped: [], opened: "api" });
+  assert.deepEqual(nested.calls, ["open limit", 'point limit {"zoom":true}', "setStep 2", 'point limit {"zoom":true}', "open api", 'point limit {"zoom":true}']);
+  const many = openingViz(["api", "mail"], ["api"]);
+  pointWith(many.viz, { serial: 1, pointIndex: 1, ids: ["api", "mail"], text: "" }, false);
+  assert.deepEqual(many.calls, ['point api,mail {"zoom":true}']);
+});
+
+test("a library without open points as before", () => {
+  const old = fakeViz(["api"]);
+  assert.deepEqual(pointWith(old.viz, { serial: 1, pointIndex: 1, ids: ["limit"], text: "", within: "api" }, false), { drawn: true, applied: [], skipped: [{ id: "limit", reason: "hidden" }] });
+  assert.deepEqual(old.calls, ['point limit {"zoom":true}', "setStep 2", 'point limit {"zoom":true}']);
+});

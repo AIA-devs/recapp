@@ -67,6 +67,7 @@ export interface VisualPointing {
   ids: string[];
   text: string;
   time: number | null;
+  within?: string;
 }
 
 export interface SkippedElement {
@@ -81,6 +82,7 @@ export interface PointingReport {
   state: PointingState;
   applied: string[];
   skipped: SkippedElement[];
+  opened?: string;
 }
 
 export interface StreamClosed {

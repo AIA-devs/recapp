@@ -308,8 +308,8 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
       const current = answering(conversation.getQuestions());
       if (!now || !current || current.id !== pointing.id || !asked.current.has(pointing.id)) return;
       const { player, show, pointer } = now;
-      const report = (state: PointingReport["state"], applied: string[] = [], skipped: PointingReport["skipped"] = []) => {
-        const body: PointingReport = { call: pointing.call, state, applied, skipped };
+      const report = (state: PointingReport["state"], applied: string[] = [], skipped: PointingReport["skipped"] = [], opened: string | null = null) => {
+        const body: PointingReport = { call: pointing.call, state, applied, skipped, ...(opened ? { opened } : {}) };
         void fetch(pointedUrl(recapId, pointing.id), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
       };
       if (player.getState().status === "playing") return report("playing");
@@ -324,14 +324,15 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
         go(pointing.time);
         return true;
       };
+      const onScreen = visualOnScreen(show, player.getState().time, pointing.pointIndex);
       const place = () => {
         pointer.show(pointing, (result) => {
           if (!result.drawn) return report("failed");
-          if (result.applied.length === 0 && bring()) return place();
-          report("pointed", result.applied, result.skipped);
+          if (result.applied.length === 0 && !onScreen && bring()) return place();
+          report("pointed", result.applied, result.skipped, result.opened ?? null);
         });
       };
-      if (!visualOnScreen(show, player.getState().time, pointing.pointIndex) && !bring()) return report("failed");
+      if (!onScreen && !bring()) return report("failed");
       place();
       revealPlayer();
     },
