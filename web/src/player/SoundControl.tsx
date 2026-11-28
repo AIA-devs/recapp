@@ -47,10 +47,10 @@ function VoiceSelect() {
   };
 
   return (
-    <span className="voice-choice">
-      <label className="voice-control" title="Voice of the narration">
-        <span className="voice-label">Voice</span>
-        <select className="voice-select" aria-label="Voice" data-testid="voice" value={choice.voiceId ?? ""} disabled={making !== null} onChange={(event) => void choose(event)}>
+    <span className="narration-voice">
+      <label className="narration-voice-control" title="Voice of the narration">
+        <span className="narration-voice-label">Voice</span>
+        <select className="narration-voice-select" aria-label="Voice" data-testid="narration-voice" value={choice.voiceId ?? ""} disabled={making !== null} onChange={(event) => void choose(event)}>
           {choice.voices.map((voice) => (
             <option key={voice.id} value={voice.id}>
               {voice.name}
@@ -59,12 +59,12 @@ function VoiceSelect() {
         </select>
       </label>
       {making !== null && (
-        <span className="controls-note" data-testid="voice-status" role="status">
+        <span className="controls-note" data-testid="narration-voice-status" role="status">
           Preparing {making}…
         </span>
       )}
       {problem !== null && (
-        <span className="controls-note voice-problem" data-testid="voice-problem" role="alert" title={problem}>
+        <span className="controls-note narration-voice-problem" data-testid="narration-voice-problem" role="alert" title={problem}>
           The voice could not be changed
         </span>
       )}

@@ -2,6 +2,9 @@ import type { Timeline } from "../presentation.js";
 
 export const DRIFT_MS = 150;
 export const SETTLE_MS = 400;
+export const FIRST_LEAD_MS = 80;
+export const MAX_LEAD_MS = 400;
+const LEARN_RATE = 0.8;
 
 export interface ClipMark {
   segmentIndex: number;
@@ -56,12 +59,21 @@ export interface Wanted {
 
 export type AudioStep = { kind: "none" } | { kind: "stop" } | { kind: "start"; file: string; at: number } | { kind: "correct"; at: number };
 
-export function audioStep(clips: readonly ClipMark[], wanted: Wanted, heard: Heard, sinceChange = Number.POSITIVE_INFINITY): AudioStep {
-  const target = wanted.audible ? clipAt(clips, wanted.time) : null;
-  if (!target) return heard.playing ? { kind: "stop" } : { kind: "none" };
-  if (heard.file !== target.clip.file || !heard.playing) return { kind: "start", file: target.clip.file, at: target.offset };
-  if (sinceChange >= SETTLE_MS && Math.abs(heard.position - target.offset) > DRIFT_MS) return { kind: "correct", at: target.offset };
-  return { kind: "none" };
+export function audioStep(clips: readonly ClipMark[], wanted: Wanted, heard: Heard, sinceChange = Number.POSITIVE_INFINITY, lead = 0): AudioStep {
+  if (!wanted.audible) return heard.playing ? { kind: "stop" } : { kind: "none" };
+  const now = clipAt(clips, wanted.time);
+  if (now && heard.playing && heard.file === now.clip.file) {
+    if (sinceChange >= SETTLE_MS && Math.abs(heard.position - now.offset) > DRIFT_MS) return { kind: "correct", at: Math.min(now.offset + lead, now.clip.durationMs) };
+    return { kind: "none" };
+  }
+  const soon = clipAt(clips, wanted.time + lead) ?? now;
+  if (!soon) return heard.playing ? { kind: "stop" } : { kind: "none" };
+  if (heard.playing && heard.file === soon.clip.file) return { kind: "none" };
+  return { kind: "start", file: soon.clip.file, at: soon.offset };
+}
+
+export function learnedLead(lead: number, behind: number): number {
+  return Math.round(Math.min(MAX_LEAD_MS, Math.max(0, lead + behind * LEARN_RATE)));
 }
 
 export interface Audibility {
