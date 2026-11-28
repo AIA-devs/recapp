@@ -42,7 +42,7 @@ export interface ShowCue extends Cue {
   acting: boolean;
 }
 
-export type StageLayout = "browser" | "split" | "diagram";
+export type StageLayout = "browser" | "split" | "beside" | "diagram";
 
 export interface Show {
   timeline: Timeline;
@@ -229,7 +229,7 @@ export function frameAt(show: Show, time: number): Frame {
   const diagram = diagramOf(point, segment.pointIndex);
   const scene = sceneFrameAt(show, segmentIndex);
   const usesBrowser = point.beats.some((candidate) => candidate.kind === "do");
-  const layout: StageLayout = !diagram && !scene ? "browser" : !usesBrowser && segment.snapshotId === null ? "diagram" : "split";
+  const layout: StageLayout = scene ? (usesBrowser ? "beside" : "diagram") : !diagram ? "browser" : !usesBrowser && segment.snapshotId === null ? "diagram" : "split";
   const onScreen = picture !== null;
   const cueIndex = cueIndexAt(show, segmentIndex, time);
 

@@ -11,7 +11,7 @@ import { useMoment, useShowControls } from "./ShowProvider";
 import { BrowserFrame, SnapshotScreen, Stage } from "./Stage";
 import { Timeline } from "./Timeline";
 import { useScheme } from "./useScheme";
-import { VisualView } from "./Visual";
+import { VisualBoundary, VisualView } from "./Visual";
 
 export function Player() {
   const controls = useShowControls();
@@ -58,7 +58,9 @@ export function Player() {
         }
         side={
           frame.scene ? (
-            <VisualView key={`visual-${frame.scene.pointIndex}`} scene={frame.scene} time={state.time} playing={state.status === "playing"} />
+            <VisualBoundary key={`visual-${frame.scene.pointIndex}`}>
+              <VisualView scene={frame.scene} time={state.time} playing={state.status === "playing"} />
+            </VisualBoundary>
           ) : frame.diagram ? (
             <DiagramView key={frame.diagram.pointIndex} diagram={frame.diagram} />
           ) : null
