@@ -13,7 +13,7 @@ import type { SequenceEngine } from "./engine.js";
 import type { ObjectFrame, SequenceFrame } from "./frame.js";
 import { computeSequenceLayout, layoutAspect, type PlacedHead, type PlacedMessage, type SequenceLayout } from "./layout.js";
 import type { SequenceModel } from "./model.js";
-import { HEAD, shapePaths, type ShapePaths } from "./shapes.js";
+import { HEAD, headTextTop, shapePaths, type ShapePaths } from "./shapes.js";
 import type { SequenceState } from "./state.js";
 import { sequenceShapes } from "./select.js";
 
@@ -119,7 +119,7 @@ class HeadView {
       setOpacity(outline.el, share);
     });
     const textHeight = Math.max(1, this.lines(f.label.to)) * TEXT.label.line;
-    const top = box.textTop + (box.textBottom - box.textTop - textHeight) / 2;
+    const top = headTextTop(box, textHeight);
     const anchor = box.centred ? "middle" : "start";
     pair(f.label).forEach(([value, share], i) => {
       const block = this.labels[i];
