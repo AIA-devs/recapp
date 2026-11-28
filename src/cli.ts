@@ -15,6 +15,10 @@ Usage:
   recapp start [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset]
       Prepare a recap of an agent thread. Run it from inside the thread, or pass --session.
       --reset lets RECAPP run the project's own data reset command before it shows the product.
+  recapp install [--project] [--cwd <dir>]
+      Put the /recapp skill where Claude Code finds it: your skills folder, or with --project the project's .claude/skills.
+  recapp uninstall [--project] [--cwd <dir>]
+      Remove the skill that recapp install put there.
   recapp status
       List recaps and where they stand.
   recapp serve
@@ -100,6 +104,29 @@ async function start(args: string[]): Promise<void> {
   console.log(`RECAPP is preparing a recap of this thread.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
 }
 
+async function skill(args: string[], remove: boolean): Promise<void> {
+  const { values } = parseArgs({ args, options: { project: { type: "boolean", default: false }, cwd: { type: "string" } } });
+  const { installSkill, NotOurs, skillDir, skillText, uninstallSkill } = await import("./install.js");
+  const { configDir } = await import("./agents/claude-code.js");
+  const dir = skillDir(values.project ? "project" : "user", configDir(), resolve(values.cwd ?? process.cwd()));
+  try {
+    if (remove) {
+      const result = await uninstallSkill(dir);
+      if (result === "missing") console.log(`The RECAPP skill is not installed in ${dir}. Nothing to remove.`);
+      else if (result === "kept-folder") console.log(`Removed the RECAPP skill from ${dir}. The folder holds other files, so it was kept.`);
+      else console.log(`Removed the RECAPP skill from ${dir}.`);
+      return;
+    }
+    const result = await installSkill(dir, await skillText());
+    const done = { installed: "Installed", updated: "Updated", unchanged: "Already installed:" }[result];
+    console.log(`${done} the RECAPP skill in ${dir}.
+Type /recapp in a Claude Code thread${values.project ? " of this project" : ""} to recap it. A thread that was already open may need a restart to see the skill.`);
+  } catch (error) {
+    if (error instanceof NotOurs) fail(error.message);
+    throw error;
+  }
+}
+
 async function status(): Promise<void> {
   if (!(await healthy())) fail("RECAPP is not running.");
   const response = await fetch(localUrl("/api/recaps"));
@@ -121,6 +148,8 @@ const [command, ...rest] = process.argv.slice(2);
 
 const commands: Record<string, () => Promise<void>> = {
   start: () => start(rest),
+  install: () => skill(rest, false),
+  uninstall: () => skill(rest, true),
   status,
   serve: () => import("./daemon.js").then((module) => module.serve()),
   stop,

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { claudeCode } from "./claude-code.js";
+import { markPrompt } from "./mark.js";
 
 const SESSION = "11111111-2222-3333-4444-555555555555";
 
@@ -53,6 +54,107 @@ test("keeps only what the user wrote", async () => {
     ],
   );
   assert.equal(requests[0]?.timestamp, "2026-01-01T00:00:00Z");
+});
+
+test("drops the turns a harness or RECAPP sent and numbers the rest", async () => {
+  await transcript([
+    user("Build a signup page"),
+    assistant("end_turn"),
+    user(
+      "Delegated task node:delegated-task:command%3Amcp%3A0151610f-020d-4f74-839f-ad341a64cb71%3Adelegate-task%3A8cb9a559-9a34-4c81-bfde-81e128c82aa2 (S1 · Demo project) [completed]:\nS1 is done.",
+    ),
+    assistant("end_turn"),
+    user("RECAPP is preparing a recap of this thread for the person you worked with. They started it themselves from this thread."),
+    assistant("end_turn"),
+    user(markPrompt("Now prepare the show. RECAPP will play it to the person like a video.")),
+    assistant("end_turn"),
+    user(markPrompt("Delegated task node:delegated-task:command%3Amcp%3Aabc (S2) [completed]:\nDone.")),
+    assistant("end_turn"),
+    user("Scheduled check, every 30 minutes. Read docs/PLAN.md and docs/STATUS.md and compare them with what is really happening."),
+    assistant("end_turn"),
+    user([{ type: "text", text: "Ну че там все в порядке? Работа идет" }]),
+    assistant("end_turn"),
+  ]);
+  const requests = await claudeCode.userRequests(session);
+  assert.deepEqual(
+    requests.map((request) => [request.index, request.text.slice(0, 20)]),
+    [
+      [1, "Build a signup page"],
+      [2, "Scheduled check, eve"],
+      [3, "Ну че там все в поря"],
+    ],
+  );
+});
+
+test("asks every question with one schema and has an answer that does not fit repaired", async () => {
+  const root = await mkdtemp(join(tmpdir(), "recapp-claude-"));
+  roots.push(root);
+  const bin = join(root, "claude");
+  const calls = join(root, "calls.jsonl");
+  await writeFile(
+    bin,
+    `#!${process.execPath}
+const { appendFileSync, readFileSync } = require("node:fs");
+let input = "";
+process.stdin.on("data", (chunk) => (input += chunk));
+process.stdin.on("end", () => {
+  appendFileSync(${JSON.stringify(calls)}, JSON.stringify({ args: process.argv.slice(2), input }) + "\\n");
+  const count = readFileSync(${JSON.stringify(calls)}, "utf8").trim().split("\\n").length;
+  const answer = count === 1 ? { beats: [{ kind: "say" }] } : { beats: [] };
+  process.stdout.write(JSON.stringify({ type: "result", is_error: false, session_id: "copy-7", structured_output: { answer } }) + "\\n");
+});
+`,
+  );
+  await chmod(bin, 0o755);
+  process.env.RECAPP_CLAUDE_BIN = bin;
+  try {
+    const schema = {
+      type: "object",
+      additionalProperties: false,
+      required: ["beats"],
+      properties: { beats: { type: "array", items: { type: "object", required: ["kind", "text"], properties: { kind: { type: "string" }, text: { type: "string" } } } } },
+    };
+    const result = await claudeCode.ask<{ beats: unknown[] }>(session, "Give the beats.", schema, { model: "sonnet" });
+    assert.deepEqual(result.data, { beats: [] });
+    assert.equal(result.copyId, "copy-7");
+    const seen = (await readFile(calls, "utf8"))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as { args: string[]; input: string });
+    assert.equal(seen.length, 2);
+    const schemaOf = (args: string[]) => args[args.indexOf("--json-schema") + 1];
+    assert.equal(schemaOf(seen[0]?.args ?? []), schemaOf(seen[1]?.args ?? []));
+    assert.deepEqual(JSON.parse(schemaOf(seen[0]?.args ?? []) ?? "{}").required, ["answer"]);
+    assert.deepEqual(seen[0]?.args.slice(1, 4), ["--resume", SESSION, "--fork-session"]);
+    assert.deepEqual(seen[1]?.args.slice(1, 3), ["--resume", "copy-7"]);
+    assert.ok(seen[0]?.input.startsWith(markPrompt("Give the beats.")) && seen[0].input.includes(JSON.stringify(schema)));
+    assert.ok(seen[1]?.input.startsWith(markPrompt("RECAPP checked your answer")));
+    assert.match(seen[1]?.input ?? "", /answer\.beats\[0\]\.text is missing/);
+  } finally {
+    delete process.env.RECAPP_CLAUDE_BIN;
+  }
+});
+
+test("marks the messages the copy knows only from a compaction summary", async () => {
+  await transcript([
+    user("Build a signup page"),
+    assistant("end_turn"),
+    user("Make the button blue"),
+    assistant("end_turn"),
+    { type: "system", subtype: "compact_boundary", content: "Conversation compacted", compactMetadata: { trigger: "auto", preTokens: 969799 } },
+    user("This session is being continued from a previous conversation.", { isCompactSummary: true }),
+    user("Now add a logout link"),
+    assistant("end_turn"),
+  ]);
+  const requests = await claudeCode.userRequests(session);
+  assert.deepEqual(
+    requests.map((request) => [request.index, request.text, request.summarized ?? false]),
+    [
+      [1, "Build a signup page", true],
+      [2, "Make the button blue", true],
+      [3, "Now add a logout link", false],
+    ],
+  );
 });
 
 test("reports a finished turn as idle", async () => {

@@ -302,11 +302,13 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         onLive ? (
           <span className="live-actions">
             <KeysChip captured={captured} onTake={take} onGiveBack={giveBack} />
-            <button type="button" className="live-back" data-testid="back-to-show" title="Back to the show, from the moment you left it" onMouseDown={keepFocus} onClick={back}>
-              <BackIcon />
-              <span className="live-wide">Back to the show{returnAt === null ? "" : ` at ${clock(returnAt)}`}</span>
-              <span className="live-narrow">Show</span>
-            </button>
+            {view.back === "header" && (
+              <button type="button" className="live-back" data-testid="back-to-show" title="Back to the show, from the moment you left it" onMouseDown={keepFocus} onClick={back}>
+                <BackIcon />
+                <span className="live-wide">Back to the show{returnAt === null ? "" : ` at ${clock(returnAt)}`}</span>
+                <span className="live-narrow">Show</span>
+              </button>
+            )}
           </span>
         ) : (
           view.pill && <LivePill pill={view.pill} onClick={onPill} />

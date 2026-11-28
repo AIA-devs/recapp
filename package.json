@@ -26,7 +26,9 @@
     "dev:web": "vite web",
     "test": "npm run build && node --test \"dist/**/*.test.js\"",
     "demo:thread": "npm run build && node dist/e2e/demo-thread.js",
-    "e2e": "npm run build && node dist/e2e/run.js"
+    "e2e": "npm run build && node dist/e2e/run.js",
+    "showcase": "npm run build && node dist/e2e/showcase.js",
+    "e2e:install": "npm run build && node dist/e2e/install.js"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

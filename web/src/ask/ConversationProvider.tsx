@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Moment as AskedMoment, Question } from "../../../src/ask/types.js";
-import { actionsSeen } from "../../../src/conversation/acting.js";
+import { ActingFollower } from "../../../src/conversation/acting.js";
 import { Conversation, followsPointer, parseStreamMessage } from "../../../src/conversation/conversation.js";
 import { questionProblem } from "../../../src/conversation/field.js";
 import { momentOf } from "../../../src/conversation/moment.js";
@@ -265,16 +265,20 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   const live = useLive();
   const liveRef = useRef(live);
   liveRef.current = live;
+  const follower = useMemo(() => new ActingFollower(), [conversation]);
   useEffect(() => {
-    let seen = new Map<string, number>();
     const check = () => {
-      const result = actionsSeen(seen, conversation.getQuestions(), asked.current);
-      seen = result.seen;
-      if (result.acted) liveRef.current?.showLive();
+      if (follower.update(conversation.getQuestions(), asked.current)) liveRef.current?.showLive();
     };
     check();
     return conversation.subscribe(check);
-  }, [conversation]);
+  }, [conversation, follower]);
+  const view = live?.view ?? null;
+  const lastView = useRef(view);
+  useEffect(() => {
+    if (lastView.current === "live" && view !== "live") follower.left(conversation.getQuestions());
+    lastView.current = view;
+  }, [view, follower, conversation]);
 
   const onPointer = useCallback(
     (ms: number) => {
