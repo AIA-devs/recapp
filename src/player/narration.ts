@@ -5,6 +5,7 @@ export const SETTLE_MS = 400;
 export const FIRST_LEAD_MS = 80;
 export const MAX_LEAD_MS = 400;
 const LEARN_RATE = 0.8;
+export const SEEK_SHARE = 0.5;
 
 export interface ClipMark {
   segmentIndex: number;
@@ -46,10 +47,17 @@ export function clipAt(clips: readonly ClipMark[], time: number): ClipMoment | n
   return offset < found.durationMs ? { clip: found, offset } : null;
 }
 
+export interface Finished {
+  file: string;
+  start: number;
+  position: number;
+}
+
 export interface Heard {
   file: string | null;
   position: number;
   playing: boolean;
+  finished?: Finished | null;
 }
 
 export interface Wanted {
@@ -69,7 +77,20 @@ export function audioStep(clips: readonly ClipMark[], wanted: Wanted, heard: Hea
   const soon = clipAt(clips, wanted.time + lead) ?? now;
   if (!soon) return heard.playing ? { kind: "stop" } : { kind: "none" };
   if (heard.playing && heard.file === soon.clip.file) return { kind: "none" };
+  if (playedToEnd(heard.finished, soon)) return { kind: "none" };
   return { kind: "start", file: soon.clip.file, at: soon.offset, start: soon.clip.start };
+}
+
+// A recording often ends a little before its beat does (its decoded length is shorter than the measured one). Starting it
+// again there would play its first word: an ended element seeks to 0 on play.
+function playedToEnd(finished: Finished | null | undefined, wanted: ClipMoment): boolean {
+  return !!finished && finished.file === wanted.clip.file && finished.start === Math.round(wanted.clip.start) && wanted.offset >= finished.position - DRIFT_MS;
+}
+
+// Where to put a recording that is `behind` ms behind the clock once it has settled: a little ahead when it is late, since
+// the seek takes time, and on the clock when it is early, never behind it.
+export function nudgedTo(offset: number, behind: number, durationMs: number): number {
+  return Math.min(offset + Math.max(0, behind) * SEEK_SHARE, durationMs);
 }
 
 export function learnedLead(lead: number, behind: number): number {
