@@ -92,7 +92,7 @@ export interface SerializedPage extends Place {
 
 export interface Commands {
   find: { body: { target: Target }; result: Found };
-  act: { body: { step: Step; pace: Pace }; result: Acted };
+  act: { body: { step: Step; pace: Pace; keyGapMs?: number }; result: Acted };
   look: { body: object; result: Seen };
   quiet: { body: { limitMs: number }; result: { quiet: boolean } };
   reload: { body: { url: string | null }; result: { navigating: true } };

@@ -6,6 +6,7 @@ import { linesToSay } from "../pipeline/narration.js";
 import { POINT_GAP_MS, showLength, SPOKEN_PAD_MS, type Timeline } from "../presentation.js";
 import { clipAt, clipsOf, DRIFT_MS, type ClipMark } from "../player/narration.js";
 import { showOf, spokenWordsAt } from "../player/frame.js";
+import { actionLength } from "../player/pace.js";
 import { segmentIndexAt } from "../player/timeline.js";
 import { HEARD_ENOUGH_MS, resumeMoment } from "../player/resume.js";
 import type { Recap } from "../recap.js";
@@ -22,7 +23,6 @@ const PLAY_PAUSE = '[data-testid="play"]';
 const SAMPLES = 3;
 const SETTLE_AFTER_MS = 900;
 const SAMPLE_EVERY_MS = 250;
-const DO_MS = 1200;
 const SAY_MIN_MS = 1500;
 const SAY_PAD_MS = 400;
 const SAY_MS_PER_CHAR = 62;
@@ -62,7 +62,7 @@ export function narrationProblems(recap: Recap): string[] {
     point.beats.forEach((beat, beatIndex) => {
       const clip = beat.kind === "say" ? narration.clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex) : undefined;
       const length =
-        beat.kind === "do" ? DO_MS : beat.kind === "show" ? showLength(point, beat) : clip ? Math.ceil(clip.durationMs) + SPOKEN_PAD_MS : Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);
+        beat.kind === "do" ? actionLength(beat) : beat.kind === "show" ? showLength(point, beat) : clip ? Math.ceil(clip.durationMs) + SPOKEN_PAD_MS : Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);
       const segment = timeline.segments.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex);
       if (!segment) problems.push(`Beat ${pointIndex + 1}.${beatIndex + 1} has no segment`);
       else {

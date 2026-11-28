@@ -103,8 +103,8 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   const own = frame.acting ? (segment?.snapshotId ?? null) : null;
   const drawn: DrawnCursor | null = realShown
     ? drawnCursor({
-        acting: frame.acting,
-        progress: frame.progress,
+        pace: frame.pace,
+        elapsed: frame.elapsed,
         action: controls?.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "",
         step: own,
         aim: embedState.aim,

@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { Box } from "../../../src/presentation.js";
 import { shownAddress } from "../../../src/player/address.js";
 import type { Frame, Position, StageLayout } from "../../../src/player/frame.js";
+import { typedTail } from "../../../src/live-stage/embed.js";
 import { percent } from "../format";
 import { CursorIcon } from "./icons";
 import type { SnapshotImages } from "./useSnapshots";
@@ -78,6 +79,11 @@ export function SnapshotScreen({ frame, viewport, images }: { frame: Frame; view
           <CursorIcon />
         </div>
       )}
+      {frame.typed && frame.cursor ? (
+        <div className="typed" data-testid="typed" style={at(frame.cursor, viewport)}>
+          {typedTail(frame.typed)}
+        </div>
+      ) : null}
       {(frame.failure !== null || broken) && (
         <div className="screen-notice" data-testid="step-failure" role="status">
           {frame.failure !== null ? `This step could not be shown: ${frame.failure}` : "This snapshot could not be loaded."}

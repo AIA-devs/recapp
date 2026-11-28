@@ -1,3 +1,5 @@
+import { actionLength } from "./player/pace.js";
+
 export type BeatKind = "say" | "do" | "show";
 export type ActionName = "goto" | "click" | "fill" | "press" | "select" | "hover";
 export type FindBy = "role" | "label" | "text" | "placeholder" | "css";
@@ -205,7 +207,6 @@ export const SHOW_SCHEMA = {
   },
 } as const;
 
-const DO_MS = 1200;
 const SAY_MIN_MS = 1500;
 const SAY_PAD_MS = 400;
 const SAY_MS_PER_CHAR = 62;
@@ -219,7 +220,7 @@ export function showLength(point: Point, beat: Beat): number {
 }
 
 export function beatLength(point: Point, beat: Beat, clip: SegmentClip | null = null): number {
-  if (beat.kind === "do") return DO_MS;
+  if (beat.kind === "do") return actionLength(beat, clip);
   if (beat.kind === "show") return showLength(point, beat);
   if (clip) return Math.ceil(clip.durationMs) + SPOKEN_PAD_MS;
   return Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);

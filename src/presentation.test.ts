@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { actionLength } from "./player/pace.js";
 import { buildTimeline, POINT_GAP_MS, SHOW_MIN_MS, SPOKEN_PAD_MS, type Beat, type Presentation } from "./presentation.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
@@ -33,16 +34,23 @@ test("a spoken beat lasts its recording and a little more, and carries it", () =
   const clips = [
     { pointIndex: 0, beatIndex: 0, file: `${"a".repeat(64)}.wav`, durationMs: 1234.4 },
     { pointIndex: 1, beatIndex: 2, file: `${"b".repeat(64)}.wav`, durationMs: 800 },
-    { pointIndex: 0, beatIndex: 1, file: `${"c".repeat(64)}.wav`, durationMs: 5000 },
   ];
   const timeline = buildTimeline(presentation, [], [], clips);
   const lengths = timeline.segments.map((segment) => segment.end - segment.start);
   const plain = buildTimeline(presentation, [], []).segments.map((segment) => segment.end - segment.start);
   assert.deepEqual(lengths, [1235 + SPOKEN_PAD_MS, plain[1], plain[2], plain[3], plain[4], 800 + SPOKEN_PAD_MS]);
   assert.deepEqual(timeline.segments[0]?.clip, { file: `${"a".repeat(64)}.wav`, durationMs: 1234.4 });
-  assert.equal(timeline.segments[1]?.clip, undefined, "an action is never spoken, even when a recording names it");
   assert.equal(timeline.segments[2]?.clip, undefined);
+  assert.equal(buildTimeline(presentation, [], [], [{ pointIndex: 0, beatIndex: 1, file: `${"c".repeat(64)}.wav`, durationMs: 5000 }]).segments[1]?.clip, undefined, "an action is never spoken, even when a recording names it");
   assert.equal(timeline.duration, lengths.reduce((sum, length) => sum + (length ?? 0), 0) + POINT_GAP_MS);
+});
+
+test("an action takes several seconds, at the pace it has", () => {
+  const plain = buildTimeline(presentation, [], []);
+  const open = plain.segments[1];
+  assert.ok(open);
+  assert.equal(open.end - open.start, actionLength(act("Open")));
+  assert.ok(open.end - open.start >= 3500, "a click is followable, not over in a second");
 });
 
 test("points with no beats get no pause, and nothing follows the last point that has beats", () => {
