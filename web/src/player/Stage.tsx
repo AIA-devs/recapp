@@ -95,7 +95,6 @@ export function SnapshotScreen({ frame, viewport, images }: { frame: Frame; view
     <div className="screen" data-testid="screen">
       <img
         className="screen-image"
-        decoding="async"
         data-testid="snapshot"
         data-before={picture?.before || undefined}
         src={src}
