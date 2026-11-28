@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "id": "trial-retime-tie",
+  "template": "composition",
+  "title": "Trial: retime the packet that a tied insert waits for",
+  "panels": [
+    {
+      "id": "system",
+      "template": "flow",
+      "direction": "right",
+      "nodes": [
+        {
+          "id": "admin",
+          "kind": "client",
+          "label": "Admin panel"
+        },
+        {
+          "id": "api",
+          "kind": "service",
+          "label": "Refunds API"
+        },
+        {
+          "id": "db",
+          "kind": "database",
+          "label": "Postgres"
+        }
+      ],
+      "edges": [
+        {
+          "from": "admin",
+          "to": "api",
+          "label": "refund"
+        },
+        {
+          "from": "api",
+          "to": "db",
+          "label": "writes"
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "template": "table",
+      "tables": [
+        {
+          "id": "refunds",
+          "label": "refunds",
+          "columns": [
+            {
+              "id": "id",
+              "label": "id",
+              "align": "right"
+            },
+            {
+              "id": "status",
+              "label": "status"
+            }
+          ],
+          "rows": [
+            {
+              "id": "r1",
+              "cells": {
+                "id": 7,
+                "status": "succeeded"
+              }
+            },
+            {
+              "id": "r2",
+              "cells": {
+                "id": 8,
+                "status": "failed"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "say": "The refunds API keeps one row per refund.",
+      "tie": [
+        {
+          "from": "db",
+          "to": "refunds"
+        }
+      ]
+    },
+    {
+      "say": "The API records the refund as pending.",
+      "send": [
+        {
+          "path": [
+            "api",
+            "db"
+          ],
+          "label": "INSERT"
+        }
+      ],
+      "apply": [
+        {
+          "table": "refunds",
+          "insert": {
+            "id": "r3",
+            "cells": {
+              "id": 9,
+              "status": "pending"
+            }
+          }
+        }
+      ],
+      "tie": [
+        {
+          "from": "api->db",
+          "to": "refunds#r3"
+        }
+      ]
+    }
+  ]
+}
