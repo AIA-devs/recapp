@@ -40,6 +40,7 @@ import {
   untrackGroup,
 } from "./processes.js";
 import { ensureDemoThread, type ThreadState } from "./thread.js";
+import { checkFieldVisuals } from "./visual-fields-check.js";
 import { checkVisuals, visualProblems } from "./visuals.js";
 import { checkVoice } from "./voice.js";
 
@@ -398,6 +399,13 @@ async function main(summary: Summary): Promise<void> {
     problems.push(...drawn.problems);
     warnings.push(...drawn.warnings);
     log(drawn.problems.length === 0 ? "The visual is drawn, plays its step, and seeking puts it at the right step" : "The visual check found problems");
+    if (library) {
+      const page = recapp.url(`/r/${id}`);
+      const fields = await checkFieldVisuals({ url: () => page, id: () => id, cwd: thread.cwd, generic: false }, library, screensDir, log);
+      summary.screenshots.push(...fields.screenshots);
+      problems.push(...fields.problems);
+      warnings.push(...fields.warnings);
+    }
     const narrated = await checkNarration({ base: recapp.url(""), home, env: RecappProcess.env(recapp.port), recap, screensDir, screenshots: summary.screenshots, log });
     problems.push(...narrated);
     log(narrated.length === 0 ? "Every say beat is spoken, the sound follows the clock, and a voice switch and back makes no new recording" : "The narration check found problems");

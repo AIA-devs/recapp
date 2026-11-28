@@ -117,6 +117,15 @@ What makes a good visual:
 - Steps carry no "say": what you say stays in the say beats.
 - Every id a step names exists in "data". "focus", "pulse", "callout", "camera" and "send" name only objects that are visible at that step.
 
+The steps can also move the view and draw the eye. Use each only where it helps the viewer follow:
+- "camera": zoom to the objects the step talks about when the picture is too large to read at once, then "camera": "all" to go back to the whole picture. A picture is large when it has more than about eight nodes or rows, or when it is drawn beside the page, which gives it about half the width: a point with do beats is drawn beside the page, one without them alone. A small picture needs no camera moves: it is already drawn as large as the zoom goes. Every picture starts on the whole of it, so a step gives "camera" only to change the view.
+- "inside" and "open" (flow only): when the work happened inside one block and its inner parts matter, such as the functions inside one route, give that node an "inside" with those parts, show the block among the others first, open it with "open" and its id when the narration turns to its parts, and close it with "open": null when it comes back out. Opening and closing move the camera by themselves.
+- "mark": "added", "changed" or "removed" on what this work added, changed or removed, at the step where the narration gets to it. "change" in "data" marks it from the start instead.
+- "pulse": the one object a sentence is about.
+- "hide" and "show": build a large picture up gradually. Give the parts that come later "hidden": true in "data" and "show" them when the narration reaches them.
+- Never move the view in every step: one or two camera moves, or one opening and its closing, are enough for a visual.
+For example, { "camera": ["form", "api"], "focus": ["api"] } zooms to two nodes and { "camera": "all" } goes back; { "open": "api", "send": [{ "path": ["validate", "limit"], "label": "request" }] } goes inside the node "api", whose "inside" holds "validate" and "limit", and { "open": null } comes back out.
+
 ${languageRule(language)} The labels, titles and notes in the pictures are prose too.`;
 }
 

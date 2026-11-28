@@ -14,7 +14,7 @@ const PRODUCT = `
 const http = require("http");
 http.createServer((req, res) => {
   res.setHeader("content-type", "text/html");
-  res.end("<!doctype html><html><head><title>Counter</title></head><body><h1>Counter on " + process.env.PORT + "</h1></body></html>");
+  res.end("<!doctype html><html><head><title>Counter</title></head><body><h1>Counter on " + process.env.PORT + "</h1><select aria-label='Kind of cleaning'><option value='standard'>Standard cleaning</option><option value='deep' selected>Deep cleaning</option></select></body></html>");
 }).listen(Number(process.env.PORT), "127.0.0.1");
 `;
 
@@ -108,4 +108,18 @@ test("a proxy that cannot start leaves the live page working and says what went 
   assert.equal(status.state, "ready", status.error ?? "");
   assert.equal(status.embed, undefined);
   assert.equal(status.embedProblem, "The product could not be put in a frame: no port is free");
+});
+
+test("the copy is told that a native list did not open, with its options, when it clicks one", { skip: noBrowser }, async () => {
+  const asking = new LiveSession(dir, recap, { embed: embedProxies({ gate: { viewer: () => ({ allowed: true }) }, host: "127.0.0.1", port: 4821 }) });
+  try {
+    await asking.copyAct({ kind: "do", text: "Opens the list", action: "click", find: "label", role: "", query: "Kind of cleaning", value: "" });
+    const seen = await asking.copyLook();
+    assert.match(seen.note ?? "", /^A script cannot open a native list of options, so nothing opened in the page\. The viewer does not have the real page open/);
+    assert.match(seen.note ?? "", /1\. "Standard cleaning" \(value "standard"\)\n2\. "Deep cleaning" \(value "deep"\) \[chosen now\]/);
+    assert.match(seen.aria, /combobox "Kind of cleaning"(?: \[focused\])?: Deep cleaning \[options: Standard cleaning \| Deep cleaning\]/);
+    assert.equal((await asking.copyLook()).note, undefined);
+  } finally {
+    await asking.close();
+  }
 });

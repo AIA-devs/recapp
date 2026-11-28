@@ -1,6 +1,6 @@
-import { DriverLink, embedOrigin, fromFrame, type Acted, type EmbedAddress, type Pace, type Seen, type SerializedPage, type Step } from "../../../src/embed/protocol.js";
+import { DriverLink, embedOrigin, fromFrame, type Acted, type Limit, type NativeList, type EmbedAddress, type Pace, type Seen, type SerializedPage, type Step } from "../../../src/embed/protocol.js";
 import type { Beat, Box } from "../../../src/presentation.js";
-import { placeIn } from "../../../src/live-stage/embed.js";
+import { currentOption, placeIn } from "../../../src/live-stage/embed.js";
 
 export interface FramePage {
   place: string;
@@ -10,12 +10,27 @@ export interface FramePage {
 export interface Located {
   box: Box;
   options: string[] | null;
+  list: NativeList | null;
+}
+
+export interface SelectState {
+  box: Box;
+  options: string[];
+  disabled: boolean[];
+  current: number | null;
+}
+
+export function listState(list: NativeList): SelectState {
+  const current = list.options.findIndex((option) => option.selected);
+  return { box: list.box, options: list.options.map((option) => option.label), disabled: list.options.map((option) => option.disabled), current: current >= 0 ? current : null };
 }
 
 export interface Performed {
   box: Box | null;
   settled: boolean;
   chosen: string | null;
+  list: NativeList | null;
+  limit: Limit | null;
   page: FramePage;
 }
 
@@ -112,7 +127,15 @@ export class FrameDriver {
   async locate(beat: Pick<Beat, "find" | "role" | "query">): Promise<Located> {
     this.mustBeReady();
     const found = await this.link.send("find", { target: { find: beat.find, role: beat.role, query: beat.query } });
-    return { box: found.box, options: found.options };
+    return { box: found.box, options: found.options, list: found.list ?? null };
+  }
+
+  async selectState(beat: Pick<Beat, "find" | "role" | "query">, found?: Located): Promise<SelectState | null> {
+    const located = found ?? (await this.locate(beat));
+    if (located.list) return listState(located.list);
+    if (!located.options) return null;
+    const seen = await this.look().catch(() => null);
+    return { box: located.box, options: located.options, disabled: located.options.map(() => false), current: seen ? currentOption(seen.aria, beat.query, located.options) : null };
   }
 
   async perform(beat: Pick<Beat, "text" | "action" | "find" | "role" | "query" | "value">, fast: boolean, limitMs?: number): Promise<Performed> {
@@ -122,11 +145,12 @@ export class FrameDriver {
     const acted: Acted | { navigating: true } = await this.link.send("act", { step: stepOf(beat), pace }, limitMs);
     if (acted.navigating || this.readies !== readies || !this.page) {
       const page = await this.untilNewPage(readies, NAVIGATION_LIMIT_MS);
-      return { box: "box" in acted ? acted.box : null, settled: true, chosen: "chosen" in acted ? acted.chosen : null, page };
+      const full = "box" in acted ? acted : null;
+      return { box: full?.box ?? null, settled: true, chosen: full?.chosen ?? null, list: full?.list ?? null, limit: full?.limit ?? null, page };
     }
     const page = pageOf(acted);
     this.page = page;
-    return { box: acted.box, settled: acted.quiet, chosen: acted.chosen, page };
+    return { box: acted.box, settled: acted.quiet, chosen: acted.chosen, list: acted.list ?? null, limit: acted.limit ?? null, page };
   }
 
   async ping(limitMs: number): Promise<void> {

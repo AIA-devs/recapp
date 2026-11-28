@@ -2,7 +2,9 @@ import { RECORD_CHANGE_TOOL } from "../changes/tool.js";
 import type { ActionName, Beat, FindBy } from "../presentation.js";
 import { clock, parseClock } from "./context.js";
 import type { LivePage } from "./live.js";
-import type { Moment } from "./types.js";
+import type { Timeline } from "../presentation.js";
+import type { Moment, PointingReport } from "./types.js";
+import { pointingTime, type ShowVisual, type VisualElement } from "./visual.js";
 
 export const TOOL_SERVER = "recapp";
 export const NOT_AVAILABLE = "The live page is not available.";
@@ -12,6 +14,8 @@ const ACTIONS: ActionName[] = ["goto", "click", "fill", "press", "select", "hove
 const FINDS: FindBy[] = ["role", "label", "text", "placeholder", "css"];
 const NEEDS_TARGET = new Set<ActionName>(["click", "fill", "select", "hover"]);
 const UNKNOWN_PRODUCT = "http://product.invalid/";
+export const MAX_POINTED = 6;
+export const POINTER_TEXT_CHARS = 80;
 
 export interface ToolDefinition {
   name: string;
@@ -31,7 +35,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     name: "act_on_page",
     description:
-      'Do one action on the live page, the viewer sees it happen. The fields are the same as a "do" beat of the show. action "goto": value is the path to open, such as /signup. action "click", "fill", "select" or "hover": say how to find the element with find (prefer "role" with role such as button, link, textbox or checkbox and query as its visible name, then "label" or "placeholder" with query as that text, then "text", and "css" only when nothing else identifies it); value is what to type or which option to pick. action "press": value is the key, such as Enter. text is a few words describing the action for the viewer. Returns the page as it is after the action.',
+      'Do one action on the live page, the viewer sees it happen. The fields are the same as a "do" beat of the show. action "goto": value is the path to open, such as /signup. action "click", "fill", "select" or "hover": say how to find the element with find (prefer "role" with role such as button, link, textbox or checkbox and query as its visible name, then "label" or "placeholder" with query as that text, then "text", and "css" only when nothing else identifies it); value is what to type or which option to pick. action "press": value is the key, such as Enter. text is a few words describing the action for the viewer. Returns the page as it is after the action. Some things a script cannot do in the page: open a native list of options, a file dialog or the browser\'s calendar or colour picker, or make a menu appear that opens only under the real pointer. When an action runs into one of these, the result begins with "What the last action could not do"; tell the viewer what really happened and never say such a thing opened. The options of a list and the chosen one are in the tree; to pick an option use "select".',
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -56,6 +60,21 @@ export const TOOLS: ToolDefinition[] = [
       properties: { moment: { type: "string", pattern: "^\\d{1,3}:[0-5]\\d$" } },
     },
   },
+  {
+    name: "point_at_visual",
+    description:
+      'Point at one or more elements of an animated visual of the show on the viewer\'s screen: the picture zooms to them and a pointer appears on them. ids are the ids of the elements, taken from the lists of elements given with the question, never guessed. text is a few words shown at the pointer, in the language of the question; leave it out when the pointer alone is enough. point is the number of the point whose visual it is, needed only when it is not the visual of the point they asked at. When that visual is not on the screen, the viewer\'s player is brought to it. The result says what the viewer really sees.',
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["ids"],
+      properties: {
+        ids: { type: "array", items: text, minItems: 1, maxItems: MAX_POINTED },
+        text,
+        point: { type: "integer", minimum: 1 },
+      },
+    },
+  },
   RECORD_CHANGE_TOOL,
 ];
 
@@ -73,6 +92,15 @@ export interface TakenAction {
   picture: Buffer | null;
 }
 
+export interface PointedVisual {
+  pointIndex: number;
+  ids: string[];
+  text: string;
+  time: number | null;
+}
+
+export type PointingOutcome = PointingReport | "no page" | "no answer" | "unconfirmed";
+
 export interface ToolContext {
   live: LivePage | null;
   at: Moment;
@@ -80,6 +108,9 @@ export interface ToolContext {
   productUrl: string | null;
   onAction(action: TakenAction): void | Promise<void>;
   onSeek(ms: number): void;
+  visuals?: ShowVisual[];
+  timeline?: Timeline | null;
+  onPointVisual?(pointing: PointedVisual): Promise<PointingOutcome>;
   onRecordChange?(args: Record<string, unknown>): Promise<ToolResult>;
 }
 
@@ -134,9 +165,10 @@ export function beatFrom(args: Record<string, unknown>, productUrl: string | nul
   return beat;
 }
 
-function pageText(page: { url: string; title: string; aria: string }): string {
+function pageText(page: { url: string; title: string; aria: string; note?: string }): string {
   const aria = page.aria.length > ARIA_LIMIT ? `${page.aria.slice(0, ARIA_LIMIT)}\n(cut here)` : page.aria;
-  return `Address: ${page.url}\nTitle: ${page.title}\nWhat the page contains, as an accessibility tree:\n${aria || "(the page could not be read)"}`;
+  const note = page.note ? `What the last action could not do: ${page.note}\n\n` : "";
+  return `${note}Address: ${page.url}\nTitle: ${page.title}\nWhat the page contains, as an accessibility tree:\n${aria || "(the page could not be read)"}`;
 }
 
 export class AnswerTools {
@@ -149,6 +181,7 @@ export class AnswerTools {
       if (name === "look_at_page") return await this.look();
       if (name === "act_on_page") return await this.act(args);
       if (name === "point_at_moment") return this.point(args);
+      if (name === "point_at_visual") return await this.pointVisual(args);
       if (name === RECORD_CHANGE_TOOL.name) return await (this.context.onRecordChange?.(args) ?? { text: "Change requests cannot be noted right now.", isError: true });
       return { text: `There is no tool named ${name}.`, isError: true };
     } catch (error) {
@@ -214,4 +247,61 @@ export class AnswerTools {
     this.context.onSeek(Math.min(ms, duration));
     return { text: `The viewer's player is now at ${clock(ms)}.`, isError: false };
   }
+
+  private async pointVisual(args: Record<string, unknown>): Promise<ToolResult> {
+    const visuals = this.context.visuals ?? [];
+    const send = this.context.onPointVisual;
+    if (visuals.length === 0 || !send) return { text: "This show has no animated visual with elements that can be pointed at.", isError: true };
+    const raw = args.ids;
+    if (!Array.isArray(raw) || raw.length === 0 || raw.some((id) => typeof id !== "string" || id.trim() === "")) {
+      return { text: '"ids" must be a list of one or more element ids, such as ["api"]', isError: true };
+    }
+    const ids = [...new Set((raw as string[]).map((id) => id.trim()))];
+    if (ids.length > MAX_POINTED) return { text: `Point at no more than ${MAX_POINTED} elements at once.`, isError: true };
+    const text = field(args, "text").replace(/\s+/g, " ").trim().slice(0, POINTER_TEXT_CHARS);
+    const { at } = this.context;
+
+    let visual: ShowVisual | undefined;
+    if (args.point !== undefined && args.point !== null) {
+      const number = args.point;
+      visual = typeof number === "number" && Number.isInteger(number) ? visuals.find((candidate) => candidate.pointIndex === number - 1) : undefined;
+      if (!visual) return { text: `Point ${String(number)} has no animated visual to point at. ${pointsWithVisuals(visuals)}`, isError: true };
+    } else {
+      const own = visuals.find((candidate) => candidate.pointIndex === at.pointIndex);
+      const ordered = own ? [own, ...visuals.filter((candidate) => candidate !== own)] : visuals;
+      visual = ordered.find((candidate) => ids.every((id) => candidate.elements.some((element) => element.id === id))) ?? own ?? (visuals.length === 1 ? visuals[0] : undefined);
+      if (!visual) return { text: `No visual of this show has ${ids.length === 1 ? "an element" : "all the elements"} ${ids.map((id) => `"${id}"`).join(", ")}. ${visuals.map(elementList).join(" ")}`, isError: true };
+    }
+    const chosen = visual;
+    const found = ids.flatMap((id) => chosen.elements.find((element) => element.id === id) ?? []);
+    const unknown = ids.filter((id) => !chosen.elements.some((element) => element.id === id));
+    if (unknown.length > 0) {
+      return { text: `The visual of point ${chosen.pointIndex + 1} has no element ${unknown.map((id) => `"${id}"`).join(", ")}. ${elementList(chosen)}`, isError: true };
+    }
+
+    const where = `the visual of point ${chosen.pointIndex + 1}`;
+    const outcome = await send({ pointIndex: chosen.pointIndex, ids, text, time: pointingTime(this.context.timeline ?? null, chosen, ids, at) });
+    if (outcome === "no answer") return { text: "The question is no longer being answered, so nothing was pointed at.", isError: true };
+    if (outcome === "no page") return { text: "No page of the viewer is open right now, so nothing was shown.", isError: true };
+    if (outcome === "unconfirmed") return { text: `Sent to the viewer's page: the pointer on ${names(found)} in ${where}. The page did not confirm that it is on the screen.`, isError: false };
+    if (outcome.state === "playing") return { text: "The viewer's show is playing again, so nothing was pointed at.", isError: true };
+    if (outcome.state === "failed") return { text: `The viewer's page could not draw ${where}, so nothing was pointed at.`, isError: true };
+    const applied = found.filter((element) => outcome.applied.includes(element.id));
+    const skipped = found.filter((element) => !outcome.applied.includes(element.id));
+    if (applied.length === 0) return { text: `Nothing was pointed at: the picture does not draw ${names(skipped)} at the step the viewer sees.`, isError: true };
+    const rest = skipped.length > 0 ? ` Not pointed at, because the picture does not draw ${skipped.length === 1 ? "it" : "them"} at that step: ${names(skipped)}.` : "";
+    return { text: `The viewer now sees ${where} zoomed in on ${names(applied)}, with the pointer${text ? ` saying "${text}"` : ""}.${rest}`, isError: false };
+  }
+}
+
+function names(elements: VisualElement[]): string {
+  return elements.map((element) => `"${element.label}" (${element.id})`).join(", ");
+}
+
+function elementList(visual: ShowVisual): string {
+  return `The elements of the visual of point ${visual.pointIndex + 1}: ${visual.elements.map((element) => `${element.id} ("${element.label}")`).join(", ")}.`;
+}
+
+function pointsWithVisuals(visuals: ShowVisual[]): string {
+  return `The points that have one: ${visuals.map((visual) => visual.pointIndex + 1).join(", ")}.`;
 }
