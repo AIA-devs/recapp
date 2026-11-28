@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sceneOf, stepsOf, templateOf, titleOf, visualOf } from "../src/data/visual";
-import { sizeBox, viewFromRecord, viewQuery, defaultView } from "../src/state/viewParams";
+import { SIZES, sizeBox, viewFromRecord, viewQuery, defaultView, wantsRail } from "../src/state/viewParams";
 
 const scene = { version: 1, id: "a", template: "flow", title: "A", nodes: [{ id: "x", kind: "service", label: "X" }], steps: [{ say: "one" }, {}] };
 
@@ -38,8 +38,20 @@ describe("view settings in a link", () => {
     expect(viewFromRecord({ theme: "blue", size: "huge", rate: "7" })).toEqual({});
   });
 
+  it("reads the sizes of old and new links", () => {
+    expect(SIZES).toContain("full-width");
+    expect(viewFromRecord({ size: "fit" })).toEqual({ size: "fit" });
+    expect(viewFromRecord({ size: "full-width" })).toEqual({ size: "full-width" });
+    expect(viewQuery({ ...defaultView("light"), size: "full-width" })).toEqual({ theme: "light", size: "full-width" });
+  });
+
+  it("has the product's rail only in the usual view", () => {
+    expect(SIZES.filter(wantsRail)).toEqual(["fit"]);
+  });
+
   it("gives the box of a fixed size", () => {
     expect(sizeBox("fit")).toBeNull();
+    expect(sizeBox("full-width")).toBeNull();
     expect(sizeBox("1280x720")).toEqual({ width: 1280, height: 720 });
     expect(sizeBox("phone")).toEqual({ width: 366, height: 700 });
   });

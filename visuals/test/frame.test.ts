@@ -55,6 +55,27 @@ describe("frame facts of review round 4", () => {
     expect(frameAt(emails, 3, 8600 + 5100).packets.map((p) => p.key)).toEqual(["packet:2"]);
   });
 
+  it("a packet starts with the light of its first node rising and leaves the light of its last node for 300 ms after it arrives", () => {
+    const action = frameAt(databases, 2, 900);
+    expect(action.packets[0]?.lead).toBeCloseTo(100 / 300, 9);
+    expect(action.packets[0]?.tail).toBe(1);
+    expect(frameAt(databases, 2, 1100).packets[0]?.lead).toBe(1);
+    expect(frameAt(databases, 2, 1999).landings).toEqual([]);
+    const landed = frameAt(databases, 2, 2100);
+    expect(landed.packets).toEqual([]);
+    expect(landed.landings.map((p) => [p.key, p.fraction, p.opacity])).toEqual([["packet:0", 1, 0]]);
+    expect(landed.landings[0]?.tail).toBeCloseTo(2 / 3, 9);
+    expect(frameAt(databases, 2, 2300).landings).toEqual([]);
+    expect(frameAt(databases, 2, 2100, "reduced").landings).toEqual([]);
+  });
+
+  it("the light after an arrival follows the packet into its repeats", () => {
+    const repeat = frameAt(emails, 3, 6200 + 1200 + 150);
+    expect(repeat.packets.map((p) => p.key)).not.toContain("packet:0");
+    expect(repeat.landings.map((p) => p.key)).toEqual(["packet:0"]);
+    expect(repeat.landings[0]?.tail).toBeCloseTo(0.5, 9);
+  });
+
   it("flow-two-databases at step 2, 900 ms", () => {
     const frame = frameAt(databases, 2, 900);
     expect(frame.common.titles).toEqual([]);
