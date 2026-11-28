@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { buildTimeline, type Beat, type Point, type PointScene, type Presentation, type Snapshot } from "../presentation.js";
 import { diagramOf, frameAt, showOf, type SceneFrame } from "./frame.js";
 import { at, DIAGRAM, say, segmentOf } from "./testing.js";
-import { PLAY_WINDOW_MS, selectedElementOf, selectionAfter, selectionReportOf, VisualSelection, visualMove, visualStepAt } from "./visual.js";
+import { placeReportOf, PLAY_WINDOW_MS, selectedElementOf, selectionAfter, selectionReportOf, VisualPlace, VisualSelection, visualMove, visualStepAt } from "./visual.js";
 
 const show = (step: number): Beat => ({ kind: "show", text: `Step ${step + 1}`, action: "", find: "", role: "", query: "", value: "", step });
 const open: Beat = { kind: "do", text: "Open the board", action: "goto", find: "", role: "", query: "", value: "/" };
@@ -162,4 +162,34 @@ test("a report of the selection from the library is read field by field", () => 
     text: "y".repeat(4000),
   });
   assert.deepEqual(selectionReportOf({}), { items: [], openPath: [], text: "" });
+});
+
+test("the place in the visual belongs to its point, like the selection", () => {
+  const place = new VisualPlace();
+  let changes = 0;
+  place.subscribe(() => changes++);
+  const inside = { openPath: [{ id: "api", label: "Orders API" }], byViewer: true };
+  place.set(1, inside);
+  assert.deepEqual(place.at(1), inside);
+  assert.equal(place.at(0), null);
+  place.clear(0);
+  assert.deepEqual(place.at(1), inside);
+  place.clear();
+  assert.equal(place.at(1), null);
+  assert.equal(changes, 2);
+});
+
+test("a place from the library is read field by field, and no open node is no place", () => {
+  assert.deepEqual(placeReportOf({ sceneId: "s", step: 2, openPath: [{ id: "api", label: "Orders API" }, { id: "queue" }, { label: "x" }, "db"], byViewer: true, text: "Inside." }), {
+    openPath: [
+      { id: "api", label: "Orders API" },
+      { id: "queue", label: "queue" },
+      { id: "db", label: "db" },
+    ],
+    byViewer: true,
+  });
+  assert.deepEqual(placeReportOf({ openPath: [{ id: "api", label: "Orders API" }] }), { openPath: [{ id: "api", label: "Orders API" }], byViewer: false });
+  assert.equal(placeReportOf({ openPath: [], byViewer: true }), null);
+  assert.equal(placeReportOf(null), null);
+  assert.equal(placeReportOf("api"), null);
 });
