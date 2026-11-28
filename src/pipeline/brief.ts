@@ -1,19 +1,43 @@
+import { fromPerson } from "../agents/automatic.js";
 import type { UserRequest } from "../agents/types.js";
 import { BRIEF_SCHEMA, type Brief } from "../recap.js";
 import type { Stage } from "./index.js";
 import { languageRule } from "./language.js";
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+export const SHOWN_CHARACTERS = 300;
 
-function prompt(requests: UserRequest[], language: string | null): string {
-  const messages = requests.map((request) => `[${request.index}] ${request.text}`).join("\n\n");
+export type BriefAnswer = Brief & { notWrittenByPerson: number[] };
+
+export const BRIEF_ANSWER_SCHEMA = {
+  ...BRIEF_SCHEMA,
+  required: ["notWrittenByPerson", ...BRIEF_SCHEMA.required],
+  properties: { notWrittenByPerson: { type: "array", items: { type: "integer" } }, ...BRIEF_SCHEMA.properties },
+} as const;
+
+export function beginning(text: string, limit = SHOWN_CHARACTERS): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  if (flat.length <= limit) return flat;
+  const cut = flat.slice(0, limit);
+  const space = cut.lastIndexOf(" ");
+  const head = (space > limit * 0.6 ? cut.slice(0, space) : cut).trimEnd();
+  return `${head} […${flat.length - head.length} more characters]`;
+}
+
+export function messageList(requests: UserRequest[], limit = SHOWN_CHARACTERS): string {
+  return requests.map((request) => `[${request.index}] ${beginning(request.text, limit)}`).join("\n\n");
+}
+
+export function prompt(requests: UserRequest[], language: string | null): string {
   return `RECAPP is preparing a recap of this thread for the person you worked with. They started it themselves from this thread. They will go through the recap instead of reading the whole conversation, so it has to let them see what they asked for, what they got, and where the two differ.
 
-Below are the messages they wrote in this thread, numbered. Use these numbers in "sourceMessages" and "shows" to point at what they asked.
+Below are the user turns of this thread, numbered. Each is shown only by its beginning, enough to recognise it: the whole text is in this conversation above. Use these numbers in "sourceMessages" and "shows" to point at what they asked.
 
 <user_messages>
-${messages}
+${messageList(requests)}
 </user_messages>
+
+Most of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", and leave them out of "sourceMessages", "shows" and the requests: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.
 
 Fill in the recap from what happened in this thread:
 
@@ -28,6 +52,19 @@ Fill in the recap from what happened in this thread:
 ${languageRule(language)} Be exact about what was not done or not checked: a recap that hides it is useless to them. You can read files in the project to confirm details. Do not change anything.`;
 }
 
+export function onlyPerson(brief: Brief, dropped: readonly number[]): Brief {
+  const gone = new Set(dropped);
+  return {
+    ...brief,
+    items: brief.items.map((item) => ({ ...item, sourceMessages: item.sourceMessages.filter((index) => !gone.has(index)) })),
+    demo: brief.demo.map((scene) => ({ ...scene, shows: scene.shows.filter((index) => !gone.has(index)) })),
+  };
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
 export const brief: Stage = {
   name: "brief",
 
@@ -37,15 +74,20 @@ export const brief: Stage = {
     const idle = await adapter.waitUntilIdle(recap.session, IDLE_TIMEOUT_MS);
     if (!idle) throw new Error("The thread is still working. Start RECAPP again when it has finished.");
 
-    recap.requests = await adapter.userRequests(recap.session);
-    if (recap.requests.length === 0) throw new Error("No requests from the user were found in this thread");
+    const turns = await adapter.userRequests(recap.session);
+    if (turns.length === 0) throw new Error("No requests from the user were found in this thread");
 
-    await context.note(`Copying the thread and reading it: ${recap.requests.length} messages from the user`);
-    const answer = await adapter.ask<Brief>(recap.session, prompt(recap.requests, recap.options.language), BRIEF_SCHEMA, {
+    await context.note(`Copying the thread and reading it: ${plural(turns.length, "message", "messages")} from the user. A long thread takes ten minutes or more.`);
+    const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language), BRIEF_ANSWER_SCHEMA, {
       model: recap.options.model ?? undefined,
     });
-    recap.brief = answer.data;
+    const { notWrittenByPerson, ...written } = answer.data;
+    const person = fromPerson(turns, Array.isArray(notWrittenByPerson) ? notWrittenByPerson : []);
+    recap.requests = person.kept;
+    recap.brief = onlyPerson(written, person.dropped);
     recap.copyId = answer.copyId;
-    await context.note(`Read in ${Math.round(answer.durationMs / 1000)} s`);
+    const left = person.dropped.length > 0 ? `, ${plural(person.dropped.length, "message", "messages")} that the person did not write left out` : "";
+    const ignored = person.ignored ? ", the copy said no message was the person's, so all are kept" : "";
+    await context.note(`Read in ${Math.round(answer.durationMs / 1000)} s: ${plural(person.kept.length, "message", "messages")} from the person${left}${ignored}`);
   },
 };

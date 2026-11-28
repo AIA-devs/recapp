@@ -6,6 +6,7 @@ import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import type { Recap } from "../recap.js";
 import { checkAccess } from "./access.js";
+import { automaticProblems, withAutomaticTurns } from "./automatic.js";
 import { checkAsk } from "./ask.js";
 import { checkAskUi } from "./ask-ui.js";
 import { recapProblems, recapWarnings } from "./checks.js";
@@ -309,6 +310,8 @@ async function main(summary: Summary): Promise<void> {
     summary.sessionId = thread.sessionId;
     summary.cwd = thread.cwd;
 
+    const automatic = await withAutomaticTurns(thread, values.model, (line) => log(`thread: ${line}`));
+
     await resetDemoData(thread);
     log("Demo data reset to its seed");
 
@@ -318,7 +321,7 @@ async function main(summary: Summary): Promise<void> {
     log(`RECAPP process ${recapp.child.pid} listening on 127.0.0.1:${port}, RECAPP_HOME=${home}`);
 
     const recapStarted = Date.now();
-    const id = await startRecap(recapp, thread, values.model);
+    const id = await startRecap(recapp, automatic.thread, values.model);
     summary.recapId = id;
     const { recap, timedOut } = await waitForRecap(recapp, id);
     summary.seconds.recap = Math.round((Date.now() - recapStarted) / 1000);
@@ -328,6 +331,7 @@ async function main(summary: Summary): Promise<void> {
     if (timedOut) problems.push(`The recap was not ready within ${timeoutMinutes} minutes`);
     const english = !values.language || /^english$/i.test(values.language);
     problems.push(...recapProblems(recap, { requests: thread.messages.length, english }), ...(await snapshotFileProblems(recap)));
+    problems.push(...automaticProblems(recap, automatic.turns));
     warnings.push(...recapWarnings(recap));
     if (problems.length > 0) {
       log(`The recap is ${recap.status}.\n${await failureReport(recap, recapp)}`);

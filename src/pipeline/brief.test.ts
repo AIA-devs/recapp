@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Brief } from "../recap.js";
+import { BRIEF_ANSWER_SCHEMA, beginning, messageList, onlyPerson, prompt } from "./brief.js";
+
+const pasted = `[27/11/2026, 20:23:37] Kote: Team members:\n\n${"Konstantine said the demo has to run offline. ".repeat(250)}`;
+
+test("shows a long message by its beginning only", () => {
+  const shown = beginning(pasted);
+  assert.ok(shown.length < 360, `shown ${shown.length} characters`);
+  assert.ok(shown.startsWith("[27/11/2026, 20:23:37] Kote: Team members: Konstantine said"));
+  const rest = Number(/\[…(\d+) more characters\]$/.exec(shown)?.[1]);
+  const flat = pasted.replace(/\s+/g, " ").trim();
+  assert.equal(shown.length - ` […${rest} more characters]`.length + rest, flat.length);
+});
+
+test("shows a short message whole", () => {
+  assert.equal(beginning("Make the button\n  blue"), "Make the button blue");
+});
+
+test("cuts a word only when there is no space to cut at", () => {
+  assert.equal(beginning("x".repeat(400), 300), `${"x".repeat(300)} […100 more characters]`);
+});
+
+test("lists every message with its number and keeps the prompt short", () => {
+  const requests = [
+    { index: 1, text: pasted, timestamp: null },
+    { index: 2, text: "Ну че там все в порядке? Работа идет", timestamp: null },
+    { index: 7, text: pasted, timestamp: null },
+  ];
+  const list = messageList(requests);
+  assert.match(list, /^\[1\] \[27\/11\/2026/);
+  assert.match(list, /\n\n\[2\] Ну че там все в порядке\? Работа идет\n\n\[7\] /);
+  const text = prompt(requests, null);
+  assert.ok(text.length < 6000, `the prompt is ${text.length} characters for ${pasted.length * 2} characters of messages`);
+  assert.match(text, /notWrittenByPerson/);
+});
+
+test("asks for the list of messages the person did not write before the brief", () => {
+  assert.equal(BRIEF_ANSWER_SCHEMA.required[0], "notWrittenByPerson");
+  assert.deepEqual(Object.keys(BRIEF_ANSWER_SCHEMA.properties)[0], "notWrittenByPerson");
+  assert.ok(BRIEF_ANSWER_SCHEMA.required.includes("items"));
+});
+
+test("takes the messages the person did not write out of the brief", () => {
+  const brief: Brief = {
+    title: "t",
+    summary: "s",
+    items: [
+      { request: "Voting", sourceMessages: [1, 4], status: "done", result: "r", evidence: "e" },
+      { request: "Review", sourceMessages: [4], status: "done", result: "r", evidence: "e" },
+    ],
+    decisions: [],
+    run: { kind: "none", install: "", start: "", url: "", portEnv: "", notes: "" },
+    demo: [{ title: "Vote", shows: [4, 2], steps: [] }],
+    questions: [],
+    risks: [],
+  };
+  const cleaned = onlyPerson(brief, [4]);
+  assert.deepEqual(
+    cleaned.items.map((item) => item.sourceMessages),
+    [[1], []],
+  );
+  assert.deepEqual(cleaned.demo[0]?.shows, [2]);
+  assert.deepEqual(brief.items[0]?.sourceMessages, [1, 4]);
+});

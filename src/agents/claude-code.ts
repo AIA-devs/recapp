@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { withoutSessionVars } from "../env.js";
+import { isAutomatic } from "./automatic.js";
 import { ClaudeStreamParser } from "./claude-stream.js";
 import type { AgentAdapter, AskOptions, AskResult, SessionRef, StreamOptions, StreamResult, ToolServer, UserRequest } from "./types.js";
 
@@ -67,7 +68,7 @@ function isToolResult(entry: Entry): boolean {
 function requestText(entry: Entry): string | null {
   if (entry.type !== "user" || entry.isMeta || entry.isCompactSummary || isToolResult(entry)) return null;
   const text = plainText(entry.message?.content).replace(WRAPPER_BLOCKS, "").trim();
-  if (text === "" || INTERRUPTED.test(text)) return null;
+  if (text === "" || INTERRUPTED.test(text) || isAutomatic(text)) return null;
   return text;
 }
 

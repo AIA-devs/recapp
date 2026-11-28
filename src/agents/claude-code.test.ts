@@ -55,6 +55,32 @@ test("keeps only what the user wrote", async () => {
   assert.equal(requests[0]?.timestamp, "2026-01-01T00:00:00Z");
 });
 
+test("drops the turns a harness or RECAPP sent and numbers the rest", async () => {
+  await transcript([
+    user("Build a signup page"),
+    assistant("end_turn"),
+    user(
+      "Delegated task node:delegated-task:command%3Amcp%3A0151610f-020d-4f74-839f-ad341a64cb71%3Adelegate-task%3A8cb9a559-9a34-4c81-bfde-81e128c82aa2 (S1 · Demo project) [completed]:\nS1 is done.",
+    ),
+    assistant("end_turn"),
+    user("RECAPP is preparing a recap of this thread for the person you worked with. They started it themselves from this thread."),
+    assistant("end_turn"),
+    user("Scheduled check, every 30 minutes. Read docs/PLAN.md and docs/STATUS.md and compare them with what is really happening."),
+    assistant("end_turn"),
+    user([{ type: "text", text: "Ну че там все в порядке? Работа идет" }]),
+    assistant("end_turn"),
+  ]);
+  const requests = await claudeCode.userRequests(session);
+  assert.deepEqual(
+    requests.map((request) => [request.index, request.text.slice(0, 20)]),
+    [
+      [1, "Build a signup page"],
+      [2, "Scheduled check, eve"],
+      [3, "Ну че там все в поря"],
+    ],
+  );
+});
+
 test("reports a finished turn as idle", async () => {
   await transcript([user("Do it"), assistant("end_turn")]);
   assert.equal(await claudeCode.waitUntilIdle(session, 6000), true);
