@@ -54,7 +54,7 @@ function pillOf(state: StageState): Pill | null {
     case "waking":
       return { text: "Live page starting", short: "Starting", tone: "busy", action: "open", title: "The product and a browser are starting in the background" };
     case "restoring":
-      return { text: "Live page restoring", short: "Restoring", tone: "busy", action: "open", title: "The live page is being brought to a moment of the show" };
+      return { text: "Live page following the show", short: "Following", tone: "busy", action: "open", title: "The live page is being brought to the moment on screen" };
     case "ready":
       if (status.offScript) {
         return { text: "The live page is off the show · show it", short: "Off the show", tone: "idle", action: "show", title: "The live page was changed after the show's last snapshot. Click to see it as it is." };
@@ -81,12 +81,18 @@ function goingDetail(state: StageState): string {
   }
 }
 
+function atSnapshot(state: StageState): boolean {
+  const status = state.status;
+  return status?.state === "ready" && state.target !== null && status.snapshotId === state.target && !status.offScript;
+}
+
 function coverOf(state: StageState, steps: readonly ShowStep[]): Cover | null {
   const status = state.status;
   if (state.mode === "going") {
     if (state.phase === "stopped") {
       return { kind: "stopped", title: "The live page could not be opened", detail: state.problem ?? NOT_THERE, progress: null, note: null, action: "Try again" };
     }
+    if (atSnapshot(state)) return null;
     return {
       kind: "going",
       title: "Opening the live page",

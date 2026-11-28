@@ -295,6 +295,37 @@ test("a reset that fails is told with its exit code, never with what it printed,
   await unlucky.sleep();
 });
 
+test("following the show wakes the session and keeps the page at the snapshot on screen, one step at a time", { skip }, async () => {
+  const live = session();
+  const asked = live.follow(1);
+  assert.notEqual(asked.state, "asleep", "following wakes a sleeping session");
+  await until("the page at snapshot 1", () => live.status().state === "ready" && live.status().snapshotId === 1);
+  const origin = originOf(live);
+  assert.equal(await count(origin), 1);
+  live.follow(2);
+  await until("the page at snapshot 2", () => live.status().state === "ready" && live.status().snapshotId === 2);
+  assert.equal(await count(origin), 2, "following one snapshot on plays one action");
+  assert.equal(live.follow(2).snapshotId, 2, "following the snapshot the page is at plays nothing");
+  assert.equal(await count(origin), 2);
+  live.follow(9);
+  await pause(200);
+  assert.equal(live.status().snapshotId, 2, "a snapshot the show does not have is not followed");
+});
+
+test("following leaves the page alone while somebody watches it or the copy has just acted on it", { skip }, async () => {
+  const live = session();
+  await live.restore(1);
+  const watcher = watching(live);
+  live.follow(2);
+  await pause(400);
+  assert.equal(live.status().snapshotId, 1, "a page somebody watches is not moved by the show");
+  watcher.leave();
+  await live.act(ADD);
+  live.follow(2);
+  await pause(400);
+  assert.deepEqual([live.status().snapshotId, live.status().offScript], [1, true], "a page the copy just acted on is not moved by the show");
+});
+
 test("restore, act, look and screenshot each wake a sleeping session and wait until it is ready", { skip }, async () => {
   const live = session();
   const done = await live.act(OPEN);
