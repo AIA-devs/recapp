@@ -1,7 +1,7 @@
 import type { CameraRegion } from "../../core/frame.js";
 import { mix } from "../../core/frame.js";
 import { MARKS, type Mark } from "../../core/schema.js";
-import type { CameraState, Cover, Framing, Obstacles, Rect, SceneView, ViewAt, ViewEnv } from "../../core/template.js";
+import type { CameraState, Cover, Framing, Obstacles, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, union, type Point } from "../../layout/geometry.js";
 import { badgeWidthFor, BadgeSlot, dimOpacity, GLYPH_HALF, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
 import { baselineOffset } from "../../render/fonts.js";
@@ -11,7 +11,7 @@ import { TextBlock } from "../../render/text.js";
 import type { TableEngine } from "./engine.js";
 import type { CellFrame, ObjectFrame, TableFrame } from "./frame.js";
 import { BOX, layoutAspect, TABLE_TEXT, TableSizes, valueRoom, valueStyle, valueText, valueWidth, type ColumnBox, type RowBox, type TableBox, type TableLayout } from "./layout.js";
-import type { TableModel } from "./model.js";
+import { cellId, type TableModel } from "./model.js";
 import type { TableState } from "./state.js";
 import type { CellValue } from "./types.js";
 
@@ -654,6 +654,29 @@ export class TableView implements SceneView<TableFrame> {
     for (const parts of this.parts.values()) {
       out.push(...parts.frame.covers());
       for (const view of [...parts.columns, ...parts.rows, ...parts.cells]) out.push(...view.covers());
+    }
+    return out;
+  }
+
+  shapes(at: ViewAt<TableFrame>): Shape[] {
+    const state = this.state(at.step);
+    const frame = at.frame;
+    const out: Shape[] = [];
+    for (const [id, parts] of this.parts) {
+      if (!state.drawn.has(id)) continue;
+      const box = parts.box;
+      const size = frame ? extent(box, (row) => frame.rows.get(row) ?? 0, (column) => frame.columns.get(column) ?? 0) : this.extentAt(box, state);
+      out.push({ id, form: "body", rect: { x: box.x, y: box.y, width: size.width, height: size.height }, radius: BOX.radius });
+      const top = box.y + BOX.title;
+      const bottom = box.y + size.height - BOX.bottom;
+      for (const column of box.columns) if (state.drawn.has(column.global)) out.push({ id: column.global, form: "inset", rect: { x: box.x + column.x, y: top, width: column.width, height: Math.max(0, bottom - top) } });
+      for (const row of box.rows) if (state.drawn.has(row.global)) out.push({ id: row.global, form: "inset", rect: { x: box.x, y: box.y + row.y, width: size.width, height: BOX.row } });
+      for (const row of box.rows) {
+        for (const column of box.columns) {
+          const cell = cellId(id, row.id, column.id);
+          if (state.drawn.has(cell)) out.push({ id: cell, form: "inset", rect: { x: box.x + column.x, y: box.y + row.y, width: column.width, height: BOX.row } });
+        }
+      }
     }
     return out;
   }

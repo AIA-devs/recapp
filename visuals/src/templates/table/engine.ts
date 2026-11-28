@@ -1,20 +1,24 @@
 import type { Motion } from "../../core/frame.js";
 import { StepMachine } from "../../core/machine.js";
+import type { SelectionSource } from "../../core/selection.js";
 import type { SceneEngine, ViewEnv } from "../../core/template.js";
 import type { ActionSeed, StepTimeline } from "../../core/timeline.js";
 import { computeTableFrame, settledTableFrame, type TableFrame, type TableMachine } from "./frame.js";
 import { TableModel } from "./model.js";
 import { tableHooks, type TableState } from "./state.js";
+import { tableSelection } from "./select.js";
 import type { TableScene } from "./types.js";
 import { TableView } from "./view.js";
 
 export class TableEngine implements SceneEngine<TableFrame> {
   readonly model: TableModel;
   readonly machine: TableMachine;
+  readonly selection: SelectionSource<TableFrame>;
 
   constructor(readonly scene: TableScene) {
     this.model = new TableModel(scene);
     this.machine = new StepMachine(this.model.index, scene.steps, tableHooks(this.model));
+    this.selection = tableSelection(this);
   }
 
   get stepCount(): number {
