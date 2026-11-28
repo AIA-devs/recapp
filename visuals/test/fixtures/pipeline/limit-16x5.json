@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "hard-limits",
+  "template": "pipeline",
+  "title": "A data import at the hard limits: sixteen stages in five lanes",
+  "item": "Import batch 2026-11-28",
+  "lanes": [
+    { "id": "client", "label": "Browser" },
+    { "id": "api", "label": "API" },
+    { "id": "queue", "label": "Queue" },
+    { "id": "worker", "label": "Worker" },
+    { "id": "db", "label": "Database" }
+  ],
+  "stages": [
+    { "id": "pick", "label": "Pick the file", "lane": "client" },
+    { "id": "upload", "label": "Upload", "lane": "client" },
+    { "id": "accept", "label": "Accept", "lane": "api" },
+    { "id": "store", "label": "Store raw file", "lane": "db" },
+    { "id": "enqueue", "label": "Enqueue", "lane": "queue" },
+    { "id": "claim", "label": "Claim the job", "lane": "worker" },
+    { "id": "parse", "label": "Parse CSV", "lane": "worker" },
+    { "id": "validate", "label": "Validate rows", "lane": "worker" },
+    { "id": "dedupe", "label": "Drop duplicates", "lane": "worker", "change": "added" },
+    { "id": "write", "label": "Write rows", "lane": "db" },
+    { "id": "index", "label": "Rebuild index", "lane": "db" },
+    { "id": "report", "label": "Build report", "lane": "worker" },
+    { "id": "ack", "label": "Ack the job", "lane": "queue" },
+    { "id": "notify", "label": "Notify", "lane": "api" },
+    { "id": "poll", "label": "Poll status", "lane": "client" },
+    { "id": "show", "label": "Show result", "lane": "client" }
+  ],
+  "steps": [
+    { "say": "An import passes sixteen stages in five places." },
+    { "say": "The browser uploads the file.", "at": "upload" },
+    { "say": "The worker claims the job.", "at": "claim", "camera": ["enqueue", "claim", "parse"] },
+    { "say": "Duplicates are dropped: this is new.", "at": "dedupe", "pulse": ["dedupe"], "camera": ["validate", "dedupe", "write"] },
+    { "say": "The rows are written.", "at": "index", "camera": "all" },
+    { "say": "The browser shows the result.", "at": "end" }
+  ]
+}
