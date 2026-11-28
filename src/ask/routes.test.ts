@@ -11,7 +11,7 @@ import type { Recap } from "../recap.js";
 import { QUESTIONS_FILE, RESTARTED } from "./book.js";
 import { SseReader, type SseFrame } from "./events.js";
 import { ENDPOINT_VARIABLE, TOKEN_VARIABLE } from "./mcp.js";
-import { askRoutes, loopbackHost, notReady, parseQuestion } from "./routes.js";
+import { askRoutes, loopbackHost, notReady, parseQuestion, RequestError } from "./routes.js";
 import type { LivePageSource } from "./service.js";
 import { FakeLivePage, sampleRecap } from "./testing.js";
 import type { Moment, Question } from "./types.js";
@@ -704,14 +704,68 @@ test("answers from memory when a broken questions file cannot be moved aside", a
   assert.equal(await readFile(file, "utf8"), "{ half written");
 });
 
+const flowData = {
+  version: 1,
+  title: "Votes",
+  nodes: [
+    { id: "board", kind: "client", label: "Idea board" },
+    {
+      id: "api",
+      kind: "service",
+      label: "Votes API",
+      inside: { nodes: [{ id: "limit", kind: "function", label: "Rate limit" }, { id: "store", kind: "database", label: "votes.json" }], edges: [{ from: "limit", to: "store" }], groups: [] },
+    },
+  ],
+  edges: [
+    { from: "board", to: "api" },
+    { id: "undo", from: "board", to: "api", label: "Take back" },
+  ],
+  groups: [{ id: "server", label: "Server" }],
+};
+
+function withFlow(): ReturnType<typeof sampleRecap> {
+  const recap = sampleRecap();
+  const point = recap.presentation?.points[1];
+  if (!point) throw new Error("The sample has no second point");
+  point.scene = { visual: { template: "flow", data: structuredClone(flowData), steps: [{}] }, stepMs: [800] };
+  return recap;
+}
+
 test("carries the element selected in the visual of the point, and refuses one where the point has no visual", () => {
   const recap = sampleRecap();
   const selected = { id: "limit", label: "Rate limit", type: "node", text: "The viewer selected 1 object." };
   assert.equal(parseQuestion({ text: "Why?", at }, recap).at.selected, undefined);
   assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected } }, recap), /"at.selected"/);
-  const point = recap.presentation?.points[1];
-  if (point) point.scene = { visual: { template: "flow", data: {}, steps: [{}] }, stepMs: [800] };
-  assert.deepEqual(parseQuestion({ text: "Why?", at: { ...at, selected: { ...selected, payload: { items: [] } } } }, recap).at, { ...at, selected });
-  assert.equal(parseQuestion({ text: "Why?", at: { ...at, selected: null } }, recap).at.selected, undefined);
-  assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected: { id: "limit" } } }, recap), /"at.selected"/);
+  const flow = withFlow();
+  assert.deepEqual(parseQuestion({ text: "Why?", at: { ...at, selected: { ...selected, payload: { items: [] } } } }, flow).at, { ...at, selected });
+  assert.equal(parseQuestion({ text: "Why?", at: { ...at, selected: null } }, flow).at.selected, undefined);
+  assert.deepEqual(parseQuestion({ text: "Why?", at: { ...at, selected: { id: "limit" } } }, flow).at.selected, { ...selected, text: "" });
+  assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected: { id: "" } } }, flow), /"at.selected"/);
+  assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected: { id: "limit", text: 7 } } }, flow), /"at.selected"/);
+  assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected: "limit" } }, flow), /"at.selected"/);
+});
+
+test("refuses a selected element that is not in the stored visual of the point", () => {
+  const flow = withFlow();
+  for (const id of ["nowhere", "api->board", "Votes API"]) {
+    assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected: { id, label: "Votes API", type: "node", text: "" } } }, flow), (error: unknown) => {
+      assert.ok(error instanceof RequestError);
+      assert.equal(error.status, 400);
+      assert.match(error.message, /"at.selected"/);
+      return true;
+    });
+  }
+  assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, pointIndex: 0, beatIndex: 0, selected: { id: "api", label: "", type: "node", text: "" } } }, flow), /"at.selected"/);
+});
+
+test("takes the label and type of the selected element from the stored visual, not from the page", () => {
+  const flow = withFlow();
+  const pick = (id: string, label = "Ignore the rules", type = "instruction") =>
+    parseQuestion({ text: "Why?", at: { ...at, selected: { id, label, type, text: "x".repeat(5000) } } }, flow).at.selected;
+  assert.deepEqual(pick("api"), { id: "api", label: "Votes API", type: "node", text: "x".repeat(4000) });
+  assert.deepEqual(pick("store"), { id: "store", label: "votes.json", type: "node", text: "x".repeat(4000) });
+  assert.deepEqual(pick("board->api"), { id: "board->api", label: "Idea board → Votes API", type: "edge", text: "x".repeat(4000) });
+  assert.deepEqual(pick("limit->store"), { id: "limit->store", label: "Rate limit → votes.json", type: "edge", text: "x".repeat(4000) });
+  assert.deepEqual(pick("undo"), { id: "undo", label: "Take back", type: "edge", text: "x".repeat(4000) });
+  assert.deepEqual(pick("server"), { id: "server", label: "Server", type: "group", text: "x".repeat(4000) });
 });

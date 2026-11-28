@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { forwarded, fromThisMachine } from "../access.js";
 import { adapterFor as defaultAdapterFor } from "../agents/index.js";
 import type { AgentAdapter } from "../agents/types.js";
-import { selectedElementOf } from "../player/visual.js";
+import type { SelectedElement } from "../player/visual.js";
 import type { Recap } from "../recap.js";
 import { livePage } from "./live.js";
 import { AskService, TooMany, type LivePageSource, type RecapSource } from "./service.js";
@@ -11,6 +11,7 @@ import type { Moment } from "./types.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_QUESTION_CHARS = 4000;
+const MAX_DESCRIPTION_CHARS = 4000;
 const QUESTIONS = /^\/api\/recaps\/([a-f0-9]{8})\/questions$/;
 const EVENTS = /^\/api\/recaps\/([a-f0-9]{8})\/events$/;
 const TOOLS = /^\/internal\/recaps\/([a-f0-9]{8})\/questions\/([a-f0-9]{12})\/tools$/;
@@ -59,6 +60,53 @@ function isIndex(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
+type Entry = Record<string, unknown>;
+
+function entries(value: unknown): Entry[] {
+  return Array.isArray(value) ? value.filter((item): item is Entry => typeof item === "object" && item !== null && !Array.isArray(item)) : [];
+}
+
+function levelsOf(level: Entry): Entry[] {
+  const nested = entries(level.nodes).flatMap((node) => (typeof node.inside === "object" && node.inside !== null && !Array.isArray(node.inside) ? levelsOf(node.inside as Entry) : []));
+  return [level, ...nested];
+}
+
+function words(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value : null;
+}
+
+function sceneElement(data: Entry, id: string): { label: string; type: "node" | "edge" | "group" } | null {
+  const levels = levelsOf(data);
+  const labels = new Map<string, string>();
+  for (const node of levels.flatMap((level) => entries(level.nodes))) {
+    if (typeof node.id === "string" && !labels.has(node.id)) labels.set(node.id, words(node.label) ?? node.id);
+  }
+  const node = labels.get(id);
+  if (node !== undefined) return { label: node, type: "node" };
+  for (const edge of levels.flatMap((level) => entries(level.edges))) {
+    if (typeof edge.from !== "string" || typeof edge.to !== "string") continue;
+    const edgeId = typeof edge.id === "string" ? edge.id : `${edge.from}->${edge.to}`;
+    if (edgeId !== id) continue;
+    return { label: words(edge.label) ?? `${labels.get(edge.from) ?? edge.from} → ${labels.get(edge.to) ?? edge.to}`, type: "edge" };
+  }
+  for (const group of levels.flatMap((level) => entries(level.groups))) {
+    if (group.id === id) return { label: words(group.label) ?? id, type: "group" };
+  }
+  return null;
+}
+
+function selectedOf(raw: unknown, data: Entry | null): SelectedElement {
+  const value = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  if (typeof value.id !== "string" || value.id === "" || (value.text !== undefined && typeof value.text !== "string")) {
+    throw new RequestError(400, '"at.selected" must be an element of the visual of that point, with its "id" and "text"');
+  }
+  if (!data) throw new RequestError(400, '"at.selected" was sent, but that point has no visual');
+  const found = sceneElement(data, value.id);
+  if (!found) throw new RequestError(400, '"at.selected" is not an element of the visual of that point');
+  const text = typeof value.text === "string" ? value.text.slice(0, MAX_DESCRIPTION_CHARS) : "";
+  return { id: value.id, label: found.label, type: found.type, text };
+}
+
 export function parseQuestion(body: unknown, recap: Recap): { text: string; at: Moment } {
   const raw = (typeof body === "object" && body !== null ? body : {}) as { text?: unknown; at?: unknown };
   if (typeof raw.text !== "string" || raw.text.trim() === "") throw new RequestError(400, 'The question needs a "text"');
@@ -77,10 +125,8 @@ export function parseQuestion(body: unknown, recap: Recap): { text: string; at: 
     throw new RequestError(400, '"at.snapshotId" must be a snapshot of the recap or null');
   }
   const url = at.snapshotId === null ? null : (recap.snapshots.find((snapshot) => snapshot.id === at.snapshotId)?.url ?? null);
-  const selected = at.selected === undefined || at.selected === null ? null : selectedElementOf(at.selected);
-  if ((at.selected !== undefined && at.selected !== null && !selected) || (selected && !points[at.pointIndex]?.scene)) {
-    throw new RequestError(400, '"at.selected" must be an element of the visual of that point, with "id", "label", "type" and "text"');
-  }
+  const data = points[at.pointIndex]?.scene?.visual.data ?? null;
+  const selected = at.selected === undefined || at.selected === null ? null : selectedOf(at.selected, data);
   return {
     text,
     at: { time: Math.min(duration, Math.max(0, Math.round(at.time))), pointIndex: at.pointIndex, beatIndex: at.beatIndex, snapshotId: at.snapshotId, url, ...(selected ? { selected } : {}) },
