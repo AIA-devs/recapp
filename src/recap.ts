@@ -53,6 +53,21 @@ export interface RecapScope {
   requests: string[];
 }
 
+export interface NarrationClip {
+  pointIndex: number;
+  beatIndex: number;
+  file: string;
+  durationMs: number;
+}
+
+export interface Narration {
+  provider: string;
+  model: string;
+  voiceId: string;
+  characters: number;
+  clips: NarrationClip[];
+}
+
 export interface Recap {
   id: string;
   createdAt: string;
@@ -68,6 +83,7 @@ export interface Recap {
   failures: Failure[];
   timeline: Timeline | null;
   scope?: RecapScope | null;
+  narration?: Narration | null;
 }
 
 export type RecapStatus = "preparing" | "ready" | "failed";

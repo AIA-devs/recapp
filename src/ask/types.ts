@@ -16,6 +16,12 @@ export interface QuestionAction {
   snapshotFile: string | null;
 }
 
+export interface SpokenPart {
+  file: string;
+  durationMs: number;
+  text: string;
+}
+
 export interface Question {
   id: string;
   text: string;
@@ -25,6 +31,7 @@ export interface Question {
   answer: string;
   actions: QuestionAction[];
   error: string | null;
+  speech?: SpokenPart[];
 }
 
 export interface AnswerDelta {
