@@ -14,6 +14,7 @@ export interface SpeakOptions {
 export interface TranscribeOptions {
   mimeType: string;
   language?: string | null;
+  keyTerms?: readonly string[];
   signal?: AbortSignal;
 }
 

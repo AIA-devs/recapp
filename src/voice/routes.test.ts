@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, test } from "node:test";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { sampleRecap } from "../ask/testing.js";
+import type { Recap } from "../recap.js";
 import { fakeVoice } from "./fake.js";
+import { HEARD_KEPT, heardFolder } from "./heard.js";
 import { MAX_RECORDING_BYTES, recordingType, voiceRoutes } from "./routes.js";
 import type { VoiceProvider } from "./types.js";
 
@@ -14,8 +20,8 @@ after(() => {
   }
 });
 
-async function setup(voice: () => Promise<VoiceProvider | null>, clock?: () => number) {
-  const routes = voiceRoutes({ store: { get: (id) => (id === "abcd1234" ? {} : null) }, voice, now: clock });
+async function setup(voice: () => Promise<VoiceProvider | null>, clock?: () => number, debug?: { home: string }, recap: Recap = sampleRecap()) {
+  const routes = voiceRoutes({ store: { get: (id) => (id === "abcd1234" ? recap : null) }, voice, now: clock, debug: () => debug !== undefined, home: debug?.home });
   const server = createServer((req, res) => {
     void routes(req, res).then((handled) => {
       if (!handled) {
@@ -43,11 +49,11 @@ test("availability says which voice is set up", async () => {
 });
 
 test("a recording is transcribed by the provider", async () => {
-  const seen: { bytes: number; mimeType: string }[] = [];
+  const seen: { bytes: number; mimeType: string; language?: string | null; keyTerms?: readonly string[] }[] = [];
   const provider: VoiceProvider = {
     ...fakeVoice({}),
     async transcribe(audio, options) {
-      seen.push({ bytes: audio.length, mimeType: options.mimeType });
+      seen.push({ bytes: audio.length, mimeType: options.mimeType, language: options.language, keyTerms: options.keyTerms });
       return { text: "  Why three votes?  ", language: "en" };
     },
   };
@@ -55,7 +61,7 @@ test("a recording is transcribed by the provider", async () => {
   const response = await send(recording, "audio/webm;codecs=opus");
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { text: "Why three votes?", language: "en" });
-  assert.deepEqual(seen, [{ bytes: 2000, mimeType: "audio/webm" }]);
+  assert.deepEqual(seen, [{ bytes: 2000, mimeType: "audio/webm", language: "en", keyTerms: ["Dark mode", "Where things stand", "Taking a vote back", "Voting on the idea board"] }]);
 });
 
 test("only the four recording types are taken", async () => {
@@ -114,4 +120,40 @@ test("a request from another site is refused, other methods too", async () => {
   const { send, base } = await setup(async () => fakeVoice({}));
   assert.equal((await send(recording, "audio/wav", { origin: "http://evil.example" })).status, 403);
   assert.equal((await fetch(`${base}/abcd1234/voice/transcribe`)).status, 405);
+});
+
+test("the language of the recap goes to the provider", async () => {
+  const languages: (string | null | undefined)[] = [];
+  const provider: VoiceProvider = {
+    ...fakeVoice({}),
+    async transcribe(_audio, options) {
+      languages.push(options.language);
+      return { text: "Why?", language: "en" };
+    },
+  };
+  const english = sampleRecap();
+  english.options.language = "English";
+  const { send } = await setup(async () => provider, undefined, undefined, english);
+  assert.equal((await send(recording)).status, 200);
+  assert.deepEqual(languages, ["en"]);
+});
+
+test("recordings are kept for examination only when asked for, the last ten of them", async () => {
+  const home = await mkdtemp(join(tmpdir(), "recapp-heard-"));
+  try {
+    const quiet = await setup(async () => fakeVoice({}));
+    assert.equal((await quiet.send(recording)).status, 200);
+    const { send } = await setup(async () => fakeVoice({}), undefined, { home });
+    for (let index = 0; index < 12; index++) assert.equal((await send(recording)).status, 200);
+    const files = await readdir(heardFolder(home));
+    assert.equal(files.filter((file) => file.endsWith(".wav")).length, HEARD_KEPT);
+    assert.equal(files.filter((file) => file.endsWith(".json")).length, HEARD_KEPT);
+    const kept = JSON.parse(await readFile(join(heardFolder(home), files.filter((file) => file.endsWith(".json")).sort().pop() ?? ""), "utf8")) as Record<string, unknown>;
+    assert.equal(kept.text, "What does this step change?");
+    assert.equal(kept.bytes, 2000);
+    assert.equal(kept.recapId, "abcd1234");
+    assert.deepEqual(Object.keys(kept).sort(), ["asked", "at", "bytes", "error", "language", "mimeType", "recapId", "text"]);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
 });
