@@ -404,6 +404,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
             <iframe
               ref={embed.attach}
               sandbox="allow-scripts allow-same-origin allow-forms allow-modals"
+              allow="focus-without-user-activation"
               className="live-embed"
               data-testid="live-embed"
               title="The product, live"

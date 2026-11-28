@@ -7,8 +7,7 @@ import { restoreTarget, type ShowStep } from "../../../src/live-stage/target.js"
 import type { PlayerController } from "../../../src/player/controller.js";
 import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
-import type { ReplayStep } from "../../../src/live/replay.js";
-import { ACT_AT, actingTarget } from "../../../src/live-stage/embed.js";
+import { ACT_AT, actingTarget, type FrameStep } from "../../../src/live-stage/embed.js";
 import { FrameChannel } from "./channel";
 import { EmbeddedFrame } from "./embedded";
 import { LiveStream, streamUrl } from "./stream";
@@ -112,7 +111,7 @@ export class LiveEngine {
     this.sync();
   }
 
-  attach(player: PlayerController, show: Show, steps: ShowStep[], returnPoint: ReturnPoint, beats: ReplayStep[] | null = null): () => void {
+  attach(player: PlayerController, show: Show, steps: ShowStep[], returnPoint: ReturnPoint, beats: FrameStep[] | null = null): () => void {
     const attached: Attached = { player, show, steps, returnPoint };
     this.attached = attached;
     this.embed.setShow(beats);
