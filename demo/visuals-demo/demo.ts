@@ -12,6 +12,7 @@ const PORT = Number(process.env.RECAPP_PORT ?? 4830);
 const PUBLIC_URL = process.env.RECAPP_PUBLIC_URL ?? `http://100.70.248.69:${PORT}`;
 // The live product frame gets a fixed port, so a laptop can reach it (Tailscale) or tunnel it next to 4830.
 const EMBED_PORT = process.env.RECAPP_EMBED_PORT ?? String(PORT + 1);
+const EMBED_ORIGINS = process.env.RECAPP_EMBED_ORIGINS ?? "http://100.70.248.69:4850,http://localhost:4850,http://127.0.0.1:4850";
 const LIBRARY_BRANCH = process.env.VISUALS_BRANCH ?? "refs/heads/playground";
 const LIBRARY_FILES = ["visuals/dist/visuals.js", "visuals/catalog.json"];
 
@@ -34,7 +35,7 @@ interface LibraryModule {
 function env(): NodeJS.ProcessEnv {
   const clean = withoutSessionVars(process.env);
   for (const key of Object.keys(clean)) if (key.startsWith("RECAPP_")) delete clean[key];
-  return { ...clean, RECAPP_HOME: HOME, RECAPP_PORT: String(PORT), RECAPP_HOST: "0.0.0.0", RECAPP_PUBLIC_URL: PUBLIC_URL, RECAPP_EMBED_PORT: EMBED_PORT };
+  return { ...clean, RECAPP_HOME: HOME, RECAPP_PORT: String(PORT), RECAPP_HOST: "0.0.0.0", RECAPP_PUBLIC_URL: PUBLIC_URL, RECAPP_EMBED_PORT: EMBED_PORT, RECAPP_EMBED_ORIGINS: EMBED_ORIGINS };
 }
 
 async function healthy(): Promise<boolean> {
