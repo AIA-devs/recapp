@@ -454,3 +454,19 @@ test("right after the app shows the live page, an old asleep status cannot turn 
   stage.input(...CLICK);
   assert.deepEqual(stage.take(), CLICK);
 });
+
+test("a click while the show waits at the end of a point goes live, and Back continues from there", () => {
+  const waiting = { time: 48_289, playing: false, target: 2, exact: true };
+  const stage = watching(waiting);
+  const step = stage.input(...CLICK);
+  assert.equal(stage.state.mode, "going");
+  assert.deepEqual(step.player, { type: "leave", time: 48_289 });
+  stage.on({ type: "connected" });
+  assert.deepEqual(stage.take(), [RESTORE_2]);
+  stage.status("restoring");
+  stage.status("ready", { snapshotId: 2 });
+  assert.equal(stage.state.mode, "live");
+  assert.deepEqual(stage.take(), CLICK);
+  assert.equal(stage.on({ type: "show", time: 48_289, playing: false }).state.mode, "live");
+  assert.deepEqual(stage.on({ type: "back" }).player, { type: "back" });
+});

@@ -131,6 +131,16 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
     return () => element.removeEventListener("wheel", onWheel);
   }, [engine]);
 
+  useEffect(() => {
+    const element = surface.current;
+    if (!element) return;
+    const onTouchEnd = (event: TouchEvent) => {
+      if (event.cancelable && !fromControl(event.target)) event.preventDefault();
+    };
+    element.addEventListener("touchend", onTouchEnd, { passive: false });
+    return () => element.removeEventListener("touchend", onTouchEnd);
+  }, []);
+
   useEffect(
     () => () => {
       if (moving.current) cancelAnimationFrame(moving.current.frame);
