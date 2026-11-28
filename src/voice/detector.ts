@@ -33,7 +33,7 @@ export const DETECTOR: DetectorSettings = {
   gapMs: 160,
   maybeMs: 1500,
   hangoverMs: 900,
-  preRollMs: 500,
+  preRollMs: 800,
   trailMs: 250,
   maxMs: 20_000,
   minHeldMs: 300,
