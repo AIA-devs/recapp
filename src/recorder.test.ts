@@ -56,6 +56,21 @@ before(async () => {
     if (req.url === "/away") return res.writeHead(302, { location: `${elsewhere}/by-redirect` }).end();
     res.setHeader("content-type", "text/html");
     if (req.url === "/empty") return res.end("");
+    if (req.url === "/busy") {
+      return res.end(
+        `<title>Busy</title><style>body{margin:0}</style><ul id="panel" style="margin:0"><li>A1 free</li></ul><div style="height:680px"></div><label>Name <input></label><div style="height:600px"></div><script>setInterval(() => { const panel = document.getElementById("panel"); const item = document.createElement("li"); item.textContent = "A1 free"; panel.replaceChildren(item); }, 100)</script>`,
+      );
+    }
+    if (req.url === "/far") {
+      return res.end(
+        `<title>Far</title><style>body{margin:0}</style><ul id="panel" style="margin:0"><li>B1 taken</li></ul><div style="height:700px"></div><button onclick="document.getElementById('panel').firstChild.textContent = 'B1 free'; document.getElementById('said').textContent = 'Cell B1 is open'">Open the cell</button><p id="said"></p><div style="height:600px"></div>`,
+      );
+    }
+    if (req.url === "/long") {
+      return res.end(
+        `<title>Long</title><style>body{margin:0}.gap{height:1500px}button{display:block;height:40px}</style><div class="gap"></div><button onclick="const tiles = document.createElement('section'); tiles.id = 'tiles'; tiles.style.height = '120px'; tiles.textContent = 'Expired'; document.body.append(tiles)">Track</button><div style="height:20px"></div>`,
+      );
+    }
     res.end(`<title>Product</title><h1>Page ${req.url}</h1><a href="/second">Second</a> <a href="${elsewhere}/by-link">Leave</a> <a target="_blank" href="${elsewhere}/by-window">Elsewhere</a> <button onclick="for (;;) {}">Hang</button>`);
   });
   origin = await listen(product);
@@ -79,6 +94,25 @@ test("a recorded step keeps its picture, the frame before it and what the page c
   assert.ok(second.box && second.box.width > 0);
   assert.deepEqual((await readdir(dir)).sort(), ["0000.aria.yml", "0000.png", "0001-before.png", "0001.aria.yml", "0001.png"]);
   assert.match(await readFile(join(dir, "0001.aria.yml"), "utf8"), /heading "Page \/second"/);
+});
+
+test("a target near the end of a long page is centred as far as the page goes, and the page then follows what the action added", { skip }, async () => {
+  const dir = await folder();
+  const recorder = await Recorder.open(dir, origin);
+  const opened = await recorder.run(0, 0, beat("Open the long page", "goto", { value: "/long" }), origin);
+  const tracked = await recorder.run(0, 1, beat("Track it", "click", { find: "role", role: "button", query: "Track" }), origin);
+  await recorder.close();
+  assert.equal(opened.scroll, null, "opening a page scrolls nothing");
+  const scroll = tracked.scroll;
+  assert.ok(scroll);
+  assert.equal(scroll.from, 0);
+  assert.equal(scroll.aim, 1560 - 800, "the button cannot reach the middle: the page goes to its end");
+  assert.equal(scroll.landed, scroll.aim);
+  assert.equal(scroll.result, 1680 - 800, "the added tiles come into view, as far as the page goes");
+  assert.deepEqual(scroll.before, { file: "0001-before-page.png", height: 1560 });
+  assert.deepEqual(scroll.after, { file: "0001-page.png", height: 1680 });
+  assert.ok(tracked.box && Math.round(tracked.box.y) === 1500 - scroll.aim, "the target's place is where the viewer sees it after the scroll");
+  assert.deepEqual((await readdir(dir)).filter((name) => name.endsWith(".png")).sort(), ["0000.png", "0001-before-page.png", "0001-before.png", "0001-page.png", "0001.png"]);
 });
 
 test("a step that tries to leave the product fails with the address that was refused, and leaves no files or gap behind", { skip }, async () => {
@@ -152,4 +186,25 @@ test("a page that hangs fails its step after the limit, and the steps after it a
   assert.ok(Date.now() - again < 500);
   await recorder.close();
   assert.deepEqual((await readdir(dir)).sort(), ["0000.aria.yml", "0000.png"]);
+});
+
+test("a page that redraws itself with the same content on a timer is not taken for the result of an action", { skip }, async () => {
+  const dir = await folder();
+  const recorder = await Recorder.open(dir, origin);
+  await recorder.run(0, 0, beat("Open the busy page", "goto", { value: "/busy" }), origin);
+  const typed = await recorder.run(0, 1, beat("Type a name", "fill", { find: "label", query: "Name", value: "Ann" }), origin);
+  await recorder.close();
+  assert.ok(typed.scroll, "the field far down the page is brought to the middle");
+  assert.equal(typed.scroll.landed, typed.scroll.result, "the panel redrawn at the top does not pull the page back up");
+  assert.equal(typed.scroll.after, null);
+});
+
+test("when what changed does not fit in the view together, the change next to the target is the result", { skip }, async () => {
+  const dir = await folder();
+  const recorder = await Recorder.open(dir, origin);
+  await recorder.run(0, 0, beat("Open the far page", "goto", { value: "/far" }), origin);
+  const opened = await recorder.run(0, 1, beat("Open the cell", "click", { find: "role", role: "button", query: "Open the cell" }), origin);
+  await recorder.close();
+  assert.ok(opened.scroll);
+  assert.equal(opened.scroll.result, opened.scroll.landed, "the message under the button is in view, and the far panel does not pull the page up");
 });

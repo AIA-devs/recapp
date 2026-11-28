@@ -208,7 +208,7 @@ export async function serve(): Promise<void> {
       return;
     }
 
-    const imageMatch = /^\/api\/recaps\/([a-f0-9]{8})\/snapshots\/(\d{4}(?:-before)?\.png)$/.exec(path);
+    const imageMatch = /^\/api\/recaps\/([a-f0-9]{8})\/snapshots\/(\d{4}(?:-before)?(?:-page)?\.png)$/.exec(path);
     if (method === "GET" && imageMatch) {
       const image = await readFile(join(store.dirFor(imageMatch[1] ?? ""), "snapshots", imageMatch[2] ?? "")).catch(() => null);
       if (!image) throw new HttpError(404, "No such snapshot");

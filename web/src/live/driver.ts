@@ -1,6 +1,6 @@
 import { DriverLink, embedOrigin, fromFrame, type Acted, type Limit, type NativeList, type EmbedAddress, type Pace, type Seen, type SerializedPage, type Step } from "../../../src/embed/protocol.js";
 import type { Beat, Box } from "../../../src/presentation.js";
-import { currentOption, placeIn } from "../../../src/live-stage/embed.js";
+import { currentOption, placeIn, type StepTiming } from "../../../src/live-stage/embed.js";
 
 export interface FramePage {
   place: string;
@@ -124,9 +124,10 @@ export class FrameDriver {
     if (this.frame && this.frame.getAttribute("src") !== "about:blank") this.frame.src = "about:blank";
   }
 
-  async locate(beat: Pick<Beat, "find" | "role" | "query">): Promise<Located> {
+  async locate(beat: Pick<Beat, "find" | "role" | "query">, centreMs: number | null = null): Promise<Located> {
     this.mustBeReady();
-    const found = await this.link.send("find", { target: { find: beat.find, role: beat.role, query: beat.query } });
+    const target = { find: beat.find, role: beat.role, query: beat.query };
+    const found = await this.link.send("find", centreMs === null ? { target } : { target, centreMs });
     return { box: found.box, options: found.options, list: found.list ?? null };
   }
 
@@ -138,11 +139,11 @@ export class FrameDriver {
     return { box: located.box, options: located.options, disabled: located.options.map(() => false), current: seen ? currentOption(seen.aria, beat.query, located.options) : null };
   }
 
-  async perform(beat: Pick<Beat, "text" | "action" | "find" | "role" | "query" | "value">, fast: boolean, limitMs?: number, keyGapMs: number | null = null): Promise<Performed> {
+  async perform(beat: Pick<Beat, "text" | "action" | "find" | "role" | "query" | "value">, fast: boolean, limitMs?: number, timing: StepTiming | null = null): Promise<Performed> {
     this.mustBeReady();
     const readies = this.readies;
     const pace: Pace = fast ? "fast" : "show";
-    const body = keyGapMs === null ? { step: stepOf(beat), pace } : { step: stepOf(beat), pace, keyGapMs };
+    const body = timing === null ? { step: stepOf(beat), pace } : { step: stepOf(beat), pace, keyGapMs: timing.keyGapMs, result: timing.result };
     const acted: Acted | { navigating: true } = await this.link.send("act", body, limitMs);
     if (acted.navigating || this.readies !== readies || !this.page) {
       const page = await this.untilNewPage(readies, NAVIGATION_LIMIT_MS);

@@ -1,4 +1,5 @@
-import { actionLength } from "./player/pace.js";
+import { ACTION_REST_MS, actionLength } from "./player/pace.js";
+import type { Scrolls } from "./player/scroll.js";
 
 export type BeatKind = "say" | "do" | "show";
 export type ActionName = "goto" | "click" | "fill" | "press" | "select" | "hover";
@@ -57,6 +58,20 @@ export interface Shot {
   url: string;
 }
 
+export interface PageShot {
+  file: string;
+  height: number;
+}
+
+export interface SnapshotScroll {
+  from: number;
+  aim: number;
+  landed: number;
+  result: number;
+  before: PageShot | null;
+  after: PageShot | null;
+}
+
 export interface Snapshot {
   id: number;
   pointIndex: number;
@@ -66,6 +81,15 @@ export interface Snapshot {
   status: number | null;
   box: Box | null;
   before: Shot | null;
+  scroll?: SnapshotScroll | null;
+}
+
+export function scrollsOf(snapshot: Pick<Snapshot, "scroll"> | null | undefined): Scrolls | null {
+  const scroll = snapshot?.scroll;
+  if (!scroll) return null;
+  const toTarget = scroll.before ? Math.abs(scroll.aim - scroll.from) : 0;
+  const toResult = scroll.after ? Math.abs(scroll.result - scroll.landed) : 0;
+  return toTarget > 0 || toResult > 0 ? { toTarget, toResult } : null;
 }
 
 export function beforeFileFor(file: string): string {
@@ -88,6 +112,7 @@ export interface Segment {
   failed: boolean;
   visualStep: number | null;
   clip?: SegmentClip | null;
+  scrolls?: Scrolls | null;
 }
 
 export interface ClipWord {
@@ -214,14 +239,15 @@ export const SHOW_MIN_MS = 1200;
 export const SPOKEN_PAD_MS = 250;
 export const POINT_GAP_MS = 2000;
 
-export function showLength(point: Point, beat: Beat): number {
+export function showLength(point: Point, beat: Beat, clip: Pick<SegmentClip, "durationMs"> | null = null): number {
   const needed = beat.step === undefined ? undefined : point.scene?.stepMs[beat.step];
-  return Math.max(SHOW_MIN_MS, Math.ceil(needed ?? 0));
+  const told = clip ? Math.ceil(clip.durationMs) + ACTION_REST_MS : 0;
+  return Math.max(SHOW_MIN_MS, Math.ceil(needed ?? 0), told);
 }
 
-export function beatLength(point: Point, beat: Beat, clip: SegmentClip | null = null): number {
-  if (beat.kind === "do") return actionLength(beat, clip);
-  if (beat.kind === "show") return showLength(point, beat);
+export function beatLength(point: Point, beat: Beat, clip: SegmentClip | null = null, scrolls: Scrolls | null = null): number {
+  if (beat.kind === "do") return actionLength(beat, clip, scrolls);
+  if (beat.kind === "show") return showLength(point, beat, clip);
   if (clip) return Math.ceil(clip.durationMs) + SPOKEN_PAD_MS;
   return Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);
 }
@@ -237,16 +263,18 @@ export function buildTimeline(presentation: Presentation, snapshots: Snapshot[],
     const steps = point.scene?.visual.steps.length ?? 0;
     let visualStep: number | null = point.scene ? -1 : null;
     point.beats.forEach((beat, beatIndex) => {
-      const found = beat.kind !== "show" ? clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex) : undefined;
+      const found = clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex);
       const clip: SegmentClip | null = found ? { file: found.file, durationMs: found.durationMs } : null;
       if (clip && found?.words && found.words.length > 0) clip.words = found.words;
-      const length = beatLength(point, beat, clip);
       const taken = snapshots.find((snapshot) => snapshot.pointIndex === pointIndex && snapshot.beatIndex === beatIndex);
+      const failed = failures.some((failure) => failure.pointIndex === pointIndex && failure.beatIndex === beatIndex);
+      const scrolls = beat.kind === "do" && !failed ? scrollsOf(taken) : null;
+      const length = beatLength(point, beat, clip, scrolls);
       if (taken) current = taken.id;
       if (visualStep !== null && beat.kind === "show" && beat.step !== undefined && beat.step >= 0 && beat.step < steps) visualStep = beat.step;
-      const failed = failures.some((failure) => failure.pointIndex === pointIndex && failure.beatIndex === beatIndex);
       const segment: Segment = { pointIndex, beatIndex, kind: beat.kind, start: clock, end: clock + length, snapshotId: current, failed, visualStep };
       if (clip) segment.clip = clip;
+      if (scrolls) segment.scrolls = scrolls;
       segments.push(segment);
       clock += length;
     });

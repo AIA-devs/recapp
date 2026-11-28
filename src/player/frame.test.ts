@@ -66,6 +66,52 @@ test("old recaps whose snapshots have no before field still play", () => {
   assert.equal(frameAt(old, at(click, 0.3)).picture?.file, "0000.png");
 });
 
+function scrolledShow() {
+  const source = sampleSource();
+  const snapshots = source.snapshots.map((snapshot) =>
+    snapshot.id === 1 ? { ...snapshot, scroll: { from: 0, aim: 300, landed: 300, result: 500, before: { file: "0001-before-page.png", height: 1600 }, after: { file: "0001-page.png", height: 1700 } } } : snapshot,
+  );
+  return showOf({ ...source, snapshots, timeline: buildTimeline(source.presentation, snapshots, source.failures) });
+}
+
+test("an action whose target is out of the way scrolls the whole page to it before the cursor moves, and the outline moves with the page", () => {
+  const scrolled = scrolledShow();
+  const click = segmentOf(scrolled, 1, 1);
+  assert.deepEqual(click.scrolls, { toTarget: 300, toResult: 200 });
+  const pace = paceOf(scrolled, click);
+  assert.ok(pace.scrollUntil > 0);
+  const start = frameAt(scrolled, click.start);
+  assert.equal(start.picture?.file, "0001-before-page.png");
+  assert.deepEqual(start.picture?.page, { height: 1600, scroll: 0 });
+  assert.deepEqual(start.target, { ...VOTE_BOX, y: VOTE_BOX.y + 300 });
+  assert.deepEqual(start.cursor, { x: 640, y: 400 });
+  const half = frameAt(scrolled, click.start + pace.scrollUntil / 2);
+  assert.equal(half.picture?.page?.scroll, 150);
+  assert.deepEqual(half.target, { ...VOTE_BOX, y: VOTE_BOX.y + 150 });
+  assert.deepEqual(half.cursor, { x: 640, y: 400 }, "the cursor waits for the page");
+  const there = frameAt(scrolled, click.start + pace.scrollUntil);
+  assert.equal(there.picture?.page?.scroll, 300);
+  assert.deepEqual(there.target, VOTE_BOX);
+  assert.deepEqual(frameAt(scrolled, click.start + pace.moveUntil).cursor, voteCenter);
+});
+
+test("after the action the page follows its result and stays there", () => {
+  const scrolled = scrolledShow();
+  const click = segmentOf(scrolled, 1, 1);
+  const pace = paceOf(scrolled, click);
+  const swapped = frameAt(scrolled, click.start + pace.swapAt);
+  assert.equal(swapped.picture?.file, "0001-page.png");
+  assert.equal(swapped.picture?.before, false);
+  assert.deepEqual(swapped.picture?.page, { height: 1700, scroll: 300 });
+  assert.equal(frameAt(scrolled, click.start + (pace.resultFrom + pace.resultUntil) / 2).picture?.page?.scroll, 400);
+  assert.equal(frameAt(scrolled, click.end - 1).picture?.page?.scroll, 500);
+  assert.deepEqual(frameAt(scrolled, click.end - 1).cursor, voteCenter, "the pointer stays where it was on the screen");
+  const said = frameAt(scrolled, segmentOf(scrolled, 1, 2).start);
+  assert.equal(said.picture?.file, "0001.png", "the next beat shows the page as it was left, at the result");
+  assert.equal(said.picture?.page, undefined);
+  assert.deepEqual(imageFiles([...scrolled.snapshots.values()]), ["0000.png", "0001-before.png", "0001.png", "0001-before-page.png", "0001-page.png", "0002-before.png", "0002.png"]);
+});
+
 test("lists every image the player has to load, before-frames first", () => {
   assert.deepEqual(imageFiles(sampleSource().snapshots), ["0000.png", "0001-before.png", "0001.png", "0002-before.png", "0002.png"]);
 });
@@ -220,6 +266,25 @@ test("an action with a recording is captioned like narration, word by word, and 
   assert.equal(silent.caption, "Vote");
   assert.equal(show.cues[silent.cueIndex]?.acting, true);
   assert.equal(silent.spokenWords, null);
+});
+
+test("a step of a visual with a recording is captioned like narration from the moment the step starts", () => {
+  const scene = { visual: { template: "flow", data: { title: "T", nodes: [] }, steps: [{}, {}] }, stepMs: [3000, 800] };
+  const step = (index: number, text: string) => ({ kind: "show" as const, text, action: "" as const, find: "" as const, role: "", query: "", value: "", step: index });
+  const presentation: Presentation = { points: [{ title: "Drawn", relatesTo: [], beats: [say("Look."), step(0, "I send the text."), step(1, "Sent")], visual: { kind: "none", source: "", caption: "" }, scene }] };
+  const words = ["I", "send", "the", "text."].map((text, index) => ({ text, startMs: index * 250, endMs: index * 250 + 200 }));
+  const clips = [{ pointIndex: 0, beatIndex: 1, file: `${"a".repeat(64)}.wav`, durationMs: 1000, words }];
+  const drawn = showOf({ presentation, timeline: buildTimeline(presentation, [], [], clips), snapshots: [], failures: [] });
+  const told = segmentOf(drawn, 0, 1);
+  const first = frameAt(drawn, told.start);
+  assert.equal(first.caption, "I send the text.");
+  assert.equal(first.scene?.step, 0);
+  assert.equal(first.spokenWords, 1, "the sentence starts with the step");
+  assert.equal(drawn.cues[first.cueIndex]?.acting, false);
+  assert.equal(frameAt(drawn, told.start + 2900).scene?.step, 0);
+  const silent = frameAt(drawn, segmentOf(drawn, 0, 2).start);
+  assert.equal(silent.caption, "Sent");
+  assert.equal(drawn.cues[silent.cueIndex]?.acting, true);
 });
 
 test("long narration is shown one sentence at a time, in step with the time", () => {

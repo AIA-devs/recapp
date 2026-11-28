@@ -97,6 +97,8 @@ export function SnapshotScreen({ frame, viewport, images }: { frame: Frame; view
         className="screen-image"
         data-testid="snapshot"
         data-before={picture?.before || undefined}
+        data-scroll={picture?.page ? Math.round(picture.page.scroll) : undefined}
+        style={picture?.page ? { bottom: "auto", height: "auto", transform: `translateY(${(-100 * picture.page.scroll) / picture.page.height}%)` } : undefined}
         src={src}
         hidden={!picture}
         alt={picture ? `The page at ${picture.url}` : ""}
