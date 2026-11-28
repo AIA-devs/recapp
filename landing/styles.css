@@ -82,57 +82,82 @@ a {
 .hero {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
-  height: calc(100svh - var(--bar-height));
+  width: min(1360px, calc(100% - 2 * var(--gutter)));
+  aspect-ratio: 1360 / 840;
   min-height: 420px;
-  padding: 0 var(--gutter) var(--bar-height);
+  margin: 0 auto;
+  padding-bottom: clamp(44px, 6.945vw, 100px);
   scroll-margin-top: var(--bar-height);
 }
 
-.hero-body {
+.hero-body,
+.hero-cta {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 40px;
-  max-width: 100%;
   text-align: center;
 }
 
-.hero-text {
-  width: min(100%, var(--content-width));
+.hero-body {
+  gap: clamp(18px, 1.945vw, 28px);
+  max-width: 100%;
+}
+
+.hero-lead,
+.hero-text,
+.hero-note {
   margin: 0;
-  font-size: clamp(24px, 3.1vw, 48px);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+}
+
+.hero-lead {
+  color: var(--muted);
+  font-size: clamp(16px, 1.39vw, 20px);
+  line-height: 1.06;
+}
+
+.hero-text {
   color: var(--ink);
+  font-size: clamp(36px, 4.515vw, 65px);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
-.hero-line {
-  display: block;
-  white-space: nowrap;
+.hero-text strong {
+  font-weight: 600;
 }
 
-.hero-brand {
-  display: inline-block;
-  margin: -0.1em 0;
-  padding: 0.09em 0.165em 0.152em;
-  line-height: 0.924;
-  background: var(--lime);
-  color: var(--bg);
+.hero-cta,
+.hero-actions {
+  gap: 20px;
 }
 
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
 }
 
-.button-icon {
-  display: block;
-  margin-right: 10px;
+.hero-actions .button {
+  border-radius: 8px;
+  justify-content: center;
+}
+
+.hero-actions .button-accent {
+  min-width: 136px;
+}
+
+.hero-actions .button-ghost {
+  min-width: 182px;
+}
+
+.hero-note {
+  color: var(--faint);
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .stage {
@@ -413,17 +438,24 @@ a {
     height: 17px;
   }
 
-  .hero-body {
-    gap: 32px;
+  .hero {
+    width: calc(100% - 2 * var(--gutter));
+    min-height: 0;
+    aspect-ratio: auto;
+    padding: 62vw 0 48px;
   }
 
-  .hero-text {
-    font-size: 28px;
+  .hero-lead {
+    line-height: 1.4;
   }
 
-  .hero-line {
-    white-space: normal;
-    text-wrap: balance;
+  .hero-actions {
+    gap: 10px;
+  }
+
+  .hero-actions .button {
+    min-width: 0;
+    padding-inline: 16px;
   }
 
   .stage {
