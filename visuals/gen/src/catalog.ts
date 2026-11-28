@@ -152,6 +152,11 @@ export function templateNames(text: string, known: string[]): string[] {
   return known.filter((name) => text.includes(`\`${name}\``));
 }
 
+export function mentionedTemplates(text: string, known: string[]): string[] {
+  const inBrackets = [...text.matchAll(/\(([^()]*)\)/g)].flatMap((match) => (match[1] ?? "").split(/,|\bor\b|\band\b/).map((part) => part.trim()));
+  return known.filter((name) => text.includes(`\`${name}\``) || inBrackets.includes(name));
+}
+
 interface GuideBlock {
   lines: string[];
   indent: number;

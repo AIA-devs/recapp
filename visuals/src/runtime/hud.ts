@@ -13,10 +13,19 @@ const PLACE = {
   rings: [0, 22, 52, 96, 150],
   angles: [90, 270, 0, 180, 45, 135, 315, 225, 60, 120, 300, 240, 30, 150, 330, 210],
   grid: 32,
+  gridCells: 24,
+  gridMin: 8,
   order: 2,
-  hard: 1e6,
+  forbid: 1e12,
+  cover: 1e8,
+  object: 5e6,
+  area: 1e3,
+  leaderText: 1e6,
   line: 900,
   length: 2,
+  narrower: [176, 132, 100],
+  narrowCost: 2000,
+  bigShare: 0.25,
 } as const;
 
 export interface PlacedNote {
@@ -45,6 +54,8 @@ export interface Placement {
   dy: number;
   width: number;
   height: number;
+  /** The width the text was wrapped to. */
+  wrap: number;
 }
 
 export class Hud {
@@ -87,15 +98,31 @@ export class Hud {
     }
   }
 
-  noteSize(text: string): { width: number; height: number; lines: string[] } {
-    const lines = wrap(text, TEXT.callout, HUD.noteMax, this.measure);
+  noteSize(text: string, wrapWidth: number = HUD.noteMax): { width: number; height: number; lines: string[] } {
+    const lines = wrap(text, TEXT.callout, wrapWidth, this.measure);
     let widest = 0;
     for (const line of lines) widest = Math.max(widest, this.measure.width(line, TEXT.callout));
     return { width: Math.ceil(widest) + 2 * HUD.notePadX, height: lines.length * TEXT.callout.line + 2 * HUD.notePadY, lines };
   }
 
-  place(text: string, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect): Placement {
-    const size = this.noteSize(text);
+  // Where a callout goes (section 13): never over its own object, the objects its step focuses on, another
+  // callout or another callout's leader; over no node, label or line when a place without them exists in
+  // the picture; otherwise where it covers the least. In a narrow picture it may wrap narrower to find room.
+  place(text: string, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, focused: readonly Rect[] = []): Placement {
+    const big = PLACE.bigShare * bounds.width * bounds.height;
+    const avoid = focused.filter((r) => r.width * r.height <= big);
+    let best: { score: number; placement: Placement } | null = null;
+    [HUD.noteMax, ...PLACE.narrower.filter((w) => w < HUD.noteMax)].forEach((wrapWidth, k) => {
+      if (best && best.score < PLACE.cover) return;
+      const found = this.placeWrapped(text, wrapWidth, anchor, obstacles, placed, bounds, avoid);
+      const score = found.score + k * PLACE.narrowCost;
+      if (!best || score < best.score) best = { score, placement: found.placement };
+    });
+    return (best as { score: number; placement: Placement } | null)?.placement ?? { dx: 0, dy: 0, ...this.noteSize(text), wrap: HUD.noteMax };
+  }
+
+  private placeWrapped(text: string, wrapWidth: number, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, avoid: readonly Rect[]): { score: number; placement: Placement } {
+    const size = this.noteSize(text, wrapWidth);
     const w = size.width;
     const h = size.height;
     const cx = anchor.x + anchor.width / 2;
@@ -115,8 +142,9 @@ export class Hud {
         candidates.push([clampX(cx + dx * scale - w / 2), clampY(cy + dy * scale - h / 2)]);
       }
     }
-    for (let y = bounds.y; y <= bounds.y + bounds.height - h; y += PLACE.grid) {
-      for (let x = bounds.x; x <= bounds.x + bounds.width - w; x += PLACE.grid) candidates.push([x, y]);
+    const grid = Math.min(PLACE.grid, Math.max(PLACE.gridMin, Math.round(Math.min(bounds.width, bounds.height) / PLACE.gridCells)));
+    for (let y = bounds.y; y <= bounds.y + bounds.height - h; y += grid) {
+      for (let x = bounds.x; x <= bounds.x + bounds.width - w; x += grid) candidates.push([x, y]);
     }
     const own = (o: Rect) => overlapArea(o, anchor) >= 0.5 * Math.min(o.width * o.height, anchor.width * anchor.height);
     const texts = obstacles.rects.filter((o) => !own(o));
@@ -137,19 +165,27 @@ export class Hud {
       const ax = Math.max(anchor.x, Math.min(bx, anchor.x + anchor.width));
       const ay = Math.max(anchor.y, Math.min(by, anchor.y + anchor.height));
       let score = index * PLACE.order + Math.hypot(bx - ax, by - ay) * PLACE.length;
-      if (overlapArea(rect, anchor) > 0) score += PLACE.hard;
+      if (overlapArea(rect, anchor) > 0) score += PLACE.forbid;
+      for (const o of avoid) if (overlapArea(rect, o) > 0 || (overlapArea(o, anchor) === 0 && segmentHitsRect(bx, by, ax, ay, o))) score += PLACE.forbid;
       for (const other of placed) {
         if (score >= bestScore) return;
-        if (overlapArea(rect, other.bubble) > 0) score += PLACE.hard;
-        if (segmentHitsRect(bx, by, ax, ay, other.bubble)) score += PLACE.hard;
+        if (overlapArea(rect, other.bubble) > 0) score += PLACE.forbid;
+        if (segmentHitsRect(bx, by, ax, ay, other.bubble)) score += PLACE.forbid;
         const [x0, y0, x1, y1] = other.leader;
-        if (segmentHitsRect(x0, y0, x1, y1, rect)) score += PLACE.hard;
+        if (segmentHitsRect(x0, y0, x1, y1, rect)) score += PLACE.forbid;
       }
+      let covered = 0;
+      let objects = 0;
       for (const o of texts) {
         if (score >= bestScore) return;
-        if (overlapArea(rect, o) > 0) score += PLACE.hard;
-        if (segmentHitsRect(bx, by, ax, ay, o)) score += PLACE.hard;
+        const area = overlapArea(rect, o);
+        if (area > 0) {
+          covered += area;
+          objects++;
+        }
+        if (segmentHitsRect(bx, by, ax, ay, o)) score += PLACE.leaderText;
       }
+      if (covered > 0) score += PLACE.cover + objects * PLACE.object + covered * PLACE.area;
       for (const [x0, y0, x1, y1] of segments) {
         if (score >= bestScore) return;
         if (segmentHitsRect(x0, y0, x1, y1, rect)) score += PLACE.line;
@@ -159,7 +195,7 @@ export class Hud {
         best = [x, y];
       }
     });
-    return { dx: best[0] - cx, dy: best[1] - cy, width: w, height: h };
+    return { score: bestScore, placement: { dx: best[0] - cx, dy: best[1] - cy, width: w, height: h, wrap: wrapWidth } };
   }
 
   leader(anchor: Rect, placement: Placement): [number, number, number, number] {
@@ -195,7 +231,7 @@ export class Hud {
     setAttr(view.box, "y", y);
     setAttr(view.box, "width", placement.width);
     setAttr(view.box, "height", placement.height);
-    view.text.set(frame.text, { x: x + HUD.notePadX, y: y + HUD.notePadY, anchor: "start", width: HUD.noteMax + 1, line: TEXT.callout.line });
+    view.text.set(frame.text, { x: x + HUD.notePadX, y: y + HUD.notePadY, anchor: "start", width: placement.wrap + 1, line: TEXT.callout.line });
     const bx = Math.max(x, Math.min(cx, x + placement.width));
     const by = Math.max(y, Math.min(cy, y + placement.height));
     const ax = Math.max(anchor.x, Math.min(bx, anchor.x + anchor.width));

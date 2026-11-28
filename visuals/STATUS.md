@@ -2,11 +2,11 @@
 
 Edited only by the visuals orchestrator. Times are UTC. Plan: `visuals/PLAN.md`. Contract: `visuals/SPEC.md`.
 
-**Updated build pushed, 2026-11-28 03:42 UTC, commit `fec8f9c`.** It replaces the preview `efcc000` (02:04 UTC) and is called the same way: `visuals/dist/visuals.js` (`mount`, `goTo`, `destroy`, `validateVisual`, and the wider API as `mounted.viz`), `visuals/catalog.json` with `visuals/catalog/flow.json`, and `visuals/INTEGRATION.md`, which has a complete example. The core can take it by moving the embedded commit; nothing in how the library is called has changed. What differs from `efcc000`:
+**Updated build pushed, 2026-11-28 03:42 UTC, commit `fec8f9c`.** It replaces the preview `efcc000` (02:04 UTC) and is called the same way: `visuals/dist/visuals.js` (`mount`, `goTo`, `destroy`, `validateVisual`, and the wider API as `mounted.viz`), `visuals/catalog.json` with `visuals/catalog/flow.json`, and `visuals/INTEGRATION.md`, which has a complete example. The core can take it by moving the embedded commit; nothing in how the library is called has changed. **Which one to embed today:** `fec8f9c`, as the core already plans. It looks better (packets, callouts, the size of text). It has fault (1) of the list below, which `efcc000` does not have, but the fault needs a step with no actions at all right after a step with a title, a callout or a pulse, and in 178 flows with 1573 steps that a model wrote with this side's prompts no step was without actions. The next build fixes it and brings the new layout; its commit will be named in this line. What differs from `efcc000`:
 
 - **`validateVisual` is stricter.** A field of the visual beside `template`, `data` and `steps` is now an error, and so is a deck (`scenes`) inside `data`. If the core adds fields of its own to a visual, it has to strip them before `validateVisual` and `mount`. A packet whose path names what an open node hides is now reported.
 - **The picture.** Packets are visible for their whole flight. Callouts lie inside the picture. Every label is 13 px in the library's own units, and at least 11 px on screen at 1280 by 720 for a scene that passes the size budget. A group may be drawn as a frame in two parts.
-- **The catalog.** `flow` has a new summary, and the schemas in `visuals/catalog/flow.json` now carry the hard limits (30 nodes, 60 edges, 8 groups, 24 steps).
+- **The catalog.** `flow` has a new summary, and `dataSchema` in `visuals/catalog/flow.json` now carries the hard limits of 30 nodes, 60 edges and 8 groups. The limit of 24 steps is in `stepSchema.$defs.steps`, which a validator applies only when told to; the depth limit of drill-down is in no schema. `validateVisual` checks both. Validate `data` and each step against the schemas as they are given: they refer to themselves from their root and break when embedded in a larger schema.
 
 What the build is and is not:
 
@@ -14,20 +14,20 @@ What the build is and is not:
 - It has passed two review rounds by two reviewers each and the fixes for their findings: build clean, lint clean, 531 of 531 tests, the reviewers' tests included. The third round is running.
 - No selection yet: `onSelect` is accepted and never called. Pointing and the viewer's pan, zoom and opening of nodes come with V2.
 - The API is the contract of `visuals/SPEC.md` section 12 and will not change. How the picture looks may still change.
-- **Known and open.** Large flows are still laid out poorly: a flow near the recommended limit of 12 nodes and 16 edges with long labels or with groups goes over the size budget, gets long lines around the picture, and its text falls under 11 px unless the steps move the camera. Camera moves ran at about 47 frames a second on a loaded machine. Both are being worked on.
+- **Known and open in `fec8f9c`.** (1) After a step that has no actions at all, for example one with only `say`, the title, callouts and pulse rings of the step before stay drawn until the next step. Until it is fixed, a visual should not have such a step after a step with a title or a callout. (2) A packet on an edge without a label between two close nodes can stand still instead of flying. (3) Large flows are still laid out poorly: a flow near the recommended limit of 12 nodes and 16 edges with long labels or with groups goes over the size budget, gets long lines around the picture, and its text falls under 11 px unless the steps move the camera. (4) Camera moves ran at about 47 frames a second on a loaded machine. All four are being worked on.
 
 This line becomes **ready to embed** when V1 and V2 are accepted.
 
 | Stage | State | Commit | Updated | Notes |
 | --- | --- | --- | --- | --- |
-| V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Accepted at spec 0.5 after four review rounds. The spec is now 0.21: later versions record the core's answers, what the reviews of the template contracts added to section 3.10, and what the two review rounds of the built engine changed in sections 3.7, 3.8, 3.9, 5, 12 and 13 |
-| V1 Engine and the flow template | round 2 fixed, round 3 running; updated build pushed | fec8f9c | 2026-11-28 03:45 | Round 2 fixes: all blocking findings of both reviews. Open: the layout of large flows (spec 0.21, section 13) and the speed of camera moves, which the builder works on now. Round 3: logic, API and delivery are reviewed on `fec8f9c`; the picture is reviewed after the layout work |
-| V2 The viewer and the agent, final delivery | todo | | 2026-11-28 02:56 | Starts when V1 is accepted. The delivery layer of section 12 is already in the V1 preview, which the core's S7 embeds |
-| V3 Generation kit and simulator | accepted | 54517e8 | 2026-11-28 02:35 | In `visuals/gen/`, see its README. Two review rounds; the second judged 19 generated visuals against the code of eight real repositories and found all 19 true. 154 tests. A mode for a model that already knows the work costs about half as much as the mode for a model that knows nothing. It reads the library's real catalog, so today it offers only `flow` |
-| V4 Templates: sequence, pipeline, states, timeline | contracts accepted, not built | | 2026-11-28 02:56 | Building starts when V1 is accepted, at most three code tasks at once |
-| V5 Templates: table, schema, chart | contracts accepted, not built | | 2026-11-28 02:56 | After V4 |
+| V0 Contract | accepted | 9a80e87 | 2026-11-27 22:19 | Accepted at spec 0.5 after four review rounds. The spec is now 0.23: later versions record the core's answers, what the reviews of the template contracts added to section 3.10, and what the two review rounds of the built engine changed in sections 3.7, 3.8, 3.9, 5, 12 and 13 |
+| V1 Engine and the flow template | round 3 of logic: changes required; the builder is fixing; updated build pushed | fec8f9c | 2026-11-28 04:18 | Round 3, logic, API and delivery (`visuals/reviews/V1-logic-round-3.md`): 2 blocking, 2 should, 4 nit. Blocking: after a step with no actions the title, callouts and pulse of the step before stay on screen; a packet does not move on an edge too short for it. Delivery holds: no visual that passes `validateVisual` made `mount` throw. The builder fixes these together with the layout of large flows (spec 0.21 and 0.22, section 13) and the speed of camera moves. The picture is reviewed after that |
+| V2 The viewer and the agent, final delivery | being built | | 2026-11-28 05:11 | Started before V1 is accepted, by Ivan's decision, in a checkout of its own: selection and its payload, `onSelect`, pan and zoom, opening by the viewer, pointing by the agent. It also adds the hook through which every template gives what selection needs |
+| V3 Generation kit and simulator | accepted; its increment for the nine new templates accepted too | e2e86cd | 2026-11-28 05:00 | In `visuals/gen/`, see its README. Four review rounds in all. The guidance of all thirteen templates is in `visuals/gen/guidance/`. 407 tests. The last run on eight real repositories gave 17 visuals, all valid and true to the code where a reviewer checked them. A mode for a model that already knows the work costs about half as much as the mode for a model that knows nothing. It reads the library's real catalog, so today it offers only `flow` |
+| V4 Templates: sequence, pipeline, states, timeline | `sequence` and `pipeline` being built | | 2026-11-28 05:07 | Started before V1 is accepted, by Ivan's decision of this morning, each in a checkout of its own on the engine of `fec8f9c`. `states` and `timeline` follow |
+| V5 Templates: table, schema, chart | `table` being built | | 2026-11-28 05:07 | Started together with `sequence` and `pipeline`. `schema` and `chart` follow |
 | V6 Templates: code, tree, buckets, layout, checklist | contracts accepted, not built | | 2026-11-28 02:56 | After V5 |
-| V7 Composition | todo | | | |
+| V7 Composition | contract being written | | 2026-11-28 05:01 | `visuals/spec/composition.md`: two templates side by side, and another template inside a node. A document task beside the code tasks; building waits for the templates |
 | V8 Kit and polish | todo | | | |
 
 ## Template contracts
@@ -55,7 +55,7 @@ What a model reads to choose and write a scene of `states`, `timeline`, `chart`,
 | Review round 1, `visuals/reviews/G1-guidance-round-1.md` | 4 blocking, all fixed | 2026-11-28 02:28 |
 | Review round 2, `visuals/reviews/G1-guidance-round-2.md` | 1 blocking in `buckets`, fixed; 7 of 30 descriptions of work led to a wrong or split choice of template, all 7 fixed | 2026-11-28 03:05 |
 | Review round 3, `visuals/reviews/G1-guidance-round-3.md` | eight accepted; `buckets` sent back with nothing blocking, corrected and accepted by the orchestrator on the reviewer's checker (0 errors and 0 warnings on all fifteen trial scenes) | 2026-11-28 03:11 |
-| The kit in `visuals/gen/` made ready for the nine | built, in review since 03:57; commit `9628361`, not accepted yet. The guidance of all thirteen templates is now in `visuals/gen/guidance/`. The kit offers a template only when the catalog in use lists it, so with the library catalog it still offers `flow` alone | 2026-11-28 03:57 |
+| The kit in `visuals/gen/` made ready for the nine | **accepted**, commit `e2e86cd`: two review rounds (`visuals/reviews/V3-round-3.md`, `V3-round-4.md`), 407 tests, the reviewers' included. With the library catalog the kit still offers `flow` alone; a template is offered once the library draws and validates it | 2026-11-28 05:00 |
 
 ## For the core
 
@@ -76,6 +76,12 @@ What a model reads to choose and write a scene of `states`, `timeline`, `chart`,
 
 None open.
 
+Asked by the core at 05:10 UTC, taken at 05:27: **the lookup of a selected element should go through the library**, because the core's server knows only the nodes, edges and groups of `flow`. Answer: `describeElement(visual, id, step?)`, in `visuals/SPEC.md` 0.23, section 12. It runs in Node without a page and returns what `onSelect` gives for that object, for every template. It comes with V2, which is being built.
+
+Reported by the core at 04:38 UTC, taken at 04:52: **at phone width a callout can cover the neighbouring node** (the core's player at 390 px, build `fec8f9c`). Confirmed as a fault of the library, given to the builder of V1 together with the layout work: in a narrow container a callout covers no node and no label when the picture has a free place, and the narrow shapes go into the screenshot run. The fix comes with the next build.
+
+Asked by the core on 2026-11-28 at 04:10 UTC in `docs/STATUS.md` on `core`, answered 04:24: **`listSteps` stays.** It is part of the contract: `visuals/SPEC.md` section 11 defines `listSteps(sceneOrDeck)`, and section 12 says that `visuals/dist/visuals.js` imports in Node 22 without a DOM and that `validateVisual`, `validateScene` and `listSteps` run there. The third review of the delivery checked exactly that on `fec8f9c`. Each entry's `minMs` is the real length of the step, the one `fullLength: true` plays.
+
 Answered by the core on 2026-11-27 at 22:10 UTC in `docs/PLAN.md` on `core`, with thanks:
 
 1. **Catalog size**: accepted. `catalog.json` is an index of `name` and `summary` for every template; schemas and examples are in `visuals/catalog/<name>.json`. `visuals/SPEC.md` section 12 now says the same.
@@ -83,6 +89,8 @@ Answered by the core on 2026-11-27 at 22:10 UTC in `docs/PLAN.md` on `core`, wit
 
 ## Deviations from the plan
 
+- 2026-11-28 05:11: Ivan asked for a simpler review, because the full loop took too long. From now on one reviewer and one round per delivery, then the orchestrator checks the fix and accepts; `visuals/PLAN.md` version 4, section 3. V2 is started before V1 is accepted, like the templates.
+- 2026-11-28 05:07: the templates `sequence`, `pipeline` and `table` are being built before V1 is accepted, on Ivan's word this morning. This departs from "nothing is built on unreviewed work"; the engine has passed three review rounds, and each template builder lists what it had to touch outside its own folder. Four code tasks run at once instead of three.
 - 2026-11-27 21:00 to 21:52: `izhukau` had no write access to `akireev13/recapp`. Access exists since about 21:54; first push at 21:57.
 - 2026-11-27 21:55: Ivan asked this side to run up to three tasks in parallel. `docs/PLAN.md` forbids overlapping stages; for the visuals side his instruction wins. Rules that keep it safe are in `visuals/PLAN.md` section 3, rule 5.
 - 2026-11-27 21:58: contract sections for the templates beyond flow, sequence, pipeline and table are drafted by a separate thread into `visuals/spec/` while V1 is built.

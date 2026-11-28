@@ -217,6 +217,11 @@ export function packetProgress(timeline: StepTimeline, action: Action, t: number
   return null;
 }
 
+/** When the momentary fields of step N−1 have left (3.8, What leaves). */
+export function leaveEnd(motion: Motion): number {
+  return motion === "reduced" ? TIMING.reduced : TIMING.leave;
+}
+
 export function leaveOpacity(t: number, motion: Motion): number {
   return 1 - clamp01(t / (motion === "reduced" ? TIMING.reduced : TIMING.leave));
 }
