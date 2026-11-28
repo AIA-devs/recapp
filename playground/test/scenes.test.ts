@@ -3,6 +3,7 @@ import { checkEntry } from "../src/data/check";
 import { CASES } from "../src/data/generated";
 import { BUILT_TEMPLATES, DEFAULT_SCENE, findScene, sceneById, SCENES, scenesOf } from "../src/data/scenes";
 import type { VisualsLibrary } from "../src/product/library";
+import { OWN_SCENES } from "../src/data/own";
 import { nodeLibrary } from "./library";
 
 let library: VisualsLibrary;
@@ -64,4 +65,25 @@ describe("the visuals a model wrote", () => {
       expect(checkEntry(library, entry).embed).toBe("mount");
     }
   }, 120_000);
+});
+
+describe("the scene made in the playground for clicks", () => {
+  it("is listed first among the flow scenes and validates without warnings", () => {
+    const flow = scenesOf("templates").filter((entry) => entry.bucket === "flow");
+    expect(flow[0]?.id).toBe("flow/playground/clickable-nodes");
+    expect(findScene("clickable")?.id).toBe("flow/playground/clickable-nodes");
+    const result = library.validateScene(OWN_SCENES[0]?.scene);
+    expect(result.ok).toBe(true);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("gives an inside to every changed node with parts worth showing, and to no other node", () => {
+    const nodes = (OWN_SCENES[0]?.scene["nodes"] ?? []) as { id: string; change?: string; inside?: unknown; kind: string }[];
+    const enterable = nodes.filter((node) => node.inside !== undefined).map((node) => node.id);
+    expect(enterable).toEqual(["api", "mailer"]);
+    for (const node of nodes) if (node.inside !== undefined) expect(node.change).toBeDefined();
+    const changedPlain = nodes.filter((node) => node.change !== undefined && node.inside === undefined).map((node) => node.id);
+    expect(changedPlain).toEqual(["queue", "provider"]);
+    expect(nodes.find((node) => node.id === "provider")?.kind).toBe("external");
+  });
 });

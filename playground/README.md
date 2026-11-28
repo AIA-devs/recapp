@@ -51,6 +51,17 @@ What the playground adds on top: step back, the time slider inside a step, the s
 
 Two kinds of scenes cannot be mounted the product's way and are drawn with `createViz` instead; the "Scene" tab of the panel says so: a deck (several scenes in a row), and a template this build does not draw (the library's placeholder card).
 
+## Clicks and the agent's question
+
+The playground wires the picture as the product does: `onSelect` keeps what the viewer selected, `select` with `null` clears it, and `interact` (any gesture of the viewer on the picture) pauses playback.
+
+- A click on a node that has an inner picture enters it. The cursor over such a node is a magnifier. The back control at the left of the frame title, Backspace, or a double-click on empty space goes back out.
+- A click on any other object selects it, and a stand-in for the product's agent takes the place of the narration: "What do you want to know about “Mailer”?" with a field. Enter shows what the product would send to the agent: the question and the `text` of the selection. Escape, Close or a click on empty space closes it. The real agent stops talking and asks by voice; that is the platform's part, not the playground's.
+- In `sequence`, `pipeline` and `table` selection is not built yet: a click selects nothing and asks nothing, but it still pauses playback.
+- While the picture has keyboard focus, the keys it uses (Tab, Enter, Space on a focused object, Escape, Backspace) go to the picture; Space still plays and pauses when no object of the picture has keyboard focus.
+
+`flow/playground/clickable-nodes`, first in the flow list under "Made in the playground", shows both cases: the Orders API and the Mailer were changed and can be entered; the customer, the web shop and Postgres did not change, and the new queue and the outside email service have nothing inside worth showing, so a click on them asks.
+
 ## Addresses
 
 Every scene has a short address, such as `flow/order-emails`, `sequence/stress/combos`, `gen/auth-pkce/pkce-login`, `anim/packet-request` (also A06) or `sign/flow-kinds` (also S01). A file of the gallery is `gallery/<path>`, and a moment of the video adds `t=1:25`. Steps count from 1 as a person counts them; "before step 1" is the picture with no step applied (step −1 in the library's API). A full ref reads `flow/order-emails step 4 t=1.20s packet:0`: the scene, the step, the time inside the step, and an action of that step.
