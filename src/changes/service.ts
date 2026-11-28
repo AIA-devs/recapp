@@ -77,6 +77,20 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   });
 }
 
+export type LiveUse = "viewer" | "acted" | "match";
+
+export function livePictureFits(live: Pick<LivePage, "status">, at: Moment, use: LiveUse): boolean {
+  let status;
+  try {
+    status = live.status();
+  } catch {
+    return false;
+  }
+  if (status.state !== "ready") return false;
+  if (use === "viewer" || use === "acted") return true;
+  return !status.offScript && at.snapshotId !== null && status.snapshotId === at.snapshotId;
+}
+
 function failedRecap(recap: Recap): boolean {
   return recap.stages.some((stage) => stage.status === "failed");
 }
@@ -151,7 +165,7 @@ export class ChangeService {
     const same = book.list().find((change) => change.questionId === question.id && change.text === text);
     if (same) return { text: `This change is already noted. Tell them you noted it.`, isError: false };
     try {
-      await this.note(recapId, book, text, question.at, question.id, live);
+      await this.note(recapId, book, text, question.at, question.id, live, question.actions.length > 0 ? "acted" : "match");
     } catch (error) {
       return { text: message(error), isError: true };
     }
@@ -161,9 +175,9 @@ export class ChangeService {
     };
   }
 
-  async add(recapId: string, text: string, at: Moment): Promise<ChangeRequest> {
+  async add(recapId: string, text: string, at: Moment, onLive = false): Promise<ChangeRequest> {
     const book = await this.book(recapId);
-    return this.note(recapId, book, text, at, null, this.liveFor(recapId));
+    return this.note(recapId, book, text, at, null, this.liveFor(recapId), onLive ? "viewer" : "match");
   }
 
   async edit(recapId: string, id: string, text: string): Promise<ChangeRequest> {
@@ -188,7 +202,7 @@ export class ChangeService {
     return change;
   }
 
-  async send(recapId: string, reviewed: Reviewed[], mode: string): Promise<string> {
+  async send(recapId: string, reviewed: Reviewed[], mode: string, prompt: string): Promise<string> {
     const book = await this.book(recapId);
     const recap = this.options.recaps.get(recapId);
     if (!recap?.copyId) throw new ChangeRefusal(409, "This recap has no copy of the thread to carry out changes.");
@@ -204,9 +218,11 @@ export class ChangeService {
       throw new ChangeRefusal(409, `The copy would now work in ${settings.mode} mode, not in ${mode} mode as the review said. Read it again before you send it.`, { mode: settings.mode, summary: settings.summary });
     }
     const changes = ids.map((id) => book.get(id) as ChangeRequest);
+    const sending = sentPrompt(recap, changes, settings);
+    if (sending !== prompt) throw new ChangeRefusal(409, "What the copy would receive is no longer what you reviewed. Read it again before you send it.", { prompt: sending });
     const run = book.startRun(ids);
     run.mode = settings.mode;
-    run.prompt = sentPrompt(recap, changes, settings);
+    run.prompt = sending;
     for (const change of changes) {
       change.status = "sent";
       change.result = null;
@@ -277,26 +293,18 @@ export class ChangeService {
     }
   }
 
-  private async note(recapId: string, book: ChangeBook, text: string, at: Moment, questionId: string | null, live: LivePage | null): Promise<ChangeRequest> {
-    if (book.list().length >= MAX_CHANGES) throw new ChangeRefusal(429, `The list already holds ${MAX_CHANGES} change requests. Send or remove some first.`);
+  private async note(recapId: string, book: ChangeBook, text: string, at: Moment, questionId: string | null, live: LivePage | null, use: LiveUse): Promise<ChangeRequest> {
+    if (book.list().filter(isSendable).length >= MAX_CHANGES) throw new ChangeRefusal(429, `The list already holds ${MAX_CHANGES} change requests that wait to be sent. Send or remove some first.`);
     const change = book.add(text, at, questionId);
-    change.picture = await this.takePicture(recapId, change.id, at, live);
+    change.picture = await this.takePicture(recapId, change.id, at, live, use);
     await this.changed(recapId, book, change);
     return change;
   }
 
-  private async takePicture(recapId: string, changeId: string, at: Moment, live: LivePage | null): Promise<string | null> {
+  private async takePicture(recapId: string, changeId: string, at: Moment, live: LivePage | null, use: LiveUse): Promise<string | null> {
     const dir = this.options.recaps.dirFor(recapId);
     let image: Buffer | null = null;
-    if (live) {
-      let ready = false;
-      try {
-        ready = live.status().state === "ready";
-      } catch {
-        ready = false;
-      }
-      if (ready) image = await withTimeout(live.screenshot(), SCREENSHOT_TIMEOUT_MS);
-    }
+    if (live && livePictureFits(live, at, use)) image = await withTimeout(live.screenshot(), SCREENSHOT_TIMEOUT_MS);
     if (!image && at.snapshotId !== null) {
       const snapshot = this.options.recaps.get(recapId)?.snapshots.find((candidate) => candidate.id === at.snapshotId);
       if (snapshot) image = await readFile(join(dir, "snapshots", snapshot.file)).catch(() => null);
@@ -466,17 +474,21 @@ export class ChangeService {
         change.status = "failed";
         change.uncertain = true;
         change.result = NOT_KNOWN;
-      } else if (outcome.done && projectChanged === false) {
+      } else if (outcome.done && projectChanged === false && change.attempts <= 1) {
         change.status = "failed";
         change.uncertain = true;
         change.result = `The copy of the thread says this is done, but no file in the project changed while it worked. Look at the project before you send it again. It said: ${outcome.result}`;
+      } else if (outcome.done && projectChanged === false) {
+        change.status = "done";
+        change.uncertain = false;
+        change.result = `${outcome.result || "The copy of the thread says it is done."} No file changed in this run: the copy says it was already in place.`;
       } else {
         change.status = outcome.done ? "done" : "failed";
         change.uncertain = false;
         change.result = outcome.result || (outcome.done ? "The copy of the thread says it is done." : "The copy of the thread says it is not done.");
       }
     });
-    if (projectChanged === false && changes.some((change) => change.uncertain)) return "The copy of the thread says it is done, but no file in the project changed while it worked.";
+    if (projectChanged === false && changes.some((change) => change.status === "failed" && change.uncertain)) return "The copy of the thread says it is done, but no file in the project changed while it worked.";
     return outcomes.summary;
   }
 
