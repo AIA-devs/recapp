@@ -8,8 +8,8 @@ Edited only by the core orchestrator. Times are UTC.
 | S1 Demo project and end-to-end harness | accepted 22:44 | S1 · Demo project and end-to-end harness | 2971943 | Built in 35 min, two review rounds (2 must-fix, 10 should-fix, 20 minor, all fixed). 59 unit tests, e2e passes in about 60 s. RECAPP now picks the product port and never adopts a running process |
 | S2 Web app for the player | accepted 00:00 | S2 · Web app for the player | f867fb1 | Built in 32 min, one review round (7 should-fix, 9 minor, 2 visible defects, all fixed). React app in `web/`, player logic in `src/player/` with tests, 157 unit tests, e2e about 70 s. Snapshots now carry a before-frame, captions go sentence by sentence |
 | S3 Spoken narration | todo | | | |
-| S4a Live session on the server | in review since 23:54 | S4a · Live session on the server | branch t3/live-session-server | Built in 40 min. Wake 0.7 to 2 s, restore 1 to 2.5 s, sleep leaves nothing running. Orchestrator run passes |
-| S4b Live page in the web app | waits for S2 | | | |
+| S4a Live session on the server | in review, fixes since 00:10 | S4a · Live session on the server | branch t3/live-session-server, merged with core at b85e11e | Built in 40 min. Wake 0.7 to 2 s, restore 1 to 2.5 s, sleep leaves nothing running. Review: 2 must-fix (idle sleep, Host check), 8 should-fix, 8 minor, sent back |
+| S4b Live page in the web app | building since 00:10 | S4b · Live page in the web app | | Opus 5.5 xhigh, own worktree on top of the S4a branch |
 | S5a Questions and answers on the server | in review, fixes since 23:50 | S5a · Questions and answers on the server | branch t3/ask-questions-server | Built in 25 min. Answers in 3 to 8 s. Review: 2 must-fix on access, sent back |
 | S5b Ask tab in the web app | building since 00:03 | S5b · Ask tab in the web app | | Opus 5.5 xhigh, own worktree |
 | S6 Change requests | todo | | | |
