@@ -8,7 +8,7 @@ import { answerPictureUrl } from "../api";
 import { Chip } from "../Chip";
 import { clock, type Label } from "../format";
 import { keepFocus } from "../player/focus";
-import { PlayIcon } from "../player/icons";
+import { BackToShowButton } from "../player/ReturnToShow";
 import { useMoment, useShowControls } from "../player/ShowProvider";
 import { AnswerText, MomentLink } from "./AnswerText";
 import { useConversation, useQuestions, type AskOutcome } from "./ConversationProvider";
@@ -135,6 +135,17 @@ function Notices() {
         <div className="ask-notice ask-denied" data-tone="bad" role="alert" data-testid="ask-denied">
           <p className="strong">{DENIED}</p>
           {value.denial.reason !== null && !value.denial.reason.includes("recapp start") && <p className="muted">RECAPP said: {value.denial.reason}</p>}
+          <button type="button" className="control ask-retry" data-testid="ask-retry" onMouseDown={keepFocus} onClick={value.reconnect}>
+            Try again
+          </button>
+        </div>
+      )}
+      {value.connection === "replaced" && (
+        <div className="ask-notice ask-replaced" data-tone="warn" role="status" data-testid="ask-replaced">
+          <p>This recap is open in too many tabs, so this one stopped getting answers.</p>
+          <button type="button" className="control ask-retry" data-testid="ask-reconnect" onMouseDown={keepFocus} onClick={value.reconnect}>
+            Reconnect this tab
+          </button>
         </div>
       )}
       {value.connection === "lost" && (
@@ -171,17 +182,6 @@ function Announcer() {
     <p className="visually-hidden" role="status" data-testid="ask-announcer">
       {said}
     </p>
-  );
-}
-
-function Resume() {
-  const value = useConversation();
-  if (!value || value.resumeAt === null) return null;
-  return (
-    <button type="button" className="control control-continue ask-resume" data-testid="ask-resume" onMouseDown={keepFocus} onClick={value.resume}>
-      <PlayIcon />
-      <span className="continue-text">Back to the show at {clock(value.resumeAt)}</span>
-    </button>
   );
 }
 
@@ -277,8 +277,8 @@ export function AskTab() {
       )}
       <div className="ask-dock" data-testid="ask-dock">
         <Notices />
-        <Resume />
-        <QuestionField send={send} disabledReason={disabledReason} context={<AskingAt />} />
+        <BackToShowButton />
+        <QuestionField send={send} begin={value.begin} cancel={value.cancel} disabledReason={disabledReason} context={<AskingAt />} />
       </div>
       <Announcer />
       <div className="ask-end" ref={end} aria-hidden="true" />

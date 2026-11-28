@@ -3,7 +3,8 @@ import { chosenChanges } from "../../../src/changes/list.js";
 import { workPrompt } from "../../../src/changes/prompt.js";
 import type { ChangeRequest } from "../../../src/changes/types.js";
 import { clock } from "../format";
-import { useShowControls } from "../player/ShowProvider";
+import { useReturnToShow } from "../player/ReturnToShow";
+import { useMoment, useShowControls } from "../player/ShowProvider";
 import { useChanges, useChangesState } from "./ChangesProvider";
 
 function firstLine(text: string): string {
@@ -15,6 +16,13 @@ export function ReviewDialog({ open, onClose }: { open: boolean; onClose: () => 
   const value = useChanges();
   const state = useChangesState();
   const controls = useShowControls();
+  const moment = useMoment();
+  const back = useReturnToShow();
+  const leaveRef = useRef<() => void>(() => {});
+  leaveRef.current = () => {
+    if (back && moment) back.leave(moment.frame.time);
+    else controls?.player.pause();
+  };
   const dialog = useRef<HTMLDialogElement>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [sending, setSending] = useState(false);
@@ -29,11 +37,11 @@ export function ReviewDialog({ open, onClose }: { open: boolean; onClose: () => 
     if (open && !element.open) {
       setLeft(new Set());
       setError(null);
-      controls?.player.pause();
+      leaveRef.current();
       element.showModal();
     }
     if (!open && element.open) element.close();
-  }, [open, controls]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

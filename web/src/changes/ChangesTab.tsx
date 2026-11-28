@@ -3,6 +3,8 @@ import { hasDone, inProgress, isSendable, waitingCount, workPhase } from "../../
 import { fieldKeyAction } from "../../../src/conversation/field.js";
 import { useConversation, useQuestions } from "../ask/ConversationProvider";
 import { clock } from "../format";
+import { keepFocus } from "../player/focus";
+import { BackToShowButton } from "../player/ReturnToShow";
 import { useMoment, useShowControls } from "../player/ShowProvider";
 import { ChangeCard, pointName } from "./ChangeCard";
 import { useChanges, useChangesState } from "./ChangesProvider";
@@ -227,10 +229,19 @@ function Dock({ onReview }: { onReview: () => void }) {
         </p>
       )}
       {conversation?.connection === "lost" && (
-        <p className="ask-notice" data-tone="warn" role="status">
-          The connection to RECAPP dropped. Reconnecting…
+        <p className="ask-notice" data-tone="warn" role="status" data-testid="changes-connection">
+          The connection to RECAPP dropped. Reconnecting… Nothing is lost: the list comes back once it is.
         </p>
       )}
+      {conversation?.connection === "replaced" && (
+        <div className="ask-notice ask-replaced" data-tone="warn" role="status" data-testid="changes-replaced">
+          <p>This recap is open in too many tabs, so this one stopped getting updates.</p>
+          <button type="button" className="control ask-retry" onMouseDown={keepFocus} onClick={conversation.reconnect}>
+            Reconnect this tab
+          </button>
+        </div>
+      )}
+      <BackToShowButton />
       <AddChange />
       <button type="button" className="control control-continue changes-review" data-testid="changes-review" onClick={onReview} disabled={working || ready.length === 0}>
         {ready.length === 0 ? "Review and send" : `Review and send ${ready.length === 1 ? "1 change" : `${ready.length} changes`}`}

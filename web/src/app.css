@@ -1160,16 +1160,24 @@ pre {
   color: var(--color-bad);
 }
 
-.ask-denied {
+.ask-denied,
+.ask-replaced {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  align-items: flex-start;
+  gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border: var(--line-width) solid currentColor;
   border-radius: var(--radius-md);
 }
 
-.ask-resume {
+.ask-retry {
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.back-to-show {
   align-self: flex-start;
   max-width: 100%;
 }

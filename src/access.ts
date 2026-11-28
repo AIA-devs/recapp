@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 export const KEY_FILE = "viewer-key";
 export const KEY_PARAMETER = "k";
-export const FORWARDING_HEADERS = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip", "via"];
+export const FORWARDING_HEADERS = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip", "via", "x-recapp-proxy"];
 
 const KEY = /^[a-f0-9]{64}$/;
 const LOOPBACK = /^(?:127(?:\.\d{1,3}){3}|::1|::ffff:127(?:\.\d{1,3}){3})$/;

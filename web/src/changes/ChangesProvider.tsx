@@ -7,6 +7,7 @@ import type { ChangeRequest } from "../../../src/changes/types.js";
 import { momentOf } from "../../../src/conversation/moment.js";
 import type { RecapView } from "../../../src/recap.js";
 import { useConversation } from "../ask/ConversationProvider";
+import { useReturnToShow, type ReturnToShow } from "../player/ReturnToShow";
 import { useMoment, useShowControls, type Moment, type ShowControls } from "../player/ShowProvider";
 
 export type Done<T = null> = { ok: true; value: T } | { ok: false; status: number | null; error: string };
@@ -68,6 +69,9 @@ export function ChangesProvider({ recap, children }: { recap: RecapView; childre
   controlsRef.current = controls;
   const momentRef = useRef<Moment | null>(moment);
   momentRef.current = moment;
+  const returnToShow = useReturnToShow();
+  const returnRef = useRef<ReturnToShow | null>(returnToShow);
+  returnRef.current = returnToShow;
 
   useEffect(() => {
     if (!tap) return;
@@ -108,8 +112,10 @@ export function ChangesProvider({ recap, children }: { recap: RecapView; childre
       const show = controlsRef.current;
       const shown = momentRef.current;
       if (!show || !shown) return { ok: false, status: null, error: "The show is loading." };
-      show.player.pause();
-      return keep(await call<ChangeRequest>(changesUrl(recapId), "POST", { text: text.trim(), at: momentOf(show.show, shown.frame) }));
+      const at = momentOf(show.show, shown.frame);
+      if (returnRef.current) returnRef.current.leave(at.time);
+      else show.player.pause();
+      return keep(await call<ChangeRequest>(changesUrl(recapId), "POST", { text: text.trim(), at }));
     },
     [recapId, keep],
   );

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import type { IncomingMessage } from "node:http";
 import { test } from "node:test";
-import { DENIED, DENIED_FIELD, readinessOf, refusalOf } from "./readiness.js";
+import { Access } from "../access.js";
 import { sampleSource } from "../player/testing.js";
+import { CROSS_SITE, crossSite, DENIED, DENIED_FIELD, readinessOf, refusalOf } from "./readiness.js";
 
 const source = sampleSource();
 const ready = { status: "ready" as const, copyId: "copy-1", presentation: source.presentation, timeline: source.timeline };
@@ -40,4 +42,23 @@ test("says why a question was refused, in the server's words when it gave them",
   assert.equal(refusalOf(502, null), "RECAPP could not take the question.");
   assert.equal(refusalOf(400, 'The question needs a "text"'), 'The question needs a "text"');
   assert.equal(refusalOf(418, 42), "RECAPP refused the question (418).");
+});
+
+test("tells a cross-site refusal from a missing key or an unknown address, in the server's own words", () => {
+  const access = new Access({ key: "b".repeat(64), listenHost: "127.0.0.1", port: 4821, machineName: "box", publicUrl: null });
+  const message = (verdict: ReturnType<Access["check"]>) => (verdict.allowed ? "" : verdict.message);
+  const request = (headers: Record<string, string>, remoteAddress: string) => ({ headers, method: "POST", url: "/", socket: { remoteAddress, localAddress: "127.0.0.1" } }) as unknown as IncomingMessage;
+  const missingKey = message(access.check(request({ host: "box:4821" }, "100.90.1.2")));
+  const unknownHost = message(access.check(request({ host: "rebound.example" }, "127.0.0.1")));
+  const otherSite = message(access.localOnly(request({ host: "localhost:4821", origin: "http://evil.example" }, "127.0.0.1")));
+  assert.notEqual(missingKey, "");
+  assert.notEqual(unknownHost, "");
+  assert.notEqual(otherSite, "");
+  assert.equal(crossSite(missingKey), false);
+  assert.equal(crossSite(unknownHost), false);
+  assert.equal(crossSite(otherSite), true);
+  assert.equal(crossSite(undefined), false);
+  assert.equal(refusalOf(403, otherSite), CROSS_SITE);
+  assert.equal(refusalOf(403, missingKey), DENIED);
+  assert.equal(refusalOf(403, unknownHost), DENIED);
 });

@@ -7,6 +7,7 @@ import type { Question } from "../ask/types.js";
 import { momentOf } from "../conversation/moment.js";
 import { frameAt, showOf } from "../player/frame.js";
 import type { Recap } from "../recap.js";
+import { CROSS_SITE, DENIED } from "../conversation/readiness.js";
 import { looksEnglish } from "./checks.js";
 
 const DESKTOP = { width: 1440, height: 820 };
@@ -21,6 +22,10 @@ const WHERE_QUESTION = "Where in the show do you cover taking a vote back?";
 const FIXTURE_ID = "f00d00000001";
 const FIXTURE_ERROR = "The answer took longer than 5 minutes and was stopped.";
 const FIXTURE_REFUSAL = "8 questions are already waiting. Ask again when one of them is answered.";
+const FIXTURE_NOT_READY = "The recap is still being prepared. Ask once the show is ready.";
+const FIXTURE_ASKED_ID = "f00d00000002";
+const FIXTURE_ELSEWHERE_ID = "f00d00000003";
+const KEY_MESSAGE = "From another machine, RECAPP needs its viewer key. Open the link that recapp start printed.";
 
 interface PlayerState {
   time: number;
@@ -111,41 +116,64 @@ function fixtureQuestion(recap: Recap): Question {
   };
 }
 
+function json(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
+}
+
+async function bodyOf(req: IncomingMessage): Promise<{ text?: unknown; at?: unknown }> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8")) as { text?: unknown; at?: unknown };
+  } catch {
+    return {};
+  }
+}
+
 class FixtureServer {
   private readonly streams = new Set<ServerResponse>();
+  readonly questions: Question[];
+  denied = false;
+  opened = 0;
 
   private constructor(
     private readonly server: Server,
     readonly origin: string,
-  ) {}
+    questions: Question[],
+  ) {
+    this.questions = [...questions];
+  }
 
   static async start(target: string, recap: Recap, questions: Question[]): Promise<FixtureServer> {
     const prefix = `/api/recaps/${recap.id}`;
     const picture = recap.snapshots[recap.snapshots.length - 1]?.file ?? null;
     let fixture: FixtureServer | null = null;
     const server = createServer((req: IncomingMessage, res: ServerResponse) => {
-      const path = new URL(req.url ?? "/", "http://fixture.local").pathname;
+      const self = fixture;
+      const address = new URL(req.url ?? "/", "http://fixture.local");
+      const path = address.pathname;
+      if (!self) return json(res, 503, { error: "Starting" });
+      if (self.denied && (path === `${prefix}/events` || path === `${prefix}/questions`)) {
+        req.resume();
+        return json(res, 403, { error: KEY_MESSAGE });
+      }
       if (path === `${prefix}/events`) {
+        self.opened++;
         res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" });
         res.write("retry: 2000\n\n");
-        for (const question of questions) res.write(`event: question\ndata: ${JSON.stringify(question)}\n\n`);
-        fixture?.streams.add(res);
-        res.on("close", () => fixture?.streams.delete(res));
+        for (const question of self.questions) res.write(`event: question\ndata: ${JSON.stringify(question)}\n\n`);
+        self.streams.add(res);
+        res.on("close", () => self.streams.delete(res));
         return;
       }
-      if (path === `${prefix}/questions`) {
-        req.resume();
-        const refused = req.method === "POST";
-        res.writeHead(refused ? 429 : 200, { "content-type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify(refused ? { error: FIXTURE_REFUSAL } : questions));
+      if (path === `${prefix}/questions` && req.method === "POST") {
+        void bodyOf(req).then((body) => self.asked(res, body));
         return;
       }
-      const source = path.startsWith(`${prefix}/answers/`) ? (picture ? `${prefix}/snapshots/${picture}` : null) : `${path}${new URL(req.url ?? "/", "http://fixture.local").search}`;
-      if (source === null || req.method !== "GET") {
-        res.writeHead(404, { "content-type": "application/json" });
-        res.end('{"error":"Not in the fixture"}');
-        return;
-      }
+      if (path === `${prefix}/questions`) return json(res, 200, self.questions);
+      const source = path.startsWith(`${prefix}/answers/`) ? (picture ? `${prefix}/snapshots/${picture}` : null) : `${path}${address.search}`;
+      if (source === null || req.method !== "GET") return json(res, 404, { error: "Not in the fixture" });
       void fetch(`${target}${source}`)
         .then(async (response) => {
           const type = response.headers.get("content-type") ?? "application/octet-stream";
@@ -162,8 +190,44 @@ class FixtureServer {
       server.listen(0, "127.0.0.1", () => resolve());
     });
     const { port } = server.address() as AddressInfo;
-    fixture = new FixtureServer(server, `http://127.0.0.1:${port}`);
+    fixture = new FixtureServer(server, `http://127.0.0.1:${port}`, questions);
     return fixture;
+  }
+
+  private asked(res: ServerResponse, body: { text?: unknown; at?: unknown }): void {
+    const text = typeof body.text === "string" ? body.text : "";
+    if (/too many/i.test(text)) return json(res, 429, { error: FIXTURE_REFUSAL });
+    if (/not ready/i.test(text)) return json(res, 409, { error: FIXTURE_NOT_READY });
+    if (/another site/i.test(text)) return json(res, 403, { error: "Cross-site requests are not accepted" });
+    if (/viewer key/i.test(text)) {
+      this.denied = true;
+      return json(res, 403, { error: KEY_MESSAGE });
+    }
+    const question: Question = {
+      id: FIXTURE_ASKED_ID,
+      text,
+      at: body.at as Question["at"],
+      askedAt: new Date().toISOString(),
+      status: "answering",
+      answer: "",
+      actions: [],
+      error: null,
+    };
+    this.questions.push(question);
+    json(res, 201, { id: question.id });
+    this.publish("question", question);
+  }
+
+  publish(event: string, data: unknown): void {
+    for (const res of this.streams) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  }
+
+  settle(id: string, answer: string): void {
+    const question = this.questions.find((candidate) => candidate.id === id);
+    if (!question) return;
+    question.status = "done";
+    question.answer = answer;
+    this.publish("question", question);
   }
 
   drop(): number {
@@ -171,6 +235,11 @@ class FixtureServer {
     for (const res of this.streams) res.end();
     this.streams.clear();
     return dropped;
+  }
+
+  replace(): number {
+    this.publish("closed", { reason: "replaced" });
+    return this.drop();
   }
 
   async stop(): Promise<void> {
@@ -226,13 +295,16 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
 
     if ((await playerState(page)).status === "playing") await page.click('[data-testid="play"]');
     await page.click(FIELD);
-    await page.keyboard.type("k");
-    await page.keyboard.press("Space");
-    await page.waitForTimeout(600);
+    for (const key of ["k", "Space"]) {
+      const before = await playerState(page);
+      await page.keyboard.press(key);
+      await page.waitForTimeout(400);
+      const after = await playerState(page);
+      expect(after.status !== "playing", `Pressing ${key} in the question field started the show: it is ${after.status}`);
+      expect(Math.abs(after.time - before.time) < 1, `Pressing ${key} in the question field moved the show from ${clockText(before.time)} to ${clockText(after.time)}`);
+    }
     const typed = await page.locator(FIELD).inputValue();
-    const afterTyping = await playerState(page);
     expect(typed === "k ", `Typing "k" and a space into the question field left "${typed}" in it`);
-    expect(afterTyping.status !== "playing", `Typing "k" and a space into the question field started the show: it is ${afterTyping.status}`);
     await page.locator(FIELD).fill("");
 
     await page.click('[data-testid="play"]');
@@ -240,18 +312,19 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
     const playing = await playerState(page);
     expect(playing.status === "playing", `The show did not play before the question was asked: it is ${playing.status}`);
     await page.click(FIELD);
-    await page.keyboard.type(WHERE_QUESTION);
-    const typedWhilePlaying = await playerState(page);
-    const askedAround = typedWhilePlaying.time;
-    expect(typedWhilePlaying.status === "playing", `Typing the question into the field changed the show: it is ${typedWhilePlaying.status}`);
+    await page.keyboard.type(WHERE_QUESTION.slice(0, 1));
+    const started = await playerState(page);
+    expect(started.status !== "playing", `The first character of a question did not pause the show: it is ${started.status}`);
+    const typingFrom = Date.now();
+    await page.keyboard.type(WHERE_QUESTION.slice(1), { delay: 25 });
+    const typingMs = Date.now() - typingFrom;
+    const typedAll = await playerState(page);
+    expect(Math.abs(typedAll.time - started.time) < 1, `The show moved while the question was typed: ${clockText(started.time)}, then ${clockText(typedAll.time)}`);
     await page.keyboard.press("Enter");
     await page.waitForTimeout(400);
     const paused = await playerState(page);
     const leftInField = await page.locator(FIELD).inputValue();
-    expect(paused.status === "paused" || paused.status === "waiting", `Asking did not pause the show: it is ${paused.status}`);
-    await page.waitForTimeout(600);
-    const later = await playerState(page);
-    expect(later.status !== "playing" && Math.abs(later.time - paused.time) < 1, `The show kept moving after the question was asked: ${clockText(paused.time)}, then ${clockText(later.time)}`);
+    expect(paused.status !== "playing", `Asking let the show play on: it is ${paused.status}`);
     expect(leftInField === "", `After Enter the question is still in the field: "${short(leftInField)}"`);
 
     const card = page.locator(NEWEST);
@@ -260,7 +333,10 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
     if (!expect(questionText === WHERE_QUESTION, `The newest question in the list reads "${short(questionText)}", not the one sent with Enter`)) return problems;
     const id = (await card.getAttribute("data-id")) ?? "";
     const askedAt = Number(await card.locator('[data-testid="question-moment"]').getAttribute("data-time"));
-    expect(Math.abs(askedAt - askedAround) < 1500, `The question was sent with the moment ${clockText(askedAt)}, but the show was at ${clockText(askedAround)}`);
+    expect(
+      Math.abs(askedAt - started.time) < SEEK_TOLERANCE_MS && typingMs > 1000,
+      `The question was sent with the moment ${clockText(askedAt)}, not ${clockText(started.time)} where its first character was typed ${(typingMs / 1000).toFixed(1)} s before Enter`,
+    );
 
     const firstPiece = (target: Page) =>
       target
@@ -297,13 +373,18 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
     if (!expect(status === "done", `The answer to "${WHERE_QUESTION}" ${status}: ${short((await card.locator('[data-testid="answer-error"]').textContent().catch(() => "")) ?? "")}`)) return problems;
     expect(looksEnglish(answer), `The answer to the English question is not in English: "${short(answer)}"`);
 
+    const back = page.locator('[data-testid="back-to-show"]');
     const links = card.locator('[data-testid="moment-link"]');
     const linkCount = await links.count();
+    let returnKept = true;
     if (expect(linkCount > 0, `The answer to "${WHERE_QUESTION}" has no moment link: "${short(answer)}"`)) {
       const link = links.first();
       const target = Number(await link.getAttribute("data-time"));
-      const now = (await playerState(page)).time;
-      if (Math.abs(now - target) < 2000) await seekOnTimeline(page, target < duration / 2 ? duration * 0.95 : duration * 0.05, duration);
+      if (Math.abs((await playerState(page)).time - target) < 1500) await card.locator('[data-testid="question-moment"]').click();
+      if (Math.abs((await playerState(page)).time - target) < 1500) {
+        await seekOnTimeline(page, target < duration / 2 ? duration * 0.95 : duration * 0.05, duration);
+        returnKept = false;
+      }
       await page.waitForTimeout(300);
       const away = (await playerState(page)).time;
       await link.click();
@@ -316,16 +397,15 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
     await toBottom(small);
     await shoot(small, "ask-03-answered-phone.png");
 
-    const resume = page.locator('[data-testid="ask-resume"]');
-    if (expect(await resume.isVisible(), "There is no control to go back to the show while the question is answered")) {
-      const label = (await resume.textContent()) ?? "";
+    if (returnKept && expect(await back.isVisible(), "There is no control to go back to the show after the answer and a moment link")) {
+      const label = (await back.textContent()) ?? "";
       expect(label.includes(clockText(askedAt)), `The control to go back reads "${label}", not the moment ${clockText(askedAt)} the question was asked at`);
-      await resume.click();
+      await back.click();
       await page.waitForTimeout(700);
       const resumed = await playerState(page);
       expect(resumed.status === "playing", `Going back to the show did not play it: it is ${resumed.status}`);
       expect(resumed.time >= askedAt && resumed.time < askedAt + 2500, `Going back to the show went on at ${clockText(resumed.time)}, not from ${clockText(askedAt)}`);
-      expect(!(await resume.isVisible()), "The control to go back to the show stays after the show plays again");
+      expect(!(await back.isVisible()), "The control to go back to the show stays after the show plays again");
       await page.click('[data-testid="play"]');
     }
 
@@ -408,15 +488,26 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
     }
 
     refusalsExpected = true;
-    await page.locator(FIELD).fill("One question too many?");
-    await page.locator(FIELD).press("Enter");
-    const refusal = await page
-      .locator('[data-testid="ask-error"]')
-      .waitFor({ timeout: 10_000 })
-      .then(() => page.locator('[data-testid="ask-error"]').textContent())
-      .catch(() => null);
-    expect(refusal === FIXTURE_REFUSAL, `When RECAPP refuses a question with 429 the tab says "${short(refusal ?? "nothing")}"`);
+    const sendAndRead = async (text: string): Promise<string | null> => {
+      await page.locator(FIELD).fill(text);
+      await page.locator(FIELD).press("Enter");
+      return page
+        .locator('[data-testid="ask-error"]')
+        .waitFor({ timeout: 10_000 })
+        .then(() => page.locator('[data-testid="ask-error"]').textContent())
+        .catch(() => null);
+    };
+    const tooMany = await sendAndRead("One question too many?");
+    expect(tooMany === FIXTURE_REFUSAL, `When RECAPP refuses a question with 429 the tab says "${short(tooMany ?? "nothing")}"`);
     expect((await page.locator(FIELD).inputValue()) === "One question too many?", "A refused question was taken out of the field");
+    expect(await back.isVisible(), "A refused question leaves the show paused with no way back to it");
+    const notReady = await sendAndRead("Is it not ready yet?");
+    expect(notReady === FIXTURE_NOT_READY, `When RECAPP refuses a question with 409 the tab says "${short(notReady ?? "nothing")}"`);
+    const otherSite = await sendAndRead("Is this from another site?");
+    expect(otherSite === CROSS_SITE, `A cross-site refusal reads "${short(otherSite ?? "nothing")}"`);
+    expect(!(await page.locator('[data-testid="ask-denied"]').isVisible()) && !(await page.locator(FIELD).isDisabled()), "A cross-site refusal was taken for a missing viewer key");
+
+    fixture.questions.push({ ...fixtureQuestion(recap), id: FIXTURE_ELSEWHERE_ID, text: "Asked in another tab while this one was away", status: "done", answer: "Yes.", actions: [], error: null });
     const dropped = fixture.drop();
     const lost = await page
       .locator('[data-testid="ask"][data-connection="lost"]')
@@ -424,13 +515,76 @@ export async function checkAskUi(url: string, recap: Recap, screensDir: string, 
       .then(() => true)
       .catch(() => false);
     expect(dropped > 0 && lost, `When the event stream is closed the tab does not say the connection dropped (${dropped} streams closed)`);
-    const back = await page
+    const reopened = await page
       .locator('[data-testid="ask"][data-connection="open"]')
       .waitFor({ timeout: 15_000 })
       .then(() => true)
       .catch(() => false);
+    const resynced = await page
+      .locator(`[data-testid="question"][data-id="${FIXTURE_ELSEWHERE_ID}"]`)
+      .waitFor({ timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
     const listedAgain = await page.locator('[data-testid="question"]').count();
-    expect(back && listedAgain === listed.length + 1, `After the event stream came back the tab is ${back ? "open" : "not open"} with ${listedAgain} questions instead of ${listed.length + 1}`);
+    expect(reopened && resynced && listedAgain === fixture.questions.length, `After the event stream came back the tab is ${reopened ? "open" : "not open"} and shows ${listedAgain} of ${fixture.questions.length} questions`);
+
+    await openAsk(small, failedUrl);
+    const smallBefore = await playerState(small);
+    await page.locator(FIELD).fill("Show me where it happens?");
+    await page.locator(FIELD).press("Enter");
+    await page.locator(`[data-testid="question"][data-id="${FIXTURE_ASKED_ID}"][data-status="answering"]`).waitFor({ timeout: 10_000 });
+    const longest = [...(recap.timeline?.points ?? [])].filter((range) => range.start > 2000).sort((a, b) => b.end - b.start - (a.end - a.start))[0] ?? { start: duration / 2, end: duration };
+    const pointAt = Math.round(longest.start + 300);
+    fixture.publish("player", { seek: pointAt });
+    await page.waitForTimeout(500);
+    const pointed = await playerState(page);
+    const notPointed = await playerState(small);
+    expect(Math.abs(pointed.time - pointAt) < SEEK_TOLERANCE_MS, `The copy pointed at ${clockText(pointAt)} for this tab's question, but the show stayed at ${clockText(pointed.time)}`);
+    expect(Math.abs(notPointed.time - smallBefore.time) < 1, `The copy's pointer moved a tab that did not ask: ${clockText(smallBefore.time)}, then ${clockText(notPointed.time)}`);
+    await page.click('[data-testid="play"]');
+    await page.waitForTimeout(600);
+    const elsewhere = Math.round(longest.start > duration / 2 ? duration * 0.05 : duration * 0.95);
+    fixture.publish("player", { seek: elsewhere });
+    await page.waitForTimeout(500);
+    const stillPlaying = await playerState(page);
+    expect(stillPlaying.status === "playing" && Math.abs(stillPlaying.time - elsewhere) > 2000, `The copy's pointer moved a show that was playing to ${clockText(stillPlaying.time)}`);
+    await page.click('[data-testid="play"]');
+    fixture.settle(FIXTURE_ASKED_ID, "It happens at 1:00.");
+
+    const keyed = await sendAndRead("Do I need the viewer key?");
+    const deniedNotice = await page
+      .locator('[data-testid="ask-denied"]')
+      .waitFor({ timeout: 10_000 })
+      .then(() => page.locator('[data-testid="ask-denied"]').textContent())
+      .catch(() => null);
+    expect(keyed === DENIED && deniedNotice !== null && deniedNotice.includes("recapp start"), `A 403 for a missing key on asking reads "${short(keyed ?? "nothing")}" with the notice "${short(deniedNotice ?? "nothing")}"`);
+    expect(await page.locator(FIELD).isDisabled(), "The question field stays open after RECAPP refused the page");
+    fixture.denied = false;
+    await page.click('[data-testid="ask-retry"]');
+    const recovered = await page
+      .locator('[data-testid="ask"][data-connection="open"]')
+      .waitFor({ timeout: 10_000 })
+      .then(async () => !(await page.locator(FIELD).isDisabled()) && !(await page.locator('[data-testid="ask-denied"]').isVisible()))
+      .catch(() => false);
+    expect(recovered, "After RECAPP let the page in again the tab did not recover without a reload");
+
+    const openedBefore = fixture.opened;
+    const replaced = fixture.replace();
+    const replacedShown = await page
+      .locator('[data-testid="ask"][data-connection="replaced"] [data-testid="ask-replaced"]')
+      .waitFor({ timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    await page.waitForTimeout(3000);
+    expect(replaced > 0 && replacedShown && fixture.opened === openedBefore, `After the server replaced the stream the tab ${replacedShown ? "said so" : "did not say so"} and reconnected ${fixture.opened - openedBefore} times by itself`);
+    await shoot(page, "ask-06-replaced.png");
+    await page.click('[data-testid="ask-reconnect"]');
+    const reconnected = await page
+      .locator('[data-testid="ask"][data-connection="open"]')
+      .waitFor({ timeout: 10_000 })
+      .then(() => true)
+      .catch(() => false);
+    expect(reconnected && fixture.opened > openedBefore, "Reconnecting a replaced tab did not open the stream again");
     refusalsExpected = false;
     log("ask-ui: asked with Enter, the show paused, the answer streamed, a moment link seeked, the show resumed, the list survived a reload");
   } catch (error) {

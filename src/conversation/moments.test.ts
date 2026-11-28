@@ -105,6 +105,29 @@ test("moments next to punctuation, ranges and quotes are moments", () => {
   ]);
 });
 
+test("a full-width colon makes a moment too", () => {
+  assert.deepEqual(answerPieces("投票は0：42です", SHOW_MS), [
+    { kind: "text", text: "投票は" },
+    { kind: "moment", text: "0：42", time: 42_000 },
+    { kind: "text", text: "です" },
+  ]);
+  assert.deepEqual(moments("1：05：30 は長すぎます", 4_000_000), [["1：05：30", 3_930_000]]);
+  assert.deepEqual(moments("1:05：30 is one clock"), []);
+});
+
+test("a time of day is not a moment of the show, even inside it", () => {
+  const long = 20 * 60_000;
+  assert.deepEqual(moments("We met at 10:30 am and again at 2:15 p.m.", long), []);
+  assert.deepEqual(moments("At 9:45PM, 11:00 o'clock, 11:05 o’clock, 10:30 UTC and 10:40 GMT", long), []);
+  assert.deepEqual(moments("会議は午後3:30から、午前 9:15 にも", long), []);
+  assert.deepEqual(moments("The vote is at 10:30, and the badge at 12:00.", long), [
+    ["10:30", 630_000],
+    ["12:00", 720_000],
+  ]);
+  assert.deepEqual(moments("At 0:42 a message appears.", long), [["0:42", 42_000]]);
+  assert.deepEqual(moments("At 0:42 amounts change.", long), [["0:42", 42_000]]);
+});
+
 test("works in other languages", () => {
   assert.deepEqual(moments("Это показано на 0:42, а повтор — на 1:05."), [
     ["0:42", 42_000],

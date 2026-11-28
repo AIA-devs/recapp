@@ -10,6 +10,7 @@ import { RECAP_STATUS } from "../format";
 import { BriefTab } from "../panel/BriefTab";
 import { SidePanel } from "../panel/SidePanel";
 import { Player } from "../player/Player";
+import { ReturnProvider } from "../player/ReturnToShow";
 import { isPlayable, showKey, ShowProvider, type PlayableRecap } from "../player/ShowProvider";
 import { Preparation } from "./Preparation";
 
@@ -84,17 +85,19 @@ export function RecapPage({ id }: { id: string }) {
             <Preparation recap={recap} />
           )}
         </main>
-        <ConversationProvider recap={recap}>
-          <ChangesProvider recap={recap}>
-            <SidePanel
-              tabs={[
-                { id: "brief", label: "Brief", content: <BriefTab recap={recap} /> },
-                { id: "ask", label: "Ask", content: <AskTab /> },
-                { id: "changes", label: <ChangesTabLabel />, content: <ChangesTab /> },
-              ]}
-            />
-          </ChangesProvider>
-        </ConversationProvider>
+        <ReturnProvider recapId={recap.id}>
+          <ConversationProvider recap={recap}>
+            <ChangesProvider recap={recap}>
+              <SidePanel
+                tabs={[
+                  { id: "brief", label: "Brief", content: <BriefTab recap={recap} /> },
+                  { id: "ask", label: "Ask", content: <AskTab /> },
+                  { id: "changes", label: <ChangesTabLabel />, content: <ChangesTab /> },
+                ]}
+              />
+            </ChangesProvider>
+          </ConversationProvider>
+        </ReturnProvider>
       </div>
     </ShowProvider>
   );

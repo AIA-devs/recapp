@@ -33,4 +33,12 @@ export interface PlayerSeek {
   seek: number;
 }
 
-export type AskEvent = { event: "question"; data: Question } | { event: "answer"; data: AnswerDelta } | { event: "player"; data: PlayerSeek };
+export interface StreamClosed {
+  reason: "replaced";
+}
+
+export type AskEvent =
+  | { event: "question"; data: Question }
+  | { event: "answer"; data: AnswerDelta }
+  | { event: "player"; data: PlayerSeek }
+  | { event: "closed"; data: StreamClosed };

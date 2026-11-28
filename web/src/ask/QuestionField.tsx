@@ -16,7 +16,15 @@ function keepInView(field: HTMLTextAreaElement): void {
   field.scrollIntoView({ block: "nearest" });
 }
 
-export function QuestionField({ send, disabledReason, context }: { send: (text: string) => Promise<AskOutcome>; disabledReason: string | null; context: ReactNode }) {
+export interface QuestionFieldProps {
+  send: (text: string) => Promise<AskOutcome>;
+  begin?: () => void;
+  cancel?: () => void;
+  disabledReason: string | null;
+  context: ReactNode;
+}
+
+export function QuestionField({ send, begin, cancel, disabledReason, context }: QuestionFieldProps) {
   const controls = useShowControls();
   const field = useRef<HTMLTextAreaElement>(null);
   const release = useRef<(() => void) | null>(null);
@@ -43,17 +51,41 @@ export function QuestionField({ send, disabledReason, context }: { send: (text: 
 
   useEffect(() => () => release.current?.(), []);
 
+  useEffect(() => {
+    if (!disabled) setError(null);
+  }, [disabled]);
+
+  useEffect(() => {
+    const releaseUnlessActive = () => {
+      if (document.activeElement === field.current) return;
+      release.current?.();
+      release.current = null;
+    };
+    releaseUnlessActive();
+    document.addEventListener("focusin", releaseUnlessActive);
+    window.addEventListener("blur", releaseUnlessActive);
+    return () => {
+      document.removeEventListener("focusin", releaseUnlessActive);
+      window.removeEventListener("blur", releaseUnlessActive);
+    };
+  }, [disabled, sending]);
+
   const submit = async () => {
     if (sending || disabled || text.trim() === "") return;
     const sent = text;
     setSending(true);
-    const outcome = await send(sent);
-    setSending(false);
-    if (outcome.ok) {
-      setText((current) => (current === sent ? "" : current));
-      setError(null);
-    } else {
-      setError(outcome.error);
+    try {
+      const outcome = await send(sent);
+      if (outcome.ok) {
+        setText((current) => (current === sent ? "" : current));
+        setError(null);
+      } else {
+        setError(outcome.error);
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setSending(false);
     }
   };
 
@@ -106,7 +138,10 @@ export function QuestionField({ send, disabledReason, context }: { send: (text: 
           aria-invalid={error !== null || undefined}
           enterKeyHint="send"
           onChange={(event) => {
-            setText(event.target.value);
+            const next = event.target.value;
+            if (text.trim() === "" && next.trim() !== "") begin?.();
+            if (text.trim() !== "" && next.trim() === "") cancel?.();
+            setText(next);
             if (error) setError(null);
           }}
           onKeyDown={onKeyDown}
