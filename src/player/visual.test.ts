@@ -54,19 +54,21 @@ test("a show beat is captioned like an action and its point shows the visual ins
   assert.ok(diagramOf({ ...drawnPoint(), scene: null }, 0));
 });
 
-test("a point with a visual and nothing to click shows the visual alone, and one with actions shows it beside the page", () => {
+test("a point with a picture and nothing to click shows the picture alone, and one with actions shows it beside the page, for visuals and diagrams alike", () => {
   const alone = showWith([drawnPoint()]);
   assert.equal(frameAt(alone, 100).layout, "diagram");
   const beside = showWith([drawnPoint([open])], [page]);
   const frame = frameAt(beside, at(segmentOf(beside, 0, 2), 0.5));
-  assert.equal(frame.layout, "beside");
+  assert.equal(frame.layout, "split");
   assert.equal(frame.scene?.step, 0);
   assert.equal(frame.picture?.snapshotId, 0);
   const later = showWith([{ title: "Page", relatesTo: [1], beats: [open], visual: none }, drawnPoint()], [page]);
   assert.equal(frameAt(later, at(segmentOf(later, 1, 0), 0.5)).layout, "diagram");
   assert.equal(frameAt(later, at(segmentOf(later, 0, 0), 0.9)).layout, "browser");
   const diagramAfterPage = showWith([{ title: "Page", relatesTo: [1], beats: [open], visual: none }, { ...drawnPoint(), scene: null }], [page]);
-  assert.equal(frameAt(diagramAfterPage, at(segmentOf(diagramAfterPage, 1, 0), 0.5)).layout, "split");
+  assert.equal(frameAt(diagramAfterPage, at(segmentOf(diagramAfterPage, 1, 0), 0.5)).layout, "diagram");
+  const diagramWithPage = showWith([{ ...drawnPoint([open]), scene: null }], [page]);
+  assert.equal(frameAt(diagramWithPage, at(segmentOf(diagramWithPage, 0, 2), 0.5)).layout, "split");
 });
 
 test("seeking anywhere names the step of that moment, forwards and backwards", () => {

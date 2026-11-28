@@ -534,10 +534,6 @@ pre {
   --screen-width: min(calc((100cqw - var(--space-5)) * var(--stage-split)), calc((100cqh - var(--size-address)) * var(--frame-ratio)));
 }
 
-.stage[data-layout="beside"] {
-  --screen-width: min(calc((100cqw - var(--space-5)) * var(--stage-split-visual)), calc((100cqh - var(--size-address)) * var(--frame-ratio)));
-}
-
 .stage-cell {
   display: flex;
   flex: none;
@@ -554,13 +550,12 @@ pre {
   height: calc(var(--screen-width) / var(--frame-ratio) + var(--size-address));
 }
 
-.stage[data-layout="split"] .stage-side,
-.stage[data-layout="beside"] .stage-side {
+.stage[data-layout="split"] .stage-side {
   flex: 1 1 0;
   width: auto;
 }
 
-.stage[data-layout="diagram"]:has(.visual) .stage-side {
+.stage[data-layout="diagram"] .stage-side {
   width: 100cqw;
   height: 100cqh;
 }
@@ -1370,14 +1365,13 @@ pre {
   .stage-screen,
   .stage-side,
   .stage[data-layout="split"] .stage-side,
-  .stage[data-layout="beside"] .stage-side,
-  .stage[data-layout="diagram"]:has(.visual) .stage-side {
+  .stage[data-layout="diagram"] .stage-side {
     flex: none;
     width: 100%;
     height: auto;
   }
 
-  .stage[data-layout="beside"] .stage-side {
+  .stage[data-layout="split"] .stage-side {
     order: -1;
   }
 
