@@ -7,11 +7,13 @@ import { keepProductRegistry, killAllAppsNow, stopAllApps, stopLeftProducts } fr
 import { askRoutes } from "./ask/index.js";
 import { cachedSpeech } from "./voice/cache.js";
 import { CONTENT_TYPES, RECORDING_PATH, refersTo } from "./voice/route.js";
+import { choiceRoutes } from "./voice/choice-route.js";
 import { changeRoutes } from "./changes/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
 import { closeAllLive, registerLiveRoutes } from "./live/index.js";
 import { runPipeline, stages } from "./pipeline/index.js";
+import { narrationRoutes } from "./pipeline/narration-route.js";
 import type { Recap, RecapOptions, RecapScope, RecapStatus, RecapSummary, RecapView } from "./recap.js";
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
@@ -170,6 +172,8 @@ export async function serve(): Promise<void> {
   }
 
   const changes = changeRoutes({ store, ask, access, baseUrl, port, startRecap: begin, preparing: (id: string) => preparing.has(id) });
+  const narrations = narrationRoutes({ store, preparing: (id: string) => preparing.has(id) });
+  const voiceChoice = choiceRoutes();
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", "http://recapp.local");
@@ -230,6 +234,8 @@ export async function serve(): Promise<void> {
 
     if (await ask(req, res)) return;
     if (await changes(req, res)) return;
+    if (await narrations(req, res)) return;
+    if (await voiceChoice(req, res)) return;
 
     if (method === "GET" && path === LIBRARY_URL) {
       const file = await libraryFile(bundlePath());

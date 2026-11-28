@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildTimeline, SHOW_MIN_MS, type Beat, type Presentation } from "./presentation.js";
+import { buildTimeline, POINT_GAP_MS, SHOW_MIN_MS, SPOKEN_PAD_MS, type Beat, type Presentation } from "./presentation.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
 const act = (text: string): Beat => ({ kind: "do", text, action: "click", find: "role", role: "button", query: text, value: "" });
@@ -13,16 +13,59 @@ const presentation: Presentation = {
   ],
 };
 
-test("lays beats end to end and marks where each point starts", () => {
+test("lays beats end to end, with a pause after every point but the last, and marks where each point starts", () => {
   const timeline = buildTimeline(presentation, [], []);
   assert.equal(timeline.segments.length, 6);
   timeline.segments.forEach((segment, index) => {
-    assert.equal(segment.start, index === 0 ? 0 : timeline.segments[index - 1]?.end);
+    const previous = timeline.segments[index - 1];
+    const gap = index === 3 ? POINT_GAP_MS : 0;
+    assert.equal(segment.start, previous ? previous.end + gap : 0);
     assert.ok(segment.end > segment.start);
   });
   assert.equal(timeline.points[0]?.start, 0);
+  assert.equal(timeline.points[0]?.end, (timeline.segments[2]?.end ?? 0) + POINT_GAP_MS);
   assert.equal(timeline.points[1]?.start, timeline.segments[3]?.start);
+  assert.equal(timeline.points[1]?.end, timeline.segments[5]?.end);
   assert.equal(timeline.duration, timeline.segments[5]?.end);
+});
+
+test("a spoken beat lasts its recording and a little more, and carries it", () => {
+  const clips = [
+    { pointIndex: 0, beatIndex: 0, file: `${"a".repeat(64)}.wav`, durationMs: 1234.4 },
+    { pointIndex: 1, beatIndex: 2, file: `${"b".repeat(64)}.wav`, durationMs: 800 },
+    { pointIndex: 0, beatIndex: 1, file: `${"c".repeat(64)}.wav`, durationMs: 5000 },
+  ];
+  const timeline = buildTimeline(presentation, [], [], clips);
+  const lengths = timeline.segments.map((segment) => segment.end - segment.start);
+  const plain = buildTimeline(presentation, [], []).segments.map((segment) => segment.end - segment.start);
+  assert.deepEqual(lengths, [1235 + SPOKEN_PAD_MS, plain[1], plain[2], plain[3], plain[4], 800 + SPOKEN_PAD_MS]);
+  assert.deepEqual(timeline.segments[0]?.clip, { file: `${"a".repeat(64)}.wav`, durationMs: 1234.4 });
+  assert.equal(timeline.segments[1]?.clip, undefined, "an action is never spoken, even when a recording names it");
+  assert.equal(timeline.segments[2]?.clip, undefined);
+  assert.equal(timeline.duration, lengths.reduce((sum, length) => sum + (length ?? 0), 0) + POINT_GAP_MS);
+});
+
+test("points with no beats get no pause, and nothing follows the last point that has beats", () => {
+  const timeline = buildTimeline(
+    {
+      points: [
+        { title: "Empty", relatesTo: [], beats: [], visual: none },
+        { title: "One", relatesTo: [], beats: [say("One")], visual: none },
+        { title: "Empty too", relatesTo: [], beats: [], visual: none },
+        { title: "Two", relatesTo: [], beats: [say("Two")], visual: none },
+        { title: "Empty at the end", relatesTo: [], beats: [], visual: none },
+      ],
+    },
+    [],
+    [],
+  );
+  const [one, two] = timeline.segments;
+  assert.ok(one && two);
+  assert.equal(two.start, one.end + POINT_GAP_MS);
+  assert.deepEqual(timeline.points[0], { start: 0, end: 0 });
+  assert.deepEqual(timeline.points[2], { start: one.end + POINT_GAP_MS, end: one.end + POINT_GAP_MS });
+  assert.equal(timeline.duration, two.end);
+  assert.deepEqual(timeline.points[4], { start: two.end, end: two.end });
 });
 
 test("keeps showing the latest snapshot until the next one is taken", () => {
