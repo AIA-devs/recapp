@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { Recap, StageState, StageStatus } from "./recap.js";
-import { markInterrupted } from "./store.js";
+import { markInterrupted, RecapStore } from "./store.js";
 
 function stage(name: string, status: StageStatus, error: string | null = null): StageState {
   return { name, status, note: null, error, startedAt: null, finishedAt: null };
@@ -69,4 +72,24 @@ test("a step still running after an optional one failed is failed too", () => {
 test("a finished recap is left alone", () => {
   const recap = recapWith([stage("brief", "done"), stage("script", "done")]);
   assert.equal(markInterrupted(recap), false);
+});
+
+test("saves of one recap that overlap all land and leave one whole file", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "recapp-store-"));
+  try {
+    const store = new RecapStore(dir);
+    const recap = recapWith([stage("narration", "running")]);
+    const saves: Promise<void>[] = [];
+    for (let index = 1; index <= 20; index++) {
+      const state = recap.stages[0];
+      if (state) state.note = `Spoken ${index} of 20`;
+      saves.push(store.save(recap));
+    }
+    await Promise.all(saves);
+    const saved = JSON.parse(await readFile(join(dir, recap.id, "recap.json"), "utf8")) as Recap;
+    assert.match(saved.stages[0]?.note ?? "", /^Spoken \d+ of 20$/);
+    assert.deepEqual(await readdir(join(dir, recap.id)), ["recap.json"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
