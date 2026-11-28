@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { listSteps, type StepInfo } from "../src/scenes.js";
 import { schedule, type Action } from "../src/core/timeline.js";
+import { createVizWithHost } from "../src/runtime/viz.js";
 import { example, type Json } from "./helpers.js";
+import { FakeHost } from "./host.js";
 import { tableEngine, withSteps } from "./table-fixtures.js";
 
 function rows(actions: readonly Action[]): string[] {
@@ -117,5 +119,40 @@ describe("the table kinds in the schedule of 3.8", () => {
   it("the old value of an update leaves at the next step without an action of its own", () => {
     const scene = withSteps([{ apply: [{ table: "orders", update: "r1", cells: { note: "x" } }] }, { say: "Next." }]);
     expect(stepOf(scene, 1)).toEqual({ rows: [], minMs: 0 });
+  });
+});
+
+describe("a table scene inside a deck", () => {
+  const flowScene = { ...example("flow-two-databases"), id: "flow" };
+  const tableScene = { ...withSteps([{ apply: [{ table: "orders", delete: "r1" }] }, { apply: [{ table: "orders", update: "r2", cells: { note: "x" } }] }]), id: "rows" };
+  delete (flowScene as Json)["version"];
+  delete (tableScene as Json)["version"];
+  const deck = { version: 1, title: "Flow then rows", scenes: [flowScene, tableScene] };
+
+  it("its first step cross-fades from the scene before and runs its actions from T0 = 800", () => {
+    const steps = listSteps(deck);
+    const first = steps.findIndex((s) => s.sceneId === "rows");
+    expect(rows(steps[first]?.actions ?? [])).toEqual(["scene [] 0+800", "delete:orders#r1 [orders#r1] 800+800"]);
+    expect(steps[first]?.minMs).toBe(1600);
+    expect(rows(steps[first + 1]?.actions ?? [])).toEqual(["update:orders#r2.note [orders#r2.note] 0+800"]);
+  });
+
+  it("plays through the cross-fade in both directions without an error", () => {
+    const host = new FakeHost(1280, 720);
+    const container = host.container();
+    const viz = createVizWithHost(host, container, deck, { step: -1 });
+    const errors: Error[] = [];
+    viz.on("error", (error) => errors.push(error));
+    host.frame();
+    const first = viz.steps.findIndex((s) => s.sceneId === "rows");
+    void viz.setStep(first - 1);
+    host.frame();
+    void viz.setStep(first);
+    host.run(1700);
+    expect(container.querySelector('[data-id="orders#r1"]')).toBeTruthy();
+    void viz.setStep(first - 1, { animate: false });
+    host.frame();
+    expect(errors).toEqual([]);
+    viz.destroy();
   });
 });
