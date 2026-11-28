@@ -1,6 +1,6 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { SceneFrame } from "../../../src/player/frame.js";
-import { visualMove } from "../../../src/player/visual.js";
+import { pointWith, visualMove, type PointingResult } from "../../../src/player/visual.js";
 import { loadLibrary, type MountedVisual } from "./library";
 import { useShowControls } from "./ShowProvider";
 import { useScheme } from "./useScheme";
@@ -14,6 +14,14 @@ function guarded(action: () => void): boolean {
   } catch {
     return false;
   }
+}
+
+function noSubscription(): () => void {
+  return () => {};
+}
+
+function nothing(): null {
+  return null;
 }
 
 function FailedVisual() {
@@ -50,6 +58,10 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
   const [state, setState] = useState<DrawState>("loading");
   const [step, setStep] = useState(-1);
   const { pointIndex } = scene;
+  const pointer = controls?.pointer ?? null;
+  const pointing = useSyncExternalStore(pointer?.subscribe ?? noSubscription, pointer?.get ?? nothing);
+  const pointed = pointing && pointing.pointIndex === pointIndex ? pointing : null;
+  const pointedSerial = useRef<number | null>(null);
   const visual = scene.scene.visual;
 
   const fail = () => {
@@ -73,6 +85,7 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
             onSelect: (selected) => controlsRef.current?.selection.set(pointIndex, { id: selected.id, label: selected.label, type: selected.type, text: selected.text }),
           });
           mounted.current = created;
+          pointedSerial.current = null;
           shown.current = -1;
           lastTime.current = null;
           stops.push(
@@ -126,8 +139,29 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
     if (!worked) fail();
   }, [scene, time, playing, state, pointIndex]);
 
+  useEffect(() => {
+    if (state === "failed") {
+      if (pointed) pointer?.report(pointed.serial, { drawn: false, applied: [], skipped: [] });
+      return;
+    }
+    const drawn = mounted.current;
+    if (!drawn || state !== "drawn") return;
+    if (!pointed) {
+      if (pointedSerial.current === null) return;
+      pointedSerial.current = null;
+      if (!guarded(() => drawn.viz.clearPoint())) fail();
+      return;
+    }
+    if (pointedSerial.current === pointed.serial) return;
+    const replaces = pointedSerial.current !== null;
+    pointedSerial.current = pointed.serial;
+    let result: PointingResult | null = null;
+    if (!guarded(() => (result = pointWith(drawn.viz, pointed, replaces)))) return fail();
+    if (result) pointer?.report(pointed.serial, result);
+  }, [pointed, pointer, state]);
+
   return (
-    <figure className="visual" data-testid="visual" data-state={state} data-step={step} data-point={pointIndex} data-template={visual.template}>
+    <figure className="visual" data-testid="visual" data-state={state} data-step={step} data-point={pointIndex} data-template={visual.template} data-pointed={pointed ? pointed.ids.join(" ") : undefined}>
       <div className="visual-canvas" ref={container} />
       {state === "failed" && <p className="visual-note">The visual could not be drawn.</p>}
     </figure>
