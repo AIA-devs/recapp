@@ -349,7 +349,7 @@ async function main(summary: Summary): Promise<void> {
     problems.push(...automaticProblems(recap, automatic.turns));
     const library = await openLibrary();
     if (!library) problems.push("The visuals library is not in visuals/");
-    else if (recap.stages.every((stage) => stage.status === "done")) problems.push(...visualProblems(recap, library));
+    else if (values.voice !== "real" && recap.stages.every((stage) => stage.status === "done")) problems.push(...visualProblems(recap, library));
     warnings.push(...recapWarnings(recap));
     if (problems.length > 0) {
       log(`The recap is ${recap.status}.\n${await failureReport(recap, recapp)}`);
