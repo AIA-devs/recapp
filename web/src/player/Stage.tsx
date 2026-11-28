@@ -1,4 +1,5 @@
-import type { CSSProperties, ReactNode } from "react";
+import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Box } from "../../../src/presentation.js";
 import { shownAddress } from "../../../src/player/address.js";
 import type { Frame, Position, StageLayout } from "../../../src/player/frame.js";
@@ -13,31 +14,53 @@ export interface Viewport {
   height: number;
 }
 
-interface StageProps {
+const AddressSlot = createContext<HTMLElement | null>(null);
+
+export function Stage({
+  layout,
+  viewport,
+  screen,
+  side,
+  veil = null,
+  chrome,
+  over = null,
+  dimmed = false,
+  switcher = null,
+}: {
   layout: StageLayout;
   viewport: Viewport;
   screen: ReactNode;
   side: ReactNode;
   veil?: ReactNode;
+  chrome: (slot: (element: HTMLElement | null) => void) => ReactNode;
+  over?: ReactNode;
+  dimmed?: boolean;
   switcher?: ReactNode;
-}
-
-export function Stage({ layout, viewport, screen, side, veil = null, switcher = null }: StageProps) {
+}) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const style = { "--frame-ratio": viewport.width / viewport.height } as CSSProperties;
   const screenOff = layout !== "browser";
   const sideOff = layout !== "diagram";
   return (
-    <div className="stage" data-layout={layout} style={style} data-testid="stage">
-      <div className="stage-cell stage-screen" data-off={screenOff || undefined} aria-hidden={screenOff || undefined}>
-        {screen}
+    <div className="window" data-testid="window" data-dimmed={dimmed || undefined} style={style}>
+      <div className="window-body">
+        {chrome(setSlot)}
+        <AddressSlot.Provider value={slot}>
+          <div className="stage" data-layout={layout} data-testid="stage">
+            <div className="stage-cell stage-screen" data-off={screenOff || undefined} aria-hidden={screenOff || undefined}>
+              {screen}
+            </div>
+            {side !== null && (
+              <div className="stage-cell stage-side" data-off={sideOff || undefined} aria-hidden={sideOff || undefined}>
+                {side}
+              </div>
+            )}
+            {switcher}
+            {veil}
+          </div>
+        </AddressSlot.Provider>
       </div>
-      {side !== null && (
-        <div className="stage-cell stage-side" data-off={sideOff || undefined} aria-hidden={sideOff || undefined}>
-          {side}
-        </div>
-      )}
-      {switcher}
-      {veil}
+      {over}
     </div>
   );
 }
@@ -52,20 +75,19 @@ export function StageSwitch({ to, onClick }: { to: StageLayout; onClick: () => v
 }
 
 export function BrowserFrame({ address, live, before, after, children }: { address: string; live?: boolean; before?: ReactNode; after?: ReactNode; children: ReactNode }) {
+  const slot = useContext(AddressSlot);
+  const bar = (
+    <div className="address" data-live={live || undefined}>
+      {before}
+      <span className="address-text" data-testid="address" data-url={address} title={address}>
+        {shownAddress(address)}
+      </span>
+      {after}
+    </div>
+  );
   return (
     <div className="browser" data-live={live || undefined}>
-      <div className="address">
-        <span className="lights" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-        {before}
-        <span className="address-text" data-testid="address" data-url={address} title={address}>
-          {shownAddress(address)}
-        </span>
-        {after}
-      </div>
+      {slot ? createPortal(bar, slot) : bar}
       {children}
     </div>
   );

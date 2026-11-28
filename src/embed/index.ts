@@ -1,5 +1,6 @@
 import type { IncomingMessage } from "node:http";
 import type { Verdict } from "../access.js";
+import { embedOrigins } from "../config.js";
 import { driverSource } from "./driver/source.js";
 import { startEmbedProxy, type EmbedProxy } from "./proxy.js";
 
@@ -35,6 +36,7 @@ export function embedProxies(settings: EmbedSettings): EmbedStarter {
       recappPort: settings.port,
       admit: (req) => settings.gate.viewer(req),
       driver: (stageOrigin) => driverSource(stageOrigin),
+      ancestors: embedOrigins(),
       onUse,
       holdMs: settings.holdMs,
       slowPageMs: settings.slowPageMs,

@@ -28,12 +28,15 @@
     "demo:thread": "npm run build && node dist/e2e/demo-thread.js",
     "e2e": "npm run build && node dist/e2e/run.js",
     "showcase": "npm run build && node dist/e2e/showcase.js",
+    "tour": "npm run build && node dist/tour/build.js",
     "e2e:install": "npm run build && node dist/e2e/install.js",
     "e2e:embedded": "npm run build && node dist/e2e/embedded.js",
     "e2e:visual-fields": "npm run build && node dist/e2e/visual-fields-run.js",
     "e2e:voice": "npm run build && node dist/e2e/run.js --voice real"
   },
   "devDependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

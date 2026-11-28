@@ -296,12 +296,14 @@ export class VoiceEngine {
 
   private run(effect: VoiceEffect): void {
     switch (effect.type) {
-      case "listen":
-        if (!this.mic) return;
-        this.mic.listener.setOpen(effect.open);
-        if (effect.held) this.mic.listener.hold();
-        else this.mic.listener.release();
+      case "listen": {
+        const mic = this.mic;
+        if (!mic) return;
+        mic.listener.setOpen(effect.open);
+        if (effect.held) mic.listener.hold();
+        else mic.listener.release();
         return;
+      }
       case "leaveShow":
         if (this.deps.showPlaying()) this.interrupted = true;
         this.moments.set(effect.turn, this.deps.leave(this.pending));

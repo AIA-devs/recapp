@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+import { percent } from "../format";
 import { useSound } from "../voice/sound";
 import { keepFocus } from "./focus";
 import { SpeakerIcon } from "./icons";
@@ -9,7 +11,7 @@ export function SoundControl({ narration }: { narration: NarrationSound }) {
   return (
     <span className="sound" data-testid="sound">
       {narration.blocked && (
-        <button type="button" className="control control-sound-blocked" data-testid="sound-blocked" onMouseDown={keepFocus} onClick={narration.enable}>
+        <button type="button" className="button control-sound-blocked" data-testid="sound-blocked" onMouseDown={keepFocus} onClick={narration.enable}>
           <SpeakerIcon muted />
           <span>Sound is blocked. Turn it on</span>
         </button>
@@ -18,7 +20,7 @@ export function SoundControl({ narration }: { narration: NarrationSound }) {
         <>
           <button
             type="button"
-            className="control"
+            className="icon-button"
             aria-label={muted ? "Turn the narration on" : "Mute the narration"}
             title={muted ? "Turn the narration on" : "Mute the narration"}
             aria-pressed={muted}
@@ -38,6 +40,7 @@ export function SoundControl({ narration }: { narration: NarrationSound }) {
             max={1}
             step={0.05}
             value={sound.muted ? 0 : sound.volume}
+            style={{ "--volume-fill": percent(sound.muted ? 0 : sound.volume) } as CSSProperties}
             aria-label="Volume of the narration"
             data-testid="volume"
             onChange={(event) => {

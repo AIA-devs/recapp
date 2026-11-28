@@ -8,7 +8,10 @@ import { PICTURES, type AskService, type LivePageSource, type RecapSource } from
 import type { ToolResult } from "../ask/tools.js";
 import type { Moment, Question } from "../ask/types.js";
 import type { Recap, RecapOptions, RecapScope } from "../recap.js";
+import { recappHome } from "../config.js";
 import { ChangeBook, MAX_REPORT_CHARS } from "./book.js";
+import { collecting, keepFeedback } from "./collect.js";
+import { COLLECT_MODE, COLLECT_SUMMARY, COLLECTED_RESULT, feedbackText } from "./feedback.js";
 import { projectFingerprint } from "./fingerprint.js";
 import { groupsOf, MARK_VARIABLE, markedProcesses, markOf, owner, ownerRuns, signalMarked, startTimeOf, stopMarked } from "./processes.js";
 import { OUTCOME_SCHEMA, outcomePrompt, portVariable, readOutcomes } from "./prompt.js";
@@ -51,6 +54,8 @@ export interface ChangeServiceOptions {
   timeoutMs?: number;
   outcomeTimeoutMs?: number;
   fingerprint?(cwd: string): Promise<string | null>;
+  collect?(): boolean;
+  home?: string;
 }
 
 function message(error: unknown): string {
@@ -144,9 +149,14 @@ export class ChangeService {
     return events;
   }
 
+  collects(): boolean {
+    return this.options.collect ? this.options.collect() : collecting();
+  }
+
   async settings(recapId: string): Promise<WorkSettings> {
     const recap = this.options.recaps.get(recapId);
     if (!recap) throw new ChangeRefusal(404, "No such recap");
+    if (this.collects()) return { mode: COLLECT_MODE, summary: COLLECT_SUMMARY, port: this.options.port };
     const adapter = this.options.adapterFor(recap.session.agent);
     if (!adapter?.workPermissions) throw new ChangeRefusal(409, `RECAPP cannot carry out changes with the agent ${recap.session.agent}.`);
     const permissions = await adapter.workPermissions(recap.session);
@@ -203,6 +213,7 @@ export class ChangeService {
   }
 
   async send(recapId: string, reviewed: Reviewed[], mode: string, prompt: string): Promise<string> {
+    if (this.collects()) return this.keepForTeam(recapId, reviewed, mode, prompt);
     const book = await this.book(recapId);
     const recap = this.options.recaps.get(recapId);
     if (!recap?.copyId) throw new ChangeRefusal(409, "This recap has no copy of the thread to carry out changes.");
@@ -240,6 +251,40 @@ export class ChangeService {
         if (!started) await this.finish(recapId, book, run, changes, NOT_STARTED, null);
       });
     return run.id;
+  }
+
+  private async keepForTeam(recapId: string, reviewed: Reviewed[], mode: string, prompt: string): Promise<string> {
+    const book = await this.book(recapId);
+    const recap = this.options.recaps.get(recapId);
+    if (!recap) throw new ChangeRefusal(404, "No such recap");
+    const ids = reviewed.map((item) => item.id);
+    if (ids.length === 0) throw new ChangeRefusal(400, "Choose at least one change request to send.");
+    if (new Set(ids).size !== ids.length) throw new ChangeRefusal(400, "A change request is listed twice.");
+    if (ids.length > MAX_SEND) throw new ChangeRefusal(400, `At most ${MAX_SEND} change requests can be sent at once.`);
+    const changed = differences(reviewed, book.list());
+    if (changed.length > 0) throw new ChangeRefusal(409, "The list changed after you reviewed it. Read it again before you send it.", { changed });
+    if (mode !== COLLECT_MODE) {
+      throw new ChangeRefusal(409, "On this page change requests now go to the recapp team, not to the copy of the thread. Read it again before you send it.", { mode: COLLECT_MODE, summary: COLLECT_SUMMARY });
+    }
+    const changes = ids.map((id) => book.get(id) as ChangeRequest);
+    const text = feedbackText(recap, changes);
+    if (text !== prompt) throw new ChangeRefusal(409, "What the recapp team would receive is no longer what you reviewed. Read it again before you send it.", { prompt: text });
+    const before = changes.map((change) => ({ ...change }));
+    for (const change of changes) {
+      change.status = "collected";
+      change.result = COLLECTED_RESULT;
+      change.uncertain = false;
+    }
+    let feedback;
+    try {
+      feedback = await keepFeedback(this.options.home ?? recappHome(), recap, join(this.options.recaps.dirFor(recapId), PICTURES), changes, text);
+    } catch (error) {
+      changes.forEach((change, index) => Object.assign(change, before[index]));
+      throw error;
+    }
+    for (const change of changes) this.publish(recapId, change);
+    await this.persist(recapId, book);
+    return feedback.id;
   }
 
   newRecap(recapId: string): Promise<{ recap: Recap; created: boolean }> {

@@ -35,8 +35,6 @@ export interface VoiceValue {
   guideView: GuideView;
   panelOpen: boolean;
   panelTab: string | null;
-  railSlot: HTMLElement | null;
-  setRailSlot(slot: HTMLElement | null): void;
   setPanelOpen(open: boolean): void;
   openPanel(tab: string): void;
   setPanelTab(tab: string): void;
@@ -153,16 +151,15 @@ function noSubscription(): () => void {
   return () => {};
 }
 
-export function VoiceProvider({ recap, children }: { recap: RecapView; children: ReactNode }) {
+export function VoiceProvider({ recap, deferMic = false, children }: { recap: RecapView; deferMic?: boolean; children: ReactNode }) {
   const conversation = useConversation();
   const controls = useShowControls();
   const live = useLive();
   const point = useReturnPoint();
   const sound = useSound();
-  const [preferences] = useState(stored);
+  const [preferences] = useState(() => (deferMic ? { ...stored(), muted: true } : stored()));
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<string | null>(null);
-  const [railSlot, setRailSlot] = useState<HTMLElement | null>(null);
   const [engine, setEngine] = useState<VoiceEngine | null>(null);
   const idle = useMemo(() => initialVoice(preferences), [preferences]);
 
@@ -191,6 +188,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
     return point.subscribe(forget);
   }, [point]);
   const engineRef = useRef<VoiceEngine | null>(null);
+  const preferencesRef = useRef<Stored>(preferences);
   const [bridge, setBridge] = useState<BridgeController | null>(null);
   const recapId = recap.id;
   const narrated = (recap.narration?.clips.length ?? 0) > 0;
@@ -226,7 +224,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
         guideRef.current?.cancel();
       },
     };
-    const created = new VoiceEngine(deps, { handsFree: stored().handsFree, muted: stored().muted });
+    const created = new VoiceEngine(deps, preferencesRef.current);
     setEngine(created);
     void created.start();
     return () => created.destroy();
@@ -343,8 +341,10 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   }, [engine, bridge, guide, sound.muted, sound.volume]);
 
   useEffect(() => {
-    store({ handsFree: state.handsFree, muted: state.muted });
-  }, [state.handsFree, state.muted]);
+    if (!engine) return;
+    preferencesRef.current = { handsFree: state.handsFree, muted: state.muted };
+    if (!deferMic) store(preferencesRef.current);
+  }, [engine, deferMic, state.handsFree, state.muted]);
 
   const holdMode = engine !== null && !state.handsFree && !state.muted;
   useEffect(() => {
@@ -388,8 +388,6 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       guideView,
       panelOpen,
       panelTab,
-      railSlot,
-      setRailSlot,
       setPanelOpen,
       setPanelTab,
       openPanel: (tab) => {
@@ -401,7 +399,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       hold: () => engine?.dispatch({ type: "hold" }),
       release: () => engine?.dispatch({ type: "release" }),
     }),
-    [engine, state, spoken, saying, activity, noted, hint, bridge, bridgeView, guide, guideView, panelOpen, panelTab, railSlot],
+    [engine, state, spoken, saying, activity, noted, hint, bridge, bridgeView, guide, guideView, panelOpen, panelTab],
   );
 
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;

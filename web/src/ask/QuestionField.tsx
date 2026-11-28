@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, ty
 import { fieldKeyAction } from "../../../src/conversation/field.js";
 import { keepFocus } from "../player/focus";
 import { useShowControls } from "../player/ShowProvider";
-import { ArrowIcon } from "../player/icons";
+import { Icon } from "../Icon";
 import type { AskOutcome } from "./ConversationProvider";
 
 const KEYBOARD_SETTLE_MS = 300;
@@ -149,7 +149,7 @@ export function QuestionField({ send, begin, cancel, disabledReason, context }: 
           onBlur={onBlur}
         />
         <button type="submit" className="control ask-send" data-testid="ask-send" aria-label="Send the question" title="Send (Enter)" disabled={disabled || sending || text.trim() === ""} onMouseDown={keepFocus}>
-          <ArrowIcon />
+          <Icon name="send" />
         </button>
       </div>
       {error !== null && (
@@ -163,10 +163,7 @@ export function QuestionField({ send, begin, cancel, disabledReason, context }: 
         ) : sending ? (
           "Sending…"
         ) : (
-          <>
-            <span className="ask-context">{context}</span>
-            <span className="ask-keys">Shift+Enter for a new line</span>
-          </>
+          <span className="ask-context">{context}</span>
         )}
       </p>
     </form>

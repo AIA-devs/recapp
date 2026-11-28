@@ -500,7 +500,7 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
       const greenPoint = Math.max(0, made.presentation?.points.findIndex((point) => /green/i.test(point.title)) ?? 0);
       const shown = made.timeline?.segments.find((segment) => segment.pointIndex === greenPoint && segment.snapshotId !== null) ?? made.timeline?.segments.find((segment) => segment.snapshotId !== null);
       const showAt = shown ? Math.round(shown.start + (shown.end - shown.start) * 0.95) : 0;
-      await openTab(page, `${base}/r/${newId}?t=${showAt}`, "brief");
+      await openTab(page, `${base}/r/${newId}?t=${showAt}`, "changes");
       await page.waitForTimeout(500);
       await shoot(page, "changes-05-new-recap.png");
     }

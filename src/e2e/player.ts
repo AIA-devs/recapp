@@ -13,7 +13,7 @@ const PLAYER = '[data-testid="player"]';
 const READY = '[data-testid="player"]:not([data-status="loading"])';
 const PLAY_PAUSE = '[data-testid="play"]';
 const TIMELINE = '[data-testid="timeline"]';
-const BRIEF_ITEM = '[data-testid="panel-brief"] [data-testid="brief-item"]';
+const PANEL_TABS = '[data-testid="side-panel"] [role="tab"]';
 const TOLERANCE_MS = 60;
 const END_OF_POINT_LEAD_MS = 900;
 const DESKTOP = { width: 1440, height: 820 };
@@ -170,10 +170,19 @@ export async function checkPlayer(url: string, recap: Recap, screensDir: string)
     expect(fit.controlsBottom <= DESKTOP.height, `At ${DESKTOP.width}x${DESKTOP.height} the controls end at ${Math.round(fit.controlsBottom)} px, below the screen`);
 
     expect(!(await page.locator('[data-testid="side-panel"]').isVisible()), "The side panel is open when the page opens");
-    await openPanel(page, "brief");
-    const briefItems = await page.locator(`${BRIEF_ITEM}:visible`).count();
-    const expectedItems = recap.brief?.items.length ?? 0;
-    expect(briefItems === expectedItems, `The Brief tab of the pulled-out panel shows ${briefItems} items, but the brief has ${expectedItems}`);
+    await openPanel(page, "ask");
+    const tabs = await page.locator(PANEL_TABS).evaluateAll((list) => list.map((tab) => tab.getAttribute("data-testid")));
+    expect(tabs.join(" ") === "tab-ask tab-changes", `The side panel has the tabs ${tabs.join(", ")} instead of Ask and Changes`);
+    await page.locator('[data-testid="side-panel"][data-state="open"]').waitFor({ timeout: 5000 });
+    const beside = await page.evaluate(() => {
+      const panel = document.querySelector('[data-testid="side-panel"]')?.getBoundingClientRect();
+      const player = document.querySelector('[data-testid="player"]')?.getBoundingClientRect();
+      return panel && player ? { panelLeft: Math.round(panel.left), panelRight: Math.round(panel.right), playerRight: Math.round(player.right) } : null;
+    });
+    expect(
+      beside !== null && beside.panelRight === DESKTOP.width && beside.playerRight <= beside.panelLeft,
+      `At ${DESKTOP.width} px the open panel does not stand beside the show: ${JSON.stringify(beside)}`,
+    );
     await closePanel(page);
     expect((await readFit(page)).scrollWidth <= DESKTOP.width, "Closing the panel left the page wider than the window");
 
