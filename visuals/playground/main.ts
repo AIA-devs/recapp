@@ -1,7 +1,7 @@
 import { createViz, listSteps, validateScene, type Viz, type StepInfo } from "../src/index.js";
 import { clockOf } from "../src/runtime/viz.js";
 
-const modules = import.meta.glob("../examples/*.json", { eager: true, import: "default" });
+const modules = import.meta.glob(["../examples/*.json", "../test/fixtures/table/*.json"], { eager: true, import: "default" });
 const examples = new Map<string, unknown>();
 for (const [path, value] of Object.entries(modules)) examples.set(path.replace(/^.*\//, "").replace(/\.json$/, ""), value);
 

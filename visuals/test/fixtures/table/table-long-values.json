@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "id": "table-long-values",
+  "template": "table",
+  "title": "Feature flags with long keys and descriptions",
+  "tables": [
+    {
+      "id": "flags",
+      "label": "feature_flag_overrides_by_tenant",
+      "columns": [
+        {
+          "id": "key",
+          "label": "flag_key",
+          "sublabel": "varchar(120) NOT NULL UNIQUE"
+        },
+        {
+          "id": "description",
+          "label": "description_shown_in_the_admin_ui",
+          "sublabel": "text"
+        },
+        {
+          "id": "enabled",
+          "label": "enabled",
+          "sublabel": "boolean",
+          "align": "right"
+        }
+      ],
+      "rows": [
+        {
+          "id": "f1",
+          "cells": {
+            "key": "checkout.new-payment-sheet.rollout-eu-west",
+            "description": "Shows the redesigned payment sheet to EU customers first",
+            "enabled": false
+          }
+        },
+        {
+          "id": "f2",
+          "cells": {
+            "key": "search.semantic-ranking.v2",
+            "description": "Ranks catalogue search results by embedding similarity",
+            "enabled": true
+          }
+        },
+        {
+          "id": "f3",
+          "cells": {
+            "key": "orders.async-confirmation-email",
+            "description": null,
+            "enabled": true
+          }
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "say": "Flags before."
+    },
+    {
+      "apply": [
+        {
+          "table": "flags",
+          "update": "f1",
+          "cells": {
+            "enabled": true,
+            "description": "Shows the new payment sheet to all EU and UK customers"
+          }
+        }
+      ],
+      "callout": [
+        {
+          "at": "flags#f1.description",
+          "text": "The description changes together with the rollout"
+        }
+      ]
+    },
+    {
+      "apply": [
+        {
+          "table": "flags",
+          "update": "f3",
+          "cells": {
+            "description": "Sends the order confirmation from a queue worker instead"
+          }
+        }
+      ]
+    },
+    {
+      "apply": [
+        {
+          "table": "flags",
+          "delete": "f2"
+        }
+      ],
+      "set": {
+        "flags": {
+          "badge": "2 active"
+        }
+      }
+    }
+  ]
+}
