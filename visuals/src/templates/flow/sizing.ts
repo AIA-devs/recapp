@@ -1,4 +1,4 @@
-import type { Measure } from "../../core/template.js";
+import type { FontSpec, Measure } from "../../core/template.js";
 import { isCodeLike, TEXT, type TextStyle } from "../../render/fonts.js";
 import { widest, wrap } from "../../render/measure.js";
 import type { NodeKind } from "./schema.js";
@@ -161,6 +161,17 @@ export function sizeNode(model: FlowModel, id: string, measure: Measure): NodeBo
     centred: shape === "person",
     subStyle: sub,
   };
+}
+
+export function* sizingTexts(model: FlowModel): Generator<readonly [string, FontSpec, number]> {
+  for (const object of model.objects.values()) {
+    if (object.type === "node") {
+      for (const label of variants(model, object.id, "label")) yield [label, TEXT.label, NODE.maxText];
+      const sub = subStyleFor(model, object.id);
+      for (const text of variants(model, object.id, "sublabel")) yield [text, sub, NODE.maxText];
+    }
+    if (object.type === "edge") for (const label of variants(model, object.id, "label")) yield [label, TEXT.edgeLabel, EDGE.maxText];
+  }
 }
 
 export function sizeEdgeLabel(model: FlowModel, id: string, measure: Measure): EdgeLabelBox | null {

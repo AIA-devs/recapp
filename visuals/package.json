@@ -26,6 +26,7 @@
     "shots": "npm run build && tsx scripts/shots.ts",
     "test:browser": "npm run build && tsx scripts/browser.ts",
     "perf": "npm run build && tsx scripts/perf.ts",
+    "perf:mount": "npm run build && tsx scripts/mount-cost.ts",
     "catalog": "tsx scripts/catalog.ts"
   },
   "devDependencies": {
