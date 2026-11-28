@@ -1,20 +1,24 @@
 import type { Motion } from "../../core/frame.js";
 import { StepMachine } from "../../core/machine.js";
+import type { SelectionSource } from "../../core/selection.js";
 import type { SceneEngine, ViewEnv } from "../../core/template.js";
 import type { ActionSeed, StepTimeline } from "../../core/timeline.js";
 import { computeSequenceFrame, settledSequenceFrame, type SequenceFrame, type SequenceMachine } from "./frame.js";
 import { SequenceModel } from "./model.js";
 import { sequenceHooks, type SequenceState } from "./state.js";
+import { sequenceSelection } from "./select.js";
 import type { SequenceScene } from "./types.js";
 import { SequenceView } from "./view.js";
 
 export class SequenceEngine implements SceneEngine<SequenceFrame> {
   readonly model: SequenceModel;
   readonly machine: SequenceMachine;
+  readonly selection: SelectionSource<SequenceFrame>;
 
   constructor(readonly scene: SequenceScene) {
     this.model = new SequenceModel(scene);
     this.machine = new StepMachine(this.model.index, scene.steps, sequenceHooks(this.model));
+    this.selection = sequenceSelection(this);
   }
 
   get stepCount(): number {
