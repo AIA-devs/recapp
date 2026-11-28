@@ -89,10 +89,11 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   const embed = engine.embed;
   const embedState = useSyncExternalStore(embed?.subscribe ?? noSubscription, embed?.getState ?? embedOff);
   const framed = embedState.control;
+  const handed = framed || embedState.waiting;
 
   const mode = stage.mode;
   const streamed = mode === "live";
-  const onLive = streamed || framed;
+  const onLive = streamed || handed;
   const taking = mode === "going" || mode === "live";
   const captured = focused && taking;
   const view = stageView(stage, engine.steps, dismissed);
@@ -321,7 +322,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
     engine.input(held.map((message) => ({ ...message, action: "up" as const })));
   };
 
-  const back = () => (framed ? engine.giveBack() : engine.dispatch({ type: "back" }));
+  const back = () => (handed ? engine.giveBack() : engine.dispatch({ type: "back" }));
   const retry = () => engine.dispatch({ type: "retry" });
   const dismiss = (toast: Toast) => (toast.kind === "warning" ? setDismissed(toast.text) : engine.dispatch({ type: "dismiss" }));
   const onPill = (pill: Pill, event: MouseEvent) => {
@@ -329,7 +330,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
     if (!byTouch(event)) take();
   };
 
-  const address = framed ? productAddress(embedState.place, stage.status?.url ?? (frame.address || null)) : streamed ? (stage.status?.url ?? "") : frame.address;
+  const address = handed ? productAddress(embedState.place, stage.status?.url ?? (frame.address || null)) : streamed ? (stage.status?.url ?? "") : frame.address;
   const returnAt = returnToShow?.at ?? null;
 
   return (
@@ -341,7 +342,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         onLive ? (
           <span className="live-actions">
             {streamed && <KeysChip captured={captured} onTake={take} onGiveBack={giveBack} />}
-            {(framed || view.back === "header") && (
+            {(handed || view.back === "header") && (
               <button type="button" className="live-back" data-testid="back-to-show" title="Back to the show, from the moment you left it" onMouseDown={keepFocus} onClick={back}>
                 <BackIcon />
                 <span className="live-wide">Back to the show{returnAt === null ? "" : ` at ${clock(returnAt)}`}</span>
@@ -366,6 +367,8 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         data-keys={captured || undefined}
         data-framed={framed || undefined}
         data-embed={embed ? embedState.frame : undefined}
+        data-in-step={embedState.inStep || undefined}
+        data-embed-waiting={embedState.waiting || undefined}
         role="application"
         aria-label={framed ? "The live product in a frame" : streamed ? "The live product. Clicks go to it, and keys once you click into it." : "The show. Click the page to use the live product."}
         onPointerDown={onPointerDown}
@@ -417,8 +420,24 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
             <span>{view.banner.text}</span>
           </div>
         )}
-        {view.toasts.length > 0 && (
+        {embedState.waiting && (
+          <div className="live-banner" data-testid="live-embed-waiting" data-kind="busy" role="status">
+            <span className="spinner" aria-hidden="true" />
+            <span>Bringing the live page to this moment of the show…</span>
+          </div>
+        )}
+        {(view.toasts.length > 0 || (framed && embedState.note !== null && embedState.note !== dismissed)) && (
           <div className="live-toasts" data-live-control>
+            {framed && embedState.note !== null && embedState.note !== dismissed && (
+              <div className="live-toast" data-testid="live-embed-note" data-kind="warning" role="status">
+                <span className="live-toast-text" title={embedState.note}>
+                  {embedState.note}
+                </span>
+                <button type="button" className="live-close" aria-label="Dismiss" title="Dismiss" onMouseDown={keepFocus} onClick={() => setDismissed(embedState.note)}>
+                  <CloseIcon />
+                </button>
+              </div>
+            )}
             {view.toasts.map((toast) => (
               <div key={toast.kind} className="live-toast" data-testid={`live-${toast.kind}`} data-kind={toast.kind} role="status">
                 <span className="live-toast-text" title={toast.text}>

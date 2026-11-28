@@ -7,7 +7,7 @@ import { restoreTarget, type ShowStep } from "../../../src/live-stage/target.js"
 import type { PlayerController } from "../../../src/player/controller.js";
 import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
-import { placeIn } from "../../../src/live-stage/embed.js";
+import type { ReplayStep } from "../../../src/live/replay.js";
 import { embedOrigin } from "./driver";
 import { EmbeddedFrame } from "./embedded";
 import { LiveStream, streamUrl } from "./stream";
@@ -65,6 +65,8 @@ export class LiveEngine {
             if (attached) this.command({ type: "leave", time: attached.player.getState().time });
           },
           back: () => this.command({ type: "back" }),
+          wake: () => void fetch(this.url("/wake"), { method: "POST", cache: "no-store" }).catch(() => null),
+          putBack: () => this.putBack(),
         })
       : null;
     this.embed?.subscribe(() => this.syncKeep());
@@ -108,31 +110,33 @@ export class LiveEngine {
     this.sync();
   }
 
-  attach(player: PlayerController, show: Show, steps: ShowStep[], returnPoint: ReturnPoint): () => void {
+  attach(player: PlayerController, show: Show, steps: ShowStep[], returnPoint: ReturnPoint, beats: ReplayStep[] | null = null): () => void {
     const attached: Attached = { player, show, steps, returnPoint };
     this.attached = attached;
+    this.embed?.setShow(beats);
     const stop = player.subscribe(() => {
       const state = player.getState();
       if (state.status === "playing") this.embed?.release();
       this.dispatch({ type: "show", time: state.time, playing: state.status === "playing" });
       this.followShow();
     });
-    this.embed?.update(this.state.status, this.placeNow());
+    this.embed?.update(this.state.status);
+    this.followShow();
     return () => {
       stop();
       if (this.attached === attached) this.attached = null;
     };
   }
 
-  private placeNow(): string | null {
-    const attached = this.attached;
-    if (!attached) return null;
-    const picture = frameAt(attached.show, attached.player.getState().time).picture;
-    return picture ? placeIn(picture.url) : null;
+  private embedded(): boolean {
+    return this.embed?.usable === true;
   }
 
-  private embedded(): boolean {
-    return this.embed !== null && this.embed.getState().frame !== "failed";
+  private async putBack(): Promise<string | null> {
+    const response = await fetch(this.url("/reset"), { method: "POST", cache: "no-store" });
+    const body = (await response.json().catch(() => ({}))) as { note?: unknown; error?: unknown };
+    if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : `RECAPP answered ${response.status}`);
+    return typeof body.note === "string" ? body.note : null;
   }
 
   private syncKeep(): void {
@@ -150,9 +154,13 @@ export class LiveEngine {
 
   private followShow(): void {
     const attached = this.attached;
-    if (!attached || this.embedded()) return;
+    if (!attached) return;
     const state = attached.player.getState();
     const frame = frameAt(attached.show, state.time);
+    if (this.embed && this.embedded()) {
+      this.embed.follow(restoreTarget(frame.picture, attached.steps));
+      return;
+    }
     const target = this.follower.next({
       mode: this.state.mode,
       playing: state.status === "playing",
@@ -197,7 +205,7 @@ export class LiveEngine {
     if (step.wake) void fetch(this.url("/wake"), { method: "POST", cache: "no-store" }).catch(() => null);
     if (this.state.mode === "returning") this.state = stepStage(this.state, { type: "returned" }, NOWHERE).state;
     if (this.state.mode === "going" || this.state.mode === "live") this.embed?.release();
-    if (this.state.status !== before.status) this.embed?.update(this.state.status, this.placeNow());
+    if (this.state.status !== before.status) this.embed?.update(this.state.status);
     if (this.state !== before) {
       this.sync();
       for (const listener of [...this.listeners]) listener();

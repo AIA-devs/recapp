@@ -267,6 +267,30 @@ test("with permission the product is stopped, its data put back and it is starte
   await live.sleep();
 });
 
+test("the page in a frame has the product's data put back with permission, and is told why not without it", { skip }, async () => {
+  await writeFile(join(project, "count.txt"), "7");
+  const allowed = recapWith(recap.snapshots, { reset: "rm -f count.txt", allowed: true });
+  const live = session(() => allowed);
+  await live.restore(1);
+  await live.act(ADD);
+  const origin = originOf(live);
+  const before = productPids();
+  assert.equal(await live.putBack(), null);
+  assert.deepEqual([live.status().state, live.status().snapshotId, live.status().warning], ["ready", null, null]);
+  assert.notDeepEqual(productPids(), before, "the product was started again on clean data");
+  assert.equal(await count(origin), 0);
+  await live.sleep();
+
+  await writeFile(join(project, "count.txt"), "7");
+  const careful = session(() => recapWith(recap.snapshots, { reset: "rm -f count.txt", allowed: false }));
+  await careful.restore(0);
+  const kept = originOf(careful);
+  assert.match((await careful.putBack()) ?? "", /^The product's data was not put back before this replay: the project has a command for that, "rm -f count\.txt", but RECAPP was not allowed/);
+  assert.match(careful.status().warning ?? "", /not allowed/);
+  assert.equal(await count(kept), 7);
+  await careful.sleep();
+});
+
 test("without permission nothing is reset, and the warning says so even when the page matches", { skip }, async () => {
   const refused = recapWith(recap.snapshots, { reset: "rm -f count.txt", allowed: false });
   const careful = session(() => refused);

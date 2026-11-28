@@ -2,6 +2,7 @@ import { createContext, memo, useContext, useEffect, useMemo, useState, useSyncE
 import type { LiveStatus } from "../../../src/live/status.js";
 import { INITIAL_STAGE, type StageMode, type StageState } from "../../../src/live-stage/machine.js";
 import { stepsOf } from "../../../src/live-stage/target.js";
+import { replaySteps, type ReplayStep } from "../../../src/live/replay.js";
 import type { RecapStatus, RecapView } from "../../../src/recap.js";
 import { useReturnPoint } from "../player/ReturnToShow";
 import { useShowControls } from "../player/ShowProvider";
@@ -101,11 +102,18 @@ export const LiveProvider = memo(function LiveProvider({ recap, children }: Live
   const show = controls?.show ?? null;
   const point = useReturnPoint();
   const steps = useMemo(() => (recap?.presentation ? stepsOf(recap.snapshots, recap.presentation) : []), [recap]);
+  const beats = useMemo<ReplayStep[] | null>(() => {
+    try {
+      return recap?.presentation ? replaySteps(recap.presentation, recap.snapshots) : null;
+    } catch {
+      return null;
+    }
+  }, [recap]);
 
   useEffect(() => {
     if (!engine || !player || !show || !point) return;
-    return engine.attach(player, show, steps, point);
-  }, [engine, player, show, steps, point]);
+    return engine.attach(player, show, steps, point, beats);
+  }, [engine, player, show, steps, point, beats]);
 
   const live = useMemo<LiveControls | null>(
     () =>
