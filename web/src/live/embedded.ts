@@ -1,9 +1,11 @@
 import type { ReplayStep } from "../../../src/live/replay.js";
 import type { LiveStatus } from "../../../src/live/status.js";
-import { EMBED_OFF, inStep, placeIn, planFrame, targetIndex, type EmbedState, type FrameAt } from "../../../src/live-stage/embed.js";
+import type { Position } from "../../../src/player/frame.js";
+import { centerOf, EMBED_OFF, inStep, placeIn, planFrame, shownLive, targetIndex, typedTail, type Aim, type EmbedState, type FrameAt } from "../../../src/live-stage/embed.js";
 import { FrameDriver, type FrameEvent } from "./driver";
 
 const LOAD_LIMIT_MS = 10_000;
+const TYPED_KEPT_MS = 900;
 const START_PLACE = "/";
 
 export interface EmbedHost {
@@ -30,6 +32,13 @@ export class EmbeddedFrame {
   private target: number | null = null;
   private dirty = false;
   private broken: number | null = null;
+  private doing: number | null = null;
+  private playing = false;
+  private typing = "";
+  private typedTimer: ReturnType<typeof setTimeout> | null = null;
+  private aim: Aim | null = null;
+  private aiming: number | null = null;
+  private rest: Position | null = null;
   private working = false;
   private readonly stopEvents: () => void;
 
@@ -91,12 +100,36 @@ export class EmbeddedFrame {
     this.pump();
   }
 
-  follow(target: number | null): void {
+  follow(target: number | null, playing: boolean): void {
+    this.playing = playing;
     const index = targetIndex(this.order, target);
     if (index === this.target) return;
     this.target = index;
     this.publish();
     this.pump();
+  }
+
+  aimAt(snapshotId: number): void {
+    const index = targetIndex(this.order, snapshotId);
+    const step = index === null ? null : this.steps[index];
+    if (!step || this.aiming === snapshotId || this.aim?.snapshotId === snapshotId) return;
+    const before = (index ?? 0) - 1;
+    if (this.state.frame !== "ready" || this.state.control || (this.at !== before && this.doing !== before) || step.beat.action === "goto" || step.beat.action === "press") return;
+    this.aiming = snapshotId;
+    const ticket = this.loads;
+    void this.driver
+      .locate(step.beat)
+      .then(
+        (found) => {
+          if (ticket !== this.loads) return;
+          this.aim = { snapshotId, ...found.box };
+          this.set(this.state);
+        },
+        () => {},
+      )
+      .finally(() => {
+        if (this.aiming === snapshotId) this.aiming = null;
+      });
   }
 
   takeControl(): boolean {
@@ -124,6 +157,7 @@ export class EmbeddedFrame {
 
   destroy(): void {
     this.loads++;
+    if (this.typedTimer) clearTimeout(this.typedTimer);
     this.stopEvents();
     this.driver.destroy();
     this.listeners.clear();
@@ -131,7 +165,7 @@ export class EmbeddedFrame {
   }
 
   private seen(): FrameAt {
-    return { at: this.at, target: this.target, dirty: this.dirty, broken: this.broken };
+    return { at: this.at, target: this.target, dirty: this.dirty, broken: this.broken, doing: this.doing };
   }
 
   private pump(): void {
@@ -159,6 +193,8 @@ export class EmbeddedFrame {
     this.at = null;
     this.dirty = false;
     this.broken = null;
+    this.aim = null;
+    this.rest = null;
     this.set({ ...this.state, frame: "loading", problem: null, note: null });
     let note: string | null;
     try {
@@ -184,16 +220,35 @@ export class EmbeddedFrame {
     const step = this.steps[index];
     if (!step) return;
     const ticket = this.loads;
+    const shown = this.playing && index === this.target;
+    this.doing = index;
+    this.typing = "";
+    this.set(this.state);
     try {
-      const done = await this.driver.perform(step.beat, true);
+      const done = await this.driver.perform(step.beat, !shown);
       if (ticket !== this.loads) return;
       this.at = index;
+      const aimed = this.aim?.snapshotId === step.snapshotId ? this.aim : null;
+      if (aimed) this.rest = centerOf(aimed);
+      else if (done.box) this.rest = centerOf(done.box);
       this.set({ ...this.state, place: done.page.place });
     } catch (error) {
       if (ticket !== this.loads) return;
       this.broken = index;
-      this.set({ ...this.state, note: `The show's step "${step.beat.text}" could not be done on the live page: ${messageOf(error)}.` });
+      this.set({ ...this.state, note: `The show's step "${step.beat.text}" could not be done on the real page: ${messageOf(error)}.` });
+    } finally {
+      if (this.doing === index) this.doing = null;
+      this.fadeTyped();
     }
+  }
+
+  private fadeTyped(): void {
+    if (this.typedTimer) clearTimeout(this.typedTimer);
+    this.typedTimer = setTimeout(() => {
+      this.typedTimer = null;
+      this.typing = "";
+      this.set(this.state);
+    }, TYPED_KEPT_MS);
   }
 
   private publish(): void {
@@ -206,9 +261,22 @@ export class EmbeddedFrame {
   }
 
   private readonly onEvent = (event: FrameEvent): void => {
-    if (event.kind === "viewer" && this.state.control && event.input !== "wheel") {
-      this.dirty = true;
+    if (event.kind === "typed" && this.doing !== null) {
+      this.typing += event.char;
       this.set(this.state);
+      return;
+    }
+    if (event.kind === "viewer" && event.input !== "wheel") {
+      if (!this.state.control && shownLive(this.state, "show")) {
+        this.dirty = true;
+        this.set({ ...this.state, control: true });
+        this.host.leave();
+        return;
+      }
+      if (this.state.control) {
+        this.dirty = true;
+        this.set(this.state);
+      }
     }
     if (event.kind === "ready" && this.state.control) {
       this.dirty = true;
@@ -217,7 +285,7 @@ export class EmbeddedFrame {
   };
 
   private set(next: EmbedState): void {
-    const state = { ...next, inStep: next.frame === "ready" && inStep(this.seen()) };
+    const state = { ...next, inStep: next.frame === "ready" && inStep(this.seen()), broken: this.broken !== null, typed: this.typing === "" ? null : typedTail(this.typing), aim: this.aim, rest: this.rest };
     const before = this.state;
     if (
       state.frame === before.frame &&
@@ -226,7 +294,11 @@ export class EmbeddedFrame {
       state.place === before.place &&
       state.inStep === before.inStep &&
       state.waiting === before.waiting &&
-      state.note === before.note
+      state.note === before.note &&
+      state.broken === before.broken &&
+      state.typed === before.typed &&
+      state.aim === before.aim &&
+      state.rest === before.rest
     ) {
       return;
     }

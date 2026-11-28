@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent, type CompositionEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { isEscapeTwice, planPress, planTyped, pointerMessage, textMessages, TouchGesture, wheelMessage, type KeyMessage, type KeyPressLike } from "../../../src/live-stage/messages.js";
-import { EMBED_OFF, frameScale, productAddress, type EmbedState } from "../../../src/live-stage/embed.js";
+import { drawnCursor, EMBED_OFF, embedPill, frameScale, productAddress, shownLive, type DrawnCursor, type EmbedState } from "../../../src/live-stage/embed.js";
 import { scaleOf, toPage, type PagePoint } from "../../../src/live-stage/point.js";
 import { stageView, type Cover, type Pill, type Toast } from "../../../src/live-stage/view.js";
 import type { Frame } from "../../../src/player/frame.js";
 import { VIEWPORT } from "../../../src/presentation.js";
 import { clock, percent } from "../format";
 import { keepFocus } from "../player/focus";
+import { CursorIcon } from "../player/icons";
 import { useReturnToShow } from "../player/ReturnToShow";
 import { useShowControls } from "../player/ShowProvider";
 import { BrowserFrame, SnapshotScreen, type Viewport } from "../player/Stage";
@@ -90,6 +91,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   const embedState = useSyncExternalStore(embed?.subscribe ?? noSubscription, embed?.getState ?? embedOff);
   const framed = embedState.control;
   const handed = framed || embedState.waiting;
+  const realShown = embed !== null && shownLive(embedState, stage.mode);
 
   const mode = stage.mode;
   const streamed = mode === "live";
@@ -97,6 +99,23 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   const taking = mode === "going" || mode === "live";
   const captured = focused && taking;
   const view = stageView(stage, engine.steps, dismissed);
+  const segment = controls?.show.timeline.segments[frame.segmentIndex] ?? null;
+  const own = frame.acting ? (segment?.snapshotId ?? null) : null;
+  const drawn: DrawnCursor | null = realShown
+    ? drawnCursor({
+        acting: frame.acting,
+        progress: frame.progress,
+        action: controls?.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "",
+        step: own,
+        aim: embedState.aim,
+        rest: embedState.rest,
+        recorded: { cursor: frame.cursor, ring: frame.ring },
+        page: VIEWPORT,
+      })
+    : null;
+  const aimed = realShown && frame.target !== null && embedState.aim !== null && embedState.aim.snapshotId === own ? embedState.aim : null;
+  const framePill = embed ? embedPill(embedState, stage.mode) : null;
+  const pill: Pill | null = framePill ? { ...framePill, action: "open" } : view.pill;
 
   useEffect(() => {
     if (captured && controls) return controls.suspendKeys();
@@ -326,6 +345,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   const retry = () => engine.dispatch({ type: "retry" });
   const dismiss = (toast: Toast) => (toast.kind === "warning" ? setDismissed(toast.text) : engine.dispatch({ type: "dismiss" }));
   const onPill = (pill: Pill, event: MouseEvent) => {
+    if (engine.getState().mode === "show" && engine.takeControl()) return;
     engine.dispatch({ type: pill.action === "show" ? "showLive" : "open" });
     if (!byTouch(event)) take();
   };
@@ -351,7 +371,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
             )}
           </span>
         ) : (
-          view.pill && <LivePill pill={view.pill} onClick={onPill} />
+          pill && <LivePill pill={pill} onClick={onPill} />
         )
       }
     >
@@ -368,6 +388,7 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         data-framed={framed || undefined}
         data-embed={embed ? embedState.frame : undefined}
         data-in-step={embedState.inStep || undefined}
+        data-shown={realShown ? "frame" : undefined}
         data-embed-waiting={embedState.waiting || undefined}
         role="application"
         aria-label={framed ? "The live product in a frame" : streamed ? "The live product. Clicks go to it, and keys once you click into it." : "The show. Click the page to use the live product."}
@@ -385,8 +406,8 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
               className="live-embed"
               data-testid="live-embed"
               title="The product, live"
-              tabIndex={framed ? 0 : -1}
-              aria-hidden={!framed || undefined}
+              tabIndex={framed || realShown ? 0 : -1}
+              aria-hidden={!(framed || realShown) || undefined}
               style={{ width: VIEWPORT.width, height: VIEWPORT.height, transform: `scale(${scale})` }}
             />
           </div>
@@ -414,6 +435,22 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         />
         <SnapshotScreen frame={frame} viewport={viewport} images={images} />
         {streamed && <LiveCanvas engine={engine} />}
+        {drawn && (
+          <div className="live-drawn" data-testid="live-drawn" aria-hidden="true">
+            {aimed && <div className="target" data-testid="live-drawn-target" style={{ left: percent(aimed.x / VIEWPORT.width), top: percent(aimed.y / VIEWPORT.height), width: percent(aimed.width / VIEWPORT.width), height: percent(aimed.height / VIEWPORT.height) }} />}
+            {drawn.ring && <div className="ring" data-testid="live-drawn-ring" style={{ left: percent(drawn.ring.x / VIEWPORT.width), top: percent(drawn.ring.y / VIEWPORT.height), transform: `scale(${drawn.ring.scale})`, opacity: drawn.ring.opacity }} />}
+            {drawn.cursor && (
+              <div className="cursor" data-testid="live-drawn-cursor" data-x={Math.round(drawn.cursor.x)} data-y={Math.round(drawn.cursor.y)} style={{ left: percent(drawn.cursor.x / VIEWPORT.width), top: percent(drawn.cursor.y / VIEWPORT.height) }}>
+                <CursorIcon />
+              </div>
+            )}
+            {embedState.typed !== null && (
+              <div className="live-typed" data-testid="live-typed" style={drawn.cursor ? { left: percent(drawn.cursor.x / VIEWPORT.width), top: percent(drawn.cursor.y / VIEWPORT.height) } : undefined}>
+                {embedState.typed}
+              </div>
+            )}
+          </div>
+        )}
         {view.banner && (
           <div className="live-banner" data-testid="live-banner" data-kind={view.banner.kind} role="status">
             <span className="spinner" aria-hidden="true" />
