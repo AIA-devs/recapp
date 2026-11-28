@@ -285,6 +285,9 @@ export class AskService {
         onSeek: (ms) => {
           if (question.status === "answering") this.hub.publish(recapId, { event: "player", data: { seek: ms } });
         },
+        onGoOn: () => {
+          if (question.status === "answering") question.goOn = true;
+        },
         onRecordChange: this.extension ? (args) => (this.extension as AskExtension).recordChange(recapId, question, live, args) : undefined,
       });
       const token = randomBytes(32).toString("hex");
@@ -329,7 +332,7 @@ export class AskService {
         this.active.delete(questionId);
         book.session.running = null;
       }
-      if (question.answer.trim() === "") error = "The copy of the thread gave no answer";
+      if (question.answer.trim() === "" && question.goOn !== true) error = "The copy of the thread gave no answer";
     } catch (failure) {
       error = message(failure);
     }

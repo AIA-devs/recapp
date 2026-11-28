@@ -198,6 +198,27 @@ test("under the stage there is always one text: the viewer's words, then the sen
   assert.deepEqual(conversationCaption({ state: thinking, saying: "It was asked for.", question: done }), { kind: "answer", text: "It was asked for." });
 });
 
+test("a few words that ask the show to go on are not sent to the copy: the show goes on", () => {
+  const hearing = play(ready(), { type: "speechStart" }, { type: "speechEnd" });
+  const command = voiceStep(hearing.state, { type: "transcript", turn: 1, text: "Okay, let's continue." });
+  assert.equal(command.state.phase, "idle");
+  assert.equal(command.state.questionId, null);
+  assert.deepEqual(command.effects, [{ type: "goOn" }]);
+  const question = voiceStep(hearing.state, { type: "transcript", turn: 1, text: "How does it continue after a failed send?" });
+  assert.equal(question.state.phase, "thinking");
+  assert.deepEqual(question.effects, [{ type: "ask", turn: 1, text: "How does it continue after a failed send?" }]);
+  const later = play(hearing.state, { type: "speechStart" });
+  assert.deepEqual(voiceStep(later.state, { type: "transcript", turn: 1, text: "Go on" }).effects, []);
+});
+
+test("an answer in which the copy let the show go on goes on as soon as it has been said", () => {
+  const thinking = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "Enough about this, carry on with the story" }, { type: "asked", turn: 1, id: "q1" }).state;
+  const done = voiceStep(thinking, { type: "answerFinished", id: "q1", failed: false, moved: false, goOn: true });
+  assert.equal(done.state.phase, "idle");
+  assert.deepEqual(done.effects, [{ type: "goOn" }]);
+  assert.deepEqual(voiceStep(thinking, { type: "answerFinished", id: "q1", failed: true, moved: false, goOn: true }).effects, []);
+});
+
 test("the agent's line while it thinks takes the place of the viewer's words before the question has an id", () => {
   const sent = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "Why three votes?" }).state;
   assert.equal(sent.questionId, null);

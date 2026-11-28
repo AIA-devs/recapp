@@ -56,6 +56,12 @@ export const TOOLS: ToolDefinition[] = [
       properties: { moment: { type: "string", pattern: "^\\d{1,3}:[0-5]\\d$" } },
     },
   },
+  {
+    name: "continue_show",
+    description:
+      "Let the show go on for the viewer once your short reply has been said: it goes back to the moment they left the show, out of any part of a diagram they went into, and plays from the start of that sentence. Use it when they want the show to go on rather than to ask something.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
   RECORD_CHANGE_TOOL,
 ];
 
@@ -80,6 +86,7 @@ export interface ToolContext {
   productUrl: string | null;
   onAction(action: TakenAction): void | Promise<void>;
   onSeek(ms: number): void;
+  onGoOn?(): void;
   onRecordChange?(args: Record<string, unknown>): Promise<ToolResult>;
 }
 
@@ -149,6 +156,7 @@ export class AnswerTools {
       if (name === "look_at_page") return await this.look();
       if (name === "act_on_page") return await this.act(args);
       if (name === "point_at_moment") return this.point(args);
+      if (name === "continue_show") return this.goOn();
       if (name === RECORD_CHANGE_TOOL.name) return await (this.context.onRecordChange?.(args) ?? { text: "Change requests cannot be noted right now.", isError: true });
       return { text: `There is no tool named ${name}.`, isError: true };
     } catch (error) {
@@ -201,6 +209,12 @@ export class AnswerTools {
     const answered = done.status === null ? "" : `, which answered ${done.status}`;
     const page = await live.look().then(pageText, (error: unknown) => `The page could not be read afterwards: ${message(error)}`);
     return { text: `${note}Done: ${beat.text}. The page is at ${done.url}${answered}.\n\n${page}`, isError: false };
+  }
+
+  private goOn(): ToolResult {
+    if (!this.context.onGoOn) return { text: "The show cannot be continued from here.", isError: true };
+    this.context.onGoOn();
+    return { text: "The show goes on for the viewer as soon as your reply has been said. Say at most a word or two, or nothing.", isError: false };
   }
 
   private point(args: Record<string, unknown>): ToolResult {
