@@ -43,7 +43,8 @@ async function main(): Promise<void> {
     await page.goto(`${BASE}/${shot.hash}`, { waitUntil: "networkidle" });
     await settle(page, 600);
     for (const key of shot.keys ?? []) {
-      if (key.startsWith("click:")) await page.click(key.slice(6));
+      if (key.startsWith("click:")) await page.click(key.slice(6), { force: true });
+      else if (key.startsWith("hover:")) await page.hover(key.slice(6), { force: true });
       else if (key.startsWith("wait:")) await settle(page, Number(key.slice(5)));
       else await page.keyboard.press(key);
       await settle(page, 150);
