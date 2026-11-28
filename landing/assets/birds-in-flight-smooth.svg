@@ -2,7 +2,18 @@
   <style>
     .pose { visibility: hidden; }
     .pose:first-of-type { visibility: visible; }
+    .wing { fill: var(--wing-light); }
+    .lit-stop { stop-color: var(--open); }
+    .feather-edge { --open: #fff; --swept: #a7a7a7; }
+    .feather-middle { --open: #aaa; --swept: #fff; }
+    .feather-root { --open: #dadada; --swept: #828282; }
+    .shoulder-shadow { --open: #ededed; --swept: #777; }
+    @keyframes feather-light {
+      0%, 100% { stop-color: var(--open); }
+      50% { stop-color: var(--swept); }
+    }
     @media (prefers-reduced-motion: no-preference) {
+      .lit-stop { animation: feather-light var(--beat) ease-in-out var(--delay) infinite; }
       .sky { animation: drift 44s linear infinite; }
       .pose { animation: var(--pose) var(--beat) step-end var(--delay) infinite; }
     }
@@ -179,7 +190,20 @@
     <use href="#stars"/>
     <use href="#stars" x="1360"/>
   </g>
-  <g class="bird" style="--beat:3s; --delay:-0.24s">
+  <g class="bird" fill="url(#body-lead)" style="--beat:3s; --delay:-0.24s; --wing-light:url(#wing-lead)">
+    <defs>
+      <linearGradient id="wing-lead" gradientUnits="userSpaceOnUse" x1="430" y1="110" x2="292" y2="289">
+        <stop offset="0" stop-color="#eee"/>
+        <stop offset=".22" class="lit-stop feather-edge"/>
+        <stop offset=".52" class="lit-stop feather-middle"/>
+        <stop offset=".82" class="lit-stop feather-root"/>
+        <stop offset="1" stop-color="#aaa"/>
+      </linearGradient>
+      <radialGradient id="body-lead" gradientUnits="userSpaceOnUse" cx="400" cy="275" r="90">
+        <stop offset="0" class="lit-stop shoulder-shadow"/>
+        <stop offset="1" stop-color="#ededed"/>
+      </radialGradient>
+    </defs>
     <path opacity="0.04" d="M222 272h6v6h-6zM232 272h6v6h-6zM252 272h6v6h-6zM262 272h6v6h-6zM192 282h6v6h-6zM212 282h6v6h-6zM222 282h6v6h-6zM242 282h6v6h-6zM252 282h6v6h-6zM182 292h6v6h-6zM202 292h6v6h-6zM212 292h6v6h-6zM222 292h6v6h-6zM232 292h6v6h-6zM172 302h6v6h-6zM202 302h6v6h-6zM212 302h6v6h-6zM262 302h6v6h-6zM282 302h6v6h-6zM202 312h6v6h-6zM212 312h6v6h-6zM242 312h6v6h-6zM262 312h6v6h-6zM172 322h6v6h-6zM272 322h6v6h-6zM312 322h6v6h-6zM362 322h6v6h-6zM372 322h6v6h-6zM382 322h6v6h-6z"/>
     <path opacity="0.042" d="M272 312h6v6h-6z"/>
     <path opacity="0.045" d="M262 282h6v6h-6z"/>
@@ -2658,7 +2682,20 @@
       </g>
     </g>
   </g>
-  <g class="bird" style="--beat:2.6s; --delay:-1.28s">
+  <g class="bird" fill="url(#body-high)" style="--beat:2.6s; --delay:-1.28s; --wing-light:url(#wing-high)">
+    <defs>
+      <linearGradient id="wing-high" gradientUnits="userSpaceOnUse" x1="1007" y1="155" x2="917" y2="292">
+        <stop offset="0" stop-color="#eee"/>
+        <stop offset=".22" class="lit-stop feather-edge"/>
+        <stop offset=".52" class="lit-stop feather-middle"/>
+        <stop offset=".82" class="lit-stop feather-root"/>
+        <stop offset="1" stop-color="#aaa"/>
+      </linearGradient>
+      <radialGradient id="body-high" gradientUnits="userSpaceOnUse" cx="967" cy="181" r="66">
+        <stop offset="0" class="lit-stop shoulder-shadow"/>
+        <stop offset="1" stop-color="#ededed"/>
+      </radialGradient>
+    </defs>
     <path opacity="0.04" d="M882 162h6v6h-6zM932 162h6v6h-6zM942 162h6v6h-6zM852 172h6v6h-6zM862 172h6v6h-6zM872 172h6v6h-6z"/>
     <path opacity="0.055" d="M882 172h6v6h-6z"/>
     <path opacity="0.058" d="M982 152h6v6h-6z"/>
@@ -4412,7 +4449,20 @@
       </g>
     </g>
   </g>
-  <g class="bird" style="--beat:2.4s; --delay:-0.66s">
+  <g class="bird" fill="url(#body-small)" style="--beat:2.4s; --delay:-0.66s; --wing-light:url(#wing-small)">
+    <defs>
+      <linearGradient id="wing-small" gradientUnits="userSpaceOnUse" x1="1258" y1="249" x2="1195" y2="328">
+        <stop offset="0" stop-color="#eee"/>
+        <stop offset=".22" class="lit-stop feather-edge"/>
+        <stop offset=".52" class="lit-stop feather-middle"/>
+        <stop offset=".82" class="lit-stop feather-root"/>
+        <stop offset="1" stop-color="#aaa"/>
+      </linearGradient>
+      <radialGradient id="body-small" gradientUnits="userSpaceOnUse" cx="1245" cy="316" r="39">
+        <stop offset="0" class="lit-stop shoulder-shadow"/>
+        <stop offset="1" stop-color="#ededed"/>
+      </radialGradient>
+    </defs>
     <path opacity="0.04" d="M1212 312h6v6h-6zM1172 322h6v6h-6zM1182 322h6v6h-6zM1162 332h6v6h-6zM1172 332h6v6h-6zM1252 342h6v6h-6zM1262 342h6v6h-6z"/>
     <path opacity="0.057" d="M1242 342h6v6h-6z"/>
     <path opacity="0.059" d="M1212 342h6v6h-6z"/>
@@ -5117,7 +5167,20 @@
       </g>
     </g>
   </g>
-  <g class="bird" style="--beat:2.8s; --delay:-1.95s">
+  <g class="bird" fill="url(#body-low)" style="--beat:2.8s; --delay:-1.95s; --wing-light:url(#wing-low)">
+    <defs>
+      <linearGradient id="wing-low" gradientUnits="userSpaceOnUse" x1="152" y1="725" x2="100" y2="796">
+        <stop offset="0" stop-color="#eee"/>
+        <stop offset=".22" class="lit-stop feather-edge"/>
+        <stop offset=".52" class="lit-stop feather-middle"/>
+        <stop offset=".82" class="lit-stop feather-root"/>
+        <stop offset="1" stop-color="#aaa"/>
+      </linearGradient>
+      <radialGradient id="body-low" gradientUnits="userSpaceOnUse" cx="127" cy="741" r="37">
+        <stop offset="0" class="lit-stop shoulder-shadow"/>
+        <stop offset="1" stop-color="#ededed"/>
+      </radialGradient>
+    </defs>
     <path opacity="0.04" d="M122 722h6v6h-6zM62 732h6v6h-6zM72 732h6v6h-6z"/>
     <path opacity="0.05" d="M132 722h6v6h-6z"/>
     <path opacity="0.051" d="M82 732h6v6h-6z"/>

@@ -3,7 +3,18 @@
     .wing { visibility: hidden; }
     .raised { visibility: visible; }
     /* Each pose is drawn from stationary 6 × 6 dots on the same 10-unit grid. */
+    .wing { fill: var(--wing-light); }
+    .lit-stop { stop-color: var(--open); }
+    .feather-edge { --open: #fff; --swept: #a7a7a7; }
+    .feather-middle { --open: #aaa; --swept: #fff; }
+    .feather-root { --open: #dadada; --swept: #828282; }
+    .shoulder-shadow { --open: #ededed; --swept: #777; }
+    @keyframes feather-light {
+      0%, 100% { stop-color: var(--open); }
+      50% { stop-color: var(--swept); }
+    }
     @media (prefers-reduced-motion: no-preference) {
+      .lit-stop { animation: feather-light var(--beat) ease-in-out var(--delay) infinite; }
       .sky { animation: drift 44s linear infinite; }
       .wing { animation: var(--pose) var(--beat) steps(1, end) var(--delay) infinite; }
     }
@@ -70,7 +81,20 @@
     <use href="#stars"/>
     <use href="#stars" x="1360"/>
   </g>
-  <g class="bird" style="--beat:1.85s; --delay:-0.15s">
+  <g class="bird" fill="url(#body-lead)" style="--beat:1.85s; --delay:-0.15s; --wing-light:url(#wing-lead)">
+    <defs>
+      <linearGradient id="wing-lead" gradientUnits="userSpaceOnUse" x1="430" y1="110" x2="292" y2="289">
+        <stop offset="0" stop-color="#eee"/>
+        <stop offset=".22" class="lit-stop feather-edge"/>
+        <stop offset=".52" class="lit-stop feather-middle"/>
+        <stop offset=".82" class="lit-stop feather-root"/>
+        <stop offset="1" stop-color="#aaa"/>
+      </linearGradient>
+      <radialGradient id="body-lead" gradientUnits="userSpaceOnUse" cx="400" cy="275" r="90">
+        <stop offset="0" class="lit-stop shoulder-shadow"/>
+        <stop offset="1" stop-color="#ededed"/>
+      </radialGradient>
+    </defs>
     <rect x="532" y="222" width="6" height="6" opacity="0.14"/>
     <rect x="542" y="222" width="6" height="6" opacity="0.14"/>
     <rect x="552" y="222" width="6" height="6" opacity="0.34"/>
@@ -1165,7 +1189,20 @@
       <rect x="462" y="262" width="6" height="6" opacity=".324"/>
     </g>
   </g>
-  <g class="bird" style="--beat:1.62s; --delay:-0.8s">
+  <g class="bird" fill="url(#body-high)" style="--beat:1.62s; --delay:-0.8s; --wing-light:url(#wing-high)">
+    <defs>
+      <linearGradient id="wing-high" gradientUnits="userSpaceOnUse" x1="1007" y1="155" x2="917" y2="292">
+        <stop offset="0" stop-color="#eee"/>
+        <stop offset=".22" class="lit-stop feather-edge"/>
+        <stop offset=".52" class="lit-stop feather-middle"/>
+        <stop offset=".82" class="lit-stop feather-root"/>
+        <stop offset="1" stop-color="#aaa"/>
+      </linearGradient>
+      <radialGradient id="body-high" gradientUnits="userSpaceOnUse" cx="967" cy="181" r="66">
+        <stop offset="0" class="lit-stop shoulder-shadow"/>
+        <stop offset="1" stop-color="#ededed"/>
+      </radialGradient>
+    </defs>
     <rect x="1072" y="142" width="6" height="6" opacity="0.119"/>
     <rect x="1082" y="142" width="6" height="6" opacity="0.289"/>
     <rect x="1092" y="142" width="6" height="6" opacity="0.17"/>
@@ -1760,7 +1797,20 @@
       <rect x="892" y="252" width="6" height="6" opacity=".076"/>
     </g>
   </g>
-  <g class="bird" style="--beat:1.48s; --delay:-0.41s">
+  <g class="bird" fill="url(#body-small)" style="--beat:1.48s; --delay:-0.41s; --wing-light:url(#wing-small)">
+    <defs>
+      <linearGradient id="wing-small" gradientUnits="userSpaceOnUse" x1="1258" y1="249" x2="1195" y2="328">
+        <stop offset="0" stop-color="#eee"/>
+        <stop offset=".22" class="lit-stop feather-edge"/>
+        <stop offset=".52" class="lit-stop feather-middle"/>
+        <stop offset=".82" class="lit-stop feather-root"/>
+        <stop offset="1" stop-color="#aaa"/>
+      </linearGradient>
+      <radialGradient id="body-small" gradientUnits="userSpaceOnUse" cx="1245" cy="316" r="39">
+        <stop offset="0" class="lit-stop shoulder-shadow"/>
+        <stop offset="1" stop-color="#ededed"/>
+      </radialGradient>
+    </defs>
     <rect x="1292" y="302" width="6" height="6" opacity="0.07"/>
     <rect x="1302" y="302" width="6" height="6" opacity="0.168"/>
     <rect x="1312" y="302" width="6" height="6" opacity="0.238"/>
@@ -1985,7 +2035,20 @@
       <rect x="1252" y="302" width="6" height="6" opacity=".288"/>
     </g>
   </g>
-  <g class="bird" style="--beat:1.72s; --delay:-1.2s">
+  <g class="bird" fill="url(#body-low)" style="--beat:1.72s; --delay:-1.2s; --wing-light:url(#wing-low)">
+    <defs>
+      <linearGradient id="wing-low" gradientUnits="userSpaceOnUse" x1="152" y1="725" x2="100" y2="796">
+        <stop offset="0" stop-color="#eee"/>
+        <stop offset=".22" class="lit-stop feather-edge"/>
+        <stop offset=".52" class="lit-stop feather-middle"/>
+        <stop offset=".82" class="lit-stop feather-root"/>
+        <stop offset="1" stop-color="#aaa"/>
+      </linearGradient>
+      <radialGradient id="body-low" gradientUnits="userSpaceOnUse" cx="127" cy="741" r="37">
+        <stop offset="0" class="lit-stop shoulder-shadow"/>
+        <stop offset="1" stop-color="#ededed"/>
+      </radialGradient>
+    </defs>
     <rect x="122" y="722" width="6" height="6" opacity="0.04"/>
     <rect x="132" y="722" width="6" height="6" opacity="0.0497691"/>
     <rect x="142" y="722" width="6" height="6" opacity="0.12286"/>
