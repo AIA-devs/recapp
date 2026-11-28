@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "id": "trial-open-show-numbers",
+  "template": "flow",
+  "title": "Trial: a node opens and its code changes in the same step",
+  "nodes": [
+    {
+      "id": "client",
+      "kind": "client",
+      "label": "Client"
+    },
+    {
+      "id": "hooks",
+      "kind": "service",
+      "label": "Webhook handler",
+      "inside": {
+        "template": "code",
+        "panes": [
+          {
+            "id": "handler",
+            "label": "hooks/src/payment.ts",
+            "start": 10,
+            "lines": [
+              "export async function handle(req: Request) {",
+              {
+                "id": "check",
+                "label": "signature check",
+                "change": "added",
+                "hidden": true,
+                "lines": [
+                  {
+                    "id": "verify",
+                    "text": "  if (!verify(req)) return deny()"
+                  },
+                  "  log(\"verified\")"
+                ]
+              },
+              {
+                "id": "old",
+                "text": "  legacyAudit(req)"
+              },
+              {
+                "id": "parse",
+                "text": "  const event = JSON.parse(req.rawBody)"
+              },
+              "}"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "client",
+      "to": "hooks",
+      "label": "POST"
+    }
+  ],
+  "steps": [
+    {
+      "say": "The client calls the webhook handler.",
+      "send": [
+        {
+          "path": [
+            "client",
+            "hooks"
+          ]
+        }
+      ]
+    },
+    {
+      "say": "Inside the handler, a signature check now comes first and the old audit call is gone.",
+      "open": "hooks",
+      "show": [
+        "check"
+      ],
+      "mark": {
+        "old": "removed"
+      }
+    },
+    {
+      "say": "The check runs before the body is parsed.",
+      "focus": [
+        "check",
+        "parse"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "oauth-jumps",
+  "template": "pipeline",
+  "title": "A sign-in that crosses lanes up and down",
+  "item": "Sign-in of user 77",
+  "lanes": [
+    { "id": "browser", "label": "Browser tab of the user" },
+    { "id": "app", "label": "Our application server" },
+    { "id": "idp", "label": "Identity provider (Okta)" }
+  ],
+  "stages": [
+    { "id": "click", "label": "Click sign in", "lane": "browser" },
+    { "id": "authorize", "label": "Show consent", "sublabel": "/authorize", "lane": "idp" },
+    { "id": "callback", "label": "Handle callback", "sublabel": "/auth/callback", "lane": "app" },
+    { "id": "token", "label": "Exchange code", "sublabel": "PKCE verifier", "lane": "idp", "change": "changed" },
+    { "id": "session", "label": "Create session", "sublabel": "cookie, 7 days", "lane": "app" },
+    { "id": "land", "label": "Land on dashboard", "lane": "browser" }
+  ],
+  "steps": [
+    { "say": "Sign-in jumps between three places." },
+    { "say": "The user clicks sign in.", "at": "click", "set": { "browser": { "badge": "tab 3" } } },
+    { "say": "The identity provider shows consent.", "at": "authorize" },
+    { "say": "Our server handles the callback.", "at": "callback" },
+    { "say": "The code is exchanged with the PKCE verifier.", "at": "token", "set": { "idp": { "badge": "2 calls" } }, "callout": [{ "at": "token", "text": "Changed: the verifier proves the same client asked." }] },
+    { "say": "A session is created and the user lands.", "at": "land" }
+  ]
+}

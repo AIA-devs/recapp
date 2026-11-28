@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "account-delete-rows",
+  "template": "flow",
+  "title": "Deleting an account keeps its orders",
+  "summary": "Deleting an account now marks the row as deleted instead of removing it, so the customer's orders stay; the database opens to show the rows.",
+  "direction": "right",
+  "nodes": [
+    {"id": "page", "kind": "client", "label": "Account page", "sublabel": "/settings/account", "note": "Where a signed-in customer presses Delete account."},
+    {"id": "api", "kind": "service", "label": "Accounts API", "sublabel": "DELETE /account", "change": "changed", "note": "Used to delete the account row. Now it sets deleted_at and clears the email.", "ref": [{"file": "api/src/accounts/delete.ts", "line": 12, "symbol": "deleteAccount"}]},
+    {"id": "db", "kind": "database", "label": "Postgres", "sublabel": "accounts, orders", "note": "The main database.", "inside": {
+      "template": "table",
+      "tables": [
+        {
+          "id": "accounts",
+          "label": "accounts",
+          "note": "One row per customer account.",
+          "ref": [{"file": "db/schema/accounts.sql"}],
+          "columns": [
+            {"id": "id", "label": "id", "align": "right"},
+            {"id": "email", "label": "email"},
+            {"id": "deleted-at", "label": "deleted_at", "change": "added", "note": "New: when the account was deleted, or null while it is active."}
+          ],
+          "rows": [
+            {"id": "a1", "cells": {"id": 41, "email": "anna@example.com", "deleted-at": null}},
+            {"id": "a2", "cells": {"id": 42, "email": "boris@example.com", "deleted-at": null}}
+          ]
+        },
+        {
+          "id": "orders",
+          "label": "orders",
+          "note": "One row per order. account_id points at the account that placed it.",
+          "columns": [
+            {"id": "id", "label": "id", "align": "right"},
+            {"id": "account", "label": "account_id", "align": "right"},
+            {"id": "total", "label": "total", "align": "right"}
+          ],
+          "rows": [
+            {"id": "o1", "cells": {"id": 1041, "account": 42, "total": "49.00"}},
+            {"id": "o2", "cells": {"id": 1042, "account": 42, "total": "15.50"}},
+            {"id": "o3", "cells": {"id": 1043, "account": 41, "total": "8.90"}}
+          ]
+        }
+      ]
+    }}
+  ],
+  "edges": [
+    {"from": "page", "to": "api", "label": "DELETE"},
+    {"from": "api", "to": "db", "label": "UPDATE", "change": "changed", "note": "Was a DELETE of the account row; is now an UPDATE that sets deleted_at."}
+  ],
+  "steps": [
+    {"part": "Overview", "say": "When a customer deletes their account, the account page calls the accounts API, and the API changes the database."},
+    {"say": "Boris presses Delete account. The request reaches the API, and the API sends one statement to Postgres.", "send": [{"path": ["page", "api", "db"], "label": "account 42"}], "set": {"api": {"status": "active"}}, "focus": ["page", "api", "db"]},
+    {"part": "Inside the database", "say": "Inside Postgres are the two tables this request touches: the accounts, and the orders that point at them.", "open": "db"},
+    {"say": "The API no longer deletes Boris's row. It sets the time of deletion and clears the email, so that the address can be used for a new account.", "apply": [{"table": "accounts", "update": "a2", "cells": {"email": null, "deleted-at": "2026-11-28"}}], "focus": ["accounts#a2"]},
+    {"say": "His two orders stay, still pointing at his account, so past totals and invoices are unchanged.", "focus": ["orders#o1", "orders#o2", "accounts#a2"], "pulse": ["orders.account"], "callout": [{"at": "orders", "text": "Before the change, these two rows were deleted too"}]},
+    {"part": "Back to the services", "say": "Postgres answers, and the API tells the page that the account is gone.", "open": null, "send": [{"path": ["db", "api", "page"], "label": "deleted", "tone": "response"}], "set": {"api": {"status": "ok"}}, "focus": ["db", "api", "page"]}
+  ]
+}

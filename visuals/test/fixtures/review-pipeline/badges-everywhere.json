@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "review-badges-everywhere",
+  "template": "pipeline",
+  "title": "Eight stages in three lanes, every badge at its recommended length",
+  "item": "Invoice INV-2026-11-0042",
+  "lanes": [
+    {"id": "billing", "label": "Billing service", "change": "changed"},
+    {"id": "worker", "label": "PDF worker"},
+    {"id": "mail", "label": "Mail relay"}
+  ],
+  "stages": [
+    {"id": "close", "label": "Close the billing period", "sublabel": "billing/close.ts", "lane": "billing"},
+    {"id": "sum", "label": "Sum the usage lines", "sublabel": "usage_lines, 30 days", "lane": "billing", "change": "changed"},
+    {"id": "tax", "label": "Apply the tax rules", "sublabel": "tax/eu-vat.ts", "lane": "billing", "change": "added"},
+    {"id": "render", "label": "Render the PDF", "sublabel": "worker/pdf.ts", "lane": "worker"},
+    {"id": "sign", "label": "Sign the PDF", "sublabel": "HSM key billing-2026", "lane": "worker"},
+    {"id": "store", "label": "Store the PDF", "sublabel": "s3://invoices/2026/11", "lane": "worker"},
+    {"id": "send", "label": "Send the invoice email", "sublabel": "mail/invoice.ts", "lane": "mail"},
+    {"id": "old", "label": "Fax the invoice", "sublabel": "legacy fax gateway", "lane": "mail", "change": "removed"}
+  ],
+  "steps": [
+    {"say": "Every stage carries a badge.", "set": {
+      "close": {"badge": "nov 30 00:00"}, "sum": {"badge": "1 204 lines"}, "tax": {"badge": "21 % VAT"}, "render": {"badge": "3 pages"},
+      "sign": {"badge": "key rotated"}, "store": {"badge": "eu-central"}, "send": {"badge": "queued 2nd"}, "old": {"badge": "turned off"},
+      "billing": {"badge": "v2 rollout"}, "worker": {"badge": "4 replicas"}, "mail": {"badge": "relay eu-1"}
+    }},
+    {"say": "The cursor moves with statuses on.", "at": "tax", "set": {"sum": {"status": "busy"}, "old": {"status": "off"}}},
+    {"say": "Further.", "at": "sign", "set": {"render": {"status": "error"}}},
+    {"say": "To the end.", "at": "end"}
+  ]
+}

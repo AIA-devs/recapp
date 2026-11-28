@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "refund-rows-side-by-side",
+  "template": "composition",
+  "title": "A refund is recorded before the provider answers",
+  "summary": "The refunds API now writes a pending row first and settles it when the provider's webhook arrives; the services and the refunds table are shown side by side.",
+  "panels": [
+    {
+      "id": "system",
+      "template": "flow",
+      "direction": "right",
+      "nodes": [
+        {"id": "admin", "kind": "client", "label": "Admin panel", "sublabel": "/orders/:id", "note": "Where a support agent opens an order and presses Refund."},
+        {"id": "api", "kind": "service", "label": "Refunds API", "sublabel": "POST /refunds", "change": "changed", "note": "Asks the payment provider for the refund and records it in the refunds table.", "ref": [{"file": "api/src/refunds/create.ts", "line": 18, "symbol": "createRefund"}]},
+        {"id": "provider", "kind": "external", "label": "Payment provider", "note": "Moves the money back to the card and reports the result later by webhook."},
+        {"id": "db", "kind": "database", "label": "Postgres", "sublabel": "refunds", "note": "Holds one row per refund."}
+      ],
+      "edges": [
+        {"from": "admin", "to": "api", "label": "refund"},
+        {"from": "api", "to": "provider", "label": "create refund"},
+        {"from": "provider", "to": "api", "label": "webhook", "style": "async", "change": "added", "note": "New: the provider calls this endpoint when the refund has gone through or failed.", "ref": [{"file": "api/src/refunds/webhook.ts", "line": 9, "symbol": "onRefundEvent"}]},
+        {"from": "api", "to": "db", "label": "writes"}
+      ]
+    },
+    {
+      "id": "data",
+      "template": "table",
+      "tables": [
+        {
+          "id": "refunds",
+          "label": "refunds",
+          "note": "One row per refund. The status moves from pending to succeeded or failed.",
+          "ref": [{"file": "db/migrations/0051_refunds.sql"}],
+          "columns": [
+            {"id": "id", "label": "id", "align": "right"},
+            {"id": "order", "label": "order_id", "align": "right"},
+            {"id": "amount", "label": "amount", "align": "right"},
+            {"id": "status", "label": "status"}
+          ],
+          "rows": [
+            {"id": "r1", "cells": {"id": 7, "order": 1038, "amount": "12.00", "status": "succeeded"}},
+            {"id": "r2", "cells": {"id": 8, "order": 1040, "amount": "5.50", "status": "failed"}}
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {"part": "Overview", "say": "A support agent refunds an order from the admin panel. The refunds API talks to the payment provider and keeps one row per refund in this table.", "tie": [{"from": "db", "to": "refunds"}]},
+    {"part": "The refund", "say": "The agent refunds order 1042. The admin panel sends the request to the refunds API.", "send": [{"path": ["admin", "api"], "label": "refund 1042"}], "set": {"api": {"status": "active"}}, "focus": ["admin", "api"]},
+    {"say": "The API asks the payment provider to send eighteen euros back to the card.", "send": [{"path": ["api", "provider"], "label": "18.00"}], "set": {"provider": {"status": "busy"}}, "focus": ["api", "provider"]},
+    {"say": "Without waiting for the money to move, the API records the refund as pending.", "send": [{"path": ["api", "db"], "label": "INSERT"}], "apply": [{"table": "refunds", "insert": {"id": "r3", "cells": {"id": 9, "order": 1042, "amount": "18.00", "status": "pending"}}}], "focus": ["api", "db", "refunds#r3"], "tie": [{"from": "api->db", "to": "refunds#r3"}]},
+    {"part": "The webhook", "say": "When the money is back on the card, the provider calls the new webhook.", "send": [{"path": ["provider", "api"], "label": "refund.succeeded", "tone": "event"}], "set": {"provider": {"status": "ok"}}, "pulse": ["api"], "focus": ["provider", "api", "provider->api"]},
+    {"say": "The API settles the row: the refund of order 1042 has succeeded.", "send": [{"path": ["api", "db"], "label": "UPDATE"}], "apply": [{"table": "refunds", "update": "r3", "cells": {"status": "succeeded"}}], "set": {"api": {"status": null}}, "focus": ["api", "db", "refunds#r3.status"], "tie": [{"from": "api->db", "to": "refunds#r3.status"}], "camera": ["api", "db", "refunds"]},
+    {"say": "A refund that the provider declines ends as failed the same way. Every refund now has its row from the first click.", "camera": "all", "mark": {"refunds#r3": "none", "refunds#r3.status": "none"}, "focus": ["refunds"]}
+  ]
+}

@@ -27,7 +27,7 @@ Fields only a table visual has:
   - `addColumn`: a column `{ "id", "label", "sublabel", "align" }`, appended and marked as added, with an optional `fill`: the value every row gets in the new column. No `change` field on it.
   - `removeColumn`: a column id. The column stays, marked as removed.
 - A cell is updated at most once per step. A row inserted in a step is not updated in the same step. A row is not updated and deleted in the same step. A deleted row and a removed column cannot be changed again.
-- Marks stay until `mark` sets them to `"none"`. Clear them when the story moves on, so the next change stands out.
+- Marks stay until `mark` sets them to `"none"`. Clear them when the story moves on, so the next change stands out. A deleted row and a removed column keep their mark: do not clear it.
 
 How to cut a table into steps:
 
@@ -38,6 +38,8 @@ How to cut a table into steps:
 
 ## Mistakes
 
+- Clearing the mark of a deleted row or a removed column: they stay marked as removed.
+- A table defined without columns. Give the table the columns it has before the work; a column the work adds still comes with `addColumn`.
 - Updating or deleting a row that does not exist, was deleted earlier, or was inserted in the same step.
 - Updating and deleting the same row in one step.
 - Writing a cell id as `users.r1.email`: it is `users#r1.email`.
