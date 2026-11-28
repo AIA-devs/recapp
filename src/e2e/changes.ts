@@ -19,6 +19,7 @@ const PHONE = { width: 390, height: 844 };
 const ANSWER_TIMEOUT_MS = 4 * 60_000;
 const WORK_TIMEOUT_MS = 15 * 60_000;
 const RECAP_TIMEOUT_MS = 15 * 60_000;
+const CHOOSE_TIMEOUT_MS = 5 * 60_000;
 const READY = '[data-testid="player"]:not([data-status="loading"])';
 const RESTORE_FILE = join(WORK, "changes-restore.json");
 const QUESTION = "Honestly the purple Post idea button doesn't fit the rest of our colours. Could it be green instead?";
@@ -382,21 +383,26 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     await page.click('[data-testid="changes-review"]');
     const dialog = page.locator('[data-testid="review"]');
     await dialog.waitFor({ state: "visible", timeout: 5000 });
-    await dialog.locator('[data-testid="review-prompt"]').waitFor({ timeout: 10_000 });
+    await dialog.locator('[data-testid="review-prompt"]').waitFor({ state: "attached", timeout: CHOOSE_TIMEOUT_MS });
+    const messages = await dialog.locator('[data-testid="review-message"]').count();
+    expect(messages === 1, `the confirmation shows ${messages} messages for one change instead of one`);
+    const chosenAgent = (await dialog.locator('[data-testid="review-agent"]').first().textContent()) ?? "";
+    log(`changes: the copy chose "${short(chosenAgent)}" for the change: ${short((await dialog.locator('[data-testid="review-reason"]').first().textContent().catch(() => "")) ?? "")}`);
+    await dialog.locator('[data-testid="review-message"] summary').first().click();
     const prompt = (await dialog.locator('[data-testid="review-prompt"]').textContent()) ?? "";
     const settings = (await api<{ mode: string; summary: string }>(base, `${prefix}/changes/permissions`)).body;
     const shownMode = (await dialog.locator('[data-testid="review-mode"]').getAttribute("data-mode")) ?? "";
     const modeText = (await dialog.locator('[data-testid="review-mode"]').textContent()) ?? "";
     log(`changes: the confirmation names the mode ${shownMode}: ${short(modeText)}`);
     expect((settings.mode === "auto" || settings.mode === "acceptEdits") && shownMode === settings.mode && modeText.includes(settings.summary), `the confirmation names the mode "${shownMode}" while RECAPP chose "${settings.mode}"`);
-    expect(prompt.startsWith(PROMPT_MARK), "the confirmation does not show RECAPP's mark that starts what the copy receives");
-    expect(prompt.includes(`<request number="1">\n${EDITED}\n</request>`), `the confirmation does not show the edited request as it goes to the copy: "${short(prompt)}"`);
+    expect(prompt.startsWith(PROMPT_MARK), "the confirmation does not show RECAPP's mark that starts what the agent receives");
+    expect(prompt.includes(`<request number="1">\n${EDITED}\n</request>`), `the confirmation does not show the edited request as it goes to the agent: "${short(prompt)}"`);
     expect(!/<request number="2">/.test(prompt), "the confirmation lists more than the one request");
     expect(!(await overflows(page)), "the confirmation is wider than its dialog at 1440 px");
     await shoot(page, "changes-02-confirm.png");
     await small.click('[data-testid="changes-review"]');
     await small.locator('[data-testid="review"]').waitFor({ state: "visible", timeout: 5000 });
-    await small.locator('[data-testid="review-prompt"]').waitFor({ timeout: 10_000 });
+    await small.locator('[data-testid="review-prompt"]').waitFor({ state: "attached", timeout: CHOOSE_TIMEOUT_MS });
     await small.waitForTimeout(200);
     expect(!(await overflows(small)), `the confirmation is wider than its dialog at ${PHONE.width} px`);
     await shoot(small, "changes-02-confirm-phone.png");
@@ -423,9 +429,9 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
       await inView(smallWork).catch(() => {});
       await shoot(small, "changes-03-working-phone.png");
       const busy = await page.locator('[data-testid="changes-working"]').isVisible();
-      expect(busy, "while the copy works, the tab does not say it is working");
+      expect(busy, "while the agent works, the tab does not say it is working");
     } else {
-      expect(false, "no report of the work appeared in the tab while the copy was working");
+      expect(false, "no report of the work appeared in the tab while the agent was working");
     }
 
     await page.locator(`[data-testid="change"][data-id="${noted.id}"]:is([data-status="done"], [data-status="failed"])`).waitFor({ timeout: WORK_TIMEOUT_MS });
@@ -433,11 +439,11 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     const tookMs = Date.now() - sent;
     const record = JSON.parse(await readFile(join(check.home, "recaps", recap.id, "changes.json"), "utf8")) as { runs: WorkRun[] };
     const ran = record.runs[record.runs.length - 1];
-    expect(ran?.mode === shownMode, `the copy ran in ${ran?.mode} mode while the confirmation showed ${shownMode}`);
-    expect(ran?.prompt === prompt, "what the copy received is not the text the confirmation showed");
+    expect(ran?.mode === shownMode, `the agent ran in ${ran?.mode} mode while the confirmation showed ${shownMode}`);
+    expect(ran?.prompt === prompt, "what the agent received is not the text the confirmation showed");
     const leftOver = ran ? markedProcesses(markOf(recap.id, ran.id)) : [];
     expect(leftOver.length === 0, `${leftOver.length} processes still carry the mark of the work: ${leftOver.map((found) => found.pid).join(", ")}`);
-    log(`changes: the copy ran in ${ran?.mode} mode with exactly the text the confirmation showed, and no process carries its mark`);
+    log(`changes: the agent ran in ${ran?.mode} mode with exactly the text the confirmation showed, and no process carries its mark`);
     const final = (await api<ChangeRequest[]>(base, `${prefix}/changes`)).body.find((change) => change.id === noted.id);
     const report = ((await page.locator('[data-testid="work-text"]').textContent().catch(() => "")) ?? "").trim();
     const summary = ((await page.locator('[data-testid="work-summary"]').textContent().catch(() => "")) ?? "").trim();
@@ -462,16 +468,16 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     const lines = addedLines(before, after);
     const changedFiles = [...new Set(lines.map((line) => line.file))];
     log(`changes: git status of ${cwd} after the work:\n${after.status.replace(/^/gm, "  ")}`);
-    log(`changes: lines the copy added:\n${lines.map((line) => `  ${line.file}: ${line.line}`).join("\n") || "  none"}`);
+    log(`changes: lines the agent added:\n${lines.map((line) => `  ${line.file}: ${line.line}`).join("\n") || "  none"}`);
     const removed = removedLines(before, after);
     const outside = [...new Set([...Object.keys(before.files), ...Object.keys(after.files)])].filter((name) => before.files[name] !== after.files[name] && !ALLOWED_FILES.has(name));
-    log(`changes: lines the copy removed:\n${removed.map((line) => `  ${line.file}: ${line.line}`).join("\n") || "  none"}`);
+    log(`changes: lines the agent removed:\n${removed.map((line) => `  ${line.file}: ${line.line}`).join("\n") || "  none"}`);
     expect(!sameFolder(before, after), "the project did not change after the confirmation");
     expect(before.head === after.head && before.branch === after.branch && before.stash === after.stash, `the work touched git: ${folderDifference(before, after)}`);
     expect(JSON.stringify(before.ignored) === JSON.stringify(after.ignored), `the work changed the product's data or other ignored files: ${folderDifference({ ...before, files: {} }, { ...after, files: {} })}`);
     expect(outside.length === 0, `the work changed files other than the page and its styles: ${outside.join(", ")}`);
     expect(removed.length <= 3, `the work removed ${removed.length} lines, more than a colour change needs`);
-    expect(lines.some((line) => /\.(css|html|js)$/.test(line.file) && greenIn(line.line)), `no line the copy added sets a green colour (changed: ${changedFiles.join(", ") || "nothing"})`);
+    expect(lines.some((line) => /\.(css|html|js)$/.test(line.file) && greenIn(line.line)), `no line the agent added sets a green colour (changed: ${changedFiles.join(", ") || "nothing"})`);
     const diff = await git(cwd, ["diff", "--stat"]);
     log(`changes: git diff --stat:\n${diff.trimEnd().replace(/^/gm, "  ")}`);
 
@@ -493,8 +499,8 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
       log(`changes: the new recap counts as asked: ${made.requests.map((request) => `"${short(request.text)}"`).join(", ")}`);
       expect(made.requests.length === 1 && made.requests[0]?.text === EDITED, `the new recap does not take the confirmed request as the one thing asked: ${made.requests.length} requests`);
       expect(made.scope?.kind === "changes" && made.scope.from === recap.id, "the new recap is not scoped to the changes");
-      const copyNow = (await api<Recap>(base, prefix)).body.copyId;
-      expect(made.session.sessionId === copyNow, `the new recap is of session ${made.session.sessionId}, not of the copy ${copyNow}`);
+      const worker = final?.agent?.id ?? null;
+      expect(worker !== null && made.session.sessionId === worker, `the new recap is of session ${made.session.sessionId}, not of the agent that did the work, ${worker ?? "unknown"}`);
       const told = JSON.stringify([made.brief, made.presentation]);
       if (!/green/i.test(told)) log("changes: warning: the new recap does not mention the green button");
       const greenPoint = Math.max(0, made.presentation?.points.findIndex((point) => /green/i.test(point.title)) ?? 0);
