@@ -22,12 +22,13 @@ This file is read by the model. The generation code puts each section into the p
   - the files a change moved, split or touched, a component tree, a call tree: `tree`;
   - what piles up in a queue, a cache, a rate window or a batch and moves on, such as messages that go to a retry queue and end in a dead-letter list: `buckets`;
   - the structure of a screen and the states the live page does not show now, such as an error, a dialog, or a panel folded or dismissed: `layout`.
-- A bug fix: show the path where the bug happened, then the same path with the fix. Most templates have no time axis of their own, so before and after fit in one visual: chapters "Before" and "After" on the same objects, with marks, statuses and badges telling them apart. Where a template differs, the lines below say how.
-  - `sequence` is itself a time axis: every message is drawn below the one before it, and the cursor cannot skip. A second chapter would be drawn after the first, as if the fixed calls ran after the bug. So before and after in a sequence are two visuals: one sequence of how it went wrong, one of how it goes now. One sequence is enough only when the two differ in a few messages, which are then marked removed and added in that one order.
-  - `timeline` has a time axis too, but shows before and after in one visual: the same spans move to their new times with `times`, or the two runs are two groups when their steps differ.
-  - `states` puts the token back at the start with `at` for the chapter "After", on the same states and transitions.
-  - `code` shows one pane as a diff, with the removed and the added lines, or two panes, before and after.
-  - `chart` shows two series, before and after, or two categories of a stacked plot.
+- A bug fix: show the path where the bug happened, then the same path with the fix. A template without a time axis of its own fits before and after in one visual: chapters "Before" and "After" on the same objects, with marks, statuses and badges telling them apart.
+  - Where a template differs:
+    - `sequence` is itself a time axis: every message is drawn below the one before it, and the cursor cannot skip. A second chapter would be drawn after the first, as if the fixed calls ran after the bug. So before and after in a sequence are two visuals: one sequence of how it went wrong, one of how it goes now. One sequence is enough only when the two differ in a few messages, which are then marked removed and added in that one order.
+    - `timeline` has a time axis too, but shows before and after in one visual: the same spans move to their new times with `times`, or the two runs are two groups when their steps differ.
+    - `states` puts the token back at the start with `at` for the chapter "After", on the same states and transitions.
+    - `code` shows one pane as a diff, with the removed and the added lines, or two panes, before and after.
+    - `chart` shows two series, before and after, or two categories of a stacked plot.
 - A performance fix: show where the time went before and what is no longer done now. Numbers only when the context gives them, such as a benchmark in the agent's report.
   - `chart` for the measured numbers, before and after.
   - `timeline` for a trace with times: what ran when, before and after.
@@ -62,7 +63,7 @@ Fields every object can have:
 | `id` | Required. Matches `^[a-z][a-z0-9-]*$`, unique in the visual. Short, in lower case with hyphens, taken from the code's name: `api`, `charge`, `users-table`, `customer-id` for `customer_id`. Steps address objects by it |
 | `label` | Required unless the template's guidance says otherwise. What a developer calls the thing, as the code writes it when it has a name: `PaymentClient.charge`, `POST /login`, `user`. At most 28 characters, or the lower limit the template gives |
 | `note` | One or two sentences: what this object does in this work, from the code. Not drawn; shown on hover and given to the agent when the viewer selects it. At most 200 characters |
-| `ref` | Where it lives in the code: an array of `{ "file", "line", "symbol" }`. `file` is the path from the repository root, `symbol` is the name as the code writes it, `line` counts from 1: the line of the definition, or for a call or a statement, the line of that statement with the containing function as `symbol`. Up to three entries. Things outside the repository, and things that are not code, have no ref |
+| `ref` | Where it lives in the code: an array of `{ "file", "line", "symbol" }`. `file` is the path from the repository root, `symbol` is the name as the code writes it, `line` counts from 1: the line of the definition, or for a call or a statement, the line of that statement with the containing function as `symbol`. Up to three entries. Things outside the repository have no ref |
 | `data` | A flat map of up to six facts a viewer may want on a click: a timeout, a limit, a type, a setting's name. Keys up to 40 characters, values string, number or boolean, values at most 24 characters |
 | `change` | What this work did to the object: `"added"`, `"changed"` or `"removed"`. Drawn as a mark from the start. Leave it out for objects the work did not touch, and where the template's guidance says otherwise |
 | `hidden` | `true`: not drawn until a step reveals it with `show`. For objects that enter the story later. Allowed on the objects the template's guidance names |
@@ -88,11 +89,12 @@ What a template changes in these fields:
 How to choose objects:
 
 - One object per real thing, at the level of detail that answers the question: services and stores for "how does it fit together", functions for "what happens inside", tables and columns for data.
-- Keep the picture small enough to take in at once: up to about ten main objects, and within the sizes the template's guidance gives. Those sizes are limits, not targets. Leave out what the story does not need. The validator warns when a picture is over the size budget, the size at which its labels would be drawn under 11 px in a picture of 1280 by 720.
+- Keep the picture small enough to take in at once: as few objects as the story needs, within the sizes the template's guidance gives. Those sizes are limits, not targets. Leave out what the story does not need. The validator warns when a picture is over the size budget, the size at which its labels would be drawn under 11 px in a picture of 1280 by 720.
 - Fold helpers into their owner: a closure, a callback, a private helper, or two methods of one class are usually one object, with the details in its `note` and `data`.
 - Before and after: show both on the same objects, with chapters, marks, statuses and badges. Draw a separate object for the old and the new version only when the work really replaced one thing with another.
   - In a `sequence`, before and after are two visuals (see "Choosing visuals").
-- Every object that lives in the repository gets a `ref` you checked by reading the file. Objects that are not code, such as an ask, a measured number or an example item, have none.
+  - In `code`, before and after are one pane as a diff, or two panes, as the template's guidance says: there the old and the new lines are separate on purpose.
+- Every object that lives in the repository gets a `ref` you checked by reading the file.
 - Put what a viewer may ask about into `note` and `data`, not into the label.
 - Mark the work: everything the diff added, changed or removed and that is shown carries `change`, unless the template's guidance says otherwise. Context the work did not touch carries none.
 
@@ -134,7 +136,8 @@ How steps work:
 - Focus: an object is bright when it is listed, when a container of it is listed at any depth, when it is an end of a listed line (an edge, a message, a transition, a relation, a link), or when it is a line whose both ends are listed. Everything else is dimmed.
 - Use `camera` when a scene is over the recommended limits and the step is about one part of it: zoom to the objects of that step, and go back with `"camera": "all"` for the overview and the closing step. Labels must stay readable, 11 px or more in a frame of 1280 by 720: prefer short labels and fewer objects, and two visuals to one long chain. Some templates have rules of their own for the camera; their guidance gives them.
 - The first step orients the viewer: what the picture is, with little or no movement. Then follow the story in the order things happen. The last step shows the result or the consequence.
-- Four to ten steps. At most four packets and three callouts in one step.
+- Four to ten steps. At most three callouts in one step.
+  - In a `flow`, at most four packets in one step.
 - One idea per step. Two ideas make two steps.
 
 ## Narration

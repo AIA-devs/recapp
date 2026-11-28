@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Question, SpokenPart } from "../../../src/ask/types.js";
 import type { RecapView } from "../../../src/recap.js";
+import { tokensOf, wordsSpoken } from "../../../src/player/words.js";
+import type { SpokenWord } from "../../../src/voice/types.js";
 import { endsHold, startsHold } from "../../../src/voice/keys.js";
-import { initialVoice, type VoiceState } from "../../../src/voice/view.js";
+import { ACTIVITY_LABELS, initialVoice, type ActivityKind, type VoiceState } from "../../../src/voice/view.js";
 import { useConversation, type ConversationValue } from "../ask/ConversationProvider";
 import { useLive, type LiveControls } from "../live/LiveProvider";
 import { useReturnPoint } from "../player/ReturnToShow";
@@ -20,6 +22,8 @@ export interface VoiceValue {
   state: VoiceState;
   spoken: readonly string[];
   saying: string | null;
+  activity: ActivityKind | null;
+  noted: string | null;
   panelOpen: boolean;
   setPanelOpen(open: boolean): void;
   setHandsFree(on: boolean): void;
@@ -31,10 +35,42 @@ export interface VoiceValue {
 const STORAGE_KEY = "recapp.voice";
 const TEXT_FIELDS = /^(INPUT|TEXTAREA|SELECT)$/;
 const NOTHING_SPOKEN: readonly string[] = [];
+const NO_WORDS: readonly SpokenWord[] = [];
 const VoiceContext = createContext<VoiceValue | null>(null);
 
 export function useVoice(): VoiceValue | null {
   return useContext(VoiceContext);
+}
+
+export interface SaidWords {
+  words: string[];
+  spoken: number | null;
+}
+
+export function useSaidWords(): SaidWords | null {
+  const voice = useVoice();
+  const engine = voice?.engine ?? null;
+  const saying = voice?.saying ?? null;
+  const timed = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSayingWords ?? (() => NO_WORDS));
+  const tokens = useMemo(() => (saying === null || timed.length === 0 ? null : tokensOf(saying)), [saying, timed]);
+  const [spoken, setSpoken] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!engine || saying === null || tokens === null) {
+      setSpoken(null);
+      return;
+    }
+    let frame = 0;
+    const tick = () => {
+      const elapsed = engine.elapsedMs();
+      setSpoken(elapsed === null ? tokens.length : wordsSpoken(saying, timed, elapsed));
+      if (elapsed !== null) frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, [engine, saying, timed, tokens]);
+
+  return useMemo(() => (tokens === null ? null : { words: tokens, spoken }), [tokens, spoken]);
 }
 
 function stored(): Stored {
@@ -61,9 +97,31 @@ function typing(target: EventTarget | null): boolean {
 
 function speechPart(data: string): { id: string; index: number; part: SpokenPart } | null {
   try {
-    const parsed = JSON.parse(data) as { id?: unknown; index?: unknown; file?: unknown; durationMs?: unknown; text?: unknown };
+    const parsed = JSON.parse(data) as { id?: unknown; index?: unknown; file?: unknown; durationMs?: unknown; text?: unknown; words?: unknown };
     if (typeof parsed.id !== "string" || typeof parsed.index !== "number" || typeof parsed.file !== "string") return null;
-    return { id: parsed.id, index: parsed.index, part: { file: parsed.file, durationMs: typeof parsed.durationMs === "number" ? parsed.durationMs : 0, text: typeof parsed.text === "string" ? parsed.text : "" } };
+    const words = Array.isArray(parsed.words) ? parsed.words.filter((word): word is SpokenWord => typeof word?.text === "string" && typeof word.startMs === "number" && typeof word.endMs === "number") : [];
+    const part: SpokenPart = { file: parsed.file, durationMs: typeof parsed.durationMs === "number" ? parsed.durationMs : 0, text: typeof parsed.text === "string" ? parsed.text : "" };
+    return { id: parsed.id, index: parsed.index, part: words.length > 0 ? { ...part, words } : part };
+  } catch {
+    return null;
+  }
+}
+
+function activityFrom(data: string): { id: string; kind: ActivityKind } | null {
+  try {
+    const parsed = JSON.parse(data) as { id?: unknown; kind?: unknown };
+    if (typeof parsed.id !== "string" || typeof parsed.kind !== "string" || !(parsed.kind in ACTIVITY_LABELS)) return null;
+    return { id: parsed.id, kind: parsed.kind as ActivityKind };
+  } catch {
+    return null;
+  }
+}
+
+function changeFrom(data: string): { id: string; text: string; questionId: string | null; status: string; removed?: boolean } | null {
+  try {
+    const parsed = JSON.parse(data) as { id?: unknown; text?: unknown; questionId?: unknown; status?: unknown; removed?: unknown };
+    if (typeof parsed.id !== "string" || typeof parsed.text !== "string" || typeof parsed.status !== "string") return null;
+    return { id: parsed.id, text: parsed.text, questionId: typeof parsed.questionId === "string" ? parsed.questionId : null, status: parsed.status, removed: parsed.removed === true };
   } catch {
     return null;
   }
@@ -115,10 +173,10 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       },
       find: (id) => conversationRef.current?.conversation.find(id) ?? null,
       showPlaying: () => playerRef.current?.getState().status === "playing",
-      back: () => {
+      back: (exact: boolean) => {
         const back = pointRef.current;
         if (!back || back.get() === null || taking() || document.hidden) return;
-        back.back();
+        back.back(exact);
       },
       acted: (question: Question) => question.actions.length > 0 || taking(),
     };
@@ -131,16 +189,28 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
   const state = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getState ?? (() => idle));
   const spoken = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSpoken ?? (() => NOTHING_SPOKEN));
   const saying = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSaying ?? (() => null));
+  const activity = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getActivity ?? (() => null));
+  const noted = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getNoted ?? (() => null));
 
   const tap = conversation?.tap;
   const questions = conversation?.conversation;
   useEffect(() => {
     if (!engine || !tap || !questions) return;
     const untap = tap({
-      events: ["speech", "player"],
+      events: ["speech", "player", "activity", "change"],
       onOpen: () => {},
       onMessage: (event, data) => {
         if (event === "player") return engine.onPointer();
+        if (event === "activity") {
+          const activity = activityFrom(data);
+          if (activity) engine.onActivity(activity.id, activity.kind);
+          return;
+        }
+        if (event === "change") {
+          const change = changeFrom(data);
+          if (change) engine.onChange(change);
+          return;
+        }
         const found = speechPart(data);
         if (found) engine.onSpeech(found.id, found.index, found.part);
       },
@@ -199,6 +269,8 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       state,
       spoken,
       saying,
+      activity,
+      noted,
       panelOpen,
       setPanelOpen,
       setHandsFree: (on) => engine?.dispatch({ type: "handsFree", on }),
@@ -206,7 +278,7 @@ export function VoiceProvider({ recap, children }: { recap: RecapView; children:
       hold: () => engine?.dispatch({ type: "hold" }),
       release: () => engine?.dispatch({ type: "release" }),
     }),
-    [engine, state, spoken, saying, panelOpen],
+    [engine, state, spoken, saying, activity, noted, panelOpen],
   );
 
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;

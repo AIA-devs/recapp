@@ -8,7 +8,7 @@ When things happen and how long they take, as bars on one time axis with measure
 
 A timeline puts work on one axis. Its content is `unit`, `clock`, `groups`, `lanes`, `spans` and `events`.
 
-- **Times come from the context**: a trace, a log, a benchmark in the agent's report, a schedule in the code. Without real times, draw a `sequence` or a `pipeline` instead; never invent durations.
+- **Times come from the context**: a trace, a log, a benchmark in the agent's report, a schedule in the code. Without real times this is not a timeline: tell the order of the calls instead, and never invent durations.
 - `unit` is required: `"ms"`, `"s"`, `"min"`, `"h"` or `"d"`. Pick the one in which most times are whole numbers: `ms` for requests, `s` for builds and jobs of minutes, `min` or `h` for schedules, with `clock` (`"02:00"`) to show times of day.
 - **Lanes** are who does the work: one call, one worker, one job. `label`: the route or the job's name (`GET /plans`, `resize`); `sublabel`: what it does; `ref`: the handler or job function. Lanes cannot be hidden.
 - **Spans** are stretches of work in a lane, `start` to `end` in `unit`, with 0 ≤ `start` < `end`. `label` names the work (`plans`); the duration is drawn after it by itself, so never write it into the label. Spans of one lane never overlap and keep their order at every step: work that runs at the same time goes into different lanes.

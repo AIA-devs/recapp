@@ -1,4 +1,4 @@
-import { textPanels } from "./panel.js";
+import { microphoneOff, openPanel } from "./panel.js";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page, type WebSocket as PageSocket, type WebSocketRoute } from "playwright";
@@ -401,7 +401,7 @@ async function lookedAt(browser: Browser, origin: string, recap: Recap, pairs: P
   if (pairs.length === 0) return [];
   const url = (file: string) => `${origin}/api/recaps/${encodeURIComponent(recap.id)}/snapshots/${encodeURIComponent(file)}`;
   const files = [...new Set(pairs.flatMap((pair) => [pair.before.file, pair.click.before?.file ?? pair.before.file]))];
-  const context = await textPanels(browser.newContext());
+  const context = await microphoneOff(browser.newContext());
   try {
     const page = await context.newPage();
     await page.goto(`${origin}/api/health`);
@@ -437,7 +437,7 @@ async function connectionsTo(port: number): Promise<number | null> {
 }
 
 async function formSpots(browser: Browser, origin: string): Promise<{ title: Box; post: Box }> {
-  const context = await textPanels(browser.newContext({ viewport: { ...VIEWPORT } }));
+  const context = await microphoneOff(browser.newContext({ viewport: { ...VIEWPORT } }));
   try {
     const page = await context.newPage();
     await page.goto(origin, { waitUntil: "load" });
@@ -553,7 +553,7 @@ async function checkWith(
     await resetData();
     expect((await liveStatus(liveUrl)).state === "asleep", "The live session did not go to sleep before the page was opened");
 
-    const desktop = await textPanels(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
+    const desktop = await microphoneOff(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
     const page = await desktop.newPage();
     watchErrors(page);
     const sockets = new Sockets(page);
@@ -799,7 +799,7 @@ async function checkWith(
     await desktop.close();
 
     await resetData();
-    const phone = await textPanels(browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, colorScheme: "light" }));
+    const phone = await microphoneOff(browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, colorScheme: "light" }));
     const small = await phone.newPage();
     watchErrors(small);
     await small.goto(`${pageUrl}?t=${window.start + 100}`, { waitUntil: "load" });
@@ -963,7 +963,7 @@ async function checkFixture(
 ): Promise<string[]> {
   const problems: string[] = [];
   const size = `${viewport.width}x${viewport.height}`;
-  const context = await textPanels(browser.newContext({ viewport, hasTouch: where === "phone", isMobile: where === "phone", colorScheme: "light" }));
+  const context = await microphoneOff(browser.newContext({ viewport, hasTouch: where === "phone", isMobile: where === "phone", colorScheme: "light" }));
   try {
     const fixture = await fixturePage(context, pageUrl);
     const { page, sockets } = fixture;
@@ -1102,7 +1102,7 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
       await page.screenshot({ path });
       screenshots.push(path);
     };
-    const context = await textPanels(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
+    const context = await microphoneOff(browser.newContext({ viewport: DESKTOP, colorScheme: "light" }));
     const page = await context.newPage();
     page.on("pageerror", (error) => problems.push(`Page error while the copy acted: ${error.message}`));
     const sent: string[] = [];
@@ -1111,7 +1111,7 @@ export async function checkLiveAsk(pageUrl: string, liveUrl: string, recap: Reca
     });
     await page.goto(`${pageUrl}?t=${moment}`, { waitUntil: "load" });
     await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
-    await page.click('[data-testid="tab-ask"]');
+    await openPanel(page, "ask");
     await page.locator('[data-testid="ask"][data-connection="open"]').waitFor({ timeout: 15_000 });
     await page.fill('[data-testid="ask-field"]', ASK_QUESTION);
     const asked = Date.now();

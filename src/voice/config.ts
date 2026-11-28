@@ -9,7 +9,7 @@ import { chosenVoiceId, DEFAULT_VOICE_ID } from "./voices.js";
 export const KEY_FILE = "elevenlabs.key";
 export { DEFAULT_VOICE_ID };
 export const DEFAULT_SPEECH_MODEL = "eleven_flash_v2_5";
-export const DEFAULT_TRANSCRIBE_MODEL = "scribe_v2";
+export const DEFAULT_TRANSCRIBE_MODEL = "scribe_v3";
 
 export async function elevenLabsKey(env: NodeJS.ProcessEnv = process.env, home: string = recappHome()): Promise<string | null> {
   const fromEnv = env.ELEVENLABS_API_KEY?.trim();

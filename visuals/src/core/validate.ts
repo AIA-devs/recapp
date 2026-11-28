@@ -1,10 +1,9 @@
 import { IssueSink, type Issue } from "./issues.js";
 import { LIMITS } from "./limits.js";
 import { deckSchema, looseSceneSchema } from "./schema.js";
-import type { SceneBase } from "./template.js";
+import type { SceneBase, TemplateDefinition } from "./template.js";
 import { didYouMean, quote, quoteList } from "./words.js";
 import { reportZodIssues } from "./zod-issues.js";
-import { SPEC_TEMPLATES, TEMPLATES } from "../templates/index.js";
 
 export interface Deck {
   version: 1;
@@ -18,6 +17,12 @@ export type ValidationResult =
   | { ok: true; value: Scene | Deck; warnings: Issue[] }
   | { ok: false; issues: Issue[]; warnings: Issue[] };
 
+/** The templates a build knows: the ones it draws, and every name the contract gives, drawn or not. */
+export interface TemplateCatalog {
+  readonly drawn: ReadonlyMap<string, TemplateDefinition>;
+  readonly named: readonly string[];
+}
+
 export function isDeckInput(input: unknown): boolean {
   return typeof input === "object" && input !== null && !Array.isArray(input) && Object.prototype.hasOwnProperty.call(input, "scenes");
 }
@@ -26,11 +31,11 @@ export function isDeck(value: Scene | Deck): value is Deck {
   return Object.prototype.hasOwnProperty.call(value, "scenes");
 }
 
-function knownTemplates(): string[] {
-  return [...new Set([...TEMPLATES.keys(), ...SPEC_TEMPLATES])];
+function knownTemplates(catalog: TemplateCatalog): string[] {
+  return [...new Set([...catalog.drawn.keys(), ...catalog.named])];
 }
 
-function validateOne(input: unknown, sink: IssueSink, inDeck: boolean): SceneBase | undefined {
+function validateOne(input: unknown, sink: IssueSink, inDeck: boolean, catalog: TemplateCatalog): SceneBase | undefined {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     sink.error([], "A scene must be a JSON object.", "Write { \"version\": 1, \"template\": \"flow\", \"title\": …, \"steps\": [ … ] }.");
     return undefined;
@@ -38,27 +43,27 @@ function validateOne(input: unknown, sink: IssueSink, inDeck: boolean): SceneBas
   const record = input as Record<string, unknown>;
   const template = record["template"];
   if (template === undefined) {
-    sink.error(["template"], "Missing required field \"template\".", `Use one of: ${quoteList(knownTemplates())}.`);
+    sink.error(["template"], "Missing required field \"template\".", `Use one of: ${quoteList(knownTemplates(catalog))}.`);
     return undefined;
   }
   if (typeof template !== "string") {
-    sink.error(["template"], "\"template\" must be text.", `Use one of: ${quoteList(knownTemplates())}.`);
+    sink.error(["template"], "\"template\" must be text.", `Use one of: ${quoteList(knownTemplates(catalog))}.`);
     return undefined;
   }
   if (!inDeck && record["version"] === undefined) {
     sink.error(["version"], "Missing required field \"version\".", "Add \"version\": 1.");
   }
-  const definition = TEMPLATES.get(template);
+  const definition = catalog.drawn.get(template);
   if (definition) {
     const before = sink.errors.length;
     const scene = definition.validate(input, { sink, inDeck });
     return scene && sink.errors.length === before ? scene : undefined;
   }
-  if ((SPEC_TEMPLATES as readonly string[]).includes(template)) {
+  if (catalog.named.includes(template)) {
     sink.warn(
       ["template"],
       `The template ${quote(template)} is not drawn by this build of the library yet. Its content and steps are not checked, and the scene is shown as a placeholder.`,
-      `This build draws: ${quoteList([...TEMPLATES.keys()])}.`,
+      `This build draws: ${quoteList([...catalog.drawn.keys()])}.`,
     );
     const parsed = looseSceneSchema.safeParse(input);
     if (!parsed.success) {
@@ -67,8 +72,8 @@ function validateOne(input: unknown, sink: IssueSink, inDeck: boolean): SceneBas
     }
     return { ...(parsed.data as unknown as SceneBase), version: 1 };
   }
-  const suggestion = didYouMean(template, knownTemplates());
-  sink.error(["template"], `Unknown template ${quote(template)}.`, `${suggestion ? `${suggestion} ` : ""}Templates: ${quoteList(knownTemplates())}.`);
+  const suggestion = didYouMean(template, knownTemplates(catalog));
+  sink.error(["template"], `Unknown template ${quote(template)}.`, `${suggestion ? `${suggestion} ` : ""}Templates: ${quoteList(knownTemplates(catalog))}.`);
   return undefined;
 }
 
@@ -77,7 +82,7 @@ function withVersion(scene: SceneBase): SceneBase {
   return { version: 1, ...rest } as SceneBase;
 }
 
-function validateDeck(input: Record<string, unknown>, sink: IssueSink): Deck | undefined {
+function validateDeck(input: Record<string, unknown>, sink: IssueSink, catalog: TemplateCatalog): Deck | undefined {
   const parsed = deckSchema.safeParse(input);
   if (!parsed.success) {
     reportZodIssues(parsed.error.issues, deckSchema, input, sink);
@@ -101,19 +106,20 @@ function validateDeck(input: Record<string, unknown>, sink: IssueSink): Deck | u
         else seen.set(id, index);
       }
     }
-    const scene = validateOne(raw, sceneSink, true);
+    const scene = validateOne(raw, sceneSink, true, catalog);
     if (scene) scenes.push(withVersion(scene));
   });
   if (sink.failed || !parsed.success) return undefined;
   return { version: 1, title: parsed.data.title, scenes };
 }
 
-export function validateScene(input: unknown): ValidationResult {
+/** `validateScene` of SPEC section 11 with the templates given; `src/scenes.ts` gives it this build's. */
+export function validateSceneWith(input: unknown, catalog: TemplateCatalog): ValidationResult {
   const sink = new IssueSink();
   let value: Scene | Deck | undefined;
   try {
-    if (isDeckInput(input)) value = validateDeck(input as Record<string, unknown>, sink);
-    else value = validateOne(input, sink, false);
+    if (isDeckInput(input)) value = validateDeck(input as Record<string, unknown>, sink, catalog);
+    else value = validateOne(input, sink, false, catalog);
   } catch (error) {
     sink.error([], `The visuals library failed while checking this input (${error instanceof Error ? error.message : String(error)}). This is a fault of the library, not of the scene.`, "Report it to the visuals library with the scene. Changing the scene will not fix it.");
     value = undefined;

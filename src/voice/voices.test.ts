@@ -25,10 +25,10 @@ async function home(): Promise<string> {
 
 const [brian, matilda, river] = VOICES;
 
-test("three voices are offered, Brian first and by default", () => {
+test("three voices are offered, River by default", () => {
   assert.deepEqual(VOICES.map((voice) => voice.name), ["Brian", "Matilda", "River"]);
-  assert.equal(DEFAULT_VOICE_ID, "nPczCjzI2devNBz1zQrb");
-  assert.equal(brian?.id, DEFAULT_VOICE_ID);
+  assert.equal(DEFAULT_VOICE_ID, "SAz9YHcvj6GT2YYXdXww");
+  assert.equal(river?.id, DEFAULT_VOICE_ID);
 });
 
 test("the chosen voice is kept in the RECAPP home, and only an offered one", async () => {
@@ -47,10 +47,10 @@ test("the chosen voice is kept in the RECAPP home, and only an offered one", asy
 test("the voice comes from the environment first, then the file, then the default, on every call", async () => {
   const dir = await home();
   assert.equal((await voiceProvider({ RECAPP_VOICE: "fake" }, dir))?.voiceId, DEFAULT_VOICE_ID);
-  await chooseVoiceId(river?.id ?? "", dir);
-  assert.equal((await voiceProvider({ RECAPP_VOICE: "fake" }, dir))?.voiceId, river?.id);
+  await chooseVoiceId(brian?.id ?? "", dir);
+  assert.equal((await voiceProvider({ RECAPP_VOICE: "fake" }, dir))?.voiceId, brian?.id);
   await writeFile(join(dir, "elevenlabs.key"), "key");
-  assert.equal((await voiceProvider({}, dir))?.voiceId, river?.id);
+  assert.equal((await voiceProvider({}, dir))?.voiceId, brian?.id);
   assert.equal((await voiceProvider({ RECAPP_VOICE_ID: "abc" }, dir))?.voiceId, "abc");
 });
 
@@ -59,7 +59,7 @@ test("the fake voice speaks each offered voice differently", async () => {
   const made = await Promise.all(VOICES.map((voice) => fakeVoice({}, voice.id).speak(text)));
   assert.equal(new Set(made.map((speech) => speech.audio.toString("base64"))).size, 3);
   assert.equal(new Set(made.map((speech) => speech.durationMs)).size, 3);
-  assert.equal(made[0]?.durationMs, fakeDurationMs(text));
+  assert.equal(made[2]?.durationMs, fakeDurationMs(text));
 });
 
 function serve(handler: ReturnType<typeof choiceRoutes>): Promise<string> {

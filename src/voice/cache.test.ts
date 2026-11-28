@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -89,4 +89,45 @@ test("a failed call leaves nothing behind and can be tried again", async () => {
   await assert.rejects(spoken(flaky, "Again.", { home: dir }), /no voice today/);
   fail = false;
   assert.equal((await spoken(flaky, "Again.", { home: dir })).cached, false);
+});
+
+test("the words and their times are kept with a recording, and a recording kept without them is made again once", async () => {
+  const dir = await home();
+  const voice = counting();
+  const first = await spoken(voice, "Three votes each.", { home: dir });
+  assert.deepEqual(
+    (first.words ?? []).map((word) => word.text),
+    ["Three", "votes", "each."],
+  );
+  assert.equal(first.words?.[0]?.startMs, 0);
+  assert.equal(first.words?.[2]?.endMs, first.durationMs);
+  const again = await spoken(voice, "Three votes each.", { home: dir });
+  assert.deepEqual(again.words, first.words);
+  const record = join(dir, "voice", `${first.hash}.json`);
+  const { words: _dropped, ...older } = JSON.parse(await readFile(record, "utf8")) as Record<string, unknown>;
+  await writeFile(record, JSON.stringify(older));
+  assert.ok(await cachedSpeech(first.file, dir), "a recording kept without words is still served");
+  const remade = await spoken(voice, "Three votes each.", { home: dir });
+  assert.equal(voice.calls, 2);
+  assert.equal(remade.cached, false);
+  assert.deepEqual(remade.words, first.words);
+  assert.equal((await spoken(voice, "Three votes each.", { home: dir })).cached, true);
+  assert.equal(voice.calls, 2);
+});
+
+test("a voice that gives no words gets them spread over its recording", async () => {
+  const dir = await home();
+  const voice = fakeVoice({});
+  const silent: VoiceProvider = {
+    ...voice,
+    async speak(text) {
+      const made = await voice.speak(text);
+      return { audio: made.audio, format: made.format, durationMs: made.durationMs };
+    },
+  };
+  const made = await spoken(silent, "One two", { home: dir });
+  assert.deepEqual(made.words, [
+    { text: "One", startMs: 0, endMs: Math.round(made.durationMs / 2) },
+    { text: "two", startMs: Math.round(made.durationMs / 2), endMs: made.durationMs },
+  ]);
 });

@@ -6,13 +6,13 @@ import { LiveStage } from "../live/LiveStage";
 import { conversationCaption } from "../../../src/voice/view.js";
 import { useQuestions } from "../ask/ConversationProvider";
 import { MicButton, PanelToggle } from "../voice/MicButton";
-import { useVoice } from "../voice/VoiceProvider";
+import { useSaidWords, useVoice } from "../voice/VoiceProvider";
 import { Captions, type CaptionLine } from "./Captions";
 import { Controls } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
-import { useReturnToShow } from "./ReturnToShow";
+import { BackToShowButton, useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
 import { Stage } from "./Stage";
 import { Timeline, type Chapter } from "./Timeline";
@@ -27,6 +27,7 @@ export function Player() {
   const back = useReturnToShow();
   const voice = useVoice();
   const questions = useQuestions();
+  const said = useSaidWords();
   const show = controls?.show;
 
   const chapters = useMemo<Chapter[]>(
@@ -34,7 +35,7 @@ export function Player() {
     [show],
   );
   const marks = useMemo(() => (show ? marksOf(show.timeline) : null), [show]);
-  const lines = useMemo<CaptionLine[]>(() => show?.cues.map((cue) => ({ text: cue.text, acting: cue.acting })) ?? [], [show]);
+  const lines = useMemo<CaptionLine[]>(() => show?.cues.map((cue) => ({ text: cue.text, acting: cue.acting, words: cue.words?.map((word) => word.text) })) ?? [], [show]);
 
   useEffect(() => {
     show?.points.forEach((point, index) => {
@@ -53,10 +54,11 @@ export function Player() {
   const { state, frame } = moment;
   const viewport = controls.show.timeline.viewport;
   const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
-  const spoken = voice ? conversationCaption({ state: voice.state, saying: voice.saying, question: asked }) : null;
+  const caption = voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
+  const spoken = caption && caption.kind === "answer" && said !== null && caption.text === voice?.saying ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
 
   return (
-    <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} aria-label="Show">
+    <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} data-point={frame.pointIndex} aria-label="Show">
       <Stage
         layout={shownLayout(frame.layout, live?.view === "going" || live?.view === "live")}
         viewport={viewport}
@@ -71,7 +73,7 @@ export function Player() {
           ) : null
         }
       />
-      <Captions lines={lines} current={frame.cueIndex} spoken={spoken} />
+      <Captions lines={lines} current={frame.cueIndex} spokenWords={frame.spokenWords} spoken={spoken} />
       <Timeline player={player} time={state.time} marks={marks} chapters={chapters} />
       <Controls
         player={player}
@@ -80,6 +82,7 @@ export function Player() {
         images={images}
         recordings={controls.recordings}
         away={live?.view === "going" || live?.view === "live" || back?.at != null}
+        lead={<BackToShowButton hidden={live?.view === "going" || live?.view === "live"} />}
         tools={
           <>
             <MicButton />

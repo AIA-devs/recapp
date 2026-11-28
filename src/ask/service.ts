@@ -4,6 +4,7 @@ import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { AgentAdapter, ToolServer } from "../agents/types.js";
 import type { Recap } from "../recap.js";
+import { activityOf } from "./activity.js";
 import { QuestionBook } from "./book.js";
 import { questionPrompt } from "./context.js";
 import { EventHub, type HubEvent } from "./events.js";
@@ -303,6 +304,9 @@ export class AskService {
           onSpawn: (pid) => {
             book.session.running = { pid, copyId, owner: process.pid };
             void this.persist(recapId, book);
+          },
+          onTool: (name) => {
+            if (question.status === "answering") this.hub.publish(recapId, { event: "activity", data: { id: questionId, kind: activityOf(name) } });
           },
           onText: (delta) => {
             question.answer += delta;

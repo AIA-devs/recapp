@@ -1,9 +1,16 @@
 export type AudioFormat = "mp3" | "wav";
 
+export interface SpokenWord {
+  text: string;
+  startMs: number;
+  endMs: number;
+}
+
 export interface SpokenAudio {
   audio: Buffer;
   format: AudioFormat;
   durationMs: number;
+  words?: SpokenWord[];
 }
 
 export interface SpeakOptions {
@@ -14,6 +21,7 @@ export interface SpeakOptions {
 export interface TranscribeOptions {
   mimeType: string;
   language?: string | null;
+  keyTerms?: readonly string[];
   signal?: AbortSignal;
 }
 

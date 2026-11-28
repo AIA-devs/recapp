@@ -1,5 +1,5 @@
 import { formatPath, VizValidationError, type Issue } from "./core/issues.js";
-import { validateScene, type ValidationResult } from "./core/validate.js";
+import { validateScene, type ValidationResult } from "./scenes.js";
 import { didYouMean, quote, quoteList } from "./core/words.js";
 import { browserHost, createVizFromValue, goToWithin, type Host, type Theme, type Viz } from "./runtime/viz.js";
 import { SPEC_TEMPLATES, TEMPLATES } from "./templates/index.js";

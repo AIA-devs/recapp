@@ -1,4 +1,5 @@
 import type { SelectedElement } from "../player/visual.js";
+import type { SpokenWord } from "../voice/types.js";
 
 export interface Moment {
   time: number;
@@ -20,6 +21,7 @@ export interface SpokenPart {
   file: string;
   durationMs: number;
   text: string;
+  words?: SpokenWord[];
 }
 
 export interface Question {
@@ -44,6 +46,14 @@ export interface SpeechEvent extends SpokenPart {
   index: number;
 }
 
+export type { ActivityKind } from "../voice/view.js";
+import type { ActivityKind } from "../voice/view.js";
+
+export interface Activity {
+  id: string;
+  kind: ActivityKind;
+}
+
 export interface PlayerSeek {
   seek: number;
 }
@@ -57,4 +67,5 @@ export type AskEvent =
   | { event: "answer"; data: AnswerDelta }
   | { event: "player"; data: PlayerSeek }
   | { event: "speech"; data: SpeechEvent }
+  | { event: "activity"; data: Activity }
   | { event: "closed"; data: StreamClosed };
