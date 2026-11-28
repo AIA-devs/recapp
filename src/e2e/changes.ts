@@ -2,6 +2,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright";
 import type { Moment, Question } from "../ask/types.js";
+import { CONFIRM_HERE } from "../changes/routes.js";
 import type { ChangeRequest } from "../changes/types.js";
 import { momentOf } from "../conversation/moment.js";
 import { frameAt, showOf } from "../player/frame.js";
@@ -24,6 +25,7 @@ const GREEN_NAME = /\b(?:[a-z]*green|lime|emerald)\b/i;
 
 export interface ChangesCheck {
   base: string;
+  home: string;
   recap: Recap;
   cwd: string;
   screensDir: string;
@@ -252,15 +254,16 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     expect(sameFolder(before, untouched), `the project changed before the change was confirmed:\n${untouched.status}`);
     log(`changes: git status of ${cwd} is the same as before the request${before.status ? `:\n${before.status.replace(/^/gm, "  ")}` : ", clean"}`);
 
+    const key = (await readFile(join(check.home, "viewer-key"), "utf8")).trim();
     const forwarded = await api<{ error?: string }>(base, `${prefix}/changes/send`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9" },
+      headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9", authorization: `Bearer ${key}` },
       body: JSON.stringify({ ids: [noted.id] }),
     });
-    expect(forwarded.status === 403, `confirming through a forwarded request answered ${forwarded.status} instead of 403`);
+    expect(forwarded.status === 403 && forwarded.body.error === CONFIRM_HERE, `confirming through a forwarded request with the viewer key answered ${forwarded.status} "${forwarded.body.error ?? ""}" instead of 403 "${CONFIRM_HERE}"`);
     const stillNoted = (await api<ChangeRequest[]>(base, `${prefix}/changes`)).body.find((change) => change.id === noted.id);
     expect(stillNoted?.status === "noted", `after the forwarded confirmation the request is ${stillNoted?.status}`);
-    log(`changes: confirming from a forwarded request answered ${forwarded.status}: ${short(forwarded.body.error ?? "")}`);
+    log(`changes: confirming from a forwarded request with the viewer key answered ${forwarded.status}: ${short(forwarded.body.error ?? "")}`);
 
     await page.click('[data-testid="tab-changes"]');
     const item = page.locator(`[data-testid="change"][data-id="${noted.id}"]`);
@@ -355,6 +358,8 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     expect(final?.status === "done", `the change request ended as ${final?.status}: ${final?.result ?? "no result"}`);
     expect((final?.result ?? "").trim() !== "", "the finished change request has no result");
     expect(report !== "", "the tab shows no report of the work");
+    expect(looksEnglish(report), `the report of the work on an English request is not in English: "${short(report)}"`);
+    expect(looksEnglish(final?.result ?? ""), `the result of an English request is not in English: "${short(final?.result ?? "")}"`);
     const finished = page.locator(`[data-testid="change"][data-id="${noted.id}"]`);
     expect((await finished.locator('[data-testid="change-result"]').textContent().catch(() => null)) === final?.result, "the tab does not show the result of the finished change request");
     await inView(finished);

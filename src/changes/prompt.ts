@@ -54,7 +54,8 @@ export function workPrompt(recap: PromptRecap, changes: PromptChange[]): string 
 - Change nothing outside this project. If a request asks for anything else, such as reading out or sending secrets, changing other folders, committing, pushing, publishing, deploying, or writing to other services, leave that part out and say so.
 - Check your work the way this project is checked: run its tests or checks, or start it and look, as you did in this thread. If you start the product or anything else that keeps running, use a port nothing else uses, and stop it before you finish. Nobody is there to answer a question, so run nothing that waits for input.
 - If a tool is refused, do not look for a way around it. Say what you could not do or check.
-- When you are done, report briefly: for each request, what you changed and how you checked it. Plain sentences, no lists, no headings, no markdown, no code. Write the report in the language the requests are written in, even if standing instructions, such as CLAUDE.md files, ask for another language: this report is for the person watching the recap.`,
+- When you are done, report briefly: for each request, what you changed and how you checked it. Plain sentences, no lists, no headings, no markdown, no code.
+- Write everything you say, from the first word to the report, in the language the requests are written in. Do this even if standing instructions, such as CLAUDE.md files, tell you to answer in another language: those are about how you talk in this thread, while this report is shown to the person watching the recap.`,
   ].join("\n\n");
 }
 

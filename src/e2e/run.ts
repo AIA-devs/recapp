@@ -348,7 +348,7 @@ async function main(summary: Summary): Promise<void> {
     problems.push(...(await checkAskUi(recapp.url(`/r/${id}`), recap, screensDir, summary.screenshots, log)));
     problems.push(...(await checkAsk(recapp.url(""), recap, log)));
     problems.push(...(await checkAccess(recapp.port, home, id, log)));
-    problems.push(...(await checkChanges({ base: recapp.url(""), recap, cwd: thread.cwd, screensDir, screenshots: summary.screenshots, newRecap: values["new-recap"] === true, log })));
+    problems.push(...(await checkChanges({ base: recapp.url(""), home, recap, cwd: thread.cwd, screensDir, screenshots: summary.screenshots, newRecap: values["new-recap"] === true, log })));
   } catch (error) {
     const signal = stoppingSignal();
     if (signal) problems.push(`Stopped by ${signal}`);

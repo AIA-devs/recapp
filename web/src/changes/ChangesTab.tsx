@@ -4,7 +4,8 @@ import { fieldKeyAction } from "../../../src/conversation/field.js";
 import { useConversation, useQuestions } from "../ask/ConversationProvider";
 import { clock } from "../format";
 import { keepFocus } from "../player/focus";
-import { BackToShowButton } from "../player/ReturnToShow";
+import { PlayIcon } from "../player/icons";
+import { useReturnToShow } from "../player/ReturnToShow";
 import { useMoment, useShowControls } from "../player/ShowProvider";
 import { ChangeCard, pointName } from "./ChangeCard";
 import { useChanges, useChangesState } from "./ChangesProvider";
@@ -210,6 +211,17 @@ function AddChange() {
   );
 }
 
+function BackToShow() {
+  const back = useReturnToShow();
+  if (!back || back.at === null) return null;
+  return (
+    <button type="button" className="control control-continue back-to-show" data-testid="changes-back-to-show" onMouseDown={keepFocus} onClick={back.back}>
+      <PlayIcon />
+      <span className="continue-text">Back to the show at {clock(back.at)}</span>
+    </button>
+  );
+}
+
 function Dock({ onReview }: { onReview: () => void }) {
   const state = useChangesState();
   const conversation = useConversation();
@@ -241,7 +253,7 @@ function Dock({ onReview }: { onReview: () => void }) {
           </button>
         </div>
       )}
-      <BackToShowButton />
+      <BackToShow />
       <AddChange />
       <button type="button" className="control control-continue changes-review" data-testid="changes-review" onClick={onReview} disabled={working || ready.length === 0}>
         {ready.length === 0 ? "Review and send" : `Review and send ${ready.length === 1 ? "1 change" : `${ready.length} changes`}`}

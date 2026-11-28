@@ -49,6 +49,8 @@
 
 .change-text {
   margin-top: 0;
+  font-weight: var(--weight-normal);
+  line-height: var(--leading-normal);
 }
 
 .change-source {
@@ -142,6 +144,13 @@
 
 .changes-dock {
   gap: var(--space-4);
+}
+
+@media (min-width: 861px) {
+  .changes-dock {
+    bottom: calc(var(--space-6) * -1);
+    padding-bottom: calc(var(--space-1) + var(--space-6));
+  }
 }
 
 .changes-add-open {
