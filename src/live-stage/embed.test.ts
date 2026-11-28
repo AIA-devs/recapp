@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACT_AT, actingTarget, drawnCursor, EMBED_OFF, embedOriginFrom, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, reloadsPage, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
+import { ACT_AT, actingTarget, drawnCursor, EMBED_OFF, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -9,27 +9,10 @@ test("the frame is sent to the place inside the product, whatever origin the sho
   assert.equal(placeIn("about"), "/about");
 });
 
-test("only a change of document reloads the frame; a new fragment on the same document does not", () => {
-  assert.equal(reloadsPage(null, "/#request"), true);
-  assert.equal(reloadsPage("/", "/#request"), false);
-  assert.equal(reloadsPage("/#top", "/#request"), false);
-  assert.equal(reloadsPage("/", "/requests"), true);
-  assert.equal(reloadsPage("/?r=2#request", "/?r=3#request"), true);
-  assert.equal(reloadsPage("/requests", "/requests"), true, "going to the same address without a fragment loads it again");
-});
-
 test("the frame keeps the page's size and is scaled down to the stage as the pictures are", () => {
   assert.equal(frameScale({ width: 640, height: 400 }, { width: 1280, height: 800 }), 0.5);
   assert.equal(frameScale({ width: 1002, height: 900 }, { width: 1280, height: 800 }), 1002 / 1280);
   assert.equal(frameScale({ width: 0, height: 400 }, { width: 1280, height: 800 }), 1);
-});
-
-test("the embedded product's origin is the machine of the page on the proxy's port", () => {
-  assert.equal(embedOriginFrom("?embed=4942&t=45000", "http:", "claude-box"), "http://claude-box:4942");
-  assert.equal(embedOriginFrom("?t=4", "http:", "claude-box"), null);
-  assert.equal(embedOriginFrom("?embed=evil.example", "http:", "claude-box"), null);
-  assert.equal(embedOriginFrom("?embed=99999", "http:", "claude-box"), null);
-  assert.equal(embedOriginFrom("?embed=4942", "http:", "::1"), "http://[::1]:4942");
 });
 
 test("the address bar shows the frame's place on the product's address", () => {

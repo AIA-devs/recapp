@@ -2,11 +2,12 @@ import type { ReplayStep } from "../../../src/live/replay.js";
 import type { LiveStatus } from "../../../src/live/status.js";
 import type { Position } from "../../../src/player/frame.js";
 import { centerOf, EMBED_OFF, inStep, placeIn, planFrame, shownLive, targetIndex, typedTail, type Aim, type EmbedState, type FrameAt } from "../../../src/live-stage/embed.js";
-import { FrameDriver, type FrameEvent } from "./driver";
+import { FrameDriver, frameOrigin, type FrameEvent } from "./driver";
 
 const LOAD_LIMIT_MS = 10_000;
 const TYPED_KEPT_MS = 900;
 const START_PLACE = "/";
+const NOT_EMBEDDABLE = "RECAPP could not put this product in a frame";
 
 export interface EmbedHost {
   leave(): void;
@@ -42,12 +43,13 @@ export class EmbeddedFrame {
   private working = false;
   private readonly stopEvents: () => void;
 
-  constructor(
-    origin: string,
-    private readonly host: EmbedHost,
-  ) {
-    this.driver = new FrameDriver(origin);
+  constructor(private readonly host: EmbedHost) {
+    this.driver = new FrameDriver();
     this.stopEvents = this.driver.on(this.onEvent);
+  }
+
+  get frameDriver(): FrameDriver {
+    return this.driver;
   }
 
   readonly getState = (): EmbedState => this.state;
@@ -85,8 +87,27 @@ export class EmbeddedFrame {
   }
 
   update(status: LiveStatus | null): void {
-    const up = status?.state === "ready" || status?.state === "restoring";
-    if (up === this.up) return;
+    const running = status?.state === "ready" || status?.state === "restoring";
+    const origin = running ? frameOrigin(status?.embed) : this.driver.origin;
+    if (running && origin === null) {
+      if (this.state.frame !== "failed") {
+        this.loads++;
+        this.at = null;
+        this.set({ ...this.state, frame: "failed", control: false, waiting: false, problem: NOT_EMBEDDABLE });
+      }
+      return;
+    }
+    if (running && this.state.frame === "failed" && this.state.problem === NOT_EMBEDDABLE) this.set({ ...this.state, frame: "off", problem: null });
+    if (this.driver.setOrigin(origin)) {
+      this.loads++;
+      this.at = null;
+      if (this.state.frame !== "failed") this.set({ ...this.state, frame: "off", place: null });
+    }
+    const up = running && origin !== null;
+    if (up === this.up) {
+      this.pump();
+      return;
+    }
     this.up = up;
     if (!up) {
       this.loads++;
@@ -262,7 +283,8 @@ export class EmbeddedFrame {
 
   private readonly onEvent = (event: FrameEvent): void => {
     if (event.kind === "typed" && this.doing !== null) {
-      this.typing += event.char;
+      if (event.key === "Backspace") this.typing = [...this.typing].slice(0, -1).join("");
+      else if ([...event.key].length === 1) this.typing += event.key;
       this.set(this.state);
       return;
     }
@@ -278,8 +300,10 @@ export class EmbeddedFrame {
         this.set(this.state);
       }
     }
-    if (event.kind === "ready" && this.state.control) {
+    if ((event.kind === "ready" || event.kind === "moved") && this.state.control) {
       this.dirty = true;
+      this.set({ ...this.state, place: event.page.place });
+    } else if (event.kind === "moved" && this.state.frame === "ready") {
       this.set({ ...this.state, place: event.page.place });
     }
   };
