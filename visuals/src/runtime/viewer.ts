@@ -636,6 +636,36 @@ export class Viewer {
     return result;
   }
 
+  openFromCode(id: unknown): Resolved {
+    if (id === null) {
+      const had = this.open !== undefined || this.pointOpened !== null || this.pointing !== null;
+      const from = this.effectiveOpen();
+      this.pointing = null;
+      this.pointOpened = null;
+      this.pointPlace = null;
+      this.open = undefined;
+      if (from !== this.effectiveOpen()) {
+        this.openMove = { from, start: this.now() };
+        this.endHover();
+      }
+      this.prune();
+      this.sync();
+      if (had || this.move) this.moveCamera({ kind: "step" });
+      return { applied: [], skipped: [] };
+    }
+    if (!this.known(id)) return { applied: [], skipped: [{ id: String(id), reason: "unknown" }] };
+    const source = this.source();
+    const drill = source?.drill;
+    if (!source || !drill?.openable(id)) return { applied: [], skipped: [{ id, reason: "no-inside" }] };
+    if (reachableOpen(source, this.where().local, id) === undefined) return { applied: [], skipped: [{ id, reason: "hidden" }] };
+    this.pointing = null;
+    this.pointOpened = null;
+    this.pointPlace = null;
+    this.selection = [id];
+    this.setOpen(id, { kind: "region", region: { kind: "open", id } });
+    return { applied: [id], skipped: [] };
+  }
+
   clearPoint(): void {
     if (!this.pointing && !this.pointOpened) return;
     this.pointing = null;

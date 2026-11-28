@@ -62,6 +62,7 @@ export interface Viz {
   clearSelection(): void;
   getSelection(): SelectionPayload | null;
   getPlace(): Place | null;
+  open(id: string | null): Resolved;
   point(ids: readonly string[], options?: PointOptions): Resolved;
   clearPoint(): void;
   fit(ids?: readonly string[]): Resolved;
@@ -498,6 +499,11 @@ class VizImpl implements Viz {
   getPlace(): Place | null {
     this.guard();
     return this.viewer.openPlace();
+  }
+
+  open(id: string | null): Resolved {
+    this.guard();
+    return this.viewer.openFromCode(id);
   }
 
   point(ids: readonly string[], options: PointOptions = {}): Resolved {
