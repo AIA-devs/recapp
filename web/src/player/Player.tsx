@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { PlayerController, PlayerState } from "../../../src/player/controller.js";
 import type { RecapView } from "../../../src/recap.js";
 import { diagramOf, sceneOfPoint, shownLayout, stageSwitchTo, type StageChoice } from "../../../src/player/frame.js";
+import { introAt, introOf, NO_INTRO, type IntroView } from "../../../src/player/intro.js";
+import { loadingView } from "../../../src/player/loading.js";
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
 import { BRIDGE_TITLE } from "../../../src/voice/bridge.js";
 import { conversationCaption } from "../../../src/voice/view.js";
@@ -17,6 +19,7 @@ import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { useEmbedStart, useEndedNotice } from "./embed";
 import { EndCard } from "./EndCard";
+import { IntroScreen } from "./Intro";
 import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
 import { BackToShowButton, useReturnToShow } from "./ReturnToShow";
@@ -92,6 +95,18 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const start = useEmbedStart(embed, controls?.player ?? null, state.status);
   useEndedNotice(embed, state.status);
 
+  const intro = useMemo(() => (show ? introOf(show) : null), [show]);
+  const [played, setPlayed] = useState(false);
+  useEffect(() => {
+    if (state.status === "playing") setPlayed(true);
+  }, [state.status]);
+  const loading = state.status === "loading";
+  const begun = played || state.status === "playing";
+  const introView = useMemo<IntroView>(() => {
+    if (intro) return introAt(intro, state.time, { loading, started: begun });
+    return !controls && recap.presentation?.points[0]?.intro === true ? LOADING_INTRO : NO_INTRO;
+  }, [intro, state.time, loading, begun, controls, recap.presentation]);
+
   const toggleShow = useRef<() => void>(() => {});
   toggleShow.current = () => {
     if (!controls) return;
@@ -110,7 +125,21 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     };
   }, [controls]);
 
-  if (!controls || !moment || !marks) return <section className="player" data-testid="player" data-status="loading" aria-label="Show" />;
+  const skipIntro = () => {
+    if (!controls || introView.skipTo === null) return;
+    controls.player.seek(introView.skipTo);
+    if (start.fresh) start.play();
+    else controls.player.play();
+  };
+
+  const introScreen = <IntroScreen view={introView} loading={controls ? loadingView(controls.images, controls.recordings) : null} onToggle={() => toggleShow.current()} onSkip={skipIntro} />;
+  if (!controls || !moment || !marks) {
+    return (
+      <section className="player" data-testid="player" data-status="loading" aria-label="Show">
+        {introScreen}
+      </section>
+    );
+  }
 
   const { player, images } = controls;
   const { frame } = moment;
@@ -137,6 +166,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
 
   return (
     <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} data-point={frame.pointIndex} aria-label="Show" style={{ "--frame-ratio": viewport.width / viewport.height } as CSSProperties}>
+      {introScreen}
       <Stage
         layout={layout}
         switcher={swap ? <StageSwitch to={swap} onClick={choose} /> : null}
@@ -197,3 +227,5 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     </section>
   );
 }
+
+const LOADING_INTRO: IntroView = { ...NO_INTRO, shown: true, centre: "loading" };

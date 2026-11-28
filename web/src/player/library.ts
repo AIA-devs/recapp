@@ -1,5 +1,7 @@
 import type { SceneVisual } from "../../../src/presentation.js";
+import { demoLibraryUrl } from "../../../src/landing/static/paths.js";
 import { LIBRARY_URL } from "../../../src/player/visual.js";
+import { STATIC_BASE } from "../static/mode";
 import type { Scheme } from "./mermaid";
 
 export interface LibrarySelection {
@@ -47,7 +49,7 @@ let loading: Promise<VisualsLibrary> | null = null;
 
 export function loadLibrary(): Promise<VisualsLibrary> {
   if (!loading) {
-    const url = LIBRARY_URL;
+    const url = STATIC_BASE !== null ? demoLibraryUrl(STATIC_BASE) : LIBRARY_URL;
     const started = import(url) as Promise<VisualsLibrary>;
     loading = started;
     started.catch(() => {

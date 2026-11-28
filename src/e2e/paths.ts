@@ -45,7 +45,18 @@ export const LANDING: Demo = {
   author: "Clean Home",
 };
 
-export const DEMOS: readonly Demo[] = [IDEA_BOARD, LANDING];
+export const SUPPORT_INBOX: Demo = {
+  name: "support-inbox",
+  app: join(ROOT, "demo", "support-inbox"),
+  script: join(ROOT, "demo", "support-inbox-thread.json"),
+  state: join(WORK, "support-inbox-thread.json"),
+  threads: join(WORK, "support-inbox"),
+  folder: "hollow-oak-support",
+  title: "Hollow Oak Support",
+  author: "Hollow Oak Coffee",
+};
+
+export const DEMOS: readonly Demo[] = [IDEA_BOARD, LANDING, SUPPORT_INBOX];
 
 export function findDemo(name: string): Demo {
   const demo = DEMOS.find((candidate) => candidate.name === name);

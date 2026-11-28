@@ -169,6 +169,7 @@ export function normalBeat(raw: unknown): Beat {
     role: text(beat.role),
     query: text(beat.query),
     value: text(beat.value),
+    ...(kind === "say" && beat.muted === true ? { muted: true as const } : {}),
   };
 }
 

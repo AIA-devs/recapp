@@ -28,7 +28,7 @@ function limited(signal: AbortSignal | undefined, ms: number): AbortSignal {
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
-export function elevenLabs(key: string, settings: ElevenLabsSettings): VoiceProvider {
+export function elevenLabs(key: string, settings: ElevenLabsSettings, api: string = API): VoiceProvider {
   return {
     name: "elevenlabs",
     model: settings.model,
@@ -37,7 +37,7 @@ export function elevenLabs(key: string, settings: ElevenLabsSettings): VoiceProv
     async speak(text, options = {}) {
       const body: Record<string, unknown> = { text, model_id: settings.model };
       if (options.language) body.language_code = options.language;
-      const response = await fetch(`${API}/v1/text-to-speech/${encodeURIComponent(settings.voiceId)}/with-timestamps?output_format=${OUTPUT_FORMAT}`, {
+      const response = await fetch(`${api}/v1/text-to-speech/${encodeURIComponent(settings.voiceId)}/with-timestamps?output_format=${OUTPUT_FORMAT}`, {
         method: "POST",
         headers: { "xi-api-key": key, "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -58,7 +58,7 @@ export function elevenLabs(key: string, settings: ElevenLabsSettings): VoiceProv
         if (options.language) form.append("language_code", options.language);
         for (const term of keyTerms) form.append("keyterms", term);
         form.append("file", new Blob([new Uint8Array(audio)], { type: options.mimeType }), "speech");
-        return fetch(`${API}/v1/speech-to-text`, {
+        return fetch(`${api}/v1/speech-to-text`, {
           method: "POST",
           headers: { "xi-api-key": key },
           body: form,

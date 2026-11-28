@@ -31,12 +31,13 @@ import {
   type FrameStep,
   type StepTiming,
 } from "../../../src/live-stage/embed.js";
-import { FrameDriver, frameOrigin, listState, type FrameEvent, type SelectState } from "./driver";
+import { FrameDriver, frameBase, frameOrigin, listState, type FrameEvent, type SelectState } from "./driver";
 import { askToggle } from "../player/toggle";
 
 const LOAD_LIMIT_MS = 10_000;
 const PUT_BACK_LIMIT_MS = 45_000;
 const STEP_LIMIT_MS = 20_000;
+const PLACE_LIMIT_MS = 2000;
 const WAIT_LIMIT_MS = 30_000;
 const RETRY_PAUSE_MS = 1500;
 const PING_LIMIT_MS = 1000;
@@ -92,6 +93,7 @@ export class EmbeddedFrame {
   private target: number | null = null;
   private dirty = false;
   private broken: number | null = null;
+  private readonly retried = new Set<number>();
   private doing: number | null = null;
   private stepFocus: Element | null = null;
   private playing = false;
@@ -153,6 +155,7 @@ export class EmbeddedFrame {
 
   setShow(steps: FrameStep[] | null): void {
     this.steps = steps ?? [];
+    this.retried.clear();
     this.order = this.steps.map((step) => step.snapshotId);
     this.at = null;
     this.pump();
@@ -166,9 +169,10 @@ export class EmbeddedFrame {
     if (failed && (this.state.waiting || this.state.control)) this.stop(this.whyNot());
     const running = status?.state === "ready";
     const origin = running ? frameOrigin(status?.embed) : this.driver.origin;
+    const base = running ? frameBase(status?.embed) : this.driver.base;
     if (origin !== null && !this.state.offered) this.set({ ...this.state, offered: true });
     const waking = running && !this.up;
-    const moved = this.driver.setOrigin(origin);
+    const moved = this.driver.setOrigin(origin, base);
     if (moved) {
       this.loads++;
       this.at = null;
@@ -468,30 +472,42 @@ export class EmbeddedFrame {
       } catch (error) {
         if (ticket !== this.loads) return;
         if (onFrameFailure(codeOf(error), this.strikes) !== "step") throw new FrameTrouble(`The step "${step.beat.text}" did not finish on the real page: ${messageOf(error)}`);
-        this.broken = index;
-        this.set({ ...this.state, note: `The show's step "${step.beat.text}" could not be done on the real page: ${messageOf(error)}.` });
+        this.breaks(index, `The show's step "${step.beat.text}" could not be done on the real page: ${messageOf(error)}.`);
         return;
       }
+      if (ticket !== this.loads) return;
+      const wanted = step.url === "" ? null : placeIn(step.url);
+      const page = wanted === null || done.page.place === wanted ? done.page : ((await this.driver.reach(wanted, PLACE_LIMIT_MS)) ?? done.page);
       if (ticket !== this.loads) return;
       const outline = step.beat.action === "fill" ? await this.driver.look().then((seen) => seen.aria, () => null) : null;
       if (ticket !== this.loads) return;
-      const wrong = stepMismatch(step, { place: done.page.place, outline });
+      const wrong = stepMismatch(step, { place: page.place, outline });
       if (wrong !== null) {
-        this.broken = index;
-        this.set({ ...this.state, place: done.page.place, note: `The show's step "${step.beat.text}" did not work on the real page: ${wrong}.` });
+        this.breaks(index, `The show's step "${step.beat.text}" did not work on the real page: ${wrong}.`, page.place);
         return;
       }
+      this.retried.delete(index);
       this.at = index;
       const aimed = this.aim?.snapshotId === step.snapshotId ? this.aim : null;
       if (aimed?.options && aimed.wanted !== null && aimed.wanted !== undefined) this.rest = optionPoint(listPlace(aimed, aimed.options.length, VIEWPORT), aimed.wanted);
       else if (aimed) this.rest = centerOf(aimed);
       else if (done.box) this.rest = centerOf(done.box);
-      this.set({ ...this.state, place: done.page.place });
+      this.set({ ...this.state, place: page.place });
     } finally {
       if (this.doing === index) this.doing = null;
       this.giveFocusBack(focused);
       this.fadeTyped();
     }
+  }
+
+  private breaks(index: number, note: string, place: string | null = this.state.place): void {
+    if (!this.retried.has(index)) {
+      this.retried.add(index);
+      this.dirty = true;
+      return;
+    }
+    this.broken = index;
+    this.set({ ...this.state, place, note });
   }
 
   private async copyAct(step: Step, pace: Pace): Promise<Acted> {
