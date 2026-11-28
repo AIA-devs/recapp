@@ -4,7 +4,9 @@ import type { Presentation } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { BRIDGE_LINES, bridgeKept, bridgeSpoken } from "./bridge.js";
 import { spoken } from "./cache.js";
-import { guideTextOf, keptGuideLine, withGuideLine } from "./guide.js";
+import { candidateIds, libraryDescribe, type Describe } from "../ask/visual.js";
+import type { SceneVisual } from "../presentation.js";
+import { guideTextOf, keptGuideLine, pickedLine, spokenLabel, withGuideLine } from "./guide.js";
 import { THINKING_LINES } from "./thinking.js";
 import type { VoiceProvider } from "./types.js";
 
@@ -43,17 +45,65 @@ function visualTexts(data: Entry): string[] {
   return texts;
 }
 
-export function guideTexts(presentation: Pick<Presentation, "points"> | null | undefined): string[] {
+function tableIds(data: Entry, steps: readonly unknown[]): string[] {
+  const ids: string[] = [];
+  const grown = new Map<string, { columns: string[]; rows: string[] }>();
+  for (const step of steps) {
+    for (const entry of entries((step as Entry | null)?.apply)) {
+      if (typeof entry.table !== "string") continue;
+      const more = grown.get(entry.table) ?? { columns: [], rows: [] };
+      const column = (entry.addColumn as Entry | undefined)?.id;
+      const row = (entry.insert as Entry | undefined)?.id;
+      if (typeof column === "string") more.columns.push(column);
+      if (typeof row === "string") more.rows.push(row);
+      grown.set(entry.table, more);
+    }
+  }
+  for (const table of entries(data.tables)) {
+    if (typeof table.id !== "string") continue;
+    const more = grown.get(table.id) ?? { columns: [], rows: [] };
+    const columns = [...entries(table.columns).flatMap((column) => (typeof column.id === "string" ? [column.id] : [])), ...more.columns];
+    const rows = [...entries(table.rows).flatMap((row) => (typeof row.id === "string" ? [row.id] : [])), ...more.rows];
+    ids.push(table.id, ...columns.map((column) => `${table.id}.${column}`), ...rows.map((row) => `${table.id}#${row}`));
+    for (const row of rows) for (const column of columns) ids.push(`${table.id}#${row}.${column}`);
+  }
+  return ids;
+}
+
+export function pickedTexts(visual: SceneVisual, id: string, describe: Describe): string[] {
   const texts = new Set<string>();
-  for (const point of presentation?.points ?? []) {
-    const data = point.scene?.visual.data;
-    if (typeof data === "object" && data !== null && !Array.isArray(data)) for (const text of visualTexts(data as Entry)) texts.add(text);
+  for (let step = -1; step < visual.steps.length; step++) {
+    let described;
+    try {
+      described = describe(visual, id, step);
+    } catch {
+      return [];
+    }
+    if (described && described.id === id && described.label.trim() !== "") texts.add(pickedLine(spokenLabel(described.label)));
   }
   return [...texts];
 }
 
-export function ownTexts(recap: Pick<Recap, "presentation">): string[] {
-  return [...new Set([...THINKING_LINES, ...guideTexts(recap.presentation)])];
+function libraryTexts(visual: SceneVisual, describe: Describe): string[] {
+  const data = visual.data as Entry;
+  const ids = [...new Set([...candidateIds(data), ...(visual.template === "table" ? tableIds(data, visual.steps) : [])])];
+  return ids.flatMap((id) => pickedTexts(visual, id, describe));
+}
+
+export function guideTexts(presentation: Pick<Presentation, "points"> | null | undefined, describe: Describe | null = null): string[] {
+  const texts = new Set<string>();
+  for (const point of presentation?.points ?? []) {
+    const visual = point.scene?.visual;
+    const data = visual?.data;
+    if (!visual || typeof data !== "object" || data === null || Array.isArray(data)) continue;
+    const found = visual.template === "flow" ? visualTexts(data as Entry) : describe && Array.isArray(visual.steps) ? libraryTexts(visual, describe) : [];
+    for (const text of found) texts.add(text);
+  }
+  return [...texts];
+}
+
+export function ownTexts(recap: Pick<Recap, "presentation">, describe: Describe | null = null): string[] {
+  return [...new Set([...THINKING_LINES, ...guideTexts(recap.presentation, describe)])];
 }
 
 export function keptOwnLines(recap: Pick<Recap, "narration" | "guide">, texts: readonly string[]): (SpokenPart | null)[] {
@@ -113,6 +163,6 @@ export async function recordBridgeLines(recap: Recap, voice: VoiceProvider, opti
 
 export async function recordAllOwnLines(recap: Recap, voice: VoiceProvider, options: { home?: string; signal?: AbortSignal } = {}): Promise<{ made: number; characters: number }> {
   const bridge = await recordBridgeLines(recap, voice, options);
-  const own = await recordOwnLines(recap, voice, ownTexts(recap), options);
+  const own = await recordOwnLines(recap, voice, ownTexts(recap, await libraryDescribe()), options);
   return { made: bridge.made + own.made, characters: bridge.characters + own.characters };
 }
