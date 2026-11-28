@@ -1,8 +1,9 @@
-import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Box } from "../../../src/presentation.js";
 import { shownAddress } from "../../../src/player/address.js";
-import type { Frame, Position, StageLayout } from "../../../src/player/frame.js";
+import type { Frame, Picture, Position, StageLayout } from "../../../src/player/frame.js";
+import { arrived, drawn, NO_LAYERS, pruned, swapped, type Layer } from "../../../src/player/layers.js";
 import { typedTail } from "../../../src/live-stage/embed.js";
 import { percent } from "../format";
 import { keepFocus } from "./focus";
@@ -106,23 +107,55 @@ function around(box: Box, viewport: Viewport): CSSProperties {
   };
 }
 
+function placed(picture: Picture, viewport: Viewport, shown: boolean): CSSProperties | undefined {
+  const page = picture.page;
+  const hidden: CSSProperties = shown ? {} : { visibility: "hidden" };
+  if (!page) return shown ? undefined : hidden;
+  return { ...hidden, bottom: "auto", height: `${(100 * page.height) / viewport.height}%`, transform: `translateY(${(-100 * page.scroll) / page.height}%)` };
+}
+
+function ScreenImage({ layer, viewport, src, onReady }: { layer: Layer; viewport: Viewport; src: string | undefined; onReady: (file: string) => void }) {
+  const { picture, file } = layer;
+  const ready = (image: HTMLImageElement) => {
+    void image.decode().then(
+      () => onReady(file),
+      () => onReady(file),
+    );
+  };
+  return (
+    <img
+      className="screen-image"
+      data-testid={layer.front ? "snapshot" : undefined}
+      data-file={file}
+      data-before={picture?.before || undefined}
+      data-scroll={picture?.page ? Math.round(picture.page.scroll) : undefined}
+      data-shown={layer.shown || undefined}
+      style={picture ? placed(picture, viewport, layer.shown) : { visibility: "hidden" }}
+      src={src}
+      alt={layer.front && picture ? `The page at ${picture.url}` : ""}
+      draggable={false}
+      onLoad={(event) => ready(event.currentTarget)}
+      onError={() => onReady(file)}
+    />
+  );
+}
+
 export function SnapshotScreen({ frame, viewport, images }: { frame: Frame; viewport: Viewport; images: SnapshotImages }) {
   const { picture } = frame;
-  const src = picture ? images.urls.get(picture.file) : undefined;
   const broken = picture !== null && images.failed.has(picture.file);
+  const [layers, setLayers] = useState(NO_LAYERS);
+  const last = useRef<Picture | null>(null);
+  const coming = frame.coming;
+  const current = pruned(swapped(layers, picture, last.current, coming), coming);
+  if (current !== layers) setLayers(current);
+  last.current = picture;
+  const shown = drawn(current, picture, coming);
   return (
     <div className="screen" data-testid="screen">
-      <img
-        className="screen-image"
-        data-testid="snapshot"
-        data-before={picture?.before || undefined}
-        data-scroll={picture?.page ? Math.round(picture.page.scroll) : undefined}
-        style={picture?.page ? { bottom: "auto", height: "auto", transform: `translateY(${(-100 * picture.page.scroll) / picture.page.height}%)` } : undefined}
-        src={src}
-        hidden={!picture}
-        alt={picture ? `The page at ${picture.url}` : ""}
-        draggable={false}
-      />
+      {shown.map((layer) => (
+        <ScreenImage key={layer.file} layer={layer} viewport={viewport} src={images.urls.get(layer.file)} onReady={(file) => setLayers((before) => arrived(before, file))} />
+      ))}
+      {!shown.some((layer) => layer.front) && <img className="screen-image" data-testid="snapshot" hidden alt="" draggable={false} />}
       {!picture && <div className="title-card">{frame.title}</div>}
       {frame.target && <div className="target" data-testid="target" style={around(frame.target, viewport)} />}
       {frame.ring && <div className="ring" data-testid="ring" style={{ ...at(frame.ring, viewport), transform: `scale(${frame.ring.scale})`, opacity: frame.ring.opacity }} />}

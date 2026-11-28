@@ -112,6 +112,13 @@ test("after the action the page follows its result and stays there", () => {
   assert.deepEqual(imageFiles([...scrolled.snapshots.values()]), ["0000.png", "0001-before.png", "0001.png", "0001-before-page.png", "0001-page.png", "0002-before.png", "0002.png"]);
 });
 
+test("a frame names the pictures of its own action and of the next one, so they can be ready before they are needed", () => {
+  const scrolled = scrolledShow();
+  assert.deepEqual(frameAt(scrolled, segmentOf(scrolled, 1, 0).start).coming, ["0001-before.png", "0001.png", "0001-before-page.png", "0001-page.png"]);
+  assert.deepEqual(frameAt(scrolled, segmentOf(scrolled, 1, 1).start).coming, ["0001-before.png", "0001.png", "0001-before-page.png", "0001-page.png", "0002-before.png", "0002.png"]);
+  assert.deepEqual(frameAt(scrolled, segmentOf(scrolled, 2, 0).start).coming, []);
+});
+
 test("lists every image the player has to load, before-frames first", () => {
   assert.deepEqual(imageFiles(sampleSource().snapshots), ["0000.png", "0001-before.png", "0001.png", "0002-before.png", "0002.png"]);
 });
