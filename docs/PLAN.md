@@ -236,15 +236,22 @@ interface ChangeRequest {
   notedAt: string;
   status: "noted" | "sent" | "working" | "done" | "failed";
   result: string | null;
+  attempts: number;
+  uncertain: boolean;
 }
 ```
 
 - While it answers, the copy records a change the viewer asks for with one more tool from RECAPP, `record_change`. It does not carry the change out: its file tools stay read-only until the viewer confirms. `picture` is a picture of the page at that moment, served like the pictures of an answer.
 - `GET /api/recaps/:id/changes` returns `ChangeRequest[]`, oldest first. `POST /api/recaps/:id/changes` with `{ "text": "...", "at": Moment }` lets the viewer add one by hand. `PATCH /api/recaps/:id/changes/:changeId` with `{ "text": "..." }` edits one that is still `noted`, and `DELETE` removes it.
-- `POST /api/recaps/:id/changes/send` with the listed requests and the text the viewer reviewed is the confirmation; the server answers 409 when a request's text is no longer what was reviewed. The copy then works with the person's own permission mode when that is `auto` or `acceptEdits`, with `acceptEdits` otherwise, and never with `bypassPermissions`. Only then the listed requests go to the copy, in its own session, now with the tools to change the project. It answers 202 with `{ "runId": "..." }`. By default it is accepted from this machine only; `RECAPP_REMOTE_CHANGES=1` lets a viewer with the key confirm from another machine.
+- `GET /api/recaps/:id/changes/permissions` returns the permission mode the copy would work with, a plain explanation of it, and RECAPP's port; the review dialog shows them.
+- `POST /api/recaps/:id/changes/send` with `{ "ids": [...], "texts": [...], "mode": "..." }`, the listed requests, the text of each as the viewer reviewed it and the permission mode the review showed, is the confirmation; the server answers 409, saying what changed, when a request was edited, removed or already sent, or when the mode is no longer the one shown. The copy then works with the person's own permission mode when that is `auto` or `acceptEdits`, with `acceptEdits` otherwise, and never with `bypassPermissions`. Only then the listed requests go to the copy, in its own session, now with the tools to change the project. It answers 202 with `{ "runId": "..." }`. By default it is accepted from this machine only; `RECAPP_REMOTE_CHANGES=1` lets a viewer with the key confirm from another machine.
 - The same event stream carries: `change`, the whole `ChangeRequest` whenever one is created or changes, with `"removed": true` when it was deleted; `work`, `{ "runId": "...", "delta": "..." }`, what the copy reports while it works; and `workdone`, `{ "runId": "...", "ok": true, "summary": "..." }`.
 - While the copy carries out changes, questions wait.
 - `POST /api/recaps/:id/changes/recap` starts a new recap of the copy's session, so the viewer can watch what was changed, and returns `{ "id": "...", "url": "..." }`.
+- That recap carries a `scope` (`{ kind: "changes", from: <recap id>, requests: [...] }`): its brief and show are about the confirmed requests only, not about the whole thread.
+- `attempts` counts how many times a request was sent to the copy. `uncertain` is true when the outcome is not known: RECAPP stopped in the middle of the work, or the copy reported the request done while no file of the project changed. The page shows such a request as "Not known" and does not tick it for sending again by default; sent again, the copy is told it was attempted before and to look first.
+- Every prompt RECAPP sends to a thread or its copy starts with a fixed mark, and a turn that starts with the mark is never counted as a request of the person.
+- While it works, the copy runs in its own process group with a marker in its environment; when the work ends, the group and every process carrying the marker are stopped.
 
 ## Core stages
 
