@@ -1,4 +1,5 @@
 import { languageRule } from "../pipeline/language.js";
+import { MAX_NARRATION_CHARACTERS } from "../pipeline/narration.js";
 import type { Beat, Point, PointScene, Presentation, SceneVisual, ShowAnswer, VisualEntry } from "../presentation.js";
 import type { CatalogEntry, Issue, Library } from "./library.js";
 
@@ -108,13 +109,13 @@ Answer with "points" as an empty list and one entry in "visuals" for each of the
 - "template": the template's name.
 - "data": every field of the scene except "template" and "steps", as the schema and the example show, such as "title", "nodes" and "edges".
 - "steps": what changes, one step at a time. A step is a state: the picture at a step must make sense to someone who jumps straight to it.
-- "beats": all of the point's beats again, in order, with a "show" beat where each step plays. A show beat has kind "show", "step" the number of the step counted from 0, "text" a caption of what changes on screen in at most eight words, and empty strings in the other fields. Show every step once, in order. The narration stays in say beats around them: one before a show beat can say what is about to happen, one after it what it means. Keep the do beats exactly as they are and keep the say beats, rewording one only where it has to match the picture. Set "step" to 0 on say and do beats.
+- "beats": all of the point's beats again, in order, with a "show" beat where each step plays. A show beat has kind "show", "step" the number of the step counted from 0, "text", and empty strings in the other fields. Its "text" is said aloud while the step plays and is its caption: one short sentence, in the voice of the one who built it, saying what happens in the step: what goes from where to where and why, or what changes and what it means, such as "The form posts the drop-off to my server, which takes one at a time". It starts with the step, so say it as the picture moves, not after. Keep it under fifteen words: the picture holds its last state until the sentence is said. Never leave a step in which something moves or changes without its sentence. Show every step once, in order. The say beats around the show beats carry the rest of the narration: one before a show beat can lead into it, one after it can say what it means, but none repeats what the step's sentence says. Keep the do beats exactly as they are and keep the say beats, rewording one only where it has to match the picture or to leave out what a step's sentence now says. Set "step" to 0 on say and do beats.
 
 What makes a good visual:
 - It shows the real thing this work built or changed. Name the parts as they are in the code, such as the route, the function and the file where data is kept, and give "ref" with the file for the parts you can point to. Mark what this work added or changed with "change".
 - It is small enough to read at a glance: three to eight nodes, labels of at most 28 characters, packet labels of at most 18, three to seven steps.
 - Each step shows one change worth seeing: a request that travels along the edges ("send", with "tone" "response" for an answer and "error" for a refusal), a status or a badge that changes ("set"), what to look at ("focus"), or a short note pinned to an object ("callout").
-- Steps carry no "say": what you say stays in the say beats.
+- Steps carry no "say": what you say goes into the show beats and the say beats, which are spoken, together with the rest of the show, within ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters.
 - Every id a step names exists in "data". "focus", "pulse", "callout", "camera" and "send" name only objects that are visible at that step.
 
 ${languageRule(language)} The labels, titles and notes in the pictures are prose too.`;

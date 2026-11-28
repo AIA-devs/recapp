@@ -210,6 +210,12 @@ test("the prompts carry the beats as written and the issues with their hints", a
   const text = fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), "Russian");
   assert.match(text, /1\. say: First\n2\. do goto \/: Open the board/);
   assert.match(text, /Write the prose in Russian/);
+  assert.match(text, /Its "text" is said aloud while the step plays and is its caption: one short sentence, in the voice of the one who built it, saying what happens in the step: what goes from where to where and why/);
+  assert.match(text, /It starts with the step, so say it as the picture moves, not after\. Keep it under fifteen words: the picture holds its last state until the sentence is said\./);
+  assert.match(text, /Never leave a step in which something moves or changes without its sentence\./);
+  assert.match(text, /none repeats what the step's sentence says/);
+  assert.match(text, /within 12,000 characters/);
+  assert.doesNotMatch(text, /a caption of what changes on screen in at most eight words/);
   const repair = repairPrompt([
     {
       wanted: wantedOf(presentation, 0)[0] as Wanted,
