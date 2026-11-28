@@ -38,6 +38,7 @@ export interface TemplateFrame {
 
 export interface Measure {
   width(text: string, font: FontSpec): number;
+  many?(items: readonly (readonly [string, FontSpec])[]): number[];
 }
 
 export interface FontSpec {
