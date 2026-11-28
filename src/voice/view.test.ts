@@ -53,7 +53,7 @@ test("speech pauses the show at once, stops an answer and becomes a spoken quest
   assert.equal(RESUME_AFTER_MS, 2000);
 
   const resumed = voiceStep(finished.state, { type: "resume" });
-  assert.deepEqual(resumed.effects, [{ type: "backToShow" }]);
+  assert.deepEqual(resumed.effects, [{ type: "backToShow", exact: false }]);
   assert.equal(resumed.state.phase, "idle");
   assert.equal(resumed.state.said, "What does this step change?");
 });
@@ -63,7 +63,7 @@ test("an empty transcript asks nothing, says so, and lets the show go on", () =>
   const empty = voiceStep(state, { type: "transcript", turn: 1, text: "   " });
   assert.equal(empty.state.phase, "idle");
   assert.equal(empty.state.note, NOTHING_HEARD);
-  assert.deepEqual(empty.effects, [{ type: "resumeIn", ms: RESUME_AFTER_MS }]);
+  assert.deepEqual(empty.effects, [{ type: "backToShow", exact: true }]);
   assert.equal(statusLine(empty.state).text, NOTHING_HEARD);
 });
 
@@ -149,7 +149,7 @@ test("a sound that was too short lets the show go on", () => {
   const hearing = voiceStep(ready(), { type: "speechStart" }).state;
   const dropped = voiceStep(hearing, { type: "speechDropped" });
   assert.equal(dropped.state.phase, "idle");
-  assert.deepEqual(dropped.effects, [{ type: "resumeIn", ms: RESUME_AFTER_MS }]);
+  assert.deepEqual(dropped.effects, [{ type: "backToShow", exact: true }]);
   assert.deepEqual(voiceStep(ready(), { type: "speechDropped" }).effects, []);
 });
 
