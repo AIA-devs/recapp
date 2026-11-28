@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { claudeCode } from "./claude-code.js";
+import { markPrompt } from "./mark.js";
 
 const SESSION = "11111111-2222-3333-4444-555555555555";
 
@@ -64,6 +65,10 @@ test("drops the turns a harness or RECAPP sent and numbers the rest", async () =
     ),
     assistant("end_turn"),
     user("RECAPP is preparing a recap of this thread for the person you worked with. They started it themselves from this thread."),
+    assistant("end_turn"),
+    user(markPrompt("Now prepare the show. RECAPP will play it to the person like a video.")),
+    assistant("end_turn"),
+    user(markPrompt("Delegated task node:delegated-task:command%3Amcp%3Aabc (S2) [completed]:\nDone.")),
     assistant("end_turn"),
     user("Scheduled check, every 30 minutes. Read docs/PLAN.md and docs/STATUS.md and compare them with what is really happening."),
     assistant("end_turn"),
@@ -164,4 +169,23 @@ test("does not report a turn that is waiting on a tool as idle", async () => {
 test("treats a thread whose agent process has exited as idle", async () => {
   await transcript([user("Do it"), assistant("tool_use")]);
   assert.equal(await claudeCode.waitUntilIdle({ ...session, agentPid: 2 ** 22 + 12345 }, 6000), true);
+});
+
+test("leaves out every prompt RECAPP sent to the copy", async () => {
+  const { markPrompt } = await import("./mark.js");
+  await transcript([
+    user("Build the idea board"),
+    assistant("end_turn"),
+    user(markPrompt("RECAPP is preparing a recap of this thread")),
+    assistant("tool_use"),
+    user([{ type: "text", text: markPrompt("The person is watching the recap") }]),
+    assistant("end_turn"),
+    user("Make the button green"),
+    assistant("end_turn"),
+  ]);
+  const requests = await claudeCode.userRequests(session);
+  assert.deepEqual(
+    requests.map((request) => request.text),
+    ["Build the idea board", "Make the button green"],
+  );
 });

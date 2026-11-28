@@ -1,6 +1,6 @@
 import { fromPerson } from "../agents/automatic.js";
 import type { UserRequest } from "../agents/types.js";
-import { BRIEF_SCHEMA, type Brief } from "../recap.js";
+import { BRIEF_SCHEMA, type Brief, type RecapScope } from "../recap.js";
 import type { Stage } from "./index.js";
 import { languageRule } from "./language.js";
 
@@ -34,16 +34,23 @@ export function messageList(requests: UserRequest[], limit = SHOWN_CHARACTERS): 
   return requests.map((request) => `[${request.index}] ${request.summarized ? clipped(request.text) : beginning(request.text, limit)}`).join("\n\n");
 }
 
-export function prompt(requests: UserRequest[], language: string | null): string {
+export const CHANGES_SCOPE =
+  "This recap covers only the changes they asked for while watching an earlier recap of this thread, which you carried out at the end of this thread after they confirmed the list. The rest of the thread was recapped before, so leave it out: the items are these change requests, and the demo shows only what they changed.";
+
+export function prompt(requests: UserRequest[], language: string | null, scope: RecapScope | null = null): string {
+  const opening = scope
+    ? `${CHANGES_SCOPE}
+
+Below are the change requests they confirmed, numbered. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`
+    : `Below are the user turns of this thread, numbered. A turn whose whole text is in this conversation above is shown only by its beginning, enough to recognise it. A turn from before this thread was last compacted is known to you only through the summary, so it is given whole. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`;
+  const list = scope ? requests.map((request) => `[${request.index}] ${request.text}`).join("\n\n") : messageList(requests);
   return `RECAPP is preparing a recap of this thread for the person you worked with. They started it themselves from this thread. They will go through the recap instead of reading the whole conversation, so it has to let them see what they asked for, what they got, and where the two differ.
 
-Below are the user turns of this thread, numbered. A turn whose whole text is in this conversation above is shown only by its beginning, enough to recognise it. A turn from before this thread was last compacted is known to you only through the summary, so it is given whole. Use these numbers in "sourceMessages" and "shows" to point at what they asked.
+${opening}
 
 <user_messages>
-${messageList(requests)}
-</user_messages>
-
-Most of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", leave them out of "sourceMessages" and "shows", and write no item for them: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.
+${list}
+</user_messages>${scope ? "" : `\n\nMost of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", leave them out of "sourceMessages" and "shows", and write no item for them: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.`}
 
 Fill in the recap from what happened in this thread:
 
@@ -82,15 +89,16 @@ export const brief: Stage = {
     const idle = await adapter.waitUntilIdle(recap.session, IDLE_TIMEOUT_MS);
     if (!idle) throw new Error("The thread is still working. Start RECAPP again when it has finished.");
 
-    const turns = await adapter.userRequests(recap.session);
+    const scope = recap.scope ?? null;
+    const turns = scope ? scope.requests.map((text, index) => ({ index: index + 1, text, timestamp: null })) : await adapter.userRequests(recap.session);
     if (turns.length === 0) throw new Error("No requests from the user were found in this thread");
 
     await context.note(`Copying the thread and reading it: ${plural(turns.length, "message", "messages")} from the user. A long thread takes ten minutes or more.`);
-    const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language), BRIEF_ANSWER_SCHEMA, {
+    const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language, scope), scope ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA, {
       model: recap.options.model ?? undefined,
     });
     const { notWrittenByPerson, ...written } = answer.data;
-    const person = fromPerson(turns, Array.isArray(notWrittenByPerson) ? notWrittenByPerson : []);
+    const person = fromPerson(turns, !scope && Array.isArray(notWrittenByPerson) ? notWrittenByPerson : []);
     recap.requests = person.kept;
     recap.brief = onlyPerson(written, person.dropped);
     recap.copyId = answer.copyId;

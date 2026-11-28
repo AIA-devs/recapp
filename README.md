@@ -40,6 +40,7 @@ Your thread is not changed: RECAPP works on a copy of it. Recaps stay in `~/.rec
 4. The copy writes the show: a few points, each a list of things to say and actions to take in the browser, with a diagram where there is nothing to click.
 5. When the show has browser steps, RECAPP starts the product, drives a real browser through the show and takes a snapshot after every action. The copy gives the command that starts the product in the foreground and the variable that sets its port; RECAPP picks a free port itself, checks that the process answering there is the one it started, and never records anything else. When the project already has a command that puts its data back to a known state, the copy names it, and RECAPP runs it before starting the product only if you allowed that with `--reset`. Products served over https are not supported yet. A step that fails goes back to the copy with what the page contains, and the corrected steps are run again. Then the whole product is stopped.
 6. The page plays the show like a video: captions, snapshots with a moving cursor, a timeline you can seek on, and a pause at the end of every point.
+7. When you ask for something to be different, the copy notes it in the Changes tab with the moment and a picture of the page, and changes nothing. You review the list, edit or remove what you want, and send it. What you read in the review is exactly what runs: if a request was edited or the permission mode changed in the meantime, RECAPP refuses and asks you to read it again. Only then the copy carries the requests out in the project folder, in its own session, and reports what it changed and how it checked it. Afterwards the tab offers a new recap that covers only those changes.
 
 Each agent is supported through an adapter in `src/agents`. An adapter finds the calling thread, reads what the user wrote in it, tells when the thread is idle and asks the copy of the thread a question.
 
@@ -66,6 +67,7 @@ What is being built next, and in what order, is in [docs/PLAN.md](docs/PLAN.md).
 | `RECAPP_MODEL` | the agent's default | Model the copy of the thread runs on. |
 | `RECAPP_ALLOW_RESET` | not set | Set to `1` where `recapp start` is run to allow the data reset for that recap, the same as `--reset`. The local process itself never reads it. |
 | `RECAPP_LIVE_IDLE_MS` | `600000` | How long the live page of a recap may go unused before its product and browser are stopped. |
+| `RECAPP_REMOTE_CHANGES` | unset | `1` lets a viewer with the key send change requests to the copy, and start the recap of that work, from another machine. Without it only this machine can. |
 
 ## Access from other machines
 
@@ -109,6 +111,12 @@ The keyboard goes to the page through a hidden text field that a click into the 
 The logic of this is not in React: `src/live-stage/` maps points on screen to the 1280 by 800 page, turns browser events into stream messages, picks the snapshot to restore to, paces what is sent, runs the states of the stage (show, going live, live, returning) and decides what each state shows, with unit tests next to it.
 
 The Ask tab in `web/src/ask/` keeps the questions of a recap in `ConversationProvider`. `useConversation()` returns `begin()`, which pauses the show and keeps the moment a question starts at, `ask(text)`, the one function that sends a question with that moment (or the moment on screen when nothing was begun), and `conversation.onAnswer(listener)`, which reports each piece of text added to an answer and when it is done or failed. `useQuestions()` returns the list, oldest first. Its pure logic, with tests, is in `src/conversation/`: moments in an answer, merging the event stream, what Enter does in the field, and when the page is ready to ask.
+
+The Changes tab in `web/src/changes/` listens on the same event stream through `conversation.tap()`. `useChangesState()` returns the change requests, oldest first, and the report of the latest run. Its pure logic, with tests, is in `src/changes/list.ts`, and the confirmation shows the exact text from `src/changes/prompt.ts` that the server sends to the copy.
+
+When the copy of a Claude Code thread carries out changes, it runs with `--permission-mode` set to the person's own `permissions.defaultMode` from the Claude Code settings it reads (managed, then the project's local and shared settings, then the user's, skipping a file that fails validation) when that mode is `auto` or `acceptEdits`, and `acceptEdits` otherwise; it never runs with `bypassPermissions`. `--permission-prompts none` makes whatever would ask for approval fail at once. It gets the file and shell tools and no MCP servers, and the person's allow and deny rules apply as in their own threads. The review names the mode and what it lets the copy do. The copy runs in a process group of its own with `RECAPP_WORK` set in its environment; when the work ends, times out or is stopped, RECAPP stops that group and every process that carries the variable, and a RECAPP that starts after a crash does the same for work an earlier one left running.
+
+Every prompt RECAPP sends to a copy starts with a line that marks it as RECAPP's, so a recap of a copy's session never counts RECAPP's prompts as what the person asked.
 
 To work on the page with live reload, run a RECAPP process and point the dev server at it:
 

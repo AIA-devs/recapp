@@ -1,0 +1,187 @@
+import { memo, useEffect, useRef, useState, type FormEvent } from "react";
+import { isSendable } from "../../../src/changes/shape.js";
+import type { ChangeRequest, ChangeStatus } from "../../../src/changes/types.js";
+import { placeOf } from "../../../src/conversation/moment.js";
+import type { Show } from "../../../src/player/frame.js";
+import { answerPictureUrl } from "../api";
+import { MomentLink } from "../ask/AnswerText";
+import { Chip } from "../Chip";
+import { clock, type Label } from "../format";
+import { useShowControls } from "../player/ShowProvider";
+import { useChanges } from "./ChangesProvider";
+
+export const CHANGE_STATUS: Record<ChangeStatus, Label> = {
+  noted: { text: "Noted", tone: "idle" },
+  sent: { text: "Sent", tone: "warn" },
+  working: { text: "Working", tone: "warn" },
+  done: { text: "Done", tone: "ok" },
+  failed: { text: "Failed", tone: "bad" },
+};
+
+export const NOT_KNOWN_STATUS: Label = { text: "Not known", tone: "warn" };
+
+export function statusOf(change: ChangeRequest): Label {
+  return change.status === "failed" && change.uncertain ? NOT_KNOWN_STATUS : CHANGE_STATUS[change.status];
+}
+
+export function pointName(show: Show | null, pointIndex: number): string {
+  if (!show) return `Point ${pointIndex + 1}`;
+  const place = placeOf(show, pointIndex);
+  return place.number === null ? place.title : `${place.number}. ${place.title}`;
+}
+
+function Editor({ change, onDone }: { change: ChangeRequest; onDone: () => void }) {
+  const value = useChanges();
+  const controls = useShowControls();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [text, setText] = useState(change.text);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const release = controls?.suspendKeys() ?? null;
+    const element = field.current;
+    if (element) {
+      element.focus();
+      element.setSelectionRange(element.value.length, element.value.length);
+    }
+    return () => release?.();
+  }, [controls]);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!value || saving) return;
+    if (text.trim() === change.text) return onDone();
+    setSaving(true);
+    const done = await value.edit(change.id, text);
+    setSaving(false);
+    if (done.ok) onDone();
+    else setError(done.error);
+  };
+
+  return (
+    <form className="change-editor" onSubmit={save} data-testid="change-editor">
+      <textarea
+        ref={field}
+        className="ask-field change-field"
+        data-testid="change-field"
+        aria-label="The change request"
+        value={text}
+        rows={4}
+        onChange={(event) => {
+          setText(event.target.value);
+          if (error) setError(null);
+        }}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === "Escape") onDone();
+        }}
+      />
+      {error !== null && (
+        <p className="ask-error" role="alert" data-testid="change-error">
+          {error}
+        </p>
+      )}
+      <div className="change-buttons">
+        <button type="submit" className="control control-continue" data-testid="change-save" disabled={saving || text.trim() === ""}>
+          {saving ? "Saving…" : "Save"}
+        </button>
+        <button type="button" className="control" data-testid="change-cancel" onClick={onDone} disabled={saving}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Progress({ status }: { status: ChangeStatus }) {
+  if (status === "working") {
+    return (
+      <p className="ask-state" data-testid="change-state">
+        <span className="spinner" aria-hidden="true" />
+        The copy of the thread is carrying this out…
+      </p>
+    );
+  }
+  if (status === "sent") {
+    return (
+      <p className="ask-state" data-testid="change-state">
+        Sent. It starts once the copy of the thread has finished answering.
+      </p>
+    );
+  }
+  return null;
+}
+
+export const ChangeCard = memo(function ChangeCard({ change, show, question, onSeek }: { change: ChangeRequest; show: Show | null; question: string | null; onSeek: (ms: number) => void }) {
+  const value = useChanges();
+  const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const recapId = value?.recap.id ?? "";
+  const changeable = isSendable(change);
+
+  useEffect(() => {
+    if (!changeable) setEditing(false);
+  }, [changeable]);
+
+  const remove = async () => {
+    if (!value || removing) return;
+    setRemoving(true);
+    const done = await value.remove(change.id);
+    setRemoving(false);
+    if (!done.ok) setError(done.error);
+  };
+
+  return (
+    <li className="change-item" data-testid="change" data-id={change.id} data-status={change.status} data-uncertain={change.uncertain || undefined}>
+      <div className="ask-question change-card">
+        <div className="ask-meta">
+          <MomentLink time={change.at.time} onSeek={onSeek} className="ask-moment" testId="change-moment" title={`Go to ${clock(change.at.time)}, where this was noted`}>
+            <span className="ask-moment-time">{clock(change.at.time)}</span>
+            <span className="ask-moment-point">{pointName(show, change.at.pointIndex)}</span>
+          </MomentLink>
+          <Chip label={statusOf(change)} testId="change-status" />
+        </div>
+        {editing ? (
+          <Editor change={change} onDone={() => setEditing(false)} />
+        ) : (
+          <p className="ask-text change-text" data-testid="change-text">
+            {change.text}
+          </p>
+        )}
+        {question !== null && (
+          <p className="change-source" data-testid="change-source">
+            Noted while answering “{question}”
+          </p>
+        )}
+        {change.picture !== null && (
+          <a className="ask-picture change-picture" href={answerPictureUrl(recapId, change.picture)} target="_blank" rel="noreferrer" title="Open the picture">
+            <img src={answerPictureUrl(recapId, change.picture)} alt={`The page when this was noted, at ${clock(change.at.time)}`} loading="lazy" data-testid="change-picture" />
+          </a>
+        )}
+        {!editing && changeable && (
+          <div className="change-buttons">
+            <button type="button" className="control" data-testid="change-edit" onClick={() => setEditing(true)}>
+              Edit
+            </button>
+            <button type="button" className="control" data-testid="change-remove" onClick={remove} disabled={removing}>
+              {removing ? "Removing…" : "Remove"}
+            </button>
+          </div>
+        )}
+        {error !== null && (
+          <p className="ask-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <Progress status={change.status} />
+      {change.result !== null && (change.status === "done" || change.status === "failed") && (
+        <p className="change-result" data-tone={change.status === "done" ? "ok" : change.uncertain ? "warn" : "bad"} data-testid="change-result">
+          {change.result}
+        </p>
+      )}
+    </li>
+  );
+});

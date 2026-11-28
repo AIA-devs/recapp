@@ -24,7 +24,7 @@ test("lists the tools and passes calls on", async () => {
   const list = (await handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/list" }, echo)) as { result: { tools: { name: string; inputSchema: object }[] } };
   assert.deepEqual(
     list.result.tools.map((tool) => tool.name),
-    ["look_at_page", "act_on_page", "point_at_moment"],
+    ["look_at_page", "act_on_page", "point_at_moment", "record_change"],
   );
   assert.ok(list.result.tools.every((tool) => typeof tool.inputSchema === "object"));
   assert.deepEqual(await handleMessage({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "point_at_moment", arguments: { moment: "1:05" } } }, echo), {

@@ -7,6 +7,8 @@ import { createInterface } from "node:readline";
 import { withoutSessionVars } from "../env.js";
 import { isAutomatic } from "./automatic.js";
 import { ClaudeStreamParser } from "./claude-stream.js";
+import { WORK_TOOLS, workPermissions } from "./claude-work.js";
+import { isMarked, markPrompt } from "./mark.js";
 import { ENVELOPE_SCHEMA, enveloped, schemaProblems, shapeRepairPrompt, withShape } from "./schema.js";
 import type { AgentAdapter, AskOptions, AskResult, SessionRef, StreamOptions, StreamResult, ToolServer, UserRequest } from "./types.js";
 
@@ -19,12 +21,15 @@ const FINISHED_STOP_REASONS = new Set(["end_turn", "stop_sequence", "max_tokens"
 const READ_ONLY_TOOLS = ["Read", "Grep", "Glob"];
 const NO_MCP_SERVERS = JSON.stringify({ mcpServers: {} });
 export const CONFINED = ["--permission-mode", "dontAsk", "--permission-prompts", "none"];
+export const workFlags = (mode: string) => ["--permission-mode", mode, "--permission-prompts", "none"];
 const QUIET_MS = 2000;
 const POLL_MS = 1000;
 const DEFAULT_ASK_TIMEOUT_MS = 45 * 60 * 1000;
 const DEFAULT_STREAM_TIMEOUT_MS = 15 * 60 * 1000;
 const MAX_SHAPE_REPAIRS = 2;
 const STOP_GRACE_MS = 3000;
+const RESULT_GRACE_MS = 1500;
+const CLOSE_GRACE_MS = 2000;
 
 interface Entry {
   type?: string;
@@ -72,7 +77,7 @@ function isToolResult(entry: Entry): boolean {
 function requestText(entry: Entry): string | null {
   if (entry.type !== "user" || entry.isMeta || entry.isCompactSummary || isToolResult(entry)) return null;
   const text = plainText(entry.message?.content).replace(WRAPPER_BLOCKS, "").trim();
-  if (text === "" || INTERRUPTED.test(text) || isAutomatic(text)) return null;
+  if (text === "" || INTERRUPTED.test(text) || isMarked(text) || isAutomatic(text)) return null;
   return text;
 }
 
@@ -144,8 +149,12 @@ interface ProcessOutput {
   timedOut: boolean;
 }
 
-function run(bin: string, args: string[], cwd: string, input: string, timeoutMs: number): Promise<ProcessOutput> {
+function run(bin: string, args: string[], cwd: string, input: string, timeoutMs: number, signal?: AbortSignal): Promise<ProcessOutput> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("Claude Code was stopped before it started"));
+      return;
+    }
     const child = spawn(bin, args, { cwd, env: withoutSessionVars(process.env), stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
@@ -154,15 +163,20 @@ function run(bin: string, args: string[], cwd: string, input: string, timeoutMs:
       timedOut = true;
       child.kill("SIGTERM");
     }, timeoutMs);
+    const onAbort = () => child.kill("SIGTERM");
+    signal?.addEventListener("abort", onAbort, { once: true });
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => (stdout += chunk));
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk));
     child.on("error", (error) => {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       reject(new Error(`Could not run ${bin}: ${error.message}`));
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      resolve({ stdout, stderr, code, timedOut });
+      signal?.removeEventListener("abort", onAbort);
+      if (signal?.aborted) reject(new Error("Claude Code was stopped"));
+      else resolve({ stdout, stderr, code, timedOut });
     });
     child.stdin.on("error", () => {});
     child.stdin.end(input);
@@ -210,29 +224,39 @@ export function streamArgs(options: Omit<StreamOptions, "onText">): string[] {
     "--include-partial-messages",
     "--verbose",
     "--tools",
-    (options.tools ?? READ_ONLY_TOOLS).join(","),
+    (options.tools ?? (options.work ? WORK_TOOLS : READ_ONLY_TOOLS)).join(","),
     "--strict-mcp-config",
     "--mcp-config",
     toolServerConfig(options.toolServers ?? {}),
-    ...CONFINED,
+    ...(options.work ? workFlags(options.work.mode) : CONFINED),
   ];
   if (options.allowedTools && options.allowedTools.length > 0) args.push("--allowedTools", options.allowedTools.join(","));
   if (options.model) args.push("--model", options.model);
   return args;
 }
 
+function signalRun(child: ReturnType<typeof spawn>, group: boolean, signal: NodeJS.Signals): void {
+  try {
+    if (group && child.pid !== undefined) process.kill(-child.pid, signal);
+    else child.kill(signal);
+  } catch {}
+}
+
 function streamRun(session: SessionRef, prompt: string, options: StreamOptions): Promise<StreamResult> {
+  const what = options.work ? "work" : "answer";
   return new Promise((resolve, reject) => {
     if (options.signal?.aborted) {
-      reject(new Error("The answer was stopped"));
+      reject(new Error(`The ${what} was stopped`));
       return;
     }
     const bin = claudeBin(session);
     const started = Date.now();
+    const group = options.work !== undefined;
     const child = spawn(bin, streamArgs(options), {
       cwd: session.cwd,
       env: { ...withoutSessionVars(process.env), ...options.env },
       stdio: ["pipe", "pipe", "pipe"],
+      detached: group,
     });
     if (child.pid !== undefined) options.onSpawn?.(child.pid);
     const parser = new ClaudeStreamParser();
@@ -241,20 +265,27 @@ function streamRun(session: SessionRef, prompt: string, options: StreamOptions):
     let stderr = "";
     let stopped: string | null = null;
     let killTimer: NodeJS.Timeout | null = null;
+    let endTimer: NodeJS.Timeout | null = null;
+    const end = () => {
+      if (killTimer) return;
+      signalRun(child, group, "SIGTERM");
+      killTimer = setTimeout(() => signalRun(child, group, "SIGKILL"), STOP_GRACE_MS);
+    };
     const stop = (reason: string) => {
       if (stopped) return;
       stopped = reason;
-      child.kill("SIGTERM");
-      killTimer = setTimeout(() => child.kill("SIGKILL"), STOP_GRACE_MS);
+      end();
     };
     const timeoutMs = options.timeoutMs ?? DEFAULT_STREAM_TIMEOUT_MS;
-    const timer = setTimeout(() => stop(`Claude Code did not finish the answer within ${Math.round(timeoutMs / 1000)} s`), timeoutMs);
-    const onAbort = () => stop("The answer was stopped");
+    const timer = setTimeout(() => stop(`Claude Code did not finish the ${what} within ${Math.round(timeoutMs / 1000)} s`), timeoutMs);
+    const onAbort = () => stop(`The ${what} was stopped`);
     options.signal?.addEventListener("abort", onAbort, { once: true });
     const cleanup = () => {
       clearTimeout(timer);
       if (killTimer) clearTimeout(killTimer);
+      if (endTimer) clearTimeout(endTimer);
       options.signal?.removeEventListener("abort", onAbort);
+      if (group) signalRun(child, true, "SIGTERM");
     };
     const lines = createInterface({ input: child.stdout.setEncoding("utf8"), crlfDelay: Infinity });
     lines.on("line", (line) => {
@@ -264,10 +295,18 @@ function streamRun(session: SessionRef, prompt: string, options: StreamOptions):
           options.onText(event.delta);
         } else if (event.type === "result") {
           result = event;
+          if (group && !endTimer) endTimer = setTimeout(end, RESULT_GRACE_MS);
         }
       }
     });
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr = (stderr + chunk).slice(-4000)));
+    child.on("exit", () => {
+      if (!group) return;
+      setTimeout(() => {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+      }, CLOSE_GRACE_MS).unref();
+    });
     child.on("error", (error) => {
       cleanup();
       reject(new Error(`Could not run ${bin}: ${error.message}`));
@@ -287,7 +326,7 @@ function streamRun(session: SessionRef, prompt: string, options: StreamOptions):
       resolve({ text: streamed, copyId: final.sessionId ?? options.copyId, durationMs });
     });
     child.stdin.on("error", () => {});
-    child.stdin.end(prompt);
+    child.stdin.end(markPrompt(prompt));
   });
 }
 
@@ -310,7 +349,7 @@ async function askOnce(session: SessionRef, prompt: string, schema: object, opti
   ];
   if (options.model) args.push("--model", options.model);
   const started = Date.now();
-  const output = await run(bin, args, session.cwd, prompt, options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS);
+  const output = await run(bin, args, session.cwd, markPrompt(prompt), options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS, options.signal);
   const durationMs = Date.now() - started;
   if (output.timedOut) throw new Error(`Claude Code did not answer within ${Math.round(durationMs / 1000)} s`);
   const result = parseResult(output.stdout);
@@ -398,5 +437,9 @@ export const claudeCode: AgentAdapter = {
 
   stream(session, prompt, options) {
     return streamRun(session, prompt, options);
+  },
+
+  workPermissions(session) {
+    return workPermissions(session.cwd);
   },
 };

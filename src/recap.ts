@@ -47,6 +47,12 @@ export interface Product {
   ownerChecked: boolean;
 }
 
+export interface RecapScope {
+  kind: "changes";
+  from: string;
+  requests: string[];
+}
+
 export interface Recap {
   id: string;
   createdAt: string;
@@ -61,6 +67,7 @@ export interface Recap {
   snapshots: Snapshot[];
   failures: Failure[];
   timeline: Timeline | null;
+  scope?: RecapScope | null;
 }
 
 export type RecapStatus = "preparing" | "ready" | "failed";

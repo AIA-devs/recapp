@@ -5,11 +5,12 @@ import { Access } from "./access.js";
 import { adapterFor, agentNames } from "./agents/index.js";
 import { keepProductRegistry, killAllAppsNow, stopAllApps, stopLeftProducts } from "./app.js";
 import { askRoutes } from "./ask/index.js";
+import { changeRoutes } from "./changes/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
 import { closeAllLive, registerLiveRoutes } from "./live/index.js";
 import { runPipeline, stages } from "./pipeline/index.js";
-import type { Recap, RecapOptions, RecapStatus, RecapSummary, RecapView } from "./recap.js";
+import type { Recap, RecapOptions, RecapScope, RecapStatus, RecapSummary, RecapView } from "./recap.js";
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
 import { WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
@@ -141,6 +142,23 @@ export async function serve(): Promise<void> {
   const access = await Access.open(recappHome(), host, port);
   const ask = askRoutes({ store, host, port });
 
+  async function begin(session: SessionRef, options: RecapOptions, scope: RecapScope | null = null): Promise<Recap> {
+    const adapter = adapterFor(session.agent);
+    if (!adapter) throw new HttpError(400, "Unknown agent");
+    const recap = store.create(
+      session,
+      options,
+      stages.map((stage) => stage.name),
+    );
+    if (scope) recap.scope = scope;
+    await store.save(recap);
+    preparing.add(recap.id);
+    void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated)).finally(() => preparing.delete(recap.id));
+    return recap;
+  }
+
+  const changes = changeRoutes({ store, ask, access, baseUrl, port, startRecap: begin, preparing: (id: string) => preparing.has(id) });
+
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", "http://recapp.local");
     const path = url.pathname;
@@ -157,16 +175,7 @@ export async function serve(): Promise<void> {
       const body = await readJson(req);
       const session = await sessionFrom(body);
       const options = optionsFrom(body);
-      const adapter = adapterFor(session.agent);
-      if (!adapter) throw new HttpError(400, "Unknown agent");
-      const recap = store.create(
-        session,
-        options,
-        stages.map((stage) => stage.name),
-      );
-      await store.save(recap);
-      preparing.add(recap.id);
-      void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated)).finally(() => preparing.delete(recap.id));
+      const recap = await begin(session, options);
       return sendJson(res, 201, { id: recap.id, url: access.link(`${baseUrl}/r/${recap.id}`) });
     }
 
@@ -195,6 +204,7 @@ export async function serve(): Promise<void> {
     }
 
     if (await ask(req, res)) return;
+    if (await changes(req, res)) return;
 
     if (method === "GET" && !path.startsWith("/api/")) {
       const file = await webFile(WEB_ROOT, path).catch((error: unknown) => {

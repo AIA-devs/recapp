@@ -9,6 +9,7 @@ import { checkAccess } from "./access.js";
 import { automaticProblems, withAutomaticTurns } from "./automatic.js";
 import { checkAsk } from "./ask.js";
 import { checkAskUi } from "./ask-ui.js";
+import { checkChanges } from "./changes.js";
 import { recapProblems, recapWarnings } from "./checks.js";
 import { checkLive } from "./live.js";
 import { checkLiveAsk, checkLiveUi } from "./live-ui.js";
@@ -47,6 +48,7 @@ const { values } = parseArgs({
     "fresh-thread": { type: "boolean", default: false },
     timeout: { type: "string", default: "15" },
     language: { type: "string" },
+    "new-recap": { type: "boolean", default: false },
   },
 });
 
@@ -347,6 +349,7 @@ async function main(summary: Summary): Promise<void> {
     problems.push(...(await checkAsk(recapp.url(""), recap, log)));
     problems.push(...(await checkLiveAsk(recapp.url(`/r/${id}`), recapp.url(`/api/recaps/${id}/live`), recap, screensDir, summary.screenshots, log)));
     problems.push(...(await checkAccess(recapp.port, home, id, log)));
+    problems.push(...(await checkChanges({ base: recapp.url(""), home, recap, cwd: thread.cwd, screensDir, screenshots: summary.screenshots, newRecap: values["new-recap"] === true, log })));
   } catch (error) {
     const signal = stoppingSignal();
     if (signal) problems.push(`Stopped by ${signal}`);

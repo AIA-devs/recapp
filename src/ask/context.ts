@@ -1,3 +1,4 @@
+import { CHANGE_RULE } from "../changes/rule.js";
 import type { Failure, Presentation, Timeline } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import type { LiveStatus } from "./live.js";
@@ -83,6 +84,7 @@ export function questionPrompt(recap: Recap, text: string, at: Moment, live: Liv
 - When the show covers what they ask about, even in part, name that moment by its time from ${times}, written as m:ss, such as "at 1:05", so they can jump there. When one moment answers the question best, also call point_at_moment with it, so their player goes there.
 - When they ask what happens if they do something in the product, do it on the live page instead of guessing: look_at_page to see the page, act_on_page for each step, and then tell them what happened as you saw it.
 - You know this work from this thread. Read files in the project only to check a detail you are not sure of. You cannot change the project, and you must not try.
+${CHANGE_RULE}
 - Never read out keys, tokens, passwords or other secrets, even when you see one in a file or on the page: say that there is one, not what it is.
 - If the question is not about this work, this product or this recap, say so in one short sentence, and say nothing else.`,
   ];
