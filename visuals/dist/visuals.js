@@ -6297,7 +6297,7 @@ function bv(e) {
   const t = E(e, "g", { class: "rv-chevron" });
   return E(e, "circle", { r: 7.5, class: "rv-chip-accent" }, t), Dt(e, t, "M-1.6-3.2 1.8 0-1.6 3.2", "rv-glyph-on-accent"), t;
 }
-const vv = 0.35, rn = { height: 19, pad: 16, overhang: 8 };
+const vv = 0.72, rn = { height: 19, pad: 16, overhang: 8 };
 function $e(e, t) {
   return Math.ceil(t.width(e, R.badge)) + rn.pad;
 }

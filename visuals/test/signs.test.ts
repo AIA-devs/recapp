@@ -15,7 +15,7 @@ describe("the viewer's signs", () => {
     r.host.frame();
     expect(r.viz.getSelection()?.items[0]?.state.emphasis).toBe("dimmed");
     const node = r.container.querySelector('.rv-node[data-id="web"]');
-    expect(Number(node?.getAttribute("opacity"))).toBeCloseTo(0.35, 2);
+    expect(Number(node?.getAttribute("opacity"))).toBeCloseTo(0.72, 2);
     const signs = visible(r, ".rv-sign");
     expect(signs.length).toBe(1);
     expect(signs[0]?.getAttribute("opacity")).toBeNull();
