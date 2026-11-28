@@ -28,7 +28,8 @@ To recap a thread:
 1. In the Claude Code thread you want to look back on, type `/recapp`.
 2. The agent runs `recapp start` and gives you a link such as `http://localhost:4821/r/1a2b3c4d`. Open it in your browser. The page follows the preparation by itself: the agent's thread has to finish its turn first, then a copy of the thread reads it. On a long thread, reading takes ten minutes or more, and the page shows how long each step has been running.
 3. When it is ready, the show plays like a video: the narration tells what you asked for and what you got, and the screen shows the real product, with a cursor clicking through it, or a diagram where there is nothing to click. The narration is spoken when a voice is set up (see [Voice](#voice)). The show goes straight on from one point to the next after a pause of two seconds, and stops only at its end or when you pause, ask or use the live page; Space plays and pauses, and the timeline seeks.
-4. Beside it, the Brief tab lists each thing you asked for with its status (done, done differently, partly done, not done, not checked), what was decided without you, how to run the result, and the risks. The Ask tab takes questions about the work at any moment of the show.
+4. The page shows the product first: the stage takes the whole window, and the panel with the text is closed. The button at the right end of the controls pulls it out like a sidebar and pushes it back; at phone width it covers the page and closes with its own button. In it, the Brief tab lists each thing you asked for with its status (done, done differently, partly done, not done, not checked), what was decided without you, how to run the result, and the risks; the Ask tab holds every question and answer and a field to type one; the Changes tab holds what you asked to be different.
+5. You can talk to it. With a voice set up, the microphone beside the controls listens: just ask, the show pauses the moment you start, and the answer is spoken and shown where the captions are (see [Talking to the recap](#talking-to-the-recap)).
 
 Your thread is not changed: RECAPP works on a copy of it. Recaps stay in `~/.recapp`, and `recapp status` lists them.
 
@@ -87,7 +88,36 @@ RECAPP speaks the narration with ElevenLabs and keeps every recording, so a sent
 | `RECAPP_VOICE` | not set | `off` turns the voice off, `fake` uses a tone of the right length instead of ElevenLabs, for tests. |
 | `RECAPP_VOICE_ID` | the chosen voice | An ElevenLabs voice id that wins over the choice in the page. |
 | `RECAPP_VOICE_MODEL` | `eleven_flash_v2_5` | The model that speaks. |
-| `RECAPP_TRANSCRIBE_MODEL` | `scribe_v2` | The model that turns spoken questions into text. |
+| `RECAPP_TRANSCRIBE_MODEL` | `scribe_v3` | The model that turns spoken questions into text. |
+| `RECAPP_VOICE_ANSWER_CHARS` | `1500` | How many characters of one answer are spoken at most. It can only be lowered. |
+| `RECAPP_VOICE_DEBUG` | not set | `1` keeps the last ten recordings of the viewer's speech, each with its transcript, the language and the expected words that were sent, in `voice/heard/` in the RECAPP home, so a wrong transcript can be examined. Off by default: nothing the viewer says is kept. |
+
+## Talking to the recap
+
+With a voice set up, the viewer talks to the copy of the thread instead of typing. The same ElevenLabs key is used in both directions, and it never reaches the browser: the page talks only to RECAPP.
+
+- **The microphone** is the small round button at the right of the controls. A ring around it moves with the level of your voice, and the word beside it says what is happening: Listening, Hearing you, Transcribing, Thinking, Answering, Muted, No microphone. While the copy works, the word says what it is doing: Checking the code, Trying it on the page, Writing down your change.
+- **Hands-free by default.** The microphone is open all the time, with the browser's echo cancellation, noise suppression and gain control on. The moment you start to speak the show pauses, and that moment is the moment of your question. When you stop for about a second, the recording goes to RECAPP, which has it transcribed and asks the copy. Speaking while an answer plays stops the answer and starts a new question.
+- **One line of text, where the captions are.** While the show plays it shows the captions. When you have spoken it shows your words, marked as yours. The answer takes their place sentence by sentence, each word appearing as it is spoken. A change you asked for shows for a moment as "Noted: …" when the copy has put it on the list. There is never a list in that line: the whole history is in the Ask tab of the panel.
+- **After the answer** the show goes on by itself about two seconds later, from the start of the sentence it was left in. It stays where it is when the copy pointed you at a moment of the show or did something on the live page, and when you speak again; the "Back to the show" control beside the player's controls takes you back.
+- **What is spoken.** The answer is spoken sentence by sentence while it is still being written, through the same cache of recordings as the narration. Formatting marks, code blocks and addresses are not read out, a moment such as 0:29 is said in words ("at twenty-nine seconds"), and at most 1,500 characters of one answer are spoken; the rest is in the Ask tab. If the voice fails, the answer is still written.
+- **Settings** are at the top of the pulled-out panel. The switch "Hands-free microphone" turns listening off: then the microphone listens only while you hold the small button, or the V key, and sends what it heard when you let go. "Mute" closes the microphone altogether; in hands-free mode a click on the small button does the same.
+- **Your own sound does not ask questions.** While the narration or an answer is sounding, a sound has to be about three times louder and last longer to count as speech. With loudspeakers in a loud room, use headphones or the held mode.
+- **Transcription** is told the language of the recap and the recap's own words (the names on the pages the show clicks, the titles of the points and of the recap), so product names come out right. ElevenLabs charges a surcharge of 20% for such expected words.
+
+A browser opens the microphone only for an address it treats as secure. `http://localhost:4821` is one. An address like `http://my-server:4821` is not, and the microphone button then says "No microphone"; a click on it opens the panel, which says why. Three ways out:
+
+- serve RECAPP over https (a proxy or a tunnel with a certificate, see [Access from other machines](#access-from-other-machines));
+- open it as localhost through an ssh tunnel: `ssh -L 4821:localhost:4821 <server>`, then `http://localhost:4821`;
+- in Chrome, add the address to `chrome://flags/#unsafely-treat-insecure-origin-as-secure` and restart Chrome.
+
+Without a microphone, or without a voice key, everything else works: the show, the panel, typed questions and change requests.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/recaps/:id/voice` | `{ provider, speak, transcribe }`: which voice service is set up, if any. |
+| `POST /api/recaps/:id/voice/transcribe` | The body is one recording (`audio/wav`, `audio/webm`, `audio/mp4` or `audio/ogg`, at most 2 MB); the answer is `{ text, language }`. 409 without a voice service, 413, 415, and 429 beyond twelve a minute per recap. |
+| `POST /api/recaps/:id/questions` with `"spoken": true` | The answer is also spoken: the event stream carries `speech` (`{ id, index, file, durationMs, text, words }`) for each sentence and `activity` (`{ id, kind }`) when the copy starts a tool call, and the question keeps its `speech`. |
 
 ## Access from other machines
 
@@ -106,7 +136,9 @@ npm run e2e
 
 `npm run build` compiles the local process into `dist/` and builds the web app from `web/` into `dist/web/`, which the local process serves at `/` and `/r/<id>`. `npm test` builds everything and runs the unit tests. `npm run e2e` runs the whole pipeline on a real Claude Code thread that builds a feature in the demo project. See [demo/README.md](demo/README.md).
 
-`npm run e2e` recaps a copy of the demo thread with two turns the person did not write added to it, a delegated task's report and a scheduled prompt, and fails if either reaches the brief. `npm run e2e` runs RECAPP with the fake voice: it checks that every line of narration has a recording, that the timeline is the sum of the recordings, beats and pauses, that the show plays through every point, that the sound stays within 150 ms of the clock after play, pause, seeking and a point change, that narrating the same show again asks for nothing new, and that a voice switch and back gives other recordings and then the first ones from the cache. `npm run e2e:voice` (the same as `npm run e2e -- --voice real`) is the only check that calls ElevenLabs: it speaks one sentence of 76 characters through `recapp narrate` and the recordings route, with the key from `~/.recapp/elevenlabs.key` or `ELEVENLABS_API_KEY`.
+`npm run e2e` recaps a copy of the demo thread with two turns the person did not write added to it, a delegated task's report and a scheduled prompt, and fails if either reaches the brief. `npm run e2e` runs RECAPP with the fake voice: it checks that every line of narration has a recording, that the timeline is the sum of the recordings, beats and pauses, that the show plays through every point, that the sound stays within 150 ms of the clock after play, pause, seeking and a point change, that narrating the same show again asks for nothing new, and that a voice switch and back gives other recordings and then the first ones from the cache. `npm run e2e:voice` (the same as `npm run e2e -- --voice real`) is the only check that calls ElevenLabs, with the key from `~/.recapp/elevenlabs.key` or `ELEVENLABS_API_KEY`, and it speaks fewer than 300 characters in all: one sentence of 76 characters through `recapp narrate` and the recordings route; then, on a recap prepared without a voice, a question of 52 characters is spoken, its word times are compared with its text, the recording is sent back through the transcription route, and the transcript is asked as a spoken question whose answer may speak at most 150 characters.
+
+The voice conversation is checked in `npm run e2e` with the fake voice and Chromium's fake microphone, which plays a sound file once as if someone spoke: the sound pauses the show and becomes a question at the moment it began; the subtitles line shows the transcript and then the answer word by word; the parts of the speech arrive in order and are played; the show goes on, or stays where the copy put the viewer; a spoken change request is announced on the microphone and noted in the line; with hands-free off nothing is recorded until the button or the V key is held; the sound of the answer does not start a question; and the routes refuse a request from another machine without the key, a recording that is too large or of the wrong type, and the thirteenth in a minute. The detector of speech, the WAV writer, the cutting of an answer into sentences and the state of the microphone are plain logic in `src/voice/` with unit tests.
 
 `npm run e2e:install` installs the skill into a temporary project, runs Claude Code there headlessly with the prompt `/recapp` and a stand-in `recapp` on the PATH, and fails unless the skill made it run `recapp start` from inside the session.
 
