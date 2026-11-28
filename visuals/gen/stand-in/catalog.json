@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "name": "flow",
+      "summary": "Things that send requests, jobs or data to each other: services, workers, queues, databases, caches, outside APIs, or the functions inside one component, with packets moving along the arrows and drill-down into a node. Not for the exact order of a back-and-forth between a few parties (sequence), one line of stages (pipeline) or row values (table)."
+    },
+    {
+      "name": "sequence",
+      "summary": "The order of calls and replies between two to six parties, read top to bottom: a protocol, a login or token exchange, a handshake, a retry, a race between two callers. Not for many components at once or for where data is stored (flow)."
+    },
+    {
+      "name": "pipeline",
+      "summary": "One thing moving through stages in a fixed order without branches, optionally in lanes for who does each stage: the life of a job, the stages of handling a request, a build or a rollout. Not for branching processes or several things moving at once (flow)."
+    },
+    {
+      "name": "table",
+      "summary": "Rows and values before and after, changed step by step with inserts, updates, deletes and new columns: a migration, a backfill, a fix that changes stored data, or a few options compared side by side. Not for how components talk to each other (flow)."
+    }
+  ]
+}

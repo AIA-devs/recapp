@@ -1,0 +1,14 @@
+{
+  "name": "auth-pkce",
+  "kind": "auth or protocol flow",
+  "repo": "https://github.com/jaredhanson/passport-oauth2",
+  "change": {
+    "title": "Support PKCE",
+    "url": "https://github.com/jaredhanson/passport-oauth2/pull/69",
+    "base": "a9480960be04ac5312f9eae2a6d06d0e8d0e5dda",
+    "head": "31e656cacfb5dfcce4b148b046117e3f349a2cda",
+    "depth": 14
+  },
+  "asked": "Add PKCE to the OAuth 2.0 strategy, so that a stolen authorization code alone cannot be exchanged for a token. Make it opt-in, with both plain and S256.",
+  "done": "This PR adds support for PKCE (https://tools.ietf.org/html/rfc7636), which provides a method for binding an authorization request and token request together independent of the response to the authorization request itself (as the authorization code does). For, should that response be stolen, there is nothing preventing an adversary from successfully executing the token exchange themselves. This is particularly relevant for public clients, but is generally an additional security measure. The PKCE support can be trigged by incorporation of a `pkceMethod` flag during configuration of the strategy, with possible values of\n\n- `plain`\n- `S256`\n\nThe latter is greatly preferred, and authorization servers supporting PKCE are not required to support the former."
+}
