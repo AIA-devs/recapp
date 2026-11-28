@@ -67,7 +67,7 @@ export function Player({ entry, start }: { entry: SceneEntry; start: Ref | null 
 
   useEffect(() => {
     if (!transport) return;
-    const wanted = start && start.scene === entry.id ? start : null;
+    const wanted = start && start.scene === entry.id && start.step > 0 ? start : null;
     const index = wanted ? Math.min(wanted.step, transport.steps.length) - 1 : (entry.showStep ?? -1);
     transport.settle(index);
     if (wanted && wanted.ms !== null && index >= 0) transport.seek(wanted.ms);
@@ -75,8 +75,10 @@ export function Player({ entry, start }: { entry: SceneEntry; start: Ref | null 
   }, [transport, start, entry]);
 
   useEffect(() => {
-    if (mounted) mounted.viz.setMotion(motion);
-  }, [mounted, motion]);
+    if (!mounted) return;
+    mounted.viz.setMotion(motion);
+    if (transport && !transport.playing && transport.step >= 0) transport.seek(transport.time());
+  }, [mounted, transport, motion]);
 
   useEffect(() => {
     if (transport && transport.rate !== view.rate) transport.setRate(view.rate);
