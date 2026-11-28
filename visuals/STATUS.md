@@ -103,6 +103,7 @@ Answered by the core on 2026-11-27 at 22:10 UTC in `docs/PLAN.md` on `core`, wit
 
 ## Deviations from the plan
 
+- 2026-11-28 08:33: work on the library is paused at Ivan's word while he discusses what comes next. Stopped where they stood: the engine's last round (the placement of groups and the fixes of the last picture review, uncommitted), V2's review fixes, and the templates `states` and `timeline`. What is pushed is unchanged: four templates in the build, three of them accepted.
 - 2026-11-28 05:11: Ivan asked for a simpler review, because the full loop took too long. From now on one reviewer and one round per delivery, then the orchestrator checks the fix and accepts; `visuals/PLAN.md` version 4, section 3. V2 is started before V1 is accepted, like the templates.
 - 2026-11-28 05:07: the templates `sequence`, `pipeline` and `table` are being built before V1 is accepted, on Ivan's word this morning. This departs from "nothing is built on unreviewed work"; the engine has passed three review rounds, and each template builder lists what it had to touch outside its own folder. Four code tasks run at once instead of three.
 - 2026-11-27 21:00 to 21:52: `izhukau` had no write access to `akireev13/recapp`. Access exists since about 21:54; first push at 21:57.
