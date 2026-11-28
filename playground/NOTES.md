@@ -175,6 +175,35 @@ When the viewer asks the agent "tell me about this component", the agent selects
 
 **What the product's agent does** (platform): for a node with `inside` that the viewer asks about, `viz.open(id)`; for anything else `viz.select([id])` then `viz.point([id], { zoom: true })`; when the show goes on, `mounted.goTo(step, { animate: false })` with the current step, or `viz.clearPoint()`, `viz.open(null)` and `viz.clearSelection()` to put the picture back without a step change.
 
+### Going into a node in the view moves as the show does: 800 ms (2026-11-28)
+
+Ivan: going into a node jumps; he wants to see the way in. Built on this branch in `visuals/src/runtime/viewer.ts`, tests in `visuals/test/view-motion.test.ts`, frame strips with `playground/scripts/strip.ts`.
+
+**What the jump was.** The viewer's way in and out already drew the same movement as the step's `open` action (3.8: outer objects fade and the node's body turns into its frame in the first half, the inner objects fade in in the second, the camera on the curve of 3.8), but in 400 ms instead of 800, and its clock started at the click. Under a controlled clock every way in and out was a movement, not a cut. In real time it read as one. The first frame after the click costs the browser 60 to 170 ms (attributes, style and paint of the opening level; measured on this machine), and nothing changed on screen in that time. The next frame then drew a movement already a fifth to two fifths done, which is most of its first half. So the node never visibly grew: the picture went from the small node to a large empty frame, then to the contents. The show's own way in takes 800 ms, so a first frame of that cost is a much smaller share of it, and the strip of it shows the node growing. The show's `open` does not cut, and nothing in it changed: no step timing, no `minMs`.
+
+**What it is now.** Opening and closing a node in the view, by a click, Enter or Space, Backspace, the back control, a double-click on empty space, `viz.open(id)`, `viz.open(null)`, and `point` or `clearPoint` when they open or close a node, take 800 ms of real time, the duration of the `open` action. They move exactly as that action does, and the camera moves over the same 800 ms on the same curve. The clock of the movement starts at the first frame drawn after the change, not at the gesture, so the first frame shows where the movement begins. A way out that interrupts a way in, or the reverse, turns the movement around from where it is and takes the time already spent. Any other interruption starts the new movement from the picture of the last target. A step change or a `seek` to another step ends it at once (11, `setStep`). With reduced motion the end is drawn at once, as before. Pan, zoom, `fit`, `point` without opening, and the return of `setStep(viz.step)` keep their 400 ms. `select`, `place`, `interact` and `onSelect` fire at the gesture or the call, as before, so the selection and the place are true from the first moment of the movement. Escape clears the selection and does not leave a node (section 10), so it has no movement.
+
+Proposed sentences:
+
+- **Section 5, "The viewer"**, last sentence: "Both moves take 400 ms of real time." becomes "Opening and closing a node in the view move as the `open` action does (3.8): they take 800 ms of real time, counted from the first frame drawn after the gesture or the call, and the camera moves with them over the same 800 ms on the same curve. A move that goes back to where an unfinished move came from turns that move around and takes the time it had spent. A step change ends a move at once. With reduced motion the end is drawn at once."
+- **Section 10, "The view"**, add: "What `point`, `clearPoint` and `open` open or close in the view moves as section 5 says for the viewer."
+- **Section 11, the table of members**, row of `viz.open` proposed above: "the camera fits it in 400 ms of real time" becomes "it opens and the camera fits it as the viewer's click does (section 5)".
+
+### Text is measured as the page draws it; a callout's dot stays off the label (2026-11-28)
+
+Ivan, in the product's player (dark), on the demo's sequence "A drop-off text goes through the outbox", last step: the callout "No pacing: in a burst its own tries hit the 2 s limit" ran about one word past the right edge of its bubble, and the dot at the end of its leader sat on the label `sendSms`.
+
+The cause of the first: the library wrapped and sized every text with widths from a canvas (`measureText` with the font `system-ui, …`), and drew it as SVG text. On macOS a canvas can resolve `system-ui` to another face than the page does (a known browser fault; Firefox bug 2020917 is one record of it), so the drawn text was about 10 % wider than measured. Not only callouts: head labels, badges, message and edge labels, the step title and the hover note all used the same widths. The playground on this Linux machine does not show it, because canvas and page both resolve the font to DejaVu Sans; it shows it when the canvas is made to resolve to another face.
+
+Built on the branch `fix-callout-text-fits`: each visual measures text in a hidden SVG `text` inside its own root, with the same font, so a width is what that page draws, whatever font the page gives. When that text cannot be measured (the root not in the page, or not rendered) the canvas measure is used and the value is not kept. The anchor of a message label (sequence) and of an edge label (flow) is now the label's box with its change mark, 4 px larger on every side, as the table already did for its labels, so the leader's dot ends outside the text.
+
+Against `visuals/SPEC.md` 0.31 these sentences would have to change:
+
+- **Section 11, Lifecycle**: "Text measurement does not depend on the container being visible." becomes "Text is measured as the page draws it, in the visual's own SVG. While the container is not rendered (for example `display: none`) the library measures with a canvas instead; a picture laid out then may be off by the difference between the two until it is laid out again."
+- **Section 13, the callouts point**: after "and their leaders cross no text" add "; the dot at the end of a leader lies on no text, and when the callout points at a label, it ends outside the label."
+
+Not done: a visual mounted into a container that is not rendered keeps the canvas widths for its node and head labels until a resize lays it out again (callouts are measured when drawn, so they are always right). The product's page needs no change for this fix.
+
 ## Found while building the playground
 
 None yet.

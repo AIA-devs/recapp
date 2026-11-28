@@ -1,3 +1,4 @@
+import { HUD } from "../../render/hud-layout.js";
 import type { CameraRegion } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
 import type { CameraState, Cover, Framing, Obstacles, Outline, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
@@ -335,8 +336,7 @@ export class SequenceView implements SceneView<SequenceFrame> {
     const state = this.state(at.step);
     const label = view.labelRect(state.objects.get(id)?.status);
     const mid = view.line.geometry.mid;
-    const markRoom = view.placed.label.markRoom;
-    return label ? { ...label, x: label.x + markRoom, width: Math.max(1, label.width - markRoom) } : { x: mid.x - 5, y: mid.y - 5, width: 10, height: 10 };
+    return label ? inflate(label, HUD.textAnchorRoom) : { x: mid.x - 5, y: mid.y - 5, width: 10, height: 10 };
   }
 
   obstacles(step: number): Obstacles {
