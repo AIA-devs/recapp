@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "review-stage-named-start",
+  "template": "pipeline",
+  "title": "A CI run whose stages are called start and end",
+  "item": "Run 88",
+  "stages": [
+    {"id": "start", "label": "Start the runner"},
+    {"id": "test", "label": "Run the tests"},
+    {"id": "end", "label": "End the run", "sublabel": "upload the logs"}
+  ],
+  "steps": [
+    {"say": "The runner starts.", "at": "start"},
+    {"say": "The tests run.", "at": "test"},
+    {"say": "The run ends.", "at": "end"}
+  ]
+}

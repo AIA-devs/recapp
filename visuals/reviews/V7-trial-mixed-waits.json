@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "id": "trial-mixed-waits",
+  "template": "composition",
+  "title": "Trial: every kind of wait in one step",
+  "panels": [
+    {
+      "id": "system",
+      "template": "flow",
+      "direction": "right",
+      "nodes": [
+        {
+          "id": "admin",
+          "kind": "client",
+          "label": "Admin panel"
+        },
+        {
+          "id": "api",
+          "kind": "service",
+          "label": "Refunds API"
+        },
+        {
+          "id": "db",
+          "kind": "database",
+          "label": "Postgres"
+        },
+        {
+          "id": "cache",
+          "kind": "cache",
+          "label": "Refund cache",
+          "hidden": true
+        }
+      ],
+      "edges": [
+        {
+          "from": "admin",
+          "to": "api",
+          "label": "refund"
+        },
+        {
+          "from": "api",
+          "to": "db",
+          "label": "writes"
+        },
+        {
+          "from": "api",
+          "to": "cache",
+          "label": "mirror"
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "template": "table",
+      "tables": [
+        {
+          "id": "refunds",
+          "label": "refunds",
+          "columns": [
+            {
+              "id": "id",
+              "label": "id",
+              "align": "right"
+            },
+            {
+              "id": "status",
+              "label": "status"
+            }
+          ],
+          "rows": [
+            {
+              "id": "r1",
+              "cells": {
+                "id": 7,
+                "status": "succeeded"
+              }
+            },
+            {
+              "id": "r2",
+              "cells": {
+                "id": 8,
+                "status": "failed"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "say": "The refunds API keeps one row per refund.",
+      "tie": [
+        {
+          "from": "db",
+          "to": "refunds"
+        }
+      ]
+    },
+    {
+      "say": "A refund goes to Postgres, and the new cache gets a copy of the table.",
+      "show": [
+        "cache"
+      ],
+      "send": [
+        {
+          "path": [
+            "admin",
+            "api",
+            "db"
+          ],
+          "label": "refund 1042"
+        },
+        {
+          "path": [
+            "api",
+            "cache"
+          ],
+          "label": "copy",
+          "tone": "data",
+          "with": "previous"
+        }
+      ],
+      "set": {
+        "db": {
+          "badge": "+1 row"
+        },
+        "refunds": {
+          "badge": "cached"
+        }
+      },
+      "apply": [
+        {
+          "table": "refunds",
+          "update": "r2",
+          "cells": {
+            "status": "retried"
+          }
+        },
+        {
+          "table": "refunds",
+          "insert": {
+            "id": "r3",
+            "cells": {
+              "id": 9,
+              "status": "pending"
+            }
+          }
+        }
+      ],
+      "callout": [
+        {
+          "at": "refunds#r3",
+          "text": "The new refund"
+        }
+      ],
+      "tie": [
+        {
+          "from": "api->db",
+          "to": "refunds#r3"
+        },
+        {
+          "from": "cache",
+          "to": "refunds"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "webhook-signature-code",
+  "template": "flow",
+  "title": "The payment webhook checks its signature",
+  "summary": "The webhook handler now refuses calls that are not signed by the payment provider; the handler opens to show the new check in its code.",
+  "direction": "right",
+  "nodes": [
+    {"id": "provider", "kind": "external", "label": "Payment provider", "note": "Calls the webhook when a payment succeeds, and signs every call with a shared secret."},
+    {"id": "forger", "kind": "user", "label": "Someone else", "hidden": true, "note": "Anyone who knows the webhook address and sends a made-up payment event."},
+    {"id": "hooks", "kind": "service", "label": "Webhook handler", "sublabel": "POST /hooks/payment", "change": "changed", "note": "Receives payment events and marks orders as paid.", "ref": [{"file": "hooks/src/payment.ts", "line": 14, "symbol": "handlePayment"}], "inside": {
+      "template": "code",
+      "panes": [
+        {
+          "id": "payment-ts",
+          "label": "hooks/src/payment.ts",
+          "sublabel": "handlePayment",
+          "start": 14,
+          "change": "changed",
+          "ref": [{"file": "hooks/src/payment.ts", "line": 14, "symbol": "handlePayment"}],
+          "lines": [
+            "export async function handlePayment(req: Request) {",
+            {"id": "check", "label": "signature check", "change": "added", "hidden": true, "note": "Refuses the call unless its signature matches the body and the shared secret.", "lines": [
+              {"id": "sig", "text": "  const sig = req.headers[\"x-signature\"]"},
+              {"id": "verify", "text": "  if (!verify(req.rawBody, sig, SECRET)) {"},
+              {"id": "reject", "text": "    return new Response(null, { status: 401 })"},
+              "  }"
+            ]},
+            {"id": "parse", "text": "  const event = JSON.parse(req.rawBody)"},
+            {"id": "mark-paid", "text": "  await orders.markPaid(event.orderId)"},
+            "  return new Response(null, { status: 200 })",
+            "}"
+          ]
+        }
+      ]
+    }},
+    {"id": "db", "kind": "database", "label": "Postgres", "sublabel": "orders", "note": "Where an order is marked as paid."}
+  ],
+  "edges": [
+    {"from": "provider", "to": "hooks", "label": "POST"},
+    {"from": "forger", "to": "hooks", "label": "POST", "hidden": true},
+    {"from": "hooks", "to": "db", "label": "UPDATE"}
+  ],
+  "steps": [
+    {"part": "Before", "say": "The payment provider tells the shop that an order is paid by calling the webhook handler, which marks the order as paid in Postgres.", "send": [{"path": ["provider", "hooks", "db"], "label": "paid: 1041"}]},
+    {"say": "The handler trusted every call. Anyone who knew its address could mark an order as paid without paying.", "show": ["forger", "forger->hooks"], "send": [{"path": ["forger", "hooks", "db"], "label": "paid: 1042", "tone": "error"}], "set": {"db": {"badge": "1042 paid"}}, "focus": ["forger", "hooks", "db"]},
+    {"part": "Inside the handler", "say": "Inside the handler, the code read the event and marked the order as paid, with nothing checked first.", "open": "hooks", "focus": ["parse", "mark-paid"]},
+    {"say": "The fix adds a signature check before anything else. The provider signs every call with a secret that only it and the shop know.", "show": ["check"], "focus": ["check"]},
+    {"say": "A call without a valid signature is turned away at once, before the event is even read.", "focus": ["verify", "reject"], "callout": [{"at": "reject", "text": "401, and nothing is written"}]},
+    {"part": "After", "say": "Back outside, a forged call now stops at the handler, and the order stays unpaid.", "open": null, "send": [{"path": ["forger", "hooks"], "label": "paid: 1042", "tone": "error"}], "set": {"hooks": {"badge": "401"}, "db": {"badge": null}}, "focus": ["forger", "hooks"]},
+    {"say": "The provider's own calls carry a valid signature, so real payments still go through.", "send": [{"path": ["provider", "hooks", "db"], "label": "paid: 1043"}], "set": {"hooks": {"badge": null}, "db": {"badge": "1043 paid"}}, "focus": ["provider", "hooks", "db"]}
+  ]
+}

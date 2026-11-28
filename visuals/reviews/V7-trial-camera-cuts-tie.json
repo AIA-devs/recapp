@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "id": "trial-camera-cuts-tie",
+  "template": "composition",
+  "title": "Trial: the camera fits the code while the flow moves",
+  "panels": [
+    {
+      "id": "system",
+      "template": "flow",
+      "direction": "down",
+      "nodes": [
+        {
+          "id": "queue",
+          "kind": "queue",
+          "label": "Events"
+        },
+        {
+          "id": "mailer",
+          "kind": "worker",
+          "label": "Mailer"
+        },
+        {
+          "id": "provider",
+          "kind": "external",
+          "label": "Email service"
+        }
+      ],
+      "edges": [
+        {
+          "from": "queue",
+          "to": "mailer",
+          "label": "consume",
+          "style": "async"
+        },
+        {
+          "from": "mailer",
+          "to": "provider",
+          "label": "send"
+        }
+      ]
+    },
+    {
+      "id": "source",
+      "template": "code",
+      "panes": [
+        {
+          "id": "mailer-ts",
+          "label": "worker/src/mailer.ts",
+          "start": 22,
+          "lines": [
+            "export async function sendConfirmation(order: Order) {",
+            {
+              "id": "old-send",
+              "text": "  await provider.send(order.email, body(order))"
+            },
+            {
+              "id": "retry",
+              "label": "retry loop",
+              "change": "added",
+              "hidden": true,
+              "lines": [
+                "  for (let attempt = 1; attempt <= 3; attempt++) {",
+                {
+                  "id": "try-send",
+                  "text": "    try { return await provider.send(order.email, body(order)) }"
+                },
+                {
+                  "id": "wait",
+                  "text": "    catch (err) { await sleep(backoff(attempt)) }"
+                },
+                "  }"
+              ]
+            },
+            "}"
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "say": "This is the function the mailer runs.",
+      "show": [
+        "retry"
+      ],
+      "tie": [
+        {
+          "from": "mailer",
+          "to": "mailer-ts"
+        }
+      ]
+    },
+    {
+      "say": "When the email service fails, the mailer waits before it tries again.",
+      "camera": [
+        "source"
+      ],
+      "send": [
+        {
+          "path": [
+            "mailer",
+            "provider"
+          ],
+          "label": "attempt 1"
+        },
+        {
+          "path": [
+            "provider",
+            "mailer"
+          ],
+          "label": "failed",
+          "tone": "error"
+        }
+      ],
+      "focus": [
+        "mailer",
+        "wait"
+      ],
+      "tie": [
+        {
+          "from": "mailer",
+          "to": "wait"
+        }
+      ]
+    }
+  ]
+}
