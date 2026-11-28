@@ -93,7 +93,7 @@ function pointBlock(wanted: Wanted): string {
 
 export function fillPrompt(wanted: Wanted[], files: Map<string, string>, language: string | null): string {
   const templates = [...files.entries()].map(([name, file]) => `<template name="${name}">\n${file.trim()}\n</template>`).join("\n\n");
-  return `Now fill in the animated visuals you asked for. RECAPP draws each one beside the page, or alone when there is no page, and plays one step of it at each "show" beat.
+  return `Now fill in the animated visuals you asked for. RECAPP plays one step of each at its "show" beats, on the whole stage: from a "show" beat until the next "do" beat the visual takes the place of the page.
 
 The templates you picked, each with what it is for, the JSON Schema of its "data" and of one step, and an example:
 
