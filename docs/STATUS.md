@@ -20,7 +20,9 @@ Edited only by the core orchestrator. Times are UTC.
 
 Every stage except S3 is on `core`, and `main` is moved to the same commit. 673 unit tests pass.
 
-The end-to-end run on the final tree (fresh demo thread, 591 s) passed every check except one: at phone width the live page did not come up within 90 s after a tap on the page; the page was still in the show, waiting at the end of a point. The same check failed once before in the S8 worktree and passed in the other runs, including the last runs of the S7 and S8 branches. It is either a check that depends on timing or a real case where a tap on the page while the show waits at the end of a point does not go live. Open, to be looked at first.
+The end-to-end run on the final tree (fresh demo thread, 591 s) passed every check except one: at phone width the live page did not come up after a tap on the page. The S4b thread found a real fault, on phones only: about 13 ms after a tap the browser sends its own click to the same spot, and when the "Back to the show" button of the opening cover was under the finger, that click pressed it. Fixed at 05:30 (014c9b2): the frame cancels the browser's late click for taps it handles itself, the check no longer depends on timing, and a new step taps where the cover's Back sits. 674 unit tests, e2e 559 s with a fresh demo thread, one passing run.
+
+The process on port 4821 still runs the build from 04:55, without that fix; it is restarted on the new build when nobody is watching.
 
 Left open, none of them in the way of watching a recap:
 
