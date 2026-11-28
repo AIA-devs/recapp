@@ -18,6 +18,7 @@ const PHONE = { width: 390, height: 844 };
 const READY = '[data-testid="player"]:not([data-status="loading"])';
 const PLAY_PAUSE = '[data-testid="play"]';
 const SAMPLES = 3;
+const SETTLE_AFTER_MS = 900;
 const SAMPLE_EVERY_MS = 250;
 const DO_MS = 1200;
 const SAY_MIN_MS = 1500;
@@ -107,6 +108,7 @@ async function hear(page: Page): Promise<Heard> {
 }
 
 async function waitInsideClip(page: Page, clips: ClipMark[], settleMs: number, timeoutMs = 12_000): Promise<boolean> {
+  await page.waitForTimeout(SETTLE_AFTER_MS);
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const heard = await hear(page);
@@ -157,14 +159,14 @@ export async function checkNarration(context: NarrationContext): Promise<string[
     const loaded = await page.evaluate(() => document.querySelectorAll('[data-testid="narration"] audio').length);
     const files = new Set(clips.map((clip) => clip.file)).size;
     if (loaded !== files) problems.push(`The page loaded ${loaded} recordings for ${files} files`);
-    const controls = await page.evaluate(() => ({ mute: document.querySelector('[data-testid="mute"]') !== null, volume: document.querySelector('[data-testid="volume"]') !== null, voice: document.querySelector('[data-testid="voice"]') !== null }));
+    const controls = await page.evaluate(() => ({ mute: document.querySelector('[data-testid="mute"]') !== null, volume: document.querySelector('[data-testid="volume"]') !== null, voice: document.querySelector('[data-testid="narration-voice"]') !== null }));
     if (!controls.mute || !controls.volume || !controls.voice) problems.push(`The sound controls are not all there: ${JSON.stringify(controls)}`);
     const desktopShot = join(screensDir, "sound-desktop.png");
     await page.screenshot({ path: desktopShot });
     screenshots.push(desktopShot);
 
     const measure = async (what: string): Promise<void> => {
-      if (!(await waitInsideClip(page, clips, 450))) {
+      if (!(await waitInsideClip(page, clips, 300))) {
         const seen = await hear(page);
         problems.push(`After ${what} the show did not play inside a recording: ${seen.status} at ${seen.time} ms`);
         return;
@@ -229,7 +231,7 @@ export async function checkNarration(context: NarrationContext): Promise<string[
     await small.locator('[data-testid="mute"]').scrollIntoViewIfNeeded();
     const fit = await small.evaluate(() => {
       const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
-      return { width: document.documentElement.scrollWidth, mute: box('[data-testid="mute"]'), voice: box('[data-testid="voice"]') };
+      return { width: document.documentElement.scrollWidth, mute: box('[data-testid="mute"]'), voice: box('[data-testid="narration-voice"]') };
     });
     if (fit.width > PHONE.width) problems.push(`With the sound control the phone page scrolls sideways to ${fit.width} px`);
     for (const [name, rect] of [
@@ -255,26 +257,27 @@ function beatAt(timeline: Timeline, time: number): { pointIndex: number; beatInd
 
 async function switchVoice(page: Page, base: string, home: string, recap: Recap, timeline: Timeline, log: (line: string) => void): Promise<string[]> {
   const problems: string[] = [];
-  const [brian, matilda] = VOICES;
-  if (!brian || !matilda) return ["The voices are not offered"];
+  const brian = VOICES.find((voice) => voice.id === recap.narration?.voiceId);
+  const matilda = VOICES.find((voice) => voice.id !== recap.narration?.voiceId);
+  if (!brian || !matilda) return [`The recap is narrated in ${recap.narration?.voiceId}, which is not one of the offered voices`];
   const original = recap.narration?.clips ?? [];
 
   const choose = async (voiceId: string, name: string): Promise<{ recap: Recap; time: number; status: string; took: number } | null> => {
     const before = await fetchRecap(base, recap.id);
     const started = Date.now();
-    await page.selectOption('[data-testid="voice"]', voiceId);
+    await page.selectOption('[data-testid="narration-voice"]', voiceId);
     const changed = await page
       .waitForFunction(
         (old) => {
           const player = document.querySelector<HTMLElement>('[data-testid="player"]');
-          return document.querySelector('[data-testid="voice-status"]') === null && player?.dataset.status !== "loading" && JSON.stringify([...document.querySelectorAll<HTMLAudioElement>('[data-testid="narration"] audio')].map((audio) => audio.dataset.file)) !== old;
+          return document.querySelector('[data-testid="narration-voice-status"]') === null && player?.dataset.status !== "loading" && JSON.stringify([...document.querySelectorAll<HTMLAudioElement>('[data-testid="narration"] audio')].map((audio) => audio.dataset.file)) !== old;
         },
         JSON.stringify(before.narration?.clips.map((clip) => clip.file).filter((file, index, all) => all.indexOf(file) === index) ?? []),
         { timeout: 60_000 },
       )
       .then(() => true)
       .catch(() => false);
-    const problem = await page.locator('[data-testid="voice-problem"]').getAttribute("title").catch(() => null);
+    const problem = await page.evaluate(() => document.querySelector('[data-testid="narration-voice-problem"]')?.getAttribute("title") ?? null);
     if (!changed) {
       problems.push(`Choosing ${name} did not bring new recordings into the page${problem ? `: ${problem}` : ""}`);
       return null;
