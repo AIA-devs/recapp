@@ -7,6 +7,7 @@ import { TEXT } from "../src/render/fonts.js";
 import { titleInset } from "../src/render/hud-layout.js";
 import { estimateMeasure } from "../src/render/measure.js";
 import { createVizWithHost } from "../src/runtime/viz.js";
+import { boundMeasure } from "../src/templates/sequence/bound.js";
 import { estimateSequenceSize } from "../src/templates/sequence/budget.js";
 import { computeSequenceLayout, layoutAspect, MESSAGE, REFERENCE_ASPECT, type SequenceLayout } from "../src/templates/sequence/layout.js";
 import type { SequenceScene } from "../src/templates/sequence/types.js";
@@ -158,11 +159,47 @@ describe("the look of messages (section 13)", () => {
     viz.destroy();
   });
 
-  it("a label that crosses a lifeline has a cover under it, so no line runs through the text", () => {
-    const { container, viz } = mount(loginScene(), 1280, 720, 4);
-    const covers = [...container.querySelectorAll(".rv-msg-cover")].filter((el) => el.getAttribute("visibility") !== "hidden");
-    expect(covers).toHaveLength(11);
-    viz.destroy();
+  it("a message that crosses other lifelines has its label and its status glyph in one gap it crosses, never on a lifeline it does not join", () => {
+    for (const input of [loginScene(), sequenceFixture("limits-6x14"), sequenceFixture("combos"), sequenceFixture("long-text")]) {
+      const engine = sequenceEngine(input);
+      const layout = computeSequenceLayout(engine.model, estimateMeasure, REFERENCE_ASPECT);
+      const xs = [...layout.heads.values()].map((head) => head.x).sort((a, b) => a - b);
+      const pad = layout.style === "narrow" ? MESSAGE.narrowPad : MESSAGE.pad;
+      for (const placed of layout.messages.values()) {
+        if (placed.self || placed.gap === null) continue;
+        const left = xs[placed.gap] ?? 0;
+        const right = xs[placed.gap + 1] ?? 0;
+        expect(left).toBeGreaterThanOrEqual(Math.min(placed.from, placed.to) - 0.01);
+        expect(right).toBeLessThanOrEqual(Math.max(placed.from, placed.to) + 0.01);
+        expect(placed.route.mid.x).toBeCloseTo((left + right) / 2, 6);
+        for (const rect of [placed.route.label, placed.route.labelAside]) {
+          if (!rect) continue;
+          expect(rect.x, placed.id).toBeGreaterThanOrEqual(left + pad - 0.01);
+          expect(rect.x + rect.width, placed.id).toBeLessThanOrEqual(right - pad + 0.01);
+        }
+      }
+    }
+  });
+
+  it("a crossing message takes the gap next to its sender unless another gap it crosses is already wider", () => {
+    const scene = seqWith([{ at: "end" }]);
+    (scene["messages"] as Json[]).push({ id: "far", from: "web", to: "db", label: "x" }, { id: "back", from: "db", to: "web", label: "y" });
+    const engine = sequenceEngine(scene);
+    const layout = computeSequenceLayout(engine.model, estimateMeasure, REFERENCE_ASPECT);
+    const gapWidth = (gap: number) => {
+      const xs = [...layout.heads.values()].map((head) => head.x).sort((a, b) => a - b);
+      return (xs[gap + 1] ?? 0) - (xs[gap] ?? 0);
+    };
+    const far = layout.messages.get("far");
+    const back = layout.messages.get("back");
+    const widest = gapWidth(0) >= gapWidth(1) ? 0 : 1;
+    if (Math.abs(gapWidth(0) - gapWidth(1)) < 0.01) {
+      expect(far?.gap).toBe(0);
+      expect(back?.gap).toBe(1);
+    } else {
+      expect(far?.gap).toBe(widest);
+      expect(back?.gap).toBe(widest);
+    }
   });
 
   it("a call to itself is a loop on the lifeline with its label to the right", () => {
@@ -183,6 +220,7 @@ function layoutProblems(layout: SequenceLayout): string[] {
   const problems: string[] = [];
   const heads = [...layout.heads.entries()];
   const messages = [...layout.messages.values()];
+  const pad = layout.style === "narrow" ? MESSAGE.narrowPad : MESSAGE.pad;
   const labelRects = (m: (typeof messages)[number]): Rect[] => [m.route.label, m.route.labelAside].filter((r): r is Rect => r !== null);
   for (let i = 0; i < heads.length; i++) {
     for (let j = i + 1; j < heads.length; j++) {
@@ -208,7 +246,7 @@ function layoutProblems(layout: SequenceLayout): string[] {
     if (m.self) {
       const next = [...layout.heads.values()].map((h) => h.x).filter((x) => x > m.from).sort((a, b) => a - b)[0];
       if (next !== undefined && label.x + label.width + m.label.statusRoom > next) problems.push(`label of ${m.id} reaches the next lifeline`);
-    } else if (label.x < lo + MESSAGE.pad - 0.01 || label.x + label.width > hi - MESSAGE.pad + 0.01) problems.push(`label of ${m.id} is not between its lifelines`);
+    } else if (label.x < lo + pad - 0.01 || label.x + label.width > hi - pad + 0.01) problems.push(`label of ${m.id} is not between its lifelines`);
   }
   return problems;
 }
@@ -262,7 +300,7 @@ describe("section 13 and 3.9: readable at a glance, and the estimate agrees with
     viz.destroy();
   });
 
-  it.each(ALL)("%s: the drawn zoom at \"all\" is the one the estimate predicts", { timeout: 30000 }, (_name, load) => {
+  it.each(ALL)("%s: the drawn zoom at \"all\" is the one its layout predicts, and the estimate is a safe bound of it", { timeout: 30000 }, (_name, load) => {
     const input = load();
     const engine = sequenceEngine(input);
     const scene = engine.scene as SequenceScene;
@@ -272,14 +310,20 @@ describe("section 13 and 3.9: readable at a glance, and the estimate agrees with
     const { container, viz } = mount(input);
     expect(worldScale(container)).toBeCloseTo(predicted, 3);
     const estimate = estimateSequenceSize(scene);
-    const within = estimate.width <= 110 && estimate.height <= 60;
-    expect(within).toBe(TEXT.label.size * predicted >= PICTURE.minText - 1e-9);
+    if (estimate.width <= 110 && estimate.height <= 60) expect(TEXT.label.size * predicted).toBeGreaterThanOrEqual(PICTURE.minText - 1e-9);
     viz.destroy();
+  });
+
+  it("the bounding measure of the estimate is never narrower than the measure of the tests or the shared estimate", () => {
+    const texts = ["MW MW MW", "Payment provider", "POST /orders?id=42 {}", "ijl ,.'", "@%&#", "Ωμ ü"];
+    for (const text of texts) {
+      for (const font of [TEXT.label, TEXT.edgeLabel, TEXT.badge]) expect(boundMeasure.width(text, font), text).toBeGreaterThanOrEqual(estimateMeasure.width(text, font) * 0.98);
+    }
   });
 
   it("the constants of the estimate: a label size is 1280/110 px at the zoom that draws a 13 px label at 11 px, with the padding of the runtime", () => {
     const engine = sequenceEngine(loginScene());
-    const layout = computeSequenceLayout(engine.model, estimateMeasure, REFERENCE_ASPECT);
+    const layout = computeSequenceLayout(engine.model, boundMeasure, REFERENCE_ASPECT);
     const estimate = estimateSequenceSize(engine.scene as SequenceScene);
     const zoom = PICTURE.minText / TEXT.label.size;
     expect(estimate.width).toBeCloseTo(((layout.top.width * zoom + 2 * PICTURE.pad) / PICTURE.width) * 110, 6);
@@ -305,8 +349,8 @@ describe("the layout follows the shape of the container (3.7)", () => {
     const narrow = computeSequenceLayout(engine.model, estimateMeasure, layoutAspect(390 / 700));
     expect(layoutAspect(1280 / 720)).toBe(layoutAspect(1250 / 720));
     expect(narrow.top.width).toBeLessThan(wide.top.width);
-    expect(narrow.compact).toBe(true);
-    expect(wide.compact).toBe(false);
+    expect(narrow.style).not.toBe("normal");
+    expect(wide.style).toBe("normal");
   });
 
   it("the runtime makes the narrow layout when the container becomes narrow, and draws without errors", () => {

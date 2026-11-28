@@ -82,6 +82,15 @@ describe("section 6: participants", () => {
     expectError(scene, "participants[0].sublabel", /Unknown field "sublabel"/);
   });
 
+  it("one participant gives a warning: a sequence shows an exchange between parties", () => {
+    const scene = seqScene();
+    scene["participants"] = [{ id: "api", kind: "service", label: "API" }];
+    scene["messages"] = [{ id: "think", from: "api", to: "api", label: "think" }];
+    const warning = expectWarning(scene, "participants", /one participant/);
+    expect(warning.hint).toMatch(/Add the parties/);
+    expect(validateScene(seqScene()).warnings.filter((w) => w.path === "participants")).toEqual([]);
+  });
+
   it("need at least one participant", () => {
     const scene = seqScene();
     scene["participants"] = [];
@@ -256,6 +265,13 @@ describe("3.6: focus, pulse, callout and camera name only messages the cursor ha
     const issue = expectError(seqWith([{ at: "end", focus: ["warm"] }]), "steps[0].focus[0]", /its end "spare" is not visible/);
     expect(issue.hint).toMatch(/not visible at any step/);
     expectValid(seqWith([{ at: "end", show: ["spare"], focus: ["warm"] }]));
+  });
+
+  it("the hint names the hidden participant when the cursor has reached the message, and asks for both when it has not", () => {
+    const shown = expectError(seqWith([{ at: "end", callout: [{ at: "warm", text: "Warm." }] }]), "steps[0].callout[0].at", /its end "spare" is not visible/);
+    expect(shown.hint).toBe('It is not visible at any step. Show the participant "spare" with "show" first.');
+    const both = expectError(seqWith([{ at: "ask", show: ["spare"] }, { at: "answer", hide: ["spare"], focus: ["warm"] }]), "steps[1].focus[0]", /not visible/);
+    expect(both.hint).toBe('It is not visible at any step. Move the cursor to it with "at": "warm" and show "spare" with "show" first.');
   });
 
   it("focus, pulse and camera on a hidden participant are errors, on a shown one valid", () => {

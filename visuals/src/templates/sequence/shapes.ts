@@ -1,7 +1,7 @@
 import type { Measure, Rect } from "../../core/template.js";
 import type { Point } from "../../layout/geometry.js";
 import { TEXT } from "../../render/fonts.js";
-import { rectPath } from "../../render/facts.js";
+import { badgeWidthFor, rectPath } from "../../render/facts.js";
 import { widest, wrap } from "../../render/measure.js";
 import { round } from "../../render/svg.js";
 import type { ParticipantKind } from "./schema.js";
@@ -24,6 +24,9 @@ export const HEAD = {
   radius: 9,
   maxLines: 2,
   widen: 4,
+  badgeGap: 2,
+  badgeClear: 11,
+  pipeBadgeClear: 13,
 } as const;
 
 export const PERSON = {
@@ -84,9 +87,30 @@ export interface HeadStyle {
 export const HEAD_STYLES = {
   normal: { minWidth: HEAD.minWidth, maxText: HEAD.maxText },
   compact: { minWidth: 80, maxText: 96 },
+  narrow: { minWidth: 64, maxText: 72 },
 } as const satisfies Record<string, HeadStyle>;
 
-export function sizeHead(kind: ParticipantKind, labels: readonly string[], measure: Measure, style: HeadStyle = HEAD_STYLES.normal): HeadBox {
+const GLYPH_R = 9;
+
+function badgeWidthNeed(shape: Shape, badge: number): number {
+  const clear = GLYPH_R + HEAD.badgeGap;
+  switch (shape) {
+    case "cylinder":
+      return badge - 8 + 2 + clear;
+    case "pipe":
+      return badge - 4.4 + HEAD.pipeRx * 0.7 + clear;
+    case "person":
+      return 2 * (badge + PERSON.badgeDx - 16);
+    case "cloud":
+      return badge + CLOUD.side - 8 + CLOUD.side + 8 + clear;
+    case "page":
+      return badge + HEAD.fold - 8 + clear;
+    default:
+      return badge - 8 + clear;
+  }
+}
+
+export function sizeHead(kind: ParticipantKind, labels: readonly string[], measure: Measure, style: HeadStyle = HEAD_STYLES.normal, badges: readonly string[] = []): HeadBox {
   const shape = shapeOf(kind);
   let textWidth = 0;
   let lines = 1;
@@ -123,10 +147,14 @@ export function sizeHead(kind: ParticipantKind, labels: readonly string[], measu
     left = 8;
     right = 8;
   }
+  const badge = Math.max(0, ...badges.map((value) => badgeWidthFor(value, measure)));
+  if (badge > 0 && (shape === "box" || shape === "page")) top = Math.max(top, HEAD.badgeClear);
+  if (badge > 0 && shape === "pipe") top = Math.max(top, HEAD.pipeBadgeClear);
   let width = left + glyphRoom + textWidth + right;
   let height = top + textHeight + bottom;
   if (shape === "person") width = Math.max(width, HEAD.personWidth);
   else width = Math.max(width, style.minWidth);
+  if (badge > 0) width = Math.max(width, Math.ceil(badgeWidthNeed(shape, badge)));
   if (shape !== "person") height = Math.max(height, HEAD.minHeight + (shape === "cylinder" ? 8 : 0));
   width = Math.ceil(width / 2) * 2;
   height = Math.ceil(height / 2) * 2;
@@ -218,7 +246,7 @@ export function shapePaths(box: HeadBox): ShapePaths {
         detail: null,
         status: { x: C.side + 8, y: C.base - 3 },
         mark: { x: C.side + 8, y: h },
-        badge: { x: w - C.side + 4, y: C.base - 2 },
+        badge: { x: w - C.side, y: 0 },
         badgeAlign: "end",
         ring: whole,
       };
