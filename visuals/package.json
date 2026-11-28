@@ -24,6 +24,7 @@
     "lint": "eslint --max-warnings 0 .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "shots": "npm run build && tsx scripts/shots.ts",
+    "test:browser": "npm run build && tsx scripts/browser.ts",
     "perf": "npm run build && tsx scripts/perf.ts",
     "catalog": "tsx scripts/catalog.ts"
   },

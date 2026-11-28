@@ -133,6 +133,12 @@ function load(name: string): void {
   viz = createViz(stage, input, { theme, motion, step: -1 });
   viz.on("step", () => describe());
   viz.on("error", (error) => console.error(error));
+  viz.on("select", (payload) => {
+    $<HTMLPreElement>("selection").textContent = payload?.text ?? "Nothing selected.";
+  });
+  viz.on("interact", (event) => {
+    $<HTMLSpanElement>("interact").textContent = `interact: ${event.kind}`;
+  });
   renderSteps(viz.steps);
   shownStep = -2;
   describe();
