@@ -1,5 +1,6 @@
 import { MOVE_UNTIL, RING_SCALE_FROM, RING_SCALE_GROWTH, RING_UNTIL, type Position, type Ring } from "../player/frame.js";
-import type { ViewerInput } from "../embed/protocol.js";
+import type { ViewerInput, ViewerPress } from "../embed/protocol.js";
+import { actionForKey } from "../player/keys.js";
 import type { Beat } from "../presentation.js";
 import type { StageMode } from "./machine.js";
 import type { Size } from "./point.js";
@@ -93,6 +94,10 @@ export function shownLive(state: EmbedState, mode: StageMode): boolean {
 
 export function viewerTakesPage(state: EmbedState, mode: StageMode, input: ViewerInput): boolean {
   return input === "pointer" && shownLive(state, mode);
+}
+
+export function passesKeyOn(press: ViewerPress | null): boolean {
+  return press !== null && actionForKey(press, "page") !== null;
 }
 
 export function frameKeepsFocus(state: Pick<EmbedState, "control" | "waiting">): boolean {

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { railFits } from "../../../src/layout/rail.js";
 import { Rail } from "../panel/Rail";
-import { diagramOf, otherLayout, sceneOfPoint, shownLayout, type StageChoice } from "../../../src/player/frame.js";
+import { diagramOf, sceneOfPoint, shownLayout, stageSwitchTo, type StageChoice } from "../../../src/player/frame.js";
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
 import { useLive } from "../live/LiveProvider";
 import { LiveStage } from "../live/LiveStage";
@@ -42,6 +42,14 @@ function useRail(ratio: number | null): [RefObject<HTMLDivElement | null>, boole
   return [top, rail];
 }
 
+function noSubscription(): () => void {
+  return () => {};
+}
+
+function noChoice(): StageChoice | null {
+  return null;
+}
+
 export function Player() {
   const controls = useShowControls();
   const moment = useMoment();
@@ -52,7 +60,7 @@ export function Player() {
   const questions = useQuestions();
   const said = useSaidWords();
   const show = controls?.show;
-  const [chosen, setChosen] = useState<StageChoice | null>(null);
+  const chosen = useSyncExternalStore(controls?.stage.subscribe ?? noSubscription, controls?.stage.get ?? noChoice);
   const [top, rail] = useRail(show ? show.timeline.viewport.width / show.timeline.viewport.height : null);
 
   const chapters = useMemo<Chapter[]>(
@@ -73,6 +81,13 @@ export function Player() {
     if (show?.points.some((point) => sceneOfPoint(point) !== null)) loadLibrary().catch(() => {});
   }, [show]);
 
+  const taken = live?.view === "going" || live?.view === "live";
+  const wasTaken = useRef(taken);
+  useEffect(() => {
+    if (taken && !wasTaken.current) controls?.stage.set(null);
+    wasTaken.current = taken;
+  }, [taken, controls]);
+
   if (!controls || !moment || !marks) return <section className="player" data-testid="player" data-status="loading" aria-label="Show" />;
 
   const { player, images } = controls;
@@ -83,11 +98,16 @@ export function Player() {
   const caption = ownLine ? { kind: "answer" as const, text: ownLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
   const spoken = caption && caption.kind === "answer" && said !== null && caption.text === said.text ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
   const veil = voice?.bridgeView ?? null;
-  const pageInUse = live?.view === "going" || live?.view === "live";
-  const layout = shownLayout(frame.layout, { pageInUse, chosen, time: state.time, playing: state.status === "playing" });
+  const pageInUse = taken;
+  const use = { pageInUse, chosen, time: state.time, playing: state.status === "playing" };
+  const layout = shownLayout(frame.layout, use);
+  const swap = stageSwitchTo(frame.mixed, frame.layout, use);
   const choose = () => {
+    if (!swap) return;
+    const active = document.activeElement;
+    if (swap === "diagram" && active instanceof HTMLElement && active.closest(".stage-screen")) active.blur();
     player.pause();
-    setChosen({ layout: otherLayout(layout), at: player.getState().time });
+    controls.stage.set({ layout: swap, at: player.getState().time });
   };
 
   return (
@@ -95,9 +115,8 @@ export function Player() {
       <div className="player-top" data-rail={rail || undefined} ref={top}>
         <Stage
           layout={layout}
-          mixed={frame.mixed}
           viewport={viewport}
-          switcher={frame.mixed && !pageInUse ? <StageSwitch layout={layout} onClick={choose} /> : null}
+          switcher={swap ? <StageSwitch to={swap} onClick={choose} /> : null}
           veil={
             <div className="stage-veil" data-testid="bridge-veil" data-shown={veil?.shown || undefined} aria-hidden={!veil?.shown}>
               <span className="stage-veil-title">{BRIDGE_TITLE}</span>
@@ -128,7 +147,7 @@ export function Player() {
         images={images}
         recordings={controls.recordings}
         away={live?.view === "going" || live?.view === "live" || back?.at != null}
-        lead={<BackToShowButton hidden={live?.view === "going" || live?.view === "live"} />}
+        lead={<BackToShowButton hidden={pageInUse && layout === "browser"} />}
         tools={
           rail ? null : (
             <>

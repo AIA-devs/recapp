@@ -66,6 +66,8 @@ test('"spoken" must be true or false', () => {
   assert.equal(parseQuestion({ text: "Why?", at }, recap).spoken, undefined);
   assert.equal(parseQuestion({ text: "Why?", at, spoken: false }, recap).spoken, undefined);
   assert.equal(parseQuestion({ text: "Why?", at, spoken: true }, recap).spoken, true);
+  assert.equal(parseQuestion({ text: "Why?", at: { ...at, onPage: true } }, recap).at.onPage, true);
+  assert.equal("onPage" in parseQuestion({ text: "Why?", at: { ...at, onPage: "yes" } }, recap).at, false);
   assert.throws(() => parseQuestion({ text: "Why?", at, spoken: "yes" }, recap), (error) => error instanceof RequestError && error.status === 400);
 });
 

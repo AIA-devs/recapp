@@ -170,7 +170,7 @@ export class AnswerTools {
     const { at } = this.context;
     try {
       const status = live.status();
-      if (at.snapshotId === null || status.offScript || status.snapshotId === at.snapshotId) return "";
+      if (at.onPage || at.snapshotId === null || status.offScript || status.snapshotId === at.snapshotId) return "";
       await live.restore(at.snapshotId);
       return "";
     } catch (error) {

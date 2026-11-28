@@ -1,4 +1,4 @@
-import { DriverLink, embedOrigin, fromFrame, type Acted, type Limit, type NativeList, type EmbedAddress, type Pace, type Seen, type SerializedPage, type Step, type ViewerInput } from "../../../src/embed/protocol.js";
+import { DriverLink, embedOrigin, fromFrame, type Acted, type Limit, type NativeList, type EmbedAddress, type Pace, type Seen, type SerializedPage, type Step, type ViewerInput, type ViewerPress, viewerPressOf } from "../../../src/embed/protocol.js";
 import type { Beat, Box } from "../../../src/presentation.js";
 import { currentOption, placeIn } from "../../../src/live-stage/embed.js";
 
@@ -39,7 +39,7 @@ export type FrameEvent =
   | { kind: "moved"; page: FramePage }
   | { kind: "leaving" }
   | { kind: "typed"; key: string }
-  | { kind: "viewer"; input: ViewerInput }
+  | { kind: "viewer"; input: ViewerInput; press: ViewerPress | null }
   | { kind: "lost" };
 
 const NAVIGATION_LIMIT_MS = 20_000;
@@ -273,7 +273,7 @@ export class FrameDriver {
         this.emit({ kind: "typed", key: message.key });
         return;
       case "viewer":
-        this.emit({ kind: "viewer", input: message.input });
+        this.emit({ kind: "viewer", input: message.input, press: viewerPressOf(message.press) });
         return;
     }
   };

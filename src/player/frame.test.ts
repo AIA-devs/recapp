@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTimeline, type Presentation } from "../presentation.js";
-import { frameAt, imageFiles, otherLayout, showOf, shownLayout } from "./frame.js";
+import { frameAt, imageFiles, otherLayout, showOf, shownLayout, StageChoices, stageSwitchTo } from "./frame.js";
 import { at, DIAGRAM, NAME_BOX, sampleShow, sampleSource, say, segmentOf, VOTE_BOX } from "./testing.js";
 import { SWAP_AT } from "./timeline.js";
 
@@ -151,9 +151,37 @@ test("the live page in use takes the stage, and a stage chosen by the viewer hol
   assert.equal(shownLayout("diagram", { ...still, chosen, playing: true }), "diagram");
   assert.equal(shownLayout("diagram", { ...still, chosen, time: 1200 }), "diagram");
   assert.equal(shownLayout("browser", { ...still, chosen: { layout: "diagram", at: 1000 } }), "diagram");
-  assert.equal(shownLayout("browser", { ...still, pageInUse: true, chosen: { layout: "diagram", at: 1000 } }), "browser");
+  assert.equal(shownLayout("browser", { ...still, pageInUse: true, chosen: { layout: "diagram", at: 1000 } }), "diagram", "the viewer may look at the diagram while the page they used stays as they left it");
+  assert.equal(shownLayout("diagram", { ...still, pageInUse: true, chosen: { layout: "diagram", at: 1000 }, playing: true }), "browser");
   assert.equal(otherLayout("browser"), "diagram");
   assert.equal(otherLayout("diagram"), "browser");
+});
+
+test("the button that swaps the page and the diagram is there in every state of a point that has both, also while the page is in use", () => {
+  const still = { pageInUse: false, chosen: null, time: 1000, playing: false };
+  assert.equal(stageSwitchTo(true, "diagram", still), "browser");
+  assert.equal(stageSwitchTo(true, "diagram", { ...still, chosen: { layout: "browser", at: 1000 } }), "diagram");
+  assert.equal(stageSwitchTo(true, "browser", still), "diagram");
+  assert.equal(stageSwitchTo(true, "diagram", { ...still, pageInUse: true }), "diagram", "after typing or clicking in the page the button still leads to the diagram");
+  assert.equal(stageSwitchTo(true, "diagram", { ...still, pageInUse: true, chosen: { layout: "diagram", at: 1000 } }), "browser", "and from the diagram back to the page the viewer used");
+  assert.equal(stageSwitchTo(true, "browser", { ...still, pageInUse: true }), "diagram", "also when the viewer took the page on a beat of the browser");
+  assert.equal(stageSwitchTo(false, "diagram", still), null);
+  assert.equal(stageSwitchTo(false, "browser", { ...still, pageInUse: true }), null);
+});
+
+test("the stage chosen by the viewer is shared and tells who listens when it changes", () => {
+  const choices = new StageChoices();
+  let heard = 0;
+  const stop = choices.subscribe(() => heard++);
+  assert.equal(choices.get(), null);
+  const chosen = { layout: "browser" as const, at: 1000 };
+  choices.set(chosen);
+  choices.set(chosen);
+  assert.equal(choices.get(), chosen);
+  assert.equal(heard, 1);
+  stop();
+  choices.set(null);
+  assert.equal(heard, 1);
 });
 
 test("a diagram takes the whole stage when there is no page to show", () => {
