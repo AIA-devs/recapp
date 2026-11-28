@@ -57,7 +57,7 @@ export interface Wanted {
   audible: boolean;
 }
 
-export type AudioStep = { kind: "none" } | { kind: "stop" } | { kind: "start"; file: string; at: number } | { kind: "correct"; at: number };
+export type AudioStep = { kind: "none" } | { kind: "stop" } | { kind: "start"; file: string; at: number; start: number } | { kind: "correct"; at: number };
 
 export function audioStep(clips: readonly ClipMark[], wanted: Wanted, heard: Heard, sinceChange = Number.POSITIVE_INFINITY, lead = 0): AudioStep {
   if (!wanted.audible) return heard.playing ? { kind: "stop" } : { kind: "none" };
@@ -69,7 +69,7 @@ export function audioStep(clips: readonly ClipMark[], wanted: Wanted, heard: Hea
   const soon = clipAt(clips, wanted.time + lead) ?? now;
   if (!soon) return heard.playing ? { kind: "stop" } : { kind: "none" };
   if (heard.playing && heard.file === soon.clip.file) return { kind: "none" };
-  return { kind: "start", file: soon.clip.file, at: soon.offset };
+  return { kind: "start", file: soon.clip.file, at: soon.offset, start: soon.clip.start };
 }
 
 export function learnedLead(lead: number, behind: number): number {

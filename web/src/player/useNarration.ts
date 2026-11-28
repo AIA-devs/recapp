@@ -16,6 +16,8 @@ function refused(error: unknown): boolean {
 }
 
 let lead = FIRST_LEAD_MS;
+const SETTLED_WITHIN_MS = 60;
+const SEEK_SHARE = 0.5;
 
 export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Timeline, recordings: Recordings, state: PlayerState, away: boolean): NarrationSound {
   const sound = useSound();
@@ -84,15 +86,21 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, timeline: Ti
     const now = clipAt(clips, state.time);
     if (measure.current && playing && wanted.audible && since >= SETTLE_MS && now && heard.file === now.clip.file) {
       measure.current = false;
-      lead = learnedLead(lead, now.offset - heard.position);
+      const behind = now.offset - heard.position;
+      lead = learnedLead(lead, behind);
       if (box.current) box.current.dataset.lead = String(lead);
+      if (Math.abs(behind) > SETTLED_WITHIN_MS && playing) {
+        playing.currentTime = Math.min(now.offset + behind * SEEK_SHARE, now.clip.durationMs) / 1000;
+        changedAt.current = performance.now();
+        return;
+      }
     }
     const step = audioStep(clips, wanted, heard, since, lead);
     if (step.kind === "stop") {
       playing?.pause();
       current.current = null;
     } else if (step.kind === "start") {
-      start(step.file, step.at, state.time - step.at);
+      start(step.file, step.at, step.start);
     } else if (step.kind === "correct" && playing) {
       playing.currentTime = step.at / 1000;
       changedAt.current = performance.now();
