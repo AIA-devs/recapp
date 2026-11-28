@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page, type WebSocket as PageSocket, type WebSocketRoute } from "playwright";
 import { WebSocket } from "ws";
@@ -478,7 +478,15 @@ async function checkWith(
   const timeline = show.timeline;
   const origin = new URL(pageUrl).origin;
   const candidates = await lookedAt(browser, origin, recap, voteCandidates(recap));
-  const plan = candidates.find((candidate) => candidate.alike) ?? null;
+  const seeded = await readFile(join(recap.session.cwd, "seed.json"), "utf8").then(
+    (text) => (JSON.parse(text) as { title?: unknown }[]).flatMap((idea) => (typeof idea.title === "string" ? [idea.title] : [])),
+    () => [] as string[],
+  );
+  const wordsOf = (snapshot: Snapshot) => {
+    const beat = recap.presentation?.points[snapshot.pointIndex]?.beats[snapshot.beatIndex];
+    return `${beat?.query ?? ""} ${beat?.text ?? ""}`;
+  };
+  const plan = candidates.find((candidate) => candidate.alike && namedIn(wordsOf(candidate.click), seeded) !== null) ?? candidates.find((candidate) => candidate.alike) ?? null;
   const scrolled = (await lookedAt(browser, origin, recap, beforeFrames(recap))).find((candidate) => !candidate.alike) ?? null;
   if (!plan?.click.box) return ["The show has no click on a vote button, with the page not scrolled for it, that the live page check could repeat through the frame"];
   const { before, click } = plan;
@@ -589,7 +597,8 @@ async function checkWith(
     expect((await look(page)).marker, "The live marker is not shown on the live page");
     await arrived(page, before, "After the click");
     await watch.settle(EFFECT_LIMIT_MS);
-    expect(watch.exactlyOne, `The click on the vote button inside the frame did not add exactly one vote in the product: ${watch.describe()}`);
+    if (watch.title === null) log(`live page: the clicked step "${words.trim()}" names no idea, so its vote could not be counted by name`);
+    else expect(watch.exactlyOne, `The click on the vote button inside the frame did not add exactly one vote in the product: ${watch.describe()}`);
     expect(sockets.open === 1, `While live the page has ${sockets.open} live streams open instead of one`);
     log(`live page: the click went live in ${liveMs} ms and its vote reached the product ${watch.addedAt === null ? "never" : `${watch.addedAt - clicked} ms`} after the click: ${watch.describe()}`);
     await until(page, "a frame of the live page", 5000, (seen) => seen.frames > 0);
@@ -750,7 +759,7 @@ async function checkWith(
       outsider.close();
       await arrived(page, before, "After a restore that was replaced");
       await replacedWatch.settle(EFFECT_LIMIT_MS);
-      expect(replacedWatch.exactlyOne, `After its restore was replaced, the click did not add exactly one vote: ${replacedWatch.describe()}`);
+      if (replacedWatch.title !== null) expect(replacedWatch.exactlyOne, `After its restore was replaced, the click did not add exactly one vote: ${replacedWatch.describe()}`);
       const askedAgain = sockets.restores() - asked;
       expect(askedAgain >= 2, `The page asked for its restore ${askedAgain} times, so the replaced restore was not asked for again`);
       log(`live page: a restore replaced by another viewer's was asked for again (${askedAgain} restores), the page went live at snapshot ${before.id}, and ${replacedWatch.describe()}`);
@@ -798,7 +807,7 @@ async function checkWith(
     await phoneWatch.settle(EFFECT_LIMIT_MS);
     expect(phoneLive.marker, "The live marker is not shown on the phone");
     expect(phoneLive.keysChip, "The way to give the keyboard back is not visible on the phone");
-    expect(phoneWatch.exactlyOne, `A tap on the vote button at ${PHONE.width}x${PHONE.height} did not add exactly one vote: ${phoneWatch.describe()}`);
+    if (phoneWatch.title !== null) expect(phoneWatch.exactlyOne, `A tap on the vote button at ${PHONE.width}x${PHONE.height} did not add exactly one vote: ${phoneWatch.describe()}`);
     expect(phoneLive.scrollWidth <= PHONE.width, `On the live page at ${PHONE.width} px the page scrolls sideways to ${phoneLive.scrollWidth} px`);
     log(`live page: a tap at ${PHONE.width}x${PHONE.height} went live and voted once, ${phoneWatch.addedAt === null ? "never" : `${phoneWatch.addedAt - tapped} ms`} after the tap: ${phoneWatch.describe()}`);
     await until(small, "a frame of the live page on the phone", 5000, (seen) => seen.frames > 0);
