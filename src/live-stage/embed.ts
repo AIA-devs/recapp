@@ -14,6 +14,7 @@ export interface EmbedState {
   broken: boolean;
   typed: string | null;
   aim: Aim | null;
+  aiming: number | null;
   rest: Position | null;
   copy: CopyCursor | null;
   list: DrawnList | null;
@@ -38,9 +39,10 @@ export interface Aim {
   options?: string[] | null;
   current?: number | null;
   wanted?: number | null;
+  since?: number;
 }
 
-export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, broken: false, typed: null, aim: null, rest: null, copy: null, list: null, ended: null, offered: false });
+export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, broken: false, typed: null, aim: null, aiming: null, rest: null, copy: null, list: null, ended: null, offered: false });
 
 export const ACT_AT = MOVE_UNTIL;
 export const TYPED_SHOWN = 18;
@@ -150,6 +152,7 @@ export interface CursorMoment {
   action: string;
   step: number | null;
   aim: Aim | null;
+  aiming?: number | null;
   rest: Position | null;
   recorded: { cursor: Position | null; ring: Ring | null };
   page: Size;
@@ -162,13 +165,15 @@ export interface DrawnCursor {
 
 export function drawnCursor(moment: CursorMoment): DrawnCursor {
   const aim = moment.aim !== null && moment.aim.snapshotId === moment.step ? moment.aim : null;
-  if (!moment.acting) return { cursor: moment.rest ?? moment.recorded.cursor, ring: null };
-  if (!aim) return moment.recorded;
+  const from = moment.rest ?? { x: moment.page.width / 2, y: moment.page.height / 2 };
+  const aiming = moment.aiming !== null && moment.aiming !== undefined;
+  if (!moment.acting) return { cursor: moment.rest ?? (aiming ? from : moment.recorded.cursor), ring: null };
+  if (!aim) return moment.step !== null && moment.aiming === moment.step ? { cursor: from, ring: null } : moment.recorded;
   const goal = centerOf(aim);
   const listed = moment.action === "select" && aim.options && moment.progress >= LIST_OPEN_AT ? listedAt(aim, moment.progress, moment.page) : null;
   if (listed) return listed.cursor;
-  const from = moment.rest ?? moment.recorded.cursor ?? { x: moment.page.width / 2, y: moment.page.height / 2 };
-  const moved = ease(Math.min(1, Math.max(0, moment.progress / MOVE_UNTIL)));
+  const since = Math.min(Math.max(aim.since ?? 0, 0), MOVE_UNTIL);
+  const moved = since < MOVE_UNTIL ? ease(Math.min(1, Math.max(0, (moment.progress - since) / (MOVE_UNTIL - since)))) : 1;
   const cursor = { x: from.x + (goal.x - from.x) * moved, y: from.y + (goal.y - from.y) * moved };
   const clicking = moment.action === "click" && moment.progress >= MOVE_UNTIL && moment.progress < RING_UNTIL;
   const grown = (moment.progress - MOVE_UNTIL) / (RING_UNTIL - MOVE_UNTIL);
