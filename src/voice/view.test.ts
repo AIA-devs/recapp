@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTIVITY_LABELS, conversationCaption, initialVoice, listening, micBadge, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
+import { ACTIVITY_LABELS, conversationCaption, notedLine, initialVoice, listening, micBadge, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
 
 function play(state: VoiceState, ...events: VoiceEvent[]): { state: VoiceState; effects: VoiceEffect[] } {
   const effects: VoiceEffect[] = [];
@@ -243,4 +243,11 @@ test("a recorded change shows in the line for a moment, before the sentence bein
   assert.deepEqual(conversationCaption({ state: thinking, saying: "Noted.", noted: null, question }), { kind: "answer", text: "Noted." });
   const hearing = voiceStep(thinking, { type: "speechStart" }).state;
   assert.deepEqual(conversationCaption({ state: hearing, saying: null, noted: "Make the vote button blue", question: null }), { kind: "hearing", text: "" });
+});
+
+test("the note of a recorded change is its first sentence, cut at a word when it is long", () => {
+  assert.equal(notedLine("Please make the vote buttons green. Understood: on the idea board, change the colour of the vote buttons."), "Noted: Please make the vote buttons green.");
+  assert.equal(notedLine("Make it blue\nand larger"), "Noted: Make it blue");
+  const long = notedLine(`Change ${"the very long name of a thing ".repeat(8)}`);
+  assert.ok(long.length <= 120 && long.endsWith("…") && !long.endsWith(" …"), long);
 });
