@@ -21,7 +21,7 @@ copies `app/` to `.recapp/demo/<id>/idea-board`, makes it a git repository with 
 ## The landing page and its thread
 
 - `landing/` is the site before the feature: a hero block, three services with prices, reviews kept in `data/reviews.json`, and a block "Request a cleaning" that holds only a phone number. Same shape as `app/`: no dependencies, `npm start` on `PORT` (default 4880), `npm run reset` puts the reviews back.
-- `landing-thread.json` is the thread, written the way a customer of a coding agent writes: a request form with name, phone, kind of cleaning and comment, checked in the browser and on the server, with a thank-you message after sending; then a page `/requests` that lists the requests, and `npm run reset` clearing them; then, on the server only, no more than two requests from one phone number in ten minutes, with a clear message to the visitor. That last one has nothing to click, so the recap explains it with an animated visual. The instructions and the sandbox rules are the idea board's.
+- `landing-thread.json` is the thread, written the way a customer of a coding agent writes: a request form with name, phone, kind of cleaning and comment, checked in the browser and on the server, with a thank-you message after sending; then a page `/requests` that lists the requests, and `npm run reset` clearing them; then, on the server only, no more than two requests from one phone number in ten minutes, with a clear message to the visitor. That last one happens on the server, so the recap explains it with an animated visual beside the page. The instructions and the sandbox rules are the idea board's.
 
 Make it:
 
@@ -29,9 +29,9 @@ Make it:
 npm run demo:thread -- --demo landing
 ```
 
-The thread is kept apart from the idea board's: its state is in `.recapp/landing-thread.json` and its folder is `.recapp/landing/<id>/clean-home`. `--fresh` and `--model` work as for the idea board. It takes about five minutes and prints the session and the folder.
+The thread is kept apart from the idea board's: its state is in `.recapp/landing-thread.json` and its folder is `.recapp/landing/<id>/clean-home`. `--fresh` and `--model` work as for the idea board. It takes about three minutes and prints the session and the folder.
 
-Recap it on a RECAPP process of its own, so the one on port 4821 is left alone:
+Recap it on a RECAPP process of its own, with its own home and a free port, so the one on port 4821 is left alone:
 
 ```sh
 export RECAPP_HOME=$PWD/.recapp/landing-home RECAPP_PORT=4831

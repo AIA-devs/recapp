@@ -20,6 +20,7 @@ export interface Demo {
   threads: string;
   folder: string;
   title: string;
+  author: string;
 }
 
 export const IDEA_BOARD: Demo = {
@@ -30,6 +31,7 @@ export const IDEA_BOARD: Demo = {
   threads: THREADS,
   folder: "idea-board",
   title: "Idea board",
+  author: "Idea Board",
 };
 
 export const LANDING: Demo = {
@@ -40,6 +42,7 @@ export const LANDING: Demo = {
   threads: join(WORK, "landing"),
   folder: "clean-home",
   title: "Clean Home",
+  author: "Clean Home",
 };
 
 export const DEMOS: readonly Demo[] = [IDEA_BOARD, LANDING];
