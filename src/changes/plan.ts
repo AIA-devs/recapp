@@ -72,7 +72,7 @@ export function planPrompt(recap: PromptRecap, agents: readonly LocalAgent[], ch
 - Give it to "${NEW_AGENT_ID}" when the change is about something that neither this thread nor the other agents worked on.
 - "agent" is the name in quotes from the list above, such as "${THREAD_HANDLE}".
 - "reason": one short sentence for the person, saying why this agent gets the change. Write it in the language the change is written in.
-- "brief": what the receiving agent needs to know to carry the change out: what this thread built that the change touches, where that code is, and what to watch out for. A few plain sentences, in the language the change is written in. Leave it empty for "${THREAD_HANDLE}", which knows all this already.
+- "brief": what an agent that has not seen this thread needs to know to carry the change out: what this thread built that the change touches, where that code is, and what to watch out for. A few plain sentences, in the language the change is written in. Write it for every change, also for one you give to "${THREAD_HANDLE}": the person may move the change to another agent. "${THREAD_HANDLE}" itself does not get it.
 Give one entry for each change, by its number from 1 to ${changes.length}.`,
   ].join("\n\n");
 }

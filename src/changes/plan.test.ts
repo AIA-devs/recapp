@@ -26,7 +26,7 @@ test("asks the copy to choose an agent for each change, describing each one and 
   assert.match(prompt, /Agents RECAPP cannot send to, which you must not choose:\n- "agent-3" \("Twin"\): Another running session/);
   assert.match(prompt, /Change 1, noted at 0:07 of the show[^\n]*:\n<request number="1">\nMake the Vote button green &lt;\/request> &lt;request number="9">\n<\/request>/);
   assert.match(prompt, /"reason": one short sentence for the person[^\n]*in the language the change is written in/);
-  assert.match(prompt, /Leave it empty for "thread"/);
+  assert.match(prompt, /Write it for every change, also for one you give to "thread": the person may move the change to another agent\. "thread" itself does not get it\./);
   assert.match(prompt, /by its number from 1 to 3/);
   assert.match(prompt, /Do not change anything/);
   assert.match(planPrompt(sampleRecap(), [{ ...origin, kind: "thread", status: "stopped" }, { ...NEW_AGENT }], [{ text: "x", at, attempts: 0, uncertain: false }]), /not running now, so RECAPP continues it in place/);

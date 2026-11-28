@@ -17,14 +17,15 @@ const fresh = { ...NEW_AGENT };
 const change = (id: string, text: string) => ({ id, text, at, attempts: 0, uncertain: false });
 const thread = threadLabel(recap, [origin]);
 
-test("the thread continued in place gets the work prompt, with the brief only when there is one", () => {
+test("the thread continued in place gets the work prompt and no brief, since it knows its own work", () => {
   const changes = [change("a", "Make the Vote button green")];
   const inPlace = { ...origin, kind: "thread" as const, status: "stopped" as const };
-  assert.equal(handoffText(recap, inPlace, changes, "", rules, thread), `${PROMPT_MARK}\n\n${workPrompt(recap, changes, rules)}`);
-  const briefed = handoffText(recap, inPlace, changes, "The button is in public/app.js.", rules, thread);
-  assert.match(briefed, /What you need to know, from the agent that answers questions about that thread:\n<brief>\nThe button is in public\/app\.js\.\n<\/brief>\n\nRequest 1/);
-  assert.match(briefed, /PORT is already set to a free port for this work/);
-  assert.match(briefed, /Nobody is there to answer a question, so run nothing that waits for input/);
+  const text = handoffText(recap, inPlace, changes, "The button is in public/app.js.", rules, thread);
+  assert.equal(text, `${PROMPT_MARK}\n\n${workPrompt(recap, changes, rules)}`);
+  assert.doesNotMatch(text, /<brief>/);
+  assert.match(text, /PORT is already set to a free port for this work/);
+  assert.match(text, /Nobody is there to answer a question, so run nothing that waits for input/);
+  assert.doesNotMatch(handoffText(recap, origin, changes, "The button is in public/app.js.", rules, thread), /<brief>/, "nor does the thread that runs now");
 });
 
 test("the running thread gets a message that says it comes from the recap of this thread, and asks for a last reply", () => {
@@ -65,7 +66,7 @@ test("groups the changes by agent in the order they are listed, one exact text f
   const routes = [
     { id: "a", agent: origin.id, brief: "" },
     { id: "b", agent: peer.id, brief: "Styles live in web/style.css." },
-    { id: "c", agent: origin.id, brief: "" },
+    { id: "c", agent: origin.id, brief: "The title is in public/index.html." },
     { id: "d", agent: fresh.id, brief: "Nobody built search yet." },
   ];
   const built = agentPrompts(recap, changes, routes, agents, rules);
