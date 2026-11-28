@@ -1,0 +1,20 @@
+[
+  {
+    "id": "r1",
+    "author": "Maria, Park Slope",
+    "rating": 5,
+    "text": "Booked a deep cleaning before my parents came to stay. Two cleaners, five hours, and even the oven and the windows were spotless. I'll book again."
+  },
+  {
+    "id": "r2",
+    "author": "Alex, Astoria",
+    "rating": 5,
+    "text": "After the renovation there was dust on everything. They brought their own vacuum and supplies, and by the evening we could move back in."
+  },
+  {
+    "id": "r3",
+    "author": "Olivia, Harlem",
+    "rating": 4,
+    "text": "I have a standard cleaning every other week. Always on time and careful. Once they mixed up the time, but they apologised right away and gave me a discount."
+  }
+]

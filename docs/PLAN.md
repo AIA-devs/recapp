@@ -273,6 +273,8 @@ Rules of the timeline (S3a):
 - After the last beat of every point but the last come 2,000 ms in which nothing new is said and the picture stays. The show does not stop at the end of a point: it stops at its own end, or when the viewer pauses, asks, or takes the live page.
 - The `narration` stage runs after the snapshots, because a repaired browser step can rewrite `say` beats. It is optional. At most 12,000 characters are spoken per recap; what is beyond plays without voice and the stage says so.
 
+Decided by Andrei on 2026-11-28 after listening to samples: the model is `eleven_flash_v2_5` for narration and answers alike (0.3 s for a sentence; a model that needs 0.85 s is too slow for him), and the viewer chooses between three voices, Brian (the default), Matilda and River, with a switch in the page (S3a). The choice is kept in `<RECAPP_HOME>/voice.json` and read by `voiceProvider()` on every call; `GET /api/voice` lists the voices and the chosen one, `PUT /api/voice` saves another. Choosing a voice has the open recap narrated again in it, which the speech cache makes free the second time.
+
 Between the two parts:
 
 - Recap data (S3a): `Recap.narration: { provider, model, voiceId, characters, clips: { pointIndex, beatIndex, file, durationMs }[] } | null`.
@@ -385,8 +387,9 @@ Accepted when: the recap of the night opens, plays, and shows the product that w
 
 Asked for by Andrei on 2026-11-28: showing RECAPP through RECAPP confuses the person who builds RECAPP. A plain invented project is clearer.
 
-- `demo/landing/`: the landing page of an invented small business, in Russian, with its own tiny server, `npm start` on the port in `PORT`, and `npm run reset`. Without the form at first.
-- `demo/landing-thread.json`: a thread, in Russian, in which the person asks for an "Оставить заявку" form: the fields and their checks, what the visitor sees after sending, where requests are kept and a page that lists them, and one rule on the server with nothing to click (a limit on requests from one phone number), so the show has a point for an animated visual.
+- `demo/landing/`: the landing page of an invented small business, in English, with its own tiny server, `npm start` on the port in `PORT`, and `npm run reset`. Without the form at first.
+- `demo/landing-thread.json`: a thread, in English, in which the person asks for a "Request a cleaning" form: the fields and their checks, what the visitor sees after sending, where requests are kept and a page that lists them, and one rule on the server with nothing to click (a limit on requests from one phone number), so the show has a point for an animated visual.
+- Andrei on 2026-11-28: the demo, the narration and the conversation with it are all in English.
 - The harness makes this thread beside the Idea board thread, not in its place: `npm run demo:thread -- --demo landing` prints the session and the folder to hand to `recapp start`. The end-to-end run keeps using the Idea board.
 
 Accepted when: the thread builds the form in a real Claude Code session, a recap of it has browser steps that fill and send the form and at least one point without browser steps, and the Idea board thread and the showcase are untouched.

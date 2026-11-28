@@ -12,9 +12,13 @@ import { ENDPOINT_VARIABLE, TOKEN_VARIABLE } from "./mcp.js";
 import { SerialQueues } from "./queue.js";
 import { stopSurvivor } from "./survivor.js";
 import { allowedToolNames, AnswerTools, TOOL_SERVER, type TakenAction, type ToolResult } from "./tools.js";
-import type { Moment, Question } from "./types.js";
+import type { Moment, Question, SpokenPart } from "./types.js";
+import { AnswerSpeech } from "../voice/answer.js";
+import { voiceProvider } from "../voice/config.js";
+import type { VoiceProvider } from "../voice/types.js";
 
 const ANSWER_TIMEOUT_MS = 15 * 60 * 1000;
+const SPEECH_TAIL_MS = 20_000;
 export const MAX_WAITING = 8;
 export const PICTURES = "answers";
 export const PICTURE_FILE = /^[a-f0-9]{12}-\d{2}\.png$/;
@@ -37,6 +41,12 @@ export interface AskServiceOptions {
   maxWaiting?: number;
   streamsPerRecap?: number;
   maxStreams?: number;
+  voice?: () => Promise<VoiceProvider | null>;
+  voiceHome?: string;
+}
+
+export interface AskOptions {
+  spoken?: boolean;
 }
 
 export class TooMany extends Error {}
@@ -52,6 +62,7 @@ interface Active {
   token: string;
   tools: AnswerTools;
   abort: AbortController;
+  speech: AbortController | null;
 }
 
 function message(error: unknown): string {
@@ -133,12 +144,16 @@ export class AskService {
     return (await this.book(recapId)).list();
   }
 
-  async ask(recapId: string, text: string, at: Moment): Promise<Question> {
+  async ask(recapId: string, text: string, at: Moment, options: AskOptions = {}): Promise<Question> {
     const book = await this.book(recapId);
     if (book.waiting().length >= (this.options.maxWaiting ?? MAX_WAITING)) {
       throw new TooMany(`${book.waiting().length} questions are already waiting. Ask again when one of them is answered.`);
     }
     const question = book.add(text, at);
+    if (options.spoken) {
+      question.speech = [];
+      this.stopSpeech(recapId);
+    }
     this.publishQuestion(recapId, question);
     await this.persist(recapId, book);
     this.enqueue(recapId, question.id);
@@ -170,6 +185,28 @@ export class AskService {
   stopAll(): void {
     for (const active of this.active.values()) active.abort.abort();
     this.hub.closeAll();
+  }
+
+  stopSpeech(recapId: string): void {
+    for (const active of this.active.values()) if (active.recapId === recapId) active.speech?.abort();
+  }
+
+  private async speechFor(recapId: string, question: Question, duration: number, signal: AbortSignal): Promise<AnswerSpeech | null> {
+    if (!question.speech) return null;
+    const provider = await (this.options.voice ?? (() => voiceProvider()))().catch(() => null);
+    if (!provider) return null;
+    const parts = question.speech;
+    return new AnswerSpeech({
+      provider,
+      signal,
+      duration,
+      home: this.options.voiceHome,
+      onPart: (part: SpokenPart, index: number) => {
+        parts.push(part);
+        this.hub.publish(recapId, { event: "speech", data: { id: question.id, index, ...part } });
+      },
+      onFailure: (error) => console.error(`Speaking the answer to a question of recap ${recapId} failed:`, message(error)),
+    });
   }
 
   private enqueue(recapId: string, questionId: string): void {
@@ -249,8 +286,11 @@ export class AskService {
       });
       const token = randomBytes(32).toString("hex");
       const abort = new AbortController();
-      this.active.set(questionId, { recapId, token, tools, abort });
+      const speechStop = question.speech ? new AbortController() : null;
+      const speech = speechStop ? await this.speechFor(recapId, question, recap.timeline?.duration ?? 0, AbortSignal.any([abort.signal, speechStop.signal])) : null;
+      this.active.set(questionId, { recapId, token, tools, abort, speech: speechStop });
       const outline = !book.session.outlined;
+      let streamed = false;
       try {
         const result = await adapter.stream(recap.session, questionPrompt(recap, question.text, question.at, live ? statusOf(live) : null, { outline }), {
           copyId,
@@ -267,8 +307,11 @@ export class AskService {
           onText: (delta) => {
             question.answer += delta;
             this.hub.publish(recapId, { event: "answer", data: { id: questionId, delta } });
+            speech?.push(delta);
           },
         });
+        streamed = true;
+        if (speech) await Promise.race([speech.end(), new Promise((resolve) => setTimeout(resolve, SPEECH_TAIL_MS).unref())]).catch(() => {});
         book.session.copyId = result.copyId;
         if (outline) book.session.outlined = true;
         if (recap.copyId !== result.copyId) {
@@ -276,6 +319,7 @@ export class AskService {
           await this.options.recaps.save(recap).catch((error: unknown) => console.error(`Could not save the new copy session of recap ${recapId}:`, error));
         }
       } finally {
+        if (!streamed) speechStop?.abort();
         this.active.delete(questionId);
         book.session.running = null;
       }

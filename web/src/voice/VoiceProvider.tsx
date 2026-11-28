@@ -1,0 +1,213 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { Question, SpokenPart } from "../../../src/ask/types.js";
+import type { RecapView } from "../../../src/recap.js";
+import { endsHold, startsHold } from "../../../src/voice/keys.js";
+import { initialVoice, type VoiceState } from "../../../src/voice/view.js";
+import { useConversation, type ConversationValue } from "../ask/ConversationProvider";
+import { useLive, type LiveControls } from "../live/LiveProvider";
+import { useReturnPoint } from "../player/ReturnToShow";
+import { useShowControls } from "../player/ShowProvider";
+import { VoiceEngine, type VoiceDeps } from "./engine";
+import { useSound } from "./sound";
+
+export type PanelMode = "voice" | "text";
+
+interface Stored {
+  handsFree: boolean;
+  muted: boolean;
+  panel: PanelMode;
+}
+
+export interface VoiceValue {
+  engine: VoiceEngine | null;
+  state: VoiceState;
+  spoken: readonly string[];
+  panel: PanelMode;
+  setPanel(panel: PanelMode): void;
+  setHandsFree(on: boolean): void;
+  setMuted(on: boolean): void;
+  hold(): void;
+  release(): void;
+}
+
+const STORAGE_KEY = "recapp.voice";
+const TEXT_FIELDS = /^(INPUT|TEXTAREA|SELECT)$/;
+const NOTHING_SPOKEN: readonly string[] = [];
+const VoiceContext = createContext<VoiceValue | null>(null);
+
+export function useVoice(): VoiceValue | null {
+  return useContext(VoiceContext);
+}
+
+function stored(): Stored {
+  const fallback: Stored = { handsFree: true, muted: false, panel: "voice" };
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<Stored>;
+    return { handsFree: parsed.handsFree !== false, muted: parsed.muted === true, panel: parsed.panel === "text" ? "text" : "voice" };
+  } catch {
+    return fallback;
+  }
+}
+
+function store(next: Stored): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    return;
+  }
+}
+
+function typing(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || TEXT_FIELDS.test(target.tagName));
+}
+
+function speechPart(data: string): { id: string; index: number; part: SpokenPart } | null {
+  try {
+    const parsed = JSON.parse(data) as { id?: unknown; index?: unknown; file?: unknown; durationMs?: unknown; text?: unknown };
+    if (typeof parsed.id !== "string" || typeof parsed.index !== "number" || typeof parsed.file !== "string") return null;
+    return { id: parsed.id, index: parsed.index, part: { file: parsed.file, durationMs: typeof parsed.durationMs === "number" ? parsed.durationMs : 0, text: typeof parsed.text === "string" ? parsed.text : "" } };
+  } catch {
+    return null;
+  }
+}
+
+function noSubscription(): () => void {
+  return () => {};
+}
+
+export function VoiceProvider({ recap, children }: { recap: RecapView; children: ReactNode }) {
+  const conversation = useConversation();
+  const controls = useShowControls();
+  const live = useLive();
+  const point = useReturnPoint();
+  const sound = useSound();
+  const [preferences] = useState(stored);
+  const [panel, setPanelState] = useState<PanelMode>(preferences.panel);
+  const [engine, setEngine] = useState<VoiceEngine | null>(null);
+  const idle = useMemo(() => initialVoice(preferences), [preferences]);
+
+  const conversationRef = useRef<ConversationValue | null>(conversation);
+  conversationRef.current = conversation;
+  const liveRef = useRef<LiveControls | null>(live);
+  liveRef.current = live;
+  const pointRef = useRef(point);
+  pointRef.current = point;
+  const playerRef = useRef(controls?.player ?? null);
+  playerRef.current = controls?.player ?? null;
+
+  const recapId = recap.id;
+  const narrated = (recap.narration?.clips.length ?? 0) > 0;
+  const ready = conversation?.readiness.ready === true;
+
+  useEffect(() => {
+    if (!ready) {
+      setEngine(null);
+      return;
+    }
+    const taking = () => liveRef.current?.view === "live" || liveRef.current?.view === "going";
+    const deps: VoiceDeps = {
+      recapId,
+      narrated,
+      mark: () => conversationRef.current?.mark() ?? null,
+      leave: (at) => conversationRef.current?.leave(at) ?? null,
+      ask: async (text, at) => {
+        const value = conversationRef.current;
+        if (!value) return { ok: false, error: "The page is still loading." };
+        return value.ask(text, { spoken: true, at });
+      },
+      find: (id) => conversationRef.current?.conversation.find(id) ?? null,
+      showPlaying: () => playerRef.current?.getState().status === "playing",
+      back: () => {
+        const back = pointRef.current;
+        if (!back || back.get() === null || taking() || document.hidden) return;
+        back.back();
+      },
+      acted: (question: Question) => question.actions.length > 0 || taking(),
+    };
+    const created = new VoiceEngine(deps, { handsFree: stored().handsFree, muted: stored().muted });
+    setEngine(created);
+    void created.start();
+    return () => created.destroy();
+  }, [recapId, narrated, ready]);
+
+  const state = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getState ?? (() => idle));
+  const spoken = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getSpoken ?? (() => NOTHING_SPOKEN));
+
+  const tap = conversation?.tap;
+  const questions = conversation?.conversation;
+  useEffect(() => {
+    if (!engine || !tap || !questions) return;
+    const untap = tap({
+      events: ["speech"],
+      onOpen: () => {},
+      onMessage: (_event, data) => {
+        const found = speechPart(data);
+        if (found) engine.onSpeech(found.id, found.index, found.part);
+      },
+    });
+    const update = () => engine.onQuestions(questions.getQuestions());
+    update();
+    const stop = questions.subscribe(update);
+    return () => {
+      untap();
+      stop();
+    };
+  }, [engine, tap, questions]);
+
+  const player = controls?.player ?? null;
+  useEffect(() => {
+    if (!engine || !player) return;
+    const update = () => engine.onPlayer(player.getState().status === "playing");
+    update();
+    return player.subscribe(update);
+  }, [engine, player]);
+
+  useEffect(() => {
+    engine?.onVolume();
+  }, [engine, sound.muted, sound.volume]);
+
+  useEffect(() => {
+    store({ handsFree: state.handsFree, muted: state.muted, panel });
+  }, [state.handsFree, state.muted, panel]);
+
+  const holdMode = engine !== null && !state.handsFree && !state.muted;
+  useEffect(() => {
+    if (!engine || !holdMode) return;
+    const onDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !startsHold(event, typing(event.target) ? "text" : "page")) return;
+      event.preventDefault();
+      engine.dispatch({ type: "hold" });
+    };
+    const onUp = (event: KeyboardEvent) => {
+      if (endsHold(event)) engine.dispatch({ type: "release" });
+    };
+    const onBlur = () => engine.dispatch({ type: "release" });
+    document.addEventListener("keydown", onDown);
+    document.addEventListener("keyup", onUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      document.removeEventListener("keydown", onDown);
+      document.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", onBlur);
+      engine.dispatch({ type: "release" });
+    };
+  }, [engine, holdMode]);
+
+  const setPanel = useCallback((next: PanelMode) => setPanelState(next), []);
+  const value = useMemo<VoiceValue>(
+    () => ({
+      engine,
+      state,
+      spoken,
+      panel,
+      setPanel,
+      setHandsFree: (on) => engine?.dispatch({ type: "handsFree", on }),
+      setMuted: (on) => engine?.dispatch({ type: "mute", on }),
+      hold: () => engine?.dispatch({ type: "hold" }),
+      release: () => engine?.dispatch({ type: "release" }),
+    }),
+    [engine, state, spoken, panel, setPanel],
+  );
+
+  return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;
+}
