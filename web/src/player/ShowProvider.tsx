@@ -7,6 +7,7 @@ import { actionForKey, runAction, togglesOnSpace, typedInto, type KeyTarget } fr
 import { queryWithTime, timeFromQuery } from "../../../src/player/timeline.js";
 import { VisualPlace, VisualPointer, VisualSelection } from "../../../src/player/visual.js";
 import type { RecapView } from "../../../src/recap.js";
+import { hasLivePage } from "../live/page";
 import { animationFrames } from "./frames";
 import { useRecordings, type Recordings } from "./useRecordings";
 import { useSnapshots, type SnapshotImages } from "./useSnapshots";
@@ -191,7 +192,7 @@ export function ShowProvider({ recap, children }: { recap: PlayableRecap | null;
   const selection = useMemo(() => new VisualSelection(), [show]);
   const place = useMemo(() => new VisualPlace(), [show]);
   const stage = useMemo(() => new StageChoices(), [show]);
-  const images = useSnapshots(recap?.id ?? "", recap?.snapshots ?? NO_SNAPSHOTS);
+  const images = useSnapshots(recap?.id ?? "", recap && !hasLivePage(recap) ? recap.snapshots : NO_SNAPSHOTS);
   const recordings = useRecordings(recap?.id ?? "", show?.timeline ?? null);
   const player = useController(recap?.id ?? "", show?.timeline ?? null, images.ready && recordings.ready);
   const live = player !== null && show !== null && player.timeline === show.timeline ? player : null;

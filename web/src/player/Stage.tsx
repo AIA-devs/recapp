@@ -93,19 +93,17 @@ export function StageSwitch({ to, onClick }: { to: StageLayout; onClick: () => v
   );
 }
 
-export function BrowserFrame({ address, live, before, after, children }: { address: string; live?: boolean; before?: ReactNode; after?: ReactNode; children: ReactNode }) {
+export function BrowserFrame({ address, children }: { address: string; children: ReactNode }) {
   const slot = useContext(AddressSlot);
   const bar = (
-    <div className="address" data-live={live || undefined}>
-      {before}
+    <div className="address">
       <span className="address-text" data-testid="address" data-url={address} title={address}>
         {shownAddress(address)}
       </span>
-      {after}
     </div>
   );
   return (
-    <div className="browser" data-live={live || undefined}>
+    <div className="browser">
       {slot ? createPortal(bar, slot) : bar}
       {children}
     </div>

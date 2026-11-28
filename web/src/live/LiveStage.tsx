@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
-import { COPY_RING_MS, copyCursorAt, drawnCursor, embedPill, frameScale, listedAt, listPlace, productAddress, shownLive, type CopyCursor, type DrawnCursor, type DrawnList, type EmbedPill, type EmbedState } from "../../../src/live-stage/embed.js";
+import { COPY_RING_MS, copyCursorAt, drawnCursor, frameScale, listedAt, listPlace, liveLook, productAddress, shownLive, type CopyCursor, type DrawnCursor, type DrawnList, type EmbedState } from "../../../src/live-stage/embed.js";
 import type { Frame } from "../../../src/player/frame.js";
 import { VIEWPORT } from "../../../src/presentation.js";
 import { clock, percent } from "../format";
@@ -31,29 +31,31 @@ export function LiveStage({ frame, viewport, images }: StageProps) {
       </BrowserFrame>
     );
   }
-  return <LiveBrowser engine={engine} frame={frame} viewport={viewport} images={images} />;
+  return <LiveBrowser engine={engine} frame={frame} />;
 }
 
 function fromControl(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(CONTROL) !== null;
 }
 
-function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine: LiveEngine }) {
+function LiveBrowser({ engine, frame }: { engine: LiveEngine; frame: Frame }) {
   const status = useLiveStatus(engine);
   const controls = useShowControls();
   const returnToShow = useReturnToShow();
   const surface = useRef<HTMLDivElement>(null);
-  const [dismissed, setDismissed] = useState<string | null>(null);
   const [scale, setScale] = useState(1);
   const embed = engine.embed;
   const embedState: EmbedState = useSyncExternalStore(embed.subscribe, embed.getState);
   const framed = embedState.control;
   const handed = framed || embedState.waiting;
   const realShown = shownLive(embedState);
+  const look = liveLook(embedState);
 
+  const point = controls?.show.points[frame.pointIndex] ?? null;
+  const titled = frame.picture === null && !(point?.beats.some((beat) => beat.kind === "do") ?? false);
   const segment = controls?.show.timeline.segments[frame.segmentIndex] ?? null;
   const own = frame.acting ? (segment?.snapshotId ?? null) : null;
-  const stepAction = controls?.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.action ?? "";
+  const stepAction = point?.beats[frame.beatIndex]?.action ?? "";
   const drawn: DrawnCursor | null = realShown
     ? drawnCursor({
         pace: frame.pace,
@@ -68,7 +70,6 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
     : null;
   const showList = realShown && frame.pace && stepAction === "select" && embedState.aim?.snapshotId === own && embedState.aim.options ? listedAt(embedState.aim, frame.pace, frame.elapsed, VIEWPORT).list : null;
   const drawnList = framed ? embedState.list : showList;
-  const pill = embedPill(embedState);
   const ended = handed ? null : embedState.ended;
 
   useEffect(() => {
@@ -82,34 +83,17 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
   }, []);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (fromControl(event.target) || handed || ended !== null) return;
+    if (fromControl(event.target) || handed || ended !== null || titled) return;
     event.preventDefault();
     engine.takeControl();
   };
 
-  const address = handed ? productAddress(embedState.place, frame.address || null) : frame.address;
+  const address = productAddress(embedState.place, frame.address || null);
   const returnAt = returnToShow?.at ?? null;
   const backLabel = `Back to the show${returnAt === null ? "" : ` at ${clock(returnAt)}`}`;
 
   return (
-    <BrowserFrame
-      address={address}
-      live={handed}
-      before={handed ? <LiveMarker /> : null}
-      after={
-        handed ? (
-          <span className="live-actions">
-            <button type="button" className="live-back" data-testid="back-to-show" title="Back to the show, from the moment you left it" onMouseDown={keepFocus} onClick={() => engine.giveBack()}>
-              <Icon name="arrow-left" />
-              <span className="live-wide">{backLabel}</span>
-              <span className="live-narrow">Show</span>
-            </button>
-          </span>
-        ) : (
-          pill && <LivePill pill={pill} onClick={() => engine.takeControl()} />
-        )
-      }
-    >
+    <BrowserFrame address={address}>
       <div
         ref={surface}
         className="live-surface"
@@ -119,10 +103,11 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
         data-embed={embedState.frame}
         data-in-step={embedState.inStep || undefined}
         data-shown={realShown ? "frame" : undefined}
+        data-look={look}
         data-embed-waiting={embedState.waiting || undefined}
         data-ended={ended !== null || undefined}
         role="application"
-        aria-label={framed ? "The live product in a frame" : "The show. Click the page to use the live product."}
+        aria-label={framed ? "The live product in a frame" : "The show on the live product. Click the page to use it."}
         onPointerDown={onPointerDown}
       >
         {embedState.offered && (
@@ -135,12 +120,18 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
               data-testid="live-embed"
               title="The product, live"
               tabIndex={framed || realShown ? 0 : -1}
-              aria-hidden={!(framed || realShown) || undefined}
               style={{ width: VIEWPORT.width, height: VIEWPORT.height, transform: `scale(${scale})` }}
             />
           </div>
         )}
-        <SnapshotScreen frame={frame} viewport={viewport} images={images} />
+        <div className="screen live-screen" data-testid="screen">
+          {titled && <div className="title-card">{frame.title}</div>}
+          {!titled && look === "loading" && (
+            <div className="live-loading" data-testid="live-loading" role="status" aria-label="Opening the product">
+              <span className="spinner" aria-hidden="true" />
+            </div>
+          )}
+        </div>
         {drawnList && <ListView list={drawnList} scale={scale} />}
         {framed && embedState.copy && <CopyLayer copy={embedState.copy} typed={embedState.typed} />}
         {drawn && (
@@ -158,6 +149,12 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
             )}
           </div>
         )}
+        {!titled && look === "catching-up" && (
+          <div className="live-sign" data-testid="live-catching-up" role="status">
+            <span className="spinner" aria-hidden="true" />
+            <span>Catching up</span>
+          </div>
+        )}
         {ended !== null && (
           <div className="live-banner live-ended" data-testid="live-embed-ended" data-kind="bad" data-live-control role="alert">
             <span className="live-ended-text" data-testid="live-embed-reason" title={ended}>
@@ -167,54 +164,18 @@ function LiveBrowser({ engine, frame, viewport, images }: StageProps & { engine:
               <button type="button" className="live-retry" data-testid="live-retry" onMouseDown={keepFocus} onClick={() => engine.retry()}>
                 Try again
               </button>
-              <button type="button" className="live-back" data-testid="back-to-show" onMouseDown={keepFocus} onClick={() => engine.giveBack()}>
-                <Icon name="arrow-left" />
-                <span className="live-wide">{backLabel}</span>
-                <span className="live-narrow">Show</span>
-              </button>
+              {returnAt !== null && (
+                <button type="button" className="live-back" data-testid="back-to-show" onMouseDown={keepFocus} onClick={() => engine.giveBack()}>
+                  <Icon name="arrow-left" />
+                  <span className="live-wide">{backLabel}</span>
+                  <span className="live-narrow">Show</span>
+                </button>
+              )}
             </span>
-          </div>
-        )}
-        {embedState.waiting && (
-          <div className="live-banner" data-testid="live-embed-waiting" data-kind="busy" role="status">
-            <span className="spinner" aria-hidden="true" />
-            <span>Bringing the live page to this moment of the show…</span>
-          </div>
-        )}
-        {framed && embedState.note !== null && embedState.note !== dismissed && (
-          <div className="live-toasts" data-live-control>
-            <div className="live-toast" data-testid="live-embed-note" data-kind="warning" role="status">
-              <span className="live-toast-text" title={embedState.note}>
-                {embedState.note}
-              </span>
-              <button type="button" className="live-close" aria-label="Dismiss" title="Dismiss" onMouseDown={keepFocus} onClick={() => setDismissed(embedState.note)}>
-                <Icon name="close" />
-              </button>
-            </div>
           </div>
         )}
       </div>
     </BrowserFrame>
-  );
-}
-
-function LiveMarker() {
-  return (
-    <span className="live-marker" data-testid="live-marker" title="This is the real product, not the show">
-      <i className="live-dot" aria-hidden="true" />
-      Live
-      <span className="live-long live-marker-note">· the real product</span>
-    </span>
-  );
-}
-
-function LivePill({ pill, onClick }: { pill: EmbedPill; onClick: () => void }) {
-  return (
-    <button type="button" className="live-pill" data-testid="live-pill" data-tone={pill.tone} title={pill.title} onMouseDown={keepFocus} onClick={onClick}>
-      <i className="live-dot" aria-hidden="true" />
-      <span className="live-wide live-pill-text">{pill.text}</span>
-      <span className="live-narrow">{pill.short}</span>
-    </button>
   );
 }
 

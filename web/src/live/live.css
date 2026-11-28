@@ -1,7 +1,3 @@
-.address[data-live] {
-  color: var(--color-muted);
-}
-
 .live-surface {
   position: relative;
   outline: none;
@@ -37,25 +33,45 @@
   pointer-events: auto;
 }
 
-.live-surface[data-framed] .screen {
-  visibility: hidden;
-}
-
 .live-surface[data-shown="frame"] .live-embed-box {
   pointer-events: auto;
 }
 
-.live-surface[data-shown="frame"] .screen {
+.live-surface .live-screen {
   background: transparent;
   pointer-events: none;
 }
 
-.live-surface[data-shown="frame"] :is(.screen-image, .title-card, .screen-notice) {
-  visibility: hidden;
+.live-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-screen);
 }
 
-.live-surface[data-shown="frame"] .screen :is(.cursor, .ring, .typed) {
-  display: none;
+.live-sign {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  line-height: var(--leading-label);
+  pointer-events: none;
+}
+
+.live-sign .spinner {
+  width: var(--space-3);
+  height: var(--space-3);
+  border-width: var(--line-width);
 }
 
 .live-drawn-list {
@@ -128,15 +144,6 @@
   display: none;
 }
 
-.live-dot {
-  display: block;
-  flex: none;
-  width: var(--size-dot);
-  height: var(--size-dot);
-  border-radius: var(--radius-round);
-  background: currentColor;
-}
-
 .live-retry,
 .live-back {
   display: inline-flex;
@@ -150,46 +157,6 @@
   font-weight: var(--weight-medium);
   line-height: var(--leading-label);
   white-space: nowrap;
-}
-
-.live-dot {
-  width: var(--space-2);
-  height: var(--space-2);
-}
-
-.live-pill,
-.live-marker {
-  display: none;
-}
-
-.live-pill[data-tone="busy"],
-.live-pill[data-tone="warn"] {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  height: 28px;
-  padding: 0 var(--space-4);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--color-raised);
-  color: var(--color-muted);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-label);
-  white-space: nowrap;
-}
-
-.live-pill[data-tone="warn"] {
-  background: var(--color-warn-soft);
-  color: var(--color-warn);
-}
-
-.live-actions {
-  display: inline-flex;
-  flex: none;
-  gap: var(--space-3);
 }
 
 .live-retry,
@@ -256,58 +223,6 @@
   gap: var(--space-3);
 }
 
-.live-toasts {
-  position: absolute;
-  left: var(--space-5);
-  right: var(--space-5);
-  bottom: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  cursor: default;
-}
-
-.live-toast {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
-  background: var(--color-surface);
-  border: var(--line-width) solid var(--color-warn);
-  border-left-width: var(--size-quote-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-raised);
-  color: var(--color-ink);
-  font-size: var(--text-md);
-  line-height: var(--leading-snug);
-}
-
-.live-toast-text {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.live-close {
-  display: inline-flex;
-  flex: none;
-  padding: var(--space-0);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-muted);
-}
-
-.live-close:hover {
-  color: var(--color-ink);
-}
-
-@container (max-width: 760px) {
-  .live-long {
-    display: none;
-  }
-}
-
 @container (max-width: 640px) {
   .live-wide {
     display: none;
@@ -317,37 +232,12 @@
     display: inline;
   }
 
-  .live-banner,
-  .live-toasts {
+  .live-banner {
     top: auto;
     left: var(--space-3);
     right: var(--space-3);
     bottom: var(--space-3);
-  }
-
-  .live-banner,
-  .live-toast {
     padding: var(--space-2) var(--space-3);
     font-size: var(--text-xs);
-  }
-
-  .live-toast-text {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    overflow: hidden;
-  }
-}
-
-@container (max-width: 560px) {
-  .chrome:has(.address[data-live]) .brand,
-  .chrome:has(.address[data-live]) .chrome-divider {
-    display: none;
-  }
-
-  .chrome:has(.address[data-live]) .chrome-address {
-    flex: 1 1 0;
-    justify-content: flex-start;
   }
 }
