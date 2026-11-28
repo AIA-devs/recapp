@@ -149,7 +149,6 @@ test("knows which question is being answered and how many are ahead", () => {
 test("follows the copy's pointer only for a question this tab asked, and only while the show is not playing", () => {
   const list = [question("a", { status: "done" }), question("b", { status: "answering" }), question("c")];
   assert.equal(followsPointer(list, new Set(["b"]), "paused"), true);
-  assert.equal(followsPointer(list, new Set(["b"]), "waiting"), true);
   assert.equal(followsPointer(list, new Set(["b"]), "ended"), true);
   assert.equal(followsPointer(list, new Set(["b"]), "playing"), false);
   assert.equal(followsPointer(list, new Set(["a", "c"]), "paused"), false);

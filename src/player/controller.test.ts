@@ -50,50 +50,40 @@ test("plays, pauses and toggles", () => {
   assert.equal(player.getState().status, "paused");
 });
 
-test("stops at the end of a point and waits there", () => {
+test("goes straight on from one point into the next, through the pause between them", () => {
   const { player, frames } = setup({ time: first.end - 400 });
   player.play();
   frames.advance(1000);
-  assert.deepEqual(player.getState(), { time: first.end - 1, status: "waiting" });
-  frames.advance(1000);
-  assert.equal(player.getState().time, first.end - 1);
+  assert.deepEqual(player.getState(), { time: first.end + 600, status: "playing" });
+  assert.ok(first.end - 400 < second.start && second.start < first.end + 600);
+  frames.advance(second.end - second.start);
+  assert.equal(player.getState().status, "playing");
+  assert.ok(player.getState().time > second.end);
 });
 
-test("play goes on from the start of the next point when it waits", () => {
-  const { player, frames } = setup({ time: first.end - 400 });
+test("an address that names the end of a point opens paused there and plays on from it", () => {
+  const { player, frames } = setup({ time: second.end - 1 });
+  assert.equal(player.getState().status, "paused");
   player.play();
-  frames.advance(1000);
-  player.play();
-  assert.deepEqual(player.getState(), { time: second.start, status: "playing" });
-  frames.advance(160);
-  assert.deepEqual(player.getState(), { time: second.start + 160, status: "playing" });
+  assert.deepEqual(player.getState(), { time: second.end - 1, status: "playing" });
+  frames.advance(32);
+  assert.deepEqual(player.getState(), { time: third.start + 31, status: "playing" });
 });
 
-test("toggle, which Space and k use, also goes on when it waits", () => {
-  const { player, frames } = setup({ time: first.end - 400 });
-  player.toggle();
-  frames.advance(1000);
-  assert.equal(player.getState().status, "waiting");
-  player.toggle();
-  assert.deepEqual(player.getState(), { time: second.start, status: "playing" });
-});
-
-test("proceed goes on only when it waits", () => {
-  const { player, frames } = setup({ time: 1000 });
-  player.proceed();
-  assert.deepEqual(player.getState(), { time: 1000, status: "paused" });
-  player.seek(first.end - 300);
+test("a timeline stored before the pauses existed also plays through every point", () => {
+  const stored = { ...timeline, points: timeline.points.map((range, index) => ({ start: timeline.segments.find((segment) => segment.pointIndex === index)?.start ?? range.start, end: range.end })) };
+  const contiguous = {
+    ...stored,
+    segments: timeline.segments.map((segment, index) => ({ ...segment, start: index * 1000, end: (index + 1) * 1000 })),
+    duration: timeline.segments.length * 1000,
+  };
+  const frames = new TestFrames();
+  const player = new PlayerController(contiguous, new FrameClock(frames));
   player.play();
-  frames.advance(400);
-  player.proceed();
-  assert.deepEqual(player.getState(), { time: second.start, status: "playing" });
-});
-
-test("an address that names the end of a point opens waiting there", () => {
-  const { player } = setup({ time: second.end - 1 });
-  assert.equal(player.getState().status, "waiting");
-  player.play();
-  assert.deepEqual(player.getState(), { time: third.start, status: "playing" });
+  frames.advance(contiguous.duration - 16);
+  assert.equal(player.getState().status, "playing");
+  frames.advance(500);
+  assert.deepEqual(player.getState(), { time: contiguous.duration, status: "ended" });
 });
 
 test("ends at the end of the show and plays again from the start", () => {
@@ -105,27 +95,25 @@ test("ends at the end of the show and plays again from the start", () => {
   assert.deepEqual(player.getState(), { time: 0, status: "playing" });
 });
 
-test("a long jump of the clock still stops at the end of the point it was in", () => {
+test("a long jump of the clock stops at the end of the show, not of a point", () => {
   const { player, frames } = setup({ time: first.start + 100 }, 1_000_000);
   player.play();
   frames.advance(100_000, 100_000);
-  assert.deepEqual(player.getState(), { time: first.end - 1, status: "waiting" });
+  assert.deepEqual(player.getState(), { time: timeline.duration, status: "ended" });
 });
 
-test("seeking while playing keeps playing and stops at the end of the new point", () => {
+test("seeking while playing keeps playing into the next point", () => {
   const { player, frames } = setup();
   player.play();
   frames.advance(100);
   player.seek(second.end - 200);
   assert.equal(player.getState().status, "playing");
   frames.advance(400);
-  assert.deepEqual(player.getState(), { time: second.end - 1, status: "waiting" });
+  assert.deepEqual(player.getState(), { time: second.end + 200, status: "playing" });
 });
 
-test("seeking while waiting leaves it paused at the new moment", () => {
-  const { player, frames } = setup({ time: first.end - 100 });
-  player.play();
-  frames.advance(200);
+test("seeking while paused leaves it paused at the new moment", () => {
+  const { player } = setup({ time: first.end - 100 });
   player.seek(500);
   assert.deepEqual(player.getState(), { time: 500, status: "paused" });
 });
@@ -223,16 +211,16 @@ test("stays paused when the clock refuses to play", () => {
   assert.equal(player.getState().status, "paused");
 });
 
-test("a clock that ran on without ticks is stopped at the end of its point on the next tick", () => {
+test("a clock that ran on without ticks past the end is stopped at the end on the next tick", () => {
   const clock = new ManualClock();
   const player = new PlayerController(timeline, clock, { time: first.end - 500 });
   player.play();
-  clock.runOn(5000, false);
+  clock.runOn(timeline.duration, false);
   clock.runOn(16);
-  assert.deepEqual(player.getState(), { time: first.end - 1, status: "waiting" });
+  assert.deepEqual(player.getState(), { time: timeline.duration, status: "ended" });
 });
 
-test("a show with one point plays to its end and never waits", () => {
+test("a show with one point plays to its end", () => {
   const single = timelineOf([{ title: "Only", relatesTo: [], beats: [say("One."), say("Two.")], visual: { kind: "none", source: "", caption: "" } }]);
   const frames = new TestFrames();
   const player = new PlayerController(single, new FrameClock(frames));
@@ -259,7 +247,7 @@ test("an empty last point does not make the show loop", () => {
   assert.deepEqual(player.getState(), { time: 0, status: "playing" });
 });
 
-test("an empty point in the middle is skipped by continue, next point and its chapter", () => {
+test("an empty point in the middle is played through and skipped by next point and its chapter", () => {
   const gapped = timelineOf([
     { title: "First", relatesTo: [], beats: [say("First thing.")], visual: quietVisual },
     { title: "Empty", relatesTo: [], beats: [], visual: quietVisual },
@@ -271,9 +259,8 @@ test("an empty point in the middle is skipped by continue, next point and its ch
   const player = new PlayerController(gapped, new FrameClock(frames), { time: one.end - 100 });
   player.play();
   frames.advance(400);
-  assert.deepEqual(player.getState(), { time: one.end - 1, status: "waiting" });
-  player.play();
-  assert.deepEqual(player.getState(), { time: three.start, status: "playing" });
+  assert.deepEqual(player.getState(), { time: one.end + 300, status: "playing" });
+  assert.equal(three.start, one.end);
   frames.advance(three.end - three.start + 500);
   assert.deepEqual(player.getState(), { time: gapped.duration, status: "ended" });
   player.seek(0);

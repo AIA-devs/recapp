@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { diagramOf, sceneOfPoint, shownLayout } from "../../../src/player/frame.js";
-import { marksOf, nextPlayablePoint, playablePoints } from "../../../src/player/timeline.js";
+import { marksOf, playablePoints } from "../../../src/player/timeline.js";
 import { useLive } from "../live/LiveProvider";
 import { LiveStage } from "../live/LiveStage";
 import { Captions, type CaptionLine } from "./Captions";
@@ -45,8 +45,6 @@ export function Player() {
   const { player, images } = controls;
   const { state, frame } = moment;
   const viewport = controls.show.timeline.viewport;
-  const nextIndex = state.status === "waiting" ? nextPlayablePoint(controls.show.timeline, frame.pointIndex) : null;
-  const next = nextIndex === null ? null : (chapters.find((chapter) => chapter.pointIndex === nextIndex) ?? null);
 
   return (
     <section className="player" data-testid="player" data-status={state.status} data-time={Math.round(state.time)} aria-label="Show">
@@ -67,7 +65,7 @@ export function Player() {
       />
       <Captions lines={lines} current={frame.cueIndex} />
       <Timeline player={player} time={state.time} marks={marks} chapters={chapters} />
-      <Controls player={player} state={state} next={next} last={chapters[chapters.length - 1]?.pointIndex === frame.pointIndex} images={images} />
+      <Controls player={player} state={state} last={chapters[chapters.length - 1]?.pointIndex === frame.pointIndex} images={images} />
     </section>
   );
 }

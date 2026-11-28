@@ -97,7 +97,7 @@ function useKeyboard(player: PlayerController | null, holds: { current: number }
     if (!player) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || holds.current > 0) return;
-      const action = actionForKey(event, keyTarget(event.target), player.getState().status);
+      const action = actionForKey(event, keyTarget(event.target));
       if (!action) return;
       event.preventDefault();
       runAction(player, action);
