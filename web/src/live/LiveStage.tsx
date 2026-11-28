@@ -611,6 +611,7 @@ function ListView({ list, scale }: { list: DrawnList; scale: number }) {
           className="live-drawn-option"
           data-marked={index === list.marked || undefined}
           data-current={index === list.current || undefined}
+          data-disabled={list.disabled?.[index] || undefined}
           style={{ top: percent((place.pad + index * place.rowHeight) / height), height: percent(place.rowHeight / height) }}
         >
           {option || "\u00a0"}

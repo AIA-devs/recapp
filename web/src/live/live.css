@@ -100,6 +100,10 @@
   font-weight: var(--weight-strong);
 }
 
+.live-drawn-option[data-disabled] {
+  color: var(--color-muted);
+}
+
 .live-drawn-option[data-marked] {
   background: var(--color-accent);
   color: var(--color-on-accent);

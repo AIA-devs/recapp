@@ -28,7 +28,7 @@ import {
   type FrameAt,
   type FrameStep,
 } from "../../../src/live-stage/embed.js";
-import { FrameDriver, frameOrigin, type FrameEvent } from "./driver";
+import { FrameDriver, frameOrigin, listState, type FrameEvent, type SelectState } from "./driver";
 
 const LOAD_LIMIT_MS = 10_000;
 const PUT_BACK_LIMIT_MS = 45_000;
@@ -479,6 +479,7 @@ export class EmbeddedFrame {
     this.typing = "";
     this.closeList();
     const focused = document.activeElement;
+    let shown = false;
     try {
       if (step.action !== "goto" && step.action !== "press") {
         const found = await this.driver.locate(step);
@@ -493,11 +494,14 @@ export class EmbeddedFrame {
         this.set(this.state);
         await sleep(moveMs + (ringAt === null ? 0 : COPY_PRESS_MS));
         if (select) await this.showList(select, step, to);
+        shown = select !== null;
       }
       const done = await this.driver.perform(step, pace === "fast", STEP_LIMIT_MS);
       if (done.box) this.rest = centerOf(done.box);
       this.set({ ...this.state, place: done.page.place });
-      return { box: done.box, quiet: done.settled, navigating: false, chosen: done.chosen, url: done.page.place, title: done.page.title };
+      const unshown = !shown && done.limit?.kind === "native-list" ? (done.limit.list ?? done.list) : null;
+      if (unshown && step.action === "click") void this.showList(listState(unshown), step, this.rest ?? centerOf(unshown.box));
+      return { box: done.box, quiet: done.settled, navigating: false, chosen: done.chosen, list: done.list, limit: done.limit, url: done.page.place, title: done.page.title };
     } finally {
       this.copying = false;
       this.giveFocusBack(focused, true);
@@ -505,8 +509,8 @@ export class EmbeddedFrame {
     }
   }
 
-  private async showList(select: { box: DrawnList["box"]; options: string[]; current: number | null }, step: Step, from: Position): Promise<void> {
-    this.list = { box: select.box, options: select.options, current: select.current, marked: select.current };
+  private async showList(select: SelectState, step: Step, from: Position): Promise<void> {
+    this.list = { box: select.box, options: select.options, current: select.current, marked: select.current, disabled: select.disabled };
     this.set(this.state);
     if (step.action !== "select") {
       this.listTimer = setTimeout(() => this.closeList(), LIST_OPEN_MS);
