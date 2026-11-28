@@ -206,6 +206,10 @@ async function openTab(page: Page, url: string, tab: string): Promise<void> {
   await page.click(`[data-testid="tab-${tab}"]`);
 }
 
+async function overflows(page: Page): Promise<boolean> {
+  return page.locator('[data-testid="review"]').evaluate((dialog) => [...dialog.querySelectorAll<HTMLElement>(".changes-dialog-body, .changes-choice")].some((element) => element.scrollWidth > element.clientWidth + 1));
+}
+
 async function inView(locator: Locator): Promise<void> {
   await locator.scrollIntoViewIfNeeded();
   await locator.page().waitForTimeout(200);
@@ -374,11 +378,13 @@ export async function checkChanges(check: ChangesCheck): Promise<string[]> {
     expect(prompt.startsWith(PROMPT_MARK), "the confirmation does not show RECAPP's mark that starts what the copy receives");
     expect(prompt.includes(`<request number="1">\n${EDITED}\n</request>`), `the confirmation does not show the edited request as it goes to the copy: "${short(prompt)}"`);
     expect(!/<request number="2">/.test(prompt), "the confirmation lists more than the one request");
+    expect(!(await overflows(page)), "the confirmation is wider than its dialog at 1440 px");
     await shoot(page, "changes-02-confirm.png");
     await small.click('[data-testid="changes-review"]');
     await small.locator('[data-testid="review"]').waitFor({ state: "visible", timeout: 5000 });
     await small.locator('[data-testid="review-prompt"]').waitFor({ timeout: 10_000 });
     await small.waitForTimeout(200);
+    expect(!(await overflows(small)), `the confirmation is wider than its dialog at ${PHONE.width} px`);
     await shoot(small, "changes-02-confirm-phone.png");
     const dialogFits = await small.locator('[data-testid="review"]').boundingBox();
     expect(dialogFits !== null && dialogFits.x >= 0 && dialogFits.x + dialogFits.width <= PHONE.width && dialogFits.y >= 0 && dialogFits.y + dialogFits.height <= PHONE.height, `the confirmation does not fit a ${PHONE.width}x${PHONE.height} screen: ${JSON.stringify(dialogFits)}`);
