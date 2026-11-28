@@ -3,7 +3,7 @@ import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { claudeCode } from "./claude-code.js";
+import { claudeCode, findTranscript, transcriptFacts } from "./claude-code.js";
 import { markPrompt } from "./mark.js";
 
 const SESSION = "11111111-2222-3333-4444-555555555555";
@@ -54,6 +54,25 @@ test("keeps only what the user wrote", async () => {
     ],
   );
   assert.equal(requests[0]?.timestamp, "2026-01-01T00:00:00Z");
+});
+
+test("reads the first and the latest prompt, the permission mode, the entry point and the name of a transcript", async () => {
+  await transcript([
+    { type: "custom-title", customTitle: "Build the idea board", sessionId: SESSION },
+    user("<system-reminder>context</system-reminder>\nBuild a signup page", { permissionMode: "default", entrypoint: "t3-code" }),
+    assistant("end_turn"),
+    user("Another Claude session sent a message:\n<cross-session-message>", { isMeta: true, permissionMode: "bypassPermissions", origin: { kind: "peer", msg_id: "m1" } }),
+    user([{ type: "tool_result", tool_use_id: "t1", content: "done" }], { toolUseResult: {} }),
+    user(markPrompt("RECAPP is preparing a recap of this thread"), { permissionMode: "bypassPermissions", entrypoint: "sdk-cli" }),
+    { type: "agent-name", agentName: "Renamed board", sessionId: SESSION },
+  ]);
+  assert.deepEqual(await transcriptFacts(await findTranscript(SESSION)), {
+    first: "Build a signup page",
+    last: markPrompt("RECAPP is preparing a recap of this thread"),
+    mode: "bypassPermissions",
+    entrypoint: "sdk-cli",
+    title: "Renamed board",
+  });
 });
 
 test("drops the turns a harness or RECAPP sent and numbers the rest", async () => {

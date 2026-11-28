@@ -1,0 +1,85 @@
+[
+  {
+    "pid": 79266,
+    "cwd": "/work/idea-board",
+    "kind": "interactive",
+    "startedAt": 1795896131550,
+    "sessionId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "name": "Build the idea board",
+    "status": "idle"
+  },
+  {
+    "pid": 107248,
+    "cwd": "/work/idea-board/web",
+    "kind": "interactive",
+    "startedAt": 1795898617786,
+    "sessionId": "aaaaaaaa-0000-4000-8000-000000000002",
+    "name": "Style the board",
+    "status": "busy"
+  },
+  {
+    "pid": 110408,
+    "cwd": "/work/idea-board-worktrees/search",
+    "kind": "interactive",
+    "startedAt": 1795898940923,
+    "sessionId": "aaaaaaaa-0000-4000-8000-000000000003",
+    "name": "Add search",
+    "status": "idle"
+  },
+  {
+    "pid": 115214,
+    "cwd": "/work/other-project",
+    "kind": "interactive",
+    "startedAt": 1795899411937,
+    "sessionId": "aaaaaaaa-0000-4000-8000-000000000004",
+    "name": "Something else",
+    "status": "busy"
+  },
+  {
+    "pid": 116953,
+    "cwd": "/work/idea-board",
+    "kind": "interactive",
+    "startedAt": 1795899530882,
+    "sessionId": "aaaaaaaa-0000-4000-8000-000000000005",
+    "name": "recapp",
+    "status": "busy"
+  },
+  {
+    "pid": 120878,
+    "cwd": "/work/idea-board",
+    "kind": "interactive",
+    "startedAt": 1795899600000,
+    "sessionId": "aaaaaaaa-0000-4000-8000-000000000006",
+    "name": "idea-board-d8",
+    "status": "busy"
+  },
+  {
+    "pid": 120937,
+    "cwd": "/work/idea-board",
+    "kind": "interactive",
+    "startedAt": 1795899610000,
+    "sessionId": "aaaaaaaa-0000-4000-8000-000000000007",
+    "name": "recapp: Make the button green",
+    "status": "busy"
+  },
+  {
+    "pid": 120999,
+    "cwd": "/work/idea-board",
+    "kind": "interactive",
+    "startedAt": 1795899620000,
+    "sessionId": "aaaaaaaa-0000-4000-8000-000000000008",
+    "name": "idea-board-f1",
+    "status": "busy"
+  },
+  {
+    "pid": 121000,
+    "cwd": "/work/idea-board",
+    "kind": "interactive",
+    "startedAt": 1795899630000,
+    "sessionId": "aaaaaaaa-0000-4000-8000-000000000009",
+    "name": "Style the board",
+    "status": "idle"
+  },
+  { "pid": 0, "cwd": "/work/idea-board", "sessionId": "broken" },
+  "not a session"
+]
