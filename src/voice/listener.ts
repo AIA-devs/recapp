@@ -1,4 +1,4 @@
-import { DETECTOR, levelOf, SpeechDetector, type DetectorSettings } from "./detector.js";
+import { DETECTOR, HighPass, levelOf, SpeechDetector, type DetectorSettings } from "./detector.js";
 
 const KEPT_MS = 2500;
 const LIMIT_MS = 60_000;
@@ -6,18 +6,18 @@ const LIMIT_MS = 60_000;
 export type ListenerEvent =
   | { type: "level"; level: number }
   | { type: "maybe" }
-  | { type: "start"; held: boolean }
+  | { type: "start" }
   | { type: "dropped" }
-  | { type: "end"; samples: Float32Array; sampleRate: number; held: boolean };
+  | { type: "end"; samples: Float32Array; sampleRate: number };
 
 export class Listener {
   private readonly detector: SpeechDetector;
+  private readonly band: HighPass;
   private kept: Float32Array[] = [];
   private keptSamples = 0;
   private recorded: Float32Array[] | null = null;
   private recordedSamples = 0;
   private open = false;
-  private held = false;
 
   constructor(
     readonly sampleRate: number,
@@ -25,6 +25,7 @@ export class Listener {
     private readonly settings: DetectorSettings = DETECTOR,
   ) {
     this.detector = new SpeechDetector(settings);
+    this.band = new HighPass(sampleRate, settings.highPassHz);
   }
 
   get recording(): boolean {
@@ -34,41 +35,16 @@ export class Listener {
   setOpen(open: boolean): void {
     if (open === this.open) return;
     this.open = open;
-    if (open || this.held) return;
-    const wasMaybe = this.detector.state === "maybe";
-    const wasSpeaking = this.recorded !== null;
-    this.detector.reset();
+    if (open) return;
+    const cut = this.detector.cut();
+    if (cut?.type === "end" && this.recorded !== null) this.finish(cut.quietMs);
+    else if (cut !== null) this.emit({ type: "dropped" });
     this.forget();
-    if (wasMaybe || wasSpeaking) this.emit({ type: "dropped" });
-  }
-
-  hold(): void {
-    if (this.held) return;
-    if (this.recorded !== null) this.emit({ type: "dropped" });
-    this.detector.reset();
-    this.forget();
-    this.held = true;
-    this.recorded = [];
-    this.recordedSamples = 0;
-    this.emit({ type: "start", held: true });
-  }
-
-  release(): void {
-    if (!this.held) return;
-    this.held = false;
-    const samples = this.take(0);
-    if (this.ms(samples.length) < this.settings.minHeldMs) this.emit({ type: "dropped" });
-    else this.emit({ type: "end", samples, sampleRate: this.sampleRate, held: true });
   }
 
   feed(chunk: Float32Array, raised = false): void {
-    const level = levelOf(chunk);
-    this.emit({ type: "level", level });
-    if (this.held) {
-      this.record(chunk);
-      if (this.ms(this.recordedSamples) >= LIMIT_MS) this.release();
-      return;
-    }
+    this.emit({ type: "level", level: levelOf(chunk) });
+    const level = this.band.level(chunk);
     if (!this.open) return;
     this.keep(chunk);
     if (this.recorded !== null) this.record(chunk);
@@ -77,13 +53,15 @@ export class Listener {
       if (event.type === "dropped") this.emit({ type: "dropped" });
       if (event.type === "start") {
         this.begin(event.leadMs + this.settings.preRollMs);
-        this.emit({ type: "start", held: false });
+        this.emit({ type: "start" });
       }
-      if (event.type === "end") {
-        const samples = this.take(Math.max(0, event.quietMs - this.settings.trailMs));
-        this.emit({ type: "end", samples, sampleRate: this.sampleRate, held: false });
-      }
+      if (event.type === "end") this.finish(event.quietMs);
     }
+  }
+
+  private finish(quietMs: number): void {
+    const samples = this.take(Math.max(0, quietMs - this.settings.trailMs));
+    this.emit({ type: "end", samples, sampleRate: this.sampleRate });
   }
 
   private ms(samples: number): number {
