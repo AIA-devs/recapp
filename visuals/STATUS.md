@@ -55,7 +55,7 @@ What a model reads to choose and write a scene of `states`, `timeline`, `chart`,
 | Review round 1, `visuals/reviews/G1-guidance-round-1.md` | 4 blocking, all fixed | 2026-11-28 02:28 |
 | Review round 2, `visuals/reviews/G1-guidance-round-2.md` | 1 blocking in `buckets`, fixed; 7 of 30 descriptions of work led to a wrong or split choice of template, all 7 fixed | 2026-11-28 03:05 |
 | Review round 3, `visuals/reviews/G1-guidance-round-3.md` | eight accepted; `buckets` sent back with nothing blocking, corrected and accepted by the orchestrator on the reviewer's checker (0 errors and 0 warnings on all fifteen trial scenes) | 2026-11-28 03:11 |
-| The kit in `visuals/gen/` made ready for the nine | built, in review since 03:57; commit `9628361`, not accepted yet. The guidance of all thirteen templates is now in `visuals/gen/guidance/`. The kit offers a template only when the catalog in use lists it, so with the library catalog it still offers `flow` alone | 2026-11-28 03:57 |
+| The kit in `visuals/gen/` made ready for the nine | reviewed, `visuals/reviews/V3-round-3.md`: changes required, nothing blocking, 4 should and 7 nit; the builder is fixing. Commit `9628361`, not accepted yet. With the library catalog the kit still offers `flow` alone | 2026-11-28 04:26 |
 
 ## For the core
 
