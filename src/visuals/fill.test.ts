@@ -82,7 +82,7 @@ test("the library lists its templates, checks a visual in Node and times its ste
   assert.equal(broken.issues[0]?.path, "steps[0].focus[0]");
   const times = opened.stepMs({ template: "flow", data, steps });
   assert.equal(times.length, 3);
-  assert.equal(times[0], 2400);
+  assert.equal(times[0], 4800);
   assert.ok(times.every((ms) => ms > 0));
 });
 
@@ -98,7 +98,7 @@ test("a valid visual is taken at the first answer, with its beats and the time o
   assert.equal(filled?.scene.stepMs.length, 3);
   applyFill(presentation, result);
   assert.deepEqual(presentation.points[1]?.beats, drawn);
-  assert.equal(presentation.points[1]?.scene?.stepMs[0], 2400);
+  assert.equal(presentation.points[1]?.scene?.stepMs[0], 4800);
   assert.equal(presentation.points[0]?.scene, undefined);
   assert.match(copy.prompts[0] ?? "", /<template name="flow">\n\{"name":"flow"/);
   assert.match(copy.prompts[0] ?? "", /<point number="2" template="flow" title="Limit">\n1\. say: Posting is now limited\./);
