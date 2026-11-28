@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { COLLECTED_RESULT } from "../../../src/changes/feedback.js";
 import { hasDone, inProgress, unknownCount, waitingCount, workPhase } from "../../../src/changes/list.js";
 import { fieldKeyAction } from "../../../src/conversation/field.js";
 import { useConversation, useQuestions } from "../ask/ConversationProvider";
@@ -6,7 +7,7 @@ import { clock } from "../format";
 import { Icon } from "../Icon";
 import { keepFocus } from "../player/focus";
 import { useMoment, useShowControls } from "../player/ShowProvider";
-import { ChangeCard, pointName } from "./ChangeCard";
+import { agentSubject, ChangeCard, pointName } from "./ChangeCard";
 import { useChanges, useChangesState } from "./ChangesProvider";
 import { ReviewDialog } from "./ReviewDialog";
 import "../ask/ask.css";
@@ -24,7 +25,7 @@ export function ChangesTabLabel() {
           {waiting}
         </span>
       )}
-      {busy && <span className="spinner changes-busy" aria-label=", the copy is working" data-testid="changes-busy" />}
+      {busy && <span className="spinner changes-busy" aria-label=", the changes are being carried out" data-testid="changes-busy" />}
     </span>
   );
 }
@@ -79,16 +80,17 @@ function WorkReport() {
   const phase = workPhase(state);
   const run = state.run;
   if (phase === "idle" && !run) return null;
+  const working = state.changes.find((change) => change.status === "working")?.agent ?? null;
   const title =
     phase === "working"
-      ? "The copy of the thread is carrying out the changes"
+      ? `${agentSubject(working)} is carrying out changes`
       : phase === "waiting"
-        ? "Sent. The copy of the thread starts once it has finished answering"
+        ? "Sent. The changes go to their agents once the copy of the thread has finished answering"
         : run?.done?.ok
-          ? "The changes were carried out"
+          ? "Every change went to its agent"
           : run?.done
-            ? "The work is over, not everything was carried out"
-            : "The copy of the thread worked on the changes";
+            ? "Not every change went through"
+            : "The agents worked on the changes";
   return (
     <section className="change-work" data-testid="work" data-phase={phase} aria-live="polite" aria-busy={phase === "working"}>
       <h2 className="change-work-title">
@@ -218,20 +220,24 @@ function Status() {
   const waiting = waitingCount(state.changes);
   const unknown = unknownCount(state.changes);
   const collected = state.changes.some((change) => change.status === "collected");
+  const handed = state.changes.filter((change) => change.status === "handed").length;
   if (busy.length > 0) {
     return (
       <p className="ask-notice changes-status" role="status" data-testid="changes-working">
-        The copy of the thread is working on {busy.length === 1 ? "a change" : `${busy.length} changes`}. Questions wait until it has finished.
+        RECAPP is handing {busy.length === 1 ? "a change" : `${busy.length} changes`} to the agents. Questions wait until it has finished.
       </p>
     );
   }
+  const waitingText =
+    waiting === 0
+      ? collected
+        ? COLLECTED_RESULT
+        : "Nothing is waiting to be sent."
+      : `${waiting === 1 ? "The change is" : `${waiting} changes are`} waiting to be sent${unknown === 0 ? "." : `, and ${unknown === waiting ? (waiting === 1 ? "it" : "all of them") : unknown === 1 ? "one of them" : `${unknown} of them`} may be done already.`}`;
   return (
     <p className="ask-notice changes-status" role="status" data-testid="changes-waiting">
-      {waiting === 0
-        ? collected
-          ? "Sent to the recapp team. Thank you: nothing on this page was changed."
-          : "Nothing is waiting to be sent."
-        : `${waiting === 1 ? "The change is" : `${waiting} changes are`} waiting to be sent${unknown === 0 ? "." : `, and ${unknown === waiting ? (waiting === 1 ? "it" : "all of them") : unknown === 1 ? "one of them" : `${unknown} of them`} may be done already.`}`}
+      {waitingText}
+      {handed > 0 && ` ${handed === 1 ? "One change is" : `${handed} changes are`} with an agent that works on it in its own session.`}
     </p>
   );
 }

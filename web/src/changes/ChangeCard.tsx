@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState, type FormEvent } from "react";
+import { ORIGIN_FALLBACK_NAME } from "../../../src/agents/agent-names.js";
 import { isSendable } from "../../../src/changes/shape.js";
-import type { ChangeRequest, ChangeStatus } from "../../../src/changes/types.js";
+import type { ChangeAgent, ChangeRequest, ChangeStatus } from "../../../src/changes/types.js";
 import { placeOf } from "../../../src/conversation/moment.js";
 import type { Show } from "../../../src/player/frame.js";
 import { answerPictureUrl } from "../api";
@@ -15,9 +16,10 @@ export const CHANGE_STATUS: Record<ChangeStatus, Label> = {
   noted: { text: "Noted", tone: "idle" },
   sent: { text: "Sent", tone: "warn" },
   working: { text: "Working", tone: "warn" },
+  handed: { text: "Handed", tone: "warn" },
   done: { text: "Done", tone: "ok" },
   failed: { text: "Failed", tone: "bad" },
-  collected: { text: "Sent to the team", tone: "ok" },
+  collected: { text: "Not carried out", tone: "idle" },
 };
 
 export const NOT_KNOWN_STATUS: Label = { text: "Not known", tone: "warn" };
@@ -102,19 +104,39 @@ function Editor({ change, onDone }: { change: ChangeRequest; onDone: () => void 
   );
 }
 
-function Progress({ status }: { status: ChangeStatus }) {
+export function agentName(agent: ChangeAgent | null): string {
+  if (!agent) return "the agent";
+  if (agent.kind === "thread") return agent.name === ORIGIN_FALLBACK_NAME ? "this thread" : `${agent.name} (this thread)`;
+  return agent.name;
+}
+
+export function agentSubject(agent: ChangeAgent | null): string {
+  if (agent?.kind === "new") return "A new agent";
+  const name = agentName(agent);
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+}
+
+function Progress({ status, agent }: { status: ChangeStatus; agent: ChangeAgent | null }) {
   if (status === "working") {
     return (
       <p className="ask-state" data-testid="change-state">
         <span className="spinner" aria-hidden="true" />
-        The copy of the thread is carrying this out…
+        {agentSubject(agent)} is carrying this out…
       </p>
     );
   }
   if (status === "sent") {
     return (
       <p className="ask-state" data-testid="change-state">
-        Sent. It starts once the copy of the thread has finished answering.
+        Sent. It goes to {agentName(agent)} once the copy of the thread has finished answering.
+      </p>
+    );
+  }
+  if (status === "handed") {
+    return (
+      <p className="ask-state" data-testid="change-state">
+        <span className="spinner" aria-hidden="true" />
+        Waiting for the reply of {agentName(agent)}…
       </p>
     );
   }
@@ -173,6 +195,11 @@ export const ChangeCard = memo(function ChangeCard({ change, show, question, onS
             Noted while answering “{question}”
           </p>
         )}
+        {change.agent && (
+          <p className="change-agent" data-testid="change-agent" data-kind={change.agent.kind}>
+            To {agentName(change.agent)}
+          </p>
+        )}
         {!editing && changeable && (
           <div className="change-actions">
             <button type="button" className="icon-button" data-testid="change-edit" aria-label="Edit" title="Edit" onClick={() => setEditing(true)}>
@@ -189,9 +216,9 @@ export const ChangeCard = memo(function ChangeCard({ change, show, question, onS
           </p>
         )}
       </div>
-      <Progress status={change.status} />
-      {change.result !== null && (change.status === "done" || change.status === "failed" || change.status === "collected") && (
-        <p className="change-result" data-tone={change.status === "failed" ? (change.uncertain ? "warn" : "bad") : "ok"} data-testid="change-result">
+      <Progress status={change.status} agent={change.agent ?? null} />
+      {change.result !== null && (change.status === "done" || change.status === "failed" || change.status === "collected" || change.status === "handed") && (
+        <p className="change-result" data-tone={change.status === "failed" ? (change.uncertain ? "warn" : "bad") : change.status === "handed" || change.status === "collected" ? "warn" : "ok"} data-testid="change-result">
           {change.result}
         </p>
       )}

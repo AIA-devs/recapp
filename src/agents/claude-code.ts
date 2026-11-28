@@ -1,18 +1,23 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
-import { readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { withoutSessionVars } from "../env.js";
+import { startTimeOf } from "../changes/processes.js";
 import { isAutomatic } from "./automatic.js";
+import { localAgents, parseAgentList, parseSessionFile, type Discovery, type RunningSession, type TranscriptFacts } from "./claude-local.js";
+import { PEER_MODEL, peerArgs, peerPrompt, peerTurnOf, readDelivery, type TurnEntry } from "./claude-peer.js";
+import { DeliveryError } from "./delivery.js";
 import { ClaudeStreamParser } from "./claude-stream.js";
 import { WORK_TOOLS, workPermissions } from "./claude-work.js";
 import { isMarked, markPrompt } from "./mark.js";
 import { ENVELOPE_SCHEMA, enveloped, schemaProblems, shapeRepairPrompt, withShape } from "./schema.js";
-import type { AgentAdapter, AskOptions, AskResult, SessionRef, StreamOptions, StreamResult, ToolServer, UserRequest } from "./types.js";
+import type { AgentAdapter, AskOptions, AskResult, PeerTurn, SessionRef, StreamOptions, StreamResult, ToolServer, UserRequest } from "./types.js";
 
 const CONVERSATION_LINE = /"type"\s*:\s*"(user|assistant)"/;
+const TITLE_LINE = /"type"\s*:\s*"(custom-title|agent-name)"/;
 const BOUNDARY_LINE = /"subtype"\s*:\s*"compact_boundary"/;
 const WRAPPER_BLOCKS =
   /<(system-reminder|local-command-caveat|local-command-stdout|local-command-stderr|command-name|command-message|command-args|task-notification)>[\s\S]*?<\/\1>/g;
@@ -30,16 +35,15 @@ const MAX_SHAPE_REPAIRS = 2;
 const STOP_GRACE_MS = 3000;
 const RESULT_GRACE_MS = 1500;
 const CLOSE_GRACE_MS = 2000;
+const LIST_TIMEOUT_MS = 15_000;
+const GIT_TIMEOUT_MS = 10_000;
+const DELIVER_TIMEOUT_MS = 2 * 60 * 1000;
 
-interface Entry {
-  type?: string;
+interface Entry extends TurnEntry {
   subtype?: string;
-  isMeta?: boolean;
-  isSidechain?: boolean;
-  isCompactSummary?: boolean;
-  toolUseResult?: unknown;
   timestamp?: string;
-  message?: { content?: unknown; stop_reason?: string | null };
+  permissionMode?: unknown;
+  entrypoint?: unknown;
 }
 
 interface ResultMessage {
@@ -74,10 +78,16 @@ function isToolResult(entry: Entry): boolean {
   return Array.isArray(content) && content.some((block) => blockType(block) === "tool_result");
 }
 
-function requestText(entry: Entry): string | null {
+function promptText(entry: Entry): string | null {
   if (entry.type !== "user" || entry.isMeta || entry.isCompactSummary || isToolResult(entry)) return null;
   const text = plainText(entry.message?.content).replace(WRAPPER_BLOCKS, "").trim();
-  if (text === "" || INTERRUPTED.test(text) || isMarked(text) || isAutomatic(text)) return null;
+  if (text === "" || INTERRUPTED.test(text)) return null;
+  return text;
+}
+
+function requestText(entry: Entry): string | null {
+  const text = promptText(entry);
+  if (text === null || isMarked(text) || isAutomatic(text)) return null;
   return text;
 }
 
@@ -115,6 +125,44 @@ export async function findTranscript(sessionId: string): Promise<string> {
     if (found) return candidate;
   }
   throw new Error(`Claude Code session ${sessionId} was not found under ${root}`);
+}
+
+export async function transcriptFacts(path: string): Promise<TranscriptFacts> {
+  const facts: TranscriptFacts = { first: null, last: null, mode: null, entrypoint: null, title: null };
+  const lines = createInterface({ input: createReadStream(path, { encoding: "utf8" }), crlfDelay: Infinity });
+  for await (const line of lines) {
+    const titled = TITLE_LINE.test(line);
+    if (!titled && !CONVERSATION_LINE.test(line)) continue;
+    let entry: Entry & { customTitle?: unknown; agentName?: unknown };
+    try {
+      entry = JSON.parse(line) as typeof entry;
+    } catch {
+      continue;
+    }
+    if (entry.type === "custom-title" && typeof entry.customTitle === "string" && entry.customTitle.trim() !== "") facts.title = entry.customTitle.trim();
+    if (entry.type === "agent-name" && typeof entry.agentName === "string" && entry.agentName.trim() !== "") facts.title = entry.agentName.trim();
+    if (entry.type !== "user" || entry.isSidechain) continue;
+    if (typeof entry.permissionMode === "string") facts.mode = entry.permissionMode;
+    if (typeof entry.entrypoint === "string") facts.entrypoint = entry.entrypoint;
+    const text = promptText(entry);
+    if (text === null) continue;
+    facts.first ??= text;
+    facts.last = text;
+  }
+  return facts;
+}
+
+async function readEntries(path: string): Promise<Entry[]> {
+  const entries: Entry[] = [];
+  for await (const entry of conversationEntries(path)) entries.push(entry);
+  return entries;
+}
+
+export async function peerTurn(sessionId: string, msgId: string, quietMs = QUIET_MS): Promise<PeerTurn> {
+  const path = await findTranscript(sessionId);
+  const { mtimeMs } = await stat(path);
+  const turn = peerTurnOf(await readEntries(path), msgId);
+  return turn.finished && Date.now() - mtimeMs < quietMs ? { ...turn, finished: false } : turn;
 }
 
 async function turnFinished(path: string): Promise<boolean> {
@@ -204,8 +252,52 @@ function structuredData(result: ResultMessage): unknown {
   }
 }
 
-function claudeBin(session: SessionRef): string {
+function claudeBin(session: Pick<SessionRef, "agentBin">): string {
   return process.env.RECAPP_CLAUDE_BIN ?? session.agentBin ?? "claude";
+}
+
+function gitLine(cwd: string, args: string[]): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile("git", args, { cwd, timeout: GIT_TIMEOUT_MS, env: withoutSessionVars(process.env) }, (error, stdout) => {
+      const line = error ? "" : stdout.trim();
+      resolve(line === "" ? null : line);
+    });
+  });
+}
+
+async function sessionFiles(): Promise<RunningSession[]> {
+  const dir = join(configDir(), "sessions");
+  const names = await readdir(dir).catch(() => [] as string[]);
+  const found: RunningSession[] = [];
+  for (const name of names) {
+    if (!/^\d+\.json$/.test(name)) continue;
+    const session = parseSessionFile(await readFile(join(dir, name), "utf8").catch(() => ""));
+    if (!session || !alive(session.pid)) continue;
+    const started = startTimeOf(session.pid);
+    if (session.procStart !== null && started !== null && started !== session.procStart) continue;
+    const { procStart: _procStart, ...running } = session;
+    found.push(running);
+  }
+  return found;
+}
+
+export async function runningSessions(bin: string, cwd: string): Promise<RunningSession[]> {
+  const output = await run(bin, ["agents", "--json"], cwd, "", LIST_TIMEOUT_MS).catch(() => null);
+  const listed = output && output.code === 0 && !output.timedOut ? parseAgentList(output.stdout) : null;
+  return listed ?? sessionFiles();
+}
+
+export function discovery(session: Pick<SessionRef, "agentBin" | "cwd">): Discovery {
+  return {
+    running: () => runningSessions(claudeBin(session), session.cwd),
+    facts: async (sessionId) => {
+      const path = await findTranscript(sessionId).catch(() => null);
+      return path ? transcriptFacts(path) : null;
+    },
+    requests: async (sessionId) => (await claudeCode.userRequests({ agent: "claude-code", sessionId, cwd: session.cwd })).map((request) => request.text),
+    gitDir: (cwd) => gitLine(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
+    branch: (cwd) => gitLine(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]),
+  };
 }
 
 export function toolServerConfig(servers: Record<string, ToolServer>): string {
@@ -217,8 +309,7 @@ export function toolServerConfig(servers: Record<string, ToolServer>): string {
 export function streamArgs(options: Omit<StreamOptions, "onText">): string[] {
   const args = [
     "-p",
-    "--resume",
-    options.copyId,
+    ...(options.start ? ["--session-id", options.copyId, "-n", options.start.name] : ["--resume", options.copyId]),
     "--output-format",
     "stream-json",
     "--include-partial-messages",
@@ -446,5 +537,19 @@ export const claudeCode: AgentAdapter = {
 
   workPermissions(session) {
     return workPermissions(session.cwd);
+  },
+
+  localAgents(scope) {
+    return localAgents(scope, discovery(scope.session));
+  },
+
+  async deliver(session, agent, text, options = {}) {
+    const output = await run(claudeBin(session), peerArgs(options.model ?? PEER_MODEL, NO_MCP_SERVERS, CONFINED), session.cwd, markPrompt(peerPrompt(agent.name, text)), options.timeoutMs ?? DELIVER_TIMEOUT_MS, options.signal);
+    if (output.timedOut) throw new DeliveryError("The helper that delivers the message did not finish in time.", false);
+    return readDelivery(output.stdout, agent.name, text);
+  },
+
+  peerTurn(sessionId, msgId) {
+    return peerTurn(sessionId, msgId);
   },
 };
