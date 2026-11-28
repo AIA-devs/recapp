@@ -99,12 +99,12 @@ const dropOffFlow: { data: Json; steps: Json[] } = {
   steps: [
     {
       part: "One drop-off",
-      title: "The form posts the drop-off",
+      title: "Beside the page, the form posts the phone, locker and size to my server.",
       send: [{ path: ["browser", "server"], label: "phone, A, size S", tone: "request" }],
       set: { server: { status: "busy" } },
       callout: [{ at: "server", text: "One drop-off at a time" }],
     },
-    { title: "Inside POST /api/parcels", open: "server" },
+    { title: "I open the server node to look inside the drop-off handler.", open: "server" },
     {
       title: "Cell, code, text",
       send: [
@@ -116,7 +116,7 @@ const dropOffFlow: { data: Json; steps: Json[] } = {
       set: { pickcell: { badge: "A2" }, protect: { badge: "salt + hash" } },
     },
     {
-      title: "Saved, queued, answered",
+      title: "The parcel is saved, its text goes to the new outbox, the page gets A2.",
       open: null,
       show: ["outbox", "server->outbox"],
       send: [
@@ -128,7 +128,7 @@ const dropOffFlow: { data: Json; steps: Json[] } = {
     },
     {
       part: "In the background",
-      title: "The sender delivers",
+      title: "In the background the sender takes the due text from the outbox and sends it through the gateway, which delivers the code to the recipient's phone.",
       show: ["sender", "sender->outbox", "sender->gateway"],
       send: [
         { path: ["outbox", "sender"], label: "due text", tone: "data" },
@@ -138,7 +138,7 @@ const dropOffFlow: { data: Json; steps: Json[] } = {
       pulse: ["phone"],
     },
     {
-      title: "If the gateway is busy",
+      title: "If the gateway is busy, as in a burst, it answers busy, so the sender counts one try and waits two seconds.",
       camera: ["sender", "gateway"],
       send: [
         { path: ["sender", "gateway"], label: "next text", tone: "request" },
@@ -148,7 +148,7 @@ const dropOffFlow: { data: Json; steps: Json[] } = {
       callout: [{ at: "sender", text: "Waits 2 s, then 4, 8, 16" }],
     },
     {
-      title: "A number ending in 00",
+      title: "The text to the number ending in 00 goes to the gateway and comes back unreachable, so the outbox marks it failed.",
       camera: "all",
       send: [
         { path: ["sender", "gateway"], label: "to …0300", tone: "request" },
@@ -159,7 +159,7 @@ const dropOffFlow: { data: Json; steps: Json[] } = {
       callout: [{ at: "outbox", text: "Kept as failed, with the reason" }],
     },
     {
-      title: "No cell fits size L",
+      title: "The second large parcel reaches the server and is refused: no room for L.",
       focus: ["browser", "server", "browser->server"],
       send: [
         { path: ["browser", "server"], label: "size L", tone: "request" },
@@ -170,7 +170,7 @@ const dropOffFlow: { data: Json; steps: Json[] } = {
     },
     {
       part: "What changed",
-      title: "What this work added",
+      title: "Now the marks show what I added and what I changed in this flow.",
       camera: "all",
       set: { server: { status: null, label: "server.js: drop-off", sublabel: "POST /api/parcels added" }, outbox: { badge: null } },
       mark: { outbox: "added", sender: "added", "server->outbox": "added", "sender->gateway": "added", parcels: "changed", browser: "changed" },
@@ -202,7 +202,7 @@ const trackingPipeline: { data: Json; steps: Json[] } = {
     { title: "P-1007: texted on the first try", at: "texted", set: { texted: { badge: "1 try" } }, pulse: ["texted"] },
     {
       part: "P-1008",
-      title: "P-1008: number unreachable",
+      title: "P-1008 stops at Code texted, and Picked up is greyed out.",
       at: "texted",
       camera: ["dropped", "texted"],
       set: { texted: { status: "error", badge: "unreachable" }, picked: { status: "off" } },
@@ -210,7 +210,7 @@ const trackingPipeline: { data: Json; steps: Json[] } = {
     },
     {
       part: "The last stage",
-      title: "Picked up, or Expired",
+      title: "The ring moves to the last stage: Picked up, or Expired after seven days.",
       at: "end",
       camera: "all",
       set: { texted: { status: null, badge: null }, picked: { status: null, sublabel: "or Expired after 7 days" } },
@@ -248,7 +248,7 @@ const outboxTable: Json = {
 const tableExtra: Json[] = [
   {
     part: "After the upgrade",
-    title: "A new drop-off: hash from the start",
+    title: "Each file gets a new row: P-1006 with its hash, and its pending text.",
     show: ["outbox"],
     apply: [
       { table: "parcels", insert: { id: "r7", cells: { id: "P-1006", cell: "A2", status: "waiting", dropped: "just now", picked: null, salt: "5c1e…", hash: "9b04…" } } },
@@ -264,7 +264,7 @@ const tableExtra: Json[] = [
     focus: ["outbox#o1"],
     callout: [{ at: "outbox#o1", text: "Kept for the Track card" }],
   },
-  { title: "The parcels file after it all", camera: "all", hide: ["outbox"], mark: { "outbox.text": "none" }, focus: ["parcels"] },
+  { title: "The outbox goes away, and this is the parcels file as it ends up.", camera: "all", hide: ["outbox"], mark: { "outbox.text": "none" }, focus: ["parcels"] },
 ];
 
 function beatsAfter(beats: Beat[], index: number, added: Beat[]): Beat[] {
@@ -296,71 +296,71 @@ const tracking = p4 as Point;
 const upgrade = p6 as Point;
 if (!p1) throw new Error("The show has no points");
 
-expectText(send, 4, "Send the parcel");
-expectText(send, 6, "Send a second small parcel");
-expectText(send, 11, "Send the large parcel");
+expectText(send, 4, "I send the parcel");
+expectText(send, 6, "I send it too");
+expectText(send, 11, "I send the large parcel");
 expectText(send, 14, "The large one took A5");
 expectText(outbox, 11, "There are two catches");
-expectText(tracking, 3, "Dropped off and Code texted");
+expectText(tracking, 3, "Both stages have times");
 expectText(tracking, 6, "This one went out right behind the first");
 expectText(tracking, 9, "For the unreachable number");
-expectText(upgrade, 9, "Then it prints one line with the counts");
+expectText(upgrade, 9, "Four upgraded, two deleted");
 if (outbox.scene?.visual.template !== "sequence" || upgrade.scene?.visual.template !== "table") throw new Error("Points 3 and 6 do not hold the copy's sequence and table");
 
 const originals = points.map((point) => [...point.beats]);
 
 let b = send.beats;
 b = beatsAfter(b, 4, [
-  show(0, "The form posts the drop-off"),
-  say("Beside the page, the same click as a diagram. The form posts the phone, the locker and the size to the server, which handles one drop-off at a time."),
-  show(1, "Inside POST /api/parcels"),
+  show(0, "Beside the page, the form posts the phone, locker and size to my server."),
+  say("It's the same click as on the page, and the server handles one drop-off at a time."),
+  show(1, "I open the server node to look inside the drop-off handler."),
   say("Inside the server the handler does three things."),
-  show(2, "Cell, code and text"),
-  say("It asks for the smallest free cell the parcel fits, which is A2. It makes a six-digit code and keeps only its salted hash. And the text with the code goes to the outbox."),
-  show(3, "Saved, queued, answered"),
-  say("Then it saves the parcel, queues the text in the outbox file, and answers the page at once with the cell."),
+  show(2, "The handler asks for a cell for size S and gets A2 back, then sends the six digits to be hashed and the text to the queue."),
+  say("A2 is the smallest free cell that fits, and from here on only the salted hash of the code is kept."),
+  show(3, "The parcel is saved, its text goes to the new outbox, the page gets A2."),
+  say("It answers at once, without waiting for the text to go out."),
 ]);
 const afterSecond = b.indexOf(send.beats[6] as Beat);
 b = beatsAfter(b, afterSecond, [
-  show(4, "The sender delivers"),
-  say("Meanwhile the sender, in the same process, picks up the waiting text every half second, and the gateway delivers it to the phone on the right."),
-  show(5, "If the gateway is busy"),
-  say("In this run every code went through on the first try. Had the gateway been busy, as in a burst, the sender would get busy back and try again two seconds later, then four, eight and sixteen."),
+  show(4, "In the background the sender takes the due text from the outbox and sends it through the gateway, which delivers the code to the recipient's phone."),
+  say("The sender runs in the same process and checks the outbox every half second; the text shows up on the phone on the right."),
+  show(5, "If the gateway is busy, as in a burst, it answers busy, so the sender counts one try and waits two seconds."),
+  say("In this run every code went through on the first try; after each busy answer it would wait longer: four, eight, then sixteen seconds."),
 ]);
 const afterLarge = b.indexOf(send.beats[11] as Beat);
-b = beatsAfter(b, afterLarge, [show(6, "A number ending in 00"), say("This number ends in double zero, so the gateway answers that it can't be reached. The sender gives up at once and keeps the text as failed.")]);
+b = beatsAfter(b, afterLarge, [show(6, "The text to the number ending in 00 goes to the gateway and comes back unreachable, so the outbox marks it failed."), say("The sender gives up on it at once instead of retrying, and the text stays in the outbox with the reason.")]);
 const beforeRoom = b.indexOf(send.beats[14] as Beat);
-b = [...b.slice(0, beforeRoom), show(7, "No cell fits size L"), ...b.slice(beforeRoom)];
-b = [...b, show(8, "What this work added"), say("So the outbox file and the sender are new, the server and the parcels file changed, and the gateway stand-in stayed as it was.")];
+b = [...b.slice(0, beforeRoom), show(7, "The second large parcel reaches the server and is refused: no room for L."), ...b.slice(beforeRoom)];
+b = [...b, show(8, "Now the marks show what I added and what I changed in this flow."), say("So the outbox file and the sender are new, the server and the parcels file changed, and the gateway stand-in stayed as it was.")];
 send.beats = b;
 send.template = "flow";
 send.scene = { visual: { template: "flow", data: dropOffFlow.data, steps: dropOffFlow.steps }, stepMs: [] };
 
 let t = tracking.beats;
-t = [...t.slice(0, 3), show(0, "P-1006 at Code texted"), ...t.slice(3)];
+t = [...t.slice(0, 3), show(0, "Beside it, P-1006 has gone through Dropped off to Code texted, which gets the ring."), ...t.slice(3)];
 const afterSecondTrack = t.indexOf(tracking.beats[5] as Beat);
-t = [...t.slice(0, afterSecondTrack + 1), show(1, "Back to the start for P-1007"), say("Beside it, the same three stages, in the lanes of who does them. Back to the start for the second parcel."), show(2, "P-1007 texted on the first try"), ...t.slice(afterSecondTrack + 1)];
+t = [...t.slice(0, afterSecondTrack + 1), show(1, "The second parcel, P-1007, starts again at Dropped off."), say("Its lanes show who does each stage: the locker, the outbox and gateway, and the recipient."), show(2, "It moves on to Code texted, sent on the first try."), ...t.slice(afterSecondTrack + 1)];
 const beforeUnreachable = t.indexOf(tracking.beats[9] as Beat);
-t = [...t.slice(0, beforeUnreachable), show(3, "P-1008: number unreachable"), ...t.slice(beforeUnreachable)];
-t = [...t, show(4, "Picked up, or Expired"), say("The last stage is Picked up, with its time, or Expired for a parcel left waiting more than a week. We'll see both with the seed parcels.")];
+t = [...t.slice(0, beforeUnreachable), show(3, "P-1008 stops at Code texted, and Picked up is greyed out."), ...t.slice(beforeUnreachable)];
+t = [...t, show(4, "The ring moves to the last stage: Picked up, or Expired after seven days."), say("We'll see both with the seed parcels.")];
 tracking.beats = t;
 tracking.template = "pipeline";
 tracking.scene = { visual: { template: "pipeline", data: trackingPipeline.data, steps: trackingPipeline.steps }, stepMs: [] };
 
 const sequenceSteps = outbox.scene.visual.steps.length;
 outbox.scene.visual.steps.push(sequenceExtra);
-outbox.beats = [...outbox.beats.slice(0, 11), show(sequenceSteps, "Catch: no pacing in a burst"), ...outbox.beats.slice(11)];
+outbox.beats = [...outbox.beats.slice(0, 11), show(sequenceSteps, "In a burst, the sender's own first try runs into the gateway's two-second limit."), ...outbox.beats.slice(11)];
 
 const tableSteps = upgrade.scene.visual.steps.length;
 (upgrade.scene.visual.data.tables as Json[]).push(outboxTable);
 upgrade.scene.visual.steps.push(...tableExtra);
 const afterCounts = upgrade.beats.indexOf(upgrade.beats[9] as Beat);
 upgrade.beats = beatsAfter(upgrade.beats, afterCounts, [
-  show(tableSteps, "A new drop-off: hash from the start"),
-  say("A parcel dropped off after the upgrade gets a salt and a hash from the start, and its text waits in the outbox file, the one place the code still exists."),
-  show(tableSteps + 1, "Sent: its text is removed"),
-  say("Once it is sent, the outbox keeps the record for tracking, but drops the text with the code."),
-  show(tableSteps + 2, "The parcels file after it all"),
+  show(tableSteps, "Each file gets a new row: P-1006 with its hash, and its pending text."),
+  say("A parcel dropped off after the upgrade is hashed from the start; its waiting text is the one place the code still exists."),
+  show(tableSteps + 1, "The gateway takes the text: status sent, one try, and the text cell is emptied."),
+  say("The record stays for tracking, without the code."),
+  show(tableSteps + 2, "The outbox goes away, and this is the parcels file as it ends up."),
 ]);
 
 for (const [index, point] of points.entries()) {
