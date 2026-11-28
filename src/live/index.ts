@@ -28,6 +28,11 @@ class LiveSessions {
 
   constructor(private readonly store: RecapStore) {}
 
+  hasPage(recapId: string): boolean {
+    const recap = this.store.get(recapId);
+    return recap !== null && recap.snapshots.length > 0 && (recap.brief?.run.url ?? "") !== "";
+  }
+
   find(recapId: string): LiveSession | null {
     const known = this.sessions.get(recapId);
     if (known) return known;
@@ -59,7 +64,8 @@ export async function closeAllLive(): Promise<void> {
 export class NoLivePage extends Error {}
 
 export function findLivePage(recapId: string): LivePage | null {
-  const session = sessions?.find(recapId);
+  if (!sessions?.hasPage(recapId)) return null;
+  const session = sessions.find(recapId);
   if (!session) return null;
   return {
     status: () => session.status(),
@@ -73,6 +79,6 @@ export function findLivePage(recapId: string): LivePage | null {
 export function livePage(recapId: string): LivePage {
   if (!sessions) throw new NoLivePage("The live pages are not available: the RECAPP process has not registered them");
   const page = findLivePage(recapId);
-  if (!page) throw new NoLivePage(`There is no recap ${recapId}`);
+  if (!page) throw new NoLivePage(`Recap ${recapId} has no live page: it is unknown, or its show has no browser steps or no address to open`);
   return page;
 }

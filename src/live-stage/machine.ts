@@ -148,6 +148,11 @@ function go(state: StageState, input: InputMessage[], now: ShowMoment, cause: Li
   return { ...ask(going, left.target), player };
 }
 
+function revive(state: StageState, now: ShowMoment, cause: LiveCause): StageStep {
+  if ((state.left?.target ?? null) === null) return step(state, { wake: true });
+  return state.connected ? go(state, [], now, cause, true) : step(state);
+}
+
 function onStatus(state: StageState, status: LiveStatus): StageStep {
   const next: StageState = { ...state, status };
   if (state.mode !== "going" || state.phase !== "asked" || state.target === null) return step(next);
@@ -189,7 +194,7 @@ export function stepStage(state: StageState, event: StageEvent, now: ShowMoment)
         if (state.connected && state.status?.state === "ready") {
           return step(touching && state.cause !== "viewer" ? { ...state, cause: "viewer" } : state, { send: event.input });
         }
-        if (state.connected && stopped(state.status) && touching) return go(state, [], now, "viewer", true);
+        if (stopped(state.status) && touching) return revive(state, now, "viewer");
       }
       return step(state);
     }
@@ -202,7 +207,7 @@ export function stepStage(state: StageState, event: StageEvent, now: ShowMoment)
       return state.mode === "show" || state.mode === "returning" ? go(state, [], now, "viewer", false) : step(state);
     case "showLive":
       if (state.mode !== "show" && state.mode !== "returning") return step(state);
-      return step({ ...onShow(state), mode: "live", cause: "app", left: now, target: now.target }, { player: { type: "leave", time: now.time } });
+      return step({ ...onShow(state), mode: "live", cause: "app", status: null, left: now, target: now.target }, { player: { type: "leave", time: now.time } });
     case "showSnapshots":
       return state.mode === "going" || state.mode === "live" ? step(onShow(state)) : step(state);
     case "back":
@@ -215,7 +220,7 @@ export function stepStage(state: StageState, event: StageEvent, now: ShowMoment)
         const retried: StageState = { ...state, phase: "connecting", restoring: false, reasked: false, held: [], problem: null, progress: state.progress + 1 };
         return state.connected ? ask(retried, state.target) : step(retried);
       }
-      if (state.mode === "live") return stopped(state.status) && state.connected ? go(state, [], now, state.cause ?? "viewer", true) : step(state);
+      if (state.mode === "live") return stopped(state.status) ? revive(state, now, state.cause ?? "viewer") : step(state);
       return state.mode === "show" && stopped(state.status) ? step(state, { wake: true }) : step(state);
     }
     case "timeout":

@@ -357,6 +357,7 @@ test("the app can show an awake live page as it is and go back to the snapshots"
   assert.equal(stage.state.cause, "app");
   assert.deepEqual(step.player, { type: "leave", time: 12_000 });
   stage.on({ type: "connected" });
+  stage.status("ready", { snapshotId: 4, offScript: true });
   assert.deepEqual(stage.take(), []);
   stage.input(...CLICK);
   assert.equal(stage.state.cause, "viewer");
@@ -425,4 +426,31 @@ test("opening a live page whose picture cannot be matched leaves no note when no
   stage.status("ready", { snapshotId: 1 });
   assert.equal(stage.state.mode, "live");
   assert.equal(stage.state.notice, null);
+});
+
+test("a live page shown for the copy at a moment with no snapshot wakes again without a restore", () => {
+  const stage = watching({ time: 100, playing: false, target: null, exact: false });
+  stage.on({ type: "showLive" });
+  stage.on({ type: "connected" });
+  stage.status("ready", { offScript: true });
+  stage.status("asleep");
+  assert.equal(stage.on({ type: "retry" }).wake, true);
+  assert.equal(stage.input(...CLICK).wake, true);
+  stage.status("failed", { error: "The product stopped" });
+  assert.equal(stage.on({ type: "retry" }).wake, true);
+  assert.equal(stage.state.mode, "live");
+  assert.deepEqual(stage.take(), []);
+});
+
+test("right after the app shows the live page, an old asleep status cannot turn a click into a restore", () => {
+  const stage = watching(PLAYING, status("asleep"));
+  stage.on({ type: "showLive" });
+  assert.equal(stage.state.status, null);
+  stage.on({ type: "connected" });
+  stage.input(...CLICK);
+  assert.equal(stage.state.mode, "live");
+  assert.deepEqual(stage.take(), []);
+  stage.status("ready", { snapshotId: 4, offScript: true });
+  stage.input(...CLICK);
+  assert.deepEqual(stage.take(), CLICK);
 });
