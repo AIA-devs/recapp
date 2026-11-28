@@ -25,10 +25,34 @@ export interface AskResult<T> {
   durationMs: number;
 }
 
+export interface ToolServer {
+  command: string;
+  args: string[];
+}
+
+export interface StreamOptions {
+  copyId: string;
+  model?: string;
+  tools?: string[];
+  toolServers?: Record<string, ToolServer>;
+  allowedTools?: string[];
+  env?: Record<string, string>;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  onText(delta: string): void;
+}
+
+export interface StreamResult {
+  text: string;
+  copyId: string;
+  durationMs: number;
+}
+
 export interface AgentAdapter {
   readonly name: string;
   detect(env: NodeJS.ProcessEnv, cwd: string): SessionRef | null;
   userRequests(session: SessionRef): Promise<UserRequest[]>;
   waitUntilIdle(session: SessionRef, timeoutMs: number): Promise<boolean>;
   ask<T>(session: SessionRef, prompt: string, schema: object, options?: AskOptions): Promise<AskResult<T>>;
+  stream(session: SessionRef, prompt: string, options: StreamOptions): Promise<StreamResult>;
 }

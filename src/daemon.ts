@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { isAbsolute, join } from "node:path";
 import { adapterFor, agentNames } from "./agents/index.js";
 import { killAllAppsNow, stopAllApps } from "./app.js";
+import { askRoutes } from "./ask/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonHost, daemonPort, publicBaseUrl, recappHome, VERSION } from "./config.js";
 import { runPipeline, stages } from "./pipeline/index.js";
@@ -133,6 +134,7 @@ export async function serve(): Promise<void> {
   const store = new RecapStore(join(recappHome(), "recaps"));
   const preparing = new Set<string>();
   await store.load();
+  const ask = askRoutes({ store, host, port });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", "http://recapp.local");
@@ -186,6 +188,8 @@ export async function serve(): Promise<void> {
       const view: RecapView = { ...recap, status: overallStatus(recap, preparing.has(recap.id)) };
       return sendJson(res, 200, view);
     }
+
+    if (await ask(req, res)) return;
 
     if (method === "GET" && !path.startsWith("/api/")) {
       const file = await webFile(WEB_ROOT, path).catch((error: unknown) => {
