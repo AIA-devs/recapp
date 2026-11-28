@@ -64,9 +64,28 @@ function tagLength(audio) {
 	if (audio.length < 10 || audio.toString("latin1", 0, 3) !== "ID3") return 0;
 	return 10 + ((audio[6] ?? 0) << 21 | (audio[7] ?? 0) << 14 | (audio[8] ?? 0) << 7 | (audio[9] ?? 0));
 }
+var INFO_TAGS = ["Xing", "Info"];
+var INFO_SEARCH_BYTES = 40;
+var ENCODER = /^[A-Za-z][A-Za-z0-9.]{3}/;
+function gaplessSamples(frame) {
+	const at = INFO_TAGS.map((tag) => frame.indexOf(tag, 4, "latin1")).find((index) => index !== -1 && index < INFO_SEARCH_BYTES);
+	if (at === void 0 || at + 8 > frame.length) return null;
+	const flags = frame.readUInt32BE(at + 4);
+	let encoder = at + 8;
+	if (flags & 1) encoder += 4;
+	if (flags & 2) encoder += 4;
+	if (flags & 4) encoder += 100;
+	if (flags & 8) encoder += 4;
+	if (encoder + 24 > frame.length || !ENCODER.test(frame.toString("latin1", encoder, encoder + 4))) return 0;
+	const first = frame[encoder + 21] ?? 0;
+	const middle = frame[encoder + 22] ?? 0;
+	const last = frame[encoder + 23] ?? 0;
+	return (first << 4 | middle >> 4) + ((middle & 15) << 8 | last);
+}
 function mp3DurationMs(audio) {
 	let offset = tagLength(audio);
 	let seconds = 0;
+	let leading = true;
 	while (offset + 4 <= audio.length) {
 		const first = audio[offset] ?? 0;
 		const second = audio[offset + 1] ?? 0;
@@ -90,10 +109,13 @@ function mp3DurationMs(audio) {
 			offset += 1;
 			continue;
 		}
-		seconds += samples / sampleRate;
+		const trimmed = leading ? gaplessSamples(audio.subarray(offset, offset + size)) : null;
+		leading = false;
+		if (trimmed === null) seconds += samples / sampleRate;
+		else seconds -= trimmed / sampleRate;
 		offset += size;
 	}
-	return Math.round(seconds * 1e3);
+	return Math.max(0, Math.round(seconds * 1e3));
 }
 // dist/voice/words.js
 function wordsFromAlignment(alignment) {

@@ -306,6 +306,8 @@ export class VoiceEngine {
       case "stopAnswer":
         this.deps.stopBridge();
         return this.stopAudio();
+      case "silence":
+        return this.stopAudio();
       case "transcribe":
         return void this.transcribe(effect.turn);
       case "ask":
