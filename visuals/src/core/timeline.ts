@@ -36,7 +36,7 @@ export const TIMING = {
   main: 800,
   short: 300,
   message: 500,
-  packetPerEdge: 2000,
+  packetPerEdge: 2400,
   wait: 300,
   pause: 1500,
   reduced: 200,
