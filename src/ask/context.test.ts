@@ -51,7 +51,7 @@ test("describes the moment, the page and the live session", () => {
   const touched: LiveStatus = { state: "ready", snapshotId: 1, offScript: true, url: "http://localhost:4870/?sort=new", warning: "The data could not be reset", error: null };
   const live = momentText(recap, { ...at, url: null, snapshotId: null }, touched);
   assert.match(live, /The screen showed no page of the product at that moment\./);
-  assert.match(live, /used the live page themselves\. It is now at http:\/\/localhost:4870\/\?sort=new\./);
+  assert.match(live, /used the live page themselves\. It is now at "http:\/\/localhost:4870\/\?sort=new"\./);
   assert.doesNotMatch(live, /not available/);
   assert.match(live, /The live page reports: The data could not be reset/);
 });

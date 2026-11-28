@@ -30,8 +30,12 @@ export function clipped(text: string, limit = SUMMARIZED_CHARACTERS): string {
   return whole.length <= limit ? whole : `${whole.slice(0, limit).trimEnd()} […${whole.length - limit} more characters]`;
 }
 
+export function fenced(text: string): string {
+  return text.replace(/<(\/?)(user_messages)/gi, "&lt;$1$2");
+}
+
 export function messageList(requests: UserRequest[], limit = SHOWN_CHARACTERS): string {
-  return requests.map((request) => `[${request.index}] ${request.summarized ? clipped(request.text) : beginning(request.text, limit)}`).join("\n\n");
+  return requests.map((request) => `[${request.index}] ${fenced(request.summarized ? clipped(request.text) : beginning(request.text, limit))}`).join("\n\n");
 }
 
 export const CHANGES_SCOPE =
@@ -43,7 +47,7 @@ export function prompt(requests: UserRequest[], language: string | null, scope: 
 
 Below are the change requests they confirmed, numbered. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`
     : `Below are the user turns of this thread, numbered. A turn whose whole text is in this conversation above is shown only by its beginning, enough to recognise it. A turn from before this thread was last compacted is known to you only through the summary, so it is given whole. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`;
-  const list = scope ? requests.map((request) => `[${request.index}] ${request.text}`).join("\n\n") : messageList(requests);
+  const list = scope ? requests.map((request) => `[${request.index}] ${fenced(request.text)}`).join("\n\n") : messageList(requests);
   return `RECAPP is preparing a recap of this thread for the person you worked with. They started it themselves from this thread. They will go through the recap instead of reading the whole conversation, so it has to let them see what they asked for, what they got, and where the two differ.
 
 ${opening}
