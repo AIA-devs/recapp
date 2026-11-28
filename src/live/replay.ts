@@ -50,6 +50,11 @@ function withoutOrigin(text: string, url: string): string {
     .trim();
 }
 
+export function matchesRecording(recorded: string | null, recordedUrl: string, content: string | null, url: string): boolean {
+  if (recorded === null || content === null || recorded.trim() === "") return false;
+  return placeOf(url) === placeOf(recordedUrl) && withoutOrigin(content, url) === withoutOrigin(recorded, recordedUrl);
+}
+
 export interface Comparison {
   snapshotId: number;
   recordedUrl: string;

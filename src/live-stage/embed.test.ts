@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ACT_AT, actingTarget, drawnCursor, EMBED_OFF, embedOriginFrom, embedPill, frameScale, inStep, placeIn, planFrame, productAddress, reloadsPage, shownLive, targetIndex, typedTail, type EmbedState } from "./embed.js";
+
+test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
+  assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
+  assert.equal(placeIn("http://localhost:4999/requests?r=2"), "/requests?r=2");
+  assert.equal(placeIn("/?r=3#request"), "/?r=3#request");
+  assert.equal(placeIn("about"), "/about");
+});
+
+test("only a change of document reloads the frame; a new fragment on the same document does not", () => {
+  assert.equal(reloadsPage(null, "/#request"), true);
+  assert.equal(reloadsPage("/", "/#request"), false);
+  assert.equal(reloadsPage("/#top", "/#request"), false);
+  assert.equal(reloadsPage("/", "/requests"), true);
+  assert.equal(reloadsPage("/?r=2#request", "/?r=3#request"), true);
+  assert.equal(reloadsPage("/requests", "/requests"), true, "going to the same address without a fragment loads it again");
+});
+
+test("the frame keeps the page's size and is scaled down to the stage as the pictures are", () => {
+  assert.equal(frameScale({ width: 640, height: 400 }, { width: 1280, height: 800 }), 0.5);
+  assert.equal(frameScale({ width: 1002, height: 900 }, { width: 1280, height: 800 }), 1002 / 1280);
+  assert.equal(frameScale({ width: 0, height: 400 }, { width: 1280, height: 800 }), 1);
+});
+
+test("the embedded product's origin is the machine of the page on the proxy's port", () => {
+  assert.equal(embedOriginFrom("?embed=4942&t=45000", "http:", "claude-box"), "http://claude-box:4942");
+  assert.equal(embedOriginFrom("?t=4", "http:", "claude-box"), null);
+  assert.equal(embedOriginFrom("?embed=evil.example", "http:", "claude-box"), null);
+  assert.equal(embedOriginFrom("?embed=99999", "http:", "claude-box"), null);
+  assert.equal(embedOriginFrom("?embed=4942", "http:", "::1"), "http://[::1]:4942");
+});
+
+test("the address bar shows the frame's place on the product's address", () => {
+  assert.equal(productAddress("/requests", "http://localhost:40595/#request"), "http://localhost:40595/requests");
+  assert.equal(productAddress(null, "http://localhost:40595/"), "http://localhost:40595/");
+  assert.equal(productAddress("/x", null), "/x");
+});
+
+test("the frame plays the next step of the show when the show moves on by one", () => {
+  assert.deepEqual(planFrame({ at: 2, target: 3, dirty: false, broken: null }), { kind: "step", index: 3 });
+  assert.deepEqual(planFrame({ at: -1, target: 0, dirty: false, broken: null }), { kind: "step", index: 0 });
+  assert.deepEqual(planFrame({ at: 2, target: 6, dirty: false, broken: null }), { kind: "step", index: 3 }, "a jump forward is played one step at a time");
+  assert.deepEqual(planFrame({ at: 3, target: 3, dirty: false, broken: null }), { kind: "none" });
+});
+
+test("a seek backwards, a page the viewer changed, or a frame at no known step starts again from a clean page", () => {
+  assert.deepEqual(planFrame({ at: 5, target: 2, dirty: false, broken: null }), { kind: "fresh" });
+  assert.deepEqual(planFrame({ at: 3, target: 3, dirty: true, broken: null }), { kind: "fresh" });
+  assert.deepEqual(planFrame({ at: null, target: 0, dirty: false, broken: null }), { kind: "fresh" });
+});
+
+test("nothing is played before the show reaches the product, or past a step that failed", () => {
+  assert.deepEqual(planFrame({ at: null, target: null, dirty: false, broken: null }), { kind: "none" });
+  assert.deepEqual(planFrame({ at: 3, target: 6, dirty: false, broken: 4 }), { kind: "none" });
+  assert.deepEqual(planFrame({ at: 3, target: 2, dirty: false, broken: 4 }), { kind: "fresh" }, "seeking back before the failed step tries again from the start");
+});
+
+test("the frame is in step with the show only at the show's step, untouched and not past a failure", () => {
+  assert.equal(inStep({ at: 3, target: 3, dirty: false, broken: null }), true);
+  assert.equal(inStep({ at: 3, target: 4, dirty: false, broken: null }), false);
+  assert.equal(inStep({ at: 3, target: 3, dirty: true, broken: null }), false);
+  assert.equal(inStep({ at: 3, target: 5, dirty: false, broken: 4 }), false);
+  assert.equal(inStep({ at: null, target: null, dirty: false, broken: null }), false);
+});
+
+test("the show's snapshot is found among the steps in their order", () => {
+  assert.equal(targetIndex([0, 1, 2, 5], 5), 3);
+  assert.equal(targetIndex([0, 1, 2, 5], 4), null);
+  assert.equal(targetIndex([0, 1], null), null);
+});
+
+test("the frame does a step when the drawn cursor reaches its element, before the picture would swap", () => {
+  assert.equal(actingTarget({ acting: true, progress: ACT_AT - 0.01, own: 7 }, 6), 6);
+  assert.equal(actingTarget({ acting: true, progress: ACT_AT, own: 7 }, 6), 7);
+  assert.equal(actingTarget({ acting: true, progress: 0.95, own: 7 }, 7), 7);
+  assert.equal(actingTarget({ acting: false, progress: 0.9, own: null }, 6), 6);
+});
+
+test("a step being done counts as in step, so the stage does not fall back to the picture during the action", () => {
+  assert.equal(inStep({ at: 5, target: 6, dirty: false, broken: null, doing: 6 }), true);
+  assert.equal(inStep({ at: 4, target: 6, dirty: false, broken: null, doing: 5 }), false);
+});
+
+const READY: EmbedState = { ...EMBED_OFF, frame: "ready", inStep: true, place: "/" };
+
+test("the stage shows the real page only while it is in step with the show and nobody holds it", () => {
+  assert.equal(shownLive(READY, "show"), true);
+  assert.equal(shownLive({ ...READY, inStep: false }, "show"), false);
+  assert.equal(shownLive({ ...READY, control: true }, "show"), false);
+  assert.equal(shownLive({ ...READY, waiting: true }, "show"), false);
+  assert.equal(shownLive(READY, "live"), false, "the stream fallback has the stage");
+  assert.equal(shownLive({ ...READY, frame: "loading" }, "show"), false);
+});
+
+test("the small note says when the recording is shown because the product cannot be embedded or a step failed", () => {
+  assert.equal(embedPill({ ...EMBED_OFF, frame: "failed", problem: "The product's page did not load in the frame within 10 s" }, "show")?.text, "Recording · the product cannot be shown live here");
+  assert.equal(embedPill({ ...READY, inStep: false, broken: true, note: "The show's step \"Send\" failed." }, "show")?.title, "The show's step \"Send\" failed.");
+  assert.equal(embedPill(READY, "show")?.tone, "ok");
+  assert.equal(embedPill({ ...READY, inStep: false }, "show")?.short, "Catching up");
+  assert.equal(embedPill(EMBED_OFF, "show"), null);
+  assert.equal(embedPill({ ...READY, control: true }, "show"), null);
+  assert.equal(embedPill(READY, "live"), null);
+});
+
+test("the typing drawn over the page shows its last keys", () => {
+  assert.equal(typedTail("Ann"), "Ann");
+  assert.equal(typedTail("+1 212 555 0147 extension 12"), "… 0147 extension 12");
+});
+
+const PAGE_SIZE = { width: 1280, height: 800 };
+const RECORDED = { cursor: { x: 10, y: 10 }, ring: null };
+
+test("the drawn cursor goes from where it rested to the element the real page has, eased as in the show", () => {
+  const aim = { snapshotId: 4, x: 300, y: 380, width: 200, height: 40 };
+  const moment = { acting: true, action: "fill", step: 4, aim, rest: { x: 100, y: 100 }, recorded: RECORDED, page: PAGE_SIZE };
+  assert.deepEqual(drawnCursor({ ...moment, progress: 0 }).cursor, { x: 100, y: 100 });
+  assert.deepEqual(drawnCursor({ ...moment, progress: ACT_AT / 2 }).cursor, { x: 250, y: 250 });
+  assert.deepEqual(drawnCursor({ ...moment, progress: ACT_AT }).cursor, { x: 400, y: 400 });
+  assert.deepEqual(drawnCursor({ ...moment, progress: 1 }).cursor, { x: 400, y: 400 });
+  assert.equal(drawnCursor({ ...moment, progress: 0.7 }).ring, null, "a fill shows no ring");
+});
+
+test("a click shows the ring at the real element after the cursor arrives", () => {
+  const aim = { snapshotId: 7, x: 300, y: 380, width: 200, height: 40 };
+  const ring = drawnCursor({ acting: true, action: "click", step: 7, aim, rest: null, recorded: RECORDED, page: PAGE_SIZE, progress: ACT_AT + 0.15 }).ring;
+  assert.ok(ring && ring.x === 400 && ring.y === 400 && ring.opacity > 0 && ring.opacity < 1);
+});
+
+test("before the real element is found, and between steps, the cursor is where it rested or where the show drew it", () => {
+  const recorded = { cursor: { x: 5, y: 6 }, ring: { x: 5, y: 6, scale: 1, opacity: 1 } };
+  assert.deepEqual(drawnCursor({ acting: true, action: "click", step: 7, aim: { snapshotId: 6, x: 0, y: 0, width: 10, height: 10 }, rest: null, recorded, page: PAGE_SIZE, progress: 0.7 }), recorded);
+  assert.deepEqual(drawnCursor({ acting: false, action: "", step: null, aim: null, rest: { x: 50, y: 60 }, recorded, page: PAGE_SIZE, progress: 0.3 }), { cursor: { x: 50, y: 60 }, ring: null });
+  assert.deepEqual(drawnCursor({ acting: false, action: "", step: null, aim: null, rest: null, recorded, page: PAGE_SIZE, progress: 0.3 }), { cursor: { x: 5, y: 6 }, ring: null });
+});

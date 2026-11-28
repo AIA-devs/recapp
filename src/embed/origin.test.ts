@@ -47,6 +47,9 @@ const session: Watched = {
     return () => {};
   },
   restore: async () => {},
+  follow: () => ({ ...ASLEEP }),
+  keep: () => ({ ...ASLEEP }),
+  putBack: async () => null,
   input: () => null,
 };
 

@@ -55,6 +55,21 @@ class FakeSession implements Watched {
     return this.failRestore === null ? Promise.resolve() : Promise.reject(new Error(this.failRestore));
   }
 
+  follow(snapshotId: number): LiveStatus {
+    this.calls.push(`follow ${snapshotId}`);
+    return this.current;
+  }
+
+  keep(): LiveStatus {
+    this.calls.push("keep");
+    return this.current;
+  }
+
+  putBack(): Promise<string | null> {
+    this.calls.push("put back");
+    return this.failRestore === null ? Promise.resolve(null) : Promise.reject(new Error(this.failRestore));
+  }
+
   input(input: Input): string | null {
     if (this.refuseInput !== null) return this.refuseInput;
     this.inputs.push(input);
@@ -359,4 +374,35 @@ test("nothing is sent to a closed connection, and stopping drops what was waitin
   } finally {
     mock.timers.reset();
   }
+});
+
+test("the page asks the session to follow the show with a snapshot id, and anything else is refused", async () => {
+  assert.equal((await call("POST", `${live}/follow?snapshot=4`)).code, 200);
+  assert.deepEqual(session.calls, ["follow 4"]);
+  for (const path of [`${live}/follow`, `${live}/follow?snapshot=-1`, `${live}/follow?snapshot=x`, `${live}/follow?snapshot=1.5`]) {
+    assert.equal((await call("POST", path)).code, 400, path);
+  }
+  assert.equal((await call("GET", `${live}/follow?snapshot=4`)).code, 405);
+  const forwarded = await call("POST", `${live}/follow?snapshot=4`, { "x-forwarded-for": "203.0.113.9" });
+  assert.equal(forwarded.code, 403);
+  assert.deepEqual(session.calls, ["follow 4"]);
+});
+
+test("the page in a frame asks for the product's data to be put back, and hears why when it cannot be", async () => {
+  session.current = READY;
+  const done = await call("POST", `${live}/reset`);
+  assert.deepEqual([done.code, JSON.parse(done.body)], [200, { note: null, status: READY }]);
+  session.failRestore = "The live page is asleep";
+  const failed = await call("POST", `${live}/reset`);
+  assert.deepEqual([failed.code, JSON.parse(failed.body)], [409, { error: "The live page is asleep" }]);
+  assert.equal((await call("GET", `${live}/reset`)).code, 405);
+  assert.equal((await call("POST", `${live}/reset`, { "x-forwarded-for": "203.0.113.9" })).code, 403);
+  assert.deepEqual(session.calls, ["put back", "put back"]);
+});
+
+test("the page in a frame keeps the session awake with a POST, and only with the key", async () => {
+  assert.equal((await call("POST", `${live}/keep`)).code, 200);
+  assert.equal((await call("GET", `${live}/keep`)).code, 405);
+  assert.equal((await call("POST", `${live}/keep`, { "x-forwarded-for": "203.0.113.9" })).code, 403);
+  assert.deepEqual(session.calls, ["keep"]);
 });
