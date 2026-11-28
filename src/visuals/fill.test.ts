@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Beat, Point, Presentation, ShowAnswer, VisualEntry } from "../presentation.js";
-import { applyFill, beatIssues, fillNote, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, normalBeat, repairPrompt, selectWanted, type Wanted } from "./fill.js";
+import { applyFill, beatIssues, fillNote, keptBeats, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, normalBeat, repairPrompt, selectWanted, type Wanted } from "./fill.js";
 import { LIBRARY_ROOT, openLibrary, type Library } from "./library.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
@@ -172,12 +172,14 @@ test("a point the copy leaves out is asked for again, and is dropped when the co
   assert.equal(result.dropped[0]?.pointIndex, 0);
 });
 
-test("a show beat must name a step of the visual, in order, and at least one must be there", () => {
+test("a show beat must name a step of the visual, every step once and in order", () => {
   assert.deepEqual(beatIssues(drawn, 3), []);
   assert.deepEqual(
     beatIssues([show(1), show(0), show(3), show(-1)], 3).map((issue) => issue.path),
-    ["beats[1].step", "beats[2].step", "beats[3].step"],
+    ["beats[0].step", "beats[1].step", "beats[2].step", "beats[3].step", "beats"],
   );
+  assert.match(beatIssues([show(0), show(2)], 3)[0]?.message ?? "", /names step 2, but the next step to show is 1/);
+  assert.match(beatIssues([show(0), show(1)], 3)[0]?.message ?? "", /Steps 2 to 2 are never shown/);
   assert.match(beatIssues([say("Only words")], 3)[0]?.message ?? "", /never move/);
   assert.deepEqual(normalBeat({ kind: "show", text: "Saved", action: "click", step: 2 }), show(2, "Saved"));
   assert.deepEqual(normalBeat({ ...open, step: 0 }), open);
@@ -219,4 +221,29 @@ test("the prompts carry the beats as written and the issues with their hints", a
   ]);
   assert.match(repair, /- data\.nodes\[0\]\.kind: Unknown kind\. Use one of service, database\./);
   assert.match(repair, /Worth fixing too, though the visual would work without it:\n- steps: The scene has 1 step/);
+});
+
+test("the do beats stay as they were: a changed field is put back, a lost or added one goes back to the copy", () => {
+  const typed: Beat = { kind: "do", text: "Type a title", action: "fill", find: "label", role: "", query: "Your idea", value: "Dark mode" };
+  const original = [open, say("Here is the board."), typed, say("Posted.")];
+  const reworded = keptBeats([{ ...open, value: "/home" }, say("The board."), show(0), { ...typed, value: "Light mode", text: "Type it" }, say("Posted.")], original);
+  assert.deepEqual(reworded.issues, []);
+  assert.deepEqual(reworded.beats, [open, say("The board."), show(0), typed, say("Posted.")]);
+  const lost = keptBeats([say("Here is the board."), show(0), typed, say("Posted.")], original);
+  assert.match(lost.issues[0]?.message ?? "", /there are 1 instead of 2/);
+  assert.match(lost.issues[0]?.hint ?? "", /This point has 2: goto \/; fill label "Your idea" Dark mode\./);
+  const quiet = keptBeats([open, show(0), typed, say("Posted.")], original);
+  assert.match(quiet.issues[0]?.message ?? "", /1 say beats instead of at least 2/);
+  const nothingToOpen = keptBeats([say("Told."), open, show(0)], [say("Told.")]);
+  assert.match(nothingToOpen.issues[0]?.hint ?? "", /This point has no do beats: leave them out\./);
+});
+
+test("a visual that loses a do beat is sent back, and the original do beats are kept when it comes back changed", async () => {
+  const presentation: Presentation = { points: [point("Limit", "flow", [open, ...told])] };
+  const lost = entry(1, { beats: drawn });
+  const moved = entry(1, { beats: [{ ...open, value: "/elsewhere" }, ...drawn] });
+  const copy = new FakeCopy([answer(lost), answer(moved)]);
+  const result = await fillVisuals({ ask: copy.ask, library: await library(), wanted: wantedOf(presentation, 0), language: null });
+  assert.match(copy.prompts[1] ?? "", /The do beats changed: there are 0 instead of 1/);
+  assert.deepEqual(result.filled[0]?.beats, [open, ...drawn]);
 });

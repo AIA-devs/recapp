@@ -93,7 +93,9 @@ async function load(root: string): Promise<Library | null> {
     validate(visual) {
       try {
         const result = module.validateVisual(visual);
-        return { ok: result.ok === true, issues: issueList(result.issues), warnings: issueList(result.warnings) };
+        const issues = issueList(result.issues);
+        if (result.ok !== true && issues.length === 0) issues.push({ path: "", message: "The library refused this visual without saying why." });
+        return { ok: result.ok === true && issues.length === 0, issues, warnings: issueList(result.warnings) };
       } catch (error) {
         return { ok: false, issues: [{ path: "", message: `The library could not check this visual: ${error instanceof Error ? error.message : String(error)}` }], warnings: [] };
       }

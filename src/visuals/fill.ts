@@ -108,7 +108,7 @@ Answer with "points" as an empty list and one entry in "visuals" for each of the
 - "template": the template's name.
 - "data": every field of the scene except "template" and "steps", as the schema and the example show, such as "title", "nodes" and "edges".
 - "steps": what changes, one step at a time. A step is a state: the picture at a step must make sense to someone who jumps straight to it.
-- "beats": all of the point's beats again, in order, with a "show" beat where each step plays. A show beat has kind "show", "step" the number of the step counted from 0, "text" a caption of what changes on screen in at most eight words, and empty strings in the other fields. Show the steps in order, each once. The narration stays in say beats around them: one before a show beat can say what is about to happen, one after it what it means. Keep the do beats exactly as they are and keep the say beats, rewording one only where it has to match the picture. Set "step" to 0 on say and do beats.
+- "beats": all of the point's beats again, in order, with a "show" beat where each step plays. A show beat has kind "show", "step" the number of the step counted from 0, "text" a caption of what changes on screen in at most eight words, and empty strings in the other fields. Show every step once, in order. The narration stays in say beats around them: one before a show beat can say what is about to happen, one after it what it means. Keep the do beats exactly as they are and keep the say beats, rewording one only where it has to match the picture. Set "step" to 0 on say and do beats.
 
 What makes a good visual:
 - It shows the real thing this work built or changed. Name the parts as they are in the code, such as the route, the function and the file where data is kept, and give "ref" with the file for the parts you can point to. Mark what this work added or changed with "change".
@@ -164,8 +164,7 @@ export function normalBeat(raw: unknown): Beat {
 
 export function beatIssues(beats: Beat[], steps: number): Issue[] {
   const issues: Issue[] = [];
-  let last = -1;
-  let shown = 0;
+  let next = 0;
   beats.forEach((beat, index) => {
     if (beat.kind !== "show") return;
     const step = beat.step ?? -1;
@@ -175,24 +174,57 @@ export function beatIssues(beats: Beat[], steps: number): Issue[] {
       issues.push({ path, message: `The visual has no step ${step}.`, hint: `Steps are counted from 0. ${range}` });
       return;
     }
-    if (step <= last) issues.push({ path, message: `Step ${step} is shown after step ${last}.`, hint: "Show the steps in order, each once." });
-    last = Math.max(last, step);
-    shown++;
+    if (step !== next) issues.push({ path, message: `This show beat names step ${step}, but the next step to show is ${next}.`, hint: "Show every step once, in order, starting from 0." });
+    next = Math.max(next, step + 1);
   });
-  if (shown === 0) {
+  if (next === 0 && issues.length === 0) {
     issues.push({ path: "beats", message: "No beat shows a step of the visual, so it would never move.", hint: 'Add a beat of kind "show" for each step, with "step" its number counted from 0.' });
+  } else if (next < steps) {
+    issues.push({ path: "beats", message: `Steps ${next} to ${steps - 1} are never shown.`, hint: "Show every step once, in order, or leave out the steps you do not show." });
   }
   return issues;
+}
+
+const DO_FIELDS = ["action", "find", "role", "query", "value"] as const;
+
+function doLine(beat: Beat): string {
+  return `${beat.action}${beat.find ? ` ${beat.find}` : ""}${beat.role ? ` ${beat.role}` : ""}${beat.query ? ` "${beat.query}"` : ""}${beat.value ? ` ${beat.value}` : ""}`;
+}
+
+export function keptBeats(beats: Beat[], original: Beat[]): { beats: Beat[]; issues: Issue[] } {
+  const issues: Issue[] = [];
+  const before = original.filter((beat) => beat.kind === "do");
+  const after = beats.filter((beat) => beat.kind === "do");
+  if (after.length !== before.length) {
+    const expected = before.length === 0 ? "This point has no do beats: leave them out." : `This point has ${before.length}: ${before.map(doLine).join("; ")}.`;
+    issues.push({ path: "beats", message: `The do beats changed: there are ${after.length} instead of ${before.length}.`, hint: `Keep the do beats exactly as they were, in the same order. ${expected}` });
+  }
+  const said = original.filter((beat) => beat.kind === "say").length;
+  const saying = beats.filter((beat) => beat.kind === "say").length;
+  if (saying < said) {
+    issues.push({ path: "beats", message: `There are ${saying} say beats instead of at least ${said}.`, hint: "Keep the narration: every say beat of the point, reworded only where it has to match the picture." });
+  }
+  if (issues.length > 0) return { beats, issues };
+  let index = 0;
+  const restored = beats.map((beat) => {
+    if (beat.kind !== "do") return beat;
+    const source = before[index++] as Beat;
+    const same = DO_FIELDS.every((field) => beat[field] === source[field]);
+    return same ? beat : { ...source };
+  });
+  return { beats: restored, issues };
 }
 
 export function visualOf(entry: VisualEntry): SceneVisual {
   return { template: entry.template, data: entry.data, steps: entry.steps };
 }
 
-export function entryIssues(entry: VisualEntry, library: Library): { issues: Issue[]; warnings: Issue[] } {
+export function entryIssues(entry: VisualEntry, library: Library, original: Beat[]): { issues: Issue[]; warnings: Issue[] } {
   const checked = library.validate(visualOf(entry));
   const steps = Array.isArray(entry.steps) ? entry.steps.length : 0;
-  return { issues: [...checked.issues, ...beatIssues(entry.beats, steps)], warnings: checked.warnings };
+  const kept = keptBeats(entry.beats, original);
+  entry.beats = kept.beats;
+  return { issues: [...checked.issues, ...beatIssues(entry.beats, steps), ...kept.issues], warnings: checked.warnings };
 }
 
 function entryOf(raw: unknown): VisualEntry | null {
@@ -219,7 +251,7 @@ function absorb(answer: ShowAnswer, attempts: Attempt[], library: Library): void
       continue;
     }
     attempt.entry = entry;
-    const checked = entryIssues(entry, library);
+    const checked = entryIssues(entry, library, attempt.wanted.point.beats);
     attempt.issues = checked.issues;
     attempt.warnings = checked.warnings;
   }
