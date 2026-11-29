@@ -179,6 +179,7 @@ window.addEventListener("popstate", () => {
 
 function showLook() {
   document.body.classList.toggle("look-names", look() === "names");
+  document.body.classList.toggle("look-amber", look() === "amber");
 }
 
 window.addEventListener("storage", (event) => {
