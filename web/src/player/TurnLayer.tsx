@@ -10,6 +10,7 @@ import { keepFocus } from "./focus";
 import { useReturnPoint } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
 import { turnHub } from "./turnHub";
+import "./turns.css";
 
 const NO_HANDS: Hands = {};
 
