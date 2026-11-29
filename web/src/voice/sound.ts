@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { SHOW_PACE } from "../../../src/presentation.js";
 
 export interface Sound {
   muted: boolean;
@@ -12,8 +13,8 @@ export interface SoundControls extends Sound {
   setRate(rate: number): void;
 }
 
-export const RATES: readonly number[] = [1, 1.1, 1.15, 1.25];
-export const DEFAULT_RATE = 1.1;
+export const RATES: readonly number[] = [1, 1.5];
+export const DEFAULT_RATE = 1;
 
 const STORAGE_KEY = "recapp.sound";
 const DEFAULT: Sound = { muted: false, volume: 1, rate: DEFAULT_RATE };
@@ -80,7 +81,7 @@ export function nextRate(rate: number): number {
 }
 
 export function paced(audio: HTMLAudioElement): HTMLAudioElement {
-  audio.playbackRate = read().rate;
+  audio.playbackRate = SHOW_PACE * read().rate;
   return audio;
 }
 

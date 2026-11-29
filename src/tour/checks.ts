@@ -48,7 +48,7 @@ export function builtProblems(recap: Recap, tour: Tour): string[] {
   if (clips.length !== said.lines.length) {
     problems.push(`${said.lines.length - clips.length} of ${said.lines.length} lines have no recording: ${recap.stages.find((stage) => stage.name === "narration")?.note ?? "no narration"}`);
   }
-  const expected = buildTimeline(presentation, recap.snapshots, recap.failures, clips).duration;
+  const expected = buildTimeline(presentation, recap.snapshots, recap.failures, clips, recap.timeline.pace ?? 1).duration;
   if (recap.timeline.duration !== expected) problems.push(`The timeline lasts ${recap.timeline.duration} ms, not the ${expected} ms its recordings, beats and pauses add up to`);
   return problems;
 }

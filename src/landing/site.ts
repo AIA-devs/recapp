@@ -4,7 +4,7 @@ import { basename, dirname, extname, join } from "node:path";
 import type { SpokenPart } from "../ask/types.js";
 import { driverSource } from "../embed/driver/source.js";
 import { withDriver } from "../embed/proxy.js";
-import type { Timeline } from "../presentation.js";
+import { buildTimeline, SHOW_PACE, type Timeline } from "../presentation.js";
 import { imageFiles } from "../player/frame.js";
 import { recordingFiles } from "../player/narration.js";
 import type { Recap, RecapView } from "../recap.js";
@@ -209,7 +209,8 @@ async function readRecap(home: string, recapId: string): Promise<ReadyRecap> {
   if (!recap.presentation || !recap.timeline || !recap.copyId) throw new SiteError(`The recap ${recapId} has no finished show to play`);
   const unfinished = recap.stages.filter((stage) => stage.status !== "done").map((stage) => `${stage.name} ${stage.status}`);
   if (unfinished.length > 0) throw new SiteError(`The recap ${recapId} is not ready: ${unfinished.join(", ")}`);
-  return { ...recap, timeline: recap.timeline };
+  const timeline = recap.timeline.pace === undefined ? buildTimeline(recap.presentation, recap.snapshots, recap.failures, recap.narration?.clips ?? [], SHOW_PACE) : recap.timeline;
+  return { ...recap, timeline };
 }
 
 interface Sidecar {

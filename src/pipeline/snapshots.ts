@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { BEATS_SCHEMA, buildTimeline, type Beat, type Point } from "../presentation.js";
+import { BEATS_SCHEMA, buildTimeline, SHOW_PACE, type Beat, type Point } from "../presentation.js";
 import { Recorder, StepError } from "../recorder.js";
 import { beatIssues } from "../visuals/fill.js";
 import type { Stage, StageContext } from "./index.js";
@@ -97,7 +97,7 @@ export const snapshots: Stage = {
       }
     }
 
-    recap.timeline = buildTimeline(presentation, recap.snapshots, recap.failures);
+    recap.timeline = buildTimeline(presentation, recap.snapshots, recap.failures, [], SHOW_PACE);
     const failed = recap.failures.length > 0 ? `, ${recap.failures.length} steps could not be shown` : "";
     await context.note(`${recap.snapshots.length} snapshots${failed}`);
   },

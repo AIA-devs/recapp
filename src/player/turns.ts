@@ -8,6 +8,7 @@ export interface TurnWindow {
   waitFrom: number;
   end: number;
   resume: number;
+  lateUntil: number;
   turn: Turn;
 }
 
@@ -18,6 +19,8 @@ export function turnWindows(timeline: Timeline, points: readonly Pick<Point, "be
     if (!turn) return;
     const after = timeline.segments.find((candidate) => candidate.pointIndex === segment.pointIndex && candidate.beatIndex === segment.beatIndex + 1 + turn.skip);
     const resume = after ? after.start : (timeline.points[segment.pointIndex + 1]?.start ?? segment.end);
+    const second = timeline.segments.find((candidate) => candidate.pointIndex === segment.pointIndex && candidate.beatIndex === segment.beatIndex + 2);
+    const reached = Math.max(segment.end, resume);
     windows.push({
       key: `${segment.pointIndex}:${segment.beatIndex}`,
       pointIndex: segment.pointIndex,
@@ -25,7 +28,8 @@ export function turnWindows(timeline: Timeline, points: readonly Pick<Point, "be
       start: segment.start,
       waitFrom: Math.max(segment.start, segment.end - turn.wait),
       end: segment.end,
-      resume: Math.max(segment.end, resume),
+      resume: reached,
+      lateUntil: turn.skip > 1 && second ? Math.min(reached, second.start) : reached,
       turn,
     });
   });
@@ -37,7 +41,7 @@ export function turnAt(windows: readonly TurnWindow[], time: number): TurnWindow
 }
 
 export function turnStillOpen(windows: readonly TurnWindow[], time: number): TurnWindow | null {
-  return windows.find((window) => time >= window.start && time < Math.max(window.end, window.resume)) ?? null;
+  return windows.find((window) => time >= window.start && time < window.lateUntil) ?? null;
 }
 
 export function resumeAfterTurn(windows: readonly TurnWindow[], done: ReadonlySet<string>, time: number): number | null {

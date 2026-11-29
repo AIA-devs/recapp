@@ -1,0 +1,209 @@
+{
+  "agent": [
+    {
+      "file": "59303412fa1c60058f0f3f90feae737da597f64d8ee913e2b3dc4df5832fe425.mp3",
+      "durationMs": 1254,
+      "text": "Sure, I'll write that down.",
+      "words": [
+        {
+          "text": "Sure,",
+          "startMs": 0,
+          "endMs": 209
+        },
+        {
+          "text": "I'll",
+          "startMs": 232,
+          "endMs": 337
+        },
+        {
+          "text": "write",
+          "startMs": 372,
+          "endMs": 534
+        },
+        {
+          "text": "that",
+          "startMs": 557,
+          "endMs": 697
+        },
+        {
+          "text": "down.",
+          "startMs": 743,
+          "endMs": 1254
+        }
+      ]
+    },
+    {
+      "file": "40fc40326f2d60d6e414342606a5310e0d4ac75f515bce314514ffd99e080b10.mp3",
+      "durationMs": 5248,
+      "text": "It goes to Claude Code, the agent that built this, with the whole context. A few minutes later:",
+      "words": [
+        {
+          "text": "It",
+          "startMs": 0,
+          "endMs": 116
+        },
+        {
+          "text": "goes",
+          "startMs": 151,
+          "endMs": 325
+        },
+        {
+          "text": "to",
+          "startMs": 360,
+          "endMs": 418
+        },
+        {
+          "text": "Claude",
+          "startMs": 476,
+          "endMs": 755
+        },
+        {
+          "text": "Code,",
+          "startMs": 801,
+          "endMs": 1208
+        },
+        {
+          "text": "the",
+          "startMs": 1243,
+          "endMs": 1359
+        },
+        {
+          "text": "agent",
+          "startMs": 1440,
+          "endMs": 1753
+        },
+        {
+          "text": "that",
+          "startMs": 1788,
+          "endMs": 1904
+        },
+        {
+          "text": "built",
+          "startMs": 1962,
+          "endMs": 2160
+        },
+        {
+          "text": "this,",
+          "startMs": 2195,
+          "endMs": 2462
+        },
+        {
+          "text": "with",
+          "startMs": 2496,
+          "endMs": 2659
+        },
+        {
+          "text": "the",
+          "startMs": 2694,
+          "endMs": 2775
+        },
+        {
+          "text": "whole",
+          "startMs": 2833,
+          "endMs": 3065
+        },
+        {
+          "text": "context.",
+          "startMs": 3100,
+          "endMs": 3832
+        },
+        {
+          "text": "A",
+          "startMs": 4157,
+          "endMs": 4238
+        },
+        {
+          "text": "few",
+          "startMs": 4308,
+          "endMs": 4435
+        },
+        {
+          "text": "minutes",
+          "startMs": 4459,
+          "endMs": 4679
+        },
+        {
+          "text": "later:",
+          "startMs": 4714,
+          "endMs": 5248
+        }
+      ]
+    },
+    {
+      "file": "a9ea16a3dc591623d668074408fe3985549ffc8e1e2821ef5e535fd6e636508d.mp3",
+      "durationMs": 1440,
+      "text": "Done. Look: amber.",
+      "words": [
+        {
+          "text": "Done.",
+          "startMs": 0,
+          "endMs": 383
+        },
+        {
+          "text": "Look:",
+          "startMs": 499,
+          "endMs": 766
+        },
+        {
+          "text": "amber.",
+          "startMs": 813,
+          "endMs": 1440
+        }
+      ]
+    }
+  ],
+  "viewer": [
+    {
+      "file": "875bc5e106165a13928c3825d1710d50369a56a521082b8b6501d40af7c97b96.mp3",
+      "durationMs": 3762,
+      "text": "Hmm, red feels alarming. Can that label be amber?",
+      "words": [
+        {
+          "text": "Hmm,",
+          "startMs": 0,
+          "endMs": 639
+        },
+        {
+          "text": "red",
+          "startMs": 1336,
+          "endMs": 1521
+        },
+        {
+          "text": "feels",
+          "startMs": 1568,
+          "endMs": 1823
+        },
+        {
+          "text": "alarming.",
+          "startMs": 1870,
+          "endMs": 2369
+        },
+        {
+          "text": "Can",
+          "startMs": 2427,
+          "endMs": 2566
+        },
+        {
+          "text": "that",
+          "startMs": 2613,
+          "endMs": 2729
+        },
+        {
+          "text": "label",
+          "startMs": 2775,
+          "endMs": 3007
+        },
+        {
+          "text": "be",
+          "startMs": 3065,
+          "endMs": 3147
+        },
+        {
+          "text": "amber?",
+          "startMs": 3205,
+          "endMs": 3762
+        }
+      ]
+    }
+  ]
+}

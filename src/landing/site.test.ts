@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { after, test } from "node:test";
 import { sampleRecap } from "../ask/testing.js";
-import { buildTimeline } from "../presentation.js";
+import { buildTimeline, SHOW_PACE } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { BRIDGE_LINES } from "../voice/bridge.js";
 import { speechHash } from "../voice/cache.js";
@@ -110,7 +110,10 @@ test("the build lays out the landing with only the files the show uses", async (
     ].sort(),
   );
   const served = JSON.parse(await readFile(join(landing, "demo", "data", "abcd1234", "recap.json"), "utf8")) as unknown;
-  assert.deepEqual(served, { ...recap, session: { ...recap.session, sessionId: "", cwd: "project" }, status: "ready" });
+  const paced = buildTimeline(recap.presentation ?? { points: [] }, recap.snapshots, [], recap.narration?.clips ?? [], SHOW_PACE);
+  assert.equal(recap.timeline?.pace, undefined);
+  assert.equal(paced.pace, SHOW_PACE, "a recap timed before the pace is timed again for the page");
+  assert.deepEqual(served, { ...recap, timeline: JSON.parse(JSON.stringify(paced)) as unknown, session: { ...recap.session, sessionId: "", cwd: "project" }, status: "ready" });
   assert.deepEqual(JSON.parse(await readFile(join(landing, "demo", "data", "abcd1234", "bridge.json"), "utf8")), {
     lines: bridge.map((line) => ({ file: `${line.hash}.mp3`, durationMs: line.durationMs, text: line.text, words: [{ text: "Back", startMs: 0, endMs: 200 }] })),
   });

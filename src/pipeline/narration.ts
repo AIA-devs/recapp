@@ -1,4 +1,4 @@
-import { buildTimeline, type Presentation } from "../presentation.js";
+import { buildTimeline, SHOW_PACE, type Presentation } from "../presentation.js";
 import type { Narration, NarrationClip, Recap } from "../recap.js";
 import { spoken } from "../voice/cache.js";
 import { voiceProvider, narrationProvider } from "../voice/config.js";
@@ -177,7 +177,7 @@ export async function addNarration(recap: Recap, options: VoiceOptions = {}): Pr
       onProgress: (done, total) => (done === total || done % 5 === 0 ? options.note?.(`Spoken ${done} of ${total}`) : undefined),
     });
     recap.narration = result.narration;
-    recap.timeline = buildTimeline(presentation, recap.snapshots, recap.failures, result.narration.clips);
+    recap.timeline = buildTimeline(presentation, recap.snapshots, recap.failures, result.narration.clips, SHOW_PACE);
     const light = options.provider === undefined ? ((await voiceProvider()) ?? provider) : provider;
     const own = await recordAllOwnLines(recap, light, { home: options.home, signal: options.signal }).catch((error: unknown) => {
       if (options.signal?.aborted) throw error;

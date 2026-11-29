@@ -239,7 +239,7 @@
         },
         {
           "show": 0,
-          "text": "The report, for founders, designers and developers. Three requests: two done, one with a case never tested."
+          "text": "Three requests: two done, one with a case never tested."
         }
       ]
     },
@@ -251,59 +251,16 @@
           "text": "Here's what it built: a support inbox for a coffee company."
         },
         {
-          "say": "This is the real app, running in your browser. Not a video. Click any ticket. Go on.",
+          "say": "This is the real app, running in your browser. Not a video. Click any ticket.",
           "turn": {
             "expect": "page",
             "hint": "Click any ticket in the inbox",
-            "wait": 8000,
-            "skip": 1,
+            "wait": 5000,
+            "skip": 0,
             "reacts": "You opened that yourself. It's the real app, and it's yours to click any time.",
             "place": "/tickets/",
             "mark": "a.ticket-row"
           }
-        },
-        {
-          "click": {
-            "role": "link",
-            "name": "#1054 Charged twice for my November box"
-          },
-          "text": "I'll open one for you: Priya's."
-        },
-        {
-          "click": {
-            "role": "link",
-            "name": "Back to inbox"
-          },
-          "text": "And back to the inbox."
-        },
-        {
-          "say": "Stop me any time, by voice or by typing. Ask why something works, ask me to show you something, or ask for a change."
-        },
-        {
-          "say": "Listen to Maya, a founder."
-        },
-        {
-          "viewer": "What happens if I search for refund?",
-          "who": "Maya",
-          "after": 99999,
-          "goOn": true,
-          "answer": [
-            {
-              "fill": {
-                "placeholder": "Search subject, customer or conversation"
-              },
-              "value": "refund",
-              "text": "Search for refund"
-            },
-            {
-              "say": "Three tickets. The tabs count them: two open, one solved."
-            }
-          ]
-        },
-        {
-          "say": "You can do what Maya just did: tap the microphone, or type.",
-          "mic": true,
-          "field": "Your turn: ask anything, any time"
         }
       ]
     },
@@ -320,15 +277,15 @@
           "turn": {
             "expect": "change",
             "hint": "Tell me what you'd change here",
-            "wait": 5000,
-            "skip": 1,
+            "wait": 4000,
+            "skip": 2,
             "reacts": "Noted, in your own words. It waits on your list of changes: when you send the list, it goes to Claude Code, the agent that built this.",
             "question": "Show full names in the Owner column",
             "mark": "a.ticket-row .overdue-badge"
           }
         },
         {
-          "say": "Maya has one."
+          "say": "Listen to Maya, a founder."
         },
         {
           "viewer": "Hmm, red feels alarming. Can that label be amber?",
@@ -375,6 +332,11 @@
               "panel": null
             }
           ]
+        },
+        {
+          "say": "You can do what Maya just did: tap the microphone, or type.",
+          "mic": true,
+          "field": "Your turn: ask anything, any time"
         }
       ]
     },
@@ -619,7 +581,7 @@
           "turn": {
             "expect": "open",
             "hint": "Click the highlighted box to go inside",
-            "wait": 6000,
+            "wait": 3000,
             "skip": 1,
             "reacts": "That's it, you're inside. Four steps run here every time you open the inbox.",
             "node": "list"

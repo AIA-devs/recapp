@@ -244,6 +244,7 @@ export interface Timeline {
   segments: Segment[];
   points: { start: number; end: number }[];
   main?: number;
+  pace?: number;
 }
 
 export const VIEWPORT = { width: 1280, height: 800 } as const;
@@ -347,6 +348,7 @@ export const SHOW_MIN_MS = 1200;
 export const SPOKEN_PAD_MS = 150;
 export const POINT_GAP_MS = 1200;
 export const ANSWER_TAIL_MS = 900;
+export const SHOW_PACE = 1.25;
 
 export function showLength(point: Point, beat: Beat, clip: Pick<SegmentClip, "durationMs"> | null = null): number {
   const needed = beat.step === undefined ? undefined : point.scene?.stepMs[beat.step];
@@ -362,7 +364,12 @@ export function beatLength(point: Point, beat: Beat, clip: SegmentClip | null = 
   return Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS) + wait;
 }
 
-export function buildTimeline(presentation: Presentation, snapshots: Snapshot[], failures: Failure[], clips: readonly TimelineClip[] = []): Timeline {
+function heldFor(beat: Beat): number {
+  return beat.kind === "say" ? (beat.turn?.wait ?? 0) + (beat.hold ?? 0) : 0;
+}
+
+export function buildTimeline(presentation: Presentation, snapshots: Snapshot[], failures: Failure[], clips: readonly TimelineClip[] = [], pace = 1): Timeline {
+  const quick = (ms: number) => (pace === 1 ? ms : Math.round(ms / pace));
   const segments: Segment[] = [];
   const points: { start: number; end: number }[] = [];
   const firstAnswer = presentation.points.findIndex((point) => point.ask !== undefined);
@@ -378,12 +385,14 @@ export function buildTimeline(presentation: Presentation, snapshots: Snapshot[],
     let visualStep: number | null = point.scene ? -1 : null;
     point.beats.forEach((beat, beatIndex) => {
       const found = clips.find((candidate) => candidate.pointIndex === pointIndex && candidate.beatIndex === beatIndex);
-      const clip: SegmentClip | null = found ? { file: found.file, durationMs: found.durationMs } : null;
-      if (clip && found?.words && found.words.length > 0) clip.words = found.words;
+      const recorded: SegmentClip | null = found ? { file: found.file, durationMs: found.durationMs } : null;
+      const clip: SegmentClip | null = found ? { file: found.file, durationMs: quick(found.durationMs) } : null;
+      if (clip && found?.words && found.words.length > 0) clip.words = pace === 1 ? found.words : found.words.map((word) => ({ ...word, startMs: quick(word.startMs), endMs: quick(word.endMs) }));
       const taken = snapshots.find((snapshot) => snapshot.pointIndex === pointIndex && snapshot.beatIndex === beatIndex);
       const failed = failures.some((failure) => failure.pointIndex === pointIndex && failure.beatIndex === beatIndex);
       const scrolls = beat.kind === "do" && !failed ? scrollsOf(taken) : null;
-      const length = beatLength(point, beat, clip, scrolls);
+      const held = heldFor(beat);
+      const length = quick(beatLength(point, beat, recorded, scrolls) - held) + held;
       if (taken) current = taken.id;
       if (visualStep !== null && beat.kind === "show" && beat.step !== undefined && beat.step >= 0 && beat.step < steps) visualStep = beat.step;
       const segment: Segment = { pointIndex, beatIndex, kind: beat.kind, start: clock, end: clock + length, snapshotId: current, failed, visualStep };
@@ -392,11 +401,12 @@ export function buildTimeline(presentation: Presentation, snapshots: Snapshot[],
       segments.push(segment);
       clock += length;
     });
-    if (point.beats.length > 0 && pointIndex < lastWithBeats) clock += POINT_GAP_MS;
-    if (point.beats.length > 0 && pointIndex >= mainCount) clock += ANSWER_TAIL_MS;
+    if (point.beats.length > 0 && pointIndex < lastWithBeats) clock += quick(POINT_GAP_MS);
+    if (point.beats.length > 0 && pointIndex >= mainCount) clock += quick(ANSWER_TAIL_MS);
     points.push({ start, end: clock });
   });
   const timeline: Timeline = { duration: clock, viewport: { ...VIEWPORT }, segments, points };
   if (main !== null) timeline.main = main;
+  if (pace !== 1) timeline.pace = pace;
   return timeline;
 }

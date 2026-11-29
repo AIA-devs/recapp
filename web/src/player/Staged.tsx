@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { SpokenPart } from "../../../src/ask/types.js";
 import { demoDataUrl } from "../../../src/landing/static/paths.js";
+import { SHOW_PACE } from "../../../src/presentation.js";
 import { STAGED_FILE, STAGED_LOOK_KEY, type StagedQuestion } from "../../../src/staged.js";
 import type { SpokenWord } from "../../../src/voice/types.js";
 import { RESUME_AFTER_MS } from "../../../src/voice/view.js";
@@ -102,11 +103,11 @@ interface Lines {
 }
 
 function estimateMs(question: StagedQuestion, lines: Lines): number {
-  const asked = question.chip ? 0 : question.typed ? question.text.length * TYPE_MS + 450 : (lines.viewer.get(question.text)?.durationMs ?? question.text.length * 60) + TRANSCRIBE_MS;
+  const asked = question.chip ? 0 : question.typed ? question.text.length * TYPE_MS + 450 : (lines.viewer.get(question.text)?.durationMs ?? question.text.length * 60) / SHOW_PACE + TRANSCRIBE_MS;
   const steps = question.answer.reduce((sum, step) => {
     switch (step.kind) {
       case "say":
-        return sum + (lines.agent.get(step.text)?.durationMs ?? step.text.length * 60) + LINE_GAP_MS;
+        return sum + (lines.agent.get(step.text)?.durationMs ?? step.text.length * 60) / SHOW_PACE + LINE_GAP_MS;
       case "do":
         return sum + ACT_MS;
       case "point":

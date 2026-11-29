@@ -30,6 +30,20 @@ test("lays beats end to end, with a pause after every point but the last, and ma
   assert.equal(timeline.duration, timeline.segments[5]?.end);
 });
 
+test("a show built at a pace is timed in the seconds it plays in, and a turn's wait stays whole", () => {
+  const turn = { expect: "page" as const, hint: "Click", wait: 4000, reacts: "Yes.", skip: 0 };
+  const said: Beat = { kind: "say", text: "Click any ticket.", action: "", find: "", role: "", query: "", value: "", turn };
+  const shown: Presentation = { points: [{ title: "One", relatesTo: [], visual: { kind: "none", source: "", caption: "" }, beats: [said] }] };
+  const clips = [{ pointIndex: 0, beatIndex: 0, file: `${"a".repeat(64)}.wav`, durationMs: 2000, words: [{ text: "Click", startMs: 500, endMs: 1000 }] }];
+  const slow = buildTimeline(shown, [], [], clips);
+  const quick = buildTimeline(shown, [], [], clips, 1.25);
+  assert.equal(slow.pace, undefined);
+  assert.equal(slow.duration, 2000 + SPOKEN_PAD_MS + 4000);
+  assert.equal(quick.pace, 1.25);
+  assert.equal(quick.duration, 1600 + SPOKEN_PAD_MS / 1.25 + 4000, "the sentence is played faster, the wait is as written");
+  assert.deepEqual(quick.segments[0]?.clip, { file: `${"a".repeat(64)}.wav`, durationMs: 1600, words: [{ text: "Click", startMs: 400, endMs: 800 }] });
+});
+
 test("a spoken beat lasts its recording and a little more, and carries it", () => {
   const clips = [
     { pointIndex: 0, beatIndex: 0, file: `${"a".repeat(64)}.wav`, durationMs: 1234.4 },

@@ -32,6 +32,7 @@ function noteFields(note: NarrationNote): Record<string, LogValue> {
 export function useNarration(box: RefObject<HTMLDivElement | null>, player: PlayerController, recordings: Recordings, state: PlayerState, away: boolean): NarrationSound {
   const sound = useSound();
   const clips = useMemo(() => clipsOf(player.timeline), [player.timeline]);
+  const pace = player.timeline.pace ?? 1;
   const elements = useRef(new Map<string, HTMLAudioElement>());
   const narrator = useRef<Narrator | null>(null);
   const debug = useRef<NarrationDebug | null>(null);
@@ -87,9 +88,9 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, player: Play
     for (const audio of elements.current.values()) {
       audio.volume = sound.volume;
       audio.muted = sound.muted;
-      audio.playbackRate = sound.rate;
+      audio.playbackRate = pace * sound.rate;
     }
-  }, [sound.muted, sound.volume, sound.rate, recordings.urls]);
+  }, [sound.muted, sound.volume, sound.rate, pace, recordings.urls]);
 
   useEffect(() => {
     player.setRate(sound.rate);
@@ -100,7 +101,7 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, player: Play
     const voices = new Map<string, Voice>();
     for (const [file, audio] of elements.current) {
       voices.set(file, {
-        position: () => audio.currentTime * 1000,
+        position: () => (audio.currentTime * 1000) / pace,
         paused: () => audio.paused,
         ended: () => audio.ended,
         play: () => {
@@ -113,7 +114,7 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, player: Play
         },
         pause: () => audio.pause(),
         place: (ms) => {
-          audio.currentTime = ms / 1000;
+          audio.currentTime = (ms * pace) / 1000;
         },
       });
     }
@@ -137,7 +138,7 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, player: Play
       made.stop();
       if (narrator.current === made) narrator.current = null;
     };
-  }, [player, clips, recordings.urls]);
+  }, [player, clips, pace, recordings.urls]);
 
   useEffect(() => {
     narrator.current?.allow(allowed);

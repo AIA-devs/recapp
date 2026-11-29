@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { beatLength, buildTimeline, type Beat, type Point, type Turn } from "../presentation.js";
 import { beatOf, TourError } from "../tour/show.js";
 import { handsFrom, questionMatches, turnFrom, turnTexts } from "../turns.js";
-import { forgottenTurns, placeMatches, resumeAfterTurn, turnAt, turnWindows, waitLeft } from "./turns.js";
+import { forgottenTurns, placeMatches, resumeAfterTurn, turnAt, turnStillOpen, turnWindows, waitLeft } from "./turns.js";
 
 const TURN: Turn = { expect: "page", hint: "Click any ticket", wait: 8000, reacts: "You opened it yourself.", skip: 1, place: "/tickets/" };
 
@@ -45,6 +45,21 @@ test("the turn on screen, the time left and the moment the show goes on from", (
   assert.equal(resumeAfterTurn(windows, new Set([window.key]), window.waitFrom), window.resume);
   assert.equal(resumeAfterTurn(windows, new Set([window.key]), window.end + 10), window.resume, "the beat the viewer already did is not played again");
   assert.deepEqual(forgottenTurns(windows, new Set([window.key]), window.start - 1), [window.key], "seeking back before a turn hands it to the viewer again");
+});
+
+test("a turn that skips two beats stays open only through the first of them", () => {
+  const turn: Turn = { ...TURN, expect: "change", skip: 2 };
+  const beats = [said("Want something changed?", turn), said("Listen to Maya."), said("You can do what Maya just did."), said("And on.")];
+  const shown: Point[] = [{ title: "One", relatesTo: [], visual: { kind: "none", source: "", caption: "" }, beats }];
+  const line = buildTimeline({ points: shown }, [], []);
+  const [window] = turnWindows(line, shown);
+  assert.ok(window);
+  assert.equal(window.resume, line.segments[3]?.start, "a viewer who took the turn skips both beats");
+  assert.equal(window.lateUntil, line.segments[2]?.start);
+  assert.equal(turnStillOpen([window], (line.segments[1]?.start ?? 0) + 10)?.key, window.key, "the turn can still be taken while the first skipped beat plays");
+  assert.equal(turnStillOpen([window], (line.segments[2]?.start ?? 0) + 10), null, "the second skipped beat is no longer the turn");
+  const [one] = windows;
+  assert.equal(one?.lateUntil, one?.resume, "a turn that skips one beat stays open through it");
 });
 
 test("a turn on the page counts only a place it names", () => {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { ACTION_REST_MS, actionLength } from "../player/pace.js";
-import { buildTimeline, POINT_GAP_MS, showLength, SPOKEN_PAD_MS, type Beat, type Presentation } from "../presentation.js";
+import { buildTimeline, POINT_GAP_MS, SHOW_PACE, showLength, SPOKEN_PAD_MS, type Beat, type Presentation } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { fakeVoice } from "../voice/fake.js";
 import type { SpeakOptions, VoiceProvider } from "../voice/types.js";
@@ -155,16 +155,18 @@ test("the timeline of a narrated recap follows the real lengths", async () => {
   const clips = recap.narration?.clips ?? [];
   assert.equal(clips.length, 5);
   const segments = recap.timeline?.segments ?? [];
+  const quick = (ms: number) => Math.round(ms / SHOW_PACE);
+  assert.equal(recap.timeline?.pace, SHOW_PACE, "the show is timed at the pace it is played at");
   segments.forEach((segment, index) => {
     const clip = clips[index];
     const beat = presentation.points[segment.pointIndex]?.beats[segment.beatIndex];
     assert.ok(clip && beat);
-    assert.deepEqual(segment.clip, { file: clip.file, durationMs: clip.durationMs, words: clip.words });
+    assert.deepEqual(segment.clip, { file: clip.file, durationMs: quick(clip.durationMs), words: clip.words?.map((word) => ({ ...word, startMs: quick(word.startMs), endMs: quick(word.endMs) })) });
     assert.ok((clip.words?.length ?? 0) > 0, "every recording carries its words");
-    if (segment.kind === "say") assert.equal(segment.end - segment.start, Math.ceil(clip.durationMs) + SPOKEN_PAD_MS);
-    else assert.equal(segment.end - segment.start, Math.max(actionLength(beat), Math.ceil(clip.durationMs) + ACTION_REST_MS));
+    if (segment.kind === "say") assert.equal(segment.end - segment.start, quick(Math.ceil(clip.durationMs) + SPOKEN_PAD_MS));
+    else assert.equal(segment.end - segment.start, quick(Math.max(actionLength(beat), Math.ceil(clip.durationMs) + ACTION_REST_MS)));
   });
-  const total = segments.reduce((sum, segment) => sum + segment.end - segment.start, 0) + POINT_GAP_MS;
+  const total = segments.reduce((sum, segment) => sum + segment.end - segment.start, 0) + quick(POINT_GAP_MS);
   assert.equal(recap.timeline?.duration, total);
 });
 
@@ -189,12 +191,12 @@ test("narrating a recap made before speaks the captions its steps already have a
     const beat = point.beats[segment.beatIndex];
     assert.ok(beat);
     const clip = clips.find((candidate) => candidate.beatIndex === segment.beatIndex) ?? null;
-    assert.equal(segment.end - segment.start, showLength(point, beat, clip));
+    assert.equal(segment.end - segment.start, Math.round(showLength(point, beat, clip) / SHOW_PACE));
     assert.equal(segment.clip?.file, clip?.file);
   });
   const [, first, silent, long] = segments;
   assert.ok(first && silent && long);
-  assert.equal(first.end - first.start, 4700, "a short caption leaves the animation its length");
+  assert.equal(first.end - first.start, Math.round(4700 / SHOW_PACE), "a short caption leaves the animation its length, at the pace of the show");
   assert.equal(silent.clip, undefined, "a step without text stays silent");
   assert.ok(long.end - long.start > 900, "a long caption holds the picture until it is said");
 });

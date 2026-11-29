@@ -446,6 +446,7 @@ export class VoiceEngine {
     if (change.removed || change.status !== "noted" || change.questionId === null || change.questionId !== this.state.questionId || this.notedIds.has(change.id)) return;
     this.notedIds.add(change.id);
     if (this.activity?.kind === "change") this.activity = null;
+    if (turnHub.staged) return;
     this.setNoted(change.text);
   }
 
