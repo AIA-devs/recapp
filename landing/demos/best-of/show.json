@@ -629,9 +629,9 @@
           "mic": true,
           "chips": true,
           "wait": {
-            "ms": 45000,
+            "ms": 25000,
             "ask": true,
-            "hint": "Your turn. Pick a question, type your own, or tap the microphone.",
+            "hint": "Your turn: pick a question, type one, or tap the mic.",
             "button": "Finish"
           }
         },

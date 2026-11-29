@@ -91,7 +91,7 @@ export function AskChips({
   onOwn,
   onInstall,
   asking = null,
-  label = "Ask recapp about recapp",
+  label = "Ask recapp",
 }: {
   answers: readonly Answer[];
   onPick: (answer: Answer) => void;

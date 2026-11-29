@@ -115,7 +115,9 @@ test("each action drives the player", () => {
   runAction(player, "previousBeat");
   assert.equal(player.getState().time, 0);
   runAction(player, "nextPoint");
-  assert.deepEqual(player.getState(), { time: second.start, status: "playing" });
+  assert.deepEqual(player.getState(), { time: second.start, status: "paused" });
+  runAction(player, "toggle");
+  assert.equal(player.getState().status, "playing");
   runAction(player, "toggle");
   assert.equal(player.getState().status, "paused");
   runAction(player, "previousPoint");

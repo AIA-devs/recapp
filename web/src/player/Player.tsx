@@ -208,7 +208,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const spoken = voiced ?? (asking === null ? null : { kind: "asked" as const, text: asking });
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
-  const dock = dockMode({ state, fresh: start.fresh, chips, away: onLive || veil?.shown === true || ended || stagedNow });
+  const dock = dockMode({ state, fresh: start.fresh, chips, away: onLive || veil?.shown === true || ended || stagedNow || introView.shown || chatView.shown });
   const askOwn = () => {
     player.pause();
     voice?.openPanel("ask");
@@ -268,7 +268,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             </div>
             {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
             {state.status !== "loading" && !ended && <TurnLayer hands={hands} onPage={layout === "browser"} />}
-            {chatIntro && chatView.shown && !onLive && <ChatIntro scene={chatIntro.scene} view={chatView} paused={begun && state.status === "paused"} onSkip={() => jumpTo(chatView.skipTo)} onRun={() => jumpTo(chatView.runAt)} />}
+            {chatIntro && chatView.shown && !onLive && <ChatIntro scene={chatIntro.scene} view={chatView} paused={begun && state.status === "paused"} onToggle={() => toggleShow.current()} onSkip={() => jumpTo(chatView.skipTo)} onRun={() => jumpTo(chatView.runAt)} />}
             {tag !== null && <StageTag text={tag} />}
             <ShowWait show={controls.show} player={player} state={state} away={onLive} onDiagram={frame.layout === "diagram"} lifted={answers.length > 0} />
             {beatNow?.asked && !onLive && state.status === "playing" && <AskedBubble text={beatNow.text} share={frame.progress} />}

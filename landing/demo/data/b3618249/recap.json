@@ -1,6 +1,6 @@
 {
   "id": "b3618249",
-  "createdAt": "2026-11-29T03:56:19.559Z",
+  "createdAt": "2026-11-29T04:10:59.052Z",
   "session": {
     "agent": "claude-code",
     "sessionId": "",
@@ -17,48 +17,48 @@
       "status": "done",
       "note": "Read in 0 s: 3 messages from the person",
       "error": null,
-      "startedAt": "2026-11-29T03:56:19.561Z",
-      "finishedAt": "2026-11-29T03:56:19.567Z"
+      "startedAt": "2026-11-29T04:10:59.054Z",
+      "finishedAt": "2026-11-29T04:10:59.062Z"
     },
     {
       "name": "script",
       "status": "done",
       "note": "15 points, 36 beats, written in 0 s, 5 points ask for a visual",
       "error": null,
-      "startedAt": "2026-11-29T03:56:19.568Z",
-      "finishedAt": "2026-11-29T03:56:19.585Z"
+      "startedAt": "2026-11-29T04:10:59.063Z",
+      "finishedAt": "2026-11-29T04:10:59.084Z"
     },
     {
       "name": "visuals",
       "status": "done",
       "note": "5 visuals drawn in 0 s: point 2 (table, 1 step), point 5 (flow, 4 steps), point 9 (flow, 6 steps), point 10 (table, 2 steps), point 11 (table, 2 steps).",
       "error": null,
-      "startedAt": "2026-11-29T03:56:19.587Z",
-      "finishedAt": "2026-11-29T03:56:19.624Z"
+      "startedAt": "2026-11-29T04:10:59.086Z",
+      "finishedAt": "2026-11-29T04:10:59.132Z"
     },
     {
       "name": "app",
       "status": "done",
-      "note": "Started at http://127.0.0.1:38069/",
+      "note": "Started at http://127.0.0.1:42217/",
       "error": null,
-      "startedAt": "2026-11-29T03:56:19.626Z",
-      "finishedAt": "2026-11-29T03:56:20.185Z"
+      "startedAt": "2026-11-29T04:10:59.135Z",
+      "finishedAt": "2026-11-29T04:10:59.718Z"
     },
     {
       "name": "snapshots",
       "status": "done",
       "note": "13 snapshots",
       "error": null,
-      "startedAt": "2026-11-29T03:56:20.187Z",
-      "finishedAt": "2026-11-29T03:56:37.578Z"
+      "startedAt": "2026-11-29T04:10:59.720Z",
+      "finishedAt": "2026-11-29T04:11:21.715Z"
     },
     {
       "name": "narration",
       "status": "done",
-      "note": "51 recordings, 50 from the cache, 3017 characters spoken; 68 lines of the agent's own recorded, 0 characters spoken",
+      "note": "51 recordings, 51 from the cache, 3017 characters spoken; 68 lines of the agent's own recorded, 0 characters spoken",
       "error": null,
-      "startedAt": "2026-11-29T03:56:37.580Z",
-      "finishedAt": "2026-11-29T03:56:37.774Z"
+      "startedAt": "2026-11-29T04:11:21.719Z",
+      "finishedAt": "2026-11-29T04:11:22.100Z"
     }
   ],
   "requests": [
@@ -262,7 +262,7 @@
       }
     ]
   },
-  "copyId": "d1d07a0e-bc35-490c-a8be-658ee360ee4c",
+  "copyId": "e8e45d3d-60f6-488c-a264-9f6f0e8e3f98",
   "presentation": {
     "hands": {
       "signs": true,
@@ -982,8 +982,8 @@
             "mic": true,
             "chips": true,
             "wait": {
-              "ms": 45000,
-              "hint": "Your turn. Pick a question, type your own, or tap the microphone.",
+              "ms": 25000,
+              "hint": "Your turn: pick a question, type one, or tap the mic.",
               "button": "Finish",
               "ask": true,
               "examples": []
@@ -1930,9 +1930,9 @@
   },
   "product": {
     "command": "cd landing/demos/support-inbox/app && node reset.js && HOST=127.0.0.1 node server.js",
-    "url": "http://127.0.0.1:38069/",
+    "url": "http://127.0.0.1:42217/",
     "portEnv": "PORT",
-    "port": 38069,
+    "port": 42217,
     "ownerChecked": true
   },
   "snapshots": [
@@ -1941,7 +1941,7 @@
       "pointIndex": 2,
       "beatIndex": 0,
       "file": "0000.png",
-      "url": "http://127.0.0.1:38069/",
+      "url": "http://127.0.0.1:42217/",
       "status": 200,
       "box": null,
       "before": null,
@@ -1952,7 +1952,7 @@
       "pointIndex": 2,
       "beatIndex": 2,
       "file": "0001.png",
-      "url": "http://127.0.0.1:38069/tickets/1054",
+      "url": "http://127.0.0.1:42217/tickets/1054",
       "status": 200,
       "box": {
         "x": 69,
@@ -1962,7 +1962,7 @@
       },
       "before": {
         "file": "0001-before.png",
-        "url": "http://127.0.0.1:38069/"
+        "url": "http://127.0.0.1:42217/"
       },
       "scroll": {
         "from": 0,
@@ -1981,7 +1981,7 @@
       "pointIndex": 2,
       "beatIndex": 3,
       "file": "0002.png",
-      "url": "http://127.0.0.1:38069/",
+      "url": "http://127.0.0.1:42217/",
       "status": 200,
       "box": {
         "x": 68,
@@ -1991,7 +1991,7 @@
       },
       "before": {
         "file": "0002-before.png",
-        "url": "http://127.0.0.1:38069/tickets/1054"
+        "url": "http://127.0.0.1:42217/tickets/1054"
       },
       "scroll": null
     },
@@ -2000,7 +2000,7 @@
       "pointIndex": 3,
       "beatIndex": 0,
       "file": "0003.png",
-      "url": "http://127.0.0.1:38069/",
+      "url": "http://127.0.0.1:42217/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2011,7 +2011,7 @@
       "pointIndex": 5,
       "beatIndex": 0,
       "file": "0004.png",
-      "url": "http://127.0.0.1:38069/",
+      "url": "http://127.0.0.1:42217/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2022,7 +2022,7 @@
       "pointIndex": 6,
       "beatIndex": 0,
       "file": "0005.png",
-      "url": "http://127.0.0.1:38069/",
+      "url": "http://127.0.0.1:42217/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2033,7 +2033,7 @@
       "pointIndex": 6,
       "beatIndex": 1,
       "file": "0006.png",
-      "url": "http://127.0.0.1:38069/?q=decaf",
+      "url": "http://127.0.0.1:42217/?q=decaf",
       "status": 200,
       "box": {
         "x": 68,
@@ -2043,7 +2043,7 @@
       },
       "before": {
         "file": "0006-before.png",
-        "url": "http://127.0.0.1:38069/"
+        "url": "http://127.0.0.1:42217/"
       },
       "scroll": null
     },
@@ -2052,7 +2052,7 @@
       "pointIndex": 7,
       "beatIndex": 0,
       "file": "0007.png",
-      "url": "http://127.0.0.1:38069/",
+      "url": "http://127.0.0.1:42217/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2063,7 +2063,7 @@
       "pointIndex": 7,
       "beatIndex": 1,
       "file": "0008.png",
-      "url": "http://127.0.0.1:38069/?overdue=1",
+      "url": "http://127.0.0.1:42217/?overdue=1",
       "status": 200,
       "box": {
         "x": 436.328125,
@@ -2073,7 +2073,7 @@
       },
       "before": {
         "file": "0008-before.png",
-        "url": "http://127.0.0.1:38069/"
+        "url": "http://127.0.0.1:42217/"
       },
       "scroll": null
     },
@@ -2082,7 +2082,7 @@
       "pointIndex": 12,
       "beatIndex": 0,
       "file": "0009.png",
-      "url": "http://127.0.0.1:38069/",
+      "url": "http://127.0.0.1:42217/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2093,7 +2093,7 @@
       "pointIndex": 12,
       "beatIndex": 2,
       "file": "0010.png",
-      "url": "http://127.0.0.1:38069/tickets/1054",
+      "url": "http://127.0.0.1:42217/tickets/1054",
       "status": 200,
       "box": {
         "x": 69,
@@ -2103,7 +2103,7 @@
       },
       "before": {
         "file": "0010-before.png",
-        "url": "http://127.0.0.1:38069/"
+        "url": "http://127.0.0.1:42217/"
       },
       "scroll": {
         "from": 0,
@@ -2122,7 +2122,7 @@
       "pointIndex": 13,
       "beatIndex": 0,
       "file": "0011.png",
-      "url": "http://127.0.0.1:38069/",
+      "url": "http://127.0.0.1:42217/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2133,7 +2133,7 @@
       "pointIndex": 13,
       "beatIndex": 1,
       "file": "0012.png",
-      "url": "http://127.0.0.1:38069/",
+      "url": "http://127.0.0.1:42217/",
       "status": 200,
       "box": {
         "x": 339.515625,
@@ -2143,7 +2143,7 @@
       },
       "before": {
         "file": "0012-before.png",
-        "url": "http://127.0.0.1:38069/"
+        "url": "http://127.0.0.1:42217/"
       },
       "scroll": null
     }

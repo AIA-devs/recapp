@@ -74,7 +74,7 @@ function toolParts(line: string): { name: string; rest: string } {
   return found ? { name: found[1] ?? line, rest: found[2] ?? "" } : { name: line, rest: "" };
 }
 
-export function ChatIntro({ scene, view, paused = false, onSkip, onRun }: { scene: ChatScene; view: ChatView; paused?: boolean; onSkip: () => void; onRun: () => void }) {
+export function ChatIntro({ scene, view, paused = false, onToggle, onSkip, onRun }: { scene: ChatScene; view: ChatView; paused?: boolean; onToggle?: () => void; onSkip: () => void; onRun: () => void }) {
   const log = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const answer = useRef<HTMLDivElement>(null);
@@ -109,7 +109,7 @@ export function ChatIntro({ scene, view, paused = false, onSkip, onRun }: { scen
   const tools = scene.work.slice(0, view.tools);
 
   return (
-    <div className="chat" data-testid="chat-intro" data-look={scene.look} data-leaving={view.leave > 0 || undefined} style={style}>
+    <div className="chat" data-testid="chat-intro" data-look={scene.look} data-leaving={view.leave > 0 || undefined} style={style} onClick={onToggle}>
       <div className="chat-window">
         <header className="chat-head">
           {terminal && <span className="chat-dots" aria-hidden="true"><i /><i /><i /></span>}

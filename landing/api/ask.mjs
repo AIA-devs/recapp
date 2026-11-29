@@ -35268,8 +35268,8 @@ var handlers = new Map([
 								"mic": true,
 								"chips": true,
 								"wait": {
-									"ms": 45e3,
-									"hint": "Your turn. Pick a question, type your own, or tap the microphone.",
+									"ms": 25e3,
+									"hint": "Your turn: pick a question, type one, or tap the mic.",
 									"button": "Finish",
 									"ask": true,
 									"examples": []
@@ -39891,7 +39891,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 0,
 					"file": "0000.png",
-					"url": "http://127.0.0.1:38069/",
+					"url": "http://127.0.0.1:42217/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -39902,7 +39902,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 2,
 					"file": "0001.png",
-					"url": "http://127.0.0.1:38069/tickets/1054",
+					"url": "http://127.0.0.1:42217/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -39912,7 +39912,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0001-before.png",
-						"url": "http://127.0.0.1:38069/"
+						"url": "http://127.0.0.1:42217/"
 					},
 					"scroll": {
 						"from": 0,
@@ -39931,7 +39931,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 3,
 					"file": "0002.png",
-					"url": "http://127.0.0.1:38069/",
+					"url": "http://127.0.0.1:42217/",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -39941,7 +39941,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0002-before.png",
-						"url": "http://127.0.0.1:38069/tickets/1054"
+						"url": "http://127.0.0.1:42217/tickets/1054"
 					},
 					"scroll": null
 				},
@@ -39950,7 +39950,7 @@ var handlers = new Map([
 					"pointIndex": 3,
 					"beatIndex": 0,
 					"file": "0003.png",
-					"url": "http://127.0.0.1:38069/",
+					"url": "http://127.0.0.1:42217/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -39961,7 +39961,7 @@ var handlers = new Map([
 					"pointIndex": 5,
 					"beatIndex": 0,
 					"file": "0004.png",
-					"url": "http://127.0.0.1:38069/",
+					"url": "http://127.0.0.1:42217/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -39972,7 +39972,7 @@ var handlers = new Map([
 					"pointIndex": 6,
 					"beatIndex": 0,
 					"file": "0005.png",
-					"url": "http://127.0.0.1:38069/",
+					"url": "http://127.0.0.1:42217/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -39983,7 +39983,7 @@ var handlers = new Map([
 					"pointIndex": 6,
 					"beatIndex": 1,
 					"file": "0006.png",
-					"url": "http://127.0.0.1:38069/?q=decaf",
+					"url": "http://127.0.0.1:42217/?q=decaf",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -39993,7 +39993,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0006-before.png",
-						"url": "http://127.0.0.1:38069/"
+						"url": "http://127.0.0.1:42217/"
 					},
 					"scroll": null
 				},
@@ -40002,7 +40002,7 @@ var handlers = new Map([
 					"pointIndex": 7,
 					"beatIndex": 0,
 					"file": "0007.png",
-					"url": "http://127.0.0.1:38069/",
+					"url": "http://127.0.0.1:42217/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40013,7 +40013,7 @@ var handlers = new Map([
 					"pointIndex": 7,
 					"beatIndex": 1,
 					"file": "0008.png",
-					"url": "http://127.0.0.1:38069/?overdue=1",
+					"url": "http://127.0.0.1:42217/?overdue=1",
 					"status": 200,
 					"box": {
 						"x": 436.328125,
@@ -40023,7 +40023,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0008-before.png",
-						"url": "http://127.0.0.1:38069/"
+						"url": "http://127.0.0.1:42217/"
 					},
 					"scroll": null
 				},
@@ -40032,7 +40032,7 @@ var handlers = new Map([
 					"pointIndex": 12,
 					"beatIndex": 0,
 					"file": "0009.png",
-					"url": "http://127.0.0.1:38069/",
+					"url": "http://127.0.0.1:42217/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40043,7 +40043,7 @@ var handlers = new Map([
 					"pointIndex": 12,
 					"beatIndex": 2,
 					"file": "0010.png",
-					"url": "http://127.0.0.1:38069/tickets/1054",
+					"url": "http://127.0.0.1:42217/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -40053,7 +40053,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0010-before.png",
-						"url": "http://127.0.0.1:38069/"
+						"url": "http://127.0.0.1:42217/"
 					},
 					"scroll": {
 						"from": 0,
@@ -40072,7 +40072,7 @@ var handlers = new Map([
 					"pointIndex": 13,
 					"beatIndex": 0,
 					"file": "0011.png",
-					"url": "http://127.0.0.1:38069/",
+					"url": "http://127.0.0.1:42217/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40083,7 +40083,7 @@ var handlers = new Map([
 					"pointIndex": 13,
 					"beatIndex": 1,
 					"file": "0012.png",
-					"url": "http://127.0.0.1:38069/",
+					"url": "http://127.0.0.1:42217/",
 					"status": 200,
 					"box": {
 						"x": 339.515625,
@@ -40093,7 +40093,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0012-before.png",
-						"url": "http://127.0.0.1:38069/"
+						"url": "http://127.0.0.1:42217/"
 					},
 					"scroll": null
 				}
