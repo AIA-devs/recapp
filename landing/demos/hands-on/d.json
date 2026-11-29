@@ -137,7 +137,7 @@
           "text": "Here's Priya's ticket."
         },
         {
-          "say": "She was charged twice, and nobody has it. Give it to Maya: that's you."
+          "say": "She was charged twice, and nobody has it. I'll give it to Maya: that's you."
         },
         {
           "select": {
@@ -157,10 +157,12 @@
           "hover": {
             "css": ".overdue-badge"
           },
-          "text": "Look at the top row."
+          "text": "Look at the top row.",
+          "mark": "a.ticket-row, a.ticket-row .overdue-badge"
         },
         {
-          "say": "Broken promises come first, with how long the customer has waited."
+          "say": "Broken promises come first, with how long the customer has waited.",
+          "mark": "a.ticket-row, a.ticket-row .overdue-badge"
         }
       ]
     },

@@ -25,6 +25,7 @@ DIAGRAM = [
     {"show": 0, "text": "Here's what happens behind the screen when you open the inbox."},
     {"show": 1, "text": "All the sorting happens in this one box."},
 ]
+ROW = "a.ticket-row, a.ticket-row .overdue-badge"
 OFFLINE = "That one needs the full agent, and this demo page doesn't run it. In your own project, I answer anything, from the whole thread. Try the suggested question."
 MATCH = ["top", "first", "overdue", "nadia", "refund", "sort", "urgent", "late", "wait", "1038", "priority", "above"]
 TRIED = {
@@ -51,13 +52,13 @@ def show(waits, quiet, hands):
         {"say": "This is the real app, running in your browser. Not a video. Click any ticket. Go on.", "turn": turn("page", "Click any ticket in the inbox", waits[0], PAGE, quiet, place="/tickets/", mark="a.ticket-row")},
         {"click": {"role": "link", "name": "#1054 Charged twice for my November box"}, "text": "I'll open one for you: Priya's."},
         {"say": "Stop me any time, by voice or by typing. Ask why something works, ask me to show you something, or ask for a change.", "mic": True},
-        {"say": "She was charged twice, and nobody has it. Give it to Maya: that's you."},
+        {"say": "She was charged twice, and nobody has it. I'll give it to Maya: that's you."},
         {"select": {"label": "Assignee"}, "value": "maya", "text": "I assign it to Maya."},
         {"click": {"role": "link", "name": "Back to inbox"}, "text": "Back to the inbox,"},
-        {"hover": {"css": ".overdue-badge"}, "text": "Look at the top row."},
-        {"say": "Broken promises come first, with how long the customer has waited."},
-        {"say": "Now ask me something. Press the microphone, or type: why is this ticket on top?", "turn": turn("ask", "Ask me why this ticket is on top", waits[1], ASK, quiet, question="Why is this ticket on top?", match=MATCH)},
-        {"say": ASK_SELF},
+        {"hover": {"css": ".overdue-badge"}, "text": "Look at the top row.", "mark": ROW},
+        {"say": "Broken promises come first, with how long the customer has waited.", "mark": ROW},
+        {"say": "Now ask me something. Press the microphone, or type: why is this ticket on top?", "turn": turn("ask", "Ask me why this ticket is on top", waits[1], ASK, quiet, question="Why is this ticket on top?", match=MATCH, mark=ROW)},
+        {"say": ASK_SELF, "mark": ROW},
     ]
     points.append({"title": "Your turn: the real app", "beats": app})
     diagram = copy.deepcopy(DIAGRAM) + [
@@ -83,11 +84,11 @@ def short_show():
         {"goto": "/", "text": "Here's what it built: a support inbox for a coffee company."},
         {"say": "This is the real app, running in your browser. Not a video. You get your turn in a minute."},
         {"click": {"role": "link", "name": "#1054 Charged twice for my November box"}, "text": "Here's Priya's ticket."},
-        {"say": "She was charged twice, and nobody has it. Give it to Maya: that's you."},
+        {"say": "She was charged twice, and nobody has it. I'll give it to Maya: that's you."},
         {"select": {"label": "Assignee"}, "value": "maya", "text": "I assign it to Maya."},
         {"click": {"role": "link", "name": "Back to inbox"}, "text": "Back to the inbox,"},
-        {"hover": {"css": ".overdue-badge"}, "text": "Look at the top row."},
-        {"say": "Broken promises come first, with how long the customer has waited."},
+        {"hover": {"css": ".overdue-badge"}, "text": "Look at the top row.", "mark": ROW},
+        {"say": "Broken promises come first, with how long the customer has waited.", "mark": ROW},
     ]})
     points.append({"title": "How it works inside", "visual": copy.deepcopy(flow), "beats": copy.deepcopy(DIAGRAM) + [
         {"show": 2, "text": "Inside, four steps run every time you open the inbox. Diagrams open for you too."},

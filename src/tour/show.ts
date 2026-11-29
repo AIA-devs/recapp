@@ -75,6 +75,11 @@ function flag<Name extends "muted" | "outro" | "mic">(beat: Raw, name: Name, whe
 
 export function beatOf(raw: unknown, where: string): Beat {
   const beat = record(raw, where);
+  if (beat.mark === undefined) return plainBeatOf(beat, where);
+  return { ...plainBeatOf(beat, where), mark: text(beat.mark, `${where}.mark`) };
+}
+
+function plainBeatOf(beat: Raw, where: string): Beat {
   if ("say" in beat) {
     const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where) };
     if (beat.turn === undefined) return said;

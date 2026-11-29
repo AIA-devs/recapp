@@ -138,7 +138,7 @@
           "mic": true
         },
         {
-          "say": "She was charged twice, and nobody has it. Give it to Maya: that's you."
+          "say": "She was charged twice, and nobody has it. I'll give it to Maya: that's you."
         },
         {
           "select": {
@@ -158,10 +158,12 @@
           "hover": {
             "css": ".overdue-badge"
           },
-          "text": "Look at the top row."
+          "text": "Look at the top row.",
+          "mark": "a.ticket-row, a.ticket-row .overdue-badge"
         },
         {
-          "say": "Broken promises come first, with how long the customer has waited."
+          "say": "Broken promises come first, with how long the customer has waited.",
+          "mark": "a.ticket-row, a.ticket-row .overdue-badge"
         },
         {
           "say": "Now ask me something. Press the microphone, or type: why is this ticket on top?",
@@ -185,11 +187,13 @@
               "1038",
               "priority",
               "above"
-            ]
+            ],
+            "mark": "a.ticket-row, a.ticket-row .overdue-badge"
           }
         },
         {
-          "say": "Here's the answer: it's overdue. Nadia's refund is urgent, and she has waited a day for a reply."
+          "say": "Here's the answer: it's overdue. Nadia's refund is urgent, and she has waited a day for a reply.",
+          "mark": "a.ticket-row, a.ticket-row .overdue-badge"
         }
       ]
     },

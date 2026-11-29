@@ -52,29 +52,35 @@ class RingStore {
 
 export const turnRing = new RingStore();
 
-function marked(mark: string): Box | null {
+function marked(mark: string): Box[] {
   const frame = document.querySelector<HTMLIFrameElement>('[data-testid="live-embed"]');
   try {
-    const element = frame?.contentDocument?.querySelector(mark);
-    if (!element) return null;
-    const rect = element.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= VIEWPORT.height) return null;
-    return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+    const page = frame?.contentDocument;
+    if (!page) return [];
+    return mark.split(",").flatMap((part) => {
+      const rect = page.querySelector(part.trim())?.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= VIEWPORT.height) return [];
+      return [{ x: rect.left, y: rect.top, width: rect.width, height: rect.height }];
+    });
   } catch {
-    return null;
+    return [];
   }
+}
+
+function sameBoxes(a: readonly Box[], b: readonly Box[]): boolean {
+  return a.length === b.length && a.every((box, index) => box.x === b[index]?.x && box.y === b[index]?.y && box.width === b[index]?.width && box.height === b[index]?.height);
 }
 
 export function TurnRingView() {
   const ring = useSyncExternalStore(turnRing.subscribe, turnRing.get);
-  const [found, setFound] = useState<Box | null>(null);
+  const [found, setFound] = useState<Box[]>([]);
   const mark = ring?.mark ?? null;
   useEffect(() => {
-    setFound(null);
+    setFound([]);
     if (!mark) return;
     const look = () => setFound((before) => {
       const now = marked(mark);
-      return now && before && now.x === before.x && now.y === before.y && now.width === before.width && now.height === before.height ? before : now;
+      return sameBoxes(now, before) ? before : now;
     });
     let frame = 0;
     const loop = () => {
@@ -84,21 +90,25 @@ export function TurnRingView() {
     loop();
     return () => cancelAnimationFrame(frame);
   }, [mark]);
-  const box = mark ? found : (ring?.box ?? null);
-  if (!box) return null;
+  const boxes = mark ? found : ring?.box ? [ring.box] : [];
   const pad = 6;
   return (
-    <div
-      className="turn-ring"
-      data-testid="turn-ring"
-      aria-hidden="true"
-      style={{
-        left: percent((box.x - pad) / VIEWPORT.width),
-        top: percent((box.y - pad) / VIEWPORT.height),
-        width: percent((box.width + 2 * pad) / VIEWPORT.width),
-        height: percent((box.height + 2 * pad) / VIEWPORT.height),
-      }}
-    />
+    <>
+      {boxes.map((box, index) => (
+        <div
+          key={index}
+          className="turn-ring"
+          data-testid="turn-ring"
+          aria-hidden="true"
+          style={{
+            left: percent((box.x - pad) / VIEWPORT.width),
+            top: percent((box.y - pad) / VIEWPORT.height),
+            width: percent((box.width + 2 * pad) / VIEWPORT.width),
+            height: percent((box.height + 2 * pad) / VIEWPORT.height),
+          }}
+        />
+      ))}
+    </>
   );
 }
 
@@ -239,7 +249,11 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
 
   const fallback = open && show ? show.timeline.segments.findIndex((segment) => segment.pointIndex === open.pointIndex && segment.beatIndex === open.beatIndex + 1) : -1;
   const ringBox = open && !late && !open.turn.quiet && open.turn.expect === "page" && fallback >= 0 && show ? (show.targets[fallback] ?? null) : null;
-  const ringMark = open && !late && !open.turn.quiet && (open.turn.expect === "page" || open.turn.free) ? (open.turn.mark ?? null) : null;
+  const turnMark = open && !late && !open.turn.quiet && open.turn.expect !== "open" ? (open.turn.mark ?? null) : null;
+  const reacted = reacting !== null ? windows.find((window) => window.key === reacting) : undefined;
+  const reactMark = reacted && (reacted.turn.expect === "ask" || reacted.turn.expect === "change") ? (reacted.turn.mark ?? null) : null;
+  const beatMark = show && moment ? (show.points[moment.frame.pointIndex]?.beats[moment.frame.beatIndex]?.mark ?? null) : null;
+  const ringMark = reactMark ?? turnMark ?? beatMark;
   useEffect(() => {
     turnRing.set(ringBox || ringMark ? { box: ringBox, mark: ringMark } : null);
   }, [ringBox, ringMark]);

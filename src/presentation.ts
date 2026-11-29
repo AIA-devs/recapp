@@ -44,6 +44,7 @@ export interface Beat {
   outro?: true;
   mic?: true;
   turn?: Turn;
+  mark?: string;
 }
 
 export interface Visual {
