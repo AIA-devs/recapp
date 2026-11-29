@@ -316,6 +316,41 @@ function transcribeHandler(data, env = process.env) {
 // \0landing-function
 var handlers = new Map([
 	{
+		"recapId": "5f1be3a6",
+		"language": "en",
+		"keyTerms": [
+			"Charged twice",
+			"November box",
+			"Back to inbox",
+			"Overdue",
+			"Search subject, customer or conversation",
+			".overdue-badge",
+			"Your chat with Claude Code",
+			"Your report",
+			"The real app",
+			"Ask for a change",
+			"A picture you can open",
+			"Your turn",
+			"What was never tested?",
+			"Is this a video?",
+			"How does it work?",
+			"Who is it for?",
+			"What does it cost?",
+			"How do I get it?",
+			"Can I talk to it?",
+			"I want",
+			"Hollow Oak support inbox",
+			"search",
+			"filters",
+			"assignment and overdue marks"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
 		"recapId": "b3618249",
 		"language": "en",
 		"keyTerms": [
@@ -339,6 +374,37 @@ var handlers = new Map([
 			"How do I get it?",
 			"Can I talk to it?",
 			"I want",
+			"Hollow Oak support inbox",
+			"search",
+			"filters",
+			"assignment and overdue marks"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "9ed82f19",
+		"language": "en",
+		"keyTerms": [
+			"Search subject, customer or conversation",
+			"Charged twice",
+			"November box",
+			".overdue-badge",
+			"Ask me anything",
+			"What is this?",
+			"Is this a video?",
+			"How does it work?",
+			"Who is it for?",
+			"Can I talk to it?",
+			"I want",
+			"How do I get it?",
+			"What does it cost?",
+			"How will you make money?",
+			"Why now?",
+			"Who else does this?",
 			"Hollow Oak support inbox",
 			"search",
 			"filters",

@@ -157,8 +157,15 @@ export function vercelConfig(rewrites: readonly Rewrite[] = []): typeof VERCEL_C
   return { ...VERCEL_CONFIG, rewrites: [...VERCEL_CONFIG.rewrites, ...product] };
 }
 
-export function landingConfig(recapId: string): string {
-  return `window.RECAPP_LANDING = {\n  recappOrigin: window.location.origin,\n  tourRecapId: ${JSON.stringify(recapId)},\n  viewerKey: ""\n};\n`;
+export function landingConfig(recapId: string, stages: readonly string[] = []): string {
+  const listed = stages.length > 0 ? `,\n  stages: ${JSON.stringify(stages)}` : "";
+  return `window.RECAPP_LANDING = {\n  recappOrigin: window.location.origin,\n  tourRecapId: ${JSON.stringify(recapId)},\n  viewerKey: ""${listed}\n};\n`;
+}
+
+function onlyAStage(recap: Recap): boolean {
+  const points = recap.presentation?.points ?? [];
+  const main = points.filter((point) => point.ask === undefined);
+  return main.length > 0 && main.length < points.length && main.every((point) => point.beats.every((beat) => beat.outro === true));
 }
 
 export async function tourRecapId(home: string): Promise<string> {
@@ -377,7 +384,7 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
   const pages = product ? await placeProduct(product, join(landing, PRODUCT_FOLDER)) : 0;
   const functions = options.functions ? await options.functions({ home, recapId, repoRoot, outDir: join(landing, FUNCTIONS_FOLDER) }) : [];
   await writeFile(join(landing, "vercel.json"), `${JSON.stringify(vercelConfig(product?.rewrites), null, 2)}\n`);
-  await writeFile(join(landing, "config.js"), landingConfig(recapId));
+  await writeFile(join(landing, "config.js"), landingConfig(recapId, [main, ...extras].filter((files) => onlyAStage(files.recap)).map((files) => files.recap.id)));
   const { snapshots, recordings, bridge, own, staged } = main;
   return { recapId, also: extras.map((files) => files.recap.id), snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, own: own.thinking.length + own.guide.length, unspoken: own.missing, staged: staged.agent.length + staged.viewer.length, stagedCharacters: staged.characters, functions, pages };
 }

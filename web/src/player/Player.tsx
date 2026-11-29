@@ -21,7 +21,7 @@ import { Chrome } from "./Chrome";
 import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { RolePicker, StageCues, TypeQuestion, useRolePick } from "./Cues";
-import { autoplayAsked, noticeEnded, useEmbedStart, useEndedNotice, usePlayingNotice } from "./embed";
+import { autoplayAsked, autoplayForced, noticeEnded, useEmbedStart, useEndedNotice, usePlayingNotice } from "./embed";
 import { AskChips, AskDock, useAnswers, useLeaveAnswer } from "./Answers";
 import { useShowNotes } from "./ShowNotes";
 import { PreparedStage } from "./Prepared";
@@ -31,6 +31,8 @@ import { ChatIntro } from "./ChatIntro";
 import { IntroScreen } from "./Intro";
 import { AskedBubble, ChangeCard, StageTag } from "./StageNotes";
 import { ShowWait, useOpenQuestion } from "./Turns";
+import { fieldOpen, turnBusy } from "./turnHub";
+import { waitAt, waitSpots } from "../../../src/player/wait.js";
 import { OutroScreen } from "./Outro";
 import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
@@ -120,10 +122,10 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     if (taken && !wasTaken.current) controls?.stage.set(null);
     wasTaken.current = taken;
   }, [taken, controls]);
-  const start = useEmbedStart(embed, controls?.player ?? null, state.status, autoplayAsked());
+  const start = useEmbedStart(embed, controls?.player ?? null, state.status, autoplayAsked(), autoplayForced());
   const outro = useMemo(() => (show ? outroOf(show) : null), [show]);
-  const stops = useMemo(() => show?.points.some((point) => point.ask === undefined && point.beats.some((beat) => beat.wait?.ask === true)) ?? false, [show]);
-  useEndedNotice(embed && (answers.length === 0 || stops), state.status, outro ? OUTRO_HOLD_MS : 0);
+  const asksAtEnd = useMemo(() => show?.points.some((point) => point.ask === undefined && point.beats.some((beat) => beat.wait?.ask === true)) ?? false, [show]);
+  useEndedNotice(embed && (answers.length === 0 || asksAtEnd), state.status, outro ? OUTRO_HOLD_MS : 0);
   usePlayingNotice(embed, state.status);
   const outroView = useMemo(() => outroAt(outro, state.time), [outro, state.time]);
   const [outroClosed, setOutroClosed] = useState(false);
@@ -185,6 +187,9 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   );
   const clockShown = useStagedClock(state.time, controls?.player.timeline.duration ?? 0);
   const stagedNow = useStagedActive();
+  const turnBusyNow = useSyncExternalStore(turnBusy.subscribe, turnBusy.get);
+  const fieldNow = useSyncExternalStore(fieldOpen.subscribe, fieldOpen.get);
+  const stops = useMemo(() => (show ? waitSpots(show) : []), [show]);
   if (!controls || !moment || !marks) {
     return (
       <section className="player" data-testid="player" data-status="loading" aria-label="Show">
@@ -209,7 +214,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const spoken = voiced ?? (asking === null ? null : { kind: "asked" as const, text: asking });
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
-  const dock = dockMode({ state, fresh: start.fresh, chips, away: onLive || veil?.shown === true || ended || stagedNow || introView.shown || chatView.shown || (back?.at ?? null) !== null });
+  const dock = dockMode({ state, fresh: start.fresh, chips, away: onLive || veil?.shown === true || ended || stagedNow || introView.shown || chatView.shown || turnBusyNow || fieldNow });
   const askOwn = () => {
     player.pause();
     voice?.openPanel("ask");
@@ -227,6 +232,8 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const liveTag = wishedTag ?? (hands?.signs === true ? "Live app · click anything" : null);
   const tag = drawn && !onLive && !ended && !chatView.shown && state.status !== "loading" ? (wishedTag ?? (opens ? "Boxes open · click one to go inside" : null)) : null;
   const typeShown = voice !== null && embed && !ended;
+  const turnWaiting = turnWindows(controls.show.timeline, controls.show.points).some((window) => state.time >= window.waitFrom && state.time < window.end);
+  const waitingNow = !onLive && !ended && ((state.status === "playing" && turnWaiting) || (state.status === "paused" && state.answering === undefined && waitAt(stops, state.time)?.wait.ask === true));
   const project = projectName(recap.session.cwd);
   const use = { pageInUse: onLive, chosen, time: state.time, playing: state.status === "playing" };
   const layout = shownLayout(frame.layout, use);
@@ -247,7 +254,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         onToggle={() => toggleShow.current()}
         onClose={() => setOutroClosed(true)}
         onReplay={() => player.playFrom(0)}
-        asks={answers.length > 0 && !stops ? <AskChips answers={answers} onPick={pick} onOwn={() => {
+        asks={answers.length > 0 && !asksAtEnd ? <AskChips answers={answers} onPick={pick} typed onOwn={() => {
               setOutroClosed(true);
               askOwn();
             }} onInstall={embed ? () => noticeEnded(embed) : undefined} /> : null}
@@ -299,14 +306,15 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               </EndCard>
             )}
             <AskDock mode={dock} answers={answers} question={question} asking={asking} onPick={pick} onOwn={askOwn} onBack={leaveAnswer} backLabel={(player.returnTime ?? 0) >= player.end ? "Back to the questions" : "Back to the show"} />
-            <StagedViewer />
+            <StagedViewer hidden={turnBusyNow} />
           </>
         }
       />
       <div className="player-bar controls">
         <Timeline player={player} time={shown.barTime} marks={marks} chapters={chapters} current={current} />
         <VoiceRow
-          speaking={state.status === "playing"}
+          speaking={state.status === "playing" && !waitingNow}
+          waiting={waitingNow ? "Your turn" : null}
           invite={invite}
           micLabel={hands?.signs && !introView.shown && !typeShown ? (talkTurn ? "Talk or type" : "Ask me") : null}
           typing={!typeShown}
@@ -322,7 +330,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               images={images}
               recordings={controls.recordings}
               onToggle={() => toggleShow.current()}
-              lead={<BackToShowButton hidden={live?.reason != null || answering !== null} />}
+              lead={<BackToShowButton hidden={live?.reason != null || answering !== null || stagedNow} />}
             />
           }
           after={

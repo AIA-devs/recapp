@@ -93,7 +93,7 @@
   },
   "hands": {
     "signs": true,
-    "offline": "That one needs the full agent, and this demo page doesn't run it. In your own project, I answer anything, from the whole thread. Try one of the questions on screen."
+    "offline": "I can't answer that one on this demo page. Pick one of the questions on screen."
   },
   "points": [
     {
@@ -239,7 +239,7 @@
         },
         {
           "show": 0,
-          "text": "The report, for founders, designers and developers: three requests done, one case never tested."
+          "text": "The report, for founders, designers and developers. Three requests: two done, one with a case never tested."
         }
       ]
     },
@@ -312,8 +312,23 @@
       "beats": [
         {
           "goto": "/",
-          "text": "Late replies are marked in red. Want something changed? Say so.",
+          "text": "Late replies are marked in red.",
           "mark": "a.ticket-row .overdue-badge"
+        },
+        {
+          "say": "Want something changed? Say it, or type it.",
+          "turn": {
+            "expect": "change",
+            "hint": "Tell me what you'd change here",
+            "wait": 5000,
+            "skip": 1,
+            "reacts": "Noted, in your own words, on your list of changes. From there it goes to Claude Code, the agent that built this, with the whole context.",
+            "question": "Make the overdue label amber",
+            "mark": "a.ticket-row .overdue-badge"
+          }
+        },
+        {
+          "say": "Maya has one."
         },
         {
           "viewer": "Hmm, red feels alarming. Can that label be amber?",
@@ -632,7 +647,7 @@
           "mic": true,
           "chips": true,
           "wait": {
-            "ms": 20000,
+            "ms": 12000,
             "ask": true,
             "hint": "Your turn: pick a question, type one, or tap the mic.",
             "button": "Finish"
@@ -655,7 +670,11 @@
         "what did it not test",
         "what is the gap",
         "which case was never tested",
-        "what is not done"
+        "what is not done",
+        "tested",
+        "untested",
+        "partly",
+        "unfinished"
       ],
       "beats": [
         {
@@ -676,9 +695,25 @@
       ]
     },
     {
+      "title": "Show me only the urgent tickets",
+      "ask": "Show me only the urgent tickets",
+      "also": [
+        "show me the urgent tickets",
+        "show only urgent tickets",
+        "show me only urgent tickets",
+        "which tickets are urgent",
+        "urgent"
+      ],
+      "beats": [
+        {
+          "goto": "/?priority=urgent",
+          "text": "Here they are. The tabs count only urgent tickets now."
+        }
+      ]
+    },
+    {
       "title": "Is this a video?",
       "ask": "Is this a video?",
-      "then": "wait",
       "also": [
         "is it a video",
         "is this real",
@@ -687,7 +722,11 @@
         "is it live",
         "is this a recording",
         "is it a recording",
-        "video"
+        "video",
+        "recording",
+        "recorded",
+        "fake",
+        "staged"
       ],
       "beats": [
         {
@@ -700,9 +739,6 @@
           },
           "value": "decaf",
           "text": "Watch: I search for decaf."
-        },
-        {
-          "say": "Your turn: click a ticket. The app is yours until you press play."
         }
       ]
     },
@@ -1126,7 +1162,13 @@
         "whats the price",
         "what is the price",
         "how much is it",
-        "price"
+        "price",
+        "cost",
+        "costs",
+        "pricing",
+        "free",
+        "pay",
+        "money"
       ],
       "visual": {
         "template": "table",
@@ -1218,7 +1260,10 @@
         "how do i try it",
         "how can i try it",
         "how do i use it",
-        "install"
+        "install",
+        "download",
+        "github",
+        "installing"
       ],
       "beats": [
         {
@@ -1240,7 +1285,10 @@
         "can i ask questions",
         "can i ask it questions",
         "does it have voice",
-        "can i speak to it"
+        "can i speak to it",
+        "microphone",
+        "voice",
+        "talk"
       ],
       "beats": [
         {
@@ -1299,7 +1347,11 @@
         "is it local",
         "does it run locally",
         "what leaves my machine",
-        "privacy"
+        "privacy",
+        "secure",
+        "security",
+        "safe",
+        "private"
       ],
       "beats": [
         {

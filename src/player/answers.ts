@@ -33,7 +33,8 @@ function plain(text: string): string {
 export function matchAnswer(text: string, answers: readonly Answer[]): Answer | null {
   const asked = plain(text);
   if (asked === "") return null;
-  return answers.find((answer) => [answer.ask, ...answer.also].some((phrase) => plain(phrase) === asked)) ?? null;
+  const words = new Set(asked.split(" "));
+  return answers.find((answer) => [answer.ask, ...answer.also].some((phrase) => plain(phrase) === asked)) ?? answers.find((answer) => answer.also.some((phrase) => !plain(phrase).includes(" ") && words.has(plain(phrase)))) ?? null;
 }
 
 export interface DockMoment {

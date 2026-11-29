@@ -62,11 +62,16 @@ export function autoplayAsked(search: string = typeof window === "undefined" ? "
   return new URLSearchParams(search).get("autoplay") === "1";
 }
 
-export function useEmbedStart(embed: boolean, player: PlayerController | null, status: PlayerStatus, autoplay = false): EmbedStart {
+export function autoplayForced(search: string = typeof window === "undefined" ? "" : window.location.search): boolean {
+  return new URLSearchParams(search).get("autoplay") === "force";
+}
+
+export function useEmbedStart(embed: boolean, player: PlayerController | null, status: PlayerStatus, autoplay = false, forced = false): EmbedStart {
   const [fresh, setFresh] = useState(embed);
   const freshRef = useRef(fresh);
   freshRef.current = fresh;
-  const wanted = useRef(embed && autoplay);
+  const wanted = useRef(embed && (autoplay || forced));
+  const force = useRef(embed && forced);
   const busy = useRef(false);
   const playerRef = useRef(player);
   playerRef.current = player;
@@ -93,7 +98,10 @@ export function useEmbedStart(embed: boolean, player: PlayerController | null, s
         wanted.current = true;
         return;
       }
-      if (await soundAllowed()) play();
+      if (force.current) {
+        force.current = false;
+        play();
+      } else if (await soundAllowed()) play();
     } finally {
       busy.current = false;
     }

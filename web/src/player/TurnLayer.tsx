@@ -10,7 +10,7 @@ import { useVoice } from "../voice/VoiceProvider";
 import { keepFocus } from "./focus";
 import { useReturnPoint } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
-import { turnHub } from "./turnHub";
+import { turnBusy, turnHub } from "./turnHub";
 import "./turns.css";
 
 const NO_HANDS: Hands = {};
@@ -19,6 +19,7 @@ const TOUCH_RESUME_MS = 700;
 const AUTO_LEAD_MS = 250;
 const AUTO_CHAR_MS = 45;
 const AUTO_SEND_MS = 450;
+const OFFLINE_HOLD_MS = 3500;
 
 function noSubscription(): () => void {
   return () => {};
@@ -240,7 +241,40 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
 
   useEffect(() => {
     turnHub.quietGuide = open !== null || reacting !== null;
+    turnBusy.set(open !== null || reacting !== null);
   }, [open, reacting]);
+  useEffect(() => () => turnBusy.set(false), []);
+
+  const followed = useRef(new Set<string>());
+  const offline = settings.offline ?? null;
+  useEffect(() => {
+    if (!conversation || !controls || offline === null) return;
+    const questions = conversation.conversation;
+    const seen = new Set(questions.getQuestions().filter((question) => question.status === "done" || question.status === "failed").map((question) => question.id));
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const goOn = () => {
+      timer = setTimeout(() => {
+        timer = null;
+        if (controls.player.getState().status !== "paused") return;
+        point?.forget();
+        controls.player.play();
+      }, OFFLINE_HOLD_MS);
+    };
+    const check = () => {
+      for (const question of questions.getQuestions()) {
+        if (seen.has(question.id) || (question.status !== "done" && question.status !== "failed")) continue;
+        seen.add(question.id);
+        if (question.answer !== offline || question.speech !== undefined || followed.current.has(question.id)) continue;
+        if (guideRef.current) guideRef.current.sayLine(offline, goOn);
+        else goOn();
+      }
+    };
+    const stop = questions.subscribe(check);
+    return () => {
+      stop();
+      if (timer) clearTimeout(timer);
+    };
+  }, [conversation, controls, offline, point]);
 
   useEffect(() => {
     setDraft("");
@@ -392,6 +426,7 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   };
   const followAnswer = (id: string, staying: boolean) => {
     if (!conversation) return;
+    followed.current.add(id);
     const questions = conversation.conversation;
     let stop: (() => void) | null = null;
     let said = false;

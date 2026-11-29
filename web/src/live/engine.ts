@@ -29,6 +29,8 @@ function socketUrl(path: string): string {
   return `${scheme}//${window.location.host}${path}`;
 }
 
+const JUMP_MS = 1500;
+
 export class LiveEngine {
   private status: LiveStatus | null = null;
   private readonly listeners = new Set<() => void>();
@@ -89,8 +91,12 @@ export class LiveEngine {
     const attached: Attached = { player, show, steps, returnPoint };
     this.attached = attached;
     this.embed.setShow(beats);
+    let last = player.getState().time;
     const stop = player.subscribe(() => {
-      if (player.getState().status === "playing") this.embed.release();
+      const { status, time } = player.getState();
+      const jumped = Math.abs(time - last) > JUMP_MS;
+      last = time;
+      if (status === "playing" || jumped) this.embed.release();
       this.followShow();
     });
     this.embed.update(this.status);

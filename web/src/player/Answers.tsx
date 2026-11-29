@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import "./answers.css";
 import { answersOf, matchAnswer, type Answer, type DockMode } from "../../../src/player/answers.js";
 import type { PlayerController } from "../../../src/player/controller.js";
@@ -10,8 +10,11 @@ import { useVoice } from "../voice/VoiceProvider";
 import { keepFocus } from "./focus";
 import { useReturnPoint } from "./ReturnToShow";
 import { useShowControls } from "./ShowProvider";
+import { waitAt, waitSpots } from "../../../src/player/wait.js";
+import { useConversation } from "../ask/ConversationProvider";
 
-const DOCK_CHIPS = 6;
+const DOCK_CHIPS = 7;
+const PRESSED_MS = 6000;
 
 function docked(answers: readonly Answer[], asking: string | null): Answer[] {
   const shown = answers.slice(0, DOCK_CHIPS);
@@ -45,9 +48,12 @@ export function useAnswer(): (answer: Answer) => void {
       voice?.setPanelOpen(false);
       controls.pointer.clear();
       controls.stage.set(null);
+      const state = controls.player.getState();
+      const stopped = state.status === "paused" && waitAt(waitSpots(controls.show), state.time)?.wait.ask === true;
+      const going = state.status === "playing" || stopped || (point?.get() ?? null) !== null;
       point?.forget();
       if (answer.chapter) controls.player.playPoint(answer.pointIndex);
-      else controls.player.answer(answer.pointIndex, { wait: answer.then === "wait" });
+      else controls.player.answer(answer.pointIndex, { wait: answer.then === "wait", ...(answer.then === "install" ? { resume: false } : state.answering === undefined && state.status !== "ended" ? { resume: going } : {}) });
     },
     [controls, point, voice],
   );
@@ -90,9 +96,11 @@ export function AskChips({
   onPick,
   onOwn,
   onInstall,
+  typed = false,
   asking = null,
   label = "Ask recapp",
 }: {
+  typed?: boolean;
   answers: readonly Answer[];
   onPick: (answer: Answer) => void;
   onOwn?: () => void;
@@ -100,6 +108,25 @@ export function AskChips({
   asking?: string | null;
   label?: string;
 }) {
+  const conversation = useConversation();
+  const voice = useVoice();
+  const [pressed, setPressed] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  useEffect(() => {
+    if (pressed === null) return;
+    const timer = setTimeout(() => setPressed(null), PRESSED_MS);
+    return () => clearTimeout(timer);
+  }, [pressed]);
+  const send = (event: FormEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const text = draft.trim();
+    if (text === "") return;
+    setDraft("");
+    if (answerPrepared(text)) return;
+    voice?.openPanel("ask");
+    void conversation?.ask(text);
+  };
   return (
     <div className="about-offer" data-testid="about-chips">
       <span className="about-label">{label}</span>
@@ -110,10 +137,11 @@ export function AskChips({
             type="button"
             className="about-chip"
             data-testid="about-chip"
-            data-asking={asking === answer.ask || undefined}
+            data-asking={asking === answer.ask || pressed === answer.ask || undefined}
             onMouseDown={keepFocus}
             onClick={(event) => {
               event.stopPropagation();
+              setPressed(answer.ask);
               onPick(answer);
             }}
           >
@@ -134,6 +162,14 @@ export function AskChips({
             <Icon name="mic" />
             Ask your own
           </button>
+        )}
+        {typed && (
+          <form className="about-type" data-testid="about-type" onSubmit={send} onClick={(event) => event.stopPropagation()}>
+            <input className="about-type-input" data-testid="about-type-input" value={draft} placeholder="Type a question" aria-label="Type a question" onChange={(event) => setDraft(event.target.value)} />
+            <button type="submit" className="about-chip" disabled={draft.trim() === ""}>
+              Ask
+            </button>
+          </form>
         )}
         {onInstall && (
           <button

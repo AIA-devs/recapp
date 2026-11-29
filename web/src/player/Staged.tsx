@@ -8,7 +8,10 @@ import { useConversation } from "../ask/ConversationProvider";
 import { Icon } from "../Icon";
 import { STATIC_BASE } from "../static/mode";
 import { useVoice } from "../voice/VoiceProvider";
+import { answersOf } from "../../../src/player/answers.js";
+import { answerPrepared } from "./Answers";
 import { keepFocus } from "./focus";
+import { fieldOpen, turnHub } from "./turnHub";
 import { useReturnPoint, useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
 import "./staged.css";
@@ -20,6 +23,7 @@ const TYPE_MS = 45;
 const GO_ON_MS = 700;
 const FORWARD_MS = 500;
 const FIELD_MS = 9000;
+const FIELD_EXAMPLES = 2;
 const TRANSCRIBE_MS = 650;
 const THINK_MS = 1600;
 const LINE_GAP_MS = 550;
@@ -37,6 +41,7 @@ let clockState: ClockState = { extras: [], active: null };
 
 function setClock(next: Partial<ClockState>): void {
   clockState = { ...clockState, ...next };
+  turnHub.staged = clockState.active !== null;
   for (const listener of [...clockListeners]) listener();
 }
 
@@ -52,6 +57,10 @@ function finishClock(): void {
   if (!active) return;
   const taken = performance.now() - active.since;
   setClock({ extras: clockState.extras.map((extra) => (extra.at === active.at ? { ...extra, ms: taken } : extra)), active: null });
+}
+
+function cancelClock(): void {
+  if (clockState.active) setClock({ active: null });
 }
 
 function subscribeClock(listener: () => void): () => void {
@@ -154,7 +163,7 @@ function changesLook(question: StagedQuestion | null): boolean {
   return question?.answer.some((step) => step.kind === "apply") ?? false;
 }
 
-export function StagedViewer() {
+export function StagedViewer({ hidden = false }: { hidden?: boolean }) {
   const controls = useShowControls();
   const voice = useVoice();
   const conversation = useConversation();
@@ -203,11 +212,12 @@ export function StagedViewer() {
       if (point.get() !== null || askingRef.current === null || !engine) return;
       setAsking(null);
       setFinished(null);
-      finishClock();
+      cancelClock();
       engine.staged.cancel();
       engine.dispatch({ type: "goingOn" });
+      if (player && player.getState().status === "paused") player.play();
     });
-  }, [point, engine]);
+  }, [point, engine, player]);
 
   useEffect(() => {
     setLook(null);
@@ -390,6 +400,7 @@ export function StagedViewer() {
     const text = typed.trim();
     if (!text || !conversation) return;
     setTyped("");
+    if (turnHub.armed === null && answerPrepared(text)) return;
     voice?.openPanel("ask");
     void conversation.ask(text);
   };
@@ -400,7 +411,38 @@ export function StagedViewer() {
       <span className="staged-field-arrow" aria-hidden="true">↘</span>
     </form>
   );
-  if (!offer) return fieldShown ? <div className="staged-turn" data-testid="staged-turn"><span className="staged-offer-lead">{fieldCue?.lead}</span>{field}</div> : null;
+  const examples = show ? answersOf(show.points).filter((answer) => !answer.chapter).slice(0, FIELD_EXAMPLES) : [];
+  const fieldOn = !offer && fieldShown && !hidden;
+  useEffect(() => {
+    fieldOpen.set(fieldOn);
+    return () => fieldOpen.set(false);
+  }, [fieldOn]);
+  const guest = asking !== null && !asking.chip && voice?.stagedWho ? asking.who : null;
+  if (!offer) {
+    if (guest !== null) {
+      return (
+        <div className="staged-guest" data-testid="staged-guest" role="status">
+          <strong>{guest}</strong> is a recorded viewer, here as an example. You can ask the same way.
+        </div>
+      );
+    }
+    if (!fieldOn) return null;
+    return (
+      <div className="staged-turn" data-testid="staged-turn">
+        <span className="staged-offer-lead">{fieldCue?.lead}</span>
+        {examples.length > 0 && (
+          <div className="staged-examples">
+            {examples.map((answer) => (
+              <button key={answer.pointIndex} type="button" className="staged-chip" data-testid="staged-example" onMouseDown={keepFocus} onClick={() => answerPrepared(answer.ask)}>
+                <span>{answer.ask}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {field}
+      </div>
+    );
+  }
   const single = offer.askFor !== null;
   return (
     <div className="staged-offer" data-testid="staged-offer" data-single={single || undefined} key={offer.key + offer.since}>

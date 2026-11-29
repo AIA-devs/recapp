@@ -173,10 +173,21 @@
     whenFrameLoaded(function () { setTimeout(release, 6000); });
   }
 
-  holdScrollWhileLoading();
   var picked = new URLSearchParams(location.search).get("demo");
   if (picked && /^[0-9a-f]{8}$/.test(picked)) config.tourRecapId = picked;
-  show(config.tourRecapId, { embed: "landing" });
+  var stage = (config.stages || []).indexOf(config.tourRecapId) >= 0;
+  if (stage) {
+    show(config.tourRecapId, { embed: "landing", autoplay: "force" });
+    jumpToPlayer();
+    guardPlayer();
+    whenFrameLoaded(function () {
+      if (!atPlayer()) jumpToPlayer();
+      focusFrame();
+    });
+  } else {
+    holdScrollWhileLoading();
+    show(config.tourRecapId, { embed: "landing" });
+  }
 
   function postPlay() {
     if (frame.contentWindow) frame.contentWindow.postMessage({ type: "recapp:play" }, origin || "*");

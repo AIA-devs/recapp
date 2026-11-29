@@ -30,7 +30,7 @@ export function presenceOf(state: VoiceState | null, badge: MicBadge | null, hin
   return { text: badge.text, mood: badge.problem ? "muted" : "idle", accent: false };
 }
 
-export function VoiceRow({ speaking, invite = false, micLabel = null, typing = true, onAsk, lead, after, children }: { speaking: boolean; invite?: boolean; micLabel?: string | null; typing?: boolean; onAsk?: () => void; lead?: ReactNode; after?: ReactNode; children: ReactNode }) {
+export function VoiceRow({ speaking, invite = false, micLabel = null, typing = true, waiting = null, onAsk, lead, after, children }: { speaking: boolean; invite?: boolean; micLabel?: string | null; typing?: boolean; waiting?: string | null; onAsk?: () => void; lead?: ReactNode; after?: ReactNode; children: ReactNode }) {
   const voice = useVoice();
   const conversation = useConversation();
   const root = useRef<HTMLDivElement>(null);
@@ -60,7 +60,10 @@ export function VoiceRow({ speaking, invite = false, micLabel = null, typing = t
   const real = voice && conversation && state ? micBadge(state, ready, voice.activity, voice.hint) : null;
   const staged = voice?.stagedWho ?? null;
   const badge = real && staged !== null && real.look === "hearing" ? { ...real, text: `Hearing ${staged}` } : real;
-  const presence = presenceOf(state, badge, voice?.hint ?? null, speaking || (voice?.bridgeView.line ?? null) !== null || (voice?.guideView.line ?? null) !== null);
+  const told = (voice?.bridgeView.line ?? null) !== null || (voice?.guideView.line ?? null) !== null;
+  const shown = presenceOf(state, badge, voice?.hint ?? null, speaking || told);
+  const guest = staged !== null && state !== null && state.phase !== "idle" && state.phase !== "answered" ? { text: state.phase === "answering" ? `Answering ${staged}` : `${staged} asks`, mood: state.phase === "answering" ? ("speaking" as const) : ("hearing" as const), accent: true } : null;
+  const presence = guest !== null ? guest : waiting !== null && !told && (!state || state.phase === "idle" || state.phase === "answered") ? { text: waiting, mood: "listening" as const, accent: true } : shown;
 
   return (
     <div

@@ -8,12 +8,14 @@ import { useChanges } from "../changes/ChangesProvider";
 import { useVoice } from "../voice/VoiceProvider";
 import { keepFocus } from "./focus";
 import { useReturnPoint } from "./ReturnToShow";
+import { turnHub } from "./turnHub";
 import "./wait.css";
 
 const FIELD = '[data-testid="ask-field"]';
 const FOCUS_TRIES = 12;
 const FOCUS_EVERY_MS = 50;
 const TICK_MS = 250;
+const GUIDE_RETURN_MS = 15000;
 
 export function focusQuestionField(): void {
   let tries = 0;
@@ -38,27 +40,68 @@ export function useOpenQuestion(): () => void {
   };
 }
 
-export function useGuideQuestion(player: PlayerController | null, onDiagram: boolean): void {
+export function useGuideQuestion(player: PlayerController | null, onDiagram: boolean): { left: number | null; back: () => void } {
   const voice = useVoice();
   const point = useReturnPoint();
   const line = voice?.guideView.line ?? null;
   const said = line?.text ?? null;
   const last = useRef<string | null>(null);
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (said === null || said === last.current) {
       if (said === null) last.current = null;
       return;
     }
     last.current = said;
-    if (!onDiagram || !player) return;
+    if (!onDiagram || !player || turnHub.quietGuide) return;
     if (point && point.get() === null) point.leave(player.getState().time);
     voice?.openPanel("ask");
     focusQuestionField();
+    setNow(Date.now());
+    setDeadline(Date.now() + GUIDE_RETURN_MS);
   }, [said, onDiagram, player, point, voice]);
+
+  const back = () => {
+    setDeadline(null);
+    if (point && point.get() !== null) point.back();
+    else if (player && player.getState().status === "paused") player.play();
+  };
+  const backRef = useRef(back);
+  backRef.current = back;
+
+  useEffect(() => {
+    if (deadline === null) return;
+    const timer = window.setInterval(() => {
+      const at = Date.now();
+      setNow(at);
+      if (at >= deadline) backRef.current();
+    }, TICK_MS);
+    const stop = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest("[data-wait-go]")) return;
+      setDeadline(null);
+    };
+    window.addEventListener("pointerdown", stop, true);
+    window.addEventListener("keydown", stop, true);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pointerdown", stop, true);
+      window.removeEventListener("keydown", stop, true);
+    };
+  }, [deadline]);
+
+  useEffect(() => {
+    if (!player || deadline === null) return;
+    return player.subscribe(() => {
+      if (player.getState().status === "playing") setDeadline(null);
+    });
+  }, [player, deadline]);
+
+  return { left: secondsLeft(deadline, now), back };
 }
 
 export function ShowWait({ show, player, state, away, onDiagram, lifted = false }: { show: Show; player: PlayerController; state: PlayerState; away: boolean; onDiagram: boolean; lifted?: boolean }) {
-  useGuideQuestion(player, onDiagram);
+  const guided = useGuideQuestion(player, onDiagram);
   const spots = useMemo(() => waitSpots(show), [show]);
   const voice = useVoice();
   const conversation = useConversation();
@@ -141,6 +184,19 @@ export function ShowWait({ show, player, state, away, onDiagram, lifted = false 
   };
 
   const wait = active?.wait;
+  if (!active && guided.left !== null && !away) {
+    return (
+      <div className="wait-card" data-testid="guide-return" data-compact data-lifted={lifted || undefined} role="group" aria-label="Back to the show">
+        <p className="wait-hint">Ask about it, or go on.</p>
+        <div className="wait-foot">
+          <button type="button" className="wait-go" data-testid="guide-back" data-wait-go onMouseDown={keepFocus} onClick={guided.back}>
+            Back to the show
+          </button>
+          <span className="wait-left">Going on in {guided.left} s</span>
+        </div>
+      </div>
+    );
+  }
   if (!active || !wait || away || (wait.hint === "" && wait.examples.length === 0 && wait.button === "")) return null;
   const left = secondsLeft(deadline, now);
   return (

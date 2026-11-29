@@ -81,7 +81,9 @@ export class ReturnPoint {
       this.bridge(this.resumeAt(at));
       return;
     }
-    if (status === "playing" || moved) this.set(null);
+    if (status !== "playing" && !moved) return;
+    this.set(null);
+    if (moved && status === "paused") this.player.play();
   }
 
   private set(at: number | null): void {

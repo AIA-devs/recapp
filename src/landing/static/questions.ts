@@ -185,7 +185,7 @@ export class StaticQuestions {
       }
       question.status = "done";
       question.error = null;
-      question.goOn = true;
+      if (question.speech) question.goOn = true;
       this.publishQuestion(question);
       return;
     }

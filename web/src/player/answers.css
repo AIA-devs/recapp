@@ -201,3 +201,22 @@
 .outro[data-mic] .about-label {
   font-size: var(--text-sm);
 }
+
+.about-type {
+  display: flex;
+  gap: var(--space-3);
+  flex: 1 1 100%;
+  justify-content: center;
+}
+
+.about-type-input {
+  width: min(360px, 100%);
+  min-height: var(--size-control);
+  padding: 0 var(--space-5);
+  border: var(--line-width) solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}

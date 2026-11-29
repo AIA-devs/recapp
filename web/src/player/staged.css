@@ -181,3 +181,25 @@
     animation: none;
   }
 }
+
+.staged-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.staged-guest {
+  position: absolute;
+  top: var(--space-6);
+  left: 50%;
+  z-index: 7;
+  max-width: calc(100% - var(--space-9));
+  padding: var(--space-3) var(--space-6);
+  border: var(--line-width) solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-raised);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
