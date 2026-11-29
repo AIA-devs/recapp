@@ -105,6 +105,7 @@
     {
       "title": "What is this?",
       "ask": "What is this?",
+      "then": "wait",
       "also": [
         "what is it",
         "what is recapp",
@@ -118,7 +119,14 @@
         },
         {
           "goto": "/",
-          "text": "Like this support inbox. Claude Code built its search, owners and overdue marks in five minutes."
+          "text": "Like this support inbox: Claude Code built its search, owners and overdue marks."
+        },
+        {
+          "fill": {
+            "placeholder": "Search subject, customer or conversation"
+          },
+          "value": "refund",
+          "text": "Here's its search, live."
         },
         {
           "say": "Ask me how it works, or click the app yourself."
@@ -184,7 +192,7 @@
               "id": "thread",
               "kind": "agent",
               "label": "Claude Code thread",
-              "sublabel": "5 minutes of work",
+              "sublabel": "does the work",
               "note": "The real, unedited thread: three messages and the agent's work after each, in just under five minutes. It checked everything with curl and never opened a page in a browser."
             },
             {
@@ -301,7 +309,7 @@
             ],
             "set": {
               "thread": {
-                "badge": "5 min"
+                "badge": "3 requests"
               }
             }
           },
@@ -414,7 +422,7 @@
       "beats": [
         {
           "show": 0,
-          "text": "You sent Claude Code three messages, and it worked on them for five minutes."
+          "text": "You sent Claude Code three messages, and it did the work."
         },
         {
           "show": 1,

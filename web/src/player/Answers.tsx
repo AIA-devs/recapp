@@ -13,6 +13,13 @@ import { useShowControls } from "./ShowProvider";
 
 const DOCK_CHIPS = 5;
 
+function docked(answers: readonly Answer[], asking: string | null): Answer[] {
+  const shown = answers.slice(0, DOCK_CHIPS);
+  const current = asking === null ? undefined : answers.find((answer) => answer.ask === asking);
+  if (!current || shown.includes(current)) return shown;
+  return [...shown.slice(0, DOCK_CHIPS - 1), current];
+}
+
 let prepared: ((text: string) => boolean) | null = null;
 
 export function answerPrepared(text: string): boolean {
@@ -155,7 +162,9 @@ export function AskDock({
   onPick,
   onOwn,
   onBack,
+  backLabel = "Back to the show",
 }: {
+  backLabel?: string;
   mode: DockMode;
   answers: readonly Answer[];
   question: string | null;
@@ -168,7 +177,7 @@ export function AskDock({
   if (mode === "offer") {
     return (
       <div className="about-dock" data-testid="about-dock" data-mode={mode}>
-        <AskChips answers={answers.slice(0, DOCK_CHIPS)} onPick={onPick} onOwn={onOwn} asking={asking} />
+        <AskChips answers={docked(answers, asking)} onPick={onPick} onOwn={onOwn} asking={asking} />
       </div>
     );
   }
@@ -181,7 +190,7 @@ export function AskDock({
         </span>
         <button type="button" className={`button about-back${mode === "held" ? " button-primary" : ""}`} data-testid="about-back" onMouseDown={keepFocus} onClick={onBack}>
           <Icon name="play" />
-          Back to the show
+          {backLabel}
         </button>
       </div>
     </div>

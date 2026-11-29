@@ -24,7 +24,7 @@ export function OutroScreen({ view, onToggle, onClose, onReplay, asks = null }: 
   const shown = view.shown ? view : last.current;
 
   return createPortal(
-    <section className="intro outro" data-testid="outro" data-leaving={leaving || undefined} data-ended={shown.ended || undefined} data-asks={(shown.ended && asks !== null) || undefined} aria-label="Outro" onClick={shown.ended ? (asks !== null ? undefined : onClose) : onToggle}>
+    <section className="intro outro" data-testid="outro" data-leaving={leaving || undefined} data-ended={shown.ended || undefined} data-asks={(shown.ended && asks !== null) || undefined} data-mic={shown.mic || undefined} aria-label="Outro" onClick={shown.ended ? (asks !== null ? undefined : onClose) : onToggle}>
       <p className="intro-text" data-testid="outro-text" data-text={shown.text}>
         {shown.lines.map((line, index) => (
           <span key={index} className="intro-line">

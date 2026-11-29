@@ -647,7 +647,7 @@
               "id": "thread",
               "kind": "agent",
               "label": "Claude Code thread",
-              "sublabel": "5 minutes of work",
+              "sublabel": "does the work",
               "note": "The real, unedited thread: three messages and the agent's work after each, in just under five minutes. It checked everything with curl and never opened a page in a browser."
             },
             {
@@ -764,7 +764,7 @@
             ],
             "set": {
               "thread": {
-                "badge": "5 min"
+                "badge": "3 requests"
               }
             }
           },
@@ -877,7 +877,7 @@
       "beats": [
         {
           "show": 0,
-          "text": "You sent Claude Code three messages, and it worked on them for five minutes."
+          "text": "You sent Claude Code three messages, and it did the work."
         },
         {
           "show": 1,

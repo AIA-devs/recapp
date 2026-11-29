@@ -1,6 +1,6 @@
 {
   "id": "7b3c1bc4",
-  "createdAt": "2026-11-29T02:07:43.016Z",
+  "createdAt": "2026-11-29T02:28:54.432Z",
   "session": {
     "agent": "claude-code",
     "sessionId": "",
@@ -17,48 +17,48 @@
       "status": "done",
       "note": "Read in 0 s: 3 messages from the person",
       "error": null,
-      "startedAt": "2026-11-29T02:07:43.018Z",
-      "finishedAt": "2026-11-29T02:07:43.030Z"
+      "startedAt": "2026-11-29T02:28:54.443Z",
+      "finishedAt": "2026-11-29T02:28:54.459Z"
     },
     {
       "name": "script",
       "status": "done",
-      "note": "13 points, 26 beats, written in 0 s, 4 points ask for a visual",
+      "note": "13 points, 27 beats, written in 0 s, 4 points ask for a visual",
       "error": null,
-      "startedAt": "2026-11-29T02:07:43.031Z",
-      "finishedAt": "2026-11-29T02:07:43.063Z"
+      "startedAt": "2026-11-29T02:28:54.462Z",
+      "finishedAt": "2026-11-29T02:28:54.515Z"
     },
     {
       "name": "visuals",
       "status": "done",
       "note": "4 visuals drawn in 0 s: point 4 (flow, 6 steps), point 5 (table, 2 steps), point 9 (table, 2 steps), point 10 (table, 3 steps).",
       "error": null,
-      "startedAt": "2026-11-29T02:07:43.064Z",
-      "finishedAt": "2026-11-29T02:07:43.118Z"
+      "startedAt": "2026-11-29T02:28:54.517Z",
+      "finishedAt": "2026-11-29T02:28:54.717Z"
     },
     {
       "name": "app",
       "status": "done",
-      "note": "Started at http://127.0.0.1:46613/",
+      "note": "Started at http://127.0.0.1:45493/",
       "error": null,
-      "startedAt": "2026-11-29T02:07:43.121Z",
-      "finishedAt": "2026-11-29T02:07:44.335Z"
+      "startedAt": "2026-11-29T02:28:54.825Z",
+      "finishedAt": "2026-11-29T02:29:00.694Z"
     },
     {
       "name": "snapshots",
       "status": "done",
-      "note": "7 snapshots",
+      "note": "8 snapshots",
       "error": null,
-      "startedAt": "2026-11-29T02:07:44.346Z",
-      "finishedAt": "2026-11-29T02:08:00.908Z"
+      "startedAt": "2026-11-29T02:29:00.712Z",
+      "finishedAt": "2026-11-29T02:29:43.991Z"
     },
     {
       "name": "narration",
       "status": "done",
-      "note": "39 recordings, 39 from the cache, 2501 characters spoken; 69 lines of the agent's own recorded, 0 characters spoken",
+      "note": "40 recordings, 38 from the cache, 2490 characters spoken; 69 lines of the agent's own recorded, 0 characters spoken",
       "error": null,
-      "startedAt": "2026-11-29T02:08:00.910Z",
-      "finishedAt": "2026-11-29T02:08:01.480Z"
+      "startedAt": "2026-11-29T02:29:44.005Z",
+      "finishedAt": "2026-11-29T02:29:47.180Z"
     }
   ],
   "requests": [
@@ -174,7 +174,8 @@
         "title": "What is this?",
         "shows": [],
         "steps": [
-          "Like this support inbox. Claude Code built its search, owners and overdue marks in five minutes."
+          "Like this support inbox: Claude Code built its search, owners and overdue marks.",
+          "Here's its search, live."
         ]
       },
       {
@@ -243,7 +244,7 @@
       }
     ]
   },
-  "copyId": "2bbfa54f-c4ea-4448-b09c-5636347a84a1",
+  "copyId": "e49ccb7f-3c47-41b0-8933-be6a4f5e5695",
   "presentation": {
     "points": [
       {
@@ -284,12 +285,21 @@
           },
           {
             "kind": "do",
-            "text": "Like this support inbox. Claude Code built its search, owners and overdue marks in five minutes.",
+            "text": "Like this support inbox: Claude Code built its search, owners and overdue marks.",
             "action": "goto",
             "find": "",
             "role": "",
             "query": "",
             "value": "/"
+          },
+          {
+            "kind": "do",
+            "text": "Here's its search, live.",
+            "action": "fill",
+            "find": "placeholder",
+            "role": "",
+            "query": "Search subject, customer or conversation",
+            "value": "refund"
           },
           {
             "kind": "say",
@@ -308,7 +318,7 @@
         },
         "template": "",
         "ask": "What is this?",
-        "then": "back",
+        "then": "wait",
         "also": [
           "what is it",
           "what is recapp",
@@ -374,7 +384,7 @@
         "beats": [
           {
             "kind": "show",
-            "text": "You sent Claude Code three messages, and it worked on them for five minutes.",
+            "text": "You sent Claude Code three messages, and it did the work.",
             "action": "",
             "find": "",
             "role": "",
@@ -476,7 +486,7 @@
                   "id": "thread",
                   "kind": "agent",
                   "label": "Claude Code thread",
-                  "sublabel": "5 minutes of work",
+                  "sublabel": "does the work",
                   "note": "The real, unedited thread: three messages and the agent's work after each, in just under five minutes. It checked everything with curl and never opened a page in a browser."
                 },
                 {
@@ -593,7 +603,7 @@
                 ],
                 "set": {
                   "thread": {
-                    "badge": "5 min"
+                    "badge": "3 requests"
                   }
                 }
               },
@@ -1403,9 +1413,9 @@
   },
   "product": {
     "command": "cd landing/demos/support-inbox/app && node reset.js && HOST=127.0.0.1 node server.js",
-    "url": "http://127.0.0.1:46613/",
+    "url": "http://127.0.0.1:45493/",
     "portEnv": "PORT",
-    "port": 46613,
+    "port": 45493,
     "ownerChecked": true
   },
   "snapshots": [
@@ -1414,7 +1424,7 @@
       "pointIndex": 1,
       "beatIndex": 1,
       "file": "0000.png",
-      "url": "http://127.0.0.1:46613/",
+      "url": "http://127.0.0.1:45493/",
       "status": 200,
       "box": null,
       "before": null,
@@ -1422,21 +1432,10 @@
     },
     {
       "id": 1,
-      "pointIndex": 2,
-      "beatIndex": 0,
+      "pointIndex": 1,
+      "beatIndex": 2,
       "file": "0001.png",
-      "url": "http://127.0.0.1:46613/",
-      "status": 200,
-      "box": null,
-      "before": null,
-      "scroll": null
-    },
-    {
-      "id": 2,
-      "pointIndex": 2,
-      "beatIndex": 1,
-      "file": "0002.png",
-      "url": "http://127.0.0.1:46613/?q=decaf",
+      "url": "http://127.0.0.1:45493/?q=refund",
       "status": 200,
       "box": {
         "x": 68,
@@ -1445,28 +1444,58 @@
         "height": 42.5
       },
       "before": {
-        "file": "0002-before.png",
-        "url": "http://127.0.0.1:46613/"
+        "file": "0001-before.png",
+        "url": "http://127.0.0.1:45493/"
       },
       "scroll": null
     },
     {
-      "id": 3,
-      "pointIndex": 5,
+      "id": 2,
+      "pointIndex": 2,
       "beatIndex": 0,
-      "file": "0003.png",
-      "url": "http://127.0.0.1:46613/",
+      "file": "0002.png",
+      "url": "http://127.0.0.1:45493/",
       "status": 200,
       "box": null,
       "before": null,
       "scroll": null
     },
     {
+      "id": 3,
+      "pointIndex": 2,
+      "beatIndex": 1,
+      "file": "0003.png",
+      "url": "http://127.0.0.1:45493/?q=decaf",
+      "status": 200,
+      "box": {
+        "x": 68,
+        "y": 164.6875,
+        "width": 1008,
+        "height": 42.5
+      },
+      "before": {
+        "file": "0003-before.png",
+        "url": "http://127.0.0.1:45493/"
+      },
+      "scroll": null
+    },
+    {
       "id": 4,
       "pointIndex": 5,
-      "beatIndex": 2,
+      "beatIndex": 0,
       "file": "0004.png",
-      "url": "http://127.0.0.1:46613/tickets/1054",
+      "url": "http://127.0.0.1:45493/",
+      "status": 200,
+      "box": null,
+      "before": null,
+      "scroll": null
+    },
+    {
+      "id": 5,
+      "pointIndex": 5,
+      "beatIndex": 2,
+      "file": "0005.png",
+      "url": "http://127.0.0.1:45493/tickets/1054",
       "status": 200,
       "box": {
         "x": 69,
@@ -1475,8 +1504,8 @@
         "height": 72
       },
       "before": {
-        "file": "0004-before.png",
-        "url": "http://127.0.0.1:46613/"
+        "file": "0005-before.png",
+        "url": "http://127.0.0.1:45493/"
       },
       "scroll": {
         "from": 0,
@@ -1484,29 +1513,29 @@
         "landed": 0,
         "result": 0,
         "before": {
-          "file": "0004-before-page.png",
+          "file": "0005-before-page.png",
           "height": 2173
         },
         "after": null
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "pointIndex": 6,
       "beatIndex": 0,
-      "file": "0005.png",
-      "url": "http://127.0.0.1:46613/",
+      "file": "0006.png",
+      "url": "http://127.0.0.1:45493/",
       "status": 200,
       "box": null,
       "before": null,
       "scroll": null
     },
     {
-      "id": 6,
+      "id": 7,
       "pointIndex": 6,
       "beatIndex": 1,
-      "file": "0006.png",
-      "url": "http://127.0.0.1:46613/",
+      "file": "0007.png",
+      "url": "http://127.0.0.1:45493/",
       "status": 200,
       "box": {
         "x": 339.515625,
@@ -1515,15 +1544,15 @@
         "height": 20
       },
       "before": {
-        "file": "0006-before.png",
-        "url": "http://127.0.0.1:46613/"
+        "file": "0007-before.png",
+        "url": "http://127.0.0.1:45493/"
       },
       "scroll": null
     }
   ],
   "failures": [],
   "timeline": {
-    "duration": 208576,
+    "duration": 210741,
     "viewport": {
       "width": 1280,
       "height": 800
@@ -1706,93 +1735,78 @@
         "beatIndex": 1,
         "kind": "do",
         "start": 10430,
-        "end": 17520,
+        "end": 16480,
         "snapshotId": 0,
         "failed": false,
         "visualStep": null,
         "clip": {
-          "file": "fd314d44b66d7c9399d4fbf6ba2c1dad299972fd5e88717195c3531ac92cb1ce.wav",
-          "durationMs": 6590,
+          "file": "b792b95771e8fbf0b2c8170a083ac3399c4ca61e90162ef95170fb4380efc56b.wav",
+          "durationMs": 5550,
           "words": [
             {
               "text": "Like",
               "startMs": 0,
-              "endMs": 412
+              "endMs": 427
             },
             {
               "text": "this",
-              "startMs": 412,
-              "endMs": 824
+              "startMs": 427,
+              "endMs": 854
             },
             {
               "text": "support",
-              "startMs": 824,
-              "endMs": 1236
+              "startMs": 854,
+              "endMs": 1281
             },
             {
-              "text": "inbox.",
-              "startMs": 1236,
-              "endMs": 1648
+              "text": "inbox:",
+              "startMs": 1281,
+              "endMs": 1708
             },
             {
               "text": "Claude",
-              "startMs": 1648,
-              "endMs": 2059
+              "startMs": 1708,
+              "endMs": 2135
             },
             {
               "text": "Code",
-              "startMs": 2059,
-              "endMs": 2471
+              "startMs": 2135,
+              "endMs": 2562
             },
             {
               "text": "built",
-              "startMs": 2471,
-              "endMs": 2883
+              "startMs": 2562,
+              "endMs": 2988
             },
             {
               "text": "its",
-              "startMs": 2883,
-              "endMs": 3295
+              "startMs": 2988,
+              "endMs": 3415
             },
             {
               "text": "search,",
-              "startMs": 3295,
-              "endMs": 3707
+              "startMs": 3415,
+              "endMs": 3842
             },
             {
               "text": "owners",
-              "startMs": 3707,
-              "endMs": 4119
+              "startMs": 3842,
+              "endMs": 4269
             },
             {
               "text": "and",
-              "startMs": 4119,
-              "endMs": 4531
+              "startMs": 4269,
+              "endMs": 4696
             },
             {
               "text": "overdue",
-              "startMs": 4531,
-              "endMs": 4943
+              "startMs": 4696,
+              "endMs": 5123
             },
             {
-              "text": "marks",
-              "startMs": 4943,
-              "endMs": 5354
-            },
-            {
-              "text": "in",
-              "startMs": 5354,
-              "endMs": 5766
-            },
-            {
-              "text": "five",
-              "startMs": 5766,
-              "endMs": 6178
-            },
-            {
-              "text": "minutes.",
-              "startMs": 6178,
-              "endMs": 6590
+              "text": "marks.",
+              "startMs": 5123,
+              "endMs": 5550
             }
           ]
         }
@@ -1800,10 +1814,46 @@
       {
         "pointIndex": 1,
         "beatIndex": 2,
+        "kind": "do",
+        "start": 16480,
+        "end": 20920,
+        "snapshotId": 1,
+        "failed": false,
+        "visualStep": null,
+        "clip": {
+          "file": "0e3b98004903ee33813459c5a3e1cce8c4cce17ae9a1290e68836a199da2a75f.wav",
+          "durationMs": 1910,
+          "words": [
+            {
+              "text": "Here's",
+              "startMs": 0,
+              "endMs": 478
+            },
+            {
+              "text": "its",
+              "startMs": 478,
+              "endMs": 955
+            },
+            {
+              "text": "search,",
+              "startMs": 955,
+              "endMs": 1433
+            },
+            {
+              "text": "live.",
+              "startMs": 1433,
+              "endMs": 1910
+            }
+          ]
+        }
+      },
+      {
+        "pointIndex": 1,
+        "beatIndex": 3,
         "kind": "say",
-        "start": 17520,
-        "end": 21175,
-        "snapshotId": 0,
+        "start": 20920,
+        "end": 24575,
+        "snapshotId": 1,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -1867,9 +1917,9 @@
         "pointIndex": 2,
         "beatIndex": 0,
         "kind": "do",
-        "start": 22075,
-        "end": 26825,
-        "snapshotId": 1,
+        "start": 25475,
+        "end": 30225,
+        "snapshotId": 2,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -1943,9 +1993,9 @@
         "pointIndex": 2,
         "beatIndex": 1,
         "kind": "do",
-        "start": 26825,
-        "end": 31155,
-        "snapshotId": 2,
+        "start": 30225,
+        "end": 34555,
+        "snapshotId": 3,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -1984,9 +2034,9 @@
         "pointIndex": 2,
         "beatIndex": 2,
         "kind": "say",
-        "start": 31155,
-        "end": 35980,
-        "snapshotId": 2,
+        "start": 34555,
+        "end": 39380,
+        "snapshotId": 3,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -2065,84 +2115,69 @@
         "pointIndex": 3,
         "beatIndex": 0,
         "kind": "show",
-        "start": 36880,
-        "end": 42670,
-        "snapshotId": 2,
+        "start": 40280,
+        "end": 44835,
+        "snapshotId": 3,
         "failed": false,
         "visualStep": 0,
         "clip": {
-          "file": "3e322af50be2b879a701a2269492f213711885bf8dddbeebdd867f9186291d02.wav",
-          "durationMs": 5290,
+          "file": "828d56b497d6668006b801757519067e4f8bf84bfd1bf72a5baad2411fe3f269.wav",
+          "durationMs": 4055,
           "words": [
             {
               "text": "You",
               "startMs": 0,
-              "endMs": 378
+              "endMs": 369
             },
             {
               "text": "sent",
-              "startMs": 378,
-              "endMs": 756
+              "startMs": 369,
+              "endMs": 737
             },
             {
               "text": "Claude",
-              "startMs": 756,
-              "endMs": 1134
+              "startMs": 737,
+              "endMs": 1106
             },
             {
               "text": "Code",
-              "startMs": 1134,
-              "endMs": 1511
+              "startMs": 1106,
+              "endMs": 1475
             },
             {
               "text": "three",
-              "startMs": 1511,
-              "endMs": 1889
+              "startMs": 1475,
+              "endMs": 1843
             },
             {
               "text": "messages,",
-              "startMs": 1889,
-              "endMs": 2267
+              "startMs": 1843,
+              "endMs": 2212
             },
             {
               "text": "and",
-              "startMs": 2267,
-              "endMs": 2645
+              "startMs": 2212,
+              "endMs": 2580
             },
             {
               "text": "it",
-              "startMs": 2645,
-              "endMs": 3023
+              "startMs": 2580,
+              "endMs": 2949
             },
             {
-              "text": "worked",
-              "startMs": 3023,
-              "endMs": 3401
+              "text": "did",
+              "startMs": 2949,
+              "endMs": 3318
             },
             {
-              "text": "on",
-              "startMs": 3401,
-              "endMs": 3779
+              "text": "the",
+              "startMs": 3318,
+              "endMs": 3686
             },
             {
-              "text": "them",
-              "startMs": 3779,
-              "endMs": 4156
-            },
-            {
-              "text": "for",
-              "startMs": 4156,
-              "endMs": 4534
-            },
-            {
-              "text": "five",
-              "startMs": 4534,
-              "endMs": 4912
-            },
-            {
-              "text": "minutes.",
-              "startMs": 4912,
-              "endMs": 5290
+              "text": "work.",
+              "startMs": 3686,
+              "endMs": 4055
             }
           ]
         }
@@ -2151,9 +2186,9 @@
         "pointIndex": 3,
         "beatIndex": 1,
         "kind": "show",
-        "start": 42670,
-        "end": 47875,
-        "snapshotId": 2,
+        "start": 44835,
+        "end": 50040,
+        "snapshotId": 3,
         "failed": false,
         "visualStep": 1,
         "clip": {
@@ -2232,9 +2267,9 @@
         "pointIndex": 3,
         "beatIndex": 2,
         "kind": "show",
-        "start": 47875,
-        "end": 52300,
-        "snapshotId": 2,
+        "start": 50040,
+        "end": 54465,
+        "snapshotId": 3,
         "failed": false,
         "visualStep": 2,
         "clip": {
@@ -2298,9 +2333,9 @@
         "pointIndex": 3,
         "beatIndex": 3,
         "kind": "show",
-        "start": 52300,
-        "end": 57245,
-        "snapshotId": 2,
+        "start": 54465,
+        "end": 59410,
+        "snapshotId": 3,
         "failed": false,
         "visualStep": 3,
         "clip": {
@@ -2369,9 +2404,9 @@
         "pointIndex": 3,
         "beatIndex": 4,
         "kind": "show",
-        "start": 57245,
-        "end": 62845,
-        "snapshotId": 2,
+        "start": 59410,
+        "end": 65010,
+        "snapshotId": 3,
         "failed": false,
         "visualStep": 4,
         "clip": {
@@ -2445,9 +2480,9 @@
         "pointIndex": 3,
         "beatIndex": 5,
         "kind": "show",
-        "start": 62845,
-        "end": 67855,
-        "snapshotId": 2,
+        "start": 65010,
+        "end": 70020,
+        "snapshotId": 3,
         "failed": false,
         "visualStep": 5,
         "clip": {
@@ -2531,9 +2566,9 @@
         "pointIndex": 3,
         "beatIndex": 6,
         "kind": "say",
-        "start": 67855,
-        "end": 70340,
-        "snapshotId": 2,
+        "start": 70020,
+        "end": 72505,
+        "snapshotId": 3,
         "failed": false,
         "visualStep": 5,
         "clip": {
@@ -2577,9 +2612,9 @@
         "pointIndex": 4,
         "beatIndex": 0,
         "kind": "say",
-        "start": 71240,
-        "end": 76455,
-        "snapshotId": 2,
+        "start": 73405,
+        "end": 78620,
+        "snapshotId": 3,
         "failed": false,
         "visualStep": -1,
         "clip": {
@@ -2663,9 +2698,9 @@
         "pointIndex": 4,
         "beatIndex": 1,
         "kind": "show",
-        "start": 76455,
-        "end": 82960,
-        "snapshotId": 2,
+        "start": 78620,
+        "end": 85125,
+        "snapshotId": 3,
         "failed": false,
         "visualStep": 0,
         "clip": {
@@ -2754,9 +2789,9 @@
         "pointIndex": 4,
         "beatIndex": 2,
         "kind": "show",
-        "start": 82960,
-        "end": 87710,
-        "snapshotId": 2,
+        "start": 85125,
+        "end": 89875,
+        "snapshotId": 3,
         "failed": false,
         "visualStep": 1,
         "clip": {
@@ -2825,9 +2860,9 @@
         "pointIndex": 5,
         "beatIndex": 0,
         "kind": "do",
-        "start": 88610,
-        "end": 93945,
-        "snapshotId": 3,
+        "start": 90775,
+        "end": 96110,
+        "snapshotId": 4,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -2901,9 +2936,9 @@
         "pointIndex": 5,
         "beatIndex": 1,
         "kind": "say",
-        "start": 93945,
-        "end": 97990,
-        "snapshotId": 3,
+        "start": 96110,
+        "end": 100155,
+        "snapshotId": 4,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -2967,9 +3002,9 @@
         "pointIndex": 5,
         "beatIndex": 2,
         "kind": "do",
-        "start": 97990,
-        "end": 102706,
-        "snapshotId": 4,
+        "start": 100155,
+        "end": 104871,
+        "snapshotId": 5,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -3022,9 +3057,9 @@
         "pointIndex": 6,
         "beatIndex": 0,
         "kind": "do",
-        "start": 103606,
-        "end": 108096,
-        "snapshotId": 5,
+        "start": 105771,
+        "end": 110261,
+        "snapshotId": 6,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -3088,9 +3123,9 @@
         "pointIndex": 6,
         "beatIndex": 1,
         "kind": "do",
-        "start": 108096,
-        "end": 112046,
-        "snapshotId": 6,
+        "start": 110261,
+        "end": 114211,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -3119,9 +3154,9 @@
         "pointIndex": 6,
         "beatIndex": 2,
         "kind": "say",
-        "start": 112046,
-        "end": 116936,
-        "snapshotId": 6,
+        "start": 114211,
+        "end": 119101,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -3205,9 +3240,9 @@
         "pointIndex": 6,
         "beatIndex": 3,
         "kind": "say",
-        "start": 116936,
-        "end": 122281,
-        "snapshotId": 6,
+        "start": 119101,
+        "end": 124446,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -3296,9 +3331,9 @@
         "pointIndex": 7,
         "beatIndex": 0,
         "kind": "say",
-        "start": 123181,
-        "end": 128916,
-        "snapshotId": 6,
+        "start": 125346,
+        "end": 131081,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -3382,9 +3417,9 @@
         "pointIndex": 7,
         "beatIndex": 1,
         "kind": "say",
-        "start": 128916,
-        "end": 133936,
-        "snapshotId": 6,
+        "start": 131081,
+        "end": 136101,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -3463,9 +3498,9 @@
         "pointIndex": 7,
         "beatIndex": 2,
         "kind": "say",
-        "start": 133936,
-        "end": 136226,
-        "snapshotId": 6,
+        "start": 136101,
+        "end": 138391,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -3499,9 +3534,9 @@
         "pointIndex": 8,
         "beatIndex": 0,
         "kind": "show",
-        "start": 137126,
-        "end": 139926,
-        "snapshotId": 6,
+        "start": 139291,
+        "end": 142091,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": 0,
         "clip": {
@@ -3545,9 +3580,9 @@
         "pointIndex": 8,
         "beatIndex": 1,
         "kind": "show",
-        "start": 139926,
-        "end": 146821,
-        "snapshotId": 6,
+        "start": 142091,
+        "end": 148986,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": 1,
         "clip": {
@@ -3656,9 +3691,9 @@
         "pointIndex": 9,
         "beatIndex": 0,
         "kind": "say",
-        "start": 147721,
-        "end": 152091,
-        "snapshotId": 6,
+        "start": 149886,
+        "end": 154256,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": -1,
         "clip": {
@@ -3737,9 +3772,9 @@
         "pointIndex": 9,
         "beatIndex": 1,
         "kind": "show",
-        "start": 152091,
-        "end": 157166,
-        "snapshotId": 6,
+        "start": 154256,
+        "end": 159331,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": 0,
         "clip": {
@@ -3813,9 +3848,9 @@
         "pointIndex": 9,
         "beatIndex": 2,
         "kind": "show",
-        "start": 157166,
-        "end": 162306,
-        "snapshotId": 6,
+        "start": 159331,
+        "end": 164471,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": 1,
         "clip": {
@@ -3894,9 +3929,9 @@
         "pointIndex": 9,
         "beatIndex": 3,
         "kind": "show",
-        "start": 162306,
-        "end": 166276,
-        "snapshotId": 6,
+        "start": 164471,
+        "end": 168441,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": 2,
         "clip": {
@@ -3960,9 +3995,9 @@
         "pointIndex": 10,
         "beatIndex": 0,
         "kind": "say",
-        "start": 167176,
-        "end": 172196,
-        "snapshotId": 6,
+        "start": 169341,
+        "end": 174361,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -4036,9 +4071,9 @@
         "pointIndex": 10,
         "beatIndex": 1,
         "kind": "say",
-        "start": 172196,
-        "end": 178906,
-        "snapshotId": 6,
+        "start": 174361,
+        "end": 181071,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -4137,9 +4172,9 @@
         "pointIndex": 11,
         "beatIndex": 0,
         "kind": "say",
-        "start": 179806,
-        "end": 185606,
-        "snapshotId": 6,
+        "start": 181971,
+        "end": 187771,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -4223,9 +4258,9 @@
         "pointIndex": 11,
         "beatIndex": 1,
         "kind": "say",
-        "start": 185606,
-        "end": 191991,
-        "snapshotId": 6,
+        "start": 187771,
+        "end": 194156,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -4324,9 +4359,9 @@
         "pointIndex": 12,
         "beatIndex": 0,
         "kind": "say",
-        "start": 192891,
-        "end": 197911,
-        "snapshotId": 6,
+        "start": 195056,
+        "end": 200076,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -4405,9 +4440,9 @@
         "pointIndex": 12,
         "beatIndex": 1,
         "kind": "say",
-        "start": 197911,
-        "end": 207676,
-        "snapshotId": 6,
+        "start": 200076,
+        "end": 209841,
+        "snapshotId": 7,
         "failed": false,
         "visualStep": null,
         "clip": {
@@ -4545,51 +4580,51 @@
       },
       {
         "start": 2485,
-        "end": 22075
+        "end": 25475
       },
       {
-        "start": 22075,
-        "end": 36880
+        "start": 25475,
+        "end": 40280
       },
       {
-        "start": 36880,
-        "end": 71240
+        "start": 40280,
+        "end": 73405
       },
       {
-        "start": 71240,
-        "end": 88610
+        "start": 73405,
+        "end": 90775
       },
       {
-        "start": 88610,
-        "end": 103606
+        "start": 90775,
+        "end": 105771
       },
       {
-        "start": 103606,
-        "end": 123181
+        "start": 105771,
+        "end": 125346
       },
       {
-        "start": 123181,
-        "end": 137126
+        "start": 125346,
+        "end": 139291
       },
       {
-        "start": 137126,
-        "end": 147721
+        "start": 139291,
+        "end": 149886
       },
       {
-        "start": 147721,
-        "end": 167176
+        "start": 149886,
+        "end": 169341
       },
       {
-        "start": 167176,
-        "end": 179806
+        "start": 169341,
+        "end": 181971
       },
       {
-        "start": 179806,
-        "end": 192891
+        "start": 181971,
+        "end": 195056
       },
       {
-        "start": 192891,
-        "end": 208576
+        "start": 195056,
+        "end": 210741
       }
     ],
     "main": 2485
@@ -4598,7 +4633,7 @@
     "provider": "fake",
     "model": "tone",
     "voiceId": "SAz9YHcvj6GT2YYXdXww",
-    "characters": 2501,
+    "characters": 2490,
     "clips": [
       {
         "pointIndex": 0,
@@ -4759,94 +4794,107 @@
       {
         "pointIndex": 1,
         "beatIndex": 1,
-        "file": "fd314d44b66d7c9399d4fbf6ba2c1dad299972fd5e88717195c3531ac92cb1ce.wav",
-        "durationMs": 6590,
+        "file": "b792b95771e8fbf0b2c8170a083ac3399c4ca61e90162ef95170fb4380efc56b.wav",
+        "durationMs": 5550,
         "words": [
           {
             "text": "Like",
             "startMs": 0,
-            "endMs": 412
+            "endMs": 427
           },
           {
             "text": "this",
-            "startMs": 412,
-            "endMs": 824
+            "startMs": 427,
+            "endMs": 854
           },
           {
             "text": "support",
-            "startMs": 824,
-            "endMs": 1236
+            "startMs": 854,
+            "endMs": 1281
           },
           {
-            "text": "inbox.",
-            "startMs": 1236,
-            "endMs": 1648
+            "text": "inbox:",
+            "startMs": 1281,
+            "endMs": 1708
           },
           {
             "text": "Claude",
-            "startMs": 1648,
-            "endMs": 2059
+            "startMs": 1708,
+            "endMs": 2135
           },
           {
             "text": "Code",
-            "startMs": 2059,
-            "endMs": 2471
+            "startMs": 2135,
+            "endMs": 2562
           },
           {
             "text": "built",
-            "startMs": 2471,
-            "endMs": 2883
+            "startMs": 2562,
+            "endMs": 2988
           },
           {
             "text": "its",
-            "startMs": 2883,
-            "endMs": 3295
+            "startMs": 2988,
+            "endMs": 3415
           },
           {
             "text": "search,",
-            "startMs": 3295,
-            "endMs": 3707
+            "startMs": 3415,
+            "endMs": 3842
           },
           {
             "text": "owners",
-            "startMs": 3707,
-            "endMs": 4119
+            "startMs": 3842,
+            "endMs": 4269
           },
           {
             "text": "and",
-            "startMs": 4119,
-            "endMs": 4531
+            "startMs": 4269,
+            "endMs": 4696
           },
           {
             "text": "overdue",
-            "startMs": 4531,
-            "endMs": 4943
+            "startMs": 4696,
+            "endMs": 5123
           },
           {
-            "text": "marks",
-            "startMs": 4943,
-            "endMs": 5354
-          },
-          {
-            "text": "in",
-            "startMs": 5354,
-            "endMs": 5766
-          },
-          {
-            "text": "five",
-            "startMs": 5766,
-            "endMs": 6178
-          },
-          {
-            "text": "minutes.",
-            "startMs": 6178,
-            "endMs": 6590
+            "text": "marks.",
+            "startMs": 5123,
+            "endMs": 5550
           }
         ]
       },
       {
         "pointIndex": 1,
         "beatIndex": 2,
+        "file": "0e3b98004903ee33813459c5a3e1cce8c4cce17ae9a1290e68836a199da2a75f.wav",
+        "durationMs": 1910,
+        "words": [
+          {
+            "text": "Here's",
+            "startMs": 0,
+            "endMs": 478
+          },
+          {
+            "text": "its",
+            "startMs": 478,
+            "endMs": 955
+          },
+          {
+            "text": "search,",
+            "startMs": 955,
+            "endMs": 1433
+          },
+          {
+            "text": "live.",
+            "startMs": 1433,
+            "endMs": 1910
+          }
+        ]
+      },
+      {
+        "pointIndex": 1,
+        "beatIndex": 3,
         "file": "52c2f258186cddb6ed1e9da92d18295cc53420c575a665e9b1c9de35ae3f4567.wav",
         "durationMs": 3405,
         "words": [
@@ -5079,78 +5127,63 @@
       {
         "pointIndex": 3,
         "beatIndex": 0,
-        "file": "3e322af50be2b879a701a2269492f213711885bf8dddbeebdd867f9186291d02.wav",
-        "durationMs": 5290,
+        "file": "828d56b497d6668006b801757519067e4f8bf84bfd1bf72a5baad2411fe3f269.wav",
+        "durationMs": 4055,
         "words": [
           {
             "text": "You",
             "startMs": 0,
-            "endMs": 378
+            "endMs": 369
           },
           {
             "text": "sent",
-            "startMs": 378,
-            "endMs": 756
+            "startMs": 369,
+            "endMs": 737
           },
           {
             "text": "Claude",
-            "startMs": 756,
-            "endMs": 1134
+            "startMs": 737,
+            "endMs": 1106
           },
           {
             "text": "Code",
-            "startMs": 1134,
-            "endMs": 1511
+            "startMs": 1106,
+            "endMs": 1475
           },
           {
             "text": "three",
-            "startMs": 1511,
-            "endMs": 1889
+            "startMs": 1475,
+            "endMs": 1843
           },
           {
             "text": "messages,",
-            "startMs": 1889,
-            "endMs": 2267
+            "startMs": 1843,
+            "endMs": 2212
           },
           {
             "text": "and",
-            "startMs": 2267,
-            "endMs": 2645
+            "startMs": 2212,
+            "endMs": 2580
           },
           {
             "text": "it",
-            "startMs": 2645,
-            "endMs": 3023
+            "startMs": 2580,
+            "endMs": 2949
           },
           {
-            "text": "worked",
-            "startMs": 3023,
-            "endMs": 3401
+            "text": "did",
+            "startMs": 2949,
+            "endMs": 3318
           },
           {
-            "text": "on",
-            "startMs": 3401,
-            "endMs": 3779
+            "text": "the",
+            "startMs": 3318,
+            "endMs": 3686
           },
           {
-            "text": "them",
-            "startMs": 3779,
-            "endMs": 4156
-          },
-          {
-            "text": "for",
-            "startMs": 4156,
-            "endMs": 4534
-          },
-          {
-            "text": "five",
-            "startMs": 4534,
-            "endMs": 4912
-          },
-          {
-            "text": "minutes.",
-            "startMs": 4912,
-            "endMs": 5290
+            "text": "work.",
+            "startMs": 3686,
+            "endMs": 4055
           }
         ]
       },

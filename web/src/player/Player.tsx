@@ -167,7 +167,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const caption = ownLine ? { kind: "answer" as const, text: ownLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
   const told = answering !== null && caption !== null && caption.kind !== "answer" ? null : caption;
   const voiced = told && told.kind === "answer" && said !== null && told.text === said.text ? { ...told, words: said.words, spokenWords: said.spoken } : told;
-  const spoken = voiced ?? (asking === null ? null : { kind: "said" as const, text: asking });
+  const spoken = voiced ?? (asking === null ? null : { kind: "asked" as const, text: asking });
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
   const dock = dockMode({ state, fresh: start.fresh, chips, away: onLive || veil?.shown === true || ended });
@@ -240,7 +240,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
                 {answers.length > 0 && <AskChips answers={answers} onPick={pick} />}
               </EndCard>
             )}
-            <AskDock mode={dock} answers={answers} question={question} asking={asking} onPick={pick} onOwn={askOwn} onBack={leaveAnswer} />
+            <AskDock mode={dock} answers={answers} question={question} asking={asking} onPick={pick} onOwn={askOwn} onBack={leaveAnswer} backLabel={(player.returnTime ?? 0) >= player.end ? "Back to the questions" : "Back to the show"} />
           </>
         }
       />

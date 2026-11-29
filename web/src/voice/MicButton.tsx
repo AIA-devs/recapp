@@ -99,7 +99,7 @@ export function StageMic() {
   return (
     <span className="stage-mic" data-look={badge.look} data-testid="stage-mic">
       <MicButton badge={badge} />
-      <span className="stage-mic-text">{badge.text}</span>
+      <span className="stage-mic-text">{state?.muted ? "Turn on the microphone to ask aloud" : badge.text}</span>
     </span>
   );
 }

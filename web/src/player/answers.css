@@ -191,3 +191,13 @@
   color: var(--color-on-mark);
   filter: brightness(1.08);
 }
+
+.outro[data-mic] .about-chip {
+  min-height: 52px;
+  padding: 0 var(--space-7);
+  font-size: var(--text-lg);
+}
+
+.outro[data-mic] .about-label {
+  font-size: var(--text-sm);
+}
