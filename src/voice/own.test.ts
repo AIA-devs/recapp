@@ -11,7 +11,6 @@ import type { Recap } from "../recap.js";
 import { fakeVoice } from "./fake.js";
 import { insideLine, pickedLine } from "./guide.js";
 import { guideTexts, keptOwnLines, ownTexts, pickedTexts, recordAllOwnLines } from "./own.js";
-import { THINKING_LINES } from "./thinking.js";
 import type { VoiceProvider } from "./types.js";
 
 const roots: string[] = [];
@@ -43,7 +42,8 @@ test("the lines about a visual are one for every object the viewer can pick and 
     pickedLine("Server"),
   ]);
   assert.deepEqual(guideTexts(sampleRecap().presentation), []);
-  assert.deepEqual(ownTexts(drawn()).slice(0, THINKING_LINES.length), [...THINKING_LINES]);
+  assert.deepEqual(ownTexts(drawn()), guideTexts(drawn().presentation), "the agent records only the lines about the visuals, nothing to fill the wait for an answer");
+  assert.deepEqual(ownTexts(sampleRecap()), []);
 });
 
 test("the agent's own lines are made once in the narration's voice and kept, and none without a narration or in another voice", async () => {

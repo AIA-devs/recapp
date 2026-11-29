@@ -148,8 +148,8 @@ test("the timeline of a narrated recap follows the real lengths", async () => {
   const dir = await home();
   const recap = recapOf("en");
   const note = await addNarration(recap, { provider: counting(), home: dir });
-  assert.match(note, /^5 recordings, 0 from the cache, \d+ characters spoken; 12 lines of the agent's own recorded, \d+ characters spoken$/);
-  assert.equal(recap.guide?.lines.length, 8);
+  assert.match(note, /^5 recordings, 0 from the cache, \d+ characters spoken; 4 lines of the agent's own recorded, \d+ characters spoken$/);
+  assert.equal(recap.guide?.lines.length ?? 0, 0, "no line is recorded to fill the wait for an answer");
   assert.equal(recap.bridge?.lines.length, 4);
   assert.match(await addNarration(recap, { provider: counting(), home: dir }), /; 0 lines of the agent's own recorded, 0 characters spoken$/);
   const clips = recap.narration?.clips ?? [];

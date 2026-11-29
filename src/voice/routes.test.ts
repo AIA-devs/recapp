@@ -12,7 +12,6 @@ import { BRIDGE_LINES } from "./bridge.js";
 import { fakeVoice } from "./fake.js";
 import { refersTo } from "./route.js";
 import { HEARD_KEPT, heardFolder } from "./heard.js";
-import { THINKING_LINES } from "./thinking.js";
 import { MAX_RECORDING_BYTES, recordingType, voiceRoutes } from "./routes.js";
 import type { VoiceProvider } from "./types.js";
 
@@ -281,41 +280,21 @@ test("the line is refused for what is not in the visual, and not spoken without 
   assert.equal(asked, 0);
 });
 
-test("the lines said while the copy thinks are spoken once in the narration's voice, kept with the recap, and not without a narration", async () => {
-  const home = await mkdtemp(join(tmpdir(), "recapp-thinking-"));
-  try {
-    const recap = visualRecap(true);
-    const said: string[] = [];
-    const saved: Recap[] = [];
-    const voiceFor = async (voiceId: string): Promise<VoiceProvider> => {
-      const voice = fakeVoice({}, voiceId);
-      return {
-        ...voice,
-        async speak(text, options) {
-          said.push(text);
-          return voice.speak(text, options);
-        },
-      };
+test("no line is said or recorded while the copy thinks: there is no such route", async () => {
+  const said: string[] = [];
+  const voiceFor = async (voiceId: string): Promise<VoiceProvider> => {
+    const voice = fakeVoice({}, voiceId);
+    return {
+      ...voice,
+      async speak(text, options) {
+        said.push(text);
+        return voice.speak(text, options);
+      },
     };
-    const { base } = await setup(async () => null, undefined, { home }, recap, { voiceFor, store: { get: (id) => (id === "abcd1234" ? recap : null), save: async (changed) => void saved.push(structuredClone(changed)) } });
-    const lines = async () => (await (await fetch(`${base}/abcd1234/voice/thinking`)).json()) as { lines: { file: string; text: string; words?: unknown[] }[] };
-    const first = await lines();
-    assert.deepEqual(
-      first.lines.map((line) => line.text),
-      [...THINKING_LINES],
-    );
-    assert.ok(first.lines.every((line) => /^[a-f0-9]{64}\.wav$/.test(line.file) && (line.words?.length ?? 0) > 0 && refersTo(recap, [], line.file)));
-    assert.deepEqual(await lines(), first);
-    assert.equal(said.length, THINKING_LINES.length);
-    assert.equal(saved.length, 1);
-    assert.equal((await fetch(`${base}/abcd1234/voice/thinking`, { method: "POST" })).status, 405);
-    assert.equal((await fetch(`${base}/00000000/voice/thinking`)).status, 404);
-    const silent = await setup(async () => null, undefined, undefined, visualRecap(false), { voiceFor });
-    assert.deepEqual(await (await fetch(`${silent.base}/abcd1234/voice/thinking`)).json(), { lines: [] });
-    assert.equal(said.length, THINKING_LINES.length);
-  } finally {
-    await rm(home, { recursive: true, force: true });
-  }
+  };
+  const { base } = await setup(async () => null, undefined, undefined, visualRecap(true), { voiceFor });
+  assert.equal((await fetch(`${base}/abcd1234/voice/thinking`)).status, 404);
+  assert.deepEqual(said, []);
 });
 
 test("every line about the visuals is made once when the page asks for them all, and a click then takes its line from what was kept", async () => {

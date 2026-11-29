@@ -13,7 +13,6 @@ import { CACHE_FOLDER, speechHash } from "../voice/cache.js";
 import type { SpokenWord } from "../voice/types.js";
 import { libraryDescribe } from "../ask/visual.js";
 import { keptOwnLines, guideTexts } from "../voice/own.js";
-import { THINKING_LINES } from "../voice/thinking.js";
 import { BRIDGE_FILE, LINES_FILE, DATA_FOLDER, DEMO_FOLDER, LIBRARY_PATH, RECAP_FILE, SNAPSHOTS_FOLDER, VOICE_FOLDER } from "./static/paths.js";
 import type { Rewrite } from "./serve.js";
 
@@ -176,14 +175,13 @@ async function bridgeLines(home: string, recap: Recap): Promise<SpokenPart[]> {
 }
 
 export interface OwnLines {
-  thinking: SpokenPart[];
   guide: SpokenPart[];
   missing: string[];
 }
 
 export async function ownLines(home: string, recap: Recap): Promise<OwnLines> {
   const provider = speakerOf(recap);
-  const found: OwnLines = { thinking: [], guide: [], missing: [] };
+  const found: OwnLines = { guide: [], missing: [] };
   if (!provider || (recap.narration?.clips.length ?? 0) === 0) return found;
   const take = async (texts: readonly string[], into: SpokenPart[]) => {
     const kept = keptOwnLines(recap, texts);
@@ -193,7 +191,6 @@ export async function ownLines(home: string, recap: Recap): Promise<OwnLines> {
       else found.missing.push(text);
     }
   };
-  await take(THINKING_LINES, found.thinking);
   await take(guideTexts(recap.presentation, await libraryDescribe()), found.guide);
   return found;
 }
@@ -243,7 +240,7 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
   const recordings = recordingFiles(recap.timeline).map((file) => safeName(file, "a recording"));
   const bridge = await bridgeLines(home, recap);
   const own = await ownLines(home, recap);
-  const voices = [...new Set([...recordings, ...[...bridge, ...own.thinking, ...own.guide].map((line) => safeName(line.file, "a recording"))])];
+  const voices = [...new Set([...recordings, ...[...bridge, ...own.guide].map((line) => safeName(line.file, "a recording"))])];
   const copies: Copied[] = [
     { from: library, to: join(demo, LIBRARY_PATH) },
     ...snapshots.map((file) => ({ from: join(recapDir, SNAPSHOTS_FOLDER, file), to: join(data, SNAPSHOTS_FOLDER, file) })),
@@ -268,9 +265,9 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
   const view: RecapView = { ...recap, session: { ...recap.session, sessionId: "", cwd: project }, status: "ready" };
   await writeFile(join(data, RECAP_FILE), `${JSON.stringify(view, null, 2)}\n`);
   await writeFile(join(data, BRIDGE_FILE), `${JSON.stringify({ lines: bridge }, null, 2)}\n`);
-  await writeFile(join(data, LINES_FILE), `${JSON.stringify({ thinking: own.thinking, guide: own.guide }, null, 2)}\n`);
+  await writeFile(join(data, LINES_FILE), `${JSON.stringify({ guide: own.guide }, null, 2)}\n`);
   const functions = options.functions ? await options.functions({ home, recapId, repoRoot, outDir: join(landing, FUNCTIONS_FOLDER) }) : [];
   await writeFile(join(landing, "vercel.json"), `${JSON.stringify(vercelConfig(product?.rewrites), null, 2)}\n`);
   await writeFile(join(landing, "config.js"), landingConfig(recapId));
-  return { recapId, snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, own: own.thinking.length + own.guide.length, unspoken: own.missing, functions, pages };
+  return { recapId, snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, own: own.guide.length, unspoken: own.missing, functions, pages };
 }
