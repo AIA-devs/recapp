@@ -99,137 +99,10 @@
       "intro": true,
       "beats": [
         {
-          "say": "You gave Claude Code, an AI coding agent, a big job. An hour later it answered with pages of text that nobody reads."
+          "say": "This is recapp. When an AI coding agent finishes a big job, it shows you what it built: by voice, on the real app."
         },
         {
-          "say": "recapp turns that into this: the agent that did the work walks you through it, by voice, on the real app. And you can talk back."
-        },
-        {
-          "say": "Here, it built new features for a coffee company's support inbox."
-        }
-      ]
-    },
-    {
-      "title": "Three messages",
-      "visual": {
-        "template": "table",
-        "data": {
-          "id": "three-messages",
-          "title": "You sent three messages",
-          "summary": "The three messages sent to Claude Code, what came back for each, and the status the brief gives it.",
-          "tables": [
-            {
-              "id": "requests",
-              "label": "Your requests",
-              "columns": [
-                {
-                  "id": "asked",
-                  "label": "You asked"
-                },
-                {
-                  "id": "got",
-                  "label": "What came back"
-                },
-                {
-                  "id": "status",
-                  "label": "Status"
-                }
-              ],
-              "rows": [
-                {
-                  "id": "search",
-                  "cells": {
-                    "asked": "Search and filters",
-                    "got": "Server-side, kept in URL"
-                  },
-                  "note": "Message 1. Search, status tabs with counts and a priority dropdown, filtered on the server and kept in the address. Done: checked with curl against the seed data."
-                },
-                {
-                  "id": "assign",
-                  "cells": {
-                    "asked": "Whose ticket is whose",
-                    "got": "Owner column, Mine view"
-                  },
-                  "note": "Message 2. An Assignee dropdown, an Owner column with initials, Mine and Unassigned views with counts. Done: checked with curl; a bug that undid an unassign was found and fixed."
-                },
-                {
-                  "id": "overdue",
-                  "cells": {
-                    "asked": "Flag broken promises",
-                    "got": "Overdue badge and filter"
-                  },
-                  "note": "Message 3. Overdue worked out on the server, a red badge with the wait, overdue first, an Overdue filter. Partly done: the exact limits and a low-priority ticket going overdue were not tested."
-                }
-              ]
-            }
-          ]
-        },
-        "steps": [
-          {
-            "apply": [
-              {
-                "table": "requests",
-                "update": "search",
-                "cells": {
-                  "status": "Done"
-                }
-              }
-            ],
-            "focus": [
-              "requests#search"
-            ]
-          },
-          {
-            "apply": [
-              {
-                "table": "requests",
-                "update": "assign",
-                "cells": {
-                  "status": "Done"
-                }
-              }
-            ],
-            "focus": [
-              "requests#assign"
-            ]
-          },
-          {
-            "apply": [
-              {
-                "table": "requests",
-                "update": "overdue",
-                "cells": {
-                  "status": "Partly done"
-                }
-              }
-            ],
-            "focus": [
-              "requests#overdue"
-            ],
-            "callout": [
-              {
-                "at": "requests#overdue",
-                "text": "Not tested: a ticket exactly at its limit"
-              }
-            ]
-          }
-        ]
-      },
-      "beats": [
-        {
-          "say": "You sent three messages. Here's what came back."
-        },
-        {
-          "show": 0,
-          "text": "Search and filters: done, checked on the server with curl."
-        },
-        {
-          "show": 1,
-          "text": "Assignment: done. A test caught a bug, and it got fixed."
-        },
-        {
-          "show": 2,
-          "text": "Overdue: partly done. A ticket exactly at its limit was never tested."
+          "say": "It's for founders, designers and developers who hand big jobs to Claude Code, and get back pages of text nobody reads."
         }
       ]
     },
@@ -238,7 +111,7 @@
       "beats": [
         {
           "goto": "/",
-          "text": "Here's your inbox."
+          "text": "Here's what it built: a support inbox for a coffee company."
         },
         {
           "say": "This is the real app, running in your browser. Not a video. Click any ticket. Go on.",
@@ -259,6 +132,10 @@
             "name": "#1054 Charged twice for my November box"
           },
           "text": "I'll open one for you: Priya's."
+        },
+        {
+          "say": "Stop me any time to ask, by voice or by typing.",
+          "mic": true
         },
         {
           "say": "She was charged twice, and nobody has it. Give it to Maya: that's you."
@@ -293,13 +170,13 @@
             "hint": "Ask me why this ticket is on top",
             "wait": 2000,
             "skip": 1,
-            "reacts": "Because it's overdue. Nadia's refund is urgent, and she has waited a day for a reply. The server sorts broken promises to the top.",
+            "reacts": "Good question. It's overdue: Nadia's refund is urgent, and she has waited a day for a reply. Broken promises go on top.",
             "question": "Why is this ticket on top?",
             "quiet": true
           }
         },
         {
-          "say": "Because it's overdue. Nadia's refund is urgent, and she has waited a day for a reply. The server sorts broken promises to the top."
+          "say": "Here's the answer: it's overdue. Nadia's refund is urgent, and she has waited a day for a reply."
         }
       ]
     },
@@ -513,7 +390,7 @@
             "callout": [
               {
                 "at": "list",
-                "text": "All the work happens here. Click to go inside"
+                "text": "All the sorting happens here. Click to go inside"
               }
             ]
           },
@@ -584,11 +461,11 @@
         },
         {
           "show": 0,
-          "text": "Each filter change is one request, and the server reads the tickets fresh from its file."
+          "text": "Here's what happens behind the screen when you open the inbox."
         },
         {
           "show": 1,
-          "text": "All the work happens in the list endpoint. Let's look inside."
+          "text": "All the sorting happens in this one box."
         },
         {
           "say": "Diagrams open, too. Click the box to go inside.",
@@ -597,18 +474,18 @@
             "hint": "Click the highlighted box to go inside",
             "wait": 2000,
             "skip": 1,
-            "reacts": "That's it, you're inside. Four steps run here on every request.",
+            "reacts": "That's it, you're inside. Four steps run here every time you open the inbox.",
             "node": "list",
             "quiet": true
           }
         },
         {
           "show": 2,
-          "text": "I'll open it. Four steps run inside, on every request."
+          "text": "I'll open it. Inside, four steps run every time you open the inbox."
         },
         {
           "show": 3,
-          "text": "Overdue is worked out on every request, never stored: open, the customer wrote last, and waiting past the limit for its priority."
+          "text": "This step spots broken promises: urgent tickets get an hour, high ones four hours, normal ones a day."
         }
       ]
     },
@@ -622,7 +499,7 @@
             "hint": "Tell me what you would change",
             "wait": 2000,
             "skip": 1,
-            "reacts": "Noted. It's in your list of changes. In your own project, it goes straight to the agent that built this, which still has the whole context.",
+            "reacts": "Noted. It's on your list of changes, on the right. In your own project, it goes straight to the agent that built this, with the whole context.",
             "question": "Make the overdue badge orange",
             "quiet": true
           }

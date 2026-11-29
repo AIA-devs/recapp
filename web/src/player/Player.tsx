@@ -37,7 +37,7 @@ import type { Recordings } from "./useRecordings";
 import { useScheme } from "./useScheme";
 import { VisualBoundary, VisualView } from "./Visual";
 import { TurnLayer } from "./TurnLayer";
-import { turnAt, turnWindows } from "../../../src/player/turns.js";
+import { turnStillOpen, turnWindows } from "../../../src/player/turns.js";
 
 function noSubscription(): () => void {
   return () => {};
@@ -163,7 +163,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
   const hands = recap.presentation?.hands ?? null;
-  const turnNow = turnAt(turnWindows(controls.show.timeline, controls.show.points), state.time)?.turn ?? null;
+  const turnNow = turnStillOpen(turnWindows(controls.show.timeline, controls.show.points), state.time)?.turn ?? null;
   const talkTurn = turnNow !== null && (turnNow.expect === "ask" || turnNow.expect === "change");
   const invite = !ended && (talkTurn || (!onLive && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true));
   const current = chapters.find((chapter) => chapter.pointIndex === frame.pointIndex) ?? null;

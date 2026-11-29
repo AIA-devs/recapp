@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Box, Hands, TurnExpect } from "../../../src/presentation.js";
 import { VIEWPORT } from "../../../src/presentation.js";
-import { EXPECT_LABELS, forgottenTurns, placeMatches, resumeAfterTurn, turnAt, turnWindows, waitLeft, type TurnWindow } from "../../../src/player/turns.js";
+import { EXPECT_LABELS, forgottenTurns, placeMatches, resumeAfterTurn, turnStillOpen, turnWindows, waitLeft, type TurnWindow } from "../../../src/player/turns.js";
 import { useConversation } from "../ask/ConversationProvider";
 import { useChangesState } from "../changes/ChangesProvider";
 import { useLiveEngine } from "../live/LiveProvider";
@@ -116,12 +116,16 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   const [problem, setProblem] = useState<string | null>(null);
   const time = moment?.state.time ?? 0;
   const pointIndex = moment?.frame.pointIndex ?? 0;
-  const active = turnAt(windows, time);
+  const active = turnStillOpen(windows, time);
   const open = active && !done.has(active.key) ? active : null;
+  const late = open !== null && time >= open.end;
+  const [said, setSaid] = useState<{ key: string; text: string; change: boolean } | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
   const pointRef = useRef(pointIndex);
   pointRef.current = pointIndex;
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
   const guide = voice?.guide ?? null;
   const guideRef = useRef(guide);
   guideRef.current = guide;
@@ -162,8 +166,8 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
     setReacting(window.key);
     const goOn = () => {
       setReacting((current) => (current === window.key ? null : current));
-      point?.forget();
-      player.playFrom(window.resume);
+      if (point && point.get() !== null) point.back();
+      else player.playFrom(window.resume);
     };
     if (guideRef.current) guideRef.current.sayLine(answer ?? window.turn.reacts, goOn);
     else goOn();
@@ -244,6 +248,8 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
       const window = windows.find((candidate) => candidate.key === asked.key);
       if (!window) return;
       if (asked.change) tickRef.current("change");
+      if (!window.turn.free) setSaid({ key: window.key, text: asked.text, change: asked.change });
+      if (asked.change) voiceRef.current?.openPanel("changes");
       actRef.current(window, asked.spoken, asked.answer);
     });
     const stopTried = turnHub.onTried((expect) => tickRef.current(expect));
@@ -298,7 +304,7 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
         <div className="turn-card" data-testid="turn-card" data-expect={open.turn.expect} data-waiting={time >= open.waitFrom || undefined} role="dialog" aria-label="Your turn">
           <div className="turn-head">
             <span className="turn-dot" aria-hidden="true" />
-            <span className="turn-label">Your turn</span>
+            <span className="turn-label">{late ? "Your turn · or watch me do it" : "Your turn"}</span>
           </div>
           <p className="turn-hint" data-testid="turn-hint">
             {open.turn.hint}
@@ -336,14 +342,16 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
               {problem}
             </span>
           )}
-          <div className="turn-foot">
-            <span className="turn-bar" aria-hidden="true">
-              <span className="turn-bar-left" style={{ transform: `scaleX(${left.toFixed(3)})` }} />
-            </span>
-            <button type="button" className="turn-skip" data-testid="turn-skip" onMouseDown={keepFocus} onClick={doItForMe}>
-              {free ? "I'm done" : "Show me instead"}
-            </button>
-          </div>
+          {!late && (
+            <div className="turn-foot">
+              <span className="turn-bar" aria-hidden="true">
+                <span className="turn-bar-left" style={{ transform: `scaleX(${left.toFixed(3)})` }} />
+              </span>
+              <button type="button" className="turn-skip" data-testid="turn-skip" onMouseDown={keepFocus} onClick={doItForMe}>
+                {free ? "I'm done" : "Show me instead"}
+              </button>
+            </div>
+          )}
         </div>
       )}
       {reacting !== null && !open && !windows.find((window) => window.key === reacting)?.turn.quiet && (
@@ -352,8 +360,13 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
             <span className="turn-check" aria-hidden="true">
               ✓
             </span>
-            <span className="turn-label">You did it</span>
+            <span className="turn-label">{said?.key === reacting ? (said.change ? "Noted as a change" : "You asked") : "You did it"}</span>
           </div>
+          {said?.key === reacting && (
+            <p className="turn-said" data-testid="turn-said">
+              “{said.text}”
+            </p>
+          )}
         </div>
       )}
       {liveSign && (

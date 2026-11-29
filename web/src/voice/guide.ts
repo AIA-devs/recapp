@@ -71,7 +71,7 @@ export class GuideController {
     const ready = this.deps.voiced() && loudness(getSound()) > 0 ? this.known.get(text) : undefined;
     if (!ready) {
       this.show({ line: { file: "", durationMs: 0, text } });
-      this.timer = setTimeout(finish, Math.max(GUIDE_TEXT_MS, text.length * 60));
+      this.timer = setTimeout(finish, Math.max(3500, text.length * 52));
       return;
     }
     const audio = new Audio(recordingUrl(this.deps.recapId, ready.file));

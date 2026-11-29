@@ -1745,6 +1745,14 @@ pre {
   color: var(--color-on-accent);
 }
 
+.turn-said {
+  margin: 0;
+  max-width: 360px;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
 .turn-try {
   color: var(--color-ink);
   font-size: var(--text-sm);

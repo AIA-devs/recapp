@@ -58,7 +58,7 @@ export function VoiceRow({ speaking, invite = false, micLabel = null, lead, afte
   const ready = conversation?.readiness.ready ?? false;
   const state = voice?.state ?? null;
   const badge = voice && conversation && state ? micBadge(state, ready, voice.activity, voice.hint) : null;
-  const presence = presenceOf(state, badge, voice?.hint ?? null, speaking || (voice?.bridgeView.line ?? null) !== null);
+  const presence = presenceOf(state, badge, voice?.hint ?? null, speaking || (voice?.bridgeView.line ?? null) !== null || (voice?.guideView.line ?? null) !== null);
 
   return (
     <div
