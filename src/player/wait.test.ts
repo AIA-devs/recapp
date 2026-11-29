@@ -45,6 +45,7 @@ test("the show stops once per pass, and stops again after it was played from bef
   assert.equal(shouldStop(spot, spot.pauseAt, false, null), false);
   assert.equal(shouldStop(spot, spot.pauseAt, true, null), true);
   assert.equal(shouldStop(spot, spot.pauseAt, true, spot.segmentIndex), false);
+  assert.equal(shouldStop({ ...spot, wait: { ...spot.wait, ask: true } }, spot.pauseAt, true, spot.segmentIndex), true);
   assert.equal(stillHandled([spot], spot.segmentIndex, spot.start), spot.segmentIndex);
   assert.equal(stillHandled([spot], spot.segmentIndex, spot.start - 1), null);
   assert.equal(stillHandled([spot], spot.segmentIndex, spot.resumeAt), null);

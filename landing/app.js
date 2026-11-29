@@ -76,6 +76,7 @@
 
   function viewerInput() {
     stopGuard();
+    stopEndGuard();
     if (scrolling) scrolling.moved = true;
   }
 
@@ -88,6 +89,7 @@
   });
 
   function scrollToPlayer(done) {
+    stopEndGuard();
     if (scrolling) scrolling.cancel();
     if (atPlayer()) {
       guardPlayer();
@@ -142,10 +144,30 @@
     if (gap > 0) footer.style.marginTop = gap + "px";
   }
 
+  var endUntil = 0;
+  var endTimers = [];
+
+  function stopEndGuard() {
+    endUntil = 0;
+    endTimers.forEach(clearTimeout);
+    endTimers = [];
+  }
+
+  function goToEnd() {
+    window.scrollTo({ top: cta.getBoundingClientRect().top + window.scrollY, behavior: "smooth" });
+  }
+
+  function endCheck() {
+    if (endUntil && Date.now() < endUntil && Math.abs(cta.getBoundingClientRect().top) > 2) goToEnd();
+  }
+
   function scrollToEnd() {
     if (scrolling) scrolling.cancel();
     stopGuard();
-    window.scrollTo({ top: cta.getBoundingClientRect().top + window.scrollY, behavior: "smooth" });
+    stopEndGuard();
+    endUntil = Date.now() + 5000;
+    [1200, 2500, 4000].forEach(function (ms) { endTimers.push(setTimeout(endCheck, ms)); });
+    goToEnd();
   }
 
   cta.style.scrollMarginTop = "0px";

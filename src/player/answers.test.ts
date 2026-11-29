@@ -133,6 +133,9 @@ test("a typed or spoken question matches a prepared answer by its words", () => 
   assert.equal(matchAnswer("  Is it REAL?! ", answers)?.pointIndex, 2);
   assert.equal(matchAnswer("How do I get it", answers)?.pointIndex, 3);
   assert.equal(matchAnswer("is this a video made with AI tools", answers), null);
+  const keyed = [{ pointIndex: 5, ask: "Is this a video?", also: ["is it real", "recording"], then: "back" as const }];
+  assert.equal(matchAnswer("Wait, is what I'm watching just a recording?", keyed)?.pointIndex, 5);
+  assert.equal(matchAnswer("is it really that simple", keyed), null);
   assert.equal(matchAnswer("", answers), null);
 });
 
