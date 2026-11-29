@@ -209,7 +209,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const spoken = voiced ?? (asking === null ? null : { kind: "asked" as const, text: asking });
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
-  const dock = dockMode({ state, fresh: start.fresh, chips, away: onLive || veil?.shown === true || ended || stagedNow || introView.shown || chatView.shown });
+  const dock = dockMode({ state, fresh: start.fresh, chips, away: onLive || veil?.shown === true || ended || stagedNow || introView.shown || chatView.shown || (back?.at ?? null) !== null });
   const askOwn = () => {
     player.pause();
     voice?.openPanel("ask");

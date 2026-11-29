@@ -263,6 +263,10 @@ function momentNow(controls: ShowControls | null, shown: Moment | null, live: Li
   return momentOf(controls.show, frame, controls.selection.at(frame.pointIndex), controls.place.at(frame.pointIndex), layout, pageInUse);
 }
 
+const READ_LEAD_MS = 1500;
+const READ_CHARACTER_MS = 45;
+const READ_LIMIT_MS = 9000;
+
 export function ConversationProvider({ recap, children }: { recap: RecapView; children: ReactNode }) {
   const recapId = recap.id;
   const conversation = useMemo(() => new Conversation(), [recapId]);
@@ -440,6 +444,7 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   useEffect(() => {
     const seen = new Map<string, string>();
     const handled = new Set<string>();
+    const timers = new Set<ReturnType<typeof setTimeout>>();
     const check = () => {
       for (const question of conversation.getQuestions()) {
         const before = seen.get(question.id);
@@ -447,11 +452,17 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
         if (question.status !== "done" || question.goOn !== true || question.speech !== undefined || before === undefined || before === "done") continue;
         if (!asked.current.has(question.id) || handled.has(question.id)) continue;
         handled.add(question.id);
-        goOnRef.current();
+        const read = question.answer.trim() === "" ? 0 : Math.min(READ_LIMIT_MS, READ_LEAD_MS + question.answer.length * READ_CHARACTER_MS);
+        if (read === 0) goOnRef.current();
+        else timers.add(setTimeout(() => goOnRef.current(), read));
       }
     };
     check();
-    return conversation.subscribe(check);
+    const stop = conversation.subscribe(check);
+    return () => {
+      stop();
+      for (const timer of timers) clearTimeout(timer);
+    };
   }, [conversation]);
 
   const seek = useCallback((ms: number) => {

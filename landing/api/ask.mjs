@@ -34706,7 +34706,7 @@ var handlers = new Map([
 							"value": ""
 						}, {
 							"kind": "show",
-							"text": "The report, for founders, designers and developers: two requests done, one case never tested.",
+							"text": "The report, for founders, designers and developers: three requests done, one case never tested.",
 							"action": "",
 							"find": "",
 							"role": "",
@@ -34851,7 +34851,16 @@ var handlers = new Map([
 							},
 							{
 								"kind": "say",
-								"text": "You can also just talk to me. Listen to Maya, a founder, watching this recap.",
+								"text": "Stop me any time, by voice or by typing. Ask why something works, ask me to show you something, or ask for a change.",
+								"action": "",
+								"find": "",
+								"role": "",
+								"query": "",
+								"value": ""
+							},
+							{
+								"kind": "say",
+								"text": "Listen to Maya, a founder.",
 								"action": "",
 								"find": "",
 								"role": "",
@@ -35268,7 +35277,7 @@ var handlers = new Map([
 								"mic": true,
 								"chips": true,
 								"wait": {
-									"ms": 25e3,
+									"ms": 2e4,
 									"hint": "Your turn: pick a question, type one, or tap the mic.",
 									"button": "Finish",
 									"ask": true,
@@ -35292,57 +35301,6 @@ var handlers = new Map([
 							"caption": ""
 						},
 						"template": ""
-					},
-					{
-						"title": "Is this a video?",
-						"relatesTo": [],
-						"beats": [
-							{
-								"kind": "do",
-								"text": "No. This is the real app, running in your browser right now.",
-								"action": "goto",
-								"find": "",
-								"role": "",
-								"query": "",
-								"value": "/"
-							},
-							{
-								"kind": "do",
-								"text": "Watch: I search for decaf.",
-								"action": "fill",
-								"find": "placeholder",
-								"role": "",
-								"query": "Search subject, customer or conversation",
-								"value": "decaf"
-							},
-							{
-								"kind": "say",
-								"text": "Your turn: click a ticket. The app is yours until you press play.",
-								"action": "",
-								"find": "",
-								"role": "",
-								"query": "",
-								"value": ""
-							}
-						],
-						"visual": {
-							"kind": "none",
-							"source": "",
-							"caption": ""
-						},
-						"template": "",
-						"ask": "Is this a video?",
-						"then": "wait",
-						"also": [
-							"is it a video",
-							"is this real",
-							"is it real",
-							"is this live",
-							"is it live",
-							"is this a recording",
-							"is it a recording",
-							"video"
-						]
 					},
 					{
 						"title": "Why is one request only partly done?",
@@ -35394,6 +35352,57 @@ var handlers = new Map([
 							"what did it not test",
 							"why only partly done",
 							"what is the gap"
+						]
+					},
+					{
+						"title": "Is this a video?",
+						"relatesTo": [],
+						"beats": [
+							{
+								"kind": "do",
+								"text": "No. This is the real app, running in your browser right now.",
+								"action": "goto",
+								"find": "",
+								"role": "",
+								"query": "",
+								"value": "/"
+							},
+							{
+								"kind": "do",
+								"text": "Watch: I search for decaf.",
+								"action": "fill",
+								"find": "placeholder",
+								"role": "",
+								"query": "Search subject, customer or conversation",
+								"value": "decaf"
+							},
+							{
+								"kind": "say",
+								"text": "Your turn: click a ticket. The app is yours until you press play.",
+								"action": "",
+								"find": "",
+								"role": "",
+								"query": "",
+								"value": ""
+							}
+						],
+						"visual": {
+							"kind": "none",
+							"source": "",
+							"caption": ""
+						},
+						"template": "",
+						"ask": "Is this a video?",
+						"then": "wait",
+						"also": [
+							"is it a video",
+							"is this real",
+							"is it real",
+							"is this live",
+							"is it live",
+							"is this a recording",
+							"is it a recording",
+							"video"
 						]
 					},
 					{
@@ -36107,7 +36116,7 @@ var handlers = new Map([
 				]
 			},
 			"timeline": {
-				"duration": 239835,
+				"duration": 245008,
 				"viewport": {
 					"width": 1280,
 					"height": 800
@@ -36402,83 +36411,83 @@ var handlers = new Map([
 						"beatIndex": 1,
 						"kind": "show",
 						"start": 15892,
-						"end": 21825,
+						"end": 22569,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": 0,
 						"clip": {
-							"file": "1f75df81d917bf2d8f4f7dfceeb4c563c7adfe3f7bda9777f9deae42a05f048a.mp3",
-							"durationMs": 5433,
+							"file": "80a6db0bab704849e929bf89a0e42b589285e8a674a482cd5d1ed828c2e4a726.mp3",
+							"durationMs": 6177,
 							"words": [
 								{
 									"text": "The",
 									"startMs": 0,
-									"endMs": 116
+									"endMs": 128
 								},
 								{
 									"text": "report,",
-									"startMs": 163,
-									"endMs": 592
+									"startMs": 197,
+									"endMs": 650
 								},
 								{
 									"text": "for",
-									"startMs": 639,
-									"endMs": 778
+									"startMs": 685,
+									"endMs": 824
 								},
 								{
 									"text": "founders,",
-									"startMs": 836,
-									"endMs": 1254
+									"startMs": 894,
+									"endMs": 1486
 								},
 								{
 									"text": "designers",
-									"startMs": 1277,
-									"endMs": 1707
+									"startMs": 1567,
+									"endMs": 2136
 								},
 								{
 									"text": "and",
-									"startMs": 1741,
-									"endMs": 1811
+									"startMs": 2206,
+									"endMs": 2334
 								},
 								{
 									"text": "developers:",
-									"startMs": 1846,
-									"endMs": 2543
+									"startMs": 2380,
+									"endMs": 3100
 								},
 								{
-									"text": "two",
-									"startMs": 2786,
-									"endMs": 2949
+									"text": "three",
+									"startMs": 3309,
+									"endMs": 3564
 								},
 								{
 									"text": "requests",
-									"startMs": 3007,
-									"endMs": 3378
+									"startMs": 3622,
+									"endMs": 3971
 								},
 								{
 									"text": "done,",
-									"startMs": 3413,
-									"endMs": 3796
+									"startMs": 4017,
+									"endMs": 4423
 								},
 								{
 									"text": "one",
-									"startMs": 4005,
-									"endMs": 4191
+									"startMs": 4598,
+									"endMs": 4807
 								},
 								{
 									"text": "case",
-									"startMs": 4226,
-									"endMs": 4493
+									"startMs": 4853,
+									"endMs": 5143
 								},
 								{
 									"text": "never",
-									"startMs": 4551,
-									"endMs": 4760
+									"startMs": 5224,
+									"endMs": 5468
 								},
 								{
 									"text": "tested.",
-									"startMs": 4818,
-									"endMs": 5433
+									"startMs": 5526,
+									"endMs": 6176
 								}
 							]
 						}
@@ -36487,8 +36496,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 23825,
-						"end": 27576,
+						"start": 24569,
+						"end": 28320,
 						"snapshotId": 0,
 						"failed": false,
 						"visualStep": null,
@@ -36558,8 +36567,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 27576,
-						"end": 41120,
+						"start": 28320,
+						"end": 41864,
 						"snapshotId": 0,
 						"failed": false,
 						"visualStep": null,
@@ -36659,8 +36668,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 2,
 						"kind": "do",
-						"start": 41120,
-						"end": 45836,
+						"start": 41864,
+						"end": 46580,
 						"snapshotId": 1,
 						"failed": false,
 						"visualStep": null,
@@ -36709,8 +36718,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 3,
 						"kind": "do",
-						"start": 45836,
-						"end": 49786,
+						"start": 46580,
+						"end": 50530,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
@@ -36750,89 +36759,134 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 4,
 						"kind": "say",
-						"start": 49786,
-						"end": 54355,
+						"start": 50530,
+						"end": 57560,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
-							"file": "76cb9339e317a0bdaa122c6e2f157d0fdb03bea7d8986a6162d71672fa4d5e94.mp3",
-							"durationMs": 4319,
+							"file": "73b4fa44f18b7dcdd0bc9219456d6c302369e824c01b3f499121f73be1874531.mp3",
+							"durationMs": 6780,
 							"words": [
 								{
-									"text": "You",
+									"text": "Stop",
 									"startMs": 0,
-									"endMs": 116
-								},
-								{
-									"text": "can",
-									"startMs": 151,
 									"endMs": 255
 								},
 								{
-									"text": "also",
-									"startMs": 313,
-									"endMs": 534
+									"text": "me",
+									"startMs": 302,
+									"endMs": 395
 								},
 								{
-									"text": "just",
-									"startMs": 604,
-									"endMs": 743
+									"text": "any",
+									"startMs": 464,
+									"endMs": 639
 								},
 								{
-									"text": "talk",
-									"startMs": 766,
-									"endMs": 964
+									"text": "time,",
+									"startMs": 697,
+									"endMs": 1056
+								},
+								{
+									"text": "by",
+									"startMs": 1172,
+									"endMs": 1312
+								},
+								{
+									"text": "voice",
+									"startMs": 1393,
+									"endMs": 1672
+								},
+								{
+									"text": "or",
+									"startMs": 1718,
+									"endMs": 1799
+								},
+								{
+									"text": "by",
+									"startMs": 1846,
+									"endMs": 1939
+								},
+								{
+									"text": "typing.",
+									"startMs": 1997,
+									"endMs": 2484
+								},
+								{
+									"text": "Ask",
+									"startMs": 2809,
+									"endMs": 3053
+								},
+								{
+									"text": "why",
+									"startMs": 3111,
+									"endMs": 3227
+								},
+								{
+									"text": "something",
+									"startMs": 3297,
+									"endMs": 3576
+								},
+								{
+									"text": "works,",
+									"startMs": 3622,
+									"endMs": 4063
+								},
+								{
+									"text": "ask",
+									"startMs": 4110,
+									"endMs": 4296
+								},
+								{
+									"text": "me",
+									"startMs": 4354,
+									"endMs": 4412
 								},
 								{
 									"text": "to",
-									"startMs": 1022,
-									"endMs": 1068
+									"startMs": 4446,
+									"endMs": 4493
 								},
 								{
-									"text": "me.",
-									"startMs": 1126,
-									"endMs": 1359
+									"text": "show",
+									"startMs": 4539,
+									"endMs": 4679
 								},
 								{
-									"text": "Listen",
-									"startMs": 1637,
-									"endMs": 1904
+									"text": "you",
+									"startMs": 4737,
+									"endMs": 4806
 								},
 								{
-									"text": "to",
-									"startMs": 1951,
-									"endMs": 2009
+									"text": "something,",
+									"startMs": 4864,
+									"endMs": 5317
 								},
 								{
-									"text": "Maya,",
-									"startMs": 2067,
-									"endMs": 2485
+									"text": "or",
+									"startMs": 5526,
+									"endMs": 5631
+								},
+								{
+									"text": "ask",
+									"startMs": 5689,
+									"endMs": 5851
+								},
+								{
+									"text": "for",
+									"startMs": 5898,
+									"endMs": 6002
 								},
 								{
 									"text": "a",
-									"startMs": 2543,
-									"endMs": 2612
+									"startMs": 6049,
+									"endMs": 6072
 								},
 								{
-									"text": "founder,",
-									"startMs": 2705,
-									"endMs": 3088
-								},
-								{
-									"text": "watching",
-									"startMs": 3123,
-									"endMs": 3460
-								},
-								{
-									"text": "this",
-									"startMs": 3495,
-									"endMs": 3611
-								},
-								{
-									"text": "recap.",
-									"startMs": 3669,
-									"endMs": 4319
+									"text": "change.",
+									"startMs": 6118,
+									"endMs": 6780
 								}
 							]
 						}
@@ -36841,8 +36895,49 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 5,
 						"kind": "say",
-						"start": 54355,
-						"end": 58042,
+						"start": 57560,
+						"end": 59528,
+						"snapshotId": 2,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "ca43cb4586efd04fb23b0b2bbecf457b73fe30a1bd01d39e72ddfacd62392820.mp3",
+							"durationMs": 1718,
+							"words": [
+								{
+									"text": "Listen",
+									"startMs": 0,
+									"endMs": 313
+								},
+								{
+									"text": "to",
+									"startMs": 372,
+									"endMs": 441
+								},
+								{
+									"text": "Maya,",
+									"startMs": 511,
+									"endMs": 871
+								},
+								{
+									"text": "a",
+									"startMs": 906,
+									"endMs": 975
+								},
+								{
+									"text": "founder.",
+									"startMs": 1057,
+									"endMs": 1718
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 6,
+						"kind": "say",
+						"start": 59528,
+						"end": 63215,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
@@ -36917,8 +37012,8 @@ var handlers = new Map([
 						"pointIndex": 3,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 60042,
-						"end": 64814,
+						"start": 65215,
+						"end": 69987,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": null,
@@ -36988,8 +37083,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 66814,
-						"end": 69386,
+						"start": 71987,
+						"end": 74559,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": -1,
@@ -37049,8 +37144,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 69386,
-						"end": 74486,
+						"start": 74559,
+						"end": 79659,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 0,
@@ -37120,8 +37215,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 74486,
-						"end": 77122,
+						"start": 79659,
+						"end": 82295,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 1,
@@ -37176,8 +37271,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 77122,
-						"end": 86158,
+						"start": 82295,
+						"end": 91331,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 1,
@@ -37237,8 +37332,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 4,
 						"kind": "show",
-						"start": 86158,
-						"end": 90698,
+						"start": 91331,
+						"end": 95871,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 2,
@@ -37318,8 +37413,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 5,
 						"kind": "show",
-						"start": 90698,
-						"end": 94867,
+						"start": 95871,
+						"end": 100040,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 3,
@@ -37399,8 +37494,8 @@ var handlers = new Map([
 						"pointIndex": 5,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 96867,
-						"end": 100896,
+						"start": 102040,
+						"end": 106069,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -37480,8 +37575,8 @@ var handlers = new Map([
 						"pointIndex": 5,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 100896,
-						"end": 103514,
+						"start": 106069,
+						"end": 108687,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -37536,8 +37631,8 @@ var handlers = new Map([
 						"pointIndex": 5,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 103514,
-						"end": 104739,
+						"start": 108687,
+						"end": 109912,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -37559,207 +37654,9 @@ var handlers = new Map([
 						"pointIndex": 6,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 104739,
-						"end": 108490,
+						"start": 109912,
+						"end": 114777,
 						"snapshotId": 5,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "9a2f930f3a0c671909311a6e8f21ba8874eb9931efc79e9f8eb6761278a2fb92.mp3",
-							"durationMs": 3251,
-							"words": [
-								{
-									"text": "No.",
-									"startMs": 0,
-									"endMs": 348
-								},
-								{
-									"text": "This",
-									"startMs": 557,
-									"endMs": 731
-								},
-								{
-									"text": "is",
-									"startMs": 789,
-									"endMs": 859
-								},
-								{
-									"text": "the",
-									"startMs": 906,
-									"endMs": 975
-								},
-								{
-									"text": "real",
-									"startMs": 1022,
-									"endMs": 1185
-								},
-								{
-									"text": "app,",
-									"startMs": 1254,
-									"endMs": 1544
-								},
-								{
-									"text": "running",
-									"startMs": 1695,
-									"endMs": 1962
-								},
-								{
-									"text": "in",
-									"startMs": 1997,
-									"endMs": 2044
-								},
-								{
-									"text": "your",
-									"startMs": 2090,
-									"endMs": 2195
-								},
-								{
-									"text": "browser",
-									"startMs": 2218,
-									"endMs": 2555
-								},
-								{
-									"text": "right",
-									"startMs": 2601,
-									"endMs": 2752
-								},
-								{
-									"text": "now.",
-									"startMs": 2787,
-									"endMs": 3251
-								}
-							]
-						}
-					},
-					{
-						"pointIndex": 6,
-						"beatIndex": 1,
-						"kind": "do",
-						"start": 108490,
-						"end": 112820,
-						"snapshotId": 6,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "892d7579f65c1b7a85d9652040fcf86da6e7a67d5d716fe8f1d96a12963026e2.mp3",
-							"durationMs": 1533,
-							"words": [
-								{
-									"text": "Watch:",
-									"startMs": 0,
-									"endMs": 395
-								},
-								{
-									"text": "I",
-									"startMs": 464,
-									"endMs": 511
-								},
-								{
-									"text": "search",
-									"startMs": 592,
-									"endMs": 789
-								},
-								{
-									"text": "for",
-									"startMs": 813,
-									"endMs": 894
-								},
-								{
-									"text": "decaf.",
-									"startMs": 940,
-									"endMs": 1533
-								}
-							]
-						}
-					},
-					{
-						"pointIndex": 6,
-						"beatIndex": 2,
-						"kind": "say",
-						"start": 112820,
-						"end": 116507,
-						"snapshotId": 6,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "f4a850de15681b1d2763e5dcf868929d1a7222c7e908cc814f8422b08a757e19.mp3",
-							"durationMs": 3437,
-							"words": [
-								{
-									"text": "Your",
-									"startMs": 0,
-									"endMs": 197
-								},
-								{
-									"text": "turn:",
-									"startMs": 244,
-									"endMs": 522
-								},
-								{
-									"text": "click",
-									"startMs": 639,
-									"endMs": 848
-								},
-								{
-									"text": "a",
-									"startMs": 882,
-									"endMs": 906
-								},
-								{
-									"text": "ticket.",
-									"startMs": 952,
-									"endMs": 1335
-								},
-								{
-									"text": "The",
-									"startMs": 1381,
-									"endMs": 1497
-								},
-								{
-									"text": "app",
-									"startMs": 1555,
-									"endMs": 1683
-								},
-								{
-									"text": "is",
-									"startMs": 1729,
-									"endMs": 1799
-								},
-								{
-									"text": "yours",
-									"startMs": 1857,
-									"endMs": 2159
-								},
-								{
-									"text": "until",
-									"startMs": 2229,
-									"endMs": 2461
-								},
-								{
-									"text": "you",
-									"startMs": 2519,
-									"endMs": 2589
-								},
-								{
-									"text": "press",
-									"startMs": 2658,
-									"endMs": 2902
-								},
-								{
-									"text": "play.",
-									"startMs": 2948,
-									"endMs": 3436
-								}
-							]
-						}
-					},
-					{
-						"pointIndex": 7,
-						"beatIndex": 0,
-						"kind": "do",
-						"start": 117407,
-						"end": 122272,
-						"snapshotId": 7,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -37835,12 +37732,12 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 7,
+						"pointIndex": 6,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 122272,
-						"end": 126222,
-						"snapshotId": 8,
+						"start": 114777,
+						"end": 118727,
+						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -37906,12 +37803,12 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 7,
+						"pointIndex": 6,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 126222,
-						"end": 132277,
-						"snapshotId": 8,
+						"start": 118727,
+						"end": 124782,
+						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -38027,11 +37924,209 @@ var handlers = new Map([
 						}
 					},
 					{
+						"pointIndex": 7,
+						"beatIndex": 0,
+						"kind": "do",
+						"start": 125682,
+						"end": 129433,
+						"snapshotId": 7,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "9a2f930f3a0c671909311a6e8f21ba8874eb9931efc79e9f8eb6761278a2fb92.mp3",
+							"durationMs": 3251,
+							"words": [
+								{
+									"text": "No.",
+									"startMs": 0,
+									"endMs": 348
+								},
+								{
+									"text": "This",
+									"startMs": 557,
+									"endMs": 731
+								},
+								{
+									"text": "is",
+									"startMs": 789,
+									"endMs": 859
+								},
+								{
+									"text": "the",
+									"startMs": 906,
+									"endMs": 975
+								},
+								{
+									"text": "real",
+									"startMs": 1022,
+									"endMs": 1185
+								},
+								{
+									"text": "app,",
+									"startMs": 1254,
+									"endMs": 1544
+								},
+								{
+									"text": "running",
+									"startMs": 1695,
+									"endMs": 1962
+								},
+								{
+									"text": "in",
+									"startMs": 1997,
+									"endMs": 2044
+								},
+								{
+									"text": "your",
+									"startMs": 2090,
+									"endMs": 2195
+								},
+								{
+									"text": "browser",
+									"startMs": 2218,
+									"endMs": 2555
+								},
+								{
+									"text": "right",
+									"startMs": 2601,
+									"endMs": 2752
+								},
+								{
+									"text": "now.",
+									"startMs": 2787,
+									"endMs": 3251
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 7,
+						"beatIndex": 1,
+						"kind": "do",
+						"start": 129433,
+						"end": 133763,
+						"snapshotId": 8,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "892d7579f65c1b7a85d9652040fcf86da6e7a67d5d716fe8f1d96a12963026e2.mp3",
+							"durationMs": 1533,
+							"words": [
+								{
+									"text": "Watch:",
+									"startMs": 0,
+									"endMs": 395
+								},
+								{
+									"text": "I",
+									"startMs": 464,
+									"endMs": 511
+								},
+								{
+									"text": "search",
+									"startMs": 592,
+									"endMs": 789
+								},
+								{
+									"text": "for",
+									"startMs": 813,
+									"endMs": 894
+								},
+								{
+									"text": "decaf.",
+									"startMs": 940,
+									"endMs": 1533
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 7,
+						"beatIndex": 2,
+						"kind": "say",
+						"start": 133763,
+						"end": 137450,
+						"snapshotId": 8,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "f4a850de15681b1d2763e5dcf868929d1a7222c7e908cc814f8422b08a757e19.mp3",
+							"durationMs": 3437,
+							"words": [
+								{
+									"text": "Your",
+									"startMs": 0,
+									"endMs": 197
+								},
+								{
+									"text": "turn:",
+									"startMs": 244,
+									"endMs": 522
+								},
+								{
+									"text": "click",
+									"startMs": 639,
+									"endMs": 848
+								},
+								{
+									"text": "a",
+									"startMs": 882,
+									"endMs": 906
+								},
+								{
+									"text": "ticket.",
+									"startMs": 952,
+									"endMs": 1335
+								},
+								{
+									"text": "The",
+									"startMs": 1381,
+									"endMs": 1497
+								},
+								{
+									"text": "app",
+									"startMs": 1555,
+									"endMs": 1683
+								},
+								{
+									"text": "is",
+									"startMs": 1729,
+									"endMs": 1799
+								},
+								{
+									"text": "yours",
+									"startMs": 1857,
+									"endMs": 2159
+								},
+								{
+									"text": "until",
+									"startMs": 2229,
+									"endMs": 2461
+								},
+								{
+									"text": "you",
+									"startMs": 2519,
+									"endMs": 2589
+								},
+								{
+									"text": "press",
+									"startMs": 2658,
+									"endMs": 2902
+								},
+								{
+									"text": "play.",
+									"startMs": 2948,
+									"endMs": 3436
+								}
+							]
+						}
+					},
+					{
 						"pointIndex": 8,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 133177,
-						"end": 136788,
+						"start": 138350,
+						"end": 141961,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": 0,
@@ -38101,8 +38196,8 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 136788,
-						"end": 141235,
+						"start": 141961,
+						"end": 146408,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": 1,
@@ -38182,8 +38277,8 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 141235,
-						"end": 145172,
+						"start": 146408,
+						"end": 150345,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": 2,
@@ -38248,8 +38343,8 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 3,
 						"kind": "show",
-						"start": 145172,
-						"end": 148923,
+						"start": 150345,
+						"end": 154096,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": 3,
@@ -38319,8 +38414,8 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 4,
 						"kind": "show",
-						"start": 148923,
-						"end": 154523,
+						"start": 154096,
+						"end": 159696,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": 4,
@@ -38395,8 +38490,8 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 5,
 						"kind": "show",
-						"start": 154523,
-						"end": 159323,
+						"start": 159696,
+						"end": 164496,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": 5,
@@ -38481,8 +38576,8 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 159323,
-						"end": 161291,
+						"start": 164496,
+						"end": 166464,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": 5,
@@ -38527,8 +38622,8 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 162191,
-						"end": 166528,
+						"start": 167364,
+						"end": 171701,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": -1,
@@ -38613,8 +38708,8 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 166528,
-						"end": 171672,
+						"start": 171701,
+						"end": 176845,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": 0,
@@ -38704,8 +38799,8 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 171672,
-						"end": 175469,
+						"start": 176845,
+						"end": 180642,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": 1,
@@ -38775,8 +38870,8 @@ var handlers = new Map([
 						"pointIndex": 10,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 176369,
-						"end": 178494,
+						"start": 181542,
+						"end": 183667,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": 0,
@@ -38821,8 +38916,8 @@ var handlers = new Map([
 						"pointIndex": 10,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 178494,
-						"end": 184427,
+						"start": 183667,
+						"end": 189600,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": 1,
@@ -38932,8 +39027,8 @@ var handlers = new Map([
 						"pointIndex": 11,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 185327,
-						"end": 190082,
+						"start": 190500,
+						"end": 195255,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": null,
@@ -39018,8 +39113,8 @@ var handlers = new Map([
 						"pointIndex": 11,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 190082,
-						"end": 194512,
+						"start": 195255,
+						"end": 199685,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": null,
@@ -39099,8 +39194,8 @@ var handlers = new Map([
 						"pointIndex": 11,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 194512,
-						"end": 196109,
+						"start": 199685,
+						"end": 201282,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": null,
@@ -39135,8 +39230,8 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 197009,
-						"end": 201456,
+						"start": 202182,
+						"end": 206629,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
@@ -39211,8 +39306,8 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 201456,
-						"end": 204725,
+						"start": 206629,
+						"end": 209898,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
@@ -39277,8 +39372,8 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 2,
 						"kind": "do",
-						"start": 204725,
-						"end": 209441,
+						"start": 209898,
+						"end": 214614,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
@@ -39332,8 +39427,8 @@ var handlers = new Map([
 						"pointIndex": 13,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 210341,
-						"end": 214463,
+						"start": 215514,
+						"end": 219636,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
@@ -39398,8 +39493,8 @@ var handlers = new Map([
 						"pointIndex": 13,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 214463,
-						"end": 218413,
+						"start": 219636,
+						"end": 223586,
 						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
@@ -39429,8 +39524,8 @@ var handlers = new Map([
 						"pointIndex": 13,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 218413,
-						"end": 222053,
+						"start": 223586,
+						"end": 227226,
 						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
@@ -39515,8 +39610,8 @@ var handlers = new Map([
 						"pointIndex": 13,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 222053,
-						"end": 226250,
+						"start": 227226,
+						"end": 231423,
 						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
@@ -39606,8 +39701,8 @@ var handlers = new Map([
 						"pointIndex": 14,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 227150,
-						"end": 230790,
+						"start": 232323,
+						"end": 235963,
 						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
@@ -39687,8 +39782,8 @@ var handlers = new Map([
 						"pointIndex": 14,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 230790,
-						"end": 238935,
+						"start": 235963,
+						"end": 244108,
 						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
@@ -39827,62 +39922,62 @@ var handlers = new Map([
 					},
 					{
 						"start": 11927,
-						"end": 23825
+						"end": 24569
 					},
 					{
-						"start": 23825,
-						"end": 60042
+						"start": 24569,
+						"end": 65215
 					},
 					{
-						"start": 60042,
-						"end": 66814
+						"start": 65215,
+						"end": 71987
 					},
 					{
-						"start": 66814,
-						"end": 96867
+						"start": 71987,
+						"end": 102040
 					},
 					{
-						"start": 96867,
-						"end": 104739
+						"start": 102040,
+						"end": 109912
 					},
 					{
-						"start": 104739,
-						"end": 117407
+						"start": 109912,
+						"end": 125682
 					},
 					{
-						"start": 117407,
-						"end": 133177
+						"start": 125682,
+						"end": 138350
 					},
 					{
-						"start": 133177,
-						"end": 162191
+						"start": 138350,
+						"end": 167364
 					},
 					{
-						"start": 162191,
-						"end": 176369
+						"start": 167364,
+						"end": 181542
 					},
 					{
-						"start": 176369,
-						"end": 185327
+						"start": 181542,
+						"end": 190500
 					},
 					{
-						"start": 185327,
-						"end": 197009
+						"start": 190500,
+						"end": 202182
 					},
 					{
-						"start": 197009,
-						"end": 210341
+						"start": 202182,
+						"end": 215514
 					},
 					{
-						"start": 210341,
-						"end": 227150
+						"start": 215514,
+						"end": 232323
 					},
 					{
-						"start": 227150,
-						"end": 239835
+						"start": 232323,
+						"end": 245008
 					}
 				],
-				"main": 104739
+				"main": 109912
 			},
 			"failures": [],
 			"snapshots": [
@@ -39891,7 +39986,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 0,
 					"file": "0000.png",
-					"url": "http://127.0.0.1:41295/",
+					"url": "http://127.0.0.1:37131/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -39902,7 +39997,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 2,
 					"file": "0001.png",
-					"url": "http://127.0.0.1:41295/tickets/1054",
+					"url": "http://127.0.0.1:37131/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -39912,7 +40007,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0001-before.png",
-						"url": "http://127.0.0.1:41295/"
+						"url": "http://127.0.0.1:37131/"
 					},
 					"scroll": {
 						"from": 0,
@@ -39931,7 +40026,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 3,
 					"file": "0002.png",
-					"url": "http://127.0.0.1:41295/",
+					"url": "http://127.0.0.1:37131/",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -39941,7 +40036,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0002-before.png",
-						"url": "http://127.0.0.1:41295/tickets/1054"
+						"url": "http://127.0.0.1:37131/tickets/1054"
 					},
 					"scroll": null
 				},
@@ -39950,7 +40045,7 @@ var handlers = new Map([
 					"pointIndex": 3,
 					"beatIndex": 0,
 					"file": "0003.png",
-					"url": "http://127.0.0.1:41295/",
+					"url": "http://127.0.0.1:37131/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -39961,7 +40056,7 @@ var handlers = new Map([
 					"pointIndex": 5,
 					"beatIndex": 0,
 					"file": "0004.png",
-					"url": "http://127.0.0.1:41295/",
+					"url": "http://127.0.0.1:37131/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -39972,7 +40067,7 @@ var handlers = new Map([
 					"pointIndex": 6,
 					"beatIndex": 0,
 					"file": "0005.png",
-					"url": "http://127.0.0.1:41295/",
+					"url": "http://127.0.0.1:37131/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -39983,17 +40078,17 @@ var handlers = new Map([
 					"pointIndex": 6,
 					"beatIndex": 1,
 					"file": "0006.png",
-					"url": "http://127.0.0.1:41295/?q=decaf",
+					"url": "http://127.0.0.1:37131/?overdue=1",
 					"status": 200,
 					"box": {
-						"x": 68,
-						"y": 164.6875,
-						"width": 1008,
-						"height": 42.5
+						"x": 436.328125,
+						"y": 221.1875,
+						"width": 101.890625,
+						"height": 36.5
 					},
 					"before": {
 						"file": "0006-before.png",
-						"url": "http://127.0.0.1:41295/"
+						"url": "http://127.0.0.1:37131/"
 					},
 					"scroll": null
 				},
@@ -40002,7 +40097,7 @@ var handlers = new Map([
 					"pointIndex": 7,
 					"beatIndex": 0,
 					"file": "0007.png",
-					"url": "http://127.0.0.1:41295/",
+					"url": "http://127.0.0.1:37131/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40013,17 +40108,17 @@ var handlers = new Map([
 					"pointIndex": 7,
 					"beatIndex": 1,
 					"file": "0008.png",
-					"url": "http://127.0.0.1:41295/?overdue=1",
+					"url": "http://127.0.0.1:37131/?q=decaf",
 					"status": 200,
 					"box": {
-						"x": 436.328125,
-						"y": 221.1875,
-						"width": 101.890625,
-						"height": 36.5
+						"x": 68,
+						"y": 164.6875,
+						"width": 1008,
+						"height": 42.5
 					},
 					"before": {
 						"file": "0008-before.png",
-						"url": "http://127.0.0.1:41295/"
+						"url": "http://127.0.0.1:37131/"
 					},
 					"scroll": null
 				},
@@ -40032,7 +40127,7 @@ var handlers = new Map([
 					"pointIndex": 12,
 					"beatIndex": 0,
 					"file": "0009.png",
-					"url": "http://127.0.0.1:41295/",
+					"url": "http://127.0.0.1:37131/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40043,7 +40138,7 @@ var handlers = new Map([
 					"pointIndex": 12,
 					"beatIndex": 2,
 					"file": "0010.png",
-					"url": "http://127.0.0.1:41295/tickets/1054",
+					"url": "http://127.0.0.1:37131/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -40053,7 +40148,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0010-before.png",
-						"url": "http://127.0.0.1:41295/"
+						"url": "http://127.0.0.1:37131/"
 					},
 					"scroll": {
 						"from": 0,
@@ -40072,7 +40167,7 @@ var handlers = new Map([
 					"pointIndex": 13,
 					"beatIndex": 0,
 					"file": "0011.png",
-					"url": "http://127.0.0.1:41295/",
+					"url": "http://127.0.0.1:37131/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40083,7 +40178,7 @@ var handlers = new Map([
 					"pointIndex": 13,
 					"beatIndex": 1,
 					"file": "0012.png",
-					"url": "http://127.0.0.1:41295/",
+					"url": "http://127.0.0.1:37131/",
 					"status": 200,
 					"box": {
 						"x": 339.515625,
@@ -40093,7 +40188,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0012-before.png",
-						"url": "http://127.0.0.1:41295/"
+						"url": "http://127.0.0.1:37131/"
 					},
 					"scroll": null
 				}

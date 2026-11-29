@@ -239,7 +239,7 @@
         },
         {
           "show": 0,
-          "text": "The report, for founders, designers and developers: two requests done, one case never tested."
+          "text": "The report, for founders, designers and developers: three requests done, one case never tested."
         }
       ]
     },
@@ -277,7 +277,10 @@
           "text": "And back to the inbox."
         },
         {
-          "say": "You can also just talk to me. Listen to Maya, a founder, watching this recap."
+          "say": "Stop me any time, by voice or by typing. Ask why something works, ask me to show you something, or ask for a change."
+        },
+        {
+          "say": "Listen to Maya, a founder."
         },
         {
           "viewer": "What happens if I search for refund?",
@@ -629,7 +632,7 @@
           "mic": true,
           "chips": true,
           "wait": {
-            "ms": 25000,
+            "ms": 20000,
             "ask": true,
             "hint": "Your turn: pick a question, type one, or tap the mic.",
             "button": "Finish"
@@ -638,37 +641,6 @@
         {
           "say": "That's recapp.",
           "outro": true
-        }
-      ]
-    },
-    {
-      "title": "Is this a video?",
-      "ask": "Is this a video?",
-      "then": "wait",
-      "also": [
-        "is it a video",
-        "is this real",
-        "is it real",
-        "is this live",
-        "is it live",
-        "is this a recording",
-        "is it a recording",
-        "video"
-      ],
-      "beats": [
-        {
-          "goto": "/",
-          "text": "No. This is the real app, running in your browser right now."
-        },
-        {
-          "fill": {
-            "placeholder": "Search subject, customer or conversation"
-          },
-          "value": "decaf",
-          "text": "Watch: I search for decaf."
-        },
-        {
-          "say": "Your turn: click a ticket. The app is yours until you press play."
         }
       ]
     },
@@ -700,6 +672,37 @@
         },
         {
           "say": "But Claude Code never tried a ticket exactly at its time limit. So I report that part as open, not done."
+        }
+      ]
+    },
+    {
+      "title": "Is this a video?",
+      "ask": "Is this a video?",
+      "then": "wait",
+      "also": [
+        "is it a video",
+        "is this real",
+        "is it real",
+        "is this live",
+        "is it live",
+        "is this a recording",
+        "is it a recording",
+        "video"
+      ],
+      "beats": [
+        {
+          "goto": "/",
+          "text": "No. This is the real app, running in your browser right now."
+        },
+        {
+          "fill": {
+            "placeholder": "Search subject, customer or conversation"
+          },
+          "value": "decaf",
+          "text": "Watch: I search for decaf."
+        },
+        {
+          "say": "Your turn: click a ticket. The app is yours until you press play."
         }
       ]
     },

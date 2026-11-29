@@ -26,7 +26,7 @@ export function waitAt(spots: readonly WaitSpot[], time: number): WaitSpot | nul
 }
 
 export function shouldStop(spot: WaitSpot | null, time: number, playing: boolean, handled: number | null): boolean {
-  return spot !== null && playing && time >= spot.pauseAt && handled !== spot.segmentIndex;
+  return spot !== null && playing && time >= spot.pauseAt && (handled !== spot.segmentIndex || spot.wait.ask);
 }
 
 export function stillHandled(spots: readonly WaitSpot[], handled: number | null, time: number): number | null {
