@@ -18,6 +18,13 @@ export interface FunctionsOptions {
   repoRoot: string;
   outDir: string;
   knowledge?: string[];
+  also?: OtherRecap[];
+}
+
+export interface OtherRecap {
+  home: string;
+  recapId: string;
+  knowledge: string[];
 }
 
 export interface FunctionData {
@@ -87,10 +94,25 @@ function entry(code: string): Plugin {
   };
 }
 
-async function bundle(name: keyof typeof HANDLERS, data: unknown, outDir: string): Promise<string> {
+const PICKS = {
+  ask: "async (request) => { try { const body = await request.clone().json(); return typeof body?.recapId === \"string\" ? body.recapId : null; } catch { return null; } }",
+  transcribe: "async (request) => new URL(request.url, \"http://localhost\").searchParams.get(\"recap\")",
+} as const;
+
+function handlerCode(name: keyof typeof HANDLERS, data: unknown[]): string {
   const handler = HANDLERS[name];
   const module = fileURLToPath(new URL(handler.module, import.meta.url));
-  const code = `import { ${handler.factory} } from ${JSON.stringify(module)};\nexport default ${handler.factory}(${JSON.stringify(data)});\n`;
+  const imported = `import { ${handler.factory} } from ${JSON.stringify(module)};\n`;
+  if (data.length === 1) return `${imported}export default ${handler.factory}(${JSON.stringify(data[0])});\n`;
+  return `${imported}const handlers = new Map(${JSON.stringify(data)}.map((data) => [data.recapId, ${handler.factory}(data)]));
+const first = handlers.values().next().value;
+const pick = ${PICKS[name]};
+export default { fetch: async (request) => (handlers.get(await pick(request)) ?? first).fetch(request) };
+`;
+}
+
+async function bundle(name: keyof typeof HANDLERS, data: unknown[], outDir: string): Promise<string> {
+  const code = handlerCode(name, data);
   await build({
     configFile: false,
     envDir: false,
@@ -116,7 +138,10 @@ async function bundle(name: keyof typeof HANDLERS, data: unknown, outDir: string
 }
 
 export async function buildFunctions(options: FunctionsOptions): Promise<string[]> {
-  const data = await functionData(options);
+  const main = await functionData(options);
+  const others = [];
+  for (const other of options.also ?? []) others.push(await functionData({ home: other.home, recapId: other.recapId, repoRoot: options.repoRoot, knowledge: other.knowledge }));
+  const all = [main, ...others];
   const outDir = resolve(options.outDir);
-  return [await bundle("ask", data.ask, outDir), await bundle("transcribe", data.transcribe, outDir)];
+  return [await bundle("ask", all.map((data) => data.ask), outDir), await bundle("transcribe", all.map((data) => data.transcribe), outDir)];
 }

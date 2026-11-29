@@ -378,3 +378,39 @@ test("answers to questions follow the show, and their fields and the new beat fl
   const timeline = buildTimeline({ points }, [], []);
   assert.equal(timeline.main, timeline.points[2]?.start);
 });
+
+function withPoints(points: unknown[]): unknown {
+  return {
+    language: "English",
+    requests: ["Show me"],
+    product: { start: "node serve.js", url: "http://127.0.0.1:4000/", portEnv: "PORT" },
+    brief: { title: "T", summary: "S", items: [], decisions: [], questions: [], risks: [] },
+    points,
+  };
+}
+
+const PICTURE = { template: "flow", data: { title: "Two", nodes: [{ id: "a", kind: "service", label: "A" }, { id: "b", kind: "service", label: "B" }], edges: [{ from: "a", to: "b" }] }, steps: [{ send: [{ path: ["a", "b"] }] }] };
+
+test("an intro can offer roles, one of them this show, and the show keeps them", () => {
+  const roles = [{ label: "I build it", demo: "a6326ef1" }, { label: "I run the business", demo: null }];
+  const tour = parseTour(withPoints([{ title: "Hi", intro: true, roles, beats: [{ say: "Hi." }] }, { title: "Page", beats: [{ goto: "/", text: "Open" }] }]));
+  assert.deepEqual(tour.points[0]?.roles, roles);
+  assert.throws(() => parseTour(withPoints([{ title: "Hi", intro: true, roles: [{ label: "Me", demo: null }, { label: "You", demo: null }], beats: [{ say: "Hi." }] }, { title: "Page", beats: [{ goto: "/", text: "Open" }] }])), /exactly one role/);
+  assert.throws(() => parseTour(withPoints([{ title: "Hi", intro: true, roles: [{ label: "Me", demo: null }, { label: "You", demo: "zz" }], beats: [{ say: "Hi." }] }, { title: "Page", beats: [{ goto: "/", text: "Open" }] }])), /8-character id/);
+  assert.throws(() => parseTour(withPoints([{ title: "Page", roles, beats: [{ goto: "/", text: "Open" }] }])), /only be offered by the intro/);
+});
+
+test("parts of a visual can link to other points of the show", () => {
+  const tour = parseTour(withPoints([{ title: "Picture", visual: PICTURE, links: { a: 1 }, beats: [{ show: 0, text: "A sends to B" }] }, { title: "Page", beats: [{ goto: "/", text: "Open" }] }]));
+  assert.deepEqual(tour.points[0]?.links, { a: 1 });
+  assert.throws(() => parseTour(withPoints([{ title: "Picture", visual: PICTURE, links: { a: 5 }, beats: [{ show: 0, text: "A sends to B" }] }, { title: "Page", beats: [{ goto: "/", text: "Open" }] }])), /another point/);
+  assert.throws(() => parseTour(withPoints([{ title: "Page", links: { a: 0 }, beats: [{ goto: "/", text: "Open" }] }])), /needs a visual/);
+});
+
+test("a beat can put a chip over the stage, and an empty chip takes it away", () => {
+  assert.equal(beatOf({ say: "Look.", chip: "Live app" }, "b").chip, "Live app");
+  assert.equal(beatOf({ goto: "/", text: "Open", chip: "" }, "b").chip, "");
+  assert.throws(() => beatOf({ say: "Look.", chip: 3 }, "b"), /chip/);
+  assert.deepEqual(beatOf({ say: "It's a refund.", question: "Bank dispute", asker: "Maya clicked" }, "b").asker, "Maya clicked");
+  assert.throws(() => beatOf({ say: "Look.", asker: "Maya asks" }, "b"), /needs a "question"/);
+});

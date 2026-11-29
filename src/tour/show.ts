@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import type { UserRequest } from "../agents/types.js";
 import type { BriefAnswer } from "../pipeline/brief.js";
-import { CHAT_LOOKS, CHAT_PHASES, type ActionName, type AnswerEnd, type Beat, type ChatLook, type ChatPhase, type ChatScene, type FindBy, type SceneVisual, type ShowAnswer } from "../presentation.js";
+import { CHAT_LOOKS, CHAT_PHASES, type ActionName, type AnswerEnd, type Beat, type ChatLook, type ChatPhase, type ChatScene, type FindBy, type Role, type SceneVisual, type ShowAnswer } from "../presentation.js";
+import { beatCues, checkLinks, pointCues } from "./cues.js";
 import type { Brief } from "../recap.js";
 import type { Hands } from "../presentation.js";
 import { handsFrom, handsProblem, turnFrom, turnProblem } from "../turns.js";
@@ -22,6 +23,8 @@ export interface TourPoint {
   then?: AnswerEnd;
   chat?: ChatScene;
   tag?: string;
+  roles?: Role[];
+  links?: Record<string, number>;
 }
 
 export type TourBrief = Omit<Brief, "run" | "demo"> & { install: string; notes: string };
@@ -97,6 +100,10 @@ function card(beat: Raw, where: string): { card?: string } {
 }
 
 export function beatOf(raw: unknown, where: string): Beat {
+  return { ...plainBeatOf(raw, where), ...beatCues(record(raw, where), where) };
+}
+
+function plainBeatOf(raw: unknown, where: string): Beat {
   const beat = record(raw, where);
   if ("ask" in beat) {
     if ("say" in beat) throw new TourError(`${where} both asks and says: a question of the viewer is its own beat`);
@@ -206,11 +213,12 @@ function pointOf(raw: unknown, index: number): TourPoint {
     if (after >= 0) throw new TourError(`${where}.beats[${after}] follows the outro, but the outro must be the last beats of the show`);
   }
   const phased = beats.findIndex((beat) => beat.chat !== undefined);
+  const cues = pointCues(point, where, visual !== null);
   if (point.intro === undefined || point.intro === false) {
     if (muted >= 0) throw new TourError(`${where}.beats[${muted}] is muted, but only the lines of an intro can be`);
     if (point.chat !== undefined) throw new TourError(`${where} has a chat, but only an intro can`);
     if (phased >= 0) throw new TourError(`${where}.beats[${phased}] moves the chat, but only an intro has one`);
-    return { title, beats, visual, ...tagged };
+    return { title, beats, visual, ...tagged, ...cues };
   }
   if (point.intro !== true) throw new TourError(`${where}.intro must be true or left out`);
   if (index !== 0) throw new TourError(`${where} is an intro, but only the first point of the show may be one`);
@@ -219,14 +227,14 @@ function pointOf(raw: unknown, index: number): TourPoint {
   if (other >= 0) throw new TourError(`${where}.beats[${other}] is not a "say" beat, but an intro only speaks: give it "say" beats alone`);
   if (point.chat === undefined) {
     if (phased >= 0) throw new TourError(`${where}.beats[${phased}] moves the chat, but the intro has none`);
-    return { title, beats, visual, intro: true };
+    return { title, beats, visual, intro: true, ...cues };
   }
   const chat = chatOf(point.chat, `${where}.chat`);
   if (phased < 0) throw new TourError(`${where} has a chat, so its beats must say which part of it they play with "chat"`);
   const order = beats.map((beat) => CHAT_PHASES.indexOf(beat.chat ?? "ask"));
   const back = order.findIndex((place, at) => at > 0 && place < (order[at - 1] ?? 0));
   if (back >= 0) throw new TourError(`${where}.beats[${back}] goes back in the chat: its parts play in the order ${CHAT_PHASES.join(", ")}`);
-  return { title, beats, visual, intro: true, chat };
+  return { title, beats, visual, intro: true, chat, ...cues };
 }
 
 function briefOf(raw: unknown): TourBrief {
@@ -266,6 +274,7 @@ export function parseTour(raw: unknown): Tour {
   const late = points.findIndex((point, index) => index > mainCount && point.ask === undefined);
   if (late >= 0) throw new TourError(`points[${late}] follows the answers to questions, but the answers must be the last points, after the show`);
   if (mainCount === 1 && points[0]?.intro) throw new TourError("points[0] is an intro, so the show needs at least one point after it");
+  checkLinks(points);
   const early = points.findIndex((point, index) => index < mainCount - 1 && point.beats.some((beat) => beat.outro));
   if (early >= 0) throw new TourError(`points[${early}] has beats of the outro, but only the last point of the show may end with an outro`);
   const requests = texts(tour.requests, "requests");
@@ -328,6 +337,8 @@ export function showAnswer(tour: Tour): ShowAnswer {
       ...(point.ask !== undefined ? { ask: point.ask, then: point.then ?? "back", ...(point.also ? { also: [...point.also] } : {}) } : {}),
       ...(point.intro && point.chat ? { chat: point.chat } : {}),
       ...(point.tag ? { tag: point.tag } : {}),
+      ...(point.roles ? { roles: point.roles.map((role) => ({ ...role })) } : {}),
+      ...(point.links ? { links: { ...point.links } } : {}),
     })),
     visuals: tour.points.flatMap((point, index) =>
       point.visual ? [{ point: index + 1, template: point.visual.template, data: point.visual.data, steps: point.visual.steps, beats: point.beats.map((beat) => ({ ...beat, step: beat.step ?? 0 })) }] : [],

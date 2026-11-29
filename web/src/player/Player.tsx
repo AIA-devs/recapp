@@ -20,7 +20,8 @@ import { Captions, type CaptionLine } from "./Captions";
 import { Chrome } from "./Chrome";
 import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
-import { noticeEnded, useEmbedStart, useEndedNotice } from "./embed";
+import { RolePicker, StageCues, TypeQuestion, useRolePick } from "./Cues";
+import { autoplayAsked, noticeEnded, useEmbedStart, useEndedNotice } from "./embed";
 import { AskChips, AskDock, useAnswers, useLeaveAnswer } from "./Answers";
 import { useShowNotes } from "./ShowNotes";
 import { EndCard } from "./EndCard";
@@ -114,7 +115,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     if (taken && !wasTaken.current) controls?.stage.set(null);
     wasTaken.current = taken;
   }, [taken, controls]);
-  const start = useEmbedStart(embed, controls?.player ?? null, state.status);
+  const start = useEmbedStart(embed, controls?.player ?? null, state.status, autoplayAsked());
   const outro = useMemo(() => (show ? outroOf(show) : null), [show]);
   useEndedNotice(embed && answers.length === 0, state.status, outro ? OUTRO_HOLD_MS : 0);
   const outroView = useMemo(() => outroAt(outro, state.time), [outro, state.time]);
@@ -156,6 +157,10 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
 
   const chatIntro = useMemo(() => (show ? chatIntroOf(show) : null), [show]);
   const chatView = useMemo(() => (begun ? chatAt(chatIntro, state.time) : NO_CHAT), [chatIntro, state.time, begun]);
+  const roles = useRolePick(show?.points ?? [], intro, state.time, { loading, started: begun }, () => {
+    if (start.fresh) start.play();
+    else if (controls && controls.player.getState().status !== "playing") controls.player.play();
+  });
 
   const jumpTo = (time: number | null) => {
     if (!controls || time === null) return;
@@ -165,7 +170,12 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   };
   const skipIntro = () => jumpTo(introView.skipTo);
 
-  const introScreen = <IntroScreen view={introView} loading={controls ? loadingView(controls.images, controls.recordings) : null} onToggle={() => toggleShow.current()} onSkip={skipIntro} />;
+  const introScreen = (
+    <>
+      <IntroScreen view={introView} loading={controls ? loadingView(controls.images, controls.recordings) : null} onToggle={() => toggleShow.current()} onSkip={skipIntro} />
+      {introView.shown && <RolePicker pick={roles.pick} onRole={roles.choose} />}
+    </>
+  );
   if (!controls || !moment || !marks) {
     return (
       <section className="player" data-testid="player" data-status="loading" aria-label="Show">
@@ -246,6 +256,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             {tag !== null && <StageTag text={tag} />}
             {beatNow?.asked && !onLive && <AskedBubble text={beatNow.text} share={frame.progress} />}
             {beatNow?.card && !onLive && <ChangeCard text={beatNow.card} agent={chatIntro?.scene.agent ?? "the agent"} />}
+            <StageCues beats={controls.show.points[frame.pointIndex]?.beats} beatIndex={frame.beatIndex} hidden={onLive || ended || introView.shown} />
           </>
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} shown={layout === "browser"} />}
@@ -293,6 +304,16 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             <>
               <Position time={shown.time} duration={shown.length} current={current} />
               <NarratedSound player={player} recordings={controls.recordings} state={state} away={away} />
+              <TypeQuestion
+                onType={
+                  voice && embed && !ended
+                    ? () => {
+                        player.pause();
+                        voice.openPanel("ask");
+                      }
+                    : null
+                }
+              />
             </>
           }
         >

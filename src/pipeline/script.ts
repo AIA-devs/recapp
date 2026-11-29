@@ -85,6 +85,8 @@ export function writtenShow(answer: ShowAnswer): Presentation {
       ...(typeof point.ask === "string" ? { ask: point.ask, then: point.then ?? "back", ...(point.also ? { also: [...point.also] } : {}) } : {}),
       ...(point.intro === true && point.chat ? { chat: point.chat } : {}),
       ...(typeof point.tag === "string" && point.tag.trim() !== "" ? { tag: point.tag.trim() } : {}),
+      ...(point.roles && point.roles.length > 0 ? { roles: point.roles.map((role) => ({ ...role })) } : {}),
+      ...(point.links && Object.keys(point.links).length > 0 ? { links: { ...point.links } } : {}),
     })),
   };
 }

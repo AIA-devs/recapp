@@ -157,6 +157,12 @@ function text(value: unknown): string {
 
 export function normalBeat(raw: unknown): Beat {
   const beat = isRecord(raw) ? raw : {};
+  const chip = typeof beat.chip === "string" ? { chip: beat.chip } : {};
+  const question = typeof beat.question === "string" && beat.question.trim() !== "" ? { question: beat.question, ...(typeof beat.asker === "string" ? { asker: beat.asker } : {}) } : {};
+  return { ...plainBeat(beat), ...chip, ...question };
+}
+
+function plainBeat(beat: Record<string, unknown>): Beat {
   const kind = beat.kind === "do" || beat.kind === "show" ? beat.kind : "say";
   if (kind === "show") {
     const step = typeof beat.step === "number" && Number.isFinite(beat.step) ? beat.step : -1;

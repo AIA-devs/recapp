@@ -67,6 +67,14 @@ export interface Beat {
   chat?: ChatPhase;
   hold?: number;
   card?: string;
+  chip?: string;
+  question?: string;
+  asker?: string;
+}
+
+export interface Role {
+  label: string;
+  demo: string | null;
 }
 
 export type AnswerEnd = "back" | "wait" | "install";
@@ -101,6 +109,8 @@ export interface Point {
   then?: AnswerEnd;
   chat?: ChatScene;
   tag?: string;
+  roles?: Role[];
+  links?: Record<string, number>;
 }
 
 export interface Presentation {
