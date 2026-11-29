@@ -14,6 +14,7 @@ import type { SpokenWord } from "../voice/types.js";
 import { libraryDescribe } from "../ask/visual.js";
 import { keptOwnLines, guideTexts } from "../voice/own.js";
 import { THINKING_LINES } from "../voice/thinking.js";
+import { turnTexts } from "../turns.js";
 import { BRIDGE_FILE, LINES_FILE, DATA_FOLDER, DEMO_FOLDER, LIBRARY_PATH, RECAP_FILE, SNAPSHOTS_FOLDER, VOICE_FOLDER } from "./static/paths.js";
 import type { Rewrite } from "./serve.js";
 
@@ -201,7 +202,7 @@ export async function ownLines(home: string, recap: Recap): Promise<OwnLines> {
     }
   };
   await take(THINKING_LINES, found.thinking);
-  await take(guideTexts(recap.presentation, await libraryDescribe()), found.guide);
+  await take([...new Set([...guideTexts(recap.presentation, await libraryDescribe()), ...turnTexts(recap.presentation)])], found.guide);
   return found;
 }
 

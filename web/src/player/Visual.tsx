@@ -7,6 +7,7 @@ import { takeAhead } from "./aheadVisual";
 import { loadLibrary, type LibrarySelection, type MountedVisual } from "./library";
 import { useReturnPoint } from "./ReturnToShow";
 import { useShowControls } from "./ShowProvider";
+import { turnHub } from "./turnHub";
 import { useScheme } from "./useScheme";
 
 type DrawState = "loading" | "drawn" | "failed";
@@ -93,7 +94,7 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
         if (pointRef.current) pointRef.current.leave(player.getState().time);
         else player.pause();
       } else if (effect.type === "say") {
-        guideRef.current?.say(effect.text, effect.pointIndex, effect.target);
+        if (!turnHub.quietGuide) guideRef.current?.say(effect.text, effect.pointIndex, effect.target);
       } else {
         const drawn = mounted.current;
         const back = () => {

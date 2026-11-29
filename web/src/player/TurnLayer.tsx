@@ -1,0 +1,454 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import type { Box, Hands, TurnExpect } from "../../../src/presentation.js";
+import { VIEWPORT } from "../../../src/presentation.js";
+import { questionMatches } from "../../../src/turns.js";
+import { EXPECT_LABELS, forgottenTurns, placeMatches, resumeAfterTurn, turnStillOpen, turnWindows, waitLeft, type TurnWindow } from "../../../src/player/turns.js";
+import { useConversation } from "../ask/ConversationProvider";
+import { useChangesState } from "../changes/ChangesProvider";
+import { useLive, useLiveEngine } from "../live/LiveProvider";
+import { useVoice } from "../voice/VoiceProvider";
+import { keepFocus } from "./focus";
+import { useReturnPoint } from "./ReturnToShow";
+import { useMoment, useShowControls } from "./ShowProvider";
+import { turnHub } from "./turnHub";
+import "./turns.css";
+
+const NO_HANDS: Hands = {};
+
+function noSubscription(): () => void {
+  return () => {};
+}
+
+function percent(value: number): string {
+  return `${(value * 100).toFixed(3)}%`;
+}
+
+export interface TurnRing {
+  box: Box | null;
+  mark: string | null;
+}
+
+class RingStore {
+  private ring: TurnRing | null = null;
+  private readonly listeners = new Set<() => void>();
+  readonly get = (): TurnRing | null => this.ring;
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+  set(ring: TurnRing | null): void {
+    if (ring?.box === this.ring?.box && ring?.mark === this.ring?.mark) return;
+    this.ring = ring;
+    for (const listener of [...this.listeners]) listener();
+  }
+}
+
+export const turnRing = new RingStore();
+
+function marked(mark: string): Box | null {
+  const frame = document.querySelector<HTMLIFrameElement>('[data-testid="live-embed"]');
+  try {
+    const element = frame?.contentDocument?.querySelector(mark);
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= VIEWPORT.height) return null;
+    return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+  } catch {
+    return null;
+  }
+}
+
+export function TurnRingView() {
+  const ring = useSyncExternalStore(turnRing.subscribe, turnRing.get);
+  const [found, setFound] = useState<Box | null>(null);
+  const mark = ring?.mark ?? null;
+  useEffect(() => {
+    setFound(null);
+    if (!mark) return;
+    const look = () => setFound((before) => {
+      const now = marked(mark);
+      return now && before && now.x === before.x && now.y === before.y && now.width === before.width && now.height === before.height ? before : now;
+    });
+    look();
+    const timer = setInterval(look, 400);
+    return () => clearInterval(timer);
+  }, [mark]);
+  const box = mark ? found : (ring?.box ?? null);
+  if (!box) return null;
+  const pad = 6;
+  return (
+    <div
+      className="turn-ring"
+      data-testid="turn-ring"
+      aria-hidden="true"
+      style={{
+        left: percent((box.x - pad) / VIEWPORT.width),
+        top: percent((box.y - pad) / VIEWPORT.height),
+        width: percent((box.width + 2 * pad) / VIEWPORT.width),
+        height: percent((box.height + 2 * pad) / VIEWPORT.height),
+      }}
+    />
+  );
+}
+
+function openable(data: unknown): boolean {
+  const nodes = (data as { nodes?: unknown } | null)?.nodes;
+  return Array.isArray(nodes) && nodes.some((node) => typeof node === "object" && node !== null && "inside" in node);
+}
+
+export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; onPage: boolean }) {
+  const controls = useShowControls();
+  const moment = useMoment();
+  const engine = useLiveEngine();
+  const live = useLive();
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  const point = useReturnPoint();
+  const voice = useVoice();
+  const conversation = useConversation();
+  const changes = useChangesState();
+  const show = controls?.show ?? null;
+  const settings = hands ?? NO_HANDS;
+  const windows = useMemo(() => (show ? turnWindows(show.timeline, show.points) : []), [show]);
+  const [done, setDone] = useState<ReadonlySet<string>>(() => new Set());
+  const doneRef = useRef(done);
+  const [reacting, setReacting] = useState<string | null>(null);
+  const [tried, setTried] = useState<ReadonlySet<TurnExpect>>(() => new Set());
+  const triedRef = useRef(tried);
+  const [draft, setDraft] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const time = moment?.state.time ?? 0;
+  const pointIndex = moment?.frame.pointIndex ?? 0;
+  const active = turnStillOpen(windows, time);
+  const open = active && !done.has(active.key) ? active : null;
+  const late = open !== null && time >= open.end;
+  const [said, setSaid] = useState<{ key: string; text: string; change: boolean } | null>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const pointRef = useRef(pointIndex);
+  pointRef.current = pointIndex;
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+  const guide = voice?.guide ?? null;
+  const guideRef = useRef(guide);
+  guideRef.current = guide;
+
+  const markDone = (key: string, on: boolean) => {
+    const next = new Set(doneRef.current);
+    if (on) next.add(key);
+    else next.delete(key);
+    doneRef.current = next;
+    setDone(next);
+  };
+
+  const tick = (expect: TurnExpect) => {
+    if (triedRef.current.has(expect)) return;
+    const next = new Set(triedRef.current).add(expect);
+    triedRef.current = next;
+    setTried(next);
+    const line = expect === "page" || expect === "open" ? settings.tried?.[expect] : undefined;
+    const busy = (openRef.current !== null && openRef.current.turn.free !== true) || reactingRef.current !== null;
+    if (line && !busy && settings.checklist?.includes(expect)) guideRef.current?.sayLine(line, () => {});
+  };
+  const tickRef = useRef(tick);
+  tickRef.current = tick;
+  const reactingRef = useRef(reacting);
+  reactingRef.current = reacting;
+
+  const act = (window: TurnWindow, spoken: boolean, answer: string | null = null) => {
+    if (doneRef.current.has(window.key) || !controls) return;
+    if (window.turn.free) {
+      if (answer !== null && !spoken)
+        guideRef.current?.sayLine(answer, () => {
+          point?.forget();
+          controls.player.play();
+        });
+      return;
+    }
+    markDone(window.key, true);
+    tickRef.current(window.turn.expect);
+    if (spoken) return;
+    const player = controls.player;
+    if (player.getState().status === "playing") player.pause();
+    setReacting(window.key);
+    let prepared = false;
+    const prepare = () => {
+      if (prepared || window.turn.expect !== "page") return;
+      prepared = true;
+      if (point && point.get() !== null) point.seek(window.resume);
+      liveRef.current?.showSnapshots();
+    };
+    const timer = window.turn.expect === "page" ? setTimeout(prepare, 2500) : null;
+    const goOn = () => {
+      if (timer) clearTimeout(timer);
+      prepare();
+      setReacting((current) => (current === window.key ? null : current));
+      point?.forget();
+      player.playFrom(window.resume);
+    };
+    if (guideRef.current) guideRef.current.sayLine(answer ?? window.turn.reacts, goOn);
+    else goOn();
+  };
+  const actRef = useRef(act);
+  actRef.current = act;
+
+  useEffect(() => {
+    turnHub.resumeAt = (at) => resumeAfterTurn(windows, doneRef.current, at);
+    return () => {
+      turnHub.resumeAt = null;
+    };
+  }, [windows]);
+
+  useEffect(() => {
+    const forgotten = forgottenTurns(windows, doneRef.current, time);
+    if (forgotten.length === 0) return;
+    const next = new Set(doneRef.current);
+    for (const key of forgotten) next.delete(key);
+    doneRef.current = next;
+    setDone(next);
+  }, [windows, time]);
+
+  const armedKey = open && (open.turn.expect === "ask" || open.turn.expect === "change" || open.turn.free) ? open.key : null;
+  useEffect(() => {
+    const window = armedKey ? windows.find((candidate) => candidate.key === armedKey) : null;
+    turnHub.armed = window ? { key: window.key, answer: window.turn.reacts, change: window.turn.expect === "change", question: window.turn.question ?? null, ...(window.turn.match ? { match: window.turn.match } : {}) } : null;
+    return () => {
+      turnHub.armed = null;
+    };
+  }, [armedKey, windows]);
+
+  useEffect(() => {
+    turnHub.quietGuide = open !== null || reacting !== null;
+  }, [open, reacting]);
+
+  useEffect(() => {
+    setDraft("");
+    setProblem(null);
+  }, [open?.key]);
+
+  const fallback = open && show ? show.timeline.segments.findIndex((segment) => segment.pointIndex === open.pointIndex && segment.beatIndex === open.beatIndex + 1) : -1;
+  const ringBox = open && !open.turn.quiet && open.turn.expect === "page" && fallback >= 0 && show ? (show.targets[fallback] ?? null) : null;
+  const ringMark = open && !open.turn.quiet && (open.turn.expect === "page" || open.turn.free) ? (open.turn.mark ?? null) : null;
+  useEffect(() => {
+    turnRing.set(ringBox || ringMark ? { box: ringBox, mark: ringMark } : null);
+  }, [ringBox, ringMark]);
+  useEffect(() => () => turnRing.set(null), []);
+
+  useEffect(() => {
+    if (!engine) return;
+    const check = () => {
+      const state = engine.embed.getState();
+      if (!state.control) return;
+      tickRef.current("page");
+      const window = openRef.current;
+      if (window?.turn.expect === "page" && !window.turn.free && placeMatches(window.turn, state.place)) actRef.current(window, false);
+    };
+    check();
+    return engine.embed.subscribe(check);
+  }, [engine]);
+
+  useEffect(() => {
+    const place = controls?.place;
+    if (!place) return;
+    return place.subscribe(() => {
+      const at = place.at(pointRef.current);
+      if (!at || !at.byViewer || at.openPath.length === 0) return;
+      tickRef.current("open");
+      const window = openRef.current;
+      if (window?.turn.expect !== "open") return;
+      if (!window.turn.node || at.openPath.some((node) => node.id === window.turn.node)) actRef.current(window, false);
+    });
+  }, [controls?.place]);
+
+  useEffect(() => {
+    const stopAsked = turnHub.onAsked((asked) => {
+      const window = windows.find((candidate) => candidate.key === asked.key);
+      if (!window) return;
+      if (asked.change) tickRef.current("change");
+      if (!window.turn.free) setSaid({ key: window.key, text: asked.text, change: asked.change });
+      if (asked.change) voiceRef.current?.openPanel("changes");
+      actRef.current(window, asked.spoken, asked.answer);
+    });
+    const stopTried = turnHub.onTried((expect) => tickRef.current(expect));
+    return () => {
+      stopAsked();
+      stopTried();
+    };
+  }, [windows]);
+
+  const changeCount = changes.changes.length;
+  const seenChanges = useRef(changeCount);
+  useEffect(() => {
+    if (changeCount > seenChanges.current) tickRef.current("change");
+    seenChanges.current = changeCount;
+  }, [changeCount]);
+
+  if (!controls || !show) return null;
+
+  const scene = moment?.frame.scene ?? null;
+  const diagramOpens = settings.signs === true && scene !== null && openable(scene.scene.visual.data) && (open?.turn.expect !== "open" || open.turn.quiet === true);
+  const liveSign = settings.signs === true && onPage && (!open || open.turn.quiet === true) && reacting === null;
+
+  const send = async (text: string, change = false) => {
+    if (!conversation || text.trim() === "") return;
+    setProblem(null);
+    const armed = turnHub.armed;
+    if (change && armed) turnHub.armed = { ...armed, change: true, answer: settings.tried?.change ?? armed.answer, question: text };
+    const canned = turnHub.armed !== null && (turnHub.armed.change || questionMatches(text, turnHub.armed.match));
+    const asking = conversation.ask(text);
+    turnHub.armed = armed;
+    const outcome = await asking;
+    if (!outcome.ok) return setProblem(outcome.error);
+    setDraft("");
+    if (!canned) followAnswer(outcome.id, free);
+  };
+  const followAnswer = (id: string, staying: boolean) => {
+    if (!conversation) return;
+    const questions = conversation.conversation;
+    let stop: (() => void) | null = null;
+    let said = false;
+    const check = () => {
+      const question = questions.getQuestions().find((candidate) => candidate.id === id);
+      if (said || !question || (question.status !== "done" && question.status !== "failed")) return;
+      said = true;
+      stop?.();
+      const text = question.status === "done" ? question.answer : (question.error ?? "");
+      guideRef.current?.sayLine(text, () => {
+        if (staying) {
+          point?.forget();
+          controls.player.play();
+        } else point?.back();
+      });
+    };
+    stop = questions.subscribe(check);
+    check();
+  };
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void send(draft);
+  };
+  const doItForMe = () => {
+    if (!open) return;
+    point?.forget();
+    controls.player.playFrom(open.end);
+  };
+
+  const free = open?.turn.free === true;
+  const talking = open && (open.turn.expect === "ask" || open.turn.expect === "change" || free);
+  const left = open ? waitLeft(open, time) : 0;
+  const checklist = settings.checklist ?? [];
+
+  return (
+    <>
+      {open && !open.turn.quiet && (
+        <div className="turn-card" data-testid="turn-card" data-expect={open.turn.expect} data-waiting={time >= open.waitFrom || undefined} role="dialog" aria-label="Your turn">
+          <div className="turn-head">
+            <span className="turn-dot" aria-hidden="true" />
+            <span className="turn-label">{late ? "Your turn · or watch me do it" : "Your turn"}</span>
+          </div>
+          <p className="turn-hint" data-testid="turn-hint">
+            {open.turn.hint}
+          </p>
+          {talking && (
+            <form className="turn-ask" onSubmit={onSubmit}>
+              <input
+                className="turn-input"
+                data-testid="turn-input"
+                value={draft}
+                placeholder={free ? "Ask anything" : open.turn.expect === "ask" ? "Type your question" : "Type what you would change"}
+                aria-label={open.turn.expect === "ask" ? "Your question" : "What you would change"}
+                onFocus={() => conversation?.begin()}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+              <button type="submit" className="turn-send" data-testid="turn-send" disabled={draft.trim() === ""}>
+                Send
+              </button>
+            </form>
+          )}
+          {free && open.turn.mark && <span className="turn-try">Click any ticket in the app</span>}
+          {talking && open.turn.question && (
+            <button type="button" className="turn-chip" data-testid="turn-chip" onMouseDown={keepFocus} onClick={() => void send(open.turn.question ?? "")}>
+              {open.turn.expect === "change" && !free ? `Try: “${open.turn.question}”` : `Ask: “${open.turn.question}”`}
+            </button>
+          )}
+          {free && open.turn.change && (
+            <button type="button" className="turn-chip" data-testid="turn-chip-change" onMouseDown={keepFocus} onClick={() => void send(open.turn.change ?? "", true)}>
+              {`Change: “${open.turn.change}”`}
+            </button>
+          )}
+          {talking && <span className="turn-or">or press the microphone below and say it</span>}
+          {problem && (
+            <span className="turn-problem" role="alert">
+              {problem}
+            </span>
+          )}
+          {!late && (
+            <div className="turn-foot">
+              <span className="turn-bar" aria-hidden="true">
+                <span className="turn-bar-left" style={{ transform: `scaleX(${left.toFixed(3)})` }} />
+              </span>
+              <button type="button" className="turn-skip" data-testid="turn-skip" onMouseDown={keepFocus} onClick={doItForMe}>
+                {free ? "I'm done" : "Show me instead"}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {reacting !== null && !open && !windows.find((window) => window.key === reacting)?.turn.quiet && (
+        <div className="turn-card" data-testid="turn-done" data-state="done" role="status">
+          <div className="turn-head">
+            <span className="turn-check" aria-hidden="true">
+              ✓
+            </span>
+            <span className="turn-label">{said?.key === reacting ? (said.change ? "Noted as a change" : "You asked") : "You did it"}</span>
+          </div>
+          {said?.key === reacting && (
+            <p className="turn-said" data-testid="turn-said">
+              “{said.text}”
+            </p>
+          )}
+        </div>
+      )}
+      {liveSign && (
+        <div className="turn-sign" data-testid="sign-live" aria-hidden="true">
+          <span className="turn-sign-dot" />
+          Live app · click anything
+        </div>
+      )}
+      {diagramOpens && (
+        <div className="turn-sign" data-testid="sign-diagram" aria-hidden="true">
+          <span className="turn-sign-open">⤢</span>
+          Boxes open · click one to go inside
+        </div>
+      )}
+      {checklist.length > 0 && (
+        <div className="turn-list" data-testid="turn-list" aria-label="Things to try">
+          <span className="turn-list-title">Try it yourself</span>
+          {checklist.map((expect) => {
+            const box = (
+              <span className="turn-list-box" aria-hidden="true">
+                {tried.has(expect) ? "✓" : ""}
+              </span>
+            );
+            if ((expect === "ask" || expect === "change") && voice) {
+              return (
+                <button type="button" key={expect} className="turn-list-item" data-done={tried.has(expect) || undefined} data-testid={`try-${expect}`} onMouseDown={keepFocus} onClick={() => voice.openPanel("ask")}>
+                  {box}
+                  {EXPECT_LABELS[expect]}
+                </button>
+              );
+            }
+            return (
+              <span key={expect} className="turn-list-item" data-done={tried.has(expect) || undefined} data-testid={`try-${expect}`}>
+                {box}
+                {EXPECT_LABELS[expect]}
+              </span>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}

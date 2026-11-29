@@ -15,6 +15,8 @@ import { useLiveEngine, useLiveStatus } from "./LiveProvider";
 import "./live.css";
 import "./liveTag.css";
 
+import { TurnRingView } from "../player/TurnLayer";
+
 const CONTROL = "[data-live-control]";
 
 interface StageProps {
@@ -114,6 +116,7 @@ function LiveBrowser({ engine, frame, shown }: { engine: LiveEngine; frame: Fram
         aria-label={framed ? "The live product in a frame" : "The show on the live product. Click the page to use it."}
         onPointerDown={onPointerDown}
       >
+        {realShown && !framed && <TurnRingView />}
         {embedState.offered && (
           <div className="live-embed-box" data-testid="live-embed-box">
             <iframe

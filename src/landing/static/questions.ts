@@ -44,6 +44,7 @@ export interface StaticQuestionsOptions {
   frame?(): LiveFrame | null;
   product?: string;
   now?(): Date;
+  offline?: { text: string; line(): Promise<SpokenPart | null> };
 }
 
 type Settled = { settled: true; error: string | null; page?: PageRequest };
@@ -97,6 +98,29 @@ export class StaticQuestions {
     return question;
   }
 
+  answerNow(text: string, at: Moment, spoken: boolean, answer: string, speech: SpokenPart | null, change: boolean): Question {
+    let id = randomHex(6);
+    while (this.questions.some((question) => question.id === id)) id = randomHex(6);
+    const question: Question = { id, text, at, askedAt: (this.options.now?.() ?? new Date()).toISOString(), status: "answering", answer: "", actions: [], error: null };
+    if (spoken) {
+      question.speech = [];
+      for (const other of this.questions) if (other.status === "answering") this.silenced.add(other.id);
+    }
+    this.questions.push(question);
+    this.publishQuestion(question);
+    if (change) this.options.onChange(question, { kind: "record", request: text, understood: text });
+    question.answer = answer;
+    this.options.publish({ event: "answer", data: { id, delta: answer } });
+    if (spoken && speech && question.speech) {
+      question.speech.push(speech);
+      this.options.publish({ event: "speech", data: { id, index: 0, ...speech } });
+    }
+    question.status = "done";
+    if (spoken) question.goOn = true;
+    this.publishQuestion(question);
+    return question;
+  }
+
   private publishQuestion(question: Question): void {
     this.options.publish({ event: "question", data: question });
   }
@@ -117,6 +141,23 @@ export class StaticQuestions {
       error = short(failure instanceof Error ? failure.message : String(failure)) || CUT_SHORT;
     }
     if (error === null && question.answer.trim() === "") error = NO_ANSWER;
+    if (error !== null && this.options.offline && question.answer.trim() === "" && question.actions.length === 0) {
+      const { text } = this.options.offline;
+      const line = question.speech ? await this.options.offline.line().catch(() => null) : null;
+      this.silenced.delete(question.id);
+      question.answer = text;
+      this.options.publish({ event: "answer", data: { id: question.id, delta: text } });
+      if (line && question.speech) {
+        const index = question.speech.length;
+        question.speech.push(line);
+        this.options.publish({ event: "speech", data: { id: question.id, index, ...line } });
+      }
+      question.status = "done";
+      question.error = null;
+      if (question.speech) question.goOn = true;
+      this.publishQuestion(question);
+      return;
+    }
     this.silenced.delete(question.id);
     question.status = error === null ? "done" : "failed";
     question.error = error;

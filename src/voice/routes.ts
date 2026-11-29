@@ -12,6 +12,7 @@ import { recapLanguage } from "./language.js";
 import { SlidingLimit } from "./limit.js";
 import { MAX_RECORDING_BYTES, RECORDING_TYPES, recordingType } from "./recording.js";
 import { THINKING_LINES } from "./thinking.js";
+import { turnTexts } from "../turns.js";
 import type { VoiceProvider } from "./types.js";
 import { keyTerms } from "./vocabulary.js";
 
@@ -163,7 +164,7 @@ export function voiceRoutes(options: VoiceRoutesOptions): VoiceRoutes {
       if (!recap) throw new Refusal(404, "No such recap");
       if (method !== "GET") throw new Refusal(405, "Use GET");
       if (!address.searchParams.has("point")) {
-        sendJson(res, 200, { lines: await ownLines(recap, guideTexts(recap.presentation, await libraryDescribe()), "The lines about the visuals") });
+        sendJson(res, 200, { lines: await ownLines(recap, [...new Set([...guideTexts(recap.presentation, await libraryDescribe()), ...turnTexts(recap.presentation)])], "The lines about the visuals") });
         return true;
       }
       const asked = guideTargetOf(address.searchParams);
