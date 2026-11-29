@@ -2,15 +2,16 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin-left: var(--space-5);
-  padding: var(--space-1) var(--space-5);
-  border: var(--line-width) solid var(--color-ok);
+  padding: 3px var(--space-4);
   border-radius: var(--radius-pill);
-  background: var(--color-raised);
-  color: var(--color-ink);
+  background: var(--color-ok-soft);
+  color: var(--color-ok);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
+  line-height: var(--leading-small);
+  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -30,14 +31,16 @@
   display: flex;
   align-items: center;
   gap: var(--space-5);
-  max-width: min(640px, calc(100% - var(--space-10)));
-  padding: var(--space-5) var(--space-7) var(--space-5) var(--space-5);
-  border: var(--line-width) solid var(--color-accent);
-  border-radius: var(--radius-pill);
-  background: var(--color-raised);
+  max-width: min(var(--size-preparation), calc(100% - var(--space-10)));
+  padding: var(--space-5) var(--space-6);
+  border: var(--line-width) solid var(--color-line-strong);
+  border-radius: var(--radius-window);
+  background: var(--color-surface);
   color: var(--color-ink);
   font-size: var(--text-lg);
   font-weight: var(--weight-medium);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-heading);
   box-shadow: var(--shadow-raised);
   transform: translateX(-50%);
   pointer-events: none;
@@ -45,12 +48,12 @@
 
 .asked-who {
   flex: none;
-  padding: var(--space-1) var(--space-4);
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: var(--text-sm);
+  color: var(--color-accent);
+  font-size: var(--text-2xs);
   font-weight: var(--weight-bold);
+  line-height: var(--leading-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
 
 .change-note {
@@ -61,13 +64,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-width: 360px;
+  max-width: var(--size-panel);
   padding: var(--space-5) var(--space-6);
-  border: var(--line-width) solid var(--color-ok);
-  border-radius: var(--radius-lg);
-  background: var(--color-raised);
+  border: var(--line-width) solid var(--color-line-strong);
+  border-radius: var(--radius-window);
+  background: var(--color-surface);
   color: var(--color-ink);
   font-size: var(--text-md);
+  line-height: var(--leading-body);
   box-shadow: var(--shadow-raised);
   pointer-events: none;
 }
@@ -77,25 +81,34 @@
   align-items: center;
   gap: var(--space-3);
   color: var(--color-ok);
-  font-size: var(--text-sm);
+  font-size: var(--text-2xs);
   font-weight: var(--weight-bold);
+  line-height: var(--leading-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
 
 .change-note-next {
   color: var(--color-muted);
   font-size: var(--text-sm);
+  line-height: var(--leading-small);
 }
 
 .ask-invite {
+  display: inline-flex;
   flex: none;
-  padding: var(--space-3) var(--space-6);
+  align-items: center;
+  min-height: var(--size-control);
+  padding: 0 var(--space-5);
   border: var(--line-width) solid var(--color-accent);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--color-accent-soft);
   color: var(--color-ink);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
-  transition: background var(--motion-fast);
+  line-height: var(--leading-small);
+  white-space: nowrap;
+  transition: background-color var(--motion-fast), color var(--motion-fast);
 }
 
 .ask-invite:hover {
@@ -111,9 +124,9 @@
 
 .asked-caret {
   display: inline-block;
-  width: 2px;
+  width: var(--size-mark-width);
   height: 1.1em;
-  margin-left: 1px;
+  margin-left: var(--line-width);
   vertical-align: -0.2em;
   background: var(--color-ink);
   animation: stage-notes-caret var(--motion-caret) steps(1) infinite;
@@ -122,7 +135,6 @@
 .recap-page[data-embed] .chrome-address .address-text {
   display: none;
 }
-
 
 @media (max-width: 720px) {
   .stage-tag {
@@ -146,13 +158,15 @@
   left: 50%;
   bottom: var(--space-9);
   z-index: 3;
-  padding: var(--space-3) var(--space-6);
+  padding: var(--space-3) var(--space-5);
   border: var(--line-width) solid var(--color-line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--color-raised);
+  border-radius: var(--radius-window);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
   color: var(--color-ink);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
+  line-height: var(--leading-small);
   transform: translateX(-50%);
   pointer-events: none;
 }

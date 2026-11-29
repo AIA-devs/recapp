@@ -10,9 +10,8 @@
   padding: var(--space-4) var(--space-5);
   border: var(--line-width) solid var(--color-line-strong);
   border-radius: var(--radius-window);
-  background: var(--color-veil);
-  backdrop-filter: blur(var(--size-veil-blur));
-  -webkit-backdrop-filter: blur(var(--size-veil-blur));
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
   transform: translateX(-50%);
   animation: about-dock-in var(--motion-veil-in) ease-out;
 }
@@ -20,7 +19,7 @@
 @keyframes about-dock-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 8px);
+    transform: translate(-50%, var(--space-3));
   }
 }
 
@@ -32,7 +31,7 @@
 }
 
 .about-label {
-  color: var(--color-mark);
+  color: var(--color-accent);
   font-size: var(--text-2xs);
   font-weight: var(--weight-bold);
   line-height: var(--leading-label);
@@ -55,9 +54,9 @@
   gap: var(--space-2);
   min-height: var(--size-control-small);
   padding: 0 var(--space-5);
-  border: var(--line-width) solid var(--color-line-strong);
+  border: var(--line-width) solid var(--color-accent);
   border-radius: var(--radius-pill);
-  background: var(--color-raised);
+  background: var(--color-accent-soft);
   color: var(--color-ink);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
@@ -72,8 +71,8 @@
 
 .about-chip:hover,
 .about-chip:focus-visible {
-  border-color: var(--color-mark);
-  background: var(--color-surface);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .about-chip:focus-visible {
@@ -82,20 +81,21 @@
 }
 
 .about-chip[data-asking] {
-  border-color: var(--color-mark);
-  background: var(--color-mark);
-  color: var(--color-on-mark);
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   cursor: default;
 }
 
 .about-chip-own {
   border-style: dashed;
+  background: transparent;
   color: var(--color-muted);
 }
 
 .about-chip-own .glyph {
-  width: 14px;
-  height: 14px;
+  width: var(--size-icon-small);
+  height: var(--size-icon-small);
 }
 
 .about-answering {
@@ -110,11 +110,12 @@
   min-height: var(--size-control-small);
   padding: 0 var(--space-5);
   font-size: var(--text-sm);
+  line-height: var(--leading-small);
 }
 
 .about-back .glyph {
-  width: 14px;
-  height: 14px;
+  width: var(--size-icon-small);
+  height: var(--size-icon-small);
 }
 
 .outro-about {
@@ -174,28 +175,28 @@
 }
 
 .stage-mic .mic-button {
-  width: 64px;
-  height: 64px;
+  width: calc(var(--size-mic) * 1.6);
+  height: calc(var(--size-mic) * 1.6);
 }
 
 .about-chip-go {
-  border-color: var(--color-mark);
-  background: var(--color-mark);
-  color: var(--color-on-mark);
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .about-chip-go:hover,
 .about-chip-go:focus-visible {
-  border-color: var(--color-mark);
-  background: var(--color-mark);
-  color: var(--color-on-mark);
-  filter: brightness(1.08);
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
+  color: var(--color-on-accent);
 }
 
 .outro[data-mic] .about-chip {
-  min-height: 52px;
+  min-height: calc(var(--size-control-play) + var(--space-3));
   padding: 0 var(--space-7);
   font-size: var(--text-lg);
+  line-height: var(--leading-heading);
 }
 
 .outro[data-mic] .about-label {
@@ -210,15 +211,26 @@
 }
 
 .about-type-input {
-  width: min(360px, 100%);
+  width: min(var(--size-panel-narrow), 100%);
   min-height: var(--size-control);
   padding: 0 var(--space-5);
   border: var(--line-width) solid var(--color-line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
   color: var(--color-ink);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
+  line-height: var(--leading-body);
+  transition: border-color var(--motion-fast);
+}
+
+.about-type-input::placeholder {
+  color: var(--color-faint);
+}
+
+.about-type-input:focus-visible {
+  border-color: var(--color-accent);
+  outline: none;
 }
 
 .outro[data-asks] {
@@ -237,4 +249,16 @@
   position: static;
   transform: none;
   animation: none;
+}
+
+.about-type .about-chip {
+  min-height: var(--size-control);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.about-type .about-chip:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
 }

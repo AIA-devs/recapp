@@ -6,35 +6,37 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  width: min(560px, calc(100% - var(--space-10)));
+  width: min(var(--size-end-card), calc(100% - var(--space-10)));
   padding: var(--space-6) var(--space-7);
-  border: var(--line-width) solid var(--color-mark);
-  border-radius: var(--radius-lg);
-  background: var(--color-raised);
+  border: var(--line-width) solid var(--color-line-strong);
+  border-radius: var(--radius-window);
+  background: var(--color-surface);
   color: var(--color-ink);
-  box-shadow: 0 0 0 4px var(--color-mark-glow), var(--shadow-raised);
+  box-shadow: var(--shadow-raised);
   transform: translateX(-50%);
 }
 
 .wait-card[data-compact] {
   flex-direction: row;
   align-items: center;
+  gap: var(--space-6);
   width: auto;
   max-width: calc(100% - var(--space-10));
   bottom: var(--space-5);
-  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-7);
-  border-radius: var(--radius-pill);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
 }
 
 .wait-card[data-compact] .wait-hint {
   font-size: var(--text-base);
+  line-height: var(--leading-body);
 }
 
 .wait-hint {
   margin: 0;
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
-  line-height: var(--leading-snug);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-heading);
 }
 
 .wait-examples {
@@ -44,15 +46,19 @@
 }
 
 .wait-example {
-  padding: var(--space-3) var(--space-5);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-control-small);
+  padding: 0 var(--space-5);
   border: var(--line-width) solid var(--color-accent);
   border-radius: var(--radius-pill);
   background: var(--color-accent-soft);
   color: var(--color-ink);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
+  line-height: var(--leading-small);
   text-align: left;
-  transition: background var(--motion-fast);
+  transition: background-color var(--motion-fast), color var(--motion-fast);
 }
 
 .wait-example:hover {
@@ -72,28 +78,39 @@
 
 .wait-foot {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-6);
 }
 
 .wait-go {
-  padding: var(--space-3) var(--space-7);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--color-mark);
-  color: var(--color-on-mark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-control-play);
+  padding: 0 var(--space-6);
+  border: var(--line-width) solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font-size: var(--text-md);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-body);
+  white-space: nowrap;
+  transition: background-color var(--motion-fast), border-color var(--motion-fast);
+}
+
+.wait-go:hover {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
 }
 
 .wait-left {
   color: var(--color-muted);
   font-size: var(--text-sm);
+  line-height: var(--leading-small);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.wait-foot {
-  flex: none;
 }
 
 @media (max-width: 720px) {
@@ -104,5 +121,5 @@
 }
 
 .wait-card[data-lifted] {
-  bottom: calc(var(--space-8) + 96px);
+  bottom: calc(2 * var(--space-8) + 2 * var(--space-10));
 }
