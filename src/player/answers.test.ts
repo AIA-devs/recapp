@@ -98,6 +98,36 @@ test("leaving an answer goes back to the show", () => {
   assert.deepEqual(player.getState(), { time: 700, status: "playing" });
 });
 
+test("pointing the player at a moment of an answer after the end opens that answer paused, and the show does not end", () => {
+  const { player } = setup();
+  player.seek(500);
+  player.seek(install.start + 100);
+  assert.deepEqual(player.getState(), { time: install.start + 100, status: "paused", answering: 3 });
+  assert.equal(player.returnTime, 500);
+  player.seek(video.start + 50);
+  assert.deepEqual(player.getState(), { time: video.start + 50, status: "paused", answering: 2 });
+  assert.equal(player.returnTime, 500, "moving from one answer to another keeps the moment the show was left");
+  player.seek(500);
+  assert.deepEqual(player.getState(), { time: 500, status: "paused" });
+});
+
+test("playing on from an answer the player was pointed at goes back to the moment the show was left", () => {
+  const { player, frames } = setup();
+  player.seek(500);
+  player.seek(install.start + 100);
+  player.play();
+  frames.advance(install.end - install.start - 100);
+  assert.deepEqual(player.getState(), { time: 500, status: "playing" });
+});
+
+test("the end of the show is still the end when the player is sent to it or past every answer", () => {
+  const { player } = setup();
+  player.seek(end.end);
+  assert.deepEqual(player.getState(), { time: end.end, status: "ended" });
+  player.seek(timeline.duration + 1000);
+  assert.deepEqual(player.getState(), { time: end.end, status: "ended" });
+});
+
 test("only an answer point can be answered", () => {
   const { player } = setup();
   player.answer(0);

@@ -1,6 +1,6 @@
 import type { Timeline } from "../presentation.js";
 import type { Clock, Leader } from "./clock.js";
-import { clampTime, mainEnd, nextBeatTime, nextPointTime, previousBeatTime, previousPointTime } from "./timeline.js";
+import { answerPoints, clampTime, mainEnd, nextBeatTime, nextPointTime, previousBeatTime, previousPointTime } from "./timeline.js";
 
 export type PlayerStatus = "loading" | "paused" | "playing" | "ended";
 
@@ -131,10 +131,26 @@ export class PlayerController {
       excursion.held = excursion.held && time >= excursion.end - 1;
       this.clock.seek(time);
     } else {
-      this.excursion = null;
-      this.clock.seek(clampTime(this.timeline, time));
+      const pointIndex = this.answerAt(time);
+      const range = pointIndex === null ? undefined : this.timeline.points[pointIndex];
+      if (pointIndex !== null && range) {
+        const back = excursion ? excursion.back : Math.min(this.end, this.clock.now());
+        this.excursion = { pointIndex, start: range.start, end: range.end, back, resume: back < this.end, wait: false, held: false };
+        this.clock.seek(time);
+      } else {
+        this.excursion = null;
+        this.clock.seek(clampTime(this.timeline, time));
+      }
     }
     this.update();
+  }
+
+  private answerAt(time: number): number | null {
+    if (!Number.isFinite(time) || time <= this.end) return null;
+    return answerPoints(this.timeline).find((index) => {
+      const range = this.timeline.points[index];
+      return range !== undefined && time >= range.start && time < range.end;
+    }) ?? null;
   }
 
   playFrom(time: number): void {
