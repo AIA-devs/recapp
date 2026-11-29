@@ -17,6 +17,8 @@ import { useMoment, useShowControls } from "./ShowProvider";
 import "./staged.css";
 
 const JUMP_MS = 1500;
+const REWIND_MS = 400;
+const RETURN_MS = 500;
 const AFTER_ANSWER_MS = RESUME_AFTER_MS + 300;
 const YOU = "You";
 const TYPE_MS = 45;
@@ -206,9 +208,11 @@ export function StagedViewer({ hidden = false }: { hidden?: boolean }) {
     return () => setClock({ extras: [], active: null });
   }, [cues, lines]);
 
+  const returnedAt = useRef(0);
   useEffect(() => {
     if (!point) return;
     return point.subscribe(() => {
+      if (point.get() === null) returnedAt.current = performance.now();
       if (point.get() !== null || askingRef.current === null || !engine) return;
       setAsking(null);
       setFinished(null);
@@ -272,8 +276,9 @@ export function StagedViewer({ hidden = false }: { hidden?: boolean }) {
       const { time, status } = player.getState();
       const before = last;
       last = time;
+      const rewound = time < before - REWIND_MS && performance.now() - returnedAt.current > RETURN_MS;
       for (const cue of cues) {
-        if (time < cue.floor) {
+        if (time < cue.floor || (rewound && time < cue.at)) {
           if (done.delete(cue.key) && changesLook(cue.question)) setLook(null);
           if (cue.chips.length > 0) for (const chip of cue.chips) used.current.delete(chip.text);
           continue;

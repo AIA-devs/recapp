@@ -80,7 +80,15 @@ export class StaticChanges {
     } catch {
       return null;
     }
-    if (this.changes.some((change) => change.questionId === question.id && change.text === text)) return null;
+    const same = this.changes.find((change) => change.text === text);
+    if (same && same.questionId === question.id) return null;
+    if (same) {
+      same.questionId = question.id;
+      same.status = "noted";
+      same.result = null;
+      this.publish(same);
+      return same;
+    }
     try {
       return this.add(recap, text, question.at, question.id);
     } catch {

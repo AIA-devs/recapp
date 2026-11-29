@@ -20,6 +20,8 @@ const AUTO_LEAD_MS = 250;
 const AUTO_CHAR_MS = 45;
 const AUTO_SEND_MS = 450;
 const OFFLINE_HOLD_MS = 3500;
+const REACT_MIN_MS = 6000;
+const REACT_CHARACTER_MS = 110;
 
 function noSubscription(): () => void {
   return () => {};
@@ -201,14 +203,28 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
       liveRef.current?.showSnapshots();
     };
     const timer = window.turn.expect === "page" ? setTimeout(prepare, 2500) : null;
+    const line = answer ?? window.turn.reacts;
+    let gone = false;
+    const forget = () => setReacting((current) => (current === window.key ? null : current));
     const goOn = () => {
+      if (gone) return;
+      gone = true;
+      clearTimeout(limit);
       if (timer) clearTimeout(timer);
       prepare();
-      setReacting((current) => (current === window.key ? null : current));
+      forget();
       point?.forget();
       player.playFrom(window.resume);
     };
-    if (guideRef.current) guideRef.current.sayLine(answer ?? window.turn.reacts, goOn);
+    const limit = setTimeout(() => {
+      if (gone) return;
+      const now = player.getState();
+      if (now.status === "paused" && now.answering === undefined) return goOn();
+      gone = true;
+      if (timer) clearTimeout(timer);
+      forget();
+    }, Math.max(REACT_MIN_MS, line.length * REACT_CHARACTER_MS));
+    if (guideRef.current) guideRef.current.sayLine(line, goOn);
     else goOn();
   };
   const actRef = useRef(act);
@@ -238,6 +254,16 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
       turnHub.armed = null;
     };
   }, [armedKey, windows]);
+
+  useEffect(() => {
+    if (reacting === null || !controls) return;
+    const player = controls.player;
+    const check = () => {
+      const now = player.getState();
+      if (now.status === "playing" || now.answering !== undefined) setReacting(null);
+    };
+    return player.subscribe(check);
+  }, [reacting, controls]);
 
   useEffect(() => {
     turnHub.quietGuide = open !== null || reacting !== null;
