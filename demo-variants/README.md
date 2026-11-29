@@ -12,7 +12,7 @@ An investor close to the hackathon jury watched the landing demo and understood 
 
 | Branch | What it is | Default recap | Blind score |
 |---|---|---|---|
-| `demo/best-of` | The combined show, and the pitch stage `7b3c1bc4` | `b3618249` | 14/14 watching, 10/14 acting (being fixed, see Open) |
+| `demo/best-of` | The combined show, and the pitch stage `9ed82f19` | `5f1be3a6` | 14/14 watching; acting 10/14 before its fixes, 13/14 in its own test after |
 | `demo/chat-to-recap` | The intro is a chat with Claude Code: the request, a wall of text, `/recapp` typed | `d2612931` | 13/14 |
 | `demo/hands-on` | The show hands the viewer a turn, waits, and reacts to what they did | `6861e210` | 13/14 |
 | `demo/founder-report` | A report in outcomes for people who do not code; a choice of role | `cd434c07` | 13/14 |
@@ -20,6 +20,12 @@ An investor close to the hackathon jury watched the landing demo and understood 
 | `demo/talk-to-it` | A staged viewer, Maya, interrupts with five kinds of requests | `f264b99c` | 11/14 before its fixes, 13/14 in its own test after |
 
 The score is from the blind test in `REVIEW.md`: seven questions, two points each, answered by a viewer who was given only the URL. Each branch has up to four variants in one build, opened as `/?demo=<id>`; all of them, with their ids, are in `variants.json` and in each report.
+
+## Recommendation
+
+Show the jury the combined show of `demo/best-of`. A viewer who only watches understood everything, and a viewer who acts has their own click, question field and change accepted. At the pitch itself, put the pitch stage on the projector (`/?demo=9ed82f19`): it opens straight on "Ask me anything about recapp." with prepared answers about what it is, who it is for, the money, why now and who else does this. Before either goes in front of the jury, test free questions with the Anthropic key and the microphone with a real voice (see Open).
+
+The combined show, in order: the chat with Claude Code and its wall of text, `/recapp`; a one-frame report (asked, got, still open); the live app at 0:27 with a turn, "Click any ticket"; Maya, a recorded viewer, asks aloud and the microphone is handed to the viewer with a field and two example questions; a change turn that takes the viewer's own words into the Changes list, or plays Maya's change and turns the labels amber when nobody types; a diagram with a turn to open a box; a stop with seven questions, prepared answers and Finish. It runs 2:48 for a viewer who touches nothing.
 
 ## What the night showed
 
@@ -64,8 +70,11 @@ All are kept working on `demo/best-of`.
 
 ## Open
 
-- `demo/best-of`: the acting viewer's own typed question and typed change were refused on the preview where the staged viewer's were accepted. A fix round is running; this file is updated when it lands.
-- Free questions and typed changes on the deployed landing go through the `ask` function. Nobody could test that path in the night: the machine had no Anthropic key.
+- Free questions on the deployed landing go through the `ask` function. Nobody could test that path in the night: the machine had no Anthropic key. Without the function a free question gets one spoken line that points at the prepared questions, and the show goes on.
 - The voice path was checked only with a fake microphone.
+- `demo/best-of` is not merged into `main`. Its player carries the new behaviour of all five branches; the tests pass (1186 before the last two commits of the fix round, the touched suites after), but the real product outside the landing was not walked with it.
+- Key words can match a viewer's free question to a near prepared answer that is not what they asked; a paraphrase can also miss ("Which part did nobody test?" was not matched to "What was never tested?").
+- The app's frame is blank white for a second or two at the start of some prepared answers.
+- The independent acting pass was not repeated after the fix round; the 13/14 is the builder's own viewer, and the orchestrator walked the click, the typed change and Finish by hand.
 - Four ways to show a change remain in the merged code (`card`, `change`, `note`, the staged change); the final show uses one.
 - Variants B to D of most branches play on a draft voice (a placeholder sound): read their captions.

@@ -73,3 +73,38 @@ The ElevenLabs counter rose from 15,433 to 16,527: 1,094 credits, about 2,200 ch
 - A change typed by the viewer does not reach the Changes list and gets the same refusal.
 - Small things: cut neighbouring boxes at the edges of a zoomed diagram; the show's cursor rests on the heading "Inbox"; the hint "Click to go inside" stays after the viewer's click.
 - A local branch `t3/fix-landing-scroll-focus` remains; its commit is in `demo/best-of`.
+
+## After the independent review (05:35 UTC, head 46da81e)
+
+The review gave 14 of 14 to a viewer who only watches and 10 of 14 to one who does what the show asks: his own typed question and typed change were refused where the staged viewer's were accepted. The fixes are in a new default recap, `5f1be3a6`; the earlier cut stays at `?demo=b3618249`. The pitch stage is now `?demo=9ed82f19` and opens straight on the stage, with no Watch demo press. The builder's third acting viewer gave 13 of 14 with "is it live" at 2. The orchestrator then walked the acting path in a browser: a click on a ticket got "You opened that yourself."; a change typed in the viewer's own words got "Noted as a change", landed in the real Changes list with a thumbnail and "Review and send 1 change"; Finish ended exactly on the last screen. A question typed as a paraphrase ("Which part did nobody test?") was not matched to "What was never tested?" and got the short refusal, with the example questions on screen.
+
+Length untouched, real voice: the app at second 27, the first turn at 30, the stop at 2:31, "That's recapp." at 2:44, the last screen at 2:48. Waits: 8 + 5 + 6 s, and 12 s at the end.
+
+What changed in the script:
+- The report line matches the table: "The report, for founders, designers and developers. Three requests: two done, one with a case never tested."
+- Maya is marked on screen: "Maya is a recorded viewer, here as an example". The controls of a real interruption are hidden for her; the statuses read "Maya asks" and "Answering Maya".
+- The hand-over card has a field and two examples: "What was never tested?", "Show me only the urgent tickets".
+- The change is a turn: "Want something changed? Say it, or type it.", with a field and the hint "Make the overdue label amber". When the viewer writes: "Noted, in your own words. It waits on your list of changes: when you send the list, it goes to Claude Code, the agent that built this.", and Maya is skipped. Otherwise: "Maya has one." and her amber change as before.
+- The stop at the end: seven chips, the field, the microphone, Finish with a countdown of 12 s.
+
+How each case behaves:
+- A change at the change turn: taken without the model, typed or spoken, written into the real Changes list in the viewer's words, with a recorded reaction. The same on the deployed landing.
+- A free question outside a turn: a prepared answer is looked for first (the exact wording or a key word); otherwise the question goes to the `ask` function as before, which answers on the deployed landing with its key.
+- The function cannot be reached: one spoken line, "I can't answer that one on this demo page. Pick one of the questions on screen.", and the show goes on from the same place; at the end the card with Finish comes back.
+- A free change outside the turn: goes to `ask` as before; without a key it gets the same line.
+
+Also done: a click on a step inside an opened box shows a card "Ask about it, or go on" with Back to the show, and the show goes on after 15 s; Next and Previous point land on the start of a point with the stage following, and the length no longer changes; the strip of questions and the "Your turn" card are not shown together; the status during a turn reads "Your turn"; after any answer at the end the card with Finish and a fresh countdown comes back; "How do I get it?" ends on the last screen with its Install button; questions are matched to prepared answers by key words; the pitch stage has a field to type, every answer returns to the questions, and "How do I get it?" stays on the stage. Three prepared answers were added: the late tickets, the tickets with no owner, "What is Claude Code?".
+
+Not done:
+- The app's frame is blank white for a second or two at the start of some answers.
+- Key words can swap the viewer's question for a near prepared one: "Who decides when a ticket counts as late?" got the answer about late tickets under "You asked: Show me the late tickets". "How long does it take to set this up on my own project?" got the refusal although "How do I get it?" was next to it.
+- A question asked on pause should leave the show paused: the code is written, not checked in a run.
+- The pressed mark on a chip was added but not seen in the builder's run.
+- One viewer reported that after a refusal at the end the countdown did not come back until he pressed Finish.
+- The full test run (1186 pass) was before the last two commits; after them only the touched suites were run.
+
+Voice in this round: about 360 characters; in the night for this branch about 2,550 of 6,000.
+
+## Last change (06:00 UTC, head e013821)
+
+The orchestrator found that on the stage with questions (the pitch stage and any end screen with chips) the microphone and the label "ASK RECAPP" sat on the heading in a window 720 px high. The stage now lays the heading above the questions as one centred column (`web/src/player/answers.css`); the player bundle was rebuilt with `landing/demos/hands-on/web.sh`. Checked at 1280x720 and 1920x1080, and the main show still plays. The tests were not run again for this style-only change.

@@ -1,7 +1,46 @@
 {
-  "updated": "2026-11-29 04:58 UTC",
-  "recommendation": "",
+  "updated": "2026-11-29 06:00 UTC",
+  "recommendation": "Show the jury demo/best-of: the combined show on port 4876. A viewer who only watches understood everything (14 of 14, blind), and a viewer who acts now has his own click, question field and change accepted (13 of 14 in the builder's test after the fixes). At the pitch itself, put the pitch stage (P) on the projector. Before it goes live: test free questions with the Anthropic key and the microphone with a real voice.",
   "directions": [
+    {
+      "slug": "best-of",
+      "name": "Best of: the final candidate",
+      "port": 4876,
+      "branch": "demo/best-of",
+      "thesis": "All five branches merged into one player and one show: the chat with Claude Code, the report in outcomes, a turn on the live app, Maya's question and change, a diagram that opens, and a stop for questions with prepared answers.",
+      "variants": [
+        {
+          "letter": "★",
+          "id": "5f1be3a6",
+          "tries": "The combined show: the chat with Claude Code and its wall of text, /recapp, a one-frame report, the live app at 0:27 with a turn (click any ticket), Maya asking aloud and the microphone handed to the viewer with a field and two examples, a change turn that takes the viewer's own words into the Changes list (or Maya's amber change when nobody types), a diagram with a turn to open a box, and a stop with seven questions and prepared answers.",
+          "length": "2:31 to the stop, 2:48 untouched",
+          "voice": "real",
+          "score": "14/14 watching; acting 10/14 before the fixes, 13/14 own test after",
+          "quote": "When an AI coding assistant finishes a job and writes a long report nobody reads, you type one command and this turns the report into a short narrated show of what was actually built, live.",
+          "status": "final; reviewed, fixed, walked by the orchestrator"
+        },
+        {
+          "letter": "P",
+          "id": "9ed82f19",
+          "tries": "Pitch stage for the projector: opens straight on the stage, Ask me anything about recapp, large chips with prepared answers (money, why now, who else does this, privacy), a field to type and the microphone.",
+          "length": "on demand",
+          "voice": "real",
+          "score": "",
+          "quote": "",
+          "status": "final; the reviewer called it almost self-explanatory before the fixes"
+        },
+        {
+          "letter": "★0",
+          "id": "b3618249",
+          "tries": "The first cut of the combined show, as the independent reviewer watched it.",
+          "length": "2:42 untouched",
+          "voice": "real",
+          "score": "14/14 watching, 10/14 acting",
+          "quote": "",
+          "status": "kept for comparison"
+        }
+      ]
+    },
     {
       "slug": "chat-to-recap",
       "name": "Chat to recap",
@@ -234,35 +273,6 @@
           "score": "12/14 own test",
           "quote": "a command you type to your coding AI… shows you what it built on the actual app and talks you through it.",
           "status": "builder done"
-        }
-      ]
-    },
-    {
-      "slug": "best-of",
-      "name": "Best of: the final candidate",
-      "port": 4876,
-      "branch": "demo/best-of",
-      "thesis": "All five branches merged into one player and one show: the chat with Claude Code, the report in outcomes, a turn on the live app, Maya's question and change, a diagram that opens, and a stop for questions with prepared answers.",
-      "variants": [
-        {
-          "letter": "★",
-          "id": "b3618249",
-          "tries": "The combined show: the chat with Claude Code and its wall of text, /recapp, a one-frame report, the live app at 0:26 with a turn (click any ticket), Maya asking aloud and the microphone handed to the viewer, a change that lands in the Changes list and turns the labels amber, a diagram with a turn to open a box, and a stop with six questions and prepared answers.",
-          "length": "2:42 untouched",
-          "voice": "real",
-          "score": "14/14 passive, 10/14 acting",
-          "quote": "When an AI coding assistant finishes a job and writes a long report nobody reads, you type one command and this turns the report into a short narrated show of what was actually built, live.",
-          "status": "reviewed; fixing the acting pass: the viewer's own typed question and change were refused where Maya's were accepted"
-        },
-        {
-          "letter": "P",
-          "id": "7b3c1bc4",
-          "tries": "Pitch stage for the projector: no show, Ask me anything about recapp, large chips with prepared answers, the business questions included.",
-          "length": "on demand",
-          "voice": "real",
-          "score": "",
-          "quote": "",
-          "status": "builder done; independent review running"
         }
       ]
     }
