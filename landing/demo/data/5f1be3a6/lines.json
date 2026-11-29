@@ -5727,139 +5727,144 @@
       ]
     },
     {
-      "file": "e20034877a56042e228a0a2935a8f7fb2a4a454b9a5c01cf0e43de74762e797b.mp3",
-      "durationMs": 7616,
-      "text": "Noted, in your own words, on your list of changes. From there it goes to Claude Code, the agent that built this, with the whole context.",
+      "file": "8b3853e86ef0f7ada3c63c87e35db5eac2995512eaee3fd8f0ee94481f15a284.mp3",
+      "durationMs": 7338,
+      "text": "Noted, in your own words. It waits on your list of changes: when you send the list, it goes to Claude Code, the agent that built this.",
       "words": [
         {
           "text": "Noted,",
           "startMs": 0,
-          "endMs": 372
-        },
-        {
-          "text": "in",
-          "startMs": 395,
           "endMs": 453
         },
         {
-          "text": "your",
+          "text": "in",
           "startMs": 499,
           "endMs": 615
         },
         {
-          "text": "own",
+          "text": "your",
           "startMs": 662,
-          "endMs": 813
+          "endMs": 778
         },
         {
-          "text": "words,",
-          "startMs": 882,
-          "endMs": 1301
+          "text": "own",
+          "startMs": 813,
+          "endMs": 929
+        },
+        {
+          "text": "words.",
+          "startMs": 987,
+          "endMs": 1509
+        },
+        {
+          "text": "It",
+          "startMs": 1835,
+          "endMs": 1951
+        },
+        {
+          "text": "waits",
+          "startMs": 1997,
+          "endMs": 2241
         },
         {
           "text": "on",
-          "startMs": 1359,
-          "endMs": 1475
+          "startMs": 2287,
+          "endMs": 2345
         },
         {
           "text": "your",
-          "startMs": 1521,
-          "endMs": 1626
+          "startMs": 2380,
+          "endMs": 2473
         },
         {
           "text": "list",
-          "startMs": 1684,
-          "endMs": 1858
+          "startMs": 2520,
+          "endMs": 2682
         },
         {
           "text": "of",
-          "startMs": 1904,
-          "endMs": 1962
+          "startMs": 2717,
+          "endMs": 2763
         },
         {
-          "text": "changes.",
-          "startMs": 2009,
-          "endMs": 2636
+          "text": "changes:",
+          "startMs": 2821,
+          "endMs": 3460
         },
         {
-          "text": "From",
-          "startMs": 3077,
-          "endMs": 3251
+          "text": "when",
+          "startMs": 3704,
+          "endMs": 3855
         },
         {
-          "text": "there",
-          "startMs": 3298,
-          "endMs": 3495
+          "text": "you",
+          "startMs": 3901,
+          "endMs": 3971
+        },
+        {
+          "text": "send",
+          "startMs": 4040,
+          "endMs": 4203
+        },
+        {
+          "text": "the",
+          "startMs": 4238,
+          "endMs": 4307
+        },
+        {
+          "text": "list,",
+          "startMs": 4366,
+          "endMs": 4644
         },
         {
           "text": "it",
-          "startMs": 3530,
-          "endMs": 3588
+          "startMs": 4679,
+          "endMs": 4749
         },
         {
           "text": "goes",
-          "startMs": 3634,
-          "endMs": 3866
+          "startMs": 4795,
+          "endMs": 5004
         },
         {
           "text": "to",
-          "startMs": 3924,
-          "endMs": 3994
-        },
-        {
-          "text": "Claude",
-          "startMs": 4064,
-          "endMs": 4401
-        },
-        {
-          "text": "Code,",
-          "startMs": 4435,
-          "endMs": 4877
-        },
-        {
-          "text": "the",
-          "startMs": 5004,
+          "startMs": 5050,
           "endMs": 5109
         },
         {
-          "text": "agent",
+          "text": "Claude",
           "startMs": 5167,
-          "endMs": 5376
+          "endMs": 5457
         },
         {
-          "text": "that",
-          "startMs": 5411,
-          "endMs": 5515
-        },
-        {
-          "text": "built",
-          "startMs": 5561,
-          "endMs": 5770
-        },
-        {
-          "text": "this,",
-          "startMs": 5805,
-          "endMs": 6165
-        },
-        {
-          "text": "with",
-          "startMs": 6258,
-          "endMs": 6421
+          "text": "Code,",
+          "startMs": 5492,
+          "endMs": 5933
         },
         {
           "text": "the",
-          "startMs": 6444,
-          "endMs": 6514
+          "startMs": 6026,
+          "endMs": 6130
         },
         {
-          "text": "whole",
-          "startMs": 6548,
-          "endMs": 6734
+          "text": "agent",
+          "startMs": 6177,
+          "endMs": 6397
         },
         {
-          "text": "context.",
-          "startMs": 6769,
-          "endMs": 7616
+          "text": "that",
+          "startMs": 6420,
+          "endMs": 6525
+        },
+        {
+          "text": "built",
+          "startMs": 6560,
+          "endMs": 6746
+        },
+        {
+          "text": "this.",
+          "startMs": 6780,
+          "endMs": 7338
         }
       ]
     },

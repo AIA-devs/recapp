@@ -322,7 +322,7 @@
             "hint": "Tell me what you'd change here",
             "wait": 5000,
             "skip": 1,
-            "reacts": "Noted, in your own words, on your list of changes. From there it goes to Claude Code, the agent that built this, with the whole context.",
+            "reacts": "Noted, in your own words. It waits on your list of changes: when you send the list, it goes to Claude Code, the agent that built this.",
             "question": "Make the overdue label amber",
             "mark": "a.ticket-row .overdue-badge"
           }
@@ -1359,6 +1359,66 @@
         },
         {
           "say": "Your thread goes to Anthropic, as it already does with Claude Code. With the voice on, what's spoken goes to ElevenLabs. Nothing else leaves."
+        }
+      ]
+    },
+    {
+      "title": "Show me the late tickets",
+      "ask": "Show me the late tickets",
+      "also": [
+        "which tickets are late",
+        "who has waited the longest",
+        "how many tickets are overdue",
+        "overdue",
+        "late",
+        "longest",
+        "waited",
+        "waiting"
+      ],
+      "beats": [
+        {
+          "goto": "/?overdue=1",
+          "text": "Five tickets are late. Nadia has waited the longest: a day for her refund.",
+          "mark": "a.ticket-row .overdue-badge"
+        }
+      ]
+    },
+    {
+      "title": "Which tickets have no owner?",
+      "ask": "Which tickets have no owner?",
+      "also": [
+        "who owns the tickets",
+        "show me the unassigned tickets",
+        "unassigned",
+        "owner",
+        "owners",
+        "assigned"
+      ],
+      "beats": [
+        {
+          "goto": "/?view=unassigned",
+          "text": "Ten tickets have no owner yet. Open one, and pick a person."
+        }
+      ]
+    },
+    {
+      "title": "What is Claude Code?",
+      "ask": "What is Claude Code?",
+      "also": [
+        "what is claude",
+        "does it work without claude code",
+        "does it work with other agents",
+        "claude",
+        "cursor",
+        "codex",
+        "copilot"
+      ],
+      "beats": [
+        {
+          "say": "Claude Code is an AI that writes software: it built this inbox. I'm recapp, and I show you what it did."
+        },
+        {
+          "say": "Today I work with Claude Code. Other coding agents come next."
         }
       ]
     }

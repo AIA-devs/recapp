@@ -34933,7 +34933,7 @@ var handlers = new Map([
 									"expect": "change",
 									"hint": "Tell me what you'd change here",
 									"wait": 5e3,
-									"reacts": "Noted, in your own words, on your list of changes. From there it goes to Claude Code, the agent that built this, with the whole context.",
+									"reacts": "Noted, in your own words. It waits on your list of changes: when you send the list, it goes to Claude Code, the agent that built this.",
 									"skip": 1,
 									"question": "Make the overdue label amber",
 									"mark": "a.ticket-row .overdue-badge"
@@ -36181,11 +36181,110 @@ var handlers = new Map([
 							"safe",
 							"private"
 						]
+					},
+					{
+						"title": "Show me the late tickets",
+						"relatesTo": [],
+						"beats": [{
+							"kind": "do",
+							"text": "Five tickets are late. Nadia has waited the longest: a day for her refund.",
+							"action": "goto",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "/?overdue=1",
+							"mark": "a.ticket-row .overdue-badge"
+						}],
+						"visual": {
+							"kind": "none",
+							"source": "",
+							"caption": ""
+						},
+						"template": "",
+						"ask": "Show me the late tickets",
+						"then": "back",
+						"also": [
+							"which tickets are late",
+							"who has waited the longest",
+							"how many tickets are overdue",
+							"overdue",
+							"late",
+							"longest",
+							"waited",
+							"waiting"
+						]
+					},
+					{
+						"title": "Which tickets have no owner?",
+						"relatesTo": [],
+						"beats": [{
+							"kind": "do",
+							"text": "Ten tickets have no owner yet. Open one, and pick a person.",
+							"action": "goto",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "/?view=unassigned"
+						}],
+						"visual": {
+							"kind": "none",
+							"source": "",
+							"caption": ""
+						},
+						"template": "",
+						"ask": "Which tickets have no owner?",
+						"then": "back",
+						"also": [
+							"who owns the tickets",
+							"show me the unassigned tickets",
+							"unassigned",
+							"owner",
+							"owners",
+							"assigned"
+						]
+					},
+					{
+						"title": "What is Claude Code?",
+						"relatesTo": [],
+						"beats": [{
+							"kind": "say",
+							"text": "Claude Code is an AI that writes software: it built this inbox. I'm recapp, and I show you what it did.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						}, {
+							"kind": "say",
+							"text": "Today I work with Claude Code. Other coding agents come next.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						}],
+						"visual": {
+							"kind": "none",
+							"source": "",
+							"caption": ""
+						},
+						"template": "",
+						"ask": "What is Claude Code?",
+						"then": "back",
+						"also": [
+							"what is claude",
+							"does it work without claude code",
+							"does it work with other agents",
+							"claude",
+							"cursor",
+							"codex",
+							"copilot"
+						]
 					}
 				]
 			},
 			"timeline": {
-				"duration": 252439,
+				"duration": 273775,
 				"viewport": {
 					"width": 1280,
 					"height": 800
@@ -40034,6 +40133,360 @@ var handlers = new Map([
 								}
 							]
 						}
+					},
+					{
+						"pointIndex": 16,
+						"beatIndex": 0,
+						"kind": "do",
+						"start": 252439,
+						"end": 256979,
+						"snapshotId": 14,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "a1f120f61f0d836703eddad722aad83984e27fd42875345cb339fa77e27c5ae3.mp3",
+							"durationMs": 4040,
+							"words": [
+								{
+									"text": "Five",
+									"startMs": 0,
+									"endMs": 279
+								},
+								{
+									"text": "tickets",
+									"startMs": 313,
+									"endMs": 592
+								},
+								{
+									"text": "are",
+									"startMs": 627,
+									"endMs": 720
+								},
+								{
+									"text": "late.",
+									"startMs": 778,
+									"endMs": 1150
+								},
+								{
+									"text": "Nadia",
+									"startMs": 1394,
+									"endMs": 1684
+								},
+								{
+									"text": "has",
+									"startMs": 1719,
+									"endMs": 1812
+								},
+								{
+									"text": "waited",
+									"startMs": 1870,
+									"endMs": 2102
+								},
+								{
+									"text": "the",
+									"startMs": 2137,
+									"endMs": 2206
+								},
+								{
+									"text": "longest:",
+									"startMs": 2253,
+									"endMs": 2787
+								},
+								{
+									"text": "a",
+									"startMs": 2845,
+									"endMs": 2914
+								},
+								{
+									"text": "day",
+									"startMs": 2984,
+									"endMs": 3123
+								},
+								{
+									"text": "for",
+									"startMs": 3158,
+									"endMs": 3251
+								},
+								{
+									"text": "her",
+									"startMs": 3298,
+									"endMs": 3379
+								},
+								{
+									"text": "refund.",
+									"startMs": 3437,
+									"endMs": 4041
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 17,
+						"beatIndex": 0,
+						"kind": "do",
+						"start": 257879,
+						"end": 261630,
+						"snapshotId": 15,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "4429a6c0934d79311ae424519ae781baf4937761e5a3e7ea7005e4c029195e97.mp3",
+							"durationMs": 3251,
+							"words": [
+								{
+									"text": "Ten",
+									"startMs": 0,
+									"endMs": 197
+								},
+								{
+									"text": "tickets",
+									"startMs": 255,
+									"endMs": 546
+								},
+								{
+									"text": "have",
+									"startMs": 569,
+									"endMs": 697
+								},
+								{
+									"text": "no",
+									"startMs": 731,
+									"endMs": 813
+								},
+								{
+									"text": "owner",
+									"startMs": 894,
+									"endMs": 1138
+								},
+								{
+									"text": "yet.",
+									"startMs": 1184,
+									"endMs": 1451
+								},
+								{
+									"text": "Open",
+									"startMs": 1602,
+									"endMs": 1869
+								},
+								{
+									"text": "one,",
+									"startMs": 1939,
+									"endMs": 2148
+								},
+								{
+									"text": "and",
+									"startMs": 2171,
+									"endMs": 2310
+								},
+								{
+									"text": "pick",
+									"startMs": 2368,
+									"endMs": 2531
+								},
+								{
+									"text": "a",
+									"startMs": 2566,
+									"endMs": 2589
+								},
+								{
+									"text": "person.",
+									"startMs": 2635,
+									"endMs": 3251
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 18,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 262530,
+						"end": 269096,
+						"snapshotId": 15,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "008dae966700b31a9bce45d4933068eece111c0c36d4e8cd609c5ba574eb3892.mp3",
+							"durationMs": 6316,
+							"words": [
+								{
+									"text": "Claude",
+									"startMs": 0,
+									"endMs": 325
+								},
+								{
+									"text": "Code",
+									"startMs": 360,
+									"endMs": 639
+								},
+								{
+									"text": "is",
+									"startMs": 662,
+									"endMs": 731
+								},
+								{
+									"text": "an",
+									"startMs": 766,
+									"endMs": 824
+								},
+								{
+									"text": "AI",
+									"startMs": 894,
+									"endMs": 1266
+								},
+								{
+									"text": "that",
+									"startMs": 1347,
+									"endMs": 1474
+								},
+								{
+									"text": "writes",
+									"startMs": 1498,
+									"endMs": 1788
+								},
+								{
+									"text": "software:",
+									"startMs": 1823,
+									"endMs": 2438
+								},
+								{
+									"text": "it",
+									"startMs": 2682,
+									"endMs": 2810
+								},
+								{
+									"text": "built",
+									"startMs": 2868,
+									"endMs": 3053
+								},
+								{
+									"text": "this",
+									"startMs": 3088,
+									"endMs": 3228
+								},
+								{
+									"text": "inbox.",
+									"startMs": 3286,
+									"endMs": 3936
+								},
+								{
+									"text": "I'm",
+									"startMs": 4180,
+									"endMs": 4319
+								},
+								{
+									"text": "recapp,",
+									"startMs": 4377,
+									"endMs": 4888
+								},
+								{
+									"text": "and",
+									"startMs": 4969,
+									"endMs": 5120
+								},
+								{
+									"text": "I",
+									"startMs": 5166,
+									"endMs": 5190
+								},
+								{
+									"text": "show",
+									"startMs": 5271,
+									"endMs": 5422
+								},
+								{
+									"text": "you",
+									"startMs": 5468,
+									"endMs": 5538
+								},
+								{
+									"text": "what",
+									"startMs": 5561,
+									"endMs": 5677
+								},
+								{
+									"text": "it",
+									"startMs": 5712,
+									"endMs": 5770
+								},
+								{
+									"text": "did.",
+									"startMs": 5817,
+									"endMs": 6316
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 18,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 269096,
+						"end": 272875,
+						"snapshotId": 15,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "f541c1768acac4a3eaefa751a223099d010baaadcea2f5429f493bcb08dd01b1.mp3",
+							"durationMs": 3529,
+							"words": [
+								{
+									"text": "Today",
+									"startMs": 0,
+									"endMs": 290
+								},
+								{
+									"text": "I",
+									"startMs": 348,
+									"endMs": 372
+								},
+								{
+									"text": "work",
+									"startMs": 453,
+									"endMs": 627
+								},
+								{
+									"text": "with",
+									"startMs": 673,
+									"endMs": 801
+								},
+								{
+									"text": "Claude",
+									"startMs": 848,
+									"endMs": 1196
+								},
+								{
+									"text": "Code.",
+									"startMs": 1230,
+									"endMs": 1660
+								},
+								{
+									"text": "Other",
+									"startMs": 1834,
+									"endMs": 2055
+								},
+								{
+									"text": "coding",
+									"startMs": 2113,
+									"endMs": 2368
+								},
+								{
+									"text": "agents",
+									"startMs": 2415,
+									"endMs": 2693
+								},
+								{
+									"text": "come",
+									"startMs": 2740,
+									"endMs": 2914
+								},
+								{
+									"text": "next.",
+									"startMs": 2960,
+									"endMs": 3529
+								}
+							]
+						}
 					}
 				],
 				"points": [
@@ -40100,6 +40553,18 @@ var handlers = new Map([
 					{
 						"start": 239754,
 						"end": 252439
+					},
+					{
+						"start": 252439,
+						"end": 257879
+					},
+					{
+						"start": 257879,
+						"end": 262530
+					},
+					{
+						"start": 262530,
+						"end": 273775
 					}
 				],
 				"main": 117308
@@ -40111,7 +40576,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 0,
 					"file": "0000.png",
-					"url": "http://127.0.0.1:37977/",
+					"url": "http://127.0.0.1:46103/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40122,7 +40587,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 2,
 					"file": "0001.png",
-					"url": "http://127.0.0.1:37977/tickets/1054",
+					"url": "http://127.0.0.1:46103/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -40132,7 +40597,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0001-before.png",
-						"url": "http://127.0.0.1:37977/"
+						"url": "http://127.0.0.1:46103/"
 					},
 					"scroll": {
 						"from": 0,
@@ -40151,7 +40616,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 3,
 					"file": "0002.png",
-					"url": "http://127.0.0.1:37977/",
+					"url": "http://127.0.0.1:46103/",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -40161,7 +40626,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0002-before.png",
-						"url": "http://127.0.0.1:37977/tickets/1054"
+						"url": "http://127.0.0.1:46103/tickets/1054"
 					},
 					"scroll": null
 				},
@@ -40170,7 +40635,7 @@ var handlers = new Map([
 					"pointIndex": 3,
 					"beatIndex": 0,
 					"file": "0003.png",
-					"url": "http://127.0.0.1:37977/",
+					"url": "http://127.0.0.1:46103/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40181,7 +40646,7 @@ var handlers = new Map([
 					"pointIndex": 5,
 					"beatIndex": 0,
 					"file": "0004.png",
-					"url": "http://127.0.0.1:37977/",
+					"url": "http://127.0.0.1:46103/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40192,7 +40657,7 @@ var handlers = new Map([
 					"pointIndex": 6,
 					"beatIndex": 0,
 					"file": "0005.png",
-					"url": "http://127.0.0.1:37977/",
+					"url": "http://127.0.0.1:46103/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40203,7 +40668,7 @@ var handlers = new Map([
 					"pointIndex": 6,
 					"beatIndex": 1,
 					"file": "0006.png",
-					"url": "http://127.0.0.1:37977/?overdue=1",
+					"url": "http://127.0.0.1:46103/?overdue=1",
 					"status": 200,
 					"box": {
 						"x": 436.328125,
@@ -40213,7 +40678,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0006-before.png",
-						"url": "http://127.0.0.1:37977/"
+						"url": "http://127.0.0.1:46103/"
 					},
 					"scroll": null
 				},
@@ -40222,7 +40687,7 @@ var handlers = new Map([
 					"pointIndex": 7,
 					"beatIndex": 0,
 					"file": "0007.png",
-					"url": "http://127.0.0.1:37977/?priority=urgent",
+					"url": "http://127.0.0.1:46103/?priority=urgent",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40233,7 +40698,7 @@ var handlers = new Map([
 					"pointIndex": 8,
 					"beatIndex": 0,
 					"file": "0008.png",
-					"url": "http://127.0.0.1:37977/",
+					"url": "http://127.0.0.1:46103/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40244,7 +40709,7 @@ var handlers = new Map([
 					"pointIndex": 8,
 					"beatIndex": 1,
 					"file": "0009.png",
-					"url": "http://127.0.0.1:37977/?q=decaf",
+					"url": "http://127.0.0.1:46103/?q=decaf",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -40254,7 +40719,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0009-before.png",
-						"url": "http://127.0.0.1:37977/"
+						"url": "http://127.0.0.1:46103/"
 					},
 					"scroll": null
 				},
@@ -40263,7 +40728,7 @@ var handlers = new Map([
 					"pointIndex": 13,
 					"beatIndex": 0,
 					"file": "0010.png",
-					"url": "http://127.0.0.1:37977/",
+					"url": "http://127.0.0.1:46103/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40274,7 +40739,7 @@ var handlers = new Map([
 					"pointIndex": 13,
 					"beatIndex": 2,
 					"file": "0011.png",
-					"url": "http://127.0.0.1:37977/tickets/1054",
+					"url": "http://127.0.0.1:46103/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -40284,7 +40749,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0011-before.png",
-						"url": "http://127.0.0.1:37977/"
+						"url": "http://127.0.0.1:46103/"
 					},
 					"scroll": {
 						"from": 0,
@@ -40303,7 +40768,7 @@ var handlers = new Map([
 					"pointIndex": 14,
 					"beatIndex": 0,
 					"file": "0012.png",
-					"url": "http://127.0.0.1:37977/",
+					"url": "http://127.0.0.1:46103/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40314,7 +40779,7 @@ var handlers = new Map([
 					"pointIndex": 14,
 					"beatIndex": 1,
 					"file": "0013.png",
-					"url": "http://127.0.0.1:37977/",
+					"url": "http://127.0.0.1:46103/",
 					"status": 200,
 					"box": {
 						"x": 339.515625,
@@ -40324,8 +40789,30 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0013-before.png",
-						"url": "http://127.0.0.1:37977/"
+						"url": "http://127.0.0.1:46103/"
 					},
+					"scroll": null
+				},
+				{
+					"id": 14,
+					"pointIndex": 16,
+					"beatIndex": 0,
+					"file": "0014.png",
+					"url": "http://127.0.0.1:46103/?overdue=1",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 15,
+					"pointIndex": 17,
+					"beatIndex": 0,
+					"file": "0015.png",
+					"url": "http://127.0.0.1:46103/?view=unassigned",
+					"status": 200,
+					"box": null,
+					"before": null,
 					"scroll": null
 				}
 			]
