@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { SpokenPart } from "../../../src/ask/types.js";
 import { demoDataUrl } from "../../../src/landing/static/paths.js";
 import { STAGED_FILE, STAGED_LOOK_KEY, type StagedQuestion } from "../../../src/staged.js";
@@ -10,7 +10,7 @@ import { STATIC_BASE } from "../static/mode";
 import { useVoice } from "../voice/VoiceProvider";
 import { keepFocus } from "./focus";
 import { useReturnPoint, useReturnToShow } from "./ReturnToShow";
-import { useShowControls } from "./ShowProvider";
+import { useMoment, useShowControls } from "./ShowProvider";
 import "./staged.css";
 
 const JUMP_MS = 1500;
@@ -19,6 +19,71 @@ const YOU = "You";
 const TYPE_MS = 45;
 const GO_ON_MS = 700;
 const FORWARD_MS = 500;
+const FIELD_MS = 9000;
+const TRANSCRIBE_MS = 650;
+const THINK_MS = 1600;
+const LINE_GAP_MS = 550;
+const ACT_MS = 2100;
+const POINT_MS = 2000;
+const STEP_MS = 250;
+
+interface ClockState {
+  extras: { at: number; ms: number }[];
+  active: { since: number; ms: number } | null;
+}
+
+const clockListeners = new Set<() => void>();
+let clockState: ClockState = { extras: [], active: null };
+
+function setClock(next: Partial<ClockState>): void {
+  clockState = { ...clockState, ...next };
+  for (const listener of [...clockListeners]) listener();
+}
+
+function subscribeClock(listener: () => void): () => void {
+  clockListeners.add(listener);
+  return () => {
+    clockListeners.delete(listener);
+  };
+}
+
+export function useStagedClock(time: number, duration: number): { time: number; duration: number } {
+  const state = useSyncExternalStore(subscribeClock, () => clockState);
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    if (!state.active) return;
+    const timer = setInterval(() => setNow(performance.now()), 250);
+    return () => clearInterval(timer);
+  }, [state.active]);
+  const before = state.extras.reduce((sum, extra) => (extra.at < time - 1 ? sum + extra.ms : sum), 0);
+  const active = state.active ? Math.min(state.active.ms, Math.max(0, now - state.active.since)) : 0;
+  const total = state.extras.reduce((sum, extra) => sum + extra.ms, 0);
+  return { time: time + before + active, duration: duration + total };
+}
+
+interface Lines {
+  viewer: Map<string, SpokenPart>;
+  agent: Map<string, SpokenPart>;
+}
+
+function estimateMs(question: StagedQuestion, lines: Lines): number {
+  const asked = question.chip ? 0 : question.typed ? question.text.length * TYPE_MS + 450 : (lines.viewer.get(question.text)?.durationMs ?? question.text.length * 60) + TRANSCRIBE_MS;
+  const steps = question.answer.reduce((sum, step) => {
+    switch (step.kind) {
+      case "say":
+        return sum + (lines.agent.get(step.text)?.durationMs ?? step.text.length * 60) + LINE_GAP_MS;
+      case "do":
+        return sum + ACT_MS;
+      case "point":
+        return sum + POINT_MS;
+      case "wait":
+        return sum + step.ms;
+      default:
+        return sum + STEP_MS;
+    }
+  }, 0);
+  return asked + THINK_MS + steps + GO_ON_MS;
+}
 
 interface Cue {
   key: string;
@@ -37,10 +102,10 @@ interface Offer {
   since: number;
 }
 
-function clipsFrom(body: unknown): Map<string, SpokenPart> {
+function clipsFrom(body: unknown, side: "viewer" | "agent"): Map<string, SpokenPart> {
   const clips = new Map<string, SpokenPart>();
-  const viewer = (body as { viewer?: unknown } | null)?.viewer;
-  for (const line of Array.isArray(viewer) ? (viewer as Partial<SpokenPart>[]) : []) {
+  const listed = (body as Record<string, unknown> | null)?.[side];
+  for (const line of Array.isArray(listed) ? (listed as Partial<SpokenPart>[]) : []) {
     if (typeof line?.text !== "string" || typeof line.file !== "string") continue;
     const words = Array.isArray(line.words) ? (line.words as SpokenWord[]) : [];
     clips.set(line.text, { file: line.file, durationMs: typeof line.durationMs === "number" ? line.durationMs : 0, text: line.text, ...(words.length > 0 ? { words } : {}) });
@@ -75,9 +140,18 @@ export function StagedViewer() {
   const show = controls?.show ?? null;
   const engine = voice?.engine ?? null;
   const recapId = controls?.recapId ?? "";
-  const [clips, setClips] = useState<Map<string, SpokenPart>>(() => new Map());
+  const [lines, setLines] = useState<Lines>(() => ({ viewer: new Map(), agent: new Map() }));
+  const clips = lines.viewer;
+  const moment = useMoment();
+  const [typed, setTyped] = useState("");
   const [offer, setOffer] = useState<Offer | null>(null);
-  const [asking, setAsking] = useState<StagedQuestion | null>(null);
+  const [asking, setAskingState] = useState<StagedQuestion | null>(null);
+  const askingRef = useRef<StagedQuestion | null>(null);
+  const setAsking = (question: StagedQuestion | null) => {
+    askingRef.current = question;
+    setAskingState(question);
+    if (question === null) setClock({ active: null });
+  };
   const used = useRef(new Set<string>());
 
   const cues = useMemo<Cue[]>(() => {
@@ -96,13 +170,29 @@ export function StagedViewer() {
   }, [show]);
 
   useEffect(() => {
+    setClock({ extras: cues.map((cue) => ({ at: cue.at, ms: cue.question ? estimateMs(cue.question, lines) + (cue.question.chip ? cue.question.wait : 0) : chipsWait(cue.chips) })), active: null });
+    return () => setClock({ extras: [], active: null });
+  }, [cues, lines]);
+
+  useEffect(() => {
+    if (!point) return;
+    return point.subscribe(() => {
+      if (point.get() !== null || askingRef.current === null || !engine) return;
+      setAsking(null);
+      setFinished(null);
+      engine.staged.cancel();
+      engine.dispatch({ type: "goingOn" });
+    });
+  }, [point, engine]);
+
+  useEffect(() => {
     setLook(null);
     if (STATIC_BASE === null || !recapId || cues.length === 0) return;
     let gone = false;
     fetch(demoDataUrl(STATIC_BASE, recapId, STAGED_FILE), { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((body) => {
-        if (!gone) setClips(clipsFrom(body));
+        if (!gone) setLines({ viewer: clipsFrom(body, "viewer"), agent: clipsFrom(body, "agent") });
       })
       .catch(() => {});
     return () => {
@@ -118,6 +208,7 @@ export function StagedViewer() {
     setOffer(null);
     used.current.add(question.text);
     setAsking(question);
+    setClock({ active: { since: performance.now(), ms: estimateMs(question, lines) } });
     const spoken = !question.typed && who !== YOU;
     engine.staged.start(question.text, who, spoken ? (clips.get(question.text) ?? null) : null, !spoken, question.typed && !question.chip ? TYPE_MS : 0);
   };
@@ -198,10 +289,10 @@ export function StagedViewer() {
     if (finished === null || finished !== questionId || (phase !== "idle" && phase !== "answered")) return;
     if (asking?.goOn && point && point.get() !== null) {
       const timer = setTimeout(() => {
+        const at = point.get();
         setFinished(null);
         setAsking(null);
         voice?.engine?.dispatch({ type: "goingOn" });
-        const at = point.get();
         if (at === null || !player) return;
         point.forget();
         if (player.getState().time > at + FORWARD_MS) player.play();
@@ -250,7 +341,31 @@ export function StagedViewer() {
     });
   }, [tap]);
 
-  if (!offer) return null;
+  const beat = moment && show ? show.points[moment.frame.pointIndex]?.beats[moment.frame.beatIndex] : undefined;
+  const fieldCue = useMemo(() => {
+    if (!show) return null;
+    const segment = show.timeline.segments.find((candidate) => show.points[candidate.pointIndex]?.beats[candidate.beatIndex]?.field);
+    const lead = segment ? show.points[segment.pointIndex]?.beats[segment.beatIndex]?.field : undefined;
+    return segment && lead ? { start: segment.start, until: segment.end + FIELD_MS, lead } : null;
+  }, [show]);
+  const time = moment?.state.time ?? 0;
+  const fieldShown = !offer && asking === null && fieldCue !== null && (beat?.field !== undefined || (time >= fieldCue.start && time < fieldCue.until && phase === "idle"));
+  const sendTyped = (event: FormEvent) => {
+    event.preventDefault();
+    const text = typed.trim();
+    if (!text || !conversation) return;
+    setTyped("");
+    voice?.openPanel("ask");
+    void conversation.ask(text);
+  };
+  const field = (
+    <form className="staged-field" onSubmit={sendTyped} data-testid="staged-field">
+      <input className="staged-field-input" value={typed} onChange={(event) => setTyped(event.target.value)} placeholder="Type a question for recapp…" aria-label="Type a question" onFocus={() => conversation?.begin()} />
+      <span className="staged-field-or">or tap the mic</span>
+      <span className="staged-field-arrow" aria-hidden="true">↘</span>
+    </form>
+  );
+  if (!offer) return fieldShown ? <div className="staged-turn" data-testid="staged-turn"><span className="staged-offer-lead">{fieldCue?.lead}</span>{field}</div> : null;
   const single = offer.askFor !== null;
   return (
     <div className="staged-offer" data-testid="staged-offer" data-single={single || undefined} key={offer.key + offer.since}>
@@ -263,6 +378,7 @@ export function StagedViewer() {
           </button>
         ))}
       </div>
+      {!single && field}
       <span className="staged-offer-clock" aria-hidden="true" style={{ animationDuration: `${offer.waitMs}ms` }} />
     </div>
   );

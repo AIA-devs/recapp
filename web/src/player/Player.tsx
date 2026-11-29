@@ -41,13 +41,13 @@ import { Stage, StageSwitch } from "./Stage";
 import { StageLoading } from "./StageLoading";
 import { TOGGLE_EVENT } from "./toggle";
 import { SoundControl } from "./SoundControl";
-import { StagedViewer } from "./Staged";
+import { StagedViewer, useStagedClock } from "./Staged";
 import { Position, Timeline, type Chapter } from "./Timeline";
 import { useNarration } from "./useNarration";
 import type { Recordings } from "./useRecordings";
 import { useScheme } from "./useScheme";
 import { VisualBoundary, VisualView } from "./Visual";
-import { TurnLayer } from "./TurnLayer";
+import { opensInside, TurnLayer } from "./TurnLayer";
 import { turnStillOpen, turnWindows } from "../../../src/player/turns.js";
 
 function noSubscription(): () => void {
@@ -182,6 +182,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
       {introView.shown && <RolePicker pick={roles.pick} onRole={roles.choose} />}
     </>
   );
+  const clockShown = useStagedClock(state.time, controls?.player.timeline.duration ?? 0);
   if (!controls || !moment || !marks) {
     return (
       <section className="player" data-testid="player" data-status="loading" aria-label="Show">
@@ -322,7 +323,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
           }
           after={
             <>
-              <Position time={shown.time} duration={shown.length} current={current} />
+              <Position time={answering !== null ? shown.time : shown.time + (clockShown.time - state.time)} duration={answering !== null ? shown.length : shown.length + (clockShown.duration - player.timeline.duration)} current={current} />
               <NarratedSound player={player} recordings={controls.recordings} state={state} away={away} />
               <TypeQuestion
                 onType={

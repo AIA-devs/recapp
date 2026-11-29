@@ -321,7 +321,8 @@
         },
         {
           "say": "You can do what Maya just did: tap the microphone, or type.",
-          "mic": true
+          "mic": true,
+          "field": "Your turn: ask anything, any time"
         }
       ]
     },
@@ -330,7 +331,8 @@
       "beats": [
         {
           "goto": "/",
-          "text": "Late replies are marked in red. Want something changed? Say so."
+          "text": "Late replies are marked in red. Want something changed? Say so.",
+          "mark": "a.ticket-row .overdue-badge"
         },
         {
           "viewer": "Red feels alarming. Can that label be amber?",

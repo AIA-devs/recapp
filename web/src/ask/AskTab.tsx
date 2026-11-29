@@ -129,7 +129,7 @@ const QuestionCard = memo(function QuestionCard({ question, ahead, show, recapId
     <li className="ask-item" data-testid="question" data-id={question.id} data-status={question.status} aria-busy={question.status === "answering"}>
       <div className="ask-question">
         <div className="ask-meta">
-          <span className="ask-who">You</span>
+          <span className="ask-who">{question.who ?? "You"}</span>
           <MomentLink time={question.at.time} onSeek={onSeek} className="time-link" testId="question-moment" title={`Go to ${clock(question.at.time)}, where this was asked`}>
             {clock(question.at.time)}
           </MomentLink>

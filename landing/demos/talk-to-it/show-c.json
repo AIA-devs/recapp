@@ -96,19 +96,16 @@
       "intro": true,
       "beats": [
         {
-          "say": "You gave Claude Code, an AI coding agent, a big task. It came back with pages of text."
-        },
-        {
-          "say": "Reply /recapp, and the agent that did the work shows you the real app, by voice. Watch Maya interrupt it."
+          "say": "I'm recapp. I show you what your AI agent built, live, and you can talk back."
         }
       ]
     },
     {
-      "title": "Your inbox",
+      "title": "Maya's inbox",
       "beats": [
         {
           "goto": "/",
-          "text": "Maya, this is your inbox: the real app, not a video. You can click it too."
+          "text": "Here's the inbox Claude Code built for Maya's coffee shop: the real app, not a video."
         },
         {
           "say": "Search runs on the server now, so the list can keep growing."
@@ -116,7 +113,7 @@
         {
           "viewer": "What happens if I search for refund?",
           "who": "Maya",
-          "after": 1700,
+          "after": 99999,
           "answer": [
             {
               "fill": {
@@ -130,6 +127,11 @@
             }
           ],
           "goOn": true
+        },
+        {
+          "say": "You can do what Maya just did: tap the microphone, or type.",
+          "mic": true,
+          "field": "Your turn: ask anything, any time"
         }
       ]
     },
@@ -255,7 +257,7 @@
                     "kind": "function",
                     "label": "Search and filter",
                     "sublabel": "every word, then the tabs",
-                    "note": "Keeps tickets of the chosen priority where every search word appears, then applies the status tab, the Mine or Unassigned view and the Overdue filter.",
+                    "note": "Keeps only the tickets that match the search and the chosen tabs.",
                     "ref": [
                       {
                         "file": "landing/demos/support-inbox/app/store.js",
@@ -272,7 +274,7 @@
                     "kind": "function",
                     "label": "Count the tabs",
                     "sublabel": "every filter but its own",
-                    "note": "Each group of tabs is counted with every filter except its own, so each tab shows how many tickets it would list.",
+                    "note": "Counts how many tickets each tab would show, so the numbers on the tabs are always right.",
                     "ref": [
                       {
                         "file": "landing/demos/support-inbox/app/store.js",
@@ -285,7 +287,7 @@
                     "kind": "function",
                     "label": "Work out overdue",
                     "sublabel": "never stored",
-                    "note": "Overdue: open, the customer wrote last, and that message is older than the limit for the priority. The same check drives the Overdue filter and its count.",
+                    "note": "Checks the clock every time the list is asked for. A ticket is late when the customer has waited longer than promised for its priority.",
                     "ref": [
                       {
                         "file": "landing/demos/support-inbox/app/store.js",
@@ -304,7 +306,7 @@
                     "kind": "function",
                     "label": "Sort",
                     "sublabel": "overdue first",
-                    "note": "Overdue tickets first, the longest wait at the top; the rest by latest activity.",
+                    "note": "Puts late tickets first, the longest wait at the top.",
                     "ref": [
                       {
                         "file": "landing/demos/support-inbox/app/store.js",
@@ -413,12 +415,10 @@
           },
           {
             "camera": [
-              "overdue",
-              "sort"
+              "overdue"
             ],
             "focus": [
-              "overdue",
-              "sort"
+              "overdue"
             ],
             "set": {
               "overdue": {
@@ -439,7 +439,7 @@
             "callout": [
               {
                 "at": "overdue",
-                "text": "Urgent 1 h \u00b7 High 4 h \u00b7 Normal 1 day \u00b7 Low 2 days"
+                "text": "Late = waited longer than promised: urgent 1 h, high 4 h, normal 1 day, low 2 days"
               }
             ]
           }
@@ -452,7 +452,7 @@
         },
         {
           "show": 1,
-          "text": "Overdue is never stored. It's worked out on every request, from these limits."
+          "text": "Overdue isn't saved anywhere. It's checked against the clock every time, so it can't go stale."
         }
       ]
     },
@@ -467,7 +467,10 @@
               "viewer": "What did it not test?",
               "answer": [
                 {
-                  "say": "Two things: a ticket exactly at its limit, and a low priority ticket going overdue. And no page was opened in a browser."
+                  "say": "Two things: a ticket exactly at its limit, and a low priority ticket going overdue."
+                },
+                {
+                  "say": "And no page was opened in a browser."
                 }
               ],
               "wait": 6000

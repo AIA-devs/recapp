@@ -151,6 +151,10 @@ export class StaticQuestions {
     let error: string | null;
     try {
       const script = (await this.options.staged?.(question.text).catch(() => null)) ?? null;
+      if (script && !script.question.chip) {
+        question.who = script.question.who;
+        this.publishQuestion(question);
+      }
       error = script
         ? await playStaged(question, script, {
             publish: (sent) => this.options.publish(sent),

@@ -90,6 +90,7 @@ export interface Beat {
   mark?: string;
   change?: ChangeCue;
   wait?: BeatWait;
+  field?: string;
 }
 
 export interface ChangeCue {

@@ -116,8 +116,13 @@ function isStaged(value: unknown): value is StagedQuestion {
   return isRecord(value) && typeof value.text === "string" && Array.isArray(value.answer);
 }
 
-export function keptStaged(beat: Raw): Partial<Pick<Beat, "viewer" | "offers">> {
-  const kept: Partial<Pick<Beat, "viewer" | "offers">> = {};
+export function fieldOf(raw: unknown, where: string): string {
+  return text(raw, where);
+}
+
+export function keptStaged(beat: Raw): Partial<Pick<Beat, "viewer" | "offers" | "field">> {
+  const kept: Partial<Pick<Beat, "viewer" | "offers" | "field">> = {};
+  if (typeof beat.field === "string" && beat.field.trim() !== "") kept.field = beat.field;
   if (isStaged(beat.viewer)) kept.viewer = beat.viewer;
   if (Array.isArray(beat.offers) && beat.offers.every(isStaged)) kept.offers = beat.offers as StagedQuestion[];
   return kept;

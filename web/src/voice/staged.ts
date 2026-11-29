@@ -88,6 +88,13 @@ export class StagedSpeech {
     }
   }
 
+  cancel(): void {
+    const hearing = this.getWho() !== null;
+    this.stop();
+    this.turn = null;
+    if (hearing) this.host.dispatch({ type: "stagedStopped" });
+  }
+
   stop(keepHeard = false): void {
     if (this.typing !== null || (this.heard !== null && !keepHeard)) {
       this.typing = null;

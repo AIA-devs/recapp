@@ -6,7 +6,7 @@ import { beatCues, checkLinks, pointCues } from "./cues.js";
 import type { Brief } from "../recap.js";
 import type { Hands } from "../presentation.js";
 import { handsFrom, handsProblem, turnFrom, turnProblem } from "../turns.js";
-import { chipsOf, StagedError, stagedOf } from "../staged.js";
+import { chipsOf, fieldOf, StagedError, stagedOf } from "../staged.js";
 
 export interface TourProduct {
   start: string;
@@ -154,7 +154,7 @@ function plainBeatOf(raw: unknown, where: string): Beat {
     return { kind: "say", text: text(beat.ask, `${where}.ask`), ...blank(), asked: true, ...hold(beat, where) };
   }
   if ("say" in beat) {
-    const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...(Array.isArray(beat.chips) ? { offers: staged(() => chipsOf(beat.chips, `${where}.chips`)) } : flag(beat, "chips", where)), ...flag(beat, "asked", where), ...chatPhase(beat, where), ...hold(beat, where), ...card(beat, where), ...waitOf(beat, where) };
+    const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...(Array.isArray(beat.chips) ? { offers: staged(() => chipsOf(beat.chips, `${where}.chips`)) } : flag(beat, "chips", where)), ...flag(beat, "asked", where), ...chatPhase(beat, where), ...hold(beat, where), ...card(beat, where), ...waitOf(beat, where), ...(beat.field === undefined ? {} : { field: staged(() => fieldOf(beat.field, `${where}.field`)) }) };
     if (said.asked && (said.muted || said.outro || said.mic)) throw new TourError(`${where} is a question asked for the viewer, which is never spoken, so it cannot be muted, part of the outro or invite the microphone`);
     if (beat.note !== undefined) said.note = text(beat.note, `${where}.note`);
     if (beat.turn === undefined) return said;
