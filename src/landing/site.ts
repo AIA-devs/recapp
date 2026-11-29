@@ -14,7 +14,7 @@ import type { SpokenWord } from "../voice/types.js";
 import { libraryDescribe } from "../ask/visual.js";
 import { keptOwnLines, guideTexts } from "../voice/own.js";
 import { THINKING_LINES } from "../voice/thinking.js";
-import { STAGED_FILE, stagedTexts } from "../staged.js";
+import { STAGED_FILE, stagedQuestions, stagedTexts } from "../staged.js";
 import { spoken } from "../voice/cache.js";
 import { DEFAULT_TRANSCRIBE_MODEL, elevenLabsKey, voiceProvider } from "../voice/config.js";
 import { elevenLabs } from "../voice/elevenlabs.js";
@@ -115,6 +115,7 @@ export interface SiteOptions {
   functions?: BuildFunctions | null;
   project?: string | null;
   product?: ProductOptions | null;
+  keepRecaps?: boolean;
 }
 
 export interface Built {
@@ -324,7 +325,7 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
     if (!rewrite.source.startsWith("/") || !rewrite.destination.startsWith("/")) throw new SiteError(`A rewrite of the product must go from one path to another: ${rewrite.source} to ${rewrite.destination}`);
   }
 
-  const aside = await keptData(join(demo, DATA_FOLDER), recapId);
+  const aside = options.keepRecaps ? await keptData(join(demo, DATA_FOLDER), recapId) : null;
   await rm(demo, { recursive: true, force: true });
   await rm(join(landing, PRODUCT_FOLDER), { recursive: true, force: true });
   if (options.functions) await rm(join(landing, FUNCTIONS_FOLDER), { recursive: true, force: true });
@@ -337,7 +338,7 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
   await writeFile(join(data, RECAP_FILE), `${JSON.stringify(view, null, 2)}\n`);
   await writeFile(join(data, BRIDGE_FILE), `${JSON.stringify({ lines: bridge }, null, 2)}\n`);
   await writeFile(join(data, LINES_FILE), `${JSON.stringify({ thinking: own.thinking, guide: own.guide }, null, 2)}\n`);
-  await writeFile(join(data, STAGED_FILE), `${JSON.stringify({ agent: staged.agent, viewer: staged.viewer }, null, 2)}\n`);
+  if (stagedQuestions(recap.presentation).length > 0) await writeFile(join(data, STAGED_FILE), `${JSON.stringify({ agent: staged.agent, viewer: staged.viewer }, null, 2)}\n`);
   const functions = options.functions ? await options.functions({ home, recapId, repoRoot, outDir: join(landing, FUNCTIONS_FOLDER) }) : [];
   await writeFile(join(landing, "vercel.json"), `${JSON.stringify(vercelConfig(product?.rewrites), null, 2)}\n`);
   await writeFile(join(landing, "config.js"), landingConfig(recapId));

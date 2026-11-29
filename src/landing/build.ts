@@ -24,6 +24,7 @@ async function main(): Promise<void> {
       product: { type: "string" },
       "product-storage": { type: "string" },
       "product-rewrite": { type: "string", multiple: true, default: [] },
+      "keep-recaps": { type: "boolean", default: false },
     },
   });
   if (!values.home) throw new SiteError("Give the RECAPP home that holds the recap: npm run landing:build -- --home <path> [--recap <id>]");
@@ -33,6 +34,7 @@ async function main(): Promise<void> {
     repoRoot: ROOT,
     project: values.project ?? null,
     product: values.product ? { folder: resolve(values.product), storage: values["product-storage"] ?? null, rewrites: values["product-rewrite"].map(rewriteOf) } : null,
+    keepRecaps: values["keep-recaps"],
     functions: values["no-functions"] ? null : (options) => buildFunctions({ ...options, knowledge: values.knowledge.map((path) => resolve(path)) }),
   });
   const functions = built.functions.length > 0 ? built.functions.map((file) => relative(ROOT, resolve(ROOT, file))).join(", ") : "not built";
