@@ -145,6 +145,7 @@ export interface Pointing {
   ids: string[];
   text: string;
   within?: string | null;
+  close?: true;
 }
 
 export interface PointingResult {
@@ -180,12 +181,12 @@ export class VisualPointer {
     };
   };
 
-  show(target: { pointIndex: number; ids: readonly string[]; text: string; within?: string | null }, onResult: ((result: PointingResult) => void) | null = null): boolean {
+  show(target: { pointIndex: number; ids: readonly string[]; text: string; within?: string | null; close?: true }, onResult: ((result: PointingResult) => void) | null = null): boolean {
     const { time, status } = this.player.getState();
     if (status === "playing" || target.ids.length === 0) return false;
     this.shownAt = time;
     this.onResult = onResult;
-    this.current = { serial: ++this.serial, pointIndex: target.pointIndex, ids: [...target.ids], text: target.text, ...(target.within ? { within: target.within } : {}) };
+    this.current = { serial: ++this.serial, pointIndex: target.pointIndex, ids: [...target.ids], text: target.text, ...(target.within ? { within: target.within } : {}), ...(target.close ? { close: true as const } : {}) };
     this.changed();
     return true;
   }
@@ -234,6 +235,11 @@ export interface PointedViz {
 
 export function pointWith(viz: PointedViz, pointing: Pointing, replaces: boolean): PointingResult {
   if (replaces) viz.clearPoint();
+  if (pointing.close) {
+    viz.clearPoint();
+    viz.open?.(null);
+    return { drawn: true, applied: [...pointing.ids], skipped: [] };
+  }
   const target = pointing.ids.length === 1 ? pointing.ids[0] : undefined;
   if (target !== undefined && viz.open && viz.open(target).applied.includes(target)) return { drawn: true, applied: [target], skipped: [], opened: target };
   const options = pointing.text === "" ? { zoom: true } : { text: pointing.text, zoom: true };

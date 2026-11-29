@@ -58,7 +58,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     name: "point_at_visual",
     description:
-      'Point at one or more elements of an animated visual of the show on the viewer\'s screen: the picture zooms to them and a pointer appears on them. ids are the ids of the elements, taken from the lists of elements given with the question, never guessed. text is a few words shown at the pointer, in the language of the question; leave it out when the pointer alone is enough. point is the number of the point whose visual it is, needed only when it is not the visual of the point they asked at. When that visual is not on the screen, the viewer\'s player is brought to it; while it is on the screen, the player is not moved. A single element that can be entered, such as a node with parts inside, is opened instead, as the viewer\'s click opens it, so they see inside it; an element inside a node that is closed is pointed at once its node is opened. The result says what the viewer really sees.',
+      'Point at one or more elements of an animated visual of the show on the viewer\'s screen: the picture zooms to them and a pointer appears on them. ids are the ids of the elements, taken from the lists of elements given with the question, never guessed. text is a few words shown at the pointer, in the language of the question; leave it out when the pointer alone is enough. point is the number of the point whose visual it is, needed only when it is not the visual of the point they asked at. When that visual is not on the screen, the viewer\'s player is brought to it; while it is on the screen, the player is not moved. A single element that can be entered, such as a node with parts inside, is opened instead, as the viewer\'s click opens it, so they see inside it; an element inside a node that is closed is pointed at once its node is opened. To take the viewer back out of a part they opened, to the whole picture, give that part\'s id with close set to true. The result says what the viewer really sees.',
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -67,6 +67,7 @@ export const TOOLS: ToolDefinition[] = [
         ids: { type: "array", items: text, minItems: 1, maxItems: MAX_POINTED },
         text,
         point: { type: "integer", minimum: 1 },
+        close: { type: "boolean" },
       },
     },
   },
@@ -101,6 +102,7 @@ export interface PointedVisual {
   text: string;
   time: number | null;
   within?: string;
+  close?: true;
 }
 
 export type PointingOutcome = PointingReport | "no page" | "no answer" | "unconfirmed";
@@ -252,12 +254,14 @@ export class AnswerTools {
     }
 
     const where = `the visual of point ${chosen.pointIndex + 1}`;
-    const outcome = await send({ pointIndex: chosen.pointIndex, ids, text, time: pointingTime(this.context.timeline ?? null, chosen, ids, at) });
+    const close = args.close === true;
+    const outcome = await send({ pointIndex: chosen.pointIndex, ids, text, time: close ? null : pointingTime(this.context.timeline ?? null, chosen, ids, at), ...(close ? { close: true as const } : {}) });
     if (outcome === "no answer") return { text: "The question is no longer being answered, so nothing was pointed at.", isError: true };
     if (outcome === "no page") return { text: "No page of the viewer is open right now, so nothing was shown.", isError: true };
     if (outcome === "unconfirmed") return { text: `Sent to the viewer's page: the pointer on ${names(found)} in ${where}. The page did not confirm that it is on the screen.`, isError: false };
     if (outcome.state === "playing") return { text: "The viewer's show is playing again, so nothing was pointed at.", isError: true };
     if (outcome.state === "failed") return { text: `The viewer's page could not draw ${where}, so nothing was pointed at.`, isError: true };
+    if (close) return { text: `The viewer is out of ${names(found)} and sees the whole picture of ${where} again.`, isError: false };
     const opened = outcome.opened === undefined ? undefined : chosen.elements.find((element) => element.id === outcome.opened);
     if (opened && ids.length === 1 && opened.id === ids[0]) return { text: `The viewer now sees the inside of ${names([opened])} in ${where}, opened on the picture they are looking at.`, isError: false };
     const applied = found.filter((element) => outcome.applied.includes(element.id));

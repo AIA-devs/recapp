@@ -5,7 +5,6 @@
   var player = document.getElementById("player");
   var cta = document.getElementById("cta");
   var bar = document.querySelector(".bar");
-  var footer = document.querySelector(".footer");
   var inputs = ["wheel", "touchstart", "keydown", "pointerdown"];
   var frameInputs = ["wheel", "touchstart", "keydown"];
   var frameLoaded = false;
@@ -137,13 +136,6 @@
     } catch (error) {}
   }
 
-  function fitLastScreen() {
-    footer.style.marginTop = "";
-    if (getComputedStyle(document.documentElement).scrollSnapType.indexOf("mandatory") < 0) return;
-    var gap = window.innerHeight - cta.offsetHeight - footer.offsetHeight;
-    if (gap > 0) footer.style.marginTop = gap + "px";
-  }
-
   var endUntil = 0;
   var endTimers = [];
 
@@ -154,11 +146,15 @@
   }
 
   function goToEnd() {
-    window.scrollTo({ top: cta.getBoundingClientRect().top + window.scrollY, behavior: "smooth" });
+    cta.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function atEnd() {
+    return window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2 || Math.abs(cta.getBoundingClientRect().top - bar.offsetHeight) < 2;
   }
 
   function endCheck() {
-    if (endUntil && Date.now() < endUntil && Math.abs(cta.getBoundingClientRect().top) > 2) goToEnd();
+    if (endUntil && Date.now() < endUntil && !atEnd()) goToEnd();
   }
 
   function scrollToEnd() {
@@ -169,12 +165,6 @@
     [1200, 2500, 4000].forEach(function (ms) { endTimers.push(setTimeout(endCheck, ms)); });
     goToEnd();
   }
-
-  cta.style.scrollMarginTop = "0px";
-  cta.style.scrollSnapAlign = "start";
-  fitLastScreen();
-  window.addEventListener("resize", fitLastScreen);
-  if (window.ResizeObserver) new ResizeObserver(fitLastScreen).observe(cta);
 
   function holdScrollWhileLoading() {
     var navigation = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];

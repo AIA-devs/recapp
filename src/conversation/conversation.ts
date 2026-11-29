@@ -72,7 +72,7 @@ export function parseStreamMessage(event: string, data: string): StreamMessage |
     const whole = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
     if (typeof id !== "string" || !whole(call) || !whole(pointIndex) || !Array.isArray(ids) || ids.length === 0 || !ids.every((item) => typeof item === "string")) return null;
     if (time !== null && (typeof time !== "number" || !Number.isFinite(time))) return null;
-    return { event, data: { id, call, pointIndex, ids: ids as string[], text: typeof text === "string" ? text : "", time } };
+    return { event, data: { id, call, pointIndex, ids: ids as string[], text: typeof text === "string" ? text : "", time, ...(parsed.close === true ? { close: true as const } : {}) } };
   }
   if (event === "closed") return isObject(parsed) && parsed.reason === "replaced" ? { event, data: { reason: "replaced" } } : null;
   return null;

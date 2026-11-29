@@ -88,7 +88,7 @@ export type AnswerEvent =
   | { event: "answer"; data: { delta: string } }
   | { event: "activity"; data: { kind: ActivityKind } }
   | { event: "player"; data: { seek: number } }
-  | { event: "visual"; data: { call: number; pointIndex: number; ids: string[]; text: string; time: number | null } }
+  | { event: "visual"; data: { call: number; pointIndex: number; ids: string[]; text: string; time: number | null; close?: true } }
   | { event: "change"; data: ChangeCall }
   | { event: "speech"; data: SpeechPart }
   | { event: "page"; data: PageRequest }
@@ -149,7 +149,7 @@ export function answerEvent(event: string, raw: string): AnswerEvent | null {
     const { call, pointIndex, ids, text, time } = data;
     if (!isWhole(call) || !isWhole(pointIndex) || !Array.isArray(ids) || ids.length === 0 || !ids.every((id) => typeof id === "string")) return null;
     if (time !== null && !isNumber(time)) return null;
-    return { event, data: { call, pointIndex, ids: ids as string[], text: typeof text === "string" ? text : "", time } };
+    return { event, data: { call, pointIndex, ids: ids as string[], text: typeof text === "string" ? text : "", time, ...(data.close === true ? { close: true as const } : {}) } };
   }
   if (event === "change") {
     const call = changeCallOf(data);
