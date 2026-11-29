@@ -30,7 +30,7 @@ export function presenceOf(state: VoiceState | null, badge: MicBadge | null, hin
   return { text: badge.text, mood: badge.problem ? "muted" : "idle", accent: false };
 }
 
-export function VoiceRow({ speaking, invite = false, lead, after, children }: { speaking: boolean; invite?: boolean; lead?: ReactNode; after?: ReactNode; children: ReactNode }) {
+export function VoiceRow({ speaking, invite = false, onAsk, lead, after, children }: { speaking: boolean; invite?: boolean; onAsk?: () => void; lead?: ReactNode; after?: ReactNode; children: ReactNode }) {
   const voice = useVoice();
   const conversation = useConversation();
   const root = useRef<HTMLDivElement>(null);
@@ -86,7 +86,7 @@ export function VoiceRow({ speaking, invite = false, lead, after, children }: { 
       <div className="subtitle">{children}</div>
       {after}
       {invite && voice && (
-        <button type="button" className="ask-invite" data-testid="ask-invite" onClick={() => voice.openPanel("ask")}>
+        <button type="button" className="ask-invite" data-testid="ask-invite" onClick={onAsk ?? (() => voice.openPanel("ask"))}>
           Type a question
         </button>
       )}

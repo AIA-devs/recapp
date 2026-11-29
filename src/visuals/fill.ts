@@ -176,6 +176,7 @@ export function normalBeat(raw: unknown): Beat {
     ...(kind === "say" && typeof beat.hold === "number" && Number.isFinite(beat.hold) && beat.hold > 0 ? { hold: Math.round(beat.hold) } : {}),
     ...(kind === "say" && beat.asked === true ? { asked: true as const } : {}),
     ...(kind === "say" && typeof beat.card === "string" && beat.card.trim() !== "" ? { card: beat.card.trim() } : {}),
+    ...(kind === "say" && isRecord(beat.wait) && typeof beat.wait.ms === "number" ? { wait: beat.wait as unknown as Beat["wait"] } : {}),
   };
 }
 

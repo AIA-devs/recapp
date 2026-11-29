@@ -9,6 +9,19 @@ export type ChatPhase = "ask" | "answer" | "invite" | "recapp";
 export const CHAT_LOOKS: readonly ChatLook[] = ["terminal", "web"];
 export const CHAT_PHASES: readonly ChatPhase[] = ["ask", "answer", "invite", "recapp"];
 
+export interface WaitExample {
+  text: string;
+  change?: true;
+}
+
+export interface BeatWait {
+  ms: number;
+  hint: string;
+  button: string;
+  ask: boolean;
+  examples: WaitExample[];
+}
+
 export interface ChatScene {
   look: ChatLook;
   agent: string;
@@ -38,6 +51,7 @@ export interface Beat {
   hold?: number;
   asked?: true;
   card?: string;
+  wait?: BeatWait;
 }
 
 export interface Visual {

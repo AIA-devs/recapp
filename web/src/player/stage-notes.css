@@ -1,20 +1,17 @@
 .stage-tag {
-  position: absolute;
-  left: var(--space-6);
-  bottom: var(--space-6);
-  z-index: 4;
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-5);
-  border: var(--line-width) solid var(--color-line-strong);
+  margin-left: var(--space-5);
+  padding: var(--space-1) var(--space-5);
+  border: var(--line-width) solid var(--color-ok);
   border-radius: var(--radius-pill);
   background: var(--color-raised);
   color: var(--color-ink);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   pointer-events: none;
-  box-shadow: var(--shadow-raised);
 }
 
 .stage-tag-dot {
@@ -58,8 +55,8 @@
 
 .change-note {
   position: absolute;
-  top: var(--space-6);
   right: var(--space-6);
+  bottom: var(--space-6);
   z-index: 4;
   display: flex;
   flex-direction: column;
@@ -82,6 +79,11 @@
   color: var(--color-ok);
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
+}
+
+.change-note-next {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 
 .ask-invite {
@@ -117,10 +119,13 @@
   animation: stage-notes-caret var(--motion-caret) steps(1) infinite;
 }
 
+.recap-page[data-embed] .chrome-address .address {
+  display: none;
+}
+
 @media (max-width: 720px) {
   .stage-tag {
-    left: var(--space-3);
-    bottom: var(--space-3);
+    display: none;
   }
 
   .ask-invite {

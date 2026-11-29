@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { UserRequest } from "../agents/types.js";
 import type { BriefAnswer } from "../pipeline/brief.js";
-import { CHAT_LOOKS, CHAT_PHASES, type ActionName, type Beat, type ChatLook, type ChatPhase, type ChatScene, type FindBy, type SceneVisual, type ShowAnswer } from "../presentation.js";
+import { CHAT_LOOKS, CHAT_PHASES, type ActionName, type Beat, type BeatWait, type WaitExample, type ChatLook, type ChatPhase, type ChatScene, type FindBy, type SceneVisual, type ShowAnswer } from "../presentation.js";
 import type { Brief } from "../recap.js";
 
 export interface TourProduct {
@@ -84,6 +84,22 @@ function hold(beat: Raw, where: string): { hold?: number } {
   return { hold: beat.hold };
 }
 
+function waitOf(beat: Raw, where: string): { wait?: BeatWait } {
+  if (beat.wait === undefined) return {};
+  const wait = record(beat.wait, `${where}.wait`);
+  const ms = wait.ms ?? 20000;
+  if (typeof ms !== "number" || !Number.isInteger(ms) || ms < 1000) throw new TourError(`${where}.wait.ms must be a whole number of milliseconds, at least 1000`);
+  if (wait.ask !== undefined && typeof wait.ask !== "boolean") throw new TourError(`${where}.wait.ask must be true, false or left out`);
+  const examples = list(wait.examples ?? [], `${where}.wait.examples`).map((raw, index): WaitExample => {
+    const at = `${where}.wait.examples[${index}]`;
+    if (typeof raw === "string") return { text: text(raw, at) };
+    const example = record(raw, at);
+    if (example.change !== undefined && example.change !== true) throw new TourError(`${at}.change must be true or left out`);
+    return { text: text(example.text, `${at}.text`), ...(example.change === true ? { change: true as const } : {}) };
+  });
+  return { wait: { ms, hint: text(wait.hint ?? "", `${where}.wait.hint`, true), button: text(wait.button ?? "Continue", `${where}.wait.button`, true), ask: wait.ask === true, examples } };
+}
+
 function card(beat: Raw, where: string): { card?: string } {
   if (beat.card === undefined) return {};
   return { card: text(beat.card, `${where}.card`) };
@@ -96,8 +112,9 @@ export function beatOf(raw: unknown, where: string): Beat {
     return { kind: "say", text: text(beat.ask, `${where}.ask`), ...blank(), asked: true, ...hold(beat, where) };
   }
   if ("say" in beat) {
-    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...chatPhase(beat, where), ...hold(beat, where), ...card(beat, where) };
+    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...chatPhase(beat, where), ...hold(beat, where), ...card(beat, where), ...waitOf(beat, where) };
   }
+  if (beat.wait !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can wait`);
   if (beat.card !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can show a card`);
   if (beat.chat !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can move the chat`);
   if (beat.hold !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can hold`);

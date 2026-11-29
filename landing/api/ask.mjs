@@ -34683,7 +34683,7 @@ var _landing_function_default = askHandler({
 					"worked": "Worked for 4m 52s · 130 tool uses",
 					"answer": "## Search and filters\n\nThe inbox now has search, status tabs with counts, and a priority dropdown. I tested the server side with curl. I couldn't open a browser, so the page behavior (tabs, URL updates, back button, empty state) is untested.\n\n**What I checked with curl**\n- With no filters, the counts are 24 all, 11 open, 6 pending and 7 solved.\n- `q=refund` returns 3 tickets, and the tab counts are 2 open, 0 pending, 1 solved. One match is \"Refund for a broken grinder\". Another, \"Subscription renewed after I cancelled\", matches only through its conversation text.\n- `q=PRIYA raman` finds Priya's ticket, so search ignores case, and a customer name works.\n- `priority=urgent` gives 3 tickets, and the counts follow the priority.\n- `status=pending` lists the 6 pending tickets, and the counts still show all the statuses.\n- `q=zzzz` returns no tickets and zero counts.\n- `status=bogus` returns a 400 error.\n- The page HTML is served with the new controls.\n- I didn't test `status` combined with `q` or `priority`, because my shell wouldn't run a URL containing `&`. The code applies all three together.\n\n**How it works**\n- **Search:** it covers the subject, the customer's name and email, and every message in the conversation. Each word you type has to appear somewhere in the ticket, so `refund grinder` narrows the results.\n- **Server filtering:** `GET /api/tickets` now takes `q`, `status` and `priority`, and returns `{ tickets, counts }`. The filtering is in `store.js` and `server.js`.\n- **Counts:** they follow the search and the priority but not the status tab, so each tab shows what it would list.\n- **Address:** the search, status and priority are kept as `?q=…&status=…&priority=…`.\n  - The page restores them on load.\n  - The back and forward buttons restore them too.\n  - Typing in the search box updates the address without adding history entries. Changing a tab or the priority adds one.\n- **Nothing matches:** the list shows \"No tickets match these filters.\" with a **Clear filters** button.\n- **Other details:**\n  - Typing waits 200 ms before searching.\n  - A slow, older response can't overwrite a newer one.\n  - A bad `status` or `priority` in a shared link falls back to \"all\".\n  - The header line now says \"N tickets\", or \"N tickets found\" when filtering. It no longer says how many are open, because the Open tab shows that.\n\nI added no libraries. I stopped the server I started, and I didn't commit anything. The changes are in `store.js`, `server.js`, `public/app.js`, `public/index.html` and `public/styles.css`.\n\n## Assigning tickets\n\nYou can now assign tickets to people on the team. I tested the server side with curl, but I couldn't open a browser, so I haven't seen the screens. That means the inbox column, the tab layout and the ticket-page dropdown still need a quick look from you.\n\n**What it does**\n- **Ticket page:** there is an Assignee dropdown with \"Unassigned\" and the four team members, with \"(you)\" next to Maya. The change saves right away and shows \"Saved\".\n- **Inbox:** a new Owner column shows the assignee's initials in a colored circle. Hovering shows the full name, and unassigned tickets show \"—\". The column is hidden on narrow screens, as the customer and updated columns already are.\n- **Views:** a new row of tabs above the status tabs reads \"All tickets\", \"Mine\" and \"Unassigned\", each with a count. It works together with search, priority and status. The address keeps it as `?view=mine` or `?view=unassigned`.\n  - The status tab counts follow the chosen view.\n  - The view counts follow the chosen status.\n  - Both follow the search and the priority.\n- **Server:** assignments are saved on the server, and anyone who isn't on the team is refused with a 400 error.\n- **Starting point:** a ticket starts assigned to the last team member who answered it. Tickets only the customer has written to start unassigned. `npm run reset` restores this. A saved `data/inbox.json` from before this change gets the same starting point the first time it's read.\n\n**What I checked with curl**\n- After a reset, 3 tickets are Maya's, 10 are unassigned and the rest belong to Sam, Lena and Jordan. For example, #1038 starts with Sam, who answered it last, even though the customer wrote after.\n- The combination `q=refund`, `view=mine` and `status=open` returns only #1054 once it's assigned to Maya. The counts match: 1 open in the status tabs, and 2 / 1 / 0 for all / mine / unassigned.\n- Assigning to Maya works. Assigning to `mallory`, to `customer` or to a number returns 400. Assigning on a ticket that doesn't exist returns 404. A bad `view` value returns 400.\n- Testing found a bug: unassigning a ticket was silently undone on the next load, because the default assignee was refilled whenever the value was empty. I fixed it so only a missing value gets the default. Then I confirmed that #1038 stays unassigned across requests, and that a reset puts it back with Sam.\n- I didn't test an old `data/inbox.json` that has no assignee field, because I wasn't writing scratch files. That path shares the same default code the reset uses.\n\nThe server I started is stopped, and the inbox data is back at the seed. Nothing is committed. The earlier search and filter work is also still uncommitted.\n\n## Overdue tickets\n\nOverdue tickets are now marked, sorted to the top and filterable. I checked it with curl against the seed data, but I haven't opened it in a browser. The red badge, the Overdue toggle and the row tint are untested by eye.\n\n**How it works**\n- **Overdue rule:** the server works it out on every list request and stores nothing. A ticket is overdue when it's open, the customer wrote last, and that message is older than the limit for its priority (urgent 60 min, high 4 h, normal 24 h, low 48 h). The limits are in `ANSWER_WITHIN` in `store.js`.\n- **List:** each ticket comes back with `overdue` and `waitingMinutes`. Overdue tickets sort first, longest wait at the top, then the rest by latest activity. I chose longest-wait-first within the overdue group so the worst case is the first row.\n- **Row:** an overdue row gets a red badge like \"Overdue · waiting 6 h\", plus a faint tint.\n- **Filter:** an \"Overdue\" toggle sits beside Mine and Unassigned, with a count, and is kept in the address as `?overdue=1`. Click it again to turn it off. The count follows the search, priority, status and view, and the other tab counts now follow the Overdue filter.\n- **Clearing:** nothing is stored, so a reply clears the mark on the next load. \"Clear filters\" also resets this filter.\n\n**What I checked against the seed**\n- Exactly 5 tickets were overdue, and I confirmed each by hand against the limits:\n\n| Ticket | Priority | Waiting |\n|---|---|---|\n| #1038 | urgent | 40 h |\n| #1041 | high | 30 h |\n| #1045 | normal | 26 h |\n| #1050 | high | 6 h |\n| #1048 | urgent | 80 min |\n\n- Nearby tickets that should not be overdue were not:\n  - #1054 (urgent, 36 min), #1053 (high, about 2 h), #1052 and #1051 (normal, 1 h and 5 h), #1032 and #1031 (low, 4 h and 30 h).\n  - #1047, which the customer wrote last, but it's solved.\n- Search, priority and view all follow the filter. `priority=high` with `view=unassigned` and `overdue=1` returns #1041 and #1050, and `overdueCount` is 2. A search for \"delivery\" lists its two overdue hits first, and the Overdue count is 2.\n- I replied to #1048, which is urgent and was overdue. The next list no longer showed it, and the overdue count went from 5 to 4.\n- `overdue=yes` returns a 400 error.\n\n**Not checked**\n- Exact boundaries, such as 60 versus 61 minutes: the code uses \"longer than\", so exactly at the limit is still on time. A direct check wasn't approved here.\n- A low-priority ticket going overdue, since no seed ticket is that old.\n\nThe server is stopped and the inbox data is back at the seed. Nothing from this or the earlier steps is committed yet.",
 					"command": "/recapp",
-					"hint": "The agent shows you its work on the live app, by voice",
+					"hint": "recapp shows you the work on the live app, by voice",
 					"preparing": "Preparing your recap"
 				}
 			},
@@ -34693,7 +34693,7 @@ var _landing_function_default = askHandler({
 				"beats": [
 					{
 						"kind": "say",
-						"text": "This is your recap. I'm the agent that did the work, now showing it instead of telling, no code reading needed.",
+						"text": "I'm recapp. I read everything Claude Code did, and now I show it to you, no code reading needed.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -34732,7 +34732,7 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "show",
-						"text": "And I never opened the app in a browser. So let's look together.",
+						"text": "And Claude Code never opened the app in a browser. So let's look together.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -34778,7 +34778,7 @@ var _landing_function_default = askHandler({
 											"asked": "Search and filters",
 											"got": "Search box, tabs, counts"
 										},
-										"note": "Message 1. Search, status tabs with counts and a priority dropdown, filtered on the server and kept in the address. Done: checked with curl against the seed data."
+										"note": "Search, status tabs with counts and a priority filter, worked out on the server and kept in the link. Done, checked on the server but never in a browser."
 									},
 									{
 										"id": "assign",
@@ -34786,7 +34786,7 @@ var _landing_function_default = askHandler({
 											"asked": "Whose ticket is whose",
 											"got": "Owner column, Mine view"
 										},
-										"note": "Message 2. An Assignee dropdown, an Owner column with initials, Mine and Unassigned views with counts. Done: checked with curl; a bug that undid an unassign was found and fixed."
+										"note": "Pick who owns a ticket, see owners in the list, and Mine and Unassigned views. Done; a bug found while checking it was fixed."
 									},
 									{
 										"id": "overdue",
@@ -34794,7 +34794,7 @@ var _landing_function_default = askHandler({
 											"asked": "Overdue alerts",
 											"got": "Overdue badge and filter"
 										},
-										"note": "Message 3. Overdue worked out on the server, a red badge with the wait, overdue first, an Overdue filter. Partly done: the exact limits and a low-priority ticket going overdue were not tested."
+										"note": "Overdue tickets marked with how long the customer waited, put first, with an Overdue filter. Partly done: the exact time limit was never tested."
 									}
 								]
 							}]
@@ -34860,14 +34860,29 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "say",
-						"text": "Click any ticket, and the show waits for you. Or stop me and ask, by voice or by typing.",
+						"text": "Click any ticket and see for yourself. I'll wait.",
 						"action": "",
 						"find": "",
 						"role": "",
 						"query": "",
 						"value": "",
-						"mic": true,
-						"hold": 1500
+						"wait": {
+							"ms": 8e3,
+							"hint": "Your turn: click any ticket in the inbox.",
+							"button": "Continue",
+							"ask": false,
+							"examples": []
+						}
+					},
+					{
+						"kind": "say",
+						"text": "You can also stop me any time and ask, by voice or by typing.",
+						"action": "",
+						"find": "",
+						"role": "",
+						"query": "",
+						"value": "",
+						"mic": true
 					},
 					{
 						"kind": "say",
@@ -34913,7 +34928,7 @@ var _landing_function_default = askHandler({
 				"beats": [
 					{
 						"kind": "do",
-						"text": "Here's Priya's ticket.",
+						"text": "I open the second one, Priya's ticket.",
 						"action": "click",
 						"find": "role",
 						"role": "link",
@@ -34951,7 +34966,7 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "say",
-						"text": "That's a change, so I hand it to the agent that built it, with this screen attached.",
+						"text": "That's a change, so I add it to your list for Claude Code, the agent that built it.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -34983,7 +34998,7 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "show",
-						"text": "Every click on the page asks the server for the ticket list. Let's look inside.",
+						"text": "Every overdue mark is worked out fresh each time, so it can't go stale.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -34993,7 +35008,7 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "show",
-						"text": "Inside: filter, count the tabs, work out overdue, then sort.",
+						"text": "Here's that box, opened.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -35003,23 +35018,13 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "show",
-						"text": "Overdue is worked out fresh on every request, never stored.",
+						"text": "Click any box yourself to ask about it.",
 						"action": "",
 						"find": "",
 						"role": "",
 						"query": "",
 						"value": "",
 						"step": 2
-					},
-					{
-						"kind": "show",
-						"text": "Every box opens like that. Pause me and click one yourself.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"step": 3
 					}
 				],
 				"visual": {
@@ -35044,8 +35049,7 @@ var _landing_function_default = askHandler({
 									"label": "Inbox page",
 									"sublabel": "filters in the address",
 									"change": "changed",
-									"note": "Reads q, status, priority, view and overdue from the address, asks the server for the list, and draws the tabs, the rows and the badges. Typing waits 200 ms before it asks.",
-									"ref": [{ "file": "landing/demos/support-inbox/app/public/app.js" }]
+									"note": "The inbox page. It reads the filters from the link, asks the server for the list, and draws the tabs, the rows and the overdue marks."
 								},
 								{
 									"id": "list",
@@ -35053,11 +35057,7 @@ var _landing_function_default = askHandler({
 									"label": "Ticket list",
 									"sublabel": "filters, counts, overdue",
 									"change": "changed",
-									"note": "Returns the tickets that match, the counts for the status tabs, the view tabs and the Overdue filter, with overdue tickets first.",
-									"ref": [{ "file": "landing/demos/support-inbox/app/server.js" }, {
-										"file": "landing/demos/support-inbox/app/store.js",
-										"symbol": "filterTickets"
-									}],
+									"note": "Returns the tickets that match, with the counts for every tab and the overdue tickets first.",
 									"inside": {
 										"direction": "right",
 										"nodes": [
@@ -35066,25 +35066,7 @@ var _landing_function_default = askHandler({
 												"kind": "function",
 												"label": "Search and filter",
 												"sublabel": "every word, then the tabs",
-												"note": "Keeps tickets of the chosen priority where every search word appears, then applies the status tab, the Mine or Unassigned view and the Overdue filter.",
-												"ref": [{
-													"file": "landing/demos/support-inbox/app/store.js",
-													"symbol": "matchesSearch"
-												}, {
-													"file": "landing/demos/support-inbox/app/store.js",
-													"symbol": "filterTickets"
-												}]
-											},
-											{
-												"id": "count",
-												"kind": "function",
-												"label": "Count the tabs",
-												"sublabel": "every filter but its own",
-												"note": "Each group of tabs is counted with every filter except its own, so each tab shows how many tickets it would list.",
-												"ref": [{
-													"file": "landing/demos/support-inbox/app/store.js",
-													"symbol": "filterTickets"
-												}]
+												"note": "Keeps tickets of the chosen priority where every search word appears, then applies the status tab, the Mine or Unassigned view and the Overdue filter."
 											},
 											{
 												"id": "overdue",
@@ -35092,10 +35074,6 @@ var _landing_function_default = askHandler({
 												"label": "Work out overdue",
 												"sublabel": "never stored",
 												"note": "Overdue: open, the customer wrote last, and that message is older than the limit for the priority. The same check drives the Overdue filter and its count.",
-												"ref": [{
-													"file": "landing/demos/support-inbox/app/store.js",
-													"symbol": "waitingMinutes"
-												}],
 												"data": {
 													"urgent": "60 min",
 													"high": "4 h",
@@ -35108,27 +35086,16 @@ var _landing_function_default = askHandler({
 												"kind": "function",
 												"label": "Sort",
 												"sublabel": "overdue first",
-												"note": "Overdue tickets first, the longest wait at the top; the rest by latest activity.",
-												"ref": [{
-													"file": "landing/demos/support-inbox/app/store.js",
-													"symbol": "overdueFirst"
-												}]
+												"note": "Overdue tickets first, the longest wait at the top; the rest by latest activity."
 											}
 										],
-										"edges": [
-											{
-												"from": "filter",
-												"to": "count"
-											},
-											{
-												"from": "filter",
-												"to": "overdue"
-											},
-											{
-												"from": "overdue",
-												"to": "sort"
-											}
-										]
+										"edges": [{
+											"from": "filter",
+											"to": "overdue"
+										}, {
+											"from": "overdue",
+											"to": "sort"
+										}]
 									}
 								},
 								{
@@ -35137,19 +35104,14 @@ var _landing_function_default = askHandler({
 									"label": "Save the owner",
 									"sublabel": "team members only",
 									"change": "added",
-									"note": "Saves the assignee chosen on the ticket page. Anyone who is not on the team is refused with a 400; an unknown ticket gets a 404.",
-									"ref": [{
-										"file": "landing/demos/support-inbox/app/store.js",
-										"symbol": "setAssignee"
-									}]
+									"note": "Saves the owner picked on the ticket page. Only people on the team can be picked."
 								},
 								{
 									"id": "inbox",
 									"kind": "file",
 									"label": "Tickets file",
 									"sublabel": "tickets and owners",
-									"note": "The tickets and the team, read from disk on every request. Created from seed.json; npm run reset puts it back.",
-									"ref": [{ "file": "landing/demos/support-inbox/app/seed.json" }]
+									"note": "The tickets and the team, read fresh every time the list is asked for."
 								}
 							],
 							"edges": [
@@ -35175,68 +35137,25 @@ var _landing_function_default = askHandler({
 						},
 						"steps": [
 							{
-								"focus": ["page", "list"],
-								"send": [{
-									"path": ["page", "list"],
-									"label": "refund",
-									"tone": "request"
-								}],
-								"set": { "inbox": { "badge": "24 tickets" } },
+								"focus": ["list"],
 								"pulse": ["list"],
 								"callout": [{
 									"at": "list",
-									"text": "All the work happens here"
+									"text": "Overdue is worked out here"
 								}]
 							},
-							{
-								"open": "list",
-								"set": { "filter": { "badge": "2 of 24" } },
-								"send": [{
-									"path": ["filter", "count"],
-									"label": "3 to count",
-									"tone": "data"
-								}, {
-									"path": ["filter", "overdue"],
-									"label": "2 tickets",
-									"tone": "data",
-									"with": "previous"
-								}]
-							},
+							{ "open": "list" },
 							{
 								"camera": ["overdue", "sort"],
-								"focus": ["overdue", "sort"],
-								"set": { "overdue": {
-									"status": "active",
-									"badge": "1 of 2"
-								} },
-								"send": [{
-									"path": ["overdue", "sort"],
-									"label": "#1038 · 1 day",
-									"tone": "error"
-								}],
-								"callout": [{
-									"at": "overdue",
-									"text": "Urgent 1 h · High 4 h · Normal 1 day · Low 2 days"
-								}]
-							},
-							{
-								"open": null,
-								"camera": "all",
-								"focus": ["page", "list"],
-								"send": [{
-									"path": ["list", "page"],
-									"label": "2 tickets",
-									"tone": "response"
-								}],
-								"set": { "page": { "badge": "#1038 first" } }
+								"focus": ["overdue"],
+								"set": { "overdue": { "status": "active" } }
 							}
 						]
 					},
 					"stepMs": [
-						2700,
-						3200,
-						3200,
-						3500
+						800,
+						1600,
+						1600
 					]
 				}
 			},
@@ -35266,13 +35185,27 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "say",
-						"text": "Your turn: click around, open a box, or ask me anything.",
+						"text": "Your turn. Ask me anything, by voice or by typing, or pick one of these.",
 						"action": "",
 						"find": "",
 						"role": "",
 						"query": "",
 						"value": "",
-						"mic": true
+						"mic": true,
+						"wait": {
+							"ms": 25e3,
+							"hint": "Your turn. Ask anything, or try one of these:",
+							"button": "Finish",
+							"ask": true,
+							"examples": [
+								{ "text": "What was never tested?" },
+								{ "text": "Show me the overdue tickets" },
+								{
+									"text": "Make the overdue badges orange",
+									"change": true
+								}
+							]
+						}
 					},
 					{
 						"kind": "say",
@@ -35294,7 +35227,7 @@ var _landing_function_default = askHandler({
 			}
 		] },
 		"timeline": {
-			"duration": 110109,
+			"duration": 103921,
 			"viewport": {
 				"width": 1280,
 				"height": 800
@@ -35498,118 +35431,108 @@ var _landing_function_default = askHandler({
 					"beatIndex": 0,
 					"kind": "say",
 					"start": 11927,
-					"end": 18121,
+					"end": 17378,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": -1,
 					"clip": {
-						"file": "73b5805a751e745f7c6b0769063d7ee0cc92138fd84cab1d5ae8702db9609d32.mp3",
-						"durationMs": 5944,
+						"file": "babf30e92c6c9f5222b302beb212ea247e0c791772929e0806f671a546c26056.mp3",
+						"durationMs": 5201,
 						"words": [
 							{
-								"text": "This",
-								"startMs": 0,
-								"endMs": 244
-							},
-							{
-								"text": "is",
-								"startMs": 302,
-								"endMs": 383
-							},
-							{
-								"text": "your",
-								"startMs": 453,
-								"endMs": 615
-							},
-							{
-								"text": "recap.",
-								"startMs": 697,
-								"endMs": 1289
-							},
-							{
 								"text": "I'm",
-								"startMs": 1497,
-								"endMs": 1718
+								"startMs": 0,
+								"endMs": 163
 							},
 							{
-								"text": "the",
-								"startMs": 1753,
-								"endMs": 1834
+								"text": "recapp.",
+								"startMs": 221,
+								"endMs": 685
 							},
 							{
-								"text": "agent",
-								"startMs": 1892,
-								"endMs": 2148
+								"text": "I",
+								"startMs": 894,
+								"endMs": 940
 							},
 							{
-								"text": "that",
-								"startMs": 2182,
-								"endMs": 2287
+								"text": "read",
+								"startMs": 1033,
+								"endMs": 1161
 							},
 							{
-								"text": "did",
-								"startMs": 2322,
-								"endMs": 2438
+								"text": "everything",
+								"startMs": 1219,
+								"endMs": 1579
 							},
 							{
-								"text": "the",
-								"startMs": 2473,
-								"endMs": 2542
+								"text": "Claude",
+								"startMs": 1637,
+								"endMs": 1892
 							},
 							{
-								"text": "work,",
-								"startMs": 2589,
-								"endMs": 2879
+								"text": "Code",
+								"startMs": 1938,
+								"endMs": 2182
+							},
+							{
+								"text": "did,",
+								"startMs": 2205,
+								"endMs": 2473
+							},
+							{
+								"text": "and",
+								"startMs": 2542,
+								"endMs": 2681
 							},
 							{
 								"text": "now",
-								"startMs": 3007,
-								"endMs": 3181
+								"startMs": 2740,
+								"endMs": 2856
 							},
 							{
-								"text": "showing",
-								"startMs": 3262,
-								"endMs": 3529
+								"text": "I",
+								"startMs": 2902,
+								"endMs": 2925
+							},
+							{
+								"text": "show",
+								"startMs": 2983,
+								"endMs": 3123
 							},
 							{
 								"text": "it",
-								"startMs": 3576,
-								"endMs": 3634
+								"startMs": 3169,
+								"endMs": 3227
 							},
 							{
-								"text": "instead",
-								"startMs": 3680,
-								"endMs": 3924
+								"text": "to",
+								"startMs": 3262,
+								"endMs": 3308
 							},
 							{
-								"text": "of",
-								"startMs": 3959,
-								"endMs": 4005
-							},
-							{
-								"text": "telling,",
-								"startMs": 4052,
-								"endMs": 4423
+								"text": "you,",
+								"startMs": 3366,
+								"endMs": 3622
 							},
 							{
 								"text": "no",
-								"startMs": 4539,
-								"endMs": 4737
+								"startMs": 3866,
+								"endMs": 4063
 							},
 							{
 								"text": "code",
-								"startMs": 4830,
-								"endMs": 5073
+								"startMs": 4156,
+								"endMs": 4365
 							},
 							{
 								"text": "reading",
-								"startMs": 5097,
-								"endMs": 5329
+								"startMs": 4400,
+								"endMs": 4620
 							},
 							{
 								"text": "needed.",
-								"startMs": 5375,
-								"endMs": 5944
+								"startMs": 4655,
+								"endMs": 5201
 							}
 						]
 					}
@@ -35618,8 +35541,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 1,
 					"kind": "show",
-					"start": 18121,
-					"end": 20107,
+					"start": 17378,
+					"end": 19364,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": 0,
@@ -35654,8 +35577,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 2,
 					"kind": "show",
-					"start": 20107,
-					"end": 21861,
+					"start": 19364,
+					"end": 21118,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": 1,
@@ -35677,8 +35600,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 3,
 					"kind": "show",
-					"start": 21861,
-					"end": 25565,
+					"start": 21118,
+					"end": 24822,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": 2,
@@ -35738,79 +35661,84 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 4,
 					"kind": "show",
-					"start": 25565,
-					"end": 29316,
+					"start": 24822,
+					"end": 30059,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": 3,
 					"clip": {
-						"file": "d484fb57d62552ed177d36854b55127df77f41f5c797c566ac34ca7429078c2e.mp3",
-						"durationMs": 3251,
+						"file": "2aed5e3f4aa1f18a6fbe7876ef0277bfd1673a1817308d635c4519031823e2ff.mp3",
+						"durationMs": 4737,
 						"words": [
 							{
 								"text": "And",
 								"startMs": 0,
-								"endMs": 128
+								"endMs": 139
 							},
 							{
-								"text": "I",
-								"startMs": 174,
-								"endMs": 197
+								"text": "Claude",
+								"startMs": 197,
+								"endMs": 499
+							},
+							{
+								"text": "Code",
+								"startMs": 557,
+								"endMs": 882
 							},
 							{
 								"text": "never",
-								"startMs": 255,
-								"endMs": 430
+								"startMs": 952,
+								"endMs": 1207
 							},
 							{
 								"text": "opened",
-								"startMs": 488,
-								"endMs": 708
+								"startMs": 1300,
+								"endMs": 1625
 							},
 							{
 								"text": "the",
-								"startMs": 731,
-								"endMs": 812
+								"startMs": 1648,
+								"endMs": 1718
 							},
 							{
 								"text": "app",
-								"startMs": 859,
-								"endMs": 1010
+								"startMs": 1799,
+								"endMs": 2008
 							},
 							{
 								"text": "in",
-								"startMs": 1044,
-								"endMs": 1102
+								"startMs": 2055,
+								"endMs": 2124
 							},
 							{
 								"text": "a",
-								"startMs": 1137,
-								"endMs": 1161
-							},
-							{
-								"text": "browser.",
-								"startMs": 1195,
-								"endMs": 1683
-							},
-							{
-								"text": "So",
-								"startMs": 2066,
+								"startMs": 2159,
 								"endMs": 2182
 							},
 							{
+								"text": "browser.",
+								"startMs": 2229,
+								"endMs": 2856
+							},
+							{
+								"text": "So",
+								"startMs": 3181,
+								"endMs": 3401
+							},
+							{
 								"text": "let's",
-								"startMs": 2240,
-								"endMs": 2414
+								"startMs": 3610,
+								"endMs": 3842
 							},
 							{
 								"text": "look",
-								"startMs": 2438,
-								"endMs": 2577
+								"startMs": 3877,
+								"endMs": 4028
 							},
 							{
 								"text": "together.",
-								"startMs": 2623,
-								"endMs": 3250
+								"startMs": 4075,
+								"endMs": 4736
 							}
 						]
 					}
@@ -35819,8 +35747,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 2,
 					"beatIndex": 0,
 					"kind": "do",
-					"start": 31316,
-					"end": 36228,
+					"start": 32059,
+					"end": 36971,
 					"snapshotId": 0,
 					"failed": false,
 					"visualStep": null,
@@ -35905,109 +35833,59 @@ var _landing_function_default = askHandler({
 					"pointIndex": 2,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 36228,
-					"end": 43086,
+					"start": 36971,
+					"end": 39497,
 					"snapshotId": 0,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
-						"file": "83baa351c6b33666772bf34148b2d5146c7c39b041c436a0a5717461b733fb1d.mp3",
-						"durationMs": 5108,
+						"file": "012c6573a2bfc37e92b79350f047333249b8958ce7952a38c3de2363b5c4a426.mp3",
+						"durationMs": 2276,
 						"words": [
 							{
 								"text": "Click",
 								"startMs": 0,
-								"endMs": 244
+								"endMs": 232
 							},
 							{
 								"text": "any",
-								"startMs": 302,
-								"endMs": 453
+								"startMs": 279,
+								"endMs": 418
 							},
 							{
-								"text": "ticket,",
-								"startMs": 511,
+								"text": "ticket",
+								"startMs": 476,
+								"endMs": 743
+							},
+							{
+								"text": "and",
+								"startMs": 789,
 								"endMs": 859
 							},
 							{
-								"text": "and",
-								"startMs": 882,
-								"endMs": 975
-							},
-							{
-								"text": "the",
-								"startMs": 1010,
-								"endMs": 1079
-							},
-							{
-								"text": "show",
-								"startMs": 1126,
-								"endMs": 1323
-							},
-							{
-								"text": "waits",
-								"startMs": 1381,
-								"endMs": 1614
+								"text": "see",
+								"startMs": 929,
+								"endMs": 1057
 							},
 							{
 								"text": "for",
-								"startMs": 1660,
-								"endMs": 1764
+								"startMs": 1092,
+								"endMs": 1173
 							},
 							{
-								"text": "you.",
-								"startMs": 1834,
-								"endMs": 2124
+								"text": "yourself.",
+								"startMs": 1219,
+								"endMs": 1614
 							},
 							{
-								"text": "Or",
-								"startMs": 2449,
-								"endMs": 2577
+								"text": "I'll",
+								"startMs": 1637,
+								"endMs": 1777
 							},
 							{
-								"text": "stop",
-								"startMs": 2624,
-								"endMs": 2856
-							},
-							{
-								"text": "me",
-								"startMs": 2902,
-								"endMs": 2972
-							},
-							{
-								"text": "and",
-								"startMs": 3007,
-								"endMs": 3076
-							},
-							{
-								"text": "ask,",
-								"startMs": 3134,
-								"endMs": 3518
-							},
-							{
-								"text": "by",
-								"startMs": 3634,
-								"endMs": 3761
-							},
-							{
-								"text": "voice",
-								"startMs": 3831,
-								"endMs": 4121
-							},
-							{
-								"text": "or",
-								"startMs": 4179,
-								"endMs": 4284
-							},
-							{
-								"text": "by",
-								"startMs": 4354,
-								"endMs": 4458
-							},
-							{
-								"text": "typing.",
-								"startMs": 4504,
-								"endMs": 5108
+								"text": "wait.",
+								"startMs": 1823,
+								"endMs": 2276
 							}
 						]
 					}
@@ -36016,18 +35894,104 @@ var _landing_function_default = askHandler({
 					"pointIndex": 2,
 					"beatIndex": 2,
 					"kind": "say",
-					"start": 43086,
-					"end": 46418,
+					"start": 39497,
+					"end": 43091,
+					"snapshotId": 0,
+					"failed": false,
+					"visualStep": null,
+					"clip": {
+						"file": "ca0b34de4ceaca8010e811ca7e7b563f75db8fb7ac92646c5ac93f01b76e1845.mp3",
+						"durationMs": 3344,
+						"words": [
+							{
+								"text": "You",
+								"startMs": 0,
+								"endMs": 116
+							},
+							{
+								"text": "can",
+								"startMs": 151,
+								"endMs": 267
+							},
+							{
+								"text": "also",
+								"startMs": 325,
+								"endMs": 592
+							},
+							{
+								"text": "stop",
+								"startMs": 650,
+								"endMs": 848
+							},
+							{
+								"text": "me",
+								"startMs": 894,
+								"endMs": 964
+							},
+							{
+								"text": "any",
+								"startMs": 1022,
+								"endMs": 1150
+							},
+							{
+								"text": "time",
+								"startMs": 1208,
+								"endMs": 1475
+							},
+							{
+								"text": "and",
+								"startMs": 1510,
+								"endMs": 1579
+							},
+							{
+								"text": "ask,",
+								"startMs": 1649,
+								"endMs": 1997
+							},
+							{
+								"text": "by",
+								"startMs": 2032,
+								"endMs": 2171
+							},
+							{
+								"text": "voice",
+								"startMs": 2241,
+								"endMs": 2473
+							},
+							{
+								"text": "or",
+								"startMs": 2496,
+								"endMs": 2555
+							},
+							{
+								"text": "by",
+								"startMs": 2601,
+								"endMs": 2694
+							},
+							{
+								"text": "typing.",
+								"startMs": 2752,
+								"endMs": 3344
+							}
+						]
+					}
+				},
+				{
+					"pointIndex": 2,
+					"beatIndex": 3,
+					"kind": "say",
+					"start": 43091,
+					"end": 46423,
 					"snapshotId": 0,
 					"failed": false,
 					"visualStep": null
 				},
 				{
 					"pointIndex": 2,
-					"beatIndex": 3,
+					"beatIndex": 4,
 					"kind": "do",
-					"start": 46418,
-					"end": 50858,
+					"start": 46423,
+					"end": 50863,
 					"snapshotId": 1,
 					"failed": false,
 					"visualStep": null,
@@ -36080,10 +36044,10 @@ var _landing_function_default = askHandler({
 				},
 				{
 					"pointIndex": 2,
-					"beatIndex": 4,
+					"beatIndex": 5,
 					"kind": "say",
-					"start": 50858,
-					"end": 54498,
+					"start": 50863,
+					"end": 54503,
 					"snapshotId": 1,
 					"failed": false,
 					"visualStep": null,
@@ -36153,29 +36117,49 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 0,
 					"kind": "do",
-					"start": 56498,
-					"end": 60448,
+					"start": 56503,
+					"end": 60453,
 					"snapshotId": 2,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
-						"file": "b2c5cfae181b494ac9163557f712b7d7816ab12ef7d5a1a29000afbe02c14420.mp3",
-						"durationMs": 1161,
+						"file": "3845ebd424938e9dd87fb07f21f4d113e0e31fedc420bd07d6a6ba252380c2ae.mp3",
+						"durationMs": 2136,
 						"words": [
 							{
-								"text": "Here's",
+								"text": "I",
 								"startMs": 0,
-								"endMs": 255
+								"endMs": 58
+							},
+							{
+								"text": "open",
+								"startMs": 151,
+								"endMs": 337
+							},
+							{
+								"text": "the",
+								"startMs": 383,
+								"endMs": 453
+							},
+							{
+								"text": "second",
+								"startMs": 488,
+								"endMs": 755
+							},
+							{
+								"text": "one,",
+								"startMs": 813,
+								"endMs": 1103
 							},
 							{
 								"text": "Priya's",
-								"startMs": 302,
-								"endMs": 569
+								"startMs": 1219,
+								"endMs": 1532
 							},
 							{
 								"text": "ticket.",
-								"startMs": 604,
-								"endMs": 1161
+								"startMs": 1567,
+								"endMs": 2136
 							}
 						]
 					}
@@ -36184,8 +36168,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 60448,
-					"end": 62974,
+					"start": 60453,
+					"end": 62979,
 					"snapshotId": 2,
 					"failed": false,
 					"visualStep": null,
@@ -36245,8 +36229,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 2,
 					"kind": "do",
-					"start": 62974,
-					"end": 66924,
+					"start": 62979,
+					"end": 66929,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": null,
@@ -36286,8 +36270,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 3,
 					"kind": "say",
-					"start": 66924,
-					"end": 71062,
+					"start": 66929,
+					"end": 71067,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": null
@@ -36296,99 +36280,104 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 4,
 					"kind": "say",
-					"start": 71062,
-					"end": 75306,
+					"start": 71067,
+					"end": 75357,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
-						"file": "3da9f575979d1927d1088e386bd3cb5d1a56a6135150540f5d3f4354892cf11e.mp3",
-						"durationMs": 3994,
+						"file": "3ca5ce65984d41e12d4d2dc1732480089d25b0e1a22a2b3acc6e9f0c6addb339.mp3",
+						"durationMs": 4040,
 						"words": [
 							{
 								"text": "That's",
 								"startMs": 0,
-								"endMs": 255
+								"endMs": 244
 							},
 							{
 								"text": "a",
-								"startMs": 290,
+								"startMs": 279,
 								"endMs": 313
 							},
 							{
 								"text": "change,",
-								"startMs": 372,
-								"endMs": 824
+								"startMs": 360,
+								"endMs": 801
 							},
 							{
 								"text": "so",
-								"startMs": 882,
-								"endMs": 1010
+								"startMs": 859,
+								"endMs": 975
 							},
 							{
 								"text": "I",
-								"startMs": 1080,
+								"startMs": 1045,
 								"endMs": 1114
 							},
 							{
-								"text": "hand",
+								"text": "add",
 								"startMs": 1184,
-								"endMs": 1335
+								"endMs": 1323
 							},
 							{
 								"text": "it",
-								"startMs": 1382,
-								"endMs": 1451
+								"startMs": 1358,
+								"endMs": 1416
 							},
 							{
 								"text": "to",
-								"startMs": 1474,
-								"endMs": 1521
+								"startMs": 1439,
+								"endMs": 1486
+							},
+							{
+								"text": "your",
+								"startMs": 1521,
+								"endMs": 1637
+							},
+							{
+								"text": "list",
+								"startMs": 1683,
+								"endMs": 1881
+							},
+							{
+								"text": "for",
+								"startMs": 1915,
+								"endMs": 2020
+							},
+							{
+								"text": "Claude",
+								"startMs": 2066,
+								"endMs": 2333
+							},
+							{
+								"text": "Code,",
+								"startMs": 2368,
+								"endMs": 2751
 							},
 							{
 								"text": "the",
-								"startMs": 1556,
-								"endMs": 1625
+								"startMs": 2867,
+								"endMs": 2984
 							},
 							{
 								"text": "agent",
-								"startMs": 1672,
-								"endMs": 1904
+								"startMs": 3030,
+								"endMs": 3251
 							},
 							{
 								"text": "that",
-								"startMs": 1927,
-								"endMs": 2043
+								"startMs": 3274,
+								"endMs": 3378
 							},
 							{
 								"text": "built",
-								"startMs": 2090,
-								"endMs": 2322
+								"startMs": 3413,
+								"endMs": 3622
 							},
 							{
-								"text": "it,",
-								"startMs": 2368,
-								"endMs": 2554
-							},
-							{
-								"text": "with",
-								"startMs": 2624,
-								"endMs": 2798
-							},
-							{
-								"text": "this",
-								"startMs": 2833,
-								"endMs": 2960
-							},
-							{
-								"text": "screen",
-								"startMs": 3007,
-								"endMs": 3286
-							},
-							{
-								"text": "attached.",
-								"startMs": 3320,
-								"endMs": 3994
+								"text": "it.",
+								"startMs": 3669,
+								"endMs": 4040
 							}
 						]
 					}
@@ -36397,8 +36386,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 4,
 					"beatIndex": 0,
 					"kind": "say",
-					"start": 77306,
-					"end": 79878,
+					"start": 77357,
+					"end": 79929,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": -1,
@@ -36458,89 +36447,84 @@ var _landing_function_default = askHandler({
 					"pointIndex": 4,
 					"beatIndex": 1,
 					"kind": "show",
-					"start": 79878,
-					"end": 84743,
+					"start": 79929,
+					"end": 84330,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": 0,
 					"clip": {
-						"file": "9c597bc0a7bd533bf69b9cf9df62f735e2b99c1d708eee729ececf3c382cc5d0.mp3",
-						"durationMs": 4365,
+						"file": "328a54a8a550e26396af7c6923c5d773f29409d17d54dd886a49fafea7adf857.mp3",
+						"durationMs": 3901,
 						"words": [
 							{
 								"text": "Every",
 								"startMs": 0,
-								"endMs": 255
+								"endMs": 279
 							},
 							{
-								"text": "click",
-								"startMs": 313,
-								"endMs": 534
+								"text": "overdue",
+								"startMs": 360,
+								"endMs": 801
 							},
 							{
-								"text": "on",
-								"startMs": 580,
-								"endMs": 639
+								"text": "mark",
+								"startMs": 836,
+								"endMs": 1045
 							},
 							{
-								"text": "the",
-								"startMs": 685,
-								"endMs": 755
+								"text": "is",
+								"startMs": 1103,
+								"endMs": 1208
 							},
 							{
-								"text": "page",
-								"startMs": 789,
-								"endMs": 1150
+								"text": "worked",
+								"startMs": 1266,
+								"endMs": 1498
 							},
 							{
-								"text": "asks",
-								"startMs": 1208,
-								"endMs": 1591
+								"text": "out",
+								"startMs": 1521,
+								"endMs": 1637
 							},
 							{
-								"text": "the",
-								"startMs": 1637,
-								"endMs": 1730
+								"text": "fresh",
+								"startMs": 1684,
+								"endMs": 1951
 							},
 							{
-								"text": "server",
-								"startMs": 1777,
-								"endMs": 2067
+								"text": "each",
+								"startMs": 1997,
+								"endMs": 2160
 							},
 							{
-								"text": "for",
-								"startMs": 2113,
-								"endMs": 2206
+								"text": "time,",
+								"startMs": 2206,
+								"endMs": 2589
 							},
 							{
-								"text": "the",
-								"startMs": 2241,
-								"endMs": 2311
+								"text": "so",
+								"startMs": 2682,
+								"endMs": 2798
 							},
 							{
-								"text": "ticket",
-								"startMs": 2346,
-								"endMs": 2601
+								"text": "it",
+								"startMs": 2856,
+								"endMs": 2914
 							},
 							{
-								"text": "list.",
-								"startMs": 2636,
-								"endMs": 2984
+								"text": "can't",
+								"startMs": 2961,
+								"endMs": 3170
 							},
 							{
-								"text": "Let's",
-								"startMs": 3263,
-								"endMs": 3472
+								"text": "go",
+								"startMs": 3205,
+								"endMs": 3309
 							},
 							{
-								"text": "look",
-								"startMs": 3507,
-								"endMs": 3657
-							},
-							{
-								"text": "inside.",
-								"startMs": 3704,
-								"endMs": 4366
+								"text": "stale.",
+								"startMs": 3367,
+								"endMs": 3901
 							}
 						]
 					}
@@ -36549,64 +36533,34 @@ var _landing_function_default = askHandler({
 					"pointIndex": 4,
 					"beatIndex": 2,
 					"kind": "show",
-					"start": 84743,
-					"end": 88865,
+					"start": 84330,
+					"end": 86177,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": 1,
 					"clip": {
-						"file": "e3c2b440b039f3d759b1a61fc7bf61262f910499e0b607d7575d7d99ab1b6c5d.mp3",
-						"durationMs": 3622,
+						"file": "39a7059ce571f75be7bd1ac1e6440eb54715aeb8a23c900dfad718df8b3b87d1.mp3",
+						"durationMs": 1347,
 						"words": [
 							{
-								"text": "Inside:",
+								"text": "Here's",
 								"startMs": 0,
-								"endMs": 499
+								"endMs": 255
 							},
 							{
-								"text": "filter,",
-								"startMs": 673,
-								"endMs": 1091
+								"text": "that",
+								"startMs": 290,
+								"endMs": 430
 							},
 							{
-								"text": "count",
-								"startMs": 1138,
-								"endMs": 1393
+								"text": "box,",
+								"startMs": 488,
+								"endMs": 778
 							},
 							{
-								"text": "the",
-								"startMs": 1428,
-								"endMs": 1498
-							},
-							{
-								"text": "tabs,",
-								"startMs": 1533,
-								"endMs": 1927
-							},
-							{
-								"text": "work",
-								"startMs": 1985,
-								"endMs": 2194
-							},
-							{
-								"text": "out",
-								"startMs": 2264,
-								"endMs": 2369
-							},
-							{
-								"text": "overdue,",
-								"startMs": 2427,
-								"endMs": 2856
-							},
-							{
-								"text": "then",
-								"startMs": 2879,
-								"endMs": 3019
-							},
-							{
-								"text": "sort.",
-								"startMs": 3112,
-								"endMs": 3622
+								"text": "opened.",
+								"startMs": 801,
+								"endMs": 1347
 							}
 						]
 					}
@@ -36615,135 +36569,54 @@ var _landing_function_default = askHandler({
 					"pointIndex": 4,
 					"beatIndex": 3,
 					"kind": "show",
-					"start": 88865,
-					"end": 92987,
+					"start": 86177,
+					"end": 88860,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": 2,
 					"clip": {
-						"file": "826b314ba5c7a393f0571fde4128a27b5f9de4415db2550b9a245f5b2b4cf203.mp3",
-						"durationMs": 3622,
+						"file": "6ce482c3b5bd5505a9dde9a79d8ff89556bda0235c086b171d536d8842a3cdac.mp3",
+						"durationMs": 2183,
 						"words": [
 							{
-								"text": "Overdue",
+								"text": "Click",
 								"startMs": 0,
-								"endMs": 546
+								"endMs": 244
 							},
 							{
-								"text": "is",
-								"startMs": 580,
-								"endMs": 650
-							},
-							{
-								"text": "worked",
-								"startMs": 708,
-								"endMs": 929
-							},
-							{
-								"text": "out",
-								"startMs": 964,
-								"endMs": 1114
-							},
-							{
-								"text": "fresh",
-								"startMs": 1161,
-								"endMs": 1416
-							},
-							{
-								"text": "on",
-								"startMs": 1474,
-								"endMs": 1555
-							},
-							{
-								"text": "every",
-								"startMs": 1648,
-								"endMs": 1880
-							},
-							{
-								"text": "request,",
-								"startMs": 1938,
-								"endMs": 2519
-							},
-							{
-								"text": "never",
-								"startMs": 2798,
-								"endMs": 3030
-							},
-							{
-								"text": "stored.",
-								"startMs": 3088,
-								"endMs": 3622
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 4,
-					"beatIndex": 4,
-					"kind": "show",
-					"start": 92987,
-					"end": 96487,
-					"snapshotId": 3,
-					"failed": false,
-					"visualStep": 3,
-					"clip": {
-						"file": "4cf033fbbecf58b634f0003824657345e360c02e0cf42e072963851ac6a0c3ee.mp3",
-						"durationMs": 2972,
-						"words": [
-							{
-								"text": "Every",
-								"startMs": 0,
-								"endMs": 255
+								"text": "any",
+								"startMs": 313,
+								"endMs": 488
 							},
 							{
 								"text": "box",
-								"startMs": 302,
-								"endMs": 522
+								"startMs": 546,
+								"endMs": 755
 							},
 							{
-								"text": "opens",
-								"startMs": 580,
-								"endMs": 801
+								"text": "yourself",
+								"startMs": 801,
+								"endMs": 1161
 							},
 							{
-								"text": "like",
-								"startMs": 836,
-								"endMs": 964
+								"text": "to",
+								"startMs": 1208,
+								"endMs": 1266
 							},
 							{
-								"text": "that.",
-								"startMs": 1022,
-								"endMs": 1370
+								"text": "ask",
+								"startMs": 1335,
+								"endMs": 1533
 							},
 							{
-								"text": "Pause",
-								"startMs": 1521,
-								"endMs": 1753
+								"text": "about",
+								"startMs": 1579,
+								"endMs": 1811
 							},
 							{
-								"text": "me",
-								"startMs": 1777,
-								"endMs": 1846
-							},
-							{
-								"text": "and",
-								"startMs": 1870,
-								"endMs": 1939
-							},
-							{
-								"text": "click",
-								"startMs": 1962,
-								"endMs": 2125
-							},
-							{
-								"text": "one",
-								"startMs": 2183,
-								"endMs": 2276
-							},
-							{
-								"text": "yourself.",
-								"startMs": 2311,
-								"endMs": 2972
+								"text": "it.",
+								"startMs": 1846,
+								"endMs": 2183
 							}
 						]
 					}
@@ -36752,8 +36625,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 5,
 					"beatIndex": 0,
 					"kind": "say",
-					"start": 98487,
-					"end": 101185,
+					"start": 90860,
+					"end": 93558,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": null
@@ -36762,8 +36635,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 5,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 101185,
-					"end": 105615,
+					"start": 93558,
+					"end": 97988,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": null,
@@ -36858,69 +36731,89 @@ var _landing_function_default = askHandler({
 					"pointIndex": 5,
 					"beatIndex": 2,
 					"kind": "say",
-					"start": 105615,
-					"end": 108884,
+					"start": 97988,
+					"end": 102696,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
-						"file": "68fa1136ea311316a32e3c0bb51133c9fbdbf42e88671659bde909d6edbe605a.mp3",
-						"durationMs": 3019,
+						"file": "14108b5ce378dd90f8369b6a661ee69d4953deac538d719178ce4bd303db9250.mp3",
+						"durationMs": 4458,
 						"words": [
 							{
 								"text": "Your",
 								"startMs": 0,
-								"endMs": 174
+								"endMs": 197
 							},
 							{
-								"text": "turn:",
-								"startMs": 209,
-								"endMs": 453
+								"text": "turn.",
+								"startMs": 244,
+								"endMs": 604
 							},
 							{
-								"text": "click",
-								"startMs": 662,
-								"endMs": 871
-							},
-							{
-								"text": "around,",
-								"startMs": 917,
-								"endMs": 1289
-							},
-							{
-								"text": "open",
-								"startMs": 1324,
-								"endMs": 1521
-							},
-							{
-								"text": "a",
-								"startMs": 1556,
-								"endMs": 1579
-							},
-							{
-								"text": "box,",
-								"startMs": 1626,
-								"endMs": 1916
-							},
-							{
-								"text": "or",
-								"startMs": 1939,
-								"endMs": 1997
-							},
-							{
-								"text": "ask",
-								"startMs": 2055,
-								"endMs": 2229
+								"text": "Ask",
+								"startMs": 778,
+								"endMs": 1034
 							},
 							{
 								"text": "me",
-								"startMs": 2288,
-								"endMs": 2369
+								"startMs": 1092,
+								"endMs": 1185
 							},
 							{
-								"text": "anything.",
-								"startMs": 2415,
-								"endMs": 3019
+								"text": "anything,",
+								"startMs": 1231,
+								"endMs": 1765
+							},
+							{
+								"text": "by",
+								"startMs": 1858,
+								"endMs": 2009
+							},
+							{
+								"text": "voice",
+								"startMs": 2090,
+								"endMs": 2415
+							},
+							{
+								"text": "or",
+								"startMs": 2462,
+								"endMs": 2566
+							},
+							{
+								"text": "by",
+								"startMs": 2613,
+								"endMs": 2717
+							},
+							{
+								"text": "typing,",
+								"startMs": 2775,
+								"endMs": 3240
+							},
+							{
+								"text": "or",
+								"startMs": 3274,
+								"endMs": 3390
+							},
+							{
+								"text": "pick",
+								"startMs": 3472,
+								"endMs": 3634
+							},
+							{
+								"text": "one",
+								"startMs": 3692,
+								"endMs": 3797
+							},
+							{
+								"text": "of",
+								"startMs": 3820,
+								"endMs": 3866
+							},
+							{
+								"text": "these.",
+								"startMs": 3901,
+								"endMs": 4459
 							}
 						]
 					}
@@ -36929,8 +36822,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 5,
 					"beatIndex": 3,
 					"kind": "say",
-					"start": 108884,
-					"end": 110109,
+					"start": 102696,
+					"end": 103921,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": null,
@@ -36956,23 +36849,23 @@ var _landing_function_default = askHandler({
 				},
 				{
 					"start": 11927,
-					"end": 31316
+					"end": 32059
 				},
 				{
-					"start": 31316,
-					"end": 56498
+					"start": 32059,
+					"end": 56503
 				},
 				{
-					"start": 56498,
-					"end": 77306
+					"start": 56503,
+					"end": 77357
 				},
 				{
-					"start": 77306,
-					"end": 98487
+					"start": 77357,
+					"end": 90860
 				},
 				{
-					"start": 98487,
-					"end": 110109
+					"start": 90860,
+					"end": 103921
 				}
 			]
 		},
@@ -36983,7 +36876,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 2,
 				"beatIndex": 0,
 				"file": "0000.png",
-				"url": "http://127.0.0.1:35029/",
+				"url": "http://127.0.0.1:40363/",
 				"status": 200,
 				"box": null,
 				"before": null,
@@ -36992,9 +36885,9 @@ var _landing_function_default = askHandler({
 			{
 				"id": 1,
 				"pointIndex": 2,
-				"beatIndex": 3,
+				"beatIndex": 4,
 				"file": "0001.png",
-				"url": "http://127.0.0.1:35029/?q=refund",
+				"url": "http://127.0.0.1:40363/?q=refund",
 				"status": 200,
 				"box": {
 					"x": 68,
@@ -37004,7 +36897,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0001-before.png",
-					"url": "http://127.0.0.1:35029/"
+					"url": "http://127.0.0.1:40363/"
 				},
 				"scroll": null
 			},
@@ -37013,7 +36906,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 3,
 				"beatIndex": 0,
 				"file": "0002.png",
-				"url": "http://127.0.0.1:35029/tickets/1054",
+				"url": "http://127.0.0.1:40363/tickets/1054",
 				"status": 200,
 				"box": {
 					"x": 69,
@@ -37023,7 +36916,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0002-before.png",
-					"url": "http://127.0.0.1:35029/?q=refund"
+					"url": "http://127.0.0.1:40363/?q=refund"
 				},
 				"scroll": null
 			},
@@ -37032,7 +36925,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 3,
 				"beatIndex": 2,
 				"file": "0003.png",
-				"url": "http://127.0.0.1:35029/tickets/1054",
+				"url": "http://127.0.0.1:40363/tickets/1054",
 				"status": 200,
 				"box": {
 					"x": 1035,
@@ -37042,7 +36935,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0003-before.png",
-					"url": "http://127.0.0.1:35029/tickets/1054"
+					"url": "http://127.0.0.1:40363/tickets/1054"
 				},
 				"scroll": null
 			}
@@ -37076,12 +36969,8 @@ var _landing_function_default = askHandler({
 				"type": "node",
 				"kind": "client",
 				"label": "Inbox page",
-				"steps": [
-					-1,
-					0,
-					3
-				],
-				"dimmed": []
+				"steps": [-1, 0],
+				"dimmed": [0]
 			},
 			{
 				"id": "list",
@@ -37092,8 +36981,7 @@ var _landing_function_default = askHandler({
 					-1,
 					0,
 					1,
-					2,
-					3
+					2
 				],
 				"dimmed": []
 			},
@@ -37106,22 +36994,7 @@ var _landing_function_default = askHandler({
 					-1,
 					0,
 					1,
-					2,
-					3
-				],
-				"dimmed": [2]
-			},
-			{
-				"id": "count",
-				"type": "node",
-				"kind": "function",
-				"label": "Count the tabs",
-				"steps": [
-					-1,
-					0,
-					1,
-					2,
-					3
+					2
 				],
 				"dimmed": [2]
 			},
@@ -37134,8 +37007,7 @@ var _landing_function_default = askHandler({
 					-1,
 					0,
 					1,
-					2,
-					3
+					2
 				],
 				"dimmed": []
 			},
@@ -37148,22 +37020,7 @@ var _landing_function_default = askHandler({
 					-1,
 					0,
 					1,
-					2,
-					3
-				],
-				"dimmed": []
-			},
-			{
-				"id": "filter->count",
-				"type": "edge",
-				"kind": null,
-				"label": "Search and filter → Count the tabs",
-				"steps": [
-					-1,
-					0,
-					1,
-					2,
-					3
+					2
 				],
 				"dimmed": [2]
 			},
@@ -37176,8 +37033,7 @@ var _landing_function_default = askHandler({
 					-1,
 					0,
 					1,
-					2,
-					3
+					2
 				],
 				"dimmed": [2]
 			},
@@ -37190,34 +37046,25 @@ var _landing_function_default = askHandler({
 					-1,
 					0,
 					1,
-					2,
-					3
+					2
 				],
-				"dimmed": []
+				"dimmed": [2]
 			},
 			{
 				"id": "assign",
 				"type": "node",
 				"kind": "service",
 				"label": "Save the owner",
-				"steps": [
-					-1,
-					0,
-					3
-				],
-				"dimmed": [0, 3]
+				"steps": [-1, 0],
+				"dimmed": [0]
 			},
 			{
 				"id": "inbox",
 				"type": "node",
 				"kind": "file",
 				"label": "Tickets file",
-				"steps": [
-					-1,
-					0,
-					3
-				],
-				"dimmed": [0, 3]
+				"steps": [-1, 0],
+				"dimmed": [0]
 			},
 			{
 				"id": "page->list",
@@ -37228,22 +37075,17 @@ var _landing_function_default = askHandler({
 					-1,
 					0,
 					1,
-					2,
-					3
+					2
 				],
-				"dimmed": [2]
+				"dimmed": [0, 2]
 			},
 			{
 				"id": "page->assign",
 				"type": "edge",
 				"kind": null,
 				"label": "Inbox page → Save the owner",
-				"steps": [
-					-1,
-					0,
-					3
-				],
-				"dimmed": [0, 3]
+				"steps": [-1, 0],
+				"dimmed": [0]
 			},
 			{
 				"id": "list->inbox",
@@ -37254,32 +37096,23 @@ var _landing_function_default = askHandler({
 					-1,
 					0,
 					1,
-					2,
-					3
+					2
 				],
-				"dimmed": [
-					0,
-					2,
-					3
-				]
+				"dimmed": [0, 2]
 			},
 			{
 				"id": "assign->inbox",
 				"type": "edge",
 				"kind": null,
 				"label": "Save the owner → Tickets file",
-				"steps": [
-					-1,
-					0,
-					3
-				],
-				"dimmed": [0, 3]
+				"steps": [-1, 0],
+				"dimmed": [0]
 			}
 		]
 	}],
 	"knowledge": [{
 		"name": "landing/demos/support-inbox/knowledge.md",
-		"text": "# Hollow Oak Support: search, assignment and overdue tickets\n\nA real Claude Code thread (model Sonnet) added three features to Hollow Oak Support, the support inbox of Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. The company, its team, its customers and its tickets are invented; the inbox before the thread and the three messages were written by the recapp team for this demo. The thread itself is real and unedited: three messages from the person, the agent's work after each, in just under five minutes (19:21 to 19:26 UTC on November 28, 2026).\n\nThe show on this page is the recap of that thread, as the person who sent the messages would get it. The visitor is asked to imagine being the developer of Hollow Oak Support. The browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## The opening of the show\n\nThe show opens with a drawing of the Claude Code chat in the player, before the recap starts: the person's request in one short message (the three real messages, shortened), the agent's tool calls flicking by, \"Worked for 4m 52s · 130 tool uses\" (the real totals of the thread), then the agent's three real answers joined into one long report that scrolls past, about three pages. The person then types /recapp as the next message, and the recap opens. The point of the opening: nobody reads pages like that, so the agent that did the work shows it instead, on the real app, and the person can interrupt it by voice or by typing. In some versions of the show the chat is drawn like the web interface at claude.ai/code instead of the terminal, or the visitor presses Run /recapp themselves.\n\n## The three messages, verbatim\n\n1. Hi! This is the support inbox we use at Hollow Oak Coffee. With twenty-something tickets it was fine, but we get more every week, and scrolling the whole list to find one is getting old. Could you add search and filters to the inbox? Search should find a ticket by its subject, the customer's name or email, or anything written in the conversation. Status as tabs above the list (All, Open, Pending, Solved) with how many tickets are in each, and priority as a dropdown next to the search. The counts should follow the search and the priority: if I search for \"refund\", the tabs should tell me how many refund tickets are open, pending and solved. Do the filtering on the server, not in the browser, the list will only get longer. And keep the search and the filters in the address, so I can send a teammate a link to exactly what I'm looking at, and reloading or going back doesn't lose it. If nothing matches, say so and offer a way to clear the filters. No new libraries, keep it as simple as the rest of the code, and please check that it actually works before you tell me it's done.\n2. Great, that's already much better. Next thing: right now nobody knows whose ticket is whose. On the ticket page, let us assign the ticket to someone on the team, or leave it unassigned. In the inbox, show who has each ticket, initials are fine. And give me a quick way to see only my tickets: \"Mine\" and \"Unassigned\" views with counts, like the status tabs, that work together with the search and the other filters and are kept in the address too. Save the assignment on the server, and refuse anyone who isn't on the team. Tickets someone on the team has already answered should start assigned to whoever answered last, the rest unassigned, and npm run reset should put it back that way. Check it, and don't leave the server running.\n3. Last one, and it's mostly on the server. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. I want the inbox to show when we've broken that promise. A ticket is overdue when it's open, the last message in it is from the customer, and they've been waiting longer than the limit for its priority, counted from that last message. Work it out on the server every time the list is asked for, don't store it, so it's always right. In the list, mark overdue tickets with how long the customer has been waiting, put them at the top, and add an \"Overdue\" filter with a count like the others. Once we reply, the mark should go away on its own. Check it with curl against the seed data, and don't leave the server running.\n\n## How the thread worked\n\n- The agent was told to check its work by starting the app (`npm start`) on its own port and calling it with curl, and to stop the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does in the app\n\n1. Opens the inbox: 24 tickets, the five overdue ones at the top.\n2. Searches \"refund\": 3 tickets; the tabs say Open 2, Pending 0, Solved 1.\n3. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: \"Saved\".\n4. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.\n5. Clicks All tickets and points at the first overdue badge: #1038, \"Overdue · waiting 1 day\", owner Sam Patel (SP).\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
+		"text": "# Hollow Oak Support: search, assignment and overdue tickets\n\nA real Claude Code thread (model Sonnet) added three features to Hollow Oak Support, the support inbox of Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. The company, its team, its customers and its tickets are invented; the inbox before the thread and the three messages were written by the recapp team for this demo. The thread itself is real and unedited: three messages from the person, the agent's work after each, in just under five minutes (19:21 to 19:26 UTC on November 28, 2026).\n\nThe show on this page is the recap of that thread, as the person who sent the messages would get it. The visitor is asked to imagine being the developer of Hollow Oak Support. The browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## The opening of the show\n\nThe show opens with a drawing of the Claude Code chat in the player, before the recap starts: the person's request in one short message (the three real messages, shortened), the agent's tool calls flicking by, \"Worked for 4m 52s · 130 tool uses\" (the real totals of the thread), then the agent's three real answers joined into one long report that scrolls past, about three pages. The person then types /recapp as the next message, and the recap opens. The narrator of the show is recapp, which read everything Claude Code did in the thread; the builder is Claude Code, \"the agent that built it\", and changes go back to it. The point of the opening: nobody reads pages like that, so the agent that did the work shows it instead, on the real app, and the person can interrupt it by voice or by typing. In some versions of the show the chat is drawn like the web interface at claude.ai/code instead of the terminal, or the visitor presses Run /recapp themselves.\n\n## The three messages, verbatim\n\n1. Hi! This is the support inbox we use at Hollow Oak Coffee. With twenty-something tickets it was fine, but we get more every week, and scrolling the whole list to find one is getting old. Could you add search and filters to the inbox? Search should find a ticket by its subject, the customer's name or email, or anything written in the conversation. Status as tabs above the list (All, Open, Pending, Solved) with how many tickets are in each, and priority as a dropdown next to the search. The counts should follow the search and the priority: if I search for \"refund\", the tabs should tell me how many refund tickets are open, pending and solved. Do the filtering on the server, not in the browser, the list will only get longer. And keep the search and the filters in the address, so I can send a teammate a link to exactly what I'm looking at, and reloading or going back doesn't lose it. If nothing matches, say so and offer a way to clear the filters. No new libraries, keep it as simple as the rest of the code, and please check that it actually works before you tell me it's done.\n2. Great, that's already much better. Next thing: right now nobody knows whose ticket is whose. On the ticket page, let us assign the ticket to someone on the team, or leave it unassigned. In the inbox, show who has each ticket, initials are fine. And give me a quick way to see only my tickets: \"Mine\" and \"Unassigned\" views with counts, like the status tabs, that work together with the search and the other filters and are kept in the address too. Save the assignment on the server, and refuse anyone who isn't on the team. Tickets someone on the team has already answered should start assigned to whoever answered last, the rest unassigned, and npm run reset should put it back that way. Check it, and don't leave the server running.\n3. Last one, and it's mostly on the server. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. I want the inbox to show when we've broken that promise. A ticket is overdue when it's open, the last message in it is from the customer, and they've been waiting longer than the limit for its priority, counted from that last message. Work it out on the server every time the list is asked for, don't store it, so it's always right. In the list, mark overdue tickets with how long the customer has been waiting, put them at the top, and add an \"Overdue\" filter with a count like the others. Once we reply, the mark should go away on its own. Check it with curl against the seed data, and don't leave the server running.\n\n## How the thread worked\n\n- The agent was told to check its work by starting the app (`npm start`) on its own port and calling it with curl, and to stop the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does in the app\n\n1. Opens the inbox: 24 tickets, the five overdue ones at the top.\n2. Searches \"refund\": 3 tickets; the tabs say Open 2, Pending 0, Solved 1.\n3. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: \"Saved\".\n4. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.\n5. Clicks All tickets and points at the first overdue badge: #1038, \"Overdue · waiting 1 day\", owner Sam Patel (SP).\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
 	}],
 	"voice": {
 		"voiceId": "SAz9YHcvj6GT2YYXdXww",
