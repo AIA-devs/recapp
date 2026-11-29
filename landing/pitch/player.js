@@ -15,7 +15,7 @@
 
   function load() {
     frameLoaded = false;
-    frame.src = origin + "/r/" + encodeURIComponent(recapId) + "?embed=landing";
+    frame.src = origin + "/r/" + encodeURIComponent(recapId) + "?embed=landing&outro=plain";
   }
 
   function deckKeys() {

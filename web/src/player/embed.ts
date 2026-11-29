@@ -62,6 +62,10 @@ export function autoplayAsked(search: string = typeof window === "undefined" ? "
   return new URLSearchParams(search).get("autoplay") === "1";
 }
 
+export function plainOutroAsked(search: string = typeof window === "undefined" ? "" : window.location.search): boolean {
+  return new URLSearchParams(search).get("outro") === "plain";
+}
+
 export function autoplayForced(search: string = typeof window === "undefined" ? "" : window.location.search): boolean {
   return new URLSearchParams(search).get("autoplay") === "force";
 }

@@ -21,7 +21,7 @@ import { Chrome } from "./Chrome";
 import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { RolePicker, StageCues, TypeQuestion, useRolePick } from "./Cues";
-import { autoplayAsked, autoplayForced, noticeEnded, useEmbedStart, useEndedNotice, usePlayingNotice } from "./embed";
+import { autoplayAsked, autoplayForced, noticeEnded, plainOutroAsked, useEmbedStart, useEndedNotice, usePlayingNotice } from "./embed";
 import { AskChips, AskDock, useAnswers, useLeaveAnswer } from "./Answers";
 import { useShowNotes } from "./ShowNotes";
 import { PreparedStage } from "./Prepared";
@@ -254,7 +254,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         onToggle={() => toggleShow.current()}
         onClose={() => setOutroClosed(true)}
         onReplay={() => player.playFrom(0)}
-        asks={answers.length > 0 && !asksAtEnd ? <AskChips answers={answers} onPick={pick} typed onOwn={() => {
+        asks={answers.length > 0 && !asksAtEnd && !(embed && plainOutroAsked()) ? <AskChips answers={answers} onPick={pick} typed onOwn={() => {
               setOutroClosed(true);
               askOwn();
             }} onInstall={embed ? () => noticeEnded(embed) : undefined} /> : null}
