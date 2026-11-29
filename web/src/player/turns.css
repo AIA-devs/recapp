@@ -298,6 +298,16 @@ button.turn-list-item:hover {
   cursor: pointer;
 }
 
+.mic-label {
+  animation: turn-label-in var(--motion-intro-out) ease-out var(--motion-intro-out) both;
+}
+
+@keyframes turn-label-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .mic-label:hover {
   border-color: var(--color-accent);
   color: var(--color-ink);
