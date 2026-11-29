@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { changeAt, chipAt, questionAt, rolesAt, type RolePick } from "../../../src/player/cues.js";
+import { changeAt, questionAt, rolesAt, type RolePick } from "../../../src/player/cues.js";
 import type { Intro, IntroStart } from "../../../src/player/intro.js";
 import type { Point, Role } from "../../../src/presentation.js";
 import { keepFocus } from "./focus";
@@ -9,18 +9,11 @@ import "./cues.css";
 
 export function StageCues({ beats, beatIndex, hidden }: { beats: Point["beats"] | undefined; beatIndex: number; hidden: boolean }) {
   if (hidden) return null;
-  const chip = chipAt(beats, beatIndex);
   const question = questionAt(beats, beatIndex);
   const change = changeAt(beats, beatIndex);
   return (
     <>
       {change && <ChangeCard text={change.text} step={change.step} />}
-      {chip && (
-        <div className="stage-chip" data-testid="stage-chip" key={chip}>
-          <span className="stage-chip-dot" aria-hidden="true" />
-          {chip}
-        </div>
-      )}
       {question && (
         <div className="stage-question" data-testid="stage-question" key={question.text}>
           <span className="stage-question-who">{question.asker}</span>

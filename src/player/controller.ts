@@ -155,7 +155,7 @@ export class PlayerController {
 
   nextPoint(): void {
     const time = nextPointTime(this.timeline, this.clock.now());
-    if (time !== null) this.playFrom(time);
+    if (time !== null) this.seek(time);
   }
 
   previousPoint(): void {

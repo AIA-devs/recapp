@@ -1,11 +1,13 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { SpokenPart } from "../../../src/ask/types.js";
+import { answersOf } from "../../../src/player/answers.js";
 import { preparedOf } from "../../../src/player/cues.js";
 import type { Prepared } from "../../../src/presentation.js";
 import { recordingUrl, voiceUrl } from "../api";
 import { useChanges } from "../changes/ChangesProvider";
 import { getSound, loudness } from "../voice/sound";
 import { useVoice } from "../voice/VoiceProvider";
+import { answerPrepared } from "./Answers";
 import { keepFocus } from "./focus";
 import { useShowControls } from "./ShowProvider";
 import "./cues.css";
@@ -104,7 +106,9 @@ export function usePrepared(): { items: Prepared[]; ask: (item: Prepared) => voi
 
 export function PreparedList({ lead = null }: { lead?: string | null }) {
   const { items, ask } = usePrepared();
-  if (items.length === 0) return null;
+  const controls = useShowControls();
+  const answers = controls ? answersOf(controls.show.points) : [];
+  if (items.length === 0 && answers.length === 0) return null;
   return (
     <div className="prepared" data-testid="prepared">
       {lead && <p className="prepared-lead">{lead}</p>}
@@ -114,12 +118,18 @@ export function PreparedList({ lead = null }: { lead?: string | null }) {
             {item.question}
           </button>
         ))}
+        {answers.map((answer) => (
+          <button key={answer.pointIndex} type="button" className="prepared-question" data-testid="prepared-question" onMouseDown={keepFocus} onClick={() => answerPrepared(answer.ask)}>
+            {answer.ask}
+          </button>
+        ))}
       </div>
     </div>
   );
 }
 
 export function PreparedStage({ paused, hidden }: { paused: boolean; hidden: boolean }) {
+  const controls = useShowControls();
   const shown = useSyncExternalStore(subscribe, current);
   useEffect(() => {
     if (!paused) stopAnswer();
@@ -139,7 +149,7 @@ export function PreparedStage({ paused, hidden }: { paused: boolean; hidden: boo
       </div>
     );
   }
-  if (!paused) return null;
+  if (!paused || preparedOf(controls?.show.points ?? []).length === 0) return null;
   return (
     <div className="stage-prepared">
       <PreparedList lead="Ask recapp, or type your own:" />

@@ -19,7 +19,7 @@ export const CHANGE_STATUS: Record<ChangeStatus, Label> = {
   handed: { text: "Handed", tone: "warn" },
   done: { text: "Done", tone: "ok" },
   failed: { text: "Failed", tone: "bad" },
-  collected: { text: "Not carried out", tone: "idle" },
+  collected: { text: "Demo only", tone: "idle" },
 };
 
 export const NOT_KNOWN_STATUS: Label = { text: "Not known", tone: "warn" };

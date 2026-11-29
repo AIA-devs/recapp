@@ -132,8 +132,13 @@ test("steps between beats without starting or stopping", () => {
   assert.equal(player.getState().time, timeline.duration);
 });
 
-test("the next point plays from its start, the previous point keeps the state", () => {
+test("the next point and the previous point keep the state: a paused show stays paused, a playing one plays on", () => {
   const { player } = setup();
+  player.nextPoint();
+  assert.deepEqual(player.getState(), { time: second.start, status: "paused" });
+  player.play();
+  player.previousPoint();
+  assert.deepEqual(player.getState(), { time: first.start, status: "playing" });
   player.nextPoint();
   assert.deepEqual(player.getState(), { time: second.start, status: "playing" });
   player.pause();

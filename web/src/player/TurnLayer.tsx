@@ -112,7 +112,7 @@ export function TurnRingView() {
   );
 }
 
-function openable(data: unknown): boolean {
+export function opensInside(data: unknown): boolean {
   const nodes = (data as { nodes?: unknown } | null)?.nodes;
   return Array.isArray(nodes) && nodes.some((node) => typeof node === "object" && node !== null && "inside" in node);
 }
@@ -376,9 +376,6 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
 
   if (!controls || !show) return null;
 
-  const scene = moment?.frame.scene ?? null;
-  const diagramOpens = settings.signs === true && scene !== null && openable(scene.scene.visual.data) && (open?.turn.expect !== "open" || open.turn.quiet === true);
-  const liveSign = settings.signs === true && onPage && (!open || open.turn.quiet === true) && reacting === null;
 
   const send = async (text: string, change = false) => {
     if (!conversation || text.trim() === "") return;
@@ -500,18 +497,6 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
               “{said.text}”
             </p>
           )}
-        </div>
-      )}
-      {liveSign && (
-        <div className="turn-sign" data-testid="sign-live" aria-hidden="true">
-          <span className="turn-sign-dot" />
-          Live app · click anything
-        </div>
-      )}
-      {diagramOpens && (
-        <div className="turn-sign" data-testid="sign-diagram" aria-hidden="true">
-          <span className="turn-sign-open">⤢</span>
-          Boxes open · click one to go inside
         </div>
       )}
       {checklist.length > 0 && (

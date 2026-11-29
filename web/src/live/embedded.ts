@@ -97,6 +97,7 @@ export class EmbeddedFrame {
   private stepFocus: Element | null = null;
   private checking = false;
   private copied = false;
+  private moved = false;
   private playing = false;
   private timing: StepTiming | null = null;
   private typing = "";
@@ -439,6 +440,7 @@ export class EmbeddedFrame {
     this.at = null;
     this.dirty = false;
     this.copied = false;
+    this.moved = false;
     this.aim = null;
     this.rest = null;
     this.copy = null;
@@ -514,7 +516,7 @@ export class EmbeddedFrame {
   }
 
   private resume(): void {
-    if (!this.dirty || this.copied || this.at === null || this.state.frame !== "ready" || !this.driver.ready) {
+    if (!this.dirty || this.copied || this.moved || this.at === null || this.state.frame !== "ready" || !this.driver.ready) {
       this.pump();
       return;
     }
@@ -702,6 +704,7 @@ export class EmbeddedFrame {
     }
     if ((event.kind === "ready" || event.kind === "moved") && this.state.control) {
       this.dirty = true;
+      this.moved = true;
       this.set({ ...this.state, place: event.page.place });
     } else if (event.kind === "moved" && this.state.frame === "ready") {
       this.set({ ...this.state, place: event.page.place });

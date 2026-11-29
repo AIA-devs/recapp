@@ -25,6 +25,7 @@ import { autoplayAsked, noticeEnded, useEmbedStart, useEndedNotice } from "./emb
 import { AskChips, AskDock, useAnswers, useLeaveAnswer } from "./Answers";
 import { useShowNotes } from "./ShowNotes";
 import { PreparedStage } from "./Prepared";
+import { chipAt } from "../../../src/player/cues.js";
 import { EndCard } from "./EndCard";
 import { ChatIntro } from "./ChatIntro";
 import { IntroScreen } from "./Intro";
@@ -121,7 +122,8 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   }, [taken, controls]);
   const start = useEmbedStart(embed, controls?.player ?? null, state.status, autoplayAsked());
   const outro = useMemo(() => (show ? outroOf(show) : null), [show]);
-  useEndedNotice(embed && answers.length === 0, state.status, outro ? OUTRO_HOLD_MS : 0);
+  const stops = useMemo(() => show?.points.some((point) => point.ask === undefined && point.beats.some((beat) => beat.wait?.ask === true)) ?? false, [show]);
+  useEndedNotice(embed && (answers.length === 0 || stops), state.status, outro ? OUTRO_HOLD_MS : 0);
   const outroView = useMemo(() => outroAt(outro, state.time), [outro, state.time]);
   const [outroClosed, setOutroClosed] = useState(false);
   useEffect(() => {
@@ -216,7 +218,11 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const invite = !ended && (talkTurn || (!onLive && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true));
   const pointTag = controls.show.points[frame.pointIndex]?.tag ?? null;
   const beatNow = controls.show.points[frame.pointIndex]?.beats[frame.beatIndex] ?? null;
-  const tag = pointTag !== null && !onLive && !ended && !chatView.shown && state.status !== "loading" && (frame.layout === "diagram" ? frame.scene !== null || frame.diagram !== null : frame.picture !== null) ? pointTag : null;
+  const wishedTag = chipAt(controls.show.points[frame.pointIndex]?.beats, frame.beatIndex) ?? pointTag;
+  const drawn = frame.layout === "diagram" && (frame.scene !== null || frame.diagram !== null);
+  const opens = hands?.signs === true && frame.scene !== null && opensInside(frame.scene.scene.visual.data);
+  const liveTag = wishedTag ?? (hands?.signs === true ? "Live app · click anything" : null);
+  const tag = drawn && !onLive && !ended && !chatView.shown && state.status !== "loading" ? (wishedTag ?? (opens ? "Boxes open · click one to go inside" : null)) : null;
   const project = projectName(recap.session.cwd);
   const use = { pageInUse: onLive, chosen, time: state.time, playing: state.status === "playing" };
   const layout = shownLayout(frame.layout, use);
@@ -237,7 +243,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         onToggle={() => toggleShow.current()}
         onClose={() => setOutroClosed(true)}
         onReplay={() => player.playFrom(0)}
-        asks={answers.length > 0 ? <AskChips answers={answers} onPick={pick} onOwn={() => {
+        asks={answers.length > 0 && !stops ? <AskChips answers={answers} onPick={pick} onOwn={() => {
               setOutroClosed(true);
               askOwn();
             }} onInstall={embed ? () => noticeEnded(embed) : undefined} /> : null}
@@ -268,7 +274,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             <PreparedStage paused={state.status === "paused"} hidden={ended || introView.shown} />
           </>
         }
-        screen={<LiveStage frame={frame} viewport={viewport} images={images} shown={layout === "browser"} />}
+        screen={<LiveStage frame={frame} viewport={viewport} images={images} shown={layout === "browser"} tag={liveTag} />}
         side={
           frame.scene ? (
             <VisualBoundary key={`visual-${frame.scene.pointIndex}`}>
