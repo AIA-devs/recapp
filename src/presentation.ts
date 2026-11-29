@@ -18,6 +18,7 @@ export interface Beat {
   outro?: true;
   mic?: true;
   chip?: string;
+  question?: string;
 }
 
 export function chipAt(beats: readonly Beat[] | undefined, beatIndex: number): string | null {

@@ -87,10 +87,10 @@
           "say": "When AI builds software for you, recapp shows you what it built, live, and you can talk back."
         },
         {
-          "say": "Maya can't code. She asked an AI, Claude Code, for three changes."
+          "say": "Maya can't code. She asked Claude Code, an AI, for three changes and got pages of text back."
         },
         {
-          "say": "Founders get a report, designers the screens, developers the code."
+          "say": "Run the business? You get a report. Design it? The screens. Build it? The code."
         }
       ],
       "roles": [
@@ -208,7 +208,7 @@
             "callout": [
               {
                 "at": "requests#late",
-                "text": "Gap: reload to refresh"
+                "text": "Gap: turns red on reload"
               }
             ]
           },
@@ -235,23 +235,23 @@
       },
       "beats": [
         {
-          "say": "Hi Maya, I'm recapp. Here's your report on the three things you asked for."
+          "say": "Hi Maya, I'm recapp. I read the AI's pages of text, so you don't have to. Here's your report."
         },
         {
           "show": 0,
-          "text": "Find any ticket fast. Done."
+          "text": "Find any ticket fast: done."
         },
         {
           "show": 1,
-          "text": "Know whose ticket is whose. Done."
+          "text": "Know whose ticket is whose: done."
         },
         {
           "show": 2,
-          "text": "Catch broken promises. Done, with one gap: the red marks don't refresh by themselves."
+          "text": "Catch broken promises: done, with one gap. A late ticket turns red only when you reload."
         },
         {
           "show": 3,
-          "text": "And one thing needs your decision."
+          "text": "And one decision is yours."
         }
       ]
     },
@@ -264,7 +264,7 @@
           "chip": "Live app · click anything"
         },
         {
-          "say": "Not a video: click anything. And stop me any time to ask, out loud or by typing.",
+          "say": "Not a video: click anything. Or stop me and ask, out loud or by typing.",
           "mic": true
         },
         {
@@ -272,7 +272,7 @@
             "placeholder": "Search subject, customer or conversation"
           },
           "value": "Priya",
-          "text": "First, find any ticket: I type Priya."
+          "text": "First, any ticket in a second: I type Priya."
         },
         {
           "click": {
@@ -286,10 +286,7 @@
             "label": "Assignee"
           },
           "value": "lena",
-          "text": "Second, owners: I give it to Lena, who does billing."
-        },
-        {
-          "say": "Saved, for the whole team."
+          "text": "Second, owners: I give it to Lena, who does billing. Saved, for the whole team."
         },
         {
           "click": {
@@ -303,10 +300,12 @@
             "role": "button",
             "name": "Overdue"
           },
-          "text": "I show only the late ones."
+          "text": "Here they are: five customers waited past your promise.",
+          "question": "Show me only the late ones."
         },
         {
-          "say": "Five customers waited past your promise. Nadia's refund is on top. In the old list, she was nineteenth."
+          "say": "She's waited longest: over a day for her refund, against a one-hour promise.",
+          "question": "Why is Nadia on top?"
         }
       ]
     },
@@ -476,6 +475,19 @@
             }
           },
           {
+            "focus": [
+              "bank"
+            ],
+            "pulse": [
+              "bank"
+            ],
+            "set": {
+              "bank": {
+                "badge": "you pay a fee"
+              }
+            }
+          },
+          {
             "open": "inbox",
             "camera": [
               "owner",
@@ -570,7 +582,7 @@
       },
       "beats": [
         {
-          "say": "What does it mean for your money? Follow Priya's thirty-two dollars. You can click any box to ask about it.",
+          "say": "What does it mean for your money? Follow Priya's thirty-two dollars.",
           "chip": "Click any box to ask about it"
         },
         {
@@ -579,19 +591,24 @@
         },
         {
           "show": 1,
-          "text": "Before, nobody owned it, and newer tickets buried it. Days later, she disputes the charge with her bank."
+          "text": "Before today, a ticket like hers had no owner and sank under newer ones. Days later, she'd dispute the charge with her bank."
         },
         {
           "show": 2,
-          "text": "Now it has an owner, Lena, and a clock: urgent means one hour."
+          "text": "She asks her bank for the money back. The bank takes it from you, adds a fee, and she rarely comes back.",
+          "question": "What's a bank dispute?"
         },
         {
           "show": 3,
-          "text": "Miss it, and it jumps to the top, in red."
+          "text": "Now it has an owner, Lena, and a clock: urgent means one hour."
         },
         {
           "show": 4,
-          "text": "So Lena refunds her today, and Priya stays a customer."
+          "text": "Miss it, and it jumps to the top, in red."
+        },
+        {
+          "show": 5,
+          "text": "So Lena can refund her today, and Priya stays a customer."
         }
       ]
     },
@@ -687,8 +704,12 @@
           "text": "With office hours, it would be late on Monday at ten."
         },
         {
-          "say": "Which do you want? Tell me, out loud or by typing, and I'll pass it to the agent that built this.",
+          "say": "Which do you want? Just tell me.",
           "mic": true
+        },
+        {
+          "say": "Noted. In your project, that change goes to the agent that built this, and you get a new recap when it's done.",
+          "question": "Pause the clock at night and on weekends."
         },
         {
           "say": "That's recapp.",

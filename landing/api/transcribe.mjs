@@ -314,29 +314,141 @@ function transcribeHandler(data, env = process.env) {
 	return { fetch: (request) => transcribe(request, data, env) };
 }
 // \0landing-function
-var _landing_function_default = transcribeHandler({
-	"recapId": "cd434c07",
-	"language": "en",
-	"keyTerms": [
-		"Search subject, customer or conversation",
-		"Charged twice",
-		"November box",
-		"Assignee",
-		"Back to inbox",
-		"Overdue",
-		"What recapp is",
-		"Maya's report",
-		"See it live",
-		"Follow the money",
-		"Your decision",
-		"find any ticket",
-		"an owner for each",
-		"late tickets first"
-	],
-	"voice": {
-		"voiceId": "SAz9YHcvj6GT2YYXdXww",
-		"model": "eleven_flash_v2_5",
-		"transcribeModel": "scribe_v3"
+var handlers = new Map([
+	{
+		"recapId": "cd434c07",
+		"language": "en",
+		"keyTerms": [
+			"Search subject, customer or conversation",
+			"Charged twice",
+			"November box",
+			"Assignee",
+			"Back to inbox",
+			"Overdue",
+			"What recapp is",
+			"Maya's report",
+			"See it live",
+			"Follow the money",
+			"Your decision",
+			"find any ticket",
+			"an owner for each",
+			"late tickets first"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "a6326ef1",
+		"language": "en",
+		"keyTerms": [
+			"Search subject, customer or conversation",
+			"Priority",
+			"Open",
+			"Charged twice",
+			"November box",
+			"Assignee",
+			"Back to inbox",
+			"Mine",
+			"All tickets",
+			".overdue-badge",
+			"Overdue",
+			"Your recap",
+			"Three messages",
+			"Search and filters",
+			"Whose ticket is it",
+			"Overdue goes first",
+			"How the server does it",
+			"That's recapp",
+			"Hollow Oak support inbox",
+			"search",
+			"filters",
+			"assignment and overdue marks"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "2163889b",
+		"language": "en",
+		"keyTerms": [
+			".overdue-badge",
+			"Search subject, customer or conversation",
+			"Clear filters",
+			"Charged twice",
+			"November box",
+			"Assignee",
+			"Your cut",
+			"What's new on screen",
+			"See every state",
+			"Screens and states",
+			"Your call",
+			"Designer's cut",
+			"Hollow Oak"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "103628e1",
+		"language": "en",
+		"keyTerms": [
+			"Search subject, customer or conversation",
+			"Charged twice",
+			"November box",
+			"Assignee",
+			"Back to inbox",
+			"Overdue",
+			"What recapp is",
+			"Maya's report",
+			"See it live",
+			"Follow the money",
+			"Your decision",
+			"find any ticket",
+			"an owner for each",
+			"late tickets first"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "5a3b8abf",
+		"language": "en",
+		"keyTerms": [
+			"Search subject, customer or conversation",
+			"Charged twice",
+			"November box",
+			"Assignee",
+			"Back to inbox",
+			"Overdue",
+			"Maya's report",
+			"Find any ticket",
+			"Whose ticket is it",
+			"Broken promises",
+			"Follow the money",
+			"Your decision",
+			"Hollow Oak",
+			"and one decision"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
 	}
-});
+].map((data) => [data.recapId, transcribeHandler(data)]));
+var first = handlers.values().next().value;
+var pick = async (request) => new URL(request.url, "http://localhost").searchParams.get("recap");
+var _landing_function_default = { fetch: async (request) => (handlers.get(await pick(request)) ?? first).fetch(request) };
 export { _landing_function_default as default };

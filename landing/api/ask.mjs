@@ -34613,622 +34613,4157 @@ function askHandler(data, env = process.env) {
 	return { fetch: (request) => answer(request, data, env) };
 }
 // \0landing-function
-var _landing_function_default = askHandler({
-	"recapId": "cd434c07",
-	"show": {
-		"presentation": { "points": [
-			{
-				"title": "What recapp is",
-				"relatesTo": [],
-				"beats": [
-					{
-						"kind": "say",
-						"text": "When AI builds software for you, recapp shows you what it built, live, and you can talk back.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": ""
-					},
-					{
-						"kind": "say",
-						"text": "Maya can't code. She asked an AI, Claude Code, for three changes.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": ""
-					},
-					{
-						"kind": "say",
-						"text": "Founders get a report, designers the screens, developers the code.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": ""
-					}
-				],
-				"visual": {
-					"kind": "none",
-					"source": "",
-					"caption": ""
-				},
-				"template": "",
-				"intro": true
-			},
-			{
-				"title": "Maya's report",
-				"relatesTo": [],
-				"beats": [
-					{
-						"kind": "say",
-						"text": "Hi Maya, I'm recapp. Here's your report on the three things you asked for.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": ""
-					},
-					{
-						"kind": "show",
-						"text": "Find any ticket fast. Done.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"step": 0
-					},
-					{
-						"kind": "show",
-						"text": "Know whose ticket is whose. Done.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"step": 1
-					},
-					{
-						"kind": "show",
-						"text": "Catch broken promises. Done, with one gap: the red marks don't refresh by themselves.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"step": 2
-					},
-					{
-						"kind": "show",
-						"text": "And one thing needs your decision.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"step": 3
-					}
-				],
-				"visual": {
-					"kind": "none",
-					"source": "",
-					"caption": ""
-				},
-				"template": "table",
-				"scene": {
-					"visual": {
-						"template": "table",
-						"data": {
-							"id": "maya-requests",
-							"title": "Maya's report",
-							"summary": "What Maya asked Claude Code for, what she got, what is not finished and what needs her decision, in the words of her business.",
-							"tables": [{
-								"id": "requests",
-								"label": "Your requests",
-								"columns": [
-									{
-										"id": "asked",
-										"label": "You asked"
-									},
-									{
-										"id": "got",
-										"label": "What came back"
-									},
-									{
-										"id": "state",
-										"label": "Status"
-									}
-								],
-								"rows": [
-									{
-										"id": "find",
-										"cells": {
-											"asked": "Find any ticket fast",
-											"got": "One search box, tabs that count"
-										},
-										"note": "Message 1. Search by name, email, subject or anything written; open, pending and solved tabs with counts; an urgency filter; the link keeps what you see. Done."
-									},
-									{
-										"id": "owner",
-										"cells": {
-											"asked": "Know whose ticket is whose",
-											"got": "An owner on every ticket"
-										},
-										"note": "Message 2. An Assignee choice on each ticket, an Owner column, Mine and Unassigned views. Done; a bug found in testing was fixed."
-									},
-									{
-										"id": "late",
-										"cells": {
-											"asked": "Catch broken promises",
-											"got": "Late tickets on top, in red"
-										},
-										"note": "Message 3. Late tickets are marked with how long the customer has waited, go to the top and have their own view. Done."
-									}
-								]
-							}]
+var handlers = new Map([
+	{
+		"recapId": "cd434c07",
+		"show": {
+			"presentation": { "points": [
+				{
+					"title": "What recapp is",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "When AI builds software for you, recapp shows you what it built, live, and you can talk back.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
 						},
-						"steps": [
-							{
-								"apply": [{
-									"table": "requests",
-									"update": "find",
-									"cells": { "state": "Done" }
-								}],
-								"focus": ["requests#find"]
-							},
-							{
-								"apply": [{
-									"table": "requests",
-									"update": "owner",
-									"cells": { "state": "Done" }
-								}],
-								"focus": ["requests#owner"]
-							},
-							{
-								"apply": [{
-									"table": "requests",
-									"update": "late",
-									"cells": { "state": "Done, one gap" }
-								}],
-								"focus": ["requests#late"],
-								"callout": [{
-									"at": "requests#late",
-									"text": "Gap: reload to refresh"
+						{
+							"kind": "say",
+							"text": "Maya can't code. She asked Claude Code, an AI, for three changes and got pages of text back.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "Run the business? You get a report. Design it? The screens. Build it? The code.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "",
+					"intro": true
+				},
+				{
+					"title": "Maya's report",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "Hi Maya, I'm recapp. I read the AI's pages of text, so you don't have to. Here's your report.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "show",
+							"text": "Find any ticket fast: done.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "Know whose ticket is whose: done.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "show",
+							"text": "Catch broken promises: done, with one gap. A late ticket turns red only when you reload.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 2
+						},
+						{
+							"kind": "show",
+							"text": "And one decision is yours.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 3
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "table",
+					"scene": {
+						"visual": {
+							"template": "table",
+							"data": {
+								"id": "maya-requests",
+								"title": "Maya's report",
+								"summary": "What Maya asked Claude Code for, what she got, what is not finished and what needs her decision, in the words of her business.",
+								"tables": [{
+									"id": "requests",
+									"label": "Your requests",
+									"columns": [
+										{
+											"id": "asked",
+											"label": "You asked"
+										},
+										{
+											"id": "got",
+											"label": "What came back"
+										},
+										{
+											"id": "state",
+											"label": "Status"
+										}
+									],
+									"rows": [
+										{
+											"id": "find",
+											"cells": {
+												"asked": "Find any ticket fast",
+												"got": "One search box, tabs that count"
+											},
+											"note": "Message 1. Search by name, email, subject or anything written; open, pending and solved tabs with counts; an urgency filter; the link keeps what you see. Done."
+										},
+										{
+											"id": "owner",
+											"cells": {
+												"asked": "Know whose ticket is whose",
+												"got": "An owner on every ticket"
+											},
+											"note": "Message 2. An Assignee choice on each ticket, an Owner column, Mine and Unassigned views. Done; a bug found in testing was fixed."
+										},
+										{
+											"id": "late",
+											"cells": {
+												"asked": "Catch broken promises",
+												"got": "Late tickets on top, in red"
+											},
+											"note": "Message 3. Late tickets are marked with how long the customer has waited, go to the top and have their own view. Done."
+										}
+									]
 								}]
 							},
-							{
-								"apply": [{
-									"table": "requests",
-									"insert": {
-										"id": "decide",
-										"cells": {
-											"asked": "Your decision",
-											"got": "Do nights and weekends count?",
-											"state": "Ask me"
-										},
-										"note": "The promise clock counts every hour, nights and weekends included. Nobody said whether it should."
-									}
-								}],
-								"focus": ["requests#decide"]
-							}
-						]
-					},
-					"stepMs": [
-						800,
-						800,
-						800,
-						800
-					]
-				}
-			},
-			{
-				"title": "See it live",
-				"relatesTo": [],
-				"beats": [
-					{
-						"kind": "do",
-						"text": "To check an AI's work, you'd have to run it. You don't: I ran it. This is the real inbox, live.",
-						"action": "goto",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "/",
-						"chip": "Live app · click anything"
-					},
-					{
-						"kind": "say",
-						"text": "Not a video: click anything. And stop me any time to ask, out loud or by typing.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"mic": true
-					},
-					{
-						"kind": "do",
-						"text": "First, find any ticket: I type Priya.",
-						"action": "fill",
-						"find": "placeholder",
-						"role": "",
-						"query": "Search subject, customer or conversation",
-						"value": "Priya"
-					},
-					{
-						"kind": "do",
-						"text": "Priya was charged thirty-two dollars twice, and nobody owns her ticket.",
-						"action": "click",
-						"find": "role",
-						"role": "link",
-						"query": "#1054 Charged twice for my November box",
-						"value": ""
-					},
-					{
-						"kind": "do",
-						"text": "Second, owners: I give it to Lena, who does billing.",
-						"action": "select",
-						"find": "label",
-						"role": "",
-						"query": "Assignee",
-						"value": "lena"
-					},
-					{
-						"kind": "say",
-						"text": "Saved, for the whole team.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": ""
-					},
-					{
-						"kind": "do",
-						"text": "Third, broken promises.",
-						"action": "click",
-						"find": "role",
-						"role": "link",
-						"query": "Back to inbox",
-						"value": ""
-					},
-					{
-						"kind": "do",
-						"text": "I show only the late ones.",
-						"action": "click",
-						"find": "role",
-						"role": "button",
-						"query": "Overdue",
-						"value": ""
-					},
-					{
-						"kind": "say",
-						"text": "Five customers waited past your promise. Nadia's refund is on top. In the old list, she was nineteenth.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": ""
-					}
-				],
-				"visual": {
-					"kind": "none",
-					"source": "",
-					"caption": ""
-				},
-				"template": ""
-			},
-			{
-				"title": "Follow the money",
-				"relatesTo": [],
-				"beats": [
-					{
-						"kind": "say",
-						"text": "What does it mean for your money? Follow Priya's thirty-two dollars. You can click any box to ask about it.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"chip": "Click any box to ask about it"
-					},
-					{
-						"kind": "show",
-						"text": "Her ticket arrives.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"step": 0
-					},
-					{
-						"kind": "show",
-						"text": "Before, nobody owned it, and newer tickets buried it. Days later, she disputes the charge with her bank.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"step": 1
-					},
-					{
-						"kind": "show",
-						"text": "Now it has an owner, Lena, and a clock: urgent means one hour.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"step": 2
-					},
-					{
-						"kind": "show",
-						"text": "Miss it, and it jumps to the top, in red.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"step": 3
-					},
-					{
-						"kind": "show",
-						"text": "So Lena refunds her today, and Priya stays a customer.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"step": 4
-					}
-				],
-				"visual": {
-					"kind": "none",
-					"source": "",
-					"caption": ""
-				},
-				"template": "flow",
-				"scene": {
-					"visual": {
-						"template": "flow",
-						"data": {
-							"id": "priya-refund",
-							"title": "Priya's $32",
-							"summary": "What happens to a customer who was charged twice, from her ticket arriving to her refund: where it used to get lost, and what catches it now.",
-							"direction": "right",
-							"nodes": [
+							"steps": [
 								{
-									"id": "priya",
-									"kind": "user",
-									"label": "Priya",
-									"sublabel": "charged $32 twice",
-									"note": "Priya Raman, a subscriber. Her card was charged $32 twice for the November box, order HO-88213. Ticket #1054, urgent, 35 minutes ago."
+									"apply": [{
+										"table": "requests",
+										"update": "find",
+										"cells": { "state": "Done" }
+									}],
+									"focus": ["requests#find"]
 								},
 								{
-									"id": "inbox",
-									"kind": "service",
-									"label": "Your inbox",
-									"sublabel": "24 tickets",
-									"change": "changed",
-									"note": "The Hollow Oak support inbox after the three changes: every ticket has an owner, a promise clock and a place in the list by how late it is.",
-									"inside": {
-										"direction": "right",
-										"nodes": [
-											{
-												"id": "owner",
-												"kind": "generic",
-												"label": "An owner",
-												"sublabel": "Lena, billing",
-												"note": "Each ticket can be given to someone on the team. Priya's goes to Lena Fischer, who does billing."
+									"apply": [{
+										"table": "requests",
+										"update": "owner",
+										"cells": { "state": "Done" }
+									}],
+									"focus": ["requests#owner"]
+								},
+								{
+									"apply": [{
+										"table": "requests",
+										"update": "late",
+										"cells": { "state": "Done, one gap" }
+									}],
+									"focus": ["requests#late"],
+									"callout": [{
+										"at": "requests#late",
+										"text": "Gap: turns red on reload"
+									}]
+								},
+								{
+									"apply": [{
+										"table": "requests",
+										"insert": {
+											"id": "decide",
+											"cells": {
+												"asked": "Your decision",
+												"got": "Do nights and weekends count?",
+												"state": "Ask me"
 											},
-											{
-												"id": "clock",
-												"kind": "generic",
-												"label": "A clock",
-												"sublabel": "urgent: 1 hour",
-												"note": "The promise: urgent 1 hour, high 4 hours, normal a day, low two days, counted from the customer's last message.",
-												"data": {
-													"urgent": "1 hour",
-													"high": "4 hours",
-													"normal": "1 day",
-													"low": "2 days"
-												}
-											},
-											{
-												"id": "top",
-												"kind": "generic",
-												"label": "Late goes on top",
-												"sublabel": "red, with the wait",
-												"note": "A ticket past its promise goes to the top of the inbox with a red mark that says how long the customer has waited, until someone replies."
-											}
-										],
-										"edges": [{
-											"from": "owner",
-											"to": "clock"
-										}, {
-											"from": "clock",
-											"to": "top"
-										}]
-									}
-								},
-								{
-									"id": "lost",
-									"kind": "generic",
-									"label": "Lost in the list",
-									"sublabel": "no owner, no clock",
-									"note": "How it went before the changes: no owner, sorted by latest activity, so newer tickets pushed it down. Nadia's refund sank to 19th of 24 this way.",
-									"hidden": true
-								},
-								{
-									"id": "bank",
-									"kind": "external",
-									"label": "Bank dispute",
-									"sublabel": "$32 lost, plus a fee",
-									"note": "A customer who hears nothing about a double charge disputes it with the bank: the money goes back by force, the shop pays a dispute fee, and the customer usually leaves.",
-									"hidden": true
-								},
-								{
-									"id": "refund",
-									"kind": "external",
-									"label": "Refund",
-									"sublabel": "$32 back, she stays",
-									"note": "Lena refunds the second charge the same day, and a subscriber answered on time keeps her $32-a-month subscription."
-								}
-							],
-							"edges": [
-								{
-									"from": "priya",
-									"to": "inbox"
-								},
-								{
-									"from": "inbox",
-									"to": "lost",
-									"hidden": true
-								},
-								{
-									"from": "lost",
-									"to": "bank",
-									"hidden": true
-								},
-								{
-									"from": "inbox",
-									"to": "refund"
+											"note": "The promise clock counts every hour, nights and weekends included. Nobody said whether it should."
+										}
+									}],
+									"focus": ["requests#decide"]
 								}
 							]
 						},
-						"steps": [
-							{
-								"focus": ["priya", "inbox"],
-								"send": [{
-									"path": ["priya", "inbox"],
-									"label": "$32 × 2",
-									"tone": "request"
-								}],
-								"set": { "inbox": { "badge": "#1054" } }
-							},
-							{
-								"show": [
-									"lost",
-									"bank",
-									"inbox->lost",
-									"lost->bank"
-								],
-								"focus": ["lost", "bank"],
-								"send": [{
-									"path": [
-										"inbox",
-										"lost",
-										"bank"
-									],
-									"label": "days later",
-									"tone": "error"
-								}],
-								"set": {
-									"lost": { "status": "error" },
-									"bank": { "status": "error" }
-								}
-							},
-							{
-								"open": "inbox",
-								"camera": ["owner", "clock"],
-								"focus": ["owner", "clock"],
-								"set": {
-									"owner": {
-										"badge": "Lena",
-										"status": "ok"
+						"stepMs": [
+							800,
+							800,
+							800,
+							800
+						]
+					}
+				},
+				{
+					"title": "See it live",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "do",
+							"text": "To check an AI's work, you'd have to run it. You don't: I ran it. This is the real inbox, live.",
+							"action": "goto",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "/",
+							"chip": "Live app · click anything"
+						},
+						{
+							"kind": "say",
+							"text": "Not a video: click anything. Or stop me and ask, out loud or by typing.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"mic": true
+						},
+						{
+							"kind": "do",
+							"text": "First, any ticket in a second: I type Priya.",
+							"action": "fill",
+							"find": "placeholder",
+							"role": "",
+							"query": "Search subject, customer or conversation",
+							"value": "Priya"
+						},
+						{
+							"kind": "do",
+							"text": "Priya was charged thirty-two dollars twice, and nobody owns her ticket.",
+							"action": "click",
+							"find": "role",
+							"role": "link",
+							"query": "#1054 Charged twice for my November box",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "Second, owners: I give it to Lena, who does billing. Saved, for the whole team.",
+							"action": "select",
+							"find": "label",
+							"role": "",
+							"query": "Assignee",
+							"value": "lena"
+						},
+						{
+							"kind": "do",
+							"text": "Third, broken promises.",
+							"action": "click",
+							"find": "role",
+							"role": "link",
+							"query": "Back to inbox",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "Here they are: five customers waited past your promise.",
+							"action": "click",
+							"find": "role",
+							"role": "button",
+							"query": "Overdue",
+							"value": "",
+							"question": "Show me only the late ones."
+						},
+						{
+							"kind": "say",
+							"text": "She's waited longest: over a day for her refund, against a one-hour promise.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"question": "Why is Nadia on top?"
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": ""
+				},
+				{
+					"title": "Follow the money",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "What does it mean for your money? Follow Priya's thirty-two dollars.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"chip": "Click any box to ask about it"
+						},
+						{
+							"kind": "show",
+							"text": "Her ticket arrives.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "Before today, a ticket like hers had no owner and sank under newer ones. Days later, she'd dispute the charge with her bank.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "show",
+							"text": "She asks her bank for the money back. The bank takes it from you, adds a fee, and she rarely comes back.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 2,
+							"question": "What's a bank dispute?"
+						},
+						{
+							"kind": "show",
+							"text": "Now it has an owner, Lena, and a clock: urgent means one hour.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 3
+						},
+						{
+							"kind": "show",
+							"text": "Miss it, and it jumps to the top, in red.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 4
+						},
+						{
+							"kind": "show",
+							"text": "So Lena can refund her today, and Priya stays a customer.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 5
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "flow",
+					"scene": {
+						"visual": {
+							"template": "flow",
+							"data": {
+								"id": "priya-refund",
+								"title": "Priya's $32",
+								"summary": "What happens to a customer who was charged twice, from her ticket arriving to her refund: where it used to get lost, and what catches it now.",
+								"direction": "right",
+								"nodes": [
+									{
+										"id": "priya",
+										"kind": "user",
+										"label": "Priya",
+										"sublabel": "charged $32 twice",
+										"note": "Priya Raman, a subscriber. Her card was charged $32 twice for the November box, order HO-88213. Ticket #1054, urgent, 35 minutes ago."
 									},
-									"clock": {
-										"badge": "25 min left",
-										"status": "busy"
+									{
+										"id": "inbox",
+										"kind": "service",
+										"label": "Your inbox",
+										"sublabel": "24 tickets",
+										"change": "changed",
+										"note": "The Hollow Oak support inbox after the three changes: every ticket has an owner, a promise clock and a place in the list by how late it is.",
+										"inside": {
+											"direction": "right",
+											"nodes": [
+												{
+													"id": "owner",
+													"kind": "generic",
+													"label": "An owner",
+													"sublabel": "Lena, billing",
+													"note": "Each ticket can be given to someone on the team. Priya's goes to Lena Fischer, who does billing."
+												},
+												{
+													"id": "clock",
+													"kind": "generic",
+													"label": "A clock",
+													"sublabel": "urgent: 1 hour",
+													"note": "The promise: urgent 1 hour, high 4 hours, normal a day, low two days, counted from the customer's last message.",
+													"data": {
+														"urgent": "1 hour",
+														"high": "4 hours",
+														"normal": "1 day",
+														"low": "2 days"
+													}
+												},
+												{
+													"id": "top",
+													"kind": "generic",
+													"label": "Late goes on top",
+													"sublabel": "red, with the wait",
+													"note": "A ticket past its promise goes to the top of the inbox with a red mark that says how long the customer has waited, until someone replies."
+												}
+											],
+											"edges": [{
+												"from": "owner",
+												"to": "clock"
+											}, {
+												"from": "clock",
+												"to": "top"
+											}]
+										}
+									},
+									{
+										"id": "lost",
+										"kind": "generic",
+										"label": "Lost in the list",
+										"sublabel": "no owner, no clock",
+										"note": "How it went before the changes: no owner, sorted by latest activity, so newer tickets pushed it down. Nadia's refund sank to 19th of 24 this way.",
+										"hidden": true
+									},
+									{
+										"id": "bank",
+										"kind": "external",
+										"label": "Bank dispute",
+										"sublabel": "$32 lost, plus a fee",
+										"note": "A customer who hears nothing about a double charge disputes it with the bank: the money goes back by force, the shop pays a dispute fee, and the customer usually leaves.",
+										"hidden": true
+									},
+									{
+										"id": "refund",
+										"kind": "external",
+										"label": "Refund",
+										"sublabel": "$32 back, she stays",
+										"note": "Lena refunds the second charge the same day, and a subscriber answered on time keeps her $32-a-month subscription."
+									}
+								],
+								"edges": [
+									{
+										"from": "priya",
+										"to": "inbox"
+									},
+									{
+										"from": "inbox",
+										"to": "lost",
+										"hidden": true
+									},
+									{
+										"from": "lost",
+										"to": "bank",
+										"hidden": true
+									},
+									{
+										"from": "inbox",
+										"to": "refund"
+									}
+								]
+							},
+							"steps": [
+								{
+									"focus": ["priya", "inbox"],
+									"send": [{
+										"path": ["priya", "inbox"],
+										"label": "$32 × 2",
+										"tone": "request"
+									}],
+									"set": { "inbox": { "badge": "#1054" } }
+								},
+								{
+									"show": [
+										"lost",
+										"bank",
+										"inbox->lost",
+										"lost->bank"
+									],
+									"focus": ["lost", "bank"],
+									"send": [{
+										"path": [
+											"inbox",
+											"lost",
+											"bank"
+										],
+										"label": "days later",
+										"tone": "error"
+									}],
+									"set": {
+										"lost": { "status": "error" },
+										"bank": { "status": "error" }
 									}
 								},
-								"send": [{
-									"path": ["owner", "clock"],
-									"label": "#1054",
-									"tone": "request"
-								}],
-								"callout": [{
-									"at": "clock",
-									"text": "Urgent 1 h · High 4 h · Normal 1 day · Low 2 days"
-								}]
-							},
-							{
-								"camera": ["clock", "top"],
-								"focus": ["top"],
-								"set": { "top": {
-									"badge": "if missed",
-									"status": "error"
-								} },
-								"send": [{
-									"path": ["clock", "top"],
-									"label": "late",
-									"tone": "error"
-								}]
-							},
-							{
-								"open": null,
-								"camera": "all",
-								"hide": [
-									"lost",
-									"bank",
-									"inbox->lost",
-									"lost->bank"
-								],
-								"focus": ["inbox", "refund"],
-								"send": [{
-									"path": ["inbox", "refund"],
-									"label": "$32 back",
-									"tone": "response"
-								}],
-								"set": { "refund": { "status": "ok" } }
-							}
+								{
+									"focus": ["bank"],
+									"pulse": ["bank"],
+									"set": { "bank": { "badge": "you pay a fee" } }
+								},
+								{
+									"open": "inbox",
+									"camera": ["owner", "clock"],
+									"focus": ["owner", "clock"],
+									"set": {
+										"owner": {
+											"badge": "Lena",
+											"status": "ok"
+										},
+										"clock": {
+											"badge": "25 min left",
+											"status": "busy"
+										}
+									},
+									"send": [{
+										"path": ["owner", "clock"],
+										"label": "#1054",
+										"tone": "request"
+									}],
+									"callout": [{
+										"at": "clock",
+										"text": "Urgent 1 h · High 4 h · Normal 1 day · Low 2 days"
+									}]
+								},
+								{
+									"camera": ["clock", "top"],
+									"focus": ["top"],
+									"set": { "top": {
+										"badge": "if missed",
+										"status": "error"
+									} },
+									"send": [{
+										"path": ["clock", "top"],
+										"label": "late",
+										"tone": "error"
+									}]
+								},
+								{
+									"open": null,
+									"camera": "all",
+									"hide": [
+										"lost",
+										"bank",
+										"inbox->lost",
+										"lost->bank"
+									],
+									"focus": ["inbox", "refund"],
+									"send": [{
+										"path": ["inbox", "refund"],
+										"label": "$32 back",
+										"tone": "response"
+									}],
+									"set": { "refund": { "status": "ok" } }
+								}
+							]
+						},
+						"stepMs": [
+							2700,
+							5900,
+							800,
+							3500,
+							3500,
+							3500
 						]
+					}
+				},
+				{
+					"title": "Your decision",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "show",
+							"text": "One decision is yours. The clock never sleeps: an urgent message at eleven on Friday night is late by midnight.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "With office hours, it would be late on Monday at ten.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "say",
+							"text": "Which do you want? Just tell me.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"mic": true
+						},
+						{
+							"kind": "say",
+							"text": "Noted. In your project, that change goes to the agent that built this, and you get a new recap when it's done.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"question": "Pause the clock at night and on weekends."
+						},
+						{
+							"kind": "say",
+							"text": "That's recapp.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"outro": true
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
 					},
-					"stepMs": [
-						2700,
-						5900,
-						3500,
-						3500,
-						3500
-					]
+					"template": "table",
+					"scene": {
+						"visual": {
+							"template": "table",
+							"data": {
+								"id": "promise-clock",
+								"title": "When is a ticket late?",
+								"summary": "The decision Maya has to make: whether the promise clock runs at night and on weekends, shown on a message that comes in on Friday at 11 pm.",
+								"tables": [{
+									"id": "clock",
+									"label": "A message on Friday, 11 pm",
+									"columns": [
+										{
+											"id": "msg",
+											"label": "Urgency"
+										},
+										{
+											"id": "now",
+											"label": "Clock always on (now)"
+										},
+										{
+											"id": "office",
+											"label": "Office hours, 9 to 6"
+										}
+									],
+									"rows": [{
+										"id": "urgent",
+										"cells": {
+											"msg": "Urgent, 1 hour",
+											"now": "Late at midnight"
+										},
+										"note": "Today the clock counts every hour, so an urgent message at 11 pm on Friday is late at midnight."
+									}, {
+										"id": "high",
+										"cells": {
+											"msg": "High, 4 hours",
+											"now": "Late Saturday, 3 am"
+										},
+										"note": "A high-urgency message at 11 pm on Friday is late at 3 am on Saturday."
+									}]
+								}]
+							},
+							"steps": [{ "focus": ["clock.now"] }, {
+								"apply": [{
+									"table": "clock",
+									"update": "urgent",
+									"cells": { "office": "Late Monday, 10 am" }
+								}, {
+									"table": "clock",
+									"update": "high",
+									"cells": { "office": "Late Monday, 1 pm" }
+								}],
+								"focus": ["clock.office"],
+								"callout": [{
+									"at": "clock.office",
+									"text": "Your answer goes to the agent that built this"
+								}]
+							}]
+						},
+						"stepMs": [800, 800]
+					}
 				}
+			] },
+			"timeline": {
+				"duration": 151740,
+				"viewport": {
+					"width": 1280,
+					"height": 800
+				},
+				"segments": [
+					{
+						"pointIndex": 0,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 0,
+						"end": 6645,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "d5c76da8acd3a32a23fceab82e643e9e52f565622b1f2b207b4acea82d2cb22c.wav",
+							"durationMs": 6395,
+							"words": [
+								{
+									"text": "When",
+									"startMs": 0,
+									"endMs": 355
+								},
+								{
+									"text": "AI",
+									"startMs": 355,
+									"endMs": 711
+								},
+								{
+									"text": "builds",
+									"startMs": 711,
+									"endMs": 1066
+								},
+								{
+									"text": "software",
+									"startMs": 1066,
+									"endMs": 1421
+								},
+								{
+									"text": "for",
+									"startMs": 1421,
+									"endMs": 1776
+								},
+								{
+									"text": "you,",
+									"startMs": 1776,
+									"endMs": 2132
+								},
+								{
+									"text": "recapp",
+									"startMs": 2132,
+									"endMs": 2487
+								},
+								{
+									"text": "shows",
+									"startMs": 2487,
+									"endMs": 2842
+								},
+								{
+									"text": "you",
+									"startMs": 2842,
+									"endMs": 3198
+								},
+								{
+									"text": "what",
+									"startMs": 3198,
+									"endMs": 3553
+								},
+								{
+									"text": "it",
+									"startMs": 3553,
+									"endMs": 3908
+								},
+								{
+									"text": "built,",
+									"startMs": 3908,
+									"endMs": 4263
+								},
+								{
+									"text": "live,",
+									"startMs": 4263,
+									"endMs": 4619
+								},
+								{
+									"text": "and",
+									"startMs": 4619,
+									"endMs": 4974
+								},
+								{
+									"text": "you",
+									"startMs": 4974,
+									"endMs": 5329
+								},
+								{
+									"text": "can",
+									"startMs": 5329,
+									"endMs": 5684
+								},
+								{
+									"text": "talk",
+									"startMs": 5684,
+									"endMs": 6040
+								},
+								{
+									"text": "back.",
+									"startMs": 6040,
+									"endMs": 6395
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 0,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 6645,
+						"end": 13225,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "05575430a6efe0a89a372cd463e9026ecf1d84e0c64a68027e881def321dd69f.wav",
+							"durationMs": 6330,
+							"words": [
+								{
+									"text": "Maya",
+									"startMs": 0,
+									"endMs": 352
+								},
+								{
+									"text": "can't",
+									"startMs": 352,
+									"endMs": 703
+								},
+								{
+									"text": "code.",
+									"startMs": 703,
+									"endMs": 1055
+								},
+								{
+									"text": "She",
+									"startMs": 1055,
+									"endMs": 1407
+								},
+								{
+									"text": "asked",
+									"startMs": 1407,
+									"endMs": 1758
+								},
+								{
+									"text": "Claude",
+									"startMs": 1758,
+									"endMs": 2110
+								},
+								{
+									"text": "Code,",
+									"startMs": 2110,
+									"endMs": 2462
+								},
+								{
+									"text": "an",
+									"startMs": 2462,
+									"endMs": 2813
+								},
+								{
+									"text": "AI,",
+									"startMs": 2813,
+									"endMs": 3165
+								},
+								{
+									"text": "for",
+									"startMs": 3165,
+									"endMs": 3517
+								},
+								{
+									"text": "three",
+									"startMs": 3517,
+									"endMs": 3868
+								},
+								{
+									"text": "changes",
+									"startMs": 3868,
+									"endMs": 4220
+								},
+								{
+									"text": "and",
+									"startMs": 4220,
+									"endMs": 4572
+								},
+								{
+									"text": "got",
+									"startMs": 4572,
+									"endMs": 4923
+								},
+								{
+									"text": "pages",
+									"startMs": 4923,
+									"endMs": 5275
+								},
+								{
+									"text": "of",
+									"startMs": 5275,
+									"endMs": 5627
+								},
+								{
+									"text": "text",
+									"startMs": 5627,
+									"endMs": 5978
+								},
+								{
+									"text": "back.",
+									"startMs": 5978,
+									"endMs": 6330
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 0,
+						"beatIndex": 2,
+						"kind": "say",
+						"start": 13225,
+						"end": 18960,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "0151bd4a65f631d0c63b72f01f054adbf8ea5f3943578b237f9ec82846b18977.wav",
+							"durationMs": 5485,
+							"words": [
+								{
+									"text": "Run",
+									"startMs": 0,
+									"endMs": 366
+								},
+								{
+									"text": "the",
+									"startMs": 366,
+									"endMs": 731
+								},
+								{
+									"text": "business?",
+									"startMs": 731,
+									"endMs": 1097
+								},
+								{
+									"text": "You",
+									"startMs": 1097,
+									"endMs": 1463
+								},
+								{
+									"text": "get",
+									"startMs": 1463,
+									"endMs": 1828
+								},
+								{
+									"text": "a",
+									"startMs": 1828,
+									"endMs": 2194
+								},
+								{
+									"text": "report.",
+									"startMs": 2194,
+									"endMs": 2560
+								},
+								{
+									"text": "Design",
+									"startMs": 2560,
+									"endMs": 2925
+								},
+								{
+									"text": "it?",
+									"startMs": 2925,
+									"endMs": 3291
+								},
+								{
+									"text": "The",
+									"startMs": 3291,
+									"endMs": 3657
+								},
+								{
+									"text": "screens.",
+									"startMs": 3657,
+									"endMs": 4022
+								},
+								{
+									"text": "Build",
+									"startMs": 4022,
+									"endMs": 4388
+								},
+								{
+									"text": "it?",
+									"startMs": 4388,
+									"endMs": 4754
+								},
+								{
+									"text": "The",
+									"startMs": 4754,
+									"endMs": 5119
+								},
+								{
+									"text": "code.",
+									"startMs": 5119,
+									"endMs": 5485
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 20960,
+						"end": 27605,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": -1,
+						"clip": {
+							"file": "e50774d3ad0a58be211b1faac73ec6ce44cd18f761dc645f43e192bb8ffbfd16.wav",
+							"durationMs": 6395,
+							"words": [
+								{
+									"text": "Hi",
+									"startMs": 0,
+									"endMs": 337
+								},
+								{
+									"text": "Maya,",
+									"startMs": 337,
+									"endMs": 673
+								},
+								{
+									"text": "I'm",
+									"startMs": 673,
+									"endMs": 1010
+								},
+								{
+									"text": "recapp.",
+									"startMs": 1010,
+									"endMs": 1346
+								},
+								{
+									"text": "I",
+									"startMs": 1346,
+									"endMs": 1683
+								},
+								{
+									"text": "read",
+									"startMs": 1683,
+									"endMs": 2019
+								},
+								{
+									"text": "the",
+									"startMs": 2019,
+									"endMs": 2356
+								},
+								{
+									"text": "AI's",
+									"startMs": 2356,
+									"endMs": 2693
+								},
+								{
+									"text": "pages",
+									"startMs": 2693,
+									"endMs": 3029
+								},
+								{
+									"text": "of",
+									"startMs": 3029,
+									"endMs": 3366
+								},
+								{
+									"text": "text,",
+									"startMs": 3366,
+									"endMs": 3702
+								},
+								{
+									"text": "so",
+									"startMs": 3702,
+									"endMs": 4039
+								},
+								{
+									"text": "you",
+									"startMs": 4039,
+									"endMs": 4376
+								},
+								{
+									"text": "don't",
+									"startMs": 4376,
+									"endMs": 4712
+								},
+								{
+									"text": "have",
+									"startMs": 4712,
+									"endMs": 5049
+								},
+								{
+									"text": "to.",
+									"startMs": 5049,
+									"endMs": 5385
+								},
+								{
+									"text": "Here's",
+									"startMs": 5385,
+									"endMs": 5722
+								},
+								{
+									"text": "your",
+									"startMs": 5722,
+									"endMs": 6058
+								},
+								{
+									"text": "report.",
+									"startMs": 6058,
+									"endMs": 6395
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 1,
+						"kind": "show",
+						"start": 27605,
+						"end": 30210,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "28811b7b450cdf82a2ae8a539070718c56260cc26f9a229ad9faf6e21104b065.wav",
+							"durationMs": 2105,
+							"words": [
+								{
+									"text": "Find",
+									"startMs": 0,
+									"endMs": 421
+								},
+								{
+									"text": "any",
+									"startMs": 421,
+									"endMs": 842
+								},
+								{
+									"text": "ticket",
+									"startMs": 842,
+									"endMs": 1263
+								},
+								{
+									"text": "fast:",
+									"startMs": 1263,
+									"endMs": 1684
+								},
+								{
+									"text": "done.",
+									"startMs": 1684,
+									"endMs": 2105
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 2,
+						"kind": "show",
+						"start": 30210,
+						"end": 33205,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "e5f2196d0d452e04d7a8bd9d2ff6c55141f0460a42c142a29d6a1b2fc89400a6.wav",
+							"durationMs": 2495,
+							"words": [
+								{
+									"text": "Know",
+									"startMs": 0,
+									"endMs": 416
+								},
+								{
+									"text": "whose",
+									"startMs": 416,
+									"endMs": 832
+								},
+								{
+									"text": "ticket",
+									"startMs": 832,
+									"endMs": 1248
+								},
+								{
+									"text": "is",
+									"startMs": 1248,
+									"endMs": 1663
+								},
+								{
+									"text": "whose:",
+									"startMs": 1663,
+									"endMs": 2079
+								},
+								{
+									"text": "done.",
+									"startMs": 2079,
+									"endMs": 2495
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 3,
+						"kind": "show",
+						"start": 33205,
+						"end": 39775,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 2,
+						"clip": {
+							"file": "393fe7e1b9e41fd231cab5446cb1ce01594c9f18d491f9f4076ce474bfd5780d.wav",
+							"durationMs": 6070,
+							"words": [
+								{
+									"text": "Catch",
+									"startMs": 0,
+									"endMs": 379
+								},
+								{
+									"text": "broken",
+									"startMs": 379,
+									"endMs": 759
+								},
+								{
+									"text": "promises:",
+									"startMs": 759,
+									"endMs": 1138
+								},
+								{
+									"text": "done,",
+									"startMs": 1138,
+									"endMs": 1518
+								},
+								{
+									"text": "with",
+									"startMs": 1518,
+									"endMs": 1897
+								},
+								{
+									"text": "one",
+									"startMs": 1897,
+									"endMs": 2276
+								},
+								{
+									"text": "gap.",
+									"startMs": 2276,
+									"endMs": 2656
+								},
+								{
+									"text": "A",
+									"startMs": 2656,
+									"endMs": 3035
+								},
+								{
+									"text": "late",
+									"startMs": 3035,
+									"endMs": 3414
+								},
+								{
+									"text": "ticket",
+									"startMs": 3414,
+									"endMs": 3794
+								},
+								{
+									"text": "turns",
+									"startMs": 3794,
+									"endMs": 4173
+								},
+								{
+									"text": "red",
+									"startMs": 4173,
+									"endMs": 4553
+								},
+								{
+									"text": "only",
+									"startMs": 4553,
+									"endMs": 4932
+								},
+								{
+									"text": "when",
+									"startMs": 4932,
+									"endMs": 5311
+								},
+								{
+									"text": "you",
+									"startMs": 5311,
+									"endMs": 5691
+								},
+								{
+									"text": "reload.",
+									"startMs": 5691,
+									"endMs": 6070
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 4,
+						"kind": "show",
+						"start": 39775,
+						"end": 42315,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 3,
+						"clip": {
+							"file": "0f9ffb38e3564beef4475a472be8cba0c00a60bea18671e311c8a51b56acb77f.wav",
+							"durationMs": 2040,
+							"words": [
+								{
+									"text": "And",
+									"startMs": 0,
+									"endMs": 408
+								},
+								{
+									"text": "one",
+									"startMs": 408,
+									"endMs": 816
+								},
+								{
+									"text": "decision",
+									"startMs": 816,
+									"endMs": 1224
+								},
+								{
+									"text": "is",
+									"startMs": 1224,
+									"endMs": 1632
+								},
+								{
+									"text": "yours.",
+									"startMs": 1632,
+									"endMs": 2040
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 0,
+						"kind": "do",
+						"start": 44315,
+						"end": 51340,
+						"snapshotId": 0,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "4a03a198ee98277f5b50b65ac1cff22f623de0c81f5a3915240b6e3c95b783d9.wav",
+							"durationMs": 6525,
+							"words": [
+								{
+									"text": "To",
+									"startMs": 0,
+									"endMs": 311
+								},
+								{
+									"text": "check",
+									"startMs": 311,
+									"endMs": 621
+								},
+								{
+									"text": "an",
+									"startMs": 621,
+									"endMs": 932
+								},
+								{
+									"text": "AI's",
+									"startMs": 932,
+									"endMs": 1243
+								},
+								{
+									"text": "work,",
+									"startMs": 1243,
+									"endMs": 1554
+								},
+								{
+									"text": "you'd",
+									"startMs": 1554,
+									"endMs": 1864
+								},
+								{
+									"text": "have",
+									"startMs": 1864,
+									"endMs": 2175
+								},
+								{
+									"text": "to",
+									"startMs": 2175,
+									"endMs": 2486
+								},
+								{
+									"text": "run",
+									"startMs": 2486,
+									"endMs": 2796
+								},
+								{
+									"text": "it.",
+									"startMs": 2796,
+									"endMs": 3107
+								},
+								{
+									"text": "You",
+									"startMs": 3107,
+									"endMs": 3418
+								},
+								{
+									"text": "don't:",
+									"startMs": 3418,
+									"endMs": 3729
+								},
+								{
+									"text": "I",
+									"startMs": 3729,
+									"endMs": 4039
+								},
+								{
+									"text": "ran",
+									"startMs": 4039,
+									"endMs": 4350
+								},
+								{
+									"text": "it.",
+									"startMs": 4350,
+									"endMs": 4661
+								},
+								{
+									"text": "This",
+									"startMs": 4661,
+									"endMs": 4971
+								},
+								{
+									"text": "is",
+									"startMs": 4971,
+									"endMs": 5282
+								},
+								{
+									"text": "the",
+									"startMs": 5282,
+									"endMs": 5593
+								},
+								{
+									"text": "real",
+									"startMs": 5593,
+									"endMs": 5904
+								},
+								{
+									"text": "inbox,",
+									"startMs": 5904,
+									"endMs": 6214
+								},
+								{
+									"text": "live.",
+									"startMs": 6214,
+									"endMs": 6525
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 51340,
+						"end": 56555,
+						"snapshotId": 0,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "fc3c64f879ef2495f1d7584387f1159cb5d7bc1c4a3e5ce59b7374bced157d53.wav",
+							"durationMs": 4965,
+							"words": [
+								{
+									"text": "Not",
+									"startMs": 0,
+									"endMs": 331
+								},
+								{
+									"text": "a",
+									"startMs": 331,
+									"endMs": 662
+								},
+								{
+									"text": "video:",
+									"startMs": 662,
+									"endMs": 993
+								},
+								{
+									"text": "click",
+									"startMs": 993,
+									"endMs": 1324
+								},
+								{
+									"text": "anything.",
+									"startMs": 1324,
+									"endMs": 1655
+								},
+								{
+									"text": "Or",
+									"startMs": 1655,
+									"endMs": 1986
+								},
+								{
+									"text": "stop",
+									"startMs": 1986,
+									"endMs": 2317
+								},
+								{
+									"text": "me",
+									"startMs": 2317,
+									"endMs": 2648
+								},
+								{
+									"text": "and",
+									"startMs": 2648,
+									"endMs": 2979
+								},
+								{
+									"text": "ask,",
+									"startMs": 2979,
+									"endMs": 3310
+								},
+								{
+									"text": "out",
+									"startMs": 3310,
+									"endMs": 3641
+								},
+								{
+									"text": "loud",
+									"startMs": 3641,
+									"endMs": 3972
+								},
+								{
+									"text": "or",
+									"startMs": 3972,
+									"endMs": 4303
+								},
+								{
+									"text": "by",
+									"startMs": 4303,
+									"endMs": 4634
+								},
+								{
+									"text": "typing.",
+									"startMs": 4634,
+									"endMs": 4965
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 2,
+						"kind": "do",
+						"start": 56555,
+						"end": 60885,
+						"snapshotId": 1,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "20189457bd49fa879f029b124f5bda39ad5c538480c73639bfc58c70acffb626.wav",
+							"durationMs": 3210,
+							"words": [
+								{
+									"text": "First,",
+									"startMs": 0,
+									"endMs": 357
+								},
+								{
+									"text": "any",
+									"startMs": 357,
+									"endMs": 713
+								},
+								{
+									"text": "ticket",
+									"startMs": 713,
+									"endMs": 1070
+								},
+								{
+									"text": "in",
+									"startMs": 1070,
+									"endMs": 1427
+								},
+								{
+									"text": "a",
+									"startMs": 1427,
+									"endMs": 1783
+								},
+								{
+									"text": "second:",
+									"startMs": 1783,
+									"endMs": 2140
+								},
+								{
+									"text": "I",
+									"startMs": 2140,
+									"endMs": 2497
+								},
+								{
+									"text": "type",
+									"startMs": 2497,
+									"endMs": 2853
+								},
+								{
+									"text": "Priya.",
+									"startMs": 2853,
+									"endMs": 3210
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 3,
+						"kind": "do",
+						"start": 60885,
+						"end": 66350,
+						"snapshotId": 2,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "d1559326b17504b3a5c10ee2f9070030b16d879170531e8d63a7d2a5b88f7823.wav",
+							"durationMs": 4965,
+							"words": [
+								{
+									"text": "Priya",
+									"startMs": 0,
+									"endMs": 451
+								},
+								{
+									"text": "was",
+									"startMs": 451,
+									"endMs": 903
+								},
+								{
+									"text": "charged",
+									"startMs": 903,
+									"endMs": 1354
+								},
+								{
+									"text": "thirty-two",
+									"startMs": 1354,
+									"endMs": 1805
+								},
+								{
+									"text": "dollars",
+									"startMs": 1805,
+									"endMs": 2257
+								},
+								{
+									"text": "twice,",
+									"startMs": 2257,
+									"endMs": 2708
+								},
+								{
+									"text": "and",
+									"startMs": 2708,
+									"endMs": 3160
+								},
+								{
+									"text": "nobody",
+									"startMs": 3160,
+									"endMs": 3611
+								},
+								{
+									"text": "owns",
+									"startMs": 3611,
+									"endMs": 4062
+								},
+								{
+									"text": "her",
+									"startMs": 4062,
+									"endMs": 4514
+								},
+								{
+									"text": "ticket.",
+									"startMs": 4514,
+									"endMs": 4965
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 4,
+						"kind": "do",
+						"start": 66350,
+						"end": 72335,
+						"snapshotId": 3,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "21fcf5be19f2b58e9e6a74f82132cad044e8b60257a77bfffd724378141537e7.wav",
+							"durationMs": 5485,
+							"words": [
+								{
+									"text": "Second,",
+									"startMs": 0,
+									"endMs": 366
+								},
+								{
+									"text": "owners:",
+									"startMs": 366,
+									"endMs": 731
+								},
+								{
+									"text": "I",
+									"startMs": 731,
+									"endMs": 1097
+								},
+								{
+									"text": "give",
+									"startMs": 1097,
+									"endMs": 1463
+								},
+								{
+									"text": "it",
+									"startMs": 1463,
+									"endMs": 1828
+								},
+								{
+									"text": "to",
+									"startMs": 1828,
+									"endMs": 2194
+								},
+								{
+									"text": "Lena,",
+									"startMs": 2194,
+									"endMs": 2560
+								},
+								{
+									"text": "who",
+									"startMs": 2560,
+									"endMs": 2925
+								},
+								{
+									"text": "does",
+									"startMs": 2925,
+									"endMs": 3291
+								},
+								{
+									"text": "billing.",
+									"startMs": 3291,
+									"endMs": 3657
+								},
+								{
+									"text": "Saved,",
+									"startMs": 3657,
+									"endMs": 4022
+								},
+								{
+									"text": "for",
+									"startMs": 4022,
+									"endMs": 4388
+								},
+								{
+									"text": "the",
+									"startMs": 4388,
+									"endMs": 4754
+								},
+								{
+									"text": "whole",
+									"startMs": 4754,
+									"endMs": 5119
+								},
+								{
+									"text": "team.",
+									"startMs": 5119,
+									"endMs": 5485
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 5,
+						"kind": "do",
+						"start": 72335,
+						"end": 76285,
+						"snapshotId": 4,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "e9e45c3c62d3224e23c818241981c5966fef039fdfe751e709d545f8c492aa2e.wav",
+							"durationMs": 1845,
+							"words": [
+								{
+									"text": "Third,",
+									"startMs": 0,
+									"endMs": 615
+								},
+								{
+									"text": "broken",
+									"startMs": 615,
+									"endMs": 1230
+								},
+								{
+									"text": "promises.",
+									"startMs": 1230,
+									"endMs": 1845
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 6,
+						"kind": "do",
+						"start": 76285,
+						"end": 80710,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "bdf709dd864d52b375b551ca1fd04dd2a39691edb4210935bc8d47808eaf6f40.wav",
+							"durationMs": 3925,
+							"words": [
+								{
+									"text": "Here",
+									"startMs": 0,
+									"endMs": 436
+								},
+								{
+									"text": "they",
+									"startMs": 436,
+									"endMs": 872
+								},
+								{
+									"text": "are:",
+									"startMs": 872,
+									"endMs": 1308
+								},
+								{
+									"text": "five",
+									"startMs": 1308,
+									"endMs": 1744
+								},
+								{
+									"text": "customers",
+									"startMs": 1744,
+									"endMs": 2181
+								},
+								{
+									"text": "waited",
+									"startMs": 2181,
+									"endMs": 2617
+								},
+								{
+									"text": "past",
+									"startMs": 2617,
+									"endMs": 3053
+								},
+								{
+									"text": "your",
+									"startMs": 3053,
+									"endMs": 3489
+								},
+								{
+									"text": "promise.",
+									"startMs": 3489,
+									"endMs": 3925
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 7,
+						"kind": "say",
+						"start": 80710,
+						"end": 86250,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "fd9621269fe8a3d43c1780d6c1ee6f2a5b7701f3761746546bcb258e93479888.wav",
+							"durationMs": 5290,
+							"words": [
+								{
+									"text": "She's",
+									"startMs": 0,
+									"endMs": 407
+								},
+								{
+									"text": "waited",
+									"startMs": 407,
+									"endMs": 814
+								},
+								{
+									"text": "longest:",
+									"startMs": 814,
+									"endMs": 1221
+								},
+								{
+									"text": "over",
+									"startMs": 1221,
+									"endMs": 1628
+								},
+								{
+									"text": "a",
+									"startMs": 1628,
+									"endMs": 2035
+								},
+								{
+									"text": "day",
+									"startMs": 2035,
+									"endMs": 2442
+								},
+								{
+									"text": "for",
+									"startMs": 2442,
+									"endMs": 2848
+								},
+								{
+									"text": "her",
+									"startMs": 2848,
+									"endMs": 3255
+								},
+								{
+									"text": "refund,",
+									"startMs": 3255,
+									"endMs": 3662
+								},
+								{
+									"text": "against",
+									"startMs": 3662,
+									"endMs": 4069
+								},
+								{
+									"text": "a",
+									"startMs": 4069,
+									"endMs": 4476
+								},
+								{
+									"text": "one-hour",
+									"startMs": 4476,
+									"endMs": 4883
+								},
+								{
+									"text": "promise.",
+									"startMs": 4883,
+									"endMs": 5290
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 88250,
+						"end": 93270,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": -1,
+						"clip": {
+							"file": "cc45d9c3c38925a43a96cc3fd45b8aa6a16fd526f520db034d696d5fdfe5e0bf.wav",
+							"durationMs": 4770,
+							"words": [
+								{
+									"text": "What",
+									"startMs": 0,
+									"endMs": 434
+								},
+								{
+									"text": "does",
+									"startMs": 434,
+									"endMs": 867
+								},
+								{
+									"text": "it",
+									"startMs": 867,
+									"endMs": 1301
+								},
+								{
+									"text": "mean",
+									"startMs": 1301,
+									"endMs": 1735
+								},
+								{
+									"text": "for",
+									"startMs": 1735,
+									"endMs": 2168
+								},
+								{
+									"text": "your",
+									"startMs": 2168,
+									"endMs": 2602
+								},
+								{
+									"text": "money?",
+									"startMs": 2602,
+									"endMs": 3035
+								},
+								{
+									"text": "Follow",
+									"startMs": 3035,
+									"endMs": 3469
+								},
+								{
+									"text": "Priya's",
+									"startMs": 3469,
+									"endMs": 3903
+								},
+								{
+									"text": "thirty-two",
+									"startMs": 3903,
+									"endMs": 4336
+								},
+								{
+									"text": "dollars.",
+									"startMs": 4336,
+									"endMs": 4770
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 1,
+						"kind": "show",
+						"start": 93270,
+						"end": 95970,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "a142e9b2567cef1677588111f0ef948716f70377df7a18e1772d85296eb7cfa9.wav",
+							"durationMs": 1585,
+							"words": [
+								{
+									"text": "Her",
+									"startMs": 0,
+									"endMs": 528
+								},
+								{
+									"text": "ticket",
+									"startMs": 528,
+									"endMs": 1057
+								},
+								{
+									"text": "arrives.",
+									"startMs": 1057,
+									"endMs": 1585
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 2,
+						"kind": "show",
+						"start": 95970,
+						"end": 104880,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "1cfb434f77aebb2b5341a3fa139bd4ac3f84c923917cc464bc027b536405037f.wav",
+							"durationMs": 8410,
+							"words": [
+								{
+									"text": "Before",
+									"startMs": 0,
+									"endMs": 366
+								},
+								{
+									"text": "today,",
+									"startMs": 366,
+									"endMs": 731
+								},
+								{
+									"text": "a",
+									"startMs": 731,
+									"endMs": 1097
+								},
+								{
+									"text": "ticket",
+									"startMs": 1097,
+									"endMs": 1463
+								},
+								{
+									"text": "like",
+									"startMs": 1463,
+									"endMs": 1828
+								},
+								{
+									"text": "hers",
+									"startMs": 1828,
+									"endMs": 2194
+								},
+								{
+									"text": "had",
+									"startMs": 2194,
+									"endMs": 2560
+								},
+								{
+									"text": "no",
+									"startMs": 2560,
+									"endMs": 2925
+								},
+								{
+									"text": "owner",
+									"startMs": 2925,
+									"endMs": 3291
+								},
+								{
+									"text": "and",
+									"startMs": 3291,
+									"endMs": 3657
+								},
+								{
+									"text": "sank",
+									"startMs": 3657,
+									"endMs": 4022
+								},
+								{
+									"text": "under",
+									"startMs": 4022,
+									"endMs": 4388
+								},
+								{
+									"text": "newer",
+									"startMs": 4388,
+									"endMs": 4753
+								},
+								{
+									"text": "ones.",
+									"startMs": 4753,
+									"endMs": 5119
+								},
+								{
+									"text": "Days",
+									"startMs": 5119,
+									"endMs": 5485
+								},
+								{
+									"text": "later,",
+									"startMs": 5485,
+									"endMs": 5850
+								},
+								{
+									"text": "she'd",
+									"startMs": 5850,
+									"endMs": 6216
+								},
+								{
+									"text": "dispute",
+									"startMs": 6216,
+									"endMs": 6582
+								},
+								{
+									"text": "the",
+									"startMs": 6582,
+									"endMs": 6947
+								},
+								{
+									"text": "charge",
+									"startMs": 6947,
+									"endMs": 7313
+								},
+								{
+									"text": "with",
+									"startMs": 7313,
+									"endMs": 7679
+								},
+								{
+									"text": "her",
+									"startMs": 7679,
+									"endMs": 8044
+								},
+								{
+									"text": "bank.",
+									"startMs": 8044,
+									"endMs": 8410
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 3,
+						"kind": "show",
+						"start": 104880,
+						"end": 112490,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 2,
+						"clip": {
+							"file": "b5e282113cec162d355a144aaa97fd1cf28a81bd73da7a419276d6cc3aba9064.wav",
+							"durationMs": 7110,
+							"words": [
+								{
+									"text": "She",
+									"startMs": 0,
+									"endMs": 323
+								},
+								{
+									"text": "asks",
+									"startMs": 323,
+									"endMs": 646
+								},
+								{
+									"text": "her",
+									"startMs": 646,
+									"endMs": 970
+								},
+								{
+									"text": "bank",
+									"startMs": 970,
+									"endMs": 1293
+								},
+								{
+									"text": "for",
+									"startMs": 1293,
+									"endMs": 1616
+								},
+								{
+									"text": "the",
+									"startMs": 1616,
+									"endMs": 1939
+								},
+								{
+									"text": "money",
+									"startMs": 1939,
+									"endMs": 2262
+								},
+								{
+									"text": "back.",
+									"startMs": 2262,
+									"endMs": 2585
+								},
+								{
+									"text": "The",
+									"startMs": 2585,
+									"endMs": 2909
+								},
+								{
+									"text": "bank",
+									"startMs": 2909,
+									"endMs": 3232
+								},
+								{
+									"text": "takes",
+									"startMs": 3232,
+									"endMs": 3555
+								},
+								{
+									"text": "it",
+									"startMs": 3555,
+									"endMs": 3878
+								},
+								{
+									"text": "from",
+									"startMs": 3878,
+									"endMs": 4201
+								},
+								{
+									"text": "you,",
+									"startMs": 4201,
+									"endMs": 4525
+								},
+								{
+									"text": "adds",
+									"startMs": 4525,
+									"endMs": 4848
+								},
+								{
+									"text": "a",
+									"startMs": 4848,
+									"endMs": 5171
+								},
+								{
+									"text": "fee,",
+									"startMs": 5171,
+									"endMs": 5494
+								},
+								{
+									"text": "and",
+									"startMs": 5494,
+									"endMs": 5817
+								},
+								{
+									"text": "she",
+									"startMs": 5817,
+									"endMs": 6140
+								},
+								{
+									"text": "rarely",
+									"startMs": 6140,
+									"endMs": 6464
+								},
+								{
+									"text": "comes",
+									"startMs": 6464,
+									"endMs": 6787
+								},
+								{
+									"text": "back.",
+									"startMs": 6787,
+									"endMs": 7110
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 4,
+						"kind": "show",
+						"start": 112490,
+						"end": 117370,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 3,
+						"clip": {
+							"file": "d96f76562860d69eabdecf52792b62b5d03bc5fb89626eb8b457af1890cbad55.wav",
+							"durationMs": 4380,
+							"words": [
+								{
+									"text": "Now",
+									"startMs": 0,
+									"endMs": 337
+								},
+								{
+									"text": "it",
+									"startMs": 337,
+									"endMs": 674
+								},
+								{
+									"text": "has",
+									"startMs": 674,
+									"endMs": 1011
+								},
+								{
+									"text": "an",
+									"startMs": 1011,
+									"endMs": 1348
+								},
+								{
+									"text": "owner,",
+									"startMs": 1348,
+									"endMs": 1685
+								},
+								{
+									"text": "Lena,",
+									"startMs": 1685,
+									"endMs": 2022
+								},
+								{
+									"text": "and",
+									"startMs": 2022,
+									"endMs": 2358
+								},
+								{
+									"text": "a",
+									"startMs": 2358,
+									"endMs": 2695
+								},
+								{
+									"text": "clock:",
+									"startMs": 2695,
+									"endMs": 3032
+								},
+								{
+									"text": "urgent",
+									"startMs": 3032,
+									"endMs": 3369
+								},
+								{
+									"text": "means",
+									"startMs": 3369,
+									"endMs": 3706
+								},
+								{
+									"text": "one",
+									"startMs": 3706,
+									"endMs": 4043
+								},
+								{
+									"text": "hour.",
+									"startMs": 4043,
+									"endMs": 4380
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 5,
+						"kind": "show",
+						"start": 117370,
+						"end": 120885,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 4,
+						"clip": {
+							"file": "7eac09ae373112f6b19cb1e092060cd651793773bfe1ed957bb5cf4acf78e8eb.wav",
+							"durationMs": 3015,
+							"words": [
+								{
+									"text": "Miss",
+									"startMs": 0,
+									"endMs": 302
+								},
+								{
+									"text": "it,",
+									"startMs": 302,
+									"endMs": 603
+								},
+								{
+									"text": "and",
+									"startMs": 603,
+									"endMs": 905
+								},
+								{
+									"text": "it",
+									"startMs": 905,
+									"endMs": 1206
+								},
+								{
+									"text": "jumps",
+									"startMs": 1206,
+									"endMs": 1508
+								},
+								{
+									"text": "to",
+									"startMs": 1508,
+									"endMs": 1809
+								},
+								{
+									"text": "the",
+									"startMs": 1809,
+									"endMs": 2111
+								},
+								{
+									"text": "top,",
+									"startMs": 2111,
+									"endMs": 2412
+								},
+								{
+									"text": "in",
+									"startMs": 2412,
+									"endMs": 2714
+								},
+								{
+									"text": "red.",
+									"startMs": 2714,
+									"endMs": 3015
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 6,
+						"kind": "show",
+						"start": 120885,
+						"end": 125440,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 5,
+						"clip": {
+							"file": "0abce300cc2c5d6383c0156d60bf8ba230394da2dc15edab7cb088c8c570ed31.wav",
+							"durationMs": 4055,
+							"words": [
+								{
+									"text": "So",
+									"startMs": 0,
+									"endMs": 369
+								},
+								{
+									"text": "Lena",
+									"startMs": 369,
+									"endMs": 737
+								},
+								{
+									"text": "can",
+									"startMs": 737,
+									"endMs": 1106
+								},
+								{
+									"text": "refund",
+									"startMs": 1106,
+									"endMs": 1475
+								},
+								{
+									"text": "her",
+									"startMs": 1475,
+									"endMs": 1843
+								},
+								{
+									"text": "today,",
+									"startMs": 1843,
+									"endMs": 2212
+								},
+								{
+									"text": "and",
+									"startMs": 2212,
+									"endMs": 2580
+								},
+								{
+									"text": "Priya",
+									"startMs": 2580,
+									"endMs": 2949
+								},
+								{
+									"text": "stays",
+									"startMs": 2949,
+									"endMs": 3318
+								},
+								{
+									"text": "a",
+									"startMs": 3318,
+									"endMs": 3686
+								},
+								{
+									"text": "customer.",
+									"startMs": 3686,
+									"endMs": 4055
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 0,
+						"kind": "show",
+						"start": 127440,
+						"end": 135505,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "9e45b33959d3fcbfa8f8cffc4c24c990bf136830db538825856653bb7e95cb42.wav",
+							"durationMs": 7565,
+							"words": [
+								{
+									"text": "One",
+									"startMs": 0,
+									"endMs": 378
+								},
+								{
+									"text": "decision",
+									"startMs": 378,
+									"endMs": 757
+								},
+								{
+									"text": "is",
+									"startMs": 757,
+									"endMs": 1135
+								},
+								{
+									"text": "yours.",
+									"startMs": 1135,
+									"endMs": 1513
+								},
+								{
+									"text": "The",
+									"startMs": 1513,
+									"endMs": 1891
+								},
+								{
+									"text": "clock",
+									"startMs": 1891,
+									"endMs": 2270
+								},
+								{
+									"text": "never",
+									"startMs": 2270,
+									"endMs": 2648
+								},
+								{
+									"text": "sleeps:",
+									"startMs": 2648,
+									"endMs": 3026
+								},
+								{
+									"text": "an",
+									"startMs": 3026,
+									"endMs": 3404
+								},
+								{
+									"text": "urgent",
+									"startMs": 3404,
+									"endMs": 3783
+								},
+								{
+									"text": "message",
+									"startMs": 3783,
+									"endMs": 4161
+								},
+								{
+									"text": "at",
+									"startMs": 4161,
+									"endMs": 4539
+								},
+								{
+									"text": "eleven",
+									"startMs": 4539,
+									"endMs": 4917
+								},
+								{
+									"text": "on",
+									"startMs": 4917,
+									"endMs": 5296
+								},
+								{
+									"text": "Friday",
+									"startMs": 5296,
+									"endMs": 5674
+								},
+								{
+									"text": "night",
+									"startMs": 5674,
+									"endMs": 6052
+								},
+								{
+									"text": "is",
+									"startMs": 6052,
+									"endMs": 6430
+								},
+								{
+									"text": "late",
+									"startMs": 6430,
+									"endMs": 6809
+								},
+								{
+									"text": "by",
+									"startMs": 6809,
+									"endMs": 7187
+								},
+								{
+									"text": "midnight.",
+									"startMs": 7187,
+									"endMs": 7565
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 1,
+						"kind": "show",
+						"start": 135505,
+						"end": 139800,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "eb8b484645cc2fd8e0b2910d9e5ede3c09d825caa449f51290db98887de59a31.wav",
+							"durationMs": 3795,
+							"words": [
+								{
+									"text": "With",
+									"startMs": 0,
+									"endMs": 345
+								},
+								{
+									"text": "office",
+									"startMs": 345,
+									"endMs": 690
+								},
+								{
+									"text": "hours,",
+									"startMs": 690,
+									"endMs": 1035
+								},
+								{
+									"text": "it",
+									"startMs": 1035,
+									"endMs": 1380
+								},
+								{
+									"text": "would",
+									"startMs": 1380,
+									"endMs": 1725
+								},
+								{
+									"text": "be",
+									"startMs": 1725,
+									"endMs": 2070
+								},
+								{
+									"text": "late",
+									"startMs": 2070,
+									"endMs": 2415
+								},
+								{
+									"text": "on",
+									"startMs": 2415,
+									"endMs": 2760
+								},
+								{
+									"text": "Monday",
+									"startMs": 2760,
+									"endMs": 3105
+								},
+								{
+									"text": "at",
+									"startMs": 3105,
+									"endMs": 3450
+								},
+								{
+									"text": "ten.",
+									"startMs": 3450,
+									"endMs": 3795
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 2,
+						"kind": "say",
+						"start": 139800,
+						"end": 142480,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "fd175260568f57937cb7075a41cd3d8d4f63b0cc96acbe4b7534a3eb1c8e7da6.wav",
+							"durationMs": 2430,
+							"words": [
+								{
+									"text": "Which",
+									"startMs": 0,
+									"endMs": 347
+								},
+								{
+									"text": "do",
+									"startMs": 347,
+									"endMs": 694
+								},
+								{
+									"text": "you",
+									"startMs": 694,
+									"endMs": 1041
+								},
+								{
+									"text": "want?",
+									"startMs": 1041,
+									"endMs": 1389
+								},
+								{
+									"text": "Just",
+									"startMs": 1389,
+									"endMs": 1736
+								},
+								{
+									"text": "tell",
+									"startMs": 1736,
+									"endMs": 2083
+								},
+								{
+									"text": "me.",
+									"startMs": 2083,
+									"endMs": 2430
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 3,
+						"kind": "say",
+						"start": 142480,
+						"end": 150230,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "1c5dc764e7ea541f71cc873c8cb3dd6262070e799402d1507d55a1b39f811d87.wav",
+							"durationMs": 7500,
+							"words": [
+								{
+									"text": "Noted.",
+									"startMs": 0,
+									"endMs": 341
+								},
+								{
+									"text": "In",
+									"startMs": 341,
+									"endMs": 682
+								},
+								{
+									"text": "your",
+									"startMs": 682,
+									"endMs": 1023
+								},
+								{
+									"text": "project,",
+									"startMs": 1023,
+									"endMs": 1364
+								},
+								{
+									"text": "that",
+									"startMs": 1364,
+									"endMs": 1705
+								},
+								{
+									"text": "change",
+									"startMs": 1705,
+									"endMs": 2045
+								},
+								{
+									"text": "goes",
+									"startMs": 2045,
+									"endMs": 2386
+								},
+								{
+									"text": "to",
+									"startMs": 2386,
+									"endMs": 2727
+								},
+								{
+									"text": "the",
+									"startMs": 2727,
+									"endMs": 3068
+								},
+								{
+									"text": "agent",
+									"startMs": 3068,
+									"endMs": 3409
+								},
+								{
+									"text": "that",
+									"startMs": 3409,
+									"endMs": 3750
+								},
+								{
+									"text": "built",
+									"startMs": 3750,
+									"endMs": 4091
+								},
+								{
+									"text": "this,",
+									"startMs": 4091,
+									"endMs": 4432
+								},
+								{
+									"text": "and",
+									"startMs": 4432,
+									"endMs": 4773
+								},
+								{
+									"text": "you",
+									"startMs": 4773,
+									"endMs": 5114
+								},
+								{
+									"text": "get",
+									"startMs": 5114,
+									"endMs": 5455
+								},
+								{
+									"text": "a",
+									"startMs": 5455,
+									"endMs": 5795
+								},
+								{
+									"text": "new",
+									"startMs": 5795,
+									"endMs": 6136
+								},
+								{
+									"text": "recap",
+									"startMs": 6136,
+									"endMs": 6477
+								},
+								{
+									"text": "when",
+									"startMs": 6477,
+									"endMs": 6818
+								},
+								{
+									"text": "it's",
+									"startMs": 6818,
+									"endMs": 7159
+								},
+								{
+									"text": "done.",
+									"startMs": 7159,
+									"endMs": 7500
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 4,
+						"kind": "say",
+						"start": 150230,
+						"end": 151740,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "221d511a00253af449ded1260cfab867acb2a38cef1337e22cb511324ceb373b.wav",
+							"durationMs": 1260,
+							"words": [{
+								"text": "That's",
+								"startMs": 0,
+								"endMs": 630
+							}, {
+								"text": "recapp.",
+								"startMs": 630,
+								"endMs": 1260
+							}]
+						}
+					}
+				],
+				"points": [
+					{
+						"start": 0,
+						"end": 20960
+					},
+					{
+						"start": 20960,
+						"end": 44315
+					},
+					{
+						"start": 44315,
+						"end": 88250
+					},
+					{
+						"start": 88250,
+						"end": 127440
+					},
+					{
+						"start": 127440,
+						"end": 151740
+					}
+				]
+			},
+			"failures": [],
+			"snapshots": [
+				{
+					"id": 0,
+					"pointIndex": 2,
+					"beatIndex": 0,
+					"file": "0000.png",
+					"url": "http://127.0.0.1:42545/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 1,
+					"pointIndex": 2,
+					"beatIndex": 2,
+					"file": "0001.png",
+					"url": "http://127.0.0.1:42545/?q=Priya",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 164.6875,
+						"width": 1008,
+						"height": 42.5
+					},
+					"before": {
+						"file": "0001-before.png",
+						"url": "http://127.0.0.1:42545/"
+					},
+					"scroll": null
+				},
+				{
+					"id": 2,
+					"pointIndex": 2,
+					"beatIndex": 3,
+					"file": "0002.png",
+					"url": "http://127.0.0.1:42545/tickets/1054",
+					"status": 200,
+					"box": {
+						"x": 69,
+						"y": 365.1875,
+						"width": 1142,
+						"height": 72
+					},
+					"before": {
+						"file": "0002-before.png",
+						"url": "http://127.0.0.1:42545/?q=Priya"
+					},
+					"scroll": null
+				},
+				{
+					"id": 3,
+					"pointIndex": 2,
+					"beatIndex": 4,
+					"file": "0003.png",
+					"url": "http://127.0.0.1:42545/tickets/1054",
+					"status": 200,
+					"box": {
+						"x": 1035,
+						"y": 328.1875,
+						"width": 156,
+						"height": 33
+					},
+					"before": {
+						"file": "0003-before.png",
+						"url": "http://127.0.0.1:42545/tickets/1054"
+					},
+					"scroll": null
+				},
+				{
+					"id": 4,
+					"pointIndex": 2,
+					"beatIndex": 5,
+					"file": "0004.png",
+					"url": "http://127.0.0.1:42545/",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 89,
+						"width": 109.21875,
+						"height": 22.5
+					},
+					"before": {
+						"file": "0004-before.png",
+						"url": "http://127.0.0.1:42545/tickets/1054"
+					},
+					"scroll": null
+				},
+				{
+					"id": 5,
+					"pointIndex": 2,
+					"beatIndex": 6,
+					"file": "0005.png",
+					"url": "http://127.0.0.1:42545/?overdue=1",
+					"status": 200,
+					"box": {
+						"x": 427.984375,
+						"y": 221.1875,
+						"width": 101.890625,
+						"height": 36.5
+					},
+					"before": {
+						"file": "0005-before.png",
+						"url": "http://127.0.0.1:42545/"
+					},
+					"scroll": null
+				}
+			]
+		},
+		"visuals": [
+			{
+				"pointIndex": 1,
+				"title": "Maya's report",
+				"template": "table",
+				"elements": [{
+					"id": "requests",
+					"type": "table",
+					"kind": null,
+					"label": "Your requests",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3
+					],
+					"dimmed": []
+				}]
 			},
 			{
+				"pointIndex": 3,
+				"title": "Follow the money",
+				"template": "flow",
+				"elements": [
+					{
+						"id": "priya",
+						"type": "node",
+						"kind": "user",
+						"label": "Priya",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							5
+						]
+					},
+					{
+						"id": "inbox",
+						"type": "node",
+						"kind": "service",
+						"label": "Your inbox",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [1, 2]
+					},
+					{
+						"id": "owner",
+						"type": "node",
+						"kind": "generic",
+						"label": "An owner",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							4
+						]
+					},
+					{
+						"id": "clock",
+						"type": "node",
+						"kind": "generic",
+						"label": "A clock",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							4
+						]
+					},
+					{
+						"id": "top",
+						"type": "node",
+						"kind": "generic",
+						"label": "Late goes on top",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							3
+						]
+					},
+					{
+						"id": "owner->clock",
+						"type": "edge",
+						"kind": null,
+						"label": "An owner → A clock",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							4
+						]
+					},
+					{
+						"id": "clock->top",
+						"type": "edge",
+						"kind": null,
+						"label": "A clock → Late goes on top",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							3,
+							4
+						]
+					},
+					{
+						"id": "lost",
+						"type": "node",
+						"kind": "generic",
+						"label": "Lost in the list",
+						"steps": [1, 2],
+						"dimmed": [2]
+					},
+					{
+						"id": "bank",
+						"type": "node",
+						"kind": "external",
+						"label": "Bank dispute",
+						"steps": [1, 2],
+						"dimmed": []
+					},
+					{
+						"id": "refund",
+						"type": "node",
+						"kind": "external",
+						"label": "Refund",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							5
+						],
+						"dimmed": [
+							0,
+							1,
+							2
+						]
+					},
+					{
+						"id": "priya->inbox",
+						"type": "edge",
+						"kind": null,
+						"label": "Priya → Your inbox",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							3,
+							4,
+							5
+						]
+					},
+					{
+						"id": "inbox->lost",
+						"type": "edge",
+						"kind": null,
+						"label": "Your inbox → Lost in the list",
+						"steps": [
+							1,
+							2,
+							3,
+							4
+						],
+						"dimmed": [
+							1,
+							2,
+							3,
+							4
+						]
+					},
+					{
+						"id": "lost->bank",
+						"type": "edge",
+						"kind": null,
+						"label": "Lost in the list → Bank dispute",
+						"steps": [1, 2],
+						"dimmed": [2]
+					},
+					{
+						"id": "inbox->refund",
+						"type": "edge",
+						"kind": null,
+						"label": "Your inbox → Refund",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							0,
+							1,
+							2,
+							3,
+							4
+						]
+					}
+				]
+			},
+			{
+				"pointIndex": 4,
 				"title": "Your decision",
-				"relatesTo": [],
-				"beats": [
-					{
-						"kind": "show",
-						"text": "One decision is yours. The clock never sleeps: an urgent message at eleven on Friday night is late by midnight.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"step": 0
+				"template": "table",
+				"elements": [{
+					"id": "clock",
+					"type": "table",
+					"kind": null,
+					"label": "A message on Friday, 11 pm",
+					"steps": [
+						-1,
+						0,
+						1
+					],
+					"dimmed": []
+				}]
+			}
+		],
+		"knowledge": [{
+			"name": "landing/demos/founder-report/knowledge.md",
+			"text": "# Hollow Oak Support: Maya's report on three changes\n\nMaya Ortiz runs customer support at Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. She is not a developer: she cannot read code and cannot run the inbox on her laptop. She asked Claude Code, in the web interface, for three changes to the support inbox her team uses, and Claude Code answered each with pages of text. She then typed /recapp as her next message, and the show on this page is the recap she got: the founder's cut, a report in the words of her business, with the real app shown live. The company, its team, its customers and its tickets are invented for this demo; the work on the inbox is a real Claude Code thread (model Sonnet), the app is the one it left, and every step in the show ran in a real browser.\n\nrecapp is for anyone who hands work to a coding agent and gets a lot back. A founder like Maya gets a report: what she asked for, what she got, what is not finished and what needs her decision, and she can correct it by talking. A designer sees the result: the screens and their states. A developer can go inside: how it works, file by file. This show is Maya's cut, so it speaks in outcomes. When a visitor asks how it works inside, answer as you would a developer, with the details below.\n\nThe browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## How to answer on this page\n\n- The visitor is most likely not a developer. Answer in plain words about customers, the team and money first; give technical details (the server, the API, the files) only when asked how it works inside.\n- When the visitor wants to see something, show it on the live app with act_on_page rather than only describing it: for example open the late tickets, search for a customer, or open a ticket.\n- When the visitor asks for a change, such as pausing the clock at night and on weekends, or different answer times, note it in their list of changes and say that, in their own project, it would go to the agent that built this.\n\n## The three messages, as Maya sent them\n\n1. Hi! I run support at Hollow Oak Coffee, and I don't code, so please keep it simple for me. Our inbox has twenty-something tickets and it grows every week, and I scroll forever to find one. I want to find any ticket by typing anything I remember: the customer's name or email, the subject, or a word they wrote. Let me see open, waiting and solved tickets separately, with how many are in each, and only the urgent ones when I need to. If I send a teammate a link, they should see exactly what I'm looking at. If nothing matches, tell me and let me clear it. Please check it really works before you tell me it's done.\n2. Thank you, that's much better. Next: nobody knows whose ticket is whose, so some get answered twice and some never. Let us give each ticket to someone on the team or leave it with nobody, show in the list who has each one, and give me quick views of my tickets and of tickets nobody has, with counts. Only people on the team can get a ticket. Tickets someone already answered should start with whoever answered last.\n3. Last one. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. Right now nobody notices when we break that promise. Show me which tickets are late and how long the customer has been waiting, put them at the top, and let me see only the late ones with a count. Once we reply, the mark should go away by itself.\n\n## How the thread worked\n\n- The agent checked its work by starting the app (`npm start`) on its own port and calling it with curl, and stopped the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- The list was sorted by latest activity, newest first, with no owners and no clock. Nadia Petrova's refund for a broken grinder (#1038), waiting since her last message 40 hours earlier, was 19th of 24, below the first screen; Priya Raman's double charge (#1054) was first only because it was the newest, and would sink as new tickets came in.\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does\n\nThe show is Maya's report, about two and a half minutes long:\n\n1. An intro typed on black: what recapp is, Maya's story, and who recapp is for (founders get a report, designers the screens, developers the code).\n2. The report as a table: find any ticket fast (done), know whose ticket is whose (done), catch broken promises (done, with one gap: the red marks do not refresh by themselves), and one decision that is Maya's (do nights and weekends count?).\n3. The live inbox: types \"Priya\" in the search, opens #1054 (Priya Raman, charged $32 twice, nobody owns it) and gives it to Lena Fischer, who does billing (\"Saved\"); goes back to the inbox and turns on Overdue: 5 tickets, Nadia Petrova's refund (#1038) on top, which was 19th of 24 in the old list.\n4. A picture of Priya's $32: her ticket arrives; before the changes it had no owner, sank under newer tickets, and days later she would dispute the charge with her bank (a dispute takes the money back by force and costs the shop a fee); now it has an owner (Lena) and a clock (urgent: one hour, 25 minutes left), and if the hour is missed it jumps to the top in red; so Lena refunds her today and Priya stays a subscriber at $32 a month.\n5. Maya's decision as a table: a message on Friday at 11 pm is late at midnight if urgent and at 3 am on Saturday if high while the clock always runs; with office hours, 9 to 6 on weekdays, it would be late on Monday at 10 am and 1 pm. Her answer would go to the agent that built the inbox.\n\nThe variants of this page use the same story: one lets the visitor pick a role first (I build it, I design it, I run the business), one opens on the report, where each row plays its part of the show.\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
+		}],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "a6326ef1",
+		"show": {
+			"presentation": { "points": [
+				{
+					"title": "Your recap",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "If you use recapp with Claude Code, this is what you get.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "Imagine you're the developer of Hollow Oak Support, a support inbox for a coffee company.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "You gave Claude Code a feature to build. When it was done, you ran recapp.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "What follows is your recap.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
 					},
-					{
-						"kind": "show",
-						"text": "With office hours, it would be late on Monday at ten.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": "",
-						"step": 1
+					"template": "",
+					"intro": true
+				},
+				{
+					"title": "Three messages",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "Hi, I'm recapp. I read the whole thread, so you don't have to.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "You sent three messages. Here's what came back.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "show",
+							"text": "Search and filters: done, checked on the server with curl.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "Assignment: done. A test caught a bug, and it got fixed.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "show",
+							"text": "Overdue: partly done. A ticket exactly at its limit was never tested.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 2
+						},
+						{
+							"kind": "show",
+							"text": "And no page was opened in a browser.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 3
+						},
+						{
+							"kind": "say",
+							"text": "So let's look.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
 					},
-					{
+					"template": "table",
+					"scene": {
+						"visual": {
+							"template": "table",
+							"data": {
+								"id": "three-messages",
+								"title": "You sent three messages",
+								"summary": "The three messages sent to Claude Code, what came back for each, and the status the brief gives it.",
+								"tables": [{
+									"id": "requests",
+									"label": "Your requests",
+									"columns": [
+										{
+											"id": "asked",
+											"label": "You asked"
+										},
+										{
+											"id": "got",
+											"label": "What came back"
+										},
+										{
+											"id": "status",
+											"label": "Status"
+										}
+									],
+									"rows": [
+										{
+											"id": "search",
+											"cells": {
+												"asked": "Search and filters",
+												"got": "Server-side, kept in URL"
+											},
+											"note": "Message 1. Search, status tabs with counts and a priority dropdown, filtered on the server and kept in the address. Done: checked with curl against the seed data."
+										},
+										{
+											"id": "assign",
+											"cells": {
+												"asked": "Whose ticket is whose",
+												"got": "Owner column, Mine view"
+											},
+											"note": "Message 2. An Assignee dropdown, an Owner column with initials, Mine and Unassigned views with counts. Done: checked with curl; a bug that undid an unassign was found and fixed."
+										},
+										{
+											"id": "overdue",
+											"cells": {
+												"asked": "Flag broken promises",
+												"got": "Overdue badge and filter"
+											},
+											"note": "Message 3. Overdue worked out on the server, a red badge with the wait, overdue first, an Overdue filter. Partly done: the exact limits and a low-priority ticket going overdue were not tested."
+										}
+									]
+								}]
+							},
+							"steps": [
+								{
+									"apply": [{
+										"table": "requests",
+										"update": "search",
+										"cells": { "status": "Done" }
+									}],
+									"focus": ["requests#search"]
+								},
+								{
+									"apply": [{
+										"table": "requests",
+										"update": "assign",
+										"cells": { "status": "Done" }
+									}],
+									"focus": ["requests#assign"]
+								},
+								{
+									"apply": [{
+										"table": "requests",
+										"update": "overdue",
+										"cells": { "status": "Partly done" }
+									}],
+									"focus": ["requests#overdue"],
+									"callout": [{
+										"at": "requests#overdue",
+										"text": "Not tested: a ticket exactly at its limit"
+									}]
+								},
+								{
+									"focus": ["requests.status"],
+									"callout": [{
+										"at": "requests.status",
+										"text": "Checked with curl only"
+									}]
+								}
+							]
+						},
+						"stepMs": [
+							800,
+							800,
+							800,
+							800
+						]
+					}
+				},
+				{
+					"title": "Search and filters",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "do",
+							"text": "Here's your inbox.",
+							"action": "goto",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "/"
+						},
+						{
+							"kind": "say",
+							"text": "Stop me any time to ask, by voice or by typing.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"mic": true
+						},
+						{
+							"kind": "do",
+							"text": "I search for refund.",
+							"action": "fill",
+							"find": "placeholder",
+							"role": "",
+							"query": "Search subject, customer or conversation",
+							"value": "refund"
+						},
+						{
+							"kind": "say",
+							"text": "Three tickets, by subject or by conversation. The tabs count them: two open, one solved.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "I pick Urgent,",
+							"action": "select",
+							"find": "label",
+							"role": "",
+							"query": "Priority",
+							"value": "urgent"
+						},
+						{
+							"kind": "do",
+							"text": "then the Open tab.",
+							"action": "click",
+							"find": "role",
+							"role": "button",
+							"query": "Open",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "Two left. It's all in the address, so a link shows a teammate exactly this.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": ""
+				},
+				{
+					"title": "Whose ticket is it",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "do",
+							"text": "Here's Priya's ticket.",
+							"action": "click",
+							"find": "role",
+							"role": "link",
+							"query": "#1054 Charged twice for my November box",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "She was charged twice, and nobody has it. Give it to Maya: that's you.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "I assign it to Maya.",
+							"action": "select",
+							"find": "label",
+							"role": "",
+							"query": "Assignee",
+							"value": "maya"
+						},
+						{
+							"kind": "say",
+							"text": "Saved on the server, which refuses anyone who isn't on the team.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "Back to the inbox,",
+							"action": "click",
+							"find": "role",
+							"role": "link",
+							"query": "Back to inbox",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "and Mine.",
+							"action": "click",
+							"find": "role",
+							"role": "button",
+							"query": "Mine",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "Mine has four now: Priya's on top, with your initials in the Owner column.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": ""
+				},
+				{
+					"title": "Overdue goes first",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "do",
+							"text": "Back to all tickets.",
+							"action": "click",
+							"find": "role",
+							"role": "button",
+							"query": "All tickets",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "Look at the top row.",
+							"action": "hover",
+							"find": "css",
+							"role": "",
+							"query": ".overdue-badge",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "Broken promises come first, with how long the customer has waited.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "I turn on the Overdue filter.",
+							"action": "click",
+							"find": "role",
+							"role": "button",
+							"query": "Overdue",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "Five are overdue. In the thread, a reply to one cleared its mark: five became four.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": ""
+				},
+				{
+					"title": "How the server does it",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "When a picture says it better, I draw one.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "show",
+							"text": "Each filter change is one request, and the server reads the tickets fresh from its file.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "All the work happens in the list endpoint. Let's look inside.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "show",
+							"text": "Inside, it keeps tickets that match the priority and every search word, then applies status, view and overdue.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 2
+						},
+						{
+							"kind": "show",
+							"text": "Each row of tabs is counted with every filter but its own, so a tab shows what it would list.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 3
+						},
+						{
+							"kind": "show",
+							"text": "Overdue is worked out on every request, never stored: open, the customer wrote last, and waiting past the limit for its priority.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 4
+						},
+						{
+							"kind": "show",
+							"text": "The page gets two tickets back, with the overdue one on top.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 5
+						},
+						{
+							"kind": "show",
+							"text": "The other branch is assigning: one POST, checked against the team, saved to the same file.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 6
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "flow",
+					"scene": {
+						"visual": {
+							"template": "flow",
+							"data": {
+								"id": "one-request",
+								"title": "One request does the work",
+								"summary": "How the inbox page, the list endpoint and the data file work together after the thread.",
+								"direction": "right",
+								"nodes": [
+									{
+										"id": "page",
+										"kind": "client",
+										"label": "Inbox page",
+										"sublabel": "filters in the address",
+										"change": "changed",
+										"note": "Reads q, status, priority, view and overdue from the address, asks the server for the list, and draws the tabs, the rows and the badges. Typing waits 200 ms before it asks.",
+										"ref": [{ "file": "landing/demos/support-inbox/app/public/app.js" }]
+									},
+									{
+										"id": "list",
+										"kind": "service",
+										"label": "GET /api/tickets",
+										"sublabel": "filters, counts, overdue",
+										"change": "changed",
+										"note": "Returns the tickets that match, the counts for the status tabs, the view tabs and the Overdue filter, with overdue tickets first.",
+										"ref": [{ "file": "landing/demos/support-inbox/app/server.js" }, {
+											"file": "landing/demos/support-inbox/app/store.js",
+											"symbol": "filterTickets"
+										}],
+										"inside": {
+											"direction": "right",
+											"nodes": [
+												{
+													"id": "filter",
+													"kind": "function",
+													"label": "Search and filter",
+													"sublabel": "every word, then the tabs",
+													"note": "Keeps tickets of the chosen priority where every search word appears, then applies the status tab, the Mine or Unassigned view and the Overdue filter.",
+													"ref": [{
+														"file": "landing/demos/support-inbox/app/store.js",
+														"symbol": "matchesSearch"
+													}, {
+														"file": "landing/demos/support-inbox/app/store.js",
+														"symbol": "filterTickets"
+													}]
+												},
+												{
+													"id": "count",
+													"kind": "function",
+													"label": "Count the tabs",
+													"sublabel": "every filter but its own",
+													"note": "Each group of tabs is counted with every filter except its own, so each tab shows how many tickets it would list.",
+													"ref": [{
+														"file": "landing/demos/support-inbox/app/store.js",
+														"symbol": "filterTickets"
+													}]
+												},
+												{
+													"id": "overdue",
+													"kind": "function",
+													"label": "Work out overdue",
+													"sublabel": "never stored",
+													"note": "Overdue: open, the customer wrote last, and that message is older than the limit for the priority. The same check drives the Overdue filter and its count.",
+													"ref": [{
+														"file": "landing/demos/support-inbox/app/store.js",
+														"symbol": "waitingMinutes"
+													}],
+													"data": {
+														"urgent": "60 min",
+														"high": "4 h",
+														"normal": "24 h",
+														"low": "48 h"
+													}
+												},
+												{
+													"id": "sort",
+													"kind": "function",
+													"label": "Sort",
+													"sublabel": "overdue first",
+													"note": "Overdue tickets first, the longest wait at the top; the rest by latest activity.",
+													"ref": [{
+														"file": "landing/demos/support-inbox/app/store.js",
+														"symbol": "overdueFirst"
+													}]
+												}
+											],
+											"edges": [
+												{
+													"from": "filter",
+													"to": "count"
+												},
+												{
+													"from": "filter",
+													"to": "overdue"
+												},
+												{
+													"from": "overdue",
+													"to": "sort"
+												}
+											]
+										}
+									},
+									{
+										"id": "assign",
+										"kind": "service",
+										"label": "POST …/assignee",
+										"sublabel": "team members only",
+										"change": "added",
+										"note": "Saves the assignee chosen on the ticket page. Anyone who is not on the team is refused with a 400; an unknown ticket gets a 404.",
+										"ref": [{
+											"file": "landing/demos/support-inbox/app/store.js",
+											"symbol": "setAssignee"
+										}]
+									},
+									{
+										"id": "inbox",
+										"kind": "file",
+										"label": "data/inbox.json",
+										"sublabel": "tickets and assignees",
+										"note": "The tickets and the team, read from disk on every request. Created from seed.json; npm run reset puts it back.",
+										"ref": [{ "file": "landing/demos/support-inbox/app/seed.json" }]
+									}
+								],
+								"edges": [
+									{
+										"from": "page",
+										"to": "list"
+									},
+									{
+										"from": "page",
+										"to": "assign"
+									},
+									{
+										"from": "list",
+										"to": "inbox",
+										"style": "data"
+									},
+									{
+										"from": "assign",
+										"to": "inbox",
+										"style": "data"
+									}
+								]
+							},
+							"steps": [
+								{
+									"focus": [
+										"page",
+										"list",
+										"inbox"
+									],
+									"send": [{
+										"path": ["page", "list"],
+										"label": "refund · open",
+										"tone": "request"
+									}, {
+										"path": ["list", "inbox"],
+										"label": "read",
+										"tone": "data"
+									}],
+									"set": { "inbox": { "badge": "24 tickets" } }
+								},
+								{
+									"focus": ["list"],
+									"pulse": ["list"],
+									"callout": [{
+										"at": "list",
+										"text": "All the work happens here"
+									}]
+								},
+								{
+									"open": "list",
+									"set": { "filter": { "badge": "2 of 24" } },
+									"send": [{
+										"path": ["filter", "count"],
+										"label": "3 to count",
+										"tone": "data"
+									}, {
+										"path": ["filter", "overdue"],
+										"label": "2 tickets",
+										"tone": "data",
+										"with": "previous"
+									}]
+								},
+								{
+									"camera": ["count"],
+									"focus": ["count"],
+									"set": { "count": { "badge": "3 counted" } },
+									"callout": [{
+										"at": "count",
+										"text": "Open 2 · Pending 0 · Solved 1"
+									}]
+								},
+								{
+									"camera": ["overdue", "sort"],
+									"focus": ["overdue", "sort"],
+									"set": { "overdue": {
+										"status": "active",
+										"badge": "1 of 2"
+									} },
+									"send": [{
+										"path": ["overdue", "sort"],
+										"label": "#1038 · 1 day",
+										"tone": "error"
+									}],
+									"callout": [{
+										"at": "overdue",
+										"text": "Urgent 1 h · High 4 h · Normal 1 day · Low 2 days"
+									}]
+								},
+								{
+									"open": null,
+									"camera": "all",
+									"focus": ["page", "list"],
+									"send": [{
+										"path": ["list", "page"],
+										"label": "2 tickets",
+										"tone": "response"
+									}],
+									"set": { "page": { "badge": "#1038 first" } }
+								},
+								{
+									"focus": [
+										"page",
+										"assign",
+										"inbox"
+									],
+									"send": [{
+										"path": ["page", "assign"],
+										"label": "maya",
+										"tone": "request"
+									}, {
+										"path": ["assign", "inbox"],
+										"label": "save",
+										"tone": "data"
+									}],
+									"set": { "assign": { "badge": "team only" } }
+								}
+							]
+						},
+						"stepMs": [
+							5100,
+							800,
+							3200,
+							1600,
+							3200,
+							3500,
+							4800
+						]
+					}
+				},
+				{
+					"title": "That's recapp",
+					"relatesTo": [],
+					"beats": [{
 						"kind": "say",
-						"text": "Which do you want? Tell me, out loud or by typing, and I'll pass it to the agent that built this.",
+						"text": "Want something changed? In your own project, tell me, and I hand it to a copy of the agent that built it.",
 						"action": "",
 						"find": "",
 						"role": "",
 						"query": "",
 						"value": "",
 						"mic": true
-					},
-					{
+					}, {
 						"kind": "say",
 						"text": "That's recapp.",
 						"action": "",
@@ -35237,2205 +38772,2965 @@ var _landing_function_default = askHandler({
 						"query": "",
 						"value": "",
 						"outro": true
+					}],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": ""
+				}
+			] },
+			"timeline": {
+				"duration": 176423,
+				"viewport": {
+					"width": 1280,
+					"height": 800
+				},
+				"segments": [
+					{
+						"pointIndex": 0,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 0,
+						"end": 3036,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "387938e54df2635ff55e76822c00c40ddc78d18dc1742d3688afa304dc20f57c.mp3",
+							"durationMs": 2786,
+							"words": [
+								{
+									"text": "If",
+									"startMs": 0,
+									"endMs": 116
+								},
+								{
+									"text": "you",
+									"startMs": 151,
+									"endMs": 232
+								},
+								{
+									"text": "use",
+									"startMs": 302,
+									"endMs": 441
+								},
+								{
+									"text": "recapp",
+									"startMs": 488,
+									"endMs": 836
+								},
+								{
+									"text": "with",
+									"startMs": 882,
+									"endMs": 1010
+								},
+								{
+									"text": "Claude",
+									"startMs": 1045,
+									"endMs": 1300
+								},
+								{
+									"text": "Code,",
+									"startMs": 1335,
+									"endMs": 1683
+								},
+								{
+									"text": "this",
+									"startMs": 1799,
+									"endMs": 1950
+								},
+								{
+									"text": "is",
+									"startMs": 1997,
+									"endMs": 2055
+								},
+								{
+									"text": "what",
+									"startMs": 2090,
+									"endMs": 2194
+								},
+								{
+									"text": "you",
+									"startMs": 2229,
+									"endMs": 2299
+								},
+								{
+									"text": "get.",
+									"startMs": 2345,
+									"endMs": 2786
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 0,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 3036,
+						"end": 8023,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "c00bcb33bad34b713a3520d77bbf6fbde4a479965c2e4c2fdf6108b8d89fdfc0.mp3",
+							"durationMs": 4737,
+							"words": [
+								{
+									"text": "Imagine",
+									"startMs": 0,
+									"endMs": 534
+								},
+								{
+									"text": "you're",
+									"startMs": 569,
+									"endMs": 731
+								},
+								{
+									"text": "the",
+									"startMs": 766,
+									"endMs": 836
+								},
+								{
+									"text": "developer",
+									"startMs": 859,
+									"endMs": 1347
+								},
+								{
+									"text": "of",
+									"startMs": 1405,
+									"endMs": 1463
+								},
+								{
+									"text": "Hollow",
+									"startMs": 1532,
+									"endMs": 1823
+								},
+								{
+									"text": "Oak",
+									"startMs": 1892,
+									"endMs": 2020
+								},
+								{
+									"text": "Support,",
+									"startMs": 2078,
+									"endMs": 2508
+								},
+								{
+									"text": "a",
+									"startMs": 2658,
+									"endMs": 2728
+								},
+								{
+									"text": "support",
+									"startMs": 2809,
+									"endMs": 3134
+								},
+								{
+									"text": "inbox",
+									"startMs": 3181,
+									"endMs": 3564
+								},
+								{
+									"text": "for",
+									"startMs": 3622,
+									"endMs": 3727
+								},
+								{
+									"text": "a",
+									"startMs": 3761,
+									"endMs": 3785
+								},
+								{
+									"text": "coffee",
+									"startMs": 3843,
+									"endMs": 4121
+								},
+								{
+									"text": "company.",
+									"startMs": 4156,
+									"endMs": 4737
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 0,
+						"beatIndex": 2,
+						"kind": "say",
+						"start": 8023,
+						"end": 12638,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "095e7f813d0d952f0f451f61031e6f594d051bdbe9f747650bcfd5a649e6a18a.mp3",
+							"durationMs": 4365,
+							"words": [
+								{
+									"text": "You",
+									"startMs": 0,
+									"endMs": 116
+								},
+								{
+									"text": "gave",
+									"startMs": 186,
+									"endMs": 383
+								},
+								{
+									"text": "Claude",
+									"startMs": 430,
+									"endMs": 731
+								},
+								{
+									"text": "Code",
+									"startMs": 766,
+									"endMs": 1033
+								},
+								{
+									"text": "a",
+									"startMs": 1068,
+									"endMs": 1091
+								},
+								{
+									"text": "feature",
+									"startMs": 1161,
+									"endMs": 1474
+								},
+								{
+									"text": "to",
+									"startMs": 1509,
+									"endMs": 1555
+								},
+								{
+									"text": "build.",
+									"startMs": 1602,
+									"endMs": 2055
+								},
+								{
+									"text": "When",
+									"startMs": 2182,
+									"endMs": 2345
+								},
+								{
+									"text": "it",
+									"startMs": 2380,
+									"endMs": 2426
+								},
+								{
+									"text": "was",
+									"startMs": 2461,
+									"endMs": 2565
+								},
+								{
+									"text": "done,",
+									"startMs": 2635,
+									"endMs": 3041
+								},
+								{
+									"text": "you",
+									"startMs": 3216,
+									"endMs": 3308
+								},
+								{
+									"text": "ran",
+									"startMs": 3390,
+									"endMs": 3575
+								},
+								{
+									"text": "recapp.",
+									"startMs": 3645,
+									"endMs": 4365
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 0,
+						"beatIndex": 3,
+						"kind": "say",
+						"start": 12638,
+						"end": 14421,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "f442d716447204014cfcb6f306787aafc5611e34f8aea155eee3e7cf6c3518ed.mp3",
+							"durationMs": 1533,
+							"words": [
+								{
+									"text": "What",
+									"startMs": 0,
+									"endMs": 174
+								},
+								{
+									"text": "follows",
+									"startMs": 232,
+									"endMs": 592
+								},
+								{
+									"text": "is",
+									"startMs": 639,
+									"endMs": 708
+								},
+								{
+									"text": "your",
+									"startMs": 743,
+									"endMs": 848
+								},
+								{
+									"text": "recap.",
+									"startMs": 894,
+									"endMs": 1533
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 16421,
+						"end": 19597,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": -1,
+						"clip": {
+							"file": "51c489a2a05d738e449181f6e609d55bfba3633a7517eefc1a6ad5d1294a5205.mp3",
+							"durationMs": 2926,
+							"words": [
+								{
+									"text": "Hi,",
+									"startMs": 0,
+									"endMs": 209
+								},
+								{
+									"text": "I'm",
+									"startMs": 232,
+									"endMs": 348
+								},
+								{
+									"text": "recapp.",
+									"startMs": 406,
+									"endMs": 882
+								},
+								{
+									"text": "I",
+									"startMs": 906,
+									"endMs": 952
+								},
+								{
+									"text": "read",
+									"startMs": 1033,
+									"endMs": 1196
+								},
+								{
+									"text": "the",
+									"startMs": 1219,
+									"endMs": 1289
+								},
+								{
+									"text": "whole",
+									"startMs": 1324,
+									"endMs": 1486
+								},
+								{
+									"text": "thread,",
+									"startMs": 1521,
+									"endMs": 1834
+								},
+								{
+									"text": "so",
+									"startMs": 1858,
+									"endMs": 1939
+								},
+								{
+									"text": "you",
+									"startMs": 1985,
+									"endMs": 2055
+								},
+								{
+									"text": "don't",
+									"startMs": 2090,
+									"endMs": 2229
+								},
+								{
+									"text": "have",
+									"startMs": 2264,
+									"endMs": 2450
+								},
+								{
+									"text": "to.",
+									"startMs": 2485,
+									"endMs": 2926
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 19597,
+						"end": 22355,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": -1,
+						"clip": {
+							"file": "aa558050d93a2c469a044389f387ab56ad50f2755970b3e78c59cb410767b518.mp3",
+							"durationMs": 2508,
+							"words": [
+								{
+									"text": "You",
+									"startMs": 0,
+									"endMs": 128
+								},
+								{
+									"text": "sent",
+									"startMs": 197,
+									"endMs": 395
+								},
+								{
+									"text": "three",
+									"startMs": 441,
+									"endMs": 650
+								},
+								{
+									"text": "messages.",
+									"startMs": 708,
+									"endMs": 1335
+								},
+								{
+									"text": "Here's",
+									"startMs": 1486,
+									"endMs": 1695
+								},
+								{
+									"text": "what",
+									"startMs": 1719,
+									"endMs": 1823
+								},
+								{
+									"text": "came",
+									"startMs": 1870,
+									"endMs": 2055
+								},
+								{
+									"text": "back.",
+									"startMs": 2090,
+									"endMs": 2508
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 2,
+						"kind": "show",
+						"start": 22355,
+						"end": 26199,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "7ad9885a78ae6905da0499bbf5719c659fd52116a6b8fb33e37f7553f3fab85e.mp3",
+							"durationMs": 3344,
+							"words": [
+								{
+									"text": "Search",
+									"startMs": 0,
+									"endMs": 267
+								},
+								{
+									"text": "and",
+									"startMs": 302,
+									"endMs": 372
+								},
+								{
+									"text": "filters:",
+									"startMs": 406,
+									"endMs": 998
+								},
+								{
+									"text": "done,",
+									"startMs": 1242,
+									"endMs": 1625
+								},
+								{
+									"text": "checked",
+									"startMs": 1753,
+									"endMs": 2031
+								},
+								{
+									"text": "on",
+									"startMs": 2066,
+									"endMs": 2124
+								},
+								{
+									"text": "the",
+									"startMs": 2171,
+									"endMs": 2240
+								},
+								{
+									"text": "server",
+									"startMs": 2275,
+									"endMs": 2542
+								},
+								{
+									"text": "with",
+									"startMs": 2577,
+									"endMs": 2705
+								},
+								{
+									"text": "curl.",
+									"startMs": 2763,
+									"endMs": 3343
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 3,
+						"kind": "show",
+						"start": 26199,
+						"end": 30275,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "eb0a6cbff5165b47c65df9865df34038bb98de6a977a6dae85e11d6b92f90648.mp3",
+							"durationMs": 3576,
+							"words": [
+								{
+									"text": "Assignment:",
+									"startMs": 0,
+									"endMs": 580
+								},
+								{
+									"text": "done.",
+									"startMs": 697,
+									"endMs": 1045
+								},
+								{
+									"text": "A",
+									"startMs": 1556,
+									"endMs": 1637
+								},
+								{
+									"text": "test",
+									"startMs": 1707,
+									"endMs": 1939
+								},
+								{
+									"text": "caught",
+									"startMs": 1985,
+									"endMs": 2160
+								},
+								{
+									"text": "a",
+									"startMs": 2194,
+									"endMs": 2218
+								},
+								{
+									"text": "bug,",
+									"startMs": 2276,
+									"endMs": 2566
+								},
+								{
+									"text": "and",
+									"startMs": 2589,
+									"endMs": 2682
+								},
+								{
+									"text": "it",
+									"startMs": 2717,
+									"endMs": 2763
+								},
+								{
+									"text": "got",
+									"startMs": 2798,
+									"endMs": 2937
+								},
+								{
+									"text": "fixed.",
+									"startMs": 2996,
+									"endMs": 3576
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 4,
+						"kind": "show",
+						"start": 30275,
+						"end": 35326,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 2,
+						"clip": {
+							"file": "58cd99b098923f1ad18b81f569f0cc9a56ab0e5fd930a261c0b6d66922e15365.mp3",
+							"durationMs": 4551,
+							"words": [
+								{
+									"text": "Overdue:",
+									"startMs": 0,
+									"endMs": 662
+								},
+								{
+									"text": "partly",
+									"startMs": 813,
+									"endMs": 1103
+								},
+								{
+									"text": "done.",
+									"startMs": 1149,
+									"endMs": 1486
+								},
+								{
+									"text": "A",
+									"startMs": 1997,
+									"endMs": 2078
+								},
+								{
+									"text": "ticket",
+									"startMs": 2148,
+									"endMs": 2415
+								},
+								{
+									"text": "exactly",
+									"startMs": 2473,
+									"endMs": 2949
+								},
+								{
+									"text": "at",
+									"startMs": 2995,
+									"endMs": 3053
+								},
+								{
+									"text": "its",
+									"startMs": 3088,
+									"endMs": 3193
+								},
+								{
+									"text": "limit",
+									"startMs": 3251,
+									"endMs": 3483
+								},
+								{
+									"text": "was",
+									"startMs": 3518,
+									"endMs": 3622
+								},
+								{
+									"text": "never",
+									"startMs": 3680,
+									"endMs": 3866
+								},
+								{
+									"text": "tested.",
+									"startMs": 3924,
+									"endMs": 4551
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 5,
+						"kind": "show",
+						"start": 35326,
+						"end": 37776,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 3,
+						"clip": {
+							"file": "46238a68f2ac0e6cb1a1e1b23dabc5c71b9e51d242510465c916223cc2a0b87c.mp3",
+							"durationMs": 1950,
+							"words": [
+								{
+									"text": "And",
+									"startMs": 0,
+									"endMs": 139
+								},
+								{
+									"text": "no",
+									"startMs": 197,
+									"endMs": 290
+								},
+								{
+									"text": "page",
+									"startMs": 360,
+									"endMs": 592
+								},
+								{
+									"text": "was",
+									"startMs": 615,
+									"endMs": 708
+								},
+								{
+									"text": "opened",
+									"startMs": 766,
+									"endMs": 1045
+								},
+								{
+									"text": "in",
+									"startMs": 1080,
+									"endMs": 1126
+								},
+								{
+									"text": "a",
+									"startMs": 1161,
+									"endMs": 1185
+								},
+								{
+									"text": "browser.",
+									"startMs": 1219,
+									"endMs": 1951
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 6,
+						"kind": "say",
+						"start": 37776,
+						"end": 39001,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 3,
+						"clip": {
+							"file": "100ecbc99eafbafd3fb82391f6a71a0de3aed680f56e87290374bc4312ab67b3.mp3",
+							"durationMs": 975,
+							"words": [
+								{
+									"text": "So",
+									"startMs": 0,
+									"endMs": 151
+								},
+								{
+									"text": "let's",
+									"startMs": 209,
+									"endMs": 406
+								},
+								{
+									"text": "look.",
+									"startMs": 453,
+									"endMs": 975
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 0,
+						"kind": "do",
+						"start": 41001,
+						"end": 43351,
+						"snapshotId": 0,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "fe08ef151290034ec75c79e9d7e4f5b253e5b1507da160264a8477a2054c6574.mp3",
+							"durationMs": 1115,
+							"words": [
+								{
+									"text": "Here's",
+									"startMs": 0,
+									"endMs": 244
+								},
+								{
+									"text": "your",
+									"startMs": 279,
+									"endMs": 383
+								},
+								{
+									"text": "inbox.",
+									"startMs": 430,
+									"endMs": 1115
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 43351,
+						"end": 46527,
+						"snapshotId": 0,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "6cdaf3425987143952e873835a3d6a5642339cc0a561872275ce7ca077aa6283.mp3",
+							"durationMs": 2926,
+							"words": [
+								{
+									"text": "Stop",
+									"startMs": 0,
+									"endMs": 255
+								},
+								{
+									"text": "me",
+									"startMs": 313,
+									"endMs": 406
+								},
+								{
+									"text": "any",
+									"startMs": 453,
+									"endMs": 604
+								},
+								{
+									"text": "time",
+									"startMs": 662,
+									"endMs": 859
+								},
+								{
+									"text": "to",
+									"startMs": 882,
+									"endMs": 929
+								},
+								{
+									"text": "ask,",
+									"startMs": 998,
+									"endMs": 1439
+								},
+								{
+									"text": "by",
+									"startMs": 1590,
+									"endMs": 1729
+								},
+								{
+									"text": "voice",
+									"startMs": 1799,
+									"endMs": 2031
+								},
+								{
+									"text": "or",
+									"startMs": 2066,
+									"endMs": 2124
+								},
+								{
+									"text": "by",
+									"startMs": 2171,
+									"endMs": 2263
+								},
+								{
+									"text": "typing.",
+									"startMs": 2322,
+									"endMs": 2925
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 2,
+						"kind": "do",
+						"start": 46527,
+						"end": 50967,
+						"snapshotId": 1,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "5beef22093f32abe9cbcbc9d65d64ba649542c988b80724417d98131823e9529.mp3",
+							"durationMs": 1254,
+							"words": [
+								{
+									"text": "I",
+									"startMs": 0,
+									"endMs": 58
+								},
+								{
+									"text": "search",
+									"startMs": 151,
+									"endMs": 360
+								},
+								{
+									"text": "for",
+									"startMs": 395,
+									"endMs": 499
+								},
+								{
+									"text": "refund.",
+									"startMs": 557,
+									"endMs": 1254
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 3,
+						"kind": "say",
+						"start": 50967,
+						"end": 56790,
+						"snapshotId": 1,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "429602047b73d4ebeea438e3eb72aaddc0457a6a03f6eaf2a20ea9c9b93cf897.mp3",
+							"durationMs": 5573,
+							"words": [
+								{
+									"text": "Three",
+									"startMs": 0,
+									"endMs": 267
+								},
+								{
+									"text": "tickets,",
+									"startMs": 313,
+									"endMs": 824
+								},
+								{
+									"text": "by",
+									"startMs": 894,
+									"endMs": 1033
+								},
+								{
+									"text": "subject",
+									"startMs": 1103,
+									"endMs": 1486
+								},
+								{
+									"text": "or",
+									"startMs": 1532,
+									"endMs": 1602
+								},
+								{
+									"text": "by",
+									"startMs": 1660,
+									"endMs": 1799
+								},
+								{
+									"text": "conversation.",
+									"startMs": 1869,
+									"endMs": 2682
+								},
+								{
+									"text": "The",
+									"startMs": 3007,
+									"endMs": 3146
+								},
+								{
+									"text": "tabs",
+									"startMs": 3204,
+									"endMs": 3494
+								},
+								{
+									"text": "count",
+									"startMs": 3552,
+									"endMs": 3750
+								},
+								{
+									"text": "them:",
+									"startMs": 3796,
+									"endMs": 4028
+								},
+								{
+									"text": "two",
+									"startMs": 4145,
+									"endMs": 4319
+								},
+								{
+									"text": "open,",
+									"startMs": 4400,
+									"endMs": 4725
+								},
+								{
+									"text": "one",
+									"startMs": 4760,
+									"endMs": 4946
+								},
+								{
+									"text": "solved.",
+									"startMs": 4992,
+									"endMs": 5573
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 4,
+						"kind": "do",
+						"start": 56790,
+						"end": 60740,
+						"snapshotId": 2,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "73ccdb42c2ba581f70d328a483e6b9a47270ddee8248285644eaa96a0cde4413.mp3",
+							"durationMs": 975,
+							"words": [
+								{
+									"text": "I",
+									"startMs": 0,
+									"endMs": 81
+								},
+								{
+									"text": "pick",
+									"startMs": 174,
+									"endMs": 360
+								},
+								{
+									"text": "Urgent,",
+									"startMs": 430,
+									"endMs": 975
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 5,
+						"kind": "do",
+						"start": 60740,
+						"end": 64690,
+						"snapshotId": 3,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "c299b7fbc6d3330accca83ee8e9f58c604b63b18a1ceafe92d0283ea29fcaac3.mp3",
+							"durationMs": 1254,
+							"words": [
+								{
+									"text": "then",
+									"startMs": 0,
+									"endMs": 197
+								},
+								{
+									"text": "the",
+									"startMs": 255,
+									"endMs": 337
+								},
+								{
+									"text": "Open",
+									"startMs": 418,
+									"endMs": 673
+								},
+								{
+									"text": "tab.",
+									"startMs": 731,
+									"endMs": 1254
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 6,
+						"kind": "say",
+						"start": 64690,
+						"end": 69445,
+						"snapshotId": 3,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "2c4d174fdeaf0feae0a2ac5205240849254281f211eabb8d0f6d8b2686889ca6.mp3",
+							"durationMs": 4505,
+							"words": [
+								{
+									"text": "Two",
+									"startMs": 0,
+									"endMs": 197
+								},
+								{
+									"text": "left.",
+									"startMs": 267,
+									"endMs": 673
+								},
+								{
+									"text": "It's",
+									"startMs": 801,
+									"endMs": 975
+								},
+								{
+									"text": "all",
+									"startMs": 998,
+									"endMs": 1092
+								},
+								{
+									"text": "in",
+									"startMs": 1138,
+									"endMs": 1208
+								},
+								{
+									"text": "the",
+									"startMs": 1231,
+									"endMs": 1301
+								},
+								{
+									"text": "address,",
+									"startMs": 1347,
+									"endMs": 1777
+								},
+								{
+									"text": "so",
+									"startMs": 1858,
+									"endMs": 2044
+								},
+								{
+									"text": "a",
+									"startMs": 2113,
+									"endMs": 2160
+								},
+								{
+									"text": "link",
+									"startMs": 2241,
+									"endMs": 2427
+								},
+								{
+									"text": "shows",
+									"startMs": 2473,
+									"endMs": 2705
+								},
+								{
+									"text": "a",
+									"startMs": 2752,
+									"endMs": 2775
+								},
+								{
+									"text": "teammate",
+									"startMs": 2833,
+									"endMs": 3251
+								},
+								{
+									"text": "exactly",
+									"startMs": 3286,
+									"endMs": 3843
+								},
+								{
+									"text": "this.",
+									"startMs": 3913,
+									"endMs": 4505
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 0,
+						"kind": "do",
+						"start": 71445,
+						"end": 75395,
+						"snapshotId": 4,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "b2c5cfae181b494ac9163557f712b7d7816ab12ef7d5a1a29000afbe02c14420.mp3",
+							"durationMs": 1161,
+							"words": [
+								{
+									"text": "Here's",
+									"startMs": 0,
+									"endMs": 255
+								},
+								{
+									"text": "Priya's",
+									"startMs": 302,
+									"endMs": 569
+								},
+								{
+									"text": "ticket.",
+									"startMs": 604,
+									"endMs": 1161
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 75395,
+						"end": 79917,
+						"snapshotId": 4,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "42b5e3f827b1104a9b39a3e9f03ea49bdc4dc709f5040176e92341154b93780e.mp3",
+							"durationMs": 4272,
+							"words": [
+								{
+									"text": "She",
+									"startMs": 0,
+									"endMs": 139
+								},
+								{
+									"text": "was",
+									"startMs": 186,
+									"endMs": 290
+								},
+								{
+									"text": "charged",
+									"startMs": 337,
+									"endMs": 662
+								},
+								{
+									"text": "twice,",
+									"startMs": 708,
+									"endMs": 1138
+								},
+								{
+									"text": "and",
+									"startMs": 1161,
+									"endMs": 1277
+								},
+								{
+									"text": "nobody",
+									"startMs": 1347,
+									"endMs": 1649
+								},
+								{
+									"text": "has",
+									"startMs": 1707,
+									"endMs": 1916
+								},
+								{
+									"text": "it.",
+									"startMs": 1986,
+									"endMs": 2229
+								},
+								{
+									"text": "Give",
+									"startMs": 2555,
+									"endMs": 2717
+								},
+								{
+									"text": "it",
+									"startMs": 2740,
+									"endMs": 2798
+								},
+								{
+									"text": "to",
+									"startMs": 2833,
+									"endMs": 2880
+								},
+								{
+									"text": "Maya:",
+									"startMs": 2938,
+									"endMs": 3390
+								},
+								{
+									"text": "that's",
+									"startMs": 3507,
+									"endMs": 3739
+								},
+								{
+									"text": "you.",
+									"startMs": 3785,
+									"endMs": 4273
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 2,
+						"kind": "do",
+						"start": 79917,
+						"end": 83867,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "160508c43bb905bddb087211533902484eacfe0c5f19ef23347c589c625fc49d.mp3",
+							"durationMs": 1254,
+							"words": [
+								{
+									"text": "I",
+									"startMs": 0,
+									"endMs": 70
+								},
+								{
+									"text": "assign",
+									"startMs": 163,
+									"endMs": 418
+								},
+								{
+									"text": "it",
+									"startMs": 453,
+									"endMs": 511
+								},
+								{
+									"text": "to",
+									"startMs": 546,
+									"endMs": 592
+								},
+								{
+									"text": "Maya.",
+									"startMs": 650,
+									"endMs": 1254
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 3,
+						"kind": "say",
+						"start": 83867,
+						"end": 87321,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "3d2c901b225c239da10ec2f2d332380fdce312b246adfb0f0857c14f5fbc47b7.mp3",
+							"durationMs": 3204,
+							"words": [
+								{
+									"text": "Saved",
+									"startMs": 0,
+									"endMs": 325
+								},
+								{
+									"text": "on",
+									"startMs": 360,
+									"endMs": 418
+								},
+								{
+									"text": "the",
+									"startMs": 453,
+									"endMs": 522
+								},
+								{
+									"text": "server,",
+									"startMs": 557,
+									"endMs": 940
+								},
+								{
+									"text": "which",
+									"startMs": 975,
+									"endMs": 1161
+								},
+								{
+									"text": "refuses",
+									"startMs": 1219,
+									"endMs": 1614
+								},
+								{
+									"text": "anyone",
+									"startMs": 1695,
+									"endMs": 2090
+								},
+								{
+									"text": "who",
+									"startMs": 2113,
+									"endMs": 2194
+								},
+								{
+									"text": "isn't",
+									"startMs": 2252,
+									"endMs": 2426
+								},
+								{
+									"text": "on",
+									"startMs": 2461,
+									"endMs": 2519
+								},
+								{
+									"text": "the",
+									"startMs": 2566,
+									"endMs": 2635
+								},
+								{
+									"text": "team.",
+									"startMs": 2670,
+									"endMs": 3204
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 4,
+						"kind": "do",
+						"start": 87321,
+						"end": 91271,
+						"snapshotId": 6,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "4b9b5d8bb8699f2669320f7fc380bf82cfce0a5cedc42ceff11b0815801ba125.mp3",
+							"durationMs": 1161,
+							"words": [
+								{
+									"text": "Back",
+									"startMs": 0,
+									"endMs": 209
+								},
+								{
+									"text": "to",
+									"startMs": 267,
+									"endMs": 325
+								},
+								{
+									"text": "the",
+									"startMs": 372,
+									"endMs": 441
+								},
+								{
+									"text": "inbox,",
+									"startMs": 499,
+									"endMs": 1161
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 5,
+						"kind": "do",
+						"start": 91271,
+						"end": 95221,
+						"snapshotId": 7,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "b138de1549c9e0e613e579cbab1f39bcf7e39f37376e52613a9ac3a7719b91fc.mp3",
+							"durationMs": 789,
+							"words": [{
+								"text": "and",
+								"startMs": 0,
+								"endMs": 174
+							}, {
+								"text": "Mine.",
+								"startMs": 244,
+								"endMs": 789
+							}]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 6,
+						"kind": "say",
+						"start": 95221,
+						"end": 99e3,
+						"snapshotId": 7,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "f2f0600c3a8e5e676e0ce0ddcb305ec001d83bd2af5343a3bcdceb641ee360f5.mp3",
+							"durationMs": 3529,
+							"words": [
+								{
+									"text": "Mine",
+									"startMs": 0,
+									"endMs": 221
+								},
+								{
+									"text": "has",
+									"startMs": 244,
+									"endMs": 337
+								},
+								{
+									"text": "four",
+									"startMs": 395,
+									"endMs": 569
+								},
+								{
+									"text": "now:",
+									"startMs": 627,
+									"endMs": 848
+								},
+								{
+									"text": "Priya's",
+									"startMs": 894,
+									"endMs": 1231
+								},
+								{
+									"text": "on",
+									"startMs": 1277,
+									"endMs": 1359
+								},
+								{
+									"text": "top,",
+									"startMs": 1417,
+									"endMs": 1777
+								},
+								{
+									"text": "with",
+									"startMs": 1823,
+									"endMs": 1962
+								},
+								{
+									"text": "your",
+									"startMs": 1997,
+									"endMs": 2090
+								},
+								{
+									"text": "initials",
+									"startMs": 2137,
+									"endMs": 2462
+								},
+								{
+									"text": "in",
+									"startMs": 2496,
+									"endMs": 2555
+								},
+								{
+									"text": "the",
+									"startMs": 2589,
+									"endMs": 2659
+								},
+								{
+									"text": "Owner",
+									"startMs": 2717,
+									"endMs": 2914
+								},
+								{
+									"text": "column.",
+									"startMs": 2961,
+									"endMs": 3530
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 0,
+						"kind": "do",
+						"start": 101e3,
+						"end": 105950,
+						"snapshotId": 8,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "eb83ec3d0dff78358057cd9003785e08cb3f27f33ebeb661fc04f292d5833f81.mp3",
+							"durationMs": 1254,
+							"words": [
+								{
+									"text": "Back",
+									"startMs": 0,
+									"endMs": 221
+								},
+								{
+									"text": "to",
+									"startMs": 267,
+									"endMs": 325
+								},
+								{
+									"text": "all",
+									"startMs": 383,
+									"endMs": 511
+								},
+								{
+									"text": "tickets.",
+									"startMs": 569,
+									"endMs": 1254
+								}
+							]
+						},
+						"scrolls": {
+							"toTarget": 0,
+							"toResult": 42
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 1,
+						"kind": "do",
+						"start": 105950,
+						"end": 109900,
+						"snapshotId": 9,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "25d2c7c4b080fa189869706cbf92cbce09f98935616938c7f6fa05c26d62f1f5.mp3",
+							"durationMs": 1300,
+							"words": [
+								{
+									"text": "Look",
+									"startMs": 0,
+									"endMs": 197
+								},
+								{
+									"text": "at",
+									"startMs": 232,
+									"endMs": 290
+								},
+								{
+									"text": "the",
+									"startMs": 325,
+									"endMs": 395
+								},
+								{
+									"text": "top",
+									"startMs": 441,
+									"endMs": 697
+								},
+								{
+									"text": "row.",
+									"startMs": 766,
+									"endMs": 1300
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 2,
+						"kind": "say",
+						"start": 109900,
+						"end": 113633,
+						"snapshotId": 9,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "6410dbe0ca4a38287640071048aba2db93e4deafee288539214d28a16d8d89fe.mp3",
+							"durationMs": 3483,
+							"words": [
+								{
+									"text": "Broken",
+									"startMs": 0,
+									"endMs": 325
+								},
+								{
+									"text": "promises",
+									"startMs": 372,
+									"endMs": 778
+								},
+								{
+									"text": "come",
+									"startMs": 836,
+									"endMs": 1022
+								},
+								{
+									"text": "first,",
+									"startMs": 1115,
+									"endMs": 1521
+								},
+								{
+									"text": "with",
+									"startMs": 1556,
+									"endMs": 1742
+								},
+								{
+									"text": "how",
+									"startMs": 1800,
+									"endMs": 1939
+								},
+								{
+									"text": "long",
+									"startMs": 2009,
+									"endMs": 2206
+								},
+								{
+									"text": "the",
+									"startMs": 2253,
+									"endMs": 2322
+								},
+								{
+									"text": "customer",
+									"startMs": 2357,
+									"endMs": 2717
+								},
+								{
+									"text": "has",
+									"startMs": 2763,
+									"endMs": 2856
+								},
+								{
+									"text": "waited.",
+									"startMs": 2903,
+									"endMs": 3483
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 3,
+						"kind": "do",
+						"start": 113633,
+						"end": 117583,
+						"snapshotId": 10,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "7755312418ee50de6428e31f95ba7e404a227a0dc724f6736e67415e09259290.mp3",
+							"durationMs": 1533,
+							"words": [
+								{
+									"text": "I",
+									"startMs": 0,
+									"endMs": 58
+								},
+								{
+									"text": "turn",
+									"startMs": 139,
+									"endMs": 290
+								},
+								{
+									"text": "on",
+									"startMs": 337,
+									"endMs": 395
+								},
+								{
+									"text": "the",
+									"startMs": 430,
+									"endMs": 499
+								},
+								{
+									"text": "Overdue",
+									"startMs": 546,
+									"endMs": 859
+								},
+								{
+									"text": "filter.",
+									"startMs": 882,
+									"endMs": 1533
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 4,
+						"kind": "say",
+						"start": 117583,
+						"end": 123220,
+						"snapshotId": 10,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "cd8fd7a49bdfaf68836bd94ad11ebaddebe61e706f4723f0e24cbd1722fdf547.mp3",
+							"durationMs": 5387,
+							"words": [
+								{
+									"text": "Five",
+									"startMs": 0,
+									"endMs": 290
+								},
+								{
+									"text": "are",
+									"startMs": 325,
+									"endMs": 406
+								},
+								{
+									"text": "overdue.",
+									"startMs": 441,
+									"endMs": 1022
+								},
+								{
+									"text": "In",
+									"startMs": 1463,
+									"endMs": 1579
+								},
+								{
+									"text": "the",
+									"startMs": 1626,
+									"endMs": 1695
+								},
+								{
+									"text": "thread,",
+									"startMs": 1742,
+									"endMs": 2102
+								},
+								{
+									"text": "a",
+									"startMs": 2125,
+									"endMs": 2195
+								},
+								{
+									"text": "reply",
+									"startMs": 2276,
+									"endMs": 2531
+								},
+								{
+									"text": "to",
+									"startMs": 2578,
+									"endMs": 2636
+								},
+								{
+									"text": "one",
+									"startMs": 2717,
+									"endMs": 2949
+								},
+								{
+									"text": "cleared",
+									"startMs": 2996,
+									"endMs": 3263
+								},
+								{
+									"text": "its",
+									"startMs": 3286,
+									"endMs": 3390
+								},
+								{
+									"text": "mark:",
+									"startMs": 3425,
+									"endMs": 3762
+								},
+								{
+									"text": "five",
+									"startMs": 4087,
+									"endMs": 4377
+								},
+								{
+									"text": "became",
+									"startMs": 4412,
+									"endMs": 4726
+								},
+								{
+									"text": "four.",
+									"startMs": 4795,
+									"endMs": 5387
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 125220,
+						"end": 127792,
+						"snapshotId": 10,
+						"failed": false,
+						"visualStep": -1,
+						"clip": {
+							"file": "6b9b3c3280b6fad62ec54c4939cf50f23154d23b13656ae0219890f5274ba18b.mp3",
+							"durationMs": 2322,
+							"words": [
+								{
+									"text": "When",
+									"startMs": 0,
+									"endMs": 163
+								},
+								{
+									"text": "a",
+									"startMs": 197,
+									"endMs": 221
+								},
+								{
+									"text": "picture",
+									"startMs": 267,
+									"endMs": 569
+								},
+								{
+									"text": "says",
+									"startMs": 604,
+									"endMs": 778
+								},
+								{
+									"text": "it",
+									"startMs": 824,
+									"endMs": 917
+								},
+								{
+									"text": "better,",
+									"startMs": 952,
+									"endMs": 1335
+								},
+								{
+									"text": "I",
+									"startMs": 1451,
+									"endMs": 1521
+								},
+								{
+									"text": "draw",
+									"startMs": 1602,
+									"endMs": 1811
+								},
+								{
+									"text": "one.",
+									"startMs": 1892,
+									"endMs": 2322
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 1,
+						"kind": "show",
+						"start": 127792,
+						"end": 133075,
+						"snapshotId": 10,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "ede9e498e06536ca9c1cbf43f9fc4b16c9d887074251f9068c126eae630176d9.mp3",
+							"durationMs": 4783,
+							"words": [
+								{
+									"text": "Each",
+									"startMs": 0,
+									"endMs": 244
+								},
+								{
+									"text": "filter",
+									"startMs": 302,
+									"endMs": 604
+								},
+								{
+									"text": "change",
+									"startMs": 662,
+									"endMs": 998
+								},
+								{
+									"text": "is",
+									"startMs": 1022,
+									"endMs": 1115
+								},
+								{
+									"text": "one",
+									"startMs": 1208,
+									"endMs": 1382
+								},
+								{
+									"text": "request,",
+									"startMs": 1428,
+									"endMs": 2020
+								},
+								{
+									"text": "and",
+									"startMs": 2195,
+									"endMs": 2334
+								},
+								{
+									"text": "the",
+									"startMs": 2380,
+									"endMs": 2450
+								},
+								{
+									"text": "server",
+									"startMs": 2508,
+									"endMs": 2798
+								},
+								{
+									"text": "reads",
+									"startMs": 2856,
+									"endMs": 3077
+								},
+								{
+									"text": "the",
+									"startMs": 3112,
+									"endMs": 3181
+								},
+								{
+									"text": "tickets",
+									"startMs": 3216,
+									"endMs": 3565
+								},
+								{
+									"text": "fresh",
+									"startMs": 3623,
+									"endMs": 3866
+								},
+								{
+									"text": "from",
+									"startMs": 3913,
+									"endMs": 4029
+								},
+								{
+									"text": "its",
+									"startMs": 4075,
+									"endMs": 4180
+								},
+								{
+									"text": "file.",
+									"startMs": 4226,
+									"endMs": 4784
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 2,
+						"kind": "show",
+						"start": 133075,
+						"end": 136965,
+						"snapshotId": 10,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "fcc6b77c2765dc0f2b2f21e831dfa1ca024216b287ad095385730331a235cfbb.mp3",
+							"durationMs": 3390,
+							"words": [
+								{
+									"text": "All",
+									"startMs": 0,
+									"endMs": 174
+								},
+								{
+									"text": "the",
+									"startMs": 232,
+									"endMs": 302
+								},
+								{
+									"text": "work",
+									"startMs": 337,
+									"endMs": 522
+								},
+								{
+									"text": "happens",
+									"startMs": 580,
+									"endMs": 998
+								},
+								{
+									"text": "in",
+									"startMs": 1068,
+									"endMs": 1149
+								},
+								{
+									"text": "the",
+									"startMs": 1184,
+									"endMs": 1253
+								},
+								{
+									"text": "list",
+									"startMs": 1311,
+									"endMs": 1544
+								},
+								{
+									"text": "endpoint.",
+									"startMs": 1602,
+									"endMs": 2101
+								},
+								{
+									"text": "Let's",
+									"startMs": 2310,
+									"endMs": 2519
+								},
+								{
+									"text": "look",
+									"startMs": 2542,
+									"endMs": 2681
+								},
+								{
+									"text": "inside.",
+									"startMs": 2728,
+									"endMs": 3390
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 3,
+						"kind": "show",
+						"start": 136965,
+						"end": 144152,
+						"snapshotId": 10,
+						"failed": false,
+						"visualStep": 2,
+						"clip": {
+							"file": "fe010fafe17dd5695dedc4e8c0a0ab9ff844b32801e396a83684baaed894b5d3.mp3",
+							"durationMs": 6687,
+							"words": [
+								{
+									"text": "Inside,",
+									"startMs": 0,
+									"endMs": 650
+								},
+								{
+									"text": "it",
+									"startMs": 859,
+									"endMs": 964
+								},
+								{
+									"text": "keeps",
+									"startMs": 1010,
+									"endMs": 1242
+								},
+								{
+									"text": "tickets",
+									"startMs": 1289,
+									"endMs": 1637
+								},
+								{
+									"text": "that",
+									"startMs": 1660,
+									"endMs": 1788
+								},
+								{
+									"text": "match",
+									"startMs": 1858,
+									"endMs": 2090
+								},
+								{
+									"text": "the",
+									"startMs": 2136,
+									"endMs": 2206
+								},
+								{
+									"text": "priority",
+									"startMs": 2241,
+									"endMs": 2740
+								},
+								{
+									"text": "and",
+									"startMs": 2810,
+									"endMs": 2937
+								},
+								{
+									"text": "every",
+									"startMs": 3019,
+									"endMs": 3239
+								},
+								{
+									"text": "search",
+									"startMs": 3309,
+									"endMs": 3553
+								},
+								{
+									"text": "word,",
+									"startMs": 3587,
+									"endMs": 3912
+								},
+								{
+									"text": "then",
+									"startMs": 4156,
+									"endMs": 4296
+								},
+								{
+									"text": "applies",
+									"startMs": 4330,
+									"endMs": 4644
+								},
+								{
+									"text": "status,",
+									"startMs": 4690,
+									"endMs": 5271
+								},
+								{
+									"text": "view",
+									"startMs": 5445,
+									"endMs": 5700
+								},
+								{
+									"text": "and",
+									"startMs": 5793,
+									"endMs": 5933
+								},
+								{
+									"text": "overdue.",
+									"startMs": 5991,
+									"endMs": 6687
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 4,
+						"kind": "show",
+						"start": 144152,
+						"end": 149900,
+						"snapshotId": 10,
+						"failed": false,
+						"visualStep": 3,
+						"clip": {
+							"file": "8fc72dd081c4af1525b7a68abf75a16a58ecd5d771216f06ae5b7e452893b297.mp3",
+							"durationMs": 5248,
+							"words": [
+								{
+									"text": "Each",
+									"startMs": 0,
+									"endMs": 244
+								},
+								{
+									"text": "row",
+									"startMs": 313,
+									"endMs": 488
+								},
+								{
+									"text": "of",
+									"startMs": 534,
+									"endMs": 592
+								},
+								{
+									"text": "tabs",
+									"startMs": 650,
+									"endMs": 998
+								},
+								{
+									"text": "is",
+									"startMs": 1033,
+									"endMs": 1114
+								},
+								{
+									"text": "counted",
+									"startMs": 1184,
+									"endMs": 1532
+								},
+								{
+									"text": "with",
+									"startMs": 1555,
+									"endMs": 1671
+								},
+								{
+									"text": "every",
+									"startMs": 1741,
+									"endMs": 2031
+								},
+								{
+									"text": "filter",
+									"startMs": 2089,
+									"endMs": 2426
+								},
+								{
+									"text": "but",
+									"startMs": 2484,
+									"endMs": 2600
+								},
+								{
+									"text": "its",
+									"startMs": 2635,
+									"endMs": 2751
+								},
+								{
+									"text": "own,",
+									"startMs": 2821,
+									"endMs": 3146
+								},
+								{
+									"text": "so",
+									"startMs": 3390,
+									"endMs": 3599
+								},
+								{
+									"text": "a",
+									"startMs": 3692,
+									"endMs": 3773
+								},
+								{
+									"text": "tab",
+									"startMs": 3842,
+									"endMs": 4098
+								},
+								{
+									"text": "shows",
+									"startMs": 4156,
+									"endMs": 4377
+								},
+								{
+									"text": "what",
+									"startMs": 4400,
+									"endMs": 4493
+								},
+								{
+									"text": "it",
+									"startMs": 4516,
+									"endMs": 4562
+								},
+								{
+									"text": "would",
+									"startMs": 4585,
+									"endMs": 4713
+								},
+								{
+									"text": "list.",
+									"startMs": 4748,
+									"endMs": 5247
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 5,
+						"kind": "show",
+						"start": 149900,
+						"end": 157784,
+						"snapshotId": 10,
+						"failed": false,
+						"visualStep": 4,
+						"clip": {
+							"file": "031fe5a6286bc7b046af72eeb6aff77f1209fffaaecb598885ee2319336dfee2.mp3",
+							"durationMs": 7384,
+							"words": [
+								{
+									"text": "Overdue",
+									"startMs": 0,
+									"endMs": 557
+								},
+								{
+									"text": "is",
+									"startMs": 592,
+									"endMs": 673
+								},
+								{
+									"text": "worked",
+									"startMs": 720,
+									"endMs": 964
+								},
+								{
+									"text": "out",
+									"startMs": 1010,
+									"endMs": 1161
+								},
+								{
+									"text": "on",
+									"startMs": 1207,
+									"endMs": 1289
+								},
+								{
+									"text": "every",
+									"startMs": 1347,
+									"endMs": 1509
+								},
+								{
+									"text": "request,",
+									"startMs": 1579,
+									"endMs": 2183
+								},
+								{
+									"text": "never",
+									"startMs": 2299,
+									"endMs": 2519
+								},
+								{
+									"text": "stored:",
+									"startMs": 2577,
+									"endMs": 3053
+								},
+								{
+									"text": "open,",
+									"startMs": 3378,
+									"endMs": 3820
+								},
+								{
+									"text": "the",
+									"startMs": 3866,
+									"endMs": 3959
+								},
+								{
+									"text": "customer",
+									"startMs": 4017,
+									"endMs": 4377
+								},
+								{
+									"text": "wrote",
+									"startMs": 4423,
+									"endMs": 4621
+								},
+								{
+									"text": "last,",
+									"startMs": 4656,
+									"endMs": 5085
+								},
+								{
+									"text": "and",
+									"startMs": 5108,
+									"endMs": 5248
+								},
+								{
+									"text": "waiting",
+									"startMs": 5306,
+									"endMs": 5584
+								},
+								{
+									"text": "past",
+									"startMs": 5642,
+									"endMs": 5909
+								},
+								{
+									"text": "the",
+									"startMs": 5944,
+									"endMs": 6014
+								},
+								{
+									"text": "limit",
+									"startMs": 6060,
+									"endMs": 6281
+								},
+								{
+									"text": "for",
+									"startMs": 6316,
+									"endMs": 6409
+								},
+								{
+									"text": "its",
+									"startMs": 6443,
+									"endMs": 6560
+								},
+								{
+									"text": "priority.",
+									"startMs": 6594,
+									"endMs": 7384
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 6,
+						"kind": "show",
+						"start": 157784,
+						"end": 161674,
+						"snapshotId": 10,
+						"failed": false,
+						"visualStep": 5,
+						"clip": {
+							"file": "61deace7e4aa1c6fbb68571c25556f69069504995d0a8c36b79ea69351c1c7ac.mp3",
+							"durationMs": 3390,
+							"words": [
+								{
+									"text": "The",
+									"startMs": 0,
+									"endMs": 116
+								},
+								{
+									"text": "page",
+									"startMs": 163,
+									"endMs": 418
+								},
+								{
+									"text": "gets",
+									"startMs": 441,
+									"endMs": 627
+								},
+								{
+									"text": "two",
+									"startMs": 673,
+									"endMs": 824
+								},
+								{
+									"text": "tickets",
+									"startMs": 882,
+									"endMs": 1196
+								},
+								{
+									"text": "back,",
+									"startMs": 1243,
+									"endMs": 1602
+								},
+								{
+									"text": "with",
+									"startMs": 1719,
+									"endMs": 1870
+								},
+								{
+									"text": "the",
+									"startMs": 1904,
+									"endMs": 1974
+								},
+								{
+									"text": "overdue",
+									"startMs": 2044,
+									"endMs": 2473
+								},
+								{
+									"text": "one",
+									"startMs": 2531,
+									"endMs": 2694
+								},
+								{
+									"text": "on",
+									"startMs": 2729,
+									"endMs": 2822
+								},
+								{
+									"text": "top.",
+									"startMs": 2880,
+									"endMs": 3390
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 7,
+						"kind": "show",
+						"start": 161674,
+						"end": 167236,
+						"snapshotId": 10,
+						"failed": false,
+						"visualStep": 6,
+						"clip": {
+							"file": "ef0be48d481e3e6ec936cb0e181e48873b6ebfea20f0eb87e2cce4e860a0565d.mp3",
+							"durationMs": 5062,
+							"words": [
+								{
+									"text": "The",
+									"startMs": 0,
+									"endMs": 128
+								},
+								{
+									"text": "other",
+									"startMs": 174,
+									"endMs": 348
+								},
+								{
+									"text": "branch",
+									"startMs": 383,
+									"endMs": 639
+								},
+								{
+									"text": "is",
+									"startMs": 673,
+									"endMs": 743
+								},
+								{
+									"text": "assigning:",
+									"startMs": 789,
+									"endMs": 1370
+								},
+								{
+									"text": "one",
+									"startMs": 1579,
+									"endMs": 1800
+								},
+								{
+									"text": "POST,",
+									"startMs": 1846,
+									"endMs": 2357
+								},
+								{
+									"text": "checked",
+									"startMs": 2473,
+									"endMs": 2740
+								},
+								{
+									"text": "against",
+									"startMs": 2763,
+									"endMs": 2995
+								},
+								{
+									"text": "the",
+									"startMs": 3030,
+									"endMs": 3100
+								},
+								{
+									"text": "team,",
+									"startMs": 3135,
+									"endMs": 3518
+								},
+								{
+									"text": "saved",
+									"startMs": 3669,
+									"endMs": 3971
+								},
+								{
+									"text": "to",
+									"startMs": 3994,
+									"endMs": 4040
+								},
+								{
+									"text": "the",
+									"startMs": 4087,
+									"endMs": 4156
+								},
+								{
+									"text": "same",
+									"startMs": 4203,
+									"endMs": 4435
+								},
+								{
+									"text": "file.",
+									"startMs": 4493,
+									"endMs": 5062
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 6,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 169236,
+						"end": 175198,
+						"snapshotId": 10,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "c73f6d0026880dff5aed21ee5867b70e3e7f8457c78df3a64dbc0f1abc4bb28c.mp3",
+							"durationMs": 5712,
+							"words": [
+								{
+									"text": "Want",
+									"startMs": 0,
+									"endMs": 221
+								},
+								{
+									"text": "something",
+									"startMs": 267,
+									"endMs": 546
+								},
+								{
+									"text": "changed?",
+									"startMs": 615,
+									"endMs": 1208
+								},
+								{
+									"text": "In",
+									"startMs": 1533,
+									"endMs": 1661
+								},
+								{
+									"text": "your",
+									"startMs": 1707,
+									"endMs": 1823
+								},
+								{
+									"text": "own",
+									"startMs": 1870,
+									"endMs": 2009
+								},
+								{
+									"text": "project,",
+									"startMs": 2079,
+									"endMs": 2671
+								},
+								{
+									"text": "tell",
+									"startMs": 2717,
+									"endMs": 2926
+								},
+								{
+									"text": "me,",
+									"startMs": 2984,
+									"endMs": 3240
+								},
+								{
+									"text": "and",
+									"startMs": 3414,
+									"endMs": 3553
+								},
+								{
+									"text": "I",
+									"startMs": 3599,
+									"endMs": 3623
+								},
+								{
+									"text": "hand",
+									"startMs": 3692,
+									"endMs": 3855
+								},
+								{
+									"text": "it",
+									"startMs": 3901,
+									"endMs": 3959
+								},
+								{
+									"text": "to",
+									"startMs": 3994,
+									"endMs": 4041
+								},
+								{
+									"text": "a",
+									"startMs": 4110,
+									"endMs": 4133
+								},
+								{
+									"text": "copy",
+									"startMs": 4192,
+									"endMs": 4470
+								},
+								{
+									"text": "of",
+									"startMs": 4505,
+									"endMs": 4551
+								},
+								{
+									"text": "the",
+									"startMs": 4586,
+									"endMs": 4656
+								},
+								{
+									"text": "agent",
+									"startMs": 4702,
+									"endMs": 4935
+								},
+								{
+									"text": "that",
+									"startMs": 4958,
+									"endMs": 5062
+								},
+								{
+									"text": "built",
+									"startMs": 5097,
+									"endMs": 5294
+								},
+								{
+									"text": "it.",
+									"startMs": 5341,
+									"endMs": 5712
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 6,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 175198,
+						"end": 176423,
+						"snapshotId": 10,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "ad154727a104df9a7e01ea6826a8d802c991bbcc0499eb650857a978e07b4b52.mp3",
+							"durationMs": 975,
+							"words": [{
+								"text": "That's",
+								"startMs": 0,
+								"endMs": 255
+							}, {
+								"text": "recapp.",
+								"startMs": 313,
+								"endMs": 975
+							}]
+						}
 					}
 				],
-				"visual": {
-					"kind": "none",
-					"source": "",
-					"caption": ""
-				},
-				"template": "table",
-				"scene": {
-					"visual": {
-						"template": "table",
-						"data": {
-							"id": "promise-clock",
-							"title": "When is a ticket late?",
-							"summary": "The decision Maya has to make: whether the promise clock runs at night and on weekends, shown on a message that comes in on Friday at 11 pm.",
-							"tables": [{
-								"id": "clock",
-								"label": "A message on Friday, 11 pm",
-								"columns": [
-									{
-										"id": "msg",
-										"label": "Urgency"
-									},
-									{
-										"id": "now",
-										"label": "Clock always on (now)"
-									},
-									{
-										"id": "office",
-										"label": "Office hours, 9 to 6"
-									}
-								],
-								"rows": [{
-									"id": "urgent",
-									"cells": {
-										"msg": "Urgent, 1 hour",
-										"now": "Late at midnight"
-									},
-									"note": "Today the clock counts every hour, so an urgent message at 11 pm on Friday is late at midnight."
-								}, {
-									"id": "high",
-									"cells": {
-										"msg": "High, 4 hours",
-										"now": "Late Saturday, 3 am"
-									},
-									"note": "A high-urgency message at 11 pm on Friday is late at 3 am on Saturday."
-								}]
-							}]
-						},
-						"steps": [{ "focus": ["clock.now"] }, {
-							"apply": [{
-								"table": "clock",
-								"update": "urgent",
-								"cells": { "office": "Late Monday, 10 am" }
-							}, {
-								"table": "clock",
-								"update": "high",
-								"cells": { "office": "Late Monday, 1 pm" }
-							}],
-							"focus": ["clock.office"],
-							"callout": [{
-								"at": "clock.office",
-								"text": "Your answer goes to the agent that built this"
-							}]
-						}]
+				"points": [
+					{
+						"start": 0,
+						"end": 16421
 					},
-					"stepMs": [800, 800]
-				}
-			}
-		] },
-		"timeline": {
-			"duration": 140535,
-			"viewport": {
-				"width": 1280,
-				"height": 800
+					{
+						"start": 16421,
+						"end": 41001
+					},
+					{
+						"start": 41001,
+						"end": 71445
+					},
+					{
+						"start": 71445,
+						"end": 101e3
+					},
+					{
+						"start": 101e3,
+						"end": 125220
+					},
+					{
+						"start": 125220,
+						"end": 169236
+					},
+					{
+						"start": 169236,
+						"end": 176423
+					}
+				]
 			},
-			"segments": [
+			"failures": [],
+			"snapshots": [
 				{
-					"pointIndex": 0,
-					"beatIndex": 0,
-					"kind": "say",
-					"start": 0,
-					"end": 6645,
-					"snapshotId": null,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "d5c76da8acd3a32a23fceab82e643e9e52f565622b1f2b207b4acea82d2cb22c.wav",
-						"durationMs": 6395,
-						"words": [
-							{
-								"text": "When",
-								"startMs": 0,
-								"endMs": 355
-							},
-							{
-								"text": "AI",
-								"startMs": 355,
-								"endMs": 711
-							},
-							{
-								"text": "builds",
-								"startMs": 711,
-								"endMs": 1066
-							},
-							{
-								"text": "software",
-								"startMs": 1066,
-								"endMs": 1421
-							},
-							{
-								"text": "for",
-								"startMs": 1421,
-								"endMs": 1776
-							},
-							{
-								"text": "you,",
-								"startMs": 1776,
-								"endMs": 2132
-							},
-							{
-								"text": "recapp",
-								"startMs": 2132,
-								"endMs": 2487
-							},
-							{
-								"text": "shows",
-								"startMs": 2487,
-								"endMs": 2842
-							},
-							{
-								"text": "you",
-								"startMs": 2842,
-								"endMs": 3198
-							},
-							{
-								"text": "what",
-								"startMs": 3198,
-								"endMs": 3553
-							},
-							{
-								"text": "it",
-								"startMs": 3553,
-								"endMs": 3908
-							},
-							{
-								"text": "built,",
-								"startMs": 3908,
-								"endMs": 4263
-							},
-							{
-								"text": "live,",
-								"startMs": 4263,
-								"endMs": 4619
-							},
-							{
-								"text": "and",
-								"startMs": 4619,
-								"endMs": 4974
-							},
-							{
-								"text": "you",
-								"startMs": 4974,
-								"endMs": 5329
-							},
-							{
-								"text": "can",
-								"startMs": 5329,
-								"endMs": 5684
-							},
-							{
-								"text": "talk",
-								"startMs": 5684,
-								"endMs": 6040
-							},
-							{
-								"text": "back.",
-								"startMs": 6040,
-								"endMs": 6395
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 0,
-					"beatIndex": 1,
-					"kind": "say",
-					"start": 6645,
-					"end": 11470,
-					"snapshotId": null,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "d413c2cc4ccfebcd413573ffc8c25946a09e2c94568eec4ac2fd66855349117b.wav",
-						"durationMs": 4575,
-						"words": [
-							{
-								"text": "Maya",
-								"startMs": 0,
-								"endMs": 381
-							},
-							{
-								"text": "can't",
-								"startMs": 381,
-								"endMs": 763
-							},
-							{
-								"text": "code.",
-								"startMs": 763,
-								"endMs": 1144
-							},
-							{
-								"text": "She",
-								"startMs": 1144,
-								"endMs": 1525
-							},
-							{
-								"text": "asked",
-								"startMs": 1525,
-								"endMs": 1906
-							},
-							{
-								"text": "an",
-								"startMs": 1906,
-								"endMs": 2288
-							},
-							{
-								"text": "AI,",
-								"startMs": 2288,
-								"endMs": 2669
-							},
-							{
-								"text": "Claude",
-								"startMs": 2669,
-								"endMs": 3050
-							},
-							{
-								"text": "Code,",
-								"startMs": 3050,
-								"endMs": 3431
-							},
-							{
-								"text": "for",
-								"startMs": 3431,
-								"endMs": 3813
-							},
-							{
-								"text": "three",
-								"startMs": 3813,
-								"endMs": 4194
-							},
-							{
-								"text": "changes.",
-								"startMs": 4194,
-								"endMs": 4575
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 0,
-					"beatIndex": 2,
-					"kind": "say",
-					"start": 11470,
-					"end": 16360,
-					"snapshotId": null,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "34021542c57c850c5d66a6495f3ebdb32469df3754502a02429d9b4c0370b8e0.wav",
-						"durationMs": 4640,
-						"words": [
-							{
-								"text": "Founders",
-								"startMs": 0,
-								"endMs": 464
-							},
-							{
-								"text": "get",
-								"startMs": 464,
-								"endMs": 928
-							},
-							{
-								"text": "a",
-								"startMs": 928,
-								"endMs": 1392
-							},
-							{
-								"text": "report,",
-								"startMs": 1392,
-								"endMs": 1856
-							},
-							{
-								"text": "designers",
-								"startMs": 1856,
-								"endMs": 2320
-							},
-							{
-								"text": "the",
-								"startMs": 2320,
-								"endMs": 2784
-							},
-							{
-								"text": "screens,",
-								"startMs": 2784,
-								"endMs": 3248
-							},
-							{
-								"text": "developers",
-								"startMs": 3248,
-								"endMs": 3712
-							},
-							{
-								"text": "the",
-								"startMs": 3712,
-								"endMs": 4176
-							},
-							{
-								"text": "code.",
-								"startMs": 4176,
-								"endMs": 4640
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 1,
-					"beatIndex": 0,
-					"kind": "say",
-					"start": 18360,
-					"end": 23770,
-					"snapshotId": null,
-					"failed": false,
-					"visualStep": -1,
-					"clip": {
-						"file": "780e45d01ab676f1170968cd5b629636c424e8091569da6c689240f661840b3f.wav",
-						"durationMs": 5160,
-						"words": [
-							{
-								"text": "Hi",
-								"startMs": 0,
-								"endMs": 369
-							},
-							{
-								"text": "Maya,",
-								"startMs": 369,
-								"endMs": 737
-							},
-							{
-								"text": "I'm",
-								"startMs": 737,
-								"endMs": 1106
-							},
-							{
-								"text": "recapp.",
-								"startMs": 1106,
-								"endMs": 1474
-							},
-							{
-								"text": "Here's",
-								"startMs": 1474,
-								"endMs": 1843
-							},
-							{
-								"text": "your",
-								"startMs": 1843,
-								"endMs": 2211
-							},
-							{
-								"text": "report",
-								"startMs": 2211,
-								"endMs": 2580
-							},
-							{
-								"text": "on",
-								"startMs": 2580,
-								"endMs": 2949
-							},
-							{
-								"text": "the",
-								"startMs": 2949,
-								"endMs": 3317
-							},
-							{
-								"text": "three",
-								"startMs": 3317,
-								"endMs": 3686
-							},
-							{
-								"text": "things",
-								"startMs": 3686,
-								"endMs": 4054
-							},
-							{
-								"text": "you",
-								"startMs": 4054,
-								"endMs": 4423
-							},
-							{
-								"text": "asked",
-								"startMs": 4423,
-								"endMs": 4791
-							},
-							{
-								"text": "for.",
-								"startMs": 4791,
-								"endMs": 5160
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 1,
-					"beatIndex": 1,
-					"kind": "show",
-					"start": 23770,
-					"end": 26375,
-					"snapshotId": null,
-					"failed": false,
-					"visualStep": 0,
-					"clip": {
-						"file": "9badebe6bc5ba11492062e1e7dfc4e69c741d374a74bf5644759e76175745557.wav",
-						"durationMs": 2105,
-						"words": [
-							{
-								"text": "Find",
-								"startMs": 0,
-								"endMs": 421
-							},
-							{
-								"text": "any",
-								"startMs": 421,
-								"endMs": 842
-							},
-							{
-								"text": "ticket",
-								"startMs": 842,
-								"endMs": 1263
-							},
-							{
-								"text": "fast.",
-								"startMs": 1263,
-								"endMs": 1684
-							},
-							{
-								"text": "Done.",
-								"startMs": 1684,
-								"endMs": 2105
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 1,
-					"beatIndex": 2,
-					"kind": "show",
-					"start": 26375,
-					"end": 29370,
-					"snapshotId": null,
-					"failed": false,
-					"visualStep": 1,
-					"clip": {
-						"file": "cf7569fdbf70e0e27b9df012d3c5e7b6d2e9f4a962a419b8bfb6849c75208857.wav",
-						"durationMs": 2495,
-						"words": [
-							{
-								"text": "Know",
-								"startMs": 0,
-								"endMs": 416
-							},
-							{
-								"text": "whose",
-								"startMs": 416,
-								"endMs": 832
-							},
-							{
-								"text": "ticket",
-								"startMs": 832,
-								"endMs": 1248
-							},
-							{
-								"text": "is",
-								"startMs": 1248,
-								"endMs": 1663
-							},
-							{
-								"text": "whose.",
-								"startMs": 1663,
-								"endMs": 2079
-							},
-							{
-								"text": "Done.",
-								"startMs": 2079,
-								"endMs": 2495
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 1,
-					"beatIndex": 3,
-					"kind": "show",
-					"start": 29370,
-					"end": 35745,
-					"snapshotId": null,
-					"failed": false,
-					"visualStep": 2,
-					"clip": {
-						"file": "309bfeaaa2992db387b8c907dcbe84d7b4633cd67733940a0f3f40d8d3d380b6.wav",
-						"durationMs": 5875,
-						"words": [
-							{
-								"text": "Catch",
-								"startMs": 0,
-								"endMs": 420
-							},
-							{
-								"text": "broken",
-								"startMs": 420,
-								"endMs": 839
-							},
-							{
-								"text": "promises.",
-								"startMs": 839,
-								"endMs": 1259
-							},
-							{
-								"text": "Done,",
-								"startMs": 1259,
-								"endMs": 1679
-							},
-							{
-								"text": "with",
-								"startMs": 1679,
-								"endMs": 2098
-							},
-							{
-								"text": "one",
-								"startMs": 2098,
-								"endMs": 2518
-							},
-							{
-								"text": "gap:",
-								"startMs": 2518,
-								"endMs": 2938
-							},
-							{
-								"text": "the",
-								"startMs": 2938,
-								"endMs": 3357
-							},
-							{
-								"text": "red",
-								"startMs": 3357,
-								"endMs": 3777
-							},
-							{
-								"text": "marks",
-								"startMs": 3777,
-								"endMs": 4196
-							},
-							{
-								"text": "don't",
-								"startMs": 4196,
-								"endMs": 4616
-							},
-							{
-								"text": "refresh",
-								"startMs": 4616,
-								"endMs": 5036
-							},
-							{
-								"text": "by",
-								"startMs": 5036,
-								"endMs": 5455
-							},
-							{
-								"text": "themselves.",
-								"startMs": 5455,
-								"endMs": 5875
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 1,
-					"beatIndex": 4,
-					"kind": "show",
-					"start": 35745,
-					"end": 38805,
-					"snapshotId": null,
-					"failed": false,
-					"visualStep": 3,
-					"clip": {
-						"file": "02abf298cb06b7c8e6383509d0e20075ecfdd762ddda8767db383a68ee3045bb.wav",
-						"durationMs": 2560,
-						"words": [
-							{
-								"text": "And",
-								"startMs": 0,
-								"endMs": 427
-							},
-							{
-								"text": "one",
-								"startMs": 427,
-								"endMs": 853
-							},
-							{
-								"text": "thing",
-								"startMs": 853,
-								"endMs": 1280
-							},
-							{
-								"text": "needs",
-								"startMs": 1280,
-								"endMs": 1707
-							},
-							{
-								"text": "your",
-								"startMs": 1707,
-								"endMs": 2133
-							},
-							{
-								"text": "decision.",
-								"startMs": 2133,
-								"endMs": 2560
-							}
-						]
-					}
-				},
-				{
+					"id": 0,
 					"pointIndex": 2,
 					"beatIndex": 0,
-					"kind": "do",
-					"start": 40805,
-					"end": 47830,
-					"snapshotId": 0,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "4a03a198ee98277f5b50b65ac1cff22f623de0c81f5a3915240b6e3c95b783d9.wav",
-						"durationMs": 6525,
-						"words": [
-							{
-								"text": "To",
-								"startMs": 0,
-								"endMs": 311
-							},
-							{
-								"text": "check",
-								"startMs": 311,
-								"endMs": 621
-							},
-							{
-								"text": "an",
-								"startMs": 621,
-								"endMs": 932
-							},
-							{
-								"text": "AI's",
-								"startMs": 932,
-								"endMs": 1243
-							},
-							{
-								"text": "work,",
-								"startMs": 1243,
-								"endMs": 1554
-							},
-							{
-								"text": "you'd",
-								"startMs": 1554,
-								"endMs": 1864
-							},
-							{
-								"text": "have",
-								"startMs": 1864,
-								"endMs": 2175
-							},
-							{
-								"text": "to",
-								"startMs": 2175,
-								"endMs": 2486
-							},
-							{
-								"text": "run",
-								"startMs": 2486,
-								"endMs": 2796
-							},
-							{
-								"text": "it.",
-								"startMs": 2796,
-								"endMs": 3107
-							},
-							{
-								"text": "You",
-								"startMs": 3107,
-								"endMs": 3418
-							},
-							{
-								"text": "don't:",
-								"startMs": 3418,
-								"endMs": 3729
-							},
-							{
-								"text": "I",
-								"startMs": 3729,
-								"endMs": 4039
-							},
-							{
-								"text": "ran",
-								"startMs": 4039,
-								"endMs": 4350
-							},
-							{
-								"text": "it.",
-								"startMs": 4350,
-								"endMs": 4661
-							},
-							{
-								"text": "This",
-								"startMs": 4661,
-								"endMs": 4971
-							},
-							{
-								"text": "is",
-								"startMs": 4971,
-								"endMs": 5282
-							},
-							{
-								"text": "the",
-								"startMs": 5282,
-								"endMs": 5593
-							},
-							{
-								"text": "real",
-								"startMs": 5593,
-								"endMs": 5904
-							},
-							{
-								"text": "inbox,",
-								"startMs": 5904,
-								"endMs": 6214
-							},
-							{
-								"text": "live.",
-								"startMs": 6214,
-								"endMs": 6525
-							}
-						]
-					}
+					"file": "0000.png",
+					"url": "http://127.0.0.1:32809/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
 				},
 				{
-					"pointIndex": 2,
-					"beatIndex": 1,
-					"kind": "say",
-					"start": 47830,
-					"end": 53630,
-					"snapshotId": 0,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "1205ac96259b21a05e9fb6e0c087375c94831e39cc8274112f92e107024ee465.wav",
-						"durationMs": 5550,
-						"words": [
-							{
-								"text": "Not",
-								"startMs": 0,
-								"endMs": 326
-							},
-							{
-								"text": "a",
-								"startMs": 326,
-								"endMs": 653
-							},
-							{
-								"text": "video:",
-								"startMs": 653,
-								"endMs": 979
-							},
-							{
-								"text": "click",
-								"startMs": 979,
-								"endMs": 1306
-							},
-							{
-								"text": "anything.",
-								"startMs": 1306,
-								"endMs": 1632
-							},
-							{
-								"text": "And",
-								"startMs": 1632,
-								"endMs": 1959
-							},
-							{
-								"text": "stop",
-								"startMs": 1959,
-								"endMs": 2285
-							},
-							{
-								"text": "me",
-								"startMs": 2285,
-								"endMs": 2612
-							},
-							{
-								"text": "any",
-								"startMs": 2612,
-								"endMs": 2938
-							},
-							{
-								"text": "time",
-								"startMs": 2938,
-								"endMs": 3265
-							},
-							{
-								"text": "to",
-								"startMs": 3265,
-								"endMs": 3591
-							},
-							{
-								"text": "ask,",
-								"startMs": 3591,
-								"endMs": 3918
-							},
-							{
-								"text": "out",
-								"startMs": 3918,
-								"endMs": 4244
-							},
-							{
-								"text": "loud",
-								"startMs": 4244,
-								"endMs": 4571
-							},
-							{
-								"text": "or",
-								"startMs": 4571,
-								"endMs": 4897
-							},
-							{
-								"text": "by",
-								"startMs": 4897,
-								"endMs": 5224
-							},
-							{
-								"text": "typing.",
-								"startMs": 5224,
-								"endMs": 5550
-							}
-						]
-					}
-				},
-				{
+					"id": 1,
 					"pointIndex": 2,
 					"beatIndex": 2,
-					"kind": "do",
-					"start": 53630,
-					"end": 57960,
-					"snapshotId": 1,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "e73051548e471a919eb97ac212d864039f38a417782384a1ebcce544e57aaced.wav",
-						"durationMs": 2755,
-						"words": [
-							{
-								"text": "First,",
-								"startMs": 0,
-								"endMs": 394
-							},
-							{
-								"text": "find",
-								"startMs": 394,
-								"endMs": 787
-							},
-							{
-								"text": "any",
-								"startMs": 787,
-								"endMs": 1181
-							},
-							{
-								"text": "ticket:",
-								"startMs": 1181,
-								"endMs": 1574
-							},
-							{
-								"text": "I",
-								"startMs": 1574,
-								"endMs": 1968
-							},
-							{
-								"text": "type",
-								"startMs": 1968,
-								"endMs": 2361
-							},
-							{
-								"text": "Priya.",
-								"startMs": 2361,
-								"endMs": 2755
-							}
-						]
-					}
+					"file": "0001.png",
+					"url": "http://127.0.0.1:32809/?q=refund",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 164.6875,
+						"width": 1008,
+						"height": 42.5
+					},
+					"before": {
+						"file": "0001-before.png",
+						"url": "http://127.0.0.1:32809/"
+					},
+					"scroll": null
 				},
 				{
-					"pointIndex": 2,
-					"beatIndex": 3,
-					"kind": "do",
-					"start": 57960,
-					"end": 63425,
-					"snapshotId": 2,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "d1559326b17504b3a5c10ee2f9070030b16d879170531e8d63a7d2a5b88f7823.wav",
-						"durationMs": 4965,
-						"words": [
-							{
-								"text": "Priya",
-								"startMs": 0,
-								"endMs": 451
-							},
-							{
-								"text": "was",
-								"startMs": 451,
-								"endMs": 903
-							},
-							{
-								"text": "charged",
-								"startMs": 903,
-								"endMs": 1354
-							},
-							{
-								"text": "thirty-two",
-								"startMs": 1354,
-								"endMs": 1805
-							},
-							{
-								"text": "dollars",
-								"startMs": 1805,
-								"endMs": 2257
-							},
-							{
-								"text": "twice,",
-								"startMs": 2257,
-								"endMs": 2708
-							},
-							{
-								"text": "and",
-								"startMs": 2708,
-								"endMs": 3160
-							},
-							{
-								"text": "nobody",
-								"startMs": 3160,
-								"endMs": 3611
-							},
-							{
-								"text": "owns",
-								"startMs": 3611,
-								"endMs": 4062
-							},
-							{
-								"text": "her",
-								"startMs": 4062,
-								"endMs": 4514
-							},
-							{
-								"text": "ticket.",
-								"startMs": 4514,
-								"endMs": 4965
-							}
-						]
-					}
-				},
-				{
+					"id": 2,
 					"pointIndex": 2,
 					"beatIndex": 4,
-					"kind": "do",
-					"start": 63425,
-					"end": 67655,
-					"snapshotId": 3,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "8cff4aecfa5eb63ffcc32046a20252b9398852d0c038a6f3d0f4090a30a12bda.wav",
-						"durationMs": 3730,
-						"words": [
-							{
-								"text": "Second,",
-								"startMs": 0,
-								"endMs": 373
-							},
-							{
-								"text": "owners:",
-								"startMs": 373,
-								"endMs": 746
-							},
-							{
-								"text": "I",
-								"startMs": 746,
-								"endMs": 1119
-							},
-							{
-								"text": "give",
-								"startMs": 1119,
-								"endMs": 1492
-							},
-							{
-								"text": "it",
-								"startMs": 1492,
-								"endMs": 1865
-							},
-							{
-								"text": "to",
-								"startMs": 1865,
-								"endMs": 2238
-							},
-							{
-								"text": "Lena,",
-								"startMs": 2238,
-								"endMs": 2611
-							},
-							{
-								"text": "who",
-								"startMs": 2611,
-								"endMs": 2984
-							},
-							{
-								"text": "does",
-								"startMs": 2984,
-								"endMs": 3357
-							},
-							{
-								"text": "billing.",
-								"startMs": 3357,
-								"endMs": 3730
-							}
-						]
-					}
+					"file": "0002.png",
+					"url": "http://127.0.0.1:32809/?q=refund&priority=urgent",
+					"status": 200,
+					"box": {
+						"x": 1088,
+						"y": 164.6875,
+						"width": 124,
+						"height": 42.5
+					},
+					"before": {
+						"file": "0002-before.png",
+						"url": "http://127.0.0.1:32809/?q=refund"
+					},
+					"scroll": null
 				},
 				{
+					"id": 3,
 					"pointIndex": 2,
 					"beatIndex": 5,
-					"kind": "say",
-					"start": 67655,
-					"end": 69945,
-					"snapshotId": 3,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "85addda4c11d5769f05f9c993873af1898b4dcacfc3b3479f42c58f2cd6f57f7.wav",
-						"durationMs": 2040,
-						"words": [
-							{
-								"text": "Saved,",
-								"startMs": 0,
-								"endMs": 408
-							},
-							{
-								"text": "for",
-								"startMs": 408,
-								"endMs": 816
-							},
-							{
-								"text": "the",
-								"startMs": 816,
-								"endMs": 1224
-							},
-							{
-								"text": "whole",
-								"startMs": 1224,
-								"endMs": 1632
-							},
-							{
-								"text": "team.",
-								"startMs": 1632,
-								"endMs": 2040
-							}
-						]
-					}
+					"file": "0003.png",
+					"url": "http://127.0.0.1:32809/?q=refund&status=open&priority=urgent",
+					"status": 200,
+					"box": {
+						"x": 137.515625,
+						"y": 273.6875,
+						"width": 81.046875,
+						"height": 36.5
+					},
+					"before": {
+						"file": "0003-before.png",
+						"url": "http://127.0.0.1:32809/?q=refund&priority=urgent"
+					},
+					"scroll": null
 				},
 				{
-					"pointIndex": 2,
-					"beatIndex": 6,
-					"kind": "do",
-					"start": 69945,
-					"end": 73895,
-					"snapshotId": 4,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "e9e45c3c62d3224e23c818241981c5966fef039fdfe751e709d545f8c492aa2e.wav",
-						"durationMs": 1845,
-						"words": [
-							{
-								"text": "Third,",
-								"startMs": 0,
-								"endMs": 615
-							},
-							{
-								"text": "broken",
-								"startMs": 615,
-								"endMs": 1230
-							},
-							{
-								"text": "promises.",
-								"startMs": 1230,
-								"endMs": 1845
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 2,
-					"beatIndex": 7,
-					"kind": "do",
-					"start": 73895,
-					"end": 77845,
-					"snapshotId": 5,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "5d07e7137fe52f7a98ab6dd942fd630546578b9ed32e7be67f45fa7a30b37c89.wav",
-						"durationMs": 2040,
-						"words": [
-							{
-								"text": "I",
-								"startMs": 0,
-								"endMs": 340
-							},
-							{
-								"text": "show",
-								"startMs": 340,
-								"endMs": 680
-							},
-							{
-								"text": "only",
-								"startMs": 680,
-								"endMs": 1020
-							},
-							{
-								"text": "the",
-								"startMs": 1020,
-								"endMs": 1360
-							},
-							{
-								"text": "late",
-								"startMs": 1360,
-								"endMs": 1700
-							},
-							{
-								"text": "ones.",
-								"startMs": 1700,
-								"endMs": 2040
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 2,
-					"beatIndex": 8,
-					"kind": "say",
-					"start": 77845,
-					"end": 85140,
-					"snapshotId": 5,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "39c94317e030916542a1cd53b901ceacc8a115607197c1476e8ff59eea79d6a0.wav",
-						"durationMs": 7045,
-						"words": [
-							{
-								"text": "Five",
-								"startMs": 0,
-								"endMs": 391
-							},
-							{
-								"text": "customers",
-								"startMs": 391,
-								"endMs": 783
-							},
-							{
-								"text": "waited",
-								"startMs": 783,
-								"endMs": 1174
-							},
-							{
-								"text": "past",
-								"startMs": 1174,
-								"endMs": 1566
-							},
-							{
-								"text": "your",
-								"startMs": 1566,
-								"endMs": 1957
-							},
-							{
-								"text": "promise.",
-								"startMs": 1957,
-								"endMs": 2348
-							},
-							{
-								"text": "Nadia's",
-								"startMs": 2348,
-								"endMs": 2740
-							},
-							{
-								"text": "refund",
-								"startMs": 2740,
-								"endMs": 3131
-							},
-							{
-								"text": "is",
-								"startMs": 3131,
-								"endMs": 3523
-							},
-							{
-								"text": "on",
-								"startMs": 3523,
-								"endMs": 3914
-							},
-							{
-								"text": "top.",
-								"startMs": 3914,
-								"endMs": 4305
-							},
-							{
-								"text": "In",
-								"startMs": 4305,
-								"endMs": 4697
-							},
-							{
-								"text": "the",
-								"startMs": 4697,
-								"endMs": 5088
-							},
-							{
-								"text": "old",
-								"startMs": 5088,
-								"endMs": 5479
-							},
-							{
-								"text": "list,",
-								"startMs": 5479,
-								"endMs": 5871
-							},
-							{
-								"text": "she",
-								"startMs": 5871,
-								"endMs": 6262
-							},
-							{
-								"text": "was",
-								"startMs": 6262,
-								"endMs": 6654
-							},
-							{
-								"text": "nineteenth.",
-								"startMs": 6654,
-								"endMs": 7045
-							}
-						]
-					}
-				},
-				{
+					"id": 4,
 					"pointIndex": 3,
 					"beatIndex": 0,
-					"kind": "say",
-					"start": 87140,
-					"end": 94695,
-					"snapshotId": 5,
-					"failed": false,
-					"visualStep": -1,
-					"clip": {
-						"file": "224dc9d31224acea1172997369c0844a53570ce322b9ed0b7e4081468f4518a2.wav",
-						"durationMs": 7305,
-						"words": [
-							{
-								"text": "What",
-								"startMs": 0,
-								"endMs": 365
-							},
-							{
-								"text": "does",
-								"startMs": 365,
-								"endMs": 731
-							},
-							{
-								"text": "it",
-								"startMs": 731,
-								"endMs": 1096
-							},
-							{
-								"text": "mean",
-								"startMs": 1096,
-								"endMs": 1461
-							},
-							{
-								"text": "for",
-								"startMs": 1461,
-								"endMs": 1826
-							},
-							{
-								"text": "your",
-								"startMs": 1826,
-								"endMs": 2192
-							},
-							{
-								"text": "money?",
-								"startMs": 2192,
-								"endMs": 2557
-							},
-							{
-								"text": "Follow",
-								"startMs": 2557,
-								"endMs": 2922
-							},
-							{
-								"text": "Priya's",
-								"startMs": 2922,
-								"endMs": 3287
-							},
-							{
-								"text": "thirty-two",
-								"startMs": 3287,
-								"endMs": 3653
-							},
-							{
-								"text": "dollars.",
-								"startMs": 3653,
-								"endMs": 4018
-							},
-							{
-								"text": "You",
-								"startMs": 4018,
-								"endMs": 4383
-							},
-							{
-								"text": "can",
-								"startMs": 4383,
-								"endMs": 4748
-							},
-							{
-								"text": "click",
-								"startMs": 4748,
-								"endMs": 5114
-							},
-							{
-								"text": "any",
-								"startMs": 5114,
-								"endMs": 5479
-							},
-							{
-								"text": "box",
-								"startMs": 5479,
-								"endMs": 5844
-							},
-							{
-								"text": "to",
-								"startMs": 5844,
-								"endMs": 6209
-							},
-							{
-								"text": "ask",
-								"startMs": 6209,
-								"endMs": 6575
-							},
-							{
-								"text": "about",
-								"startMs": 6575,
-								"endMs": 6940
-							},
-							{
-								"text": "it.",
-								"startMs": 6940,
-								"endMs": 7305
-							}
-						]
-					}
+					"file": "0004.png",
+					"url": "http://127.0.0.1:32809/tickets/1054",
+					"status": 200,
+					"box": {
+						"x": 69,
+						"y": 438.1875,
+						"width": 1142,
+						"height": 72
+					},
+					"before": {
+						"file": "0004-before.png",
+						"url": "http://127.0.0.1:32809/?q=refund&status=open&priority=urgent"
+					},
+					"scroll": null
 				},
 				{
-					"pointIndex": 3,
-					"beatIndex": 1,
-					"kind": "show",
-					"start": 94695,
-					"end": 97395,
-					"snapshotId": 5,
-					"failed": false,
-					"visualStep": 0,
-					"clip": {
-						"file": "a142e9b2567cef1677588111f0ef948716f70377df7a18e1772d85296eb7cfa9.wav",
-						"durationMs": 1585,
-						"words": [
-							{
-								"text": "Her",
-								"startMs": 0,
-								"endMs": 528
-							},
-							{
-								"text": "ticket",
-								"startMs": 528,
-								"endMs": 1057
-							},
-							{
-								"text": "arrives.",
-								"startMs": 1057,
-								"endMs": 1585
-							}
-						]
-					}
-				},
-				{
+					"id": 5,
 					"pointIndex": 3,
 					"beatIndex": 2,
-					"kind": "show",
-					"start": 97395,
-					"end": 105005,
-					"snapshotId": 5,
-					"failed": false,
-					"visualStep": 1,
-					"clip": {
-						"file": "fc6066d74e580cf27c3ae94f7caecc8f2f829efd5e7d90a8c3bea443fc243ca6.wav",
-						"durationMs": 7110,
-						"words": [
-							{
-								"text": "Before,",
-								"startMs": 0,
-								"endMs": 395
-							},
-							{
-								"text": "nobody",
-								"startMs": 395,
-								"endMs": 790
-							},
-							{
-								"text": "owned",
-								"startMs": 790,
-								"endMs": 1185
-							},
-							{
-								"text": "it,",
-								"startMs": 1185,
-								"endMs": 1580
-							},
-							{
-								"text": "and",
-								"startMs": 1580,
-								"endMs": 1975
-							},
-							{
-								"text": "newer",
-								"startMs": 1975,
-								"endMs": 2370
-							},
-							{
-								"text": "tickets",
-								"startMs": 2370,
-								"endMs": 2765
-							},
-							{
-								"text": "buried",
-								"startMs": 2765,
-								"endMs": 3160
-							},
-							{
-								"text": "it.",
-								"startMs": 3160,
-								"endMs": 3555
-							},
-							{
-								"text": "Days",
-								"startMs": 3555,
-								"endMs": 3950
-							},
-							{
-								"text": "later,",
-								"startMs": 3950,
-								"endMs": 4345
-							},
-							{
-								"text": "she",
-								"startMs": 4345,
-								"endMs": 4740
-							},
-							{
-								"text": "disputes",
-								"startMs": 4740,
-								"endMs": 5135
-							},
-							{
-								"text": "the",
-								"startMs": 5135,
-								"endMs": 5530
-							},
-							{
-								"text": "charge",
-								"startMs": 5530,
-								"endMs": 5925
-							},
-							{
-								"text": "with",
-								"startMs": 5925,
-								"endMs": 6320
-							},
-							{
-								"text": "her",
-								"startMs": 6320,
-								"endMs": 6715
-							},
-							{
-								"text": "bank.",
-								"startMs": 6715,
-								"endMs": 7110
-							}
-						]
-					}
+					"file": "0005.png",
+					"url": "http://127.0.0.1:32809/tickets/1054",
+					"status": 200,
+					"box": {
+						"x": 1035,
+						"y": 328.1875,
+						"width": 156,
+						"height": 33
+					},
+					"before": {
+						"file": "0005-before.png",
+						"url": "http://127.0.0.1:32809/tickets/1054"
+					},
+					"scroll": null
 				},
 				{
-					"pointIndex": 3,
-					"beatIndex": 3,
-					"kind": "show",
-					"start": 105005,
-					"end": 109885,
-					"snapshotId": 5,
-					"failed": false,
-					"visualStep": 2,
-					"clip": {
-						"file": "d96f76562860d69eabdecf52792b62b5d03bc5fb89626eb8b457af1890cbad55.wav",
-						"durationMs": 4380,
-						"words": [
-							{
-								"text": "Now",
-								"startMs": 0,
-								"endMs": 337
-							},
-							{
-								"text": "it",
-								"startMs": 337,
-								"endMs": 674
-							},
-							{
-								"text": "has",
-								"startMs": 674,
-								"endMs": 1011
-							},
-							{
-								"text": "an",
-								"startMs": 1011,
-								"endMs": 1348
-							},
-							{
-								"text": "owner,",
-								"startMs": 1348,
-								"endMs": 1685
-							},
-							{
-								"text": "Lena,",
-								"startMs": 1685,
-								"endMs": 2022
-							},
-							{
-								"text": "and",
-								"startMs": 2022,
-								"endMs": 2358
-							},
-							{
-								"text": "a",
-								"startMs": 2358,
-								"endMs": 2695
-							},
-							{
-								"text": "clock:",
-								"startMs": 2695,
-								"endMs": 3032
-							},
-							{
-								"text": "urgent",
-								"startMs": 3032,
-								"endMs": 3369
-							},
-							{
-								"text": "means",
-								"startMs": 3369,
-								"endMs": 3706
-							},
-							{
-								"text": "one",
-								"startMs": 3706,
-								"endMs": 4043
-							},
-							{
-								"text": "hour.",
-								"startMs": 4043,
-								"endMs": 4380
-							}
-						]
-					}
-				},
-				{
+					"id": 6,
 					"pointIndex": 3,
 					"beatIndex": 4,
-					"kind": "show",
-					"start": 109885,
-					"end": 113400,
-					"snapshotId": 5,
-					"failed": false,
-					"visualStep": 3,
-					"clip": {
-						"file": "7eac09ae373112f6b19cb1e092060cd651793773bfe1ed957bb5cf4acf78e8eb.wav",
-						"durationMs": 3015,
-						"words": [
-							{
-								"text": "Miss",
-								"startMs": 0,
-								"endMs": 302
-							},
-							{
-								"text": "it,",
-								"startMs": 302,
-								"endMs": 603
-							},
-							{
-								"text": "and",
-								"startMs": 603,
-								"endMs": 905
-							},
-							{
-								"text": "it",
-								"startMs": 905,
-								"endMs": 1206
-							},
-							{
-								"text": "jumps",
-								"startMs": 1206,
-								"endMs": 1508
-							},
-							{
-								"text": "to",
-								"startMs": 1508,
-								"endMs": 1809
-							},
-							{
-								"text": "the",
-								"startMs": 1809,
-								"endMs": 2111
-							},
-							{
-								"text": "top,",
-								"startMs": 2111,
-								"endMs": 2412
-							},
-							{
-								"text": "in",
-								"startMs": 2412,
-								"endMs": 2714
-							},
-							{
-								"text": "red.",
-								"startMs": 2714,
-								"endMs": 3015
-							}
-						]
-					}
+					"file": "0006.png",
+					"url": "http://127.0.0.1:32809/",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 89,
+						"width": 109.21875,
+						"height": 22.5
+					},
+					"before": {
+						"file": "0006-before.png",
+						"url": "http://127.0.0.1:32809/tickets/1054"
+					},
+					"scroll": null
 				},
 				{
+					"id": 7,
 					"pointIndex": 3,
 					"beatIndex": 5,
-					"kind": "show",
-					"start": 113400,
-					"end": 117760,
-					"snapshotId": 5,
-					"failed": false,
-					"visualStep": 4,
-					"clip": {
-						"file": "57943b16c39722c63eff91add8aea956a3cc810220ec4590bad3eb02134d77ca.wav",
-						"durationMs": 3860,
-						"words": [
-							{
-								"text": "So",
-								"startMs": 0,
-								"endMs": 386
-							},
-							{
-								"text": "Lena",
-								"startMs": 386,
-								"endMs": 772
-							},
-							{
-								"text": "refunds",
-								"startMs": 772,
-								"endMs": 1158
-							},
-							{
-								"text": "her",
-								"startMs": 1158,
-								"endMs": 1544
-							},
-							{
-								"text": "today,",
-								"startMs": 1544,
-								"endMs": 1930
-							},
-							{
-								"text": "and",
-								"startMs": 1930,
-								"endMs": 2316
-							},
-							{
-								"text": "Priya",
-								"startMs": 2316,
-								"endMs": 2702
-							},
-							{
-								"text": "stays",
-								"startMs": 2702,
-								"endMs": 3088
-							},
-							{
-								"text": "a",
-								"startMs": 3088,
-								"endMs": 3474
-							},
-							{
-								"text": "customer.",
-								"startMs": 3474,
-								"endMs": 3860
-							}
-						]
-					}
+					"file": "0007.png",
+					"url": "http://127.0.0.1:32809/?view=mine",
+					"status": 200,
+					"box": {
+						"x": 197.5625,
+						"y": 221.1875,
+						"width": 76.859375,
+						"height": 36.5
+					},
+					"before": {
+						"file": "0007-before.png",
+						"url": "http://127.0.0.1:32809/"
+					},
+					"scroll": null
 				},
 				{
+					"id": 8,
 					"pointIndex": 4,
 					"beatIndex": 0,
-					"kind": "show",
-					"start": 119760,
-					"end": 127825,
-					"snapshotId": 5,
-					"failed": false,
-					"visualStep": 0,
-					"clip": {
-						"file": "9e45b33959d3fcbfa8f8cffc4c24c990bf136830db538825856653bb7e95cb42.wav",
-						"durationMs": 7565,
-						"words": [
-							{
-								"text": "One",
-								"startMs": 0,
-								"endMs": 378
-							},
-							{
-								"text": "decision",
-								"startMs": 378,
-								"endMs": 757
-							},
-							{
-								"text": "is",
-								"startMs": 757,
-								"endMs": 1135
-							},
-							{
-								"text": "yours.",
-								"startMs": 1135,
-								"endMs": 1513
-							},
-							{
-								"text": "The",
-								"startMs": 1513,
-								"endMs": 1891
-							},
-							{
-								"text": "clock",
-								"startMs": 1891,
-								"endMs": 2270
-							},
-							{
-								"text": "never",
-								"startMs": 2270,
-								"endMs": 2648
-							},
-							{
-								"text": "sleeps:",
-								"startMs": 2648,
-								"endMs": 3026
-							},
-							{
-								"text": "an",
-								"startMs": 3026,
-								"endMs": 3404
-							},
-							{
-								"text": "urgent",
-								"startMs": 3404,
-								"endMs": 3783
-							},
-							{
-								"text": "message",
-								"startMs": 3783,
-								"endMs": 4161
-							},
-							{
-								"text": "at",
-								"startMs": 4161,
-								"endMs": 4539
-							},
-							{
-								"text": "eleven",
-								"startMs": 4539,
-								"endMs": 4917
-							},
-							{
-								"text": "on",
-								"startMs": 4917,
-								"endMs": 5296
-							},
-							{
-								"text": "Friday",
-								"startMs": 5296,
-								"endMs": 5674
-							},
-							{
-								"text": "night",
-								"startMs": 5674,
-								"endMs": 6052
-							},
-							{
-								"text": "is",
-								"startMs": 6052,
-								"endMs": 6430
-							},
-							{
-								"text": "late",
-								"startMs": 6430,
-								"endMs": 6809
-							},
-							{
-								"text": "by",
-								"startMs": 6809,
-								"endMs": 7187
-							},
-							{
-								"text": "midnight.",
-								"startMs": 7187,
-								"endMs": 7565
-							}
-						]
+					"file": "0008.png",
+					"url": "http://127.0.0.1:32809/",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 221.1875,
+						"width": 116.046875,
+						"height": 36.5
+					},
+					"before": {
+						"file": "0008-before.png",
+						"url": "http://127.0.0.1:32809/?view=mine"
+					},
+					"scroll": {
+						"from": 0,
+						"aim": 0,
+						"landed": 0,
+						"result": 42,
+						"before": null,
+						"after": {
+							"file": "0008-page.png",
+							"height": 2173
+						}
 					}
 				},
 				{
+					"id": 9,
 					"pointIndex": 4,
 					"beatIndex": 1,
-					"kind": "show",
-					"start": 127825,
-					"end": 132120,
-					"snapshotId": 5,
-					"failed": false,
-					"visualStep": 1,
-					"clip": {
-						"file": "eb8b484645cc2fd8e0b2910d9e5ede3c09d825caa449f51290db98887de59a31.wav",
-						"durationMs": 3795,
-						"words": [
-							{
-								"text": "With",
-								"startMs": 0,
-								"endMs": 345
-							},
-							{
-								"text": "office",
-								"startMs": 345,
-								"endMs": 690
-							},
-							{
-								"text": "hours,",
-								"startMs": 690,
-								"endMs": 1035
-							},
-							{
-								"text": "it",
-								"startMs": 1035,
-								"endMs": 1380
-							},
-							{
-								"text": "would",
-								"startMs": 1380,
-								"endMs": 1725
-							},
-							{
-								"text": "be",
-								"startMs": 1725,
-								"endMs": 2070
-							},
-							{
-								"text": "late",
-								"startMs": 2070,
-								"endMs": 2415
-							},
-							{
-								"text": "on",
-								"startMs": 2415,
-								"endMs": 2760
-							},
-							{
-								"text": "Monday",
-								"startMs": 2760,
-								"endMs": 3105
-							},
-							{
-								"text": "at",
-								"startMs": 3105,
-								"endMs": 3450
-							},
-							{
-								"text": "ten.",
-								"startMs": 3450,
-								"endMs": 3795
-							}
-						]
-					}
+					"file": "0009.png",
+					"url": "http://127.0.0.1:32809/",
+					"status": 200,
+					"box": {
+						"x": 339.515625,
+						"y": 337.4375,
+						"width": 150.703125,
+						"height": 20
+					},
+					"before": {
+						"file": "0009-before.png",
+						"url": "http://127.0.0.1:32809/"
+					},
+					"scroll": null
 				},
 				{
-					"pointIndex": 4,
-					"beatIndex": 2,
-					"kind": "say",
-					"start": 132120,
-					"end": 139025,
-					"snapshotId": 5,
-					"failed": false,
-					"visualStep": 1,
-					"clip": {
-						"file": "29f2917921e4b02a393d85a1a56818ef3d1b4698a835a6f1ce3df74450a8d024.wav",
-						"durationMs": 6655,
-						"words": [
-							{
-								"text": "Which",
-								"startMs": 0,
-								"endMs": 317
-							},
-							{
-								"text": "do",
-								"startMs": 317,
-								"endMs": 634
-							},
-							{
-								"text": "you",
-								"startMs": 634,
-								"endMs": 951
-							},
-							{
-								"text": "want?",
-								"startMs": 951,
-								"endMs": 1268
-							},
-							{
-								"text": "Tell",
-								"startMs": 1268,
-								"endMs": 1585
-							},
-							{
-								"text": "me,",
-								"startMs": 1585,
-								"endMs": 1901
-							},
-							{
-								"text": "out",
-								"startMs": 1901,
-								"endMs": 2218
-							},
-							{
-								"text": "loud",
-								"startMs": 2218,
-								"endMs": 2535
-							},
-							{
-								"text": "or",
-								"startMs": 2535,
-								"endMs": 2852
-							},
-							{
-								"text": "by",
-								"startMs": 2852,
-								"endMs": 3169
-							},
-							{
-								"text": "typing,",
-								"startMs": 3169,
-								"endMs": 3486
-							},
-							{
-								"text": "and",
-								"startMs": 3486,
-								"endMs": 3803
-							},
-							{
-								"text": "I'll",
-								"startMs": 3803,
-								"endMs": 4120
-							},
-							{
-								"text": "pass",
-								"startMs": 4120,
-								"endMs": 4437
-							},
-							{
-								"text": "it",
-								"startMs": 4437,
-								"endMs": 4754
-							},
-							{
-								"text": "to",
-								"startMs": 4754,
-								"endMs": 5070
-							},
-							{
-								"text": "the",
-								"startMs": 5070,
-								"endMs": 5387
-							},
-							{
-								"text": "agent",
-								"startMs": 5387,
-								"endMs": 5704
-							},
-							{
-								"text": "that",
-								"startMs": 5704,
-								"endMs": 6021
-							},
-							{
-								"text": "built",
-								"startMs": 6021,
-								"endMs": 6338
-							},
-							{
-								"text": "this.",
-								"startMs": 6338,
-								"endMs": 6655
-							}
-						]
-					}
-				},
-				{
+					"id": 10,
 					"pointIndex": 4,
 					"beatIndex": 3,
-					"kind": "say",
-					"start": 139025,
-					"end": 140535,
-					"snapshotId": 5,
-					"failed": false,
-					"visualStep": 1,
-					"clip": {
-						"file": "221d511a00253af449ded1260cfab867acb2a38cef1337e22cb511324ceb373b.wav",
-						"durationMs": 1260,
-						"words": [{
-							"text": "That's",
-							"startMs": 0,
-							"endMs": 630
-						}, {
-							"text": "recapp.",
-							"startMs": 630,
-							"endMs": 1260
-						}]
-					}
-				}
-			],
-			"points": [
-				{
-					"start": 0,
-					"end": 18360
-				},
-				{
-					"start": 18360,
-					"end": 40805
-				},
-				{
-					"start": 40805,
-					"end": 87140
-				},
-				{
-					"start": 87140,
-					"end": 119760
-				},
-				{
-					"start": 119760,
-					"end": 140535
+					"file": "0010.png",
+					"url": "http://127.0.0.1:32809/?overdue=1",
+					"status": 200,
+					"box": {
+						"x": 427.984375,
+						"y": 179.1875,
+						"width": 101.890625,
+						"height": 36.5
+					},
+					"before": {
+						"file": "0010-before.png",
+						"url": "http://127.0.0.1:32809/"
+					},
+					"scroll": null
 				}
 			]
 		},
-		"failures": [],
-		"snapshots": [
-			{
-				"id": 0,
-				"pointIndex": 2,
-				"beatIndex": 0,
-				"file": "0000.png",
-				"url": "http://127.0.0.1:44545/",
-				"status": 200,
-				"box": null,
-				"before": null,
-				"scroll": null
-			},
-			{
-				"id": 1,
-				"pointIndex": 2,
-				"beatIndex": 2,
-				"file": "0001.png",
-				"url": "http://127.0.0.1:44545/?q=Priya",
-				"status": 200,
-				"box": {
-					"x": 68,
-					"y": 164.6875,
-					"width": 1008,
-					"height": 42.5
-				},
-				"before": {
-					"file": "0001-before.png",
-					"url": "http://127.0.0.1:44545/"
-				},
-				"scroll": null
-			},
-			{
-				"id": 2,
-				"pointIndex": 2,
-				"beatIndex": 3,
-				"file": "0002.png",
-				"url": "http://127.0.0.1:44545/tickets/1054",
-				"status": 200,
-				"box": {
-					"x": 69,
-					"y": 365.1875,
-					"width": 1142,
-					"height": 72
-				},
-				"before": {
-					"file": "0002-before.png",
-					"url": "http://127.0.0.1:44545/?q=Priya"
-				},
-				"scroll": null
-			},
-			{
-				"id": 3,
-				"pointIndex": 2,
-				"beatIndex": 4,
-				"file": "0003.png",
-				"url": "http://127.0.0.1:44545/tickets/1054",
-				"status": 200,
-				"box": {
-					"x": 1035,
-					"y": 328.1875,
-					"width": 156,
-					"height": 33
-				},
-				"before": {
-					"file": "0003-before.png",
-					"url": "http://127.0.0.1:44545/tickets/1054"
-				},
-				"scroll": null
-			},
-			{
-				"id": 4,
-				"pointIndex": 2,
-				"beatIndex": 6,
-				"file": "0004.png",
-				"url": "http://127.0.0.1:44545/",
-				"status": 200,
-				"box": {
-					"x": 68,
-					"y": 89,
-					"width": 109.21875,
-					"height": 22.5
-				},
-				"before": {
-					"file": "0004-before.png",
-					"url": "http://127.0.0.1:44545/tickets/1054"
-				},
-				"scroll": null
-			},
-			{
-				"id": 5,
-				"pointIndex": 2,
-				"beatIndex": 7,
-				"file": "0005.png",
-				"url": "http://127.0.0.1:44545/?overdue=1",
-				"status": 200,
-				"box": {
-					"x": 427.984375,
-					"y": 221.1875,
-					"width": 101.890625,
-					"height": 36.5
-				},
-				"before": {
-					"file": "0005-before.png",
-					"url": "http://127.0.0.1:44545/"
-				},
-				"scroll": null
-			}
-		]
-	},
-	"visuals": [
-		{
+		"visuals": [{
 			"pointIndex": 1,
-			"title": "Maya's report",
+			"title": "Three messages",
 			"template": "table",
 			"elements": [{
 				"id": "requests",
@@ -37451,112 +41746,2933 @@ var _landing_function_default = askHandler({
 				],
 				"dimmed": []
 			}]
-		},
-		{
-			"pointIndex": 3,
-			"title": "Follow the money",
+		}, {
+			"pointIndex": 5,
+			"title": "How the server does it",
 			"template": "flow",
 			"elements": [
 				{
-					"id": "priya",
+					"id": "page",
 					"type": "node",
-					"kind": "user",
-					"label": "Priya",
+					"kind": "client",
+					"label": "Inbox page",
 					"steps": [
 						-1,
 						0,
 						1,
-						4
-					],
-					"dimmed": [1, 4]
-				},
-				{
-					"id": "inbox",
-					"type": "node",
-					"kind": "service",
-					"label": "Your inbox",
-					"steps": [
-						-1,
-						0,
-						1,
-						2,
-						3,
-						4
+						5,
+						6
 					],
 					"dimmed": [1]
 				},
 				{
-					"id": "owner",
+					"id": "list",
 					"type": "node",
-					"kind": "generic",
-					"label": "An owner",
+					"kind": "service",
+					"label": "GET /api/tickets",
 					"steps": [
 						-1,
 						0,
 						1,
 						2,
 						3,
-						4
+						4,
+						5,
+						6
 					],
-					"dimmed": [1, 3]
+					"dimmed": [6]
 				},
 				{
-					"id": "clock",
+					"id": "filter",
 					"type": "node",
-					"kind": "generic",
-					"label": "A clock",
+					"kind": "function",
+					"label": "Search and filter",
 					"steps": [
 						-1,
 						0,
 						1,
 						2,
 						3,
-						4
+						4,
+						5,
+						6
 					],
-					"dimmed": [1, 3]
+					"dimmed": [
+						3,
+						4,
+						6
+					]
 				},
 				{
-					"id": "top",
+					"id": "count",
 					"type": "node",
-					"kind": "generic",
-					"label": "Late goes on top",
+					"kind": "function",
+					"label": "Count the tabs",
 					"steps": [
 						-1,
 						0,
 						1,
 						2,
 						3,
-						4
+						4,
+						5,
+						6
 					],
-					"dimmed": [1, 2]
+					"dimmed": [4, 6]
 				},
 				{
-					"id": "owner->clock",
+					"id": "overdue",
+					"type": "node",
+					"kind": "function",
+					"label": "Work out overdue",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6
+					],
+					"dimmed": [3, 6]
+				},
+				{
+					"id": "sort",
+					"type": "node",
+					"kind": "function",
+					"label": "Sort",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6
+					],
+					"dimmed": [3, 6]
+				},
+				{
+					"id": "filter->count",
 					"type": "edge",
 					"kind": null,
-					"label": "An owner → A clock",
+					"label": "Search and filter → Count the tabs",
 					"steps": [
 						-1,
 						0,
 						1,
 						2,
 						3,
-						4
+						4,
+						5,
+						6
 					],
-					"dimmed": [1, 3]
+					"dimmed": [
+						3,
+						4,
+						6
+					]
 				},
 				{
-					"id": "clock->top",
+					"id": "filter->overdue",
 					"type": "edge",
 					"kind": null,
-					"label": "A clock → Late goes on top",
+					"label": "Search and filter → Work out overdue",
 					"steps": [
 						-1,
 						0,
 						1,
 						2,
 						3,
-						4
+						4,
+						5,
+						6
+					],
+					"dimmed": [
+						3,
+						4,
+						6
+					]
+				},
+				{
+					"id": "overdue->sort",
+					"type": "edge",
+					"kind": null,
+					"label": "Work out overdue → Sort",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6
+					],
+					"dimmed": [3, 6]
+				},
+				{
+					"id": "assign",
+					"type": "node",
+					"kind": "service",
+					"label": "POST …/assignee",
+					"steps": [
+						-1,
+						0,
+						1,
+						5,
+						6
+					],
+					"dimmed": [
+						0,
+						1,
+						5
+					]
+				},
+				{
+					"id": "inbox",
+					"type": "node",
+					"kind": "file",
+					"label": "data/inbox.json",
+					"steps": [
+						-1,
+						0,
+						1,
+						5,
+						6
+					],
+					"dimmed": [1, 5]
+				},
+				{
+					"id": "page->list",
+					"type": "edge",
+					"kind": null,
+					"label": "Inbox page → GET /api/tickets",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6
+					],
+					"dimmed": [
+						1,
+						3,
+						4,
+						6
+					]
+				},
+				{
+					"id": "page->assign",
+					"type": "edge",
+					"kind": null,
+					"label": "Inbox page → POST …/assignee",
+					"steps": [
+						-1,
+						0,
+						1,
+						5,
+						6
+					],
+					"dimmed": [
+						0,
+						1,
+						5
+					]
+				},
+				{
+					"id": "list->inbox",
+					"type": "edge",
+					"kind": null,
+					"label": "GET /api/tickets → data/inbox.json",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6
+					],
+					"dimmed": [
+						1,
+						3,
+						4,
+						5,
+						6
+					]
+				},
+				{
+					"id": "assign->inbox",
+					"type": "edge",
+					"kind": null,
+					"label": "POST …/assignee → data/inbox.json",
+					"steps": [
+						-1,
+						0,
+						1,
+						5,
+						6
+					],
+					"dimmed": [
+						0,
+						1,
+						5
+					]
+				}
+			]
+		}],
+		"knowledge": [{
+			"name": "landing/demos/support-inbox/knowledge.md",
+			"text": "# Hollow Oak Support: search, assignment and overdue tickets\n\nA real Claude Code thread (model Sonnet) added three features to Hollow Oak Support, the support inbox of Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. The company, its team, its customers and its tickets are invented; the inbox before the thread and the three messages were written by the recapp team for this demo. The thread itself is real and unedited: three messages from the person, the agent's work after each, in just under five minutes (19:21 to 19:26 UTC on November 28, 2026).\n\nThe show on this page is the recap of that thread, as the person who sent the messages would get it. The visitor is asked to imagine being the developer of Hollow Oak Support. The browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## The three messages, verbatim\n\n1. Hi! This is the support inbox we use at Hollow Oak Coffee. With twenty-something tickets it was fine, but we get more every week, and scrolling the whole list to find one is getting old. Could you add search and filters to the inbox? Search should find a ticket by its subject, the customer's name or email, or anything written in the conversation. Status as tabs above the list (All, Open, Pending, Solved) with how many tickets are in each, and priority as a dropdown next to the search. The counts should follow the search and the priority: if I search for \"refund\", the tabs should tell me how many refund tickets are open, pending and solved. Do the filtering on the server, not in the browser, the list will only get longer. And keep the search and the filters in the address, so I can send a teammate a link to exactly what I'm looking at, and reloading or going back doesn't lose it. If nothing matches, say so and offer a way to clear the filters. No new libraries, keep it as simple as the rest of the code, and please check that it actually works before you tell me it's done.\n2. Great, that's already much better. Next thing: right now nobody knows whose ticket is whose. On the ticket page, let us assign the ticket to someone on the team, or leave it unassigned. In the inbox, show who has each ticket, initials are fine. And give me a quick way to see only my tickets: \"Mine\" and \"Unassigned\" views with counts, like the status tabs, that work together with the search and the other filters and are kept in the address too. Save the assignment on the server, and refuse anyone who isn't on the team. Tickets someone on the team has already answered should start assigned to whoever answered last, the rest unassigned, and npm run reset should put it back that way. Check it, and don't leave the server running.\n3. Last one, and it's mostly on the server. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. I want the inbox to show when we've broken that promise. A ticket is overdue when it's open, the last message in it is from the customer, and they've been waiting longer than the limit for its priority, counted from that last message. Work it out on the server every time the list is asked for, don't store it, so it's always right. In the list, mark overdue tickets with how long the customer has been waiting, put them at the top, and add an \"Overdue\" filter with a count like the others. Once we reply, the mark should go away on its own. Check it with curl against the seed data, and don't leave the server running.\n\n## How the thread worked\n\n- The agent was told to check its work by starting the app (`npm start`) on its own port and calling it with curl, and to stop the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does in the app\n\n1. Opens the inbox: 24 tickets, the five overdue ones at the top.\n2. Searches \"refund\": 3 tickets; the tabs say Open 2, Pending 0, Solved 1.\n3. Picks Urgent, then the Open tab: 2 tickets, #1038 and #1054; the address is `?q=refund&status=open&priority=urgent`.\n4. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: \"Saved\".\n5. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.\n6. Clicks All tickets and points at the first overdue badge: #1038, \"Overdue · waiting 1 day\", owner Sam Patel (SP).\n7. Turns on the Overdue filter: 5 tickets.\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
+		}],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "2163889b",
+		"show": {
+			"presentation": { "points": [
+				{
+					"title": "Your cut",
+					"relatesTo": [],
+					"beats": [{
+						"kind": "say",
+						"text": "You design it. Claude Code changed three things in Maya's support inbox, and never once looked at a page.",
+						"action": "",
+						"find": "",
+						"role": "",
+						"query": "",
+						"value": ""
+					}, {
+						"kind": "say",
+						"text": "recapp did. Here's every new screen and state, live. Click any of them, and stop me to ask.",
+						"action": "",
+						"find": "",
+						"role": "",
+						"query": "",
+						"value": ""
+					}],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "",
+					"intro": true
+				},
+				{
+					"title": "What's new on screen",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "Four new pieces.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "show",
+							"text": "A search box with an urgency menu, and an empty state.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "Two rows of tabs, each with a count.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "show",
+							"text": "An owner, as initials in the list and a menu on the ticket.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 2
+						},
+						{
+							"kind": "show",
+							"text": "And a late mark: a red badge, a red tint, and the row goes on top.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 3
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "table",
+					"scene": {
+						"visual": {
+							"template": "table",
+							"data": {
+								"id": "new-on-screen",
+								"title": "What's new on screen",
+								"summary": "Every new piece of interface the three changes added, where it sits and the states it has.",
+								"tables": [{
+									"id": "pieces",
+									"label": "New on screen",
+									"columns": [
+										{
+											"id": "piece",
+											"label": "Piece"
+										},
+										{
+											"id": "where",
+											"label": "Where"
+										},
+										{
+											"id": "states",
+											"label": "States"
+										}
+									],
+									"rows": [
+										{
+											"id": "search",
+											"cells": {
+												"piece": "Search and urgency",
+												"where": "Above the list",
+												"states": "Empty, typed, no results"
+											},
+											"note": "A search box and an urgency dropdown. With no results, the list says No tickets match these filters and offers Clear filters."
+										},
+										{
+											"id": "tabs",
+											"cells": {
+												"piece": "Tabs with counts",
+												"where": "Two rows above the list",
+												"states": "Picked, zero"
+											},
+											"note": "All tickets, Mine, Unassigned and Overdue; then All, Open, Pending, Solved. Each tab shows how many tickets it would list."
+										},
+										{
+											"id": "owner",
+											"cells": {
+												"piece": "Owner",
+												"where": "List column, ticket page",
+												"states": "Initials, nobody, Saved"
+											},
+											"note": "Initials in a coloured circle in the list, a dash for nobody; an Assignee dropdown on the ticket page that says Saved."
+										},
+										{
+											"id": "late",
+											"cells": {
+												"piece": "Late mark",
+												"where": "After the subject",
+												"states": "Badge, red tint, on top"
+											},
+											"note": "A red badge such as Overdue · waiting 6 h after the subject, a faint red tint on the row, and late rows first."
+										}
+									]
+								}]
+							},
+							"steps": [
+								{ "focus": ["pieces#search"] },
+								{ "focus": ["pieces#tabs"] },
+								{ "focus": ["pieces#owner"] },
+								{
+									"focus": ["pieces#late"],
+									"callout": [{
+										"at": "pieces#late",
+										"text": "The only new colour"
+									}]
+								}
+							]
+						},
+						"stepMs": [
+							800,
+							800,
+							800,
+							800
+						]
+					}
+				},
+				{
+					"title": "See every state",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "do",
+							"text": "Here's the inbox, live. Not a video: click anything.",
+							"action": "goto",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "/",
+							"chip": "Live app · click anything"
+						},
+						{
+							"kind": "say",
+							"text": "Stop me any time, out loud or by typing. Ask why, ask me to show a state, or ask for a change.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"mic": true
+						},
+						{
+							"kind": "do",
+							"text": "The late rows sit on top.",
+							"action": "hover",
+							"find": "css",
+							"role": "",
+							"query": ".overdue-badge",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "Look at the third row: the badge cuts the subject short. Nobody saw that, because the agent never opened the page.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "The empty state: I search for espresso machine.",
+							"action": "fill",
+							"find": "placeholder",
+							"role": "",
+							"query": "Search subject, customer or conversation",
+							"value": "espresso machine"
+						},
+						{
+							"kind": "say",
+							"text": "One line, and a way out.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "Clear filters.",
+							"action": "click",
+							"find": "role",
+							"role": "button",
+							"query": "Clear filters",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "Now a ticket page.",
+							"action": "click",
+							"find": "role",
+							"role": "link",
+							"query": "#1054 Charged twice for my November box",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "The owner menu. I pick Lena.",
+							"action": "select",
+							"find": "label",
+							"role": "",
+							"query": "Assignee",
+							"value": "lena"
+						},
+						{
+							"kind": "say",
+							"text": "It saves at once and says Saved, in green, for a moment.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": ""
+				},
+				{
+					"title": "Screens and states",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "When a picture says it better, I draw one.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"chip": "Click any box to ask about it"
+						},
+						{
+							"kind": "show",
+							"text": "Two screens changed: the inbox, and the ticket page it opens.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "Inside the inbox: the search and tabs, the rows, and the empty state.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "show",
+							"text": "The rows are where it needs you: the late badge cuts long subjects.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 2
+						},
+						{
+							"kind": "show",
+							"text": "And under nine hundred pixels the Owner column disappears. Nobody has looked at that.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 3
+						},
+						{
+							"kind": "say",
+							"text": "This picture is live too. Click a box, or go inside it, and ask.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "flow",
+					"scene": {
+						"visual": {
+							"template": "flow",
+							"data": {
+								"id": "screens",
+								"title": "Two screens, their states",
+								"summary": "The inbox and the ticket page after the changes, what is on each, and the states a designer should check.",
+								"direction": "right",
+								"nodes": [
+									{
+										"id": "inbox",
+										"kind": "client",
+										"label": "Inbox",
+										"sublabel": "24 tickets",
+										"change": "changed",
+										"note": "The list of tickets with the search, the urgency menu, two rows of tabs and the Owner column.",
+										"inside": {
+											"direction": "right",
+											"nodes": [
+												{
+													"id": "filters",
+													"kind": "generic",
+													"label": "Search and tabs",
+													"sublabel": "counts follow the search",
+													"note": "The search box, the urgency menu and the tabs. The counts follow the search, so a tab shows what it would list."
+												},
+												{
+													"id": "rows",
+													"kind": "generic",
+													"label": "Rows",
+													"sublabel": "normal, late, picked",
+													"note": "A normal row; a late row with the red badge, the red tint and a red bar on the left; late rows first."
+												},
+												{
+													"id": "empty",
+													"kind": "generic",
+													"label": "Empty state",
+													"sublabel": "one line, Clear filters",
+													"note": "No tickets match these filters, with a Clear filters button."
+												}
+											],
+											"edges": [{
+												"from": "filters",
+												"to": "rows"
+											}, {
+												"from": "filters",
+												"to": "empty"
+											}]
+										}
+									},
+									{
+										"id": "ticket",
+										"kind": "client",
+										"label": "Ticket page",
+										"sublabel": "conversation and details",
+										"change": "changed",
+										"note": "The conversation, the reply box and the details, now with an Assignee menu that saves at once."
+									},
+									{
+										"id": "narrow",
+										"kind": "generic",
+										"label": "Under 900 px",
+										"sublabel": "Owner column hidden",
+										"note": "On narrow screens the Owner, Customer and Updated columns are hidden. Nobody has looked at it."
+									}
+								],
+								"edges": [
+									{
+										"from": "inbox",
+										"to": "ticket",
+										"label": "open a ticket"
+									},
+									{
+										"from": "ticket",
+										"to": "inbox",
+										"label": "back, Owner shows"
+									},
+									{
+										"from": "inbox",
+										"to": "narrow",
+										"style": "async"
+									}
+								]
+							},
+							"steps": [
+								{
+									"focus": ["inbox", "ticket"],
+									"send": [{
+										"path": ["inbox", "ticket"],
+										"label": "#1054",
+										"tone": "request"
+									}]
+								},
+								{
+									"open": "inbox",
+									"focus": [
+										"filters",
+										"rows",
+										"empty"
+									]
+								},
+								{
+									"camera": ["rows"],
+									"focus": ["rows"],
+									"set": { "rows": { "badge": "5 late" } },
+									"callout": [{
+										"at": "rows",
+										"text": "Badge cuts long subjects"
+									}]
+								},
+								{
+									"open": null,
+									"camera": "all",
+									"focus": ["narrow"],
+									"set": { "narrow": {
+										"status": "error",
+										"badge": "never seen"
+									} }
+								}
+							]
+						},
+						"stepMs": [
+							2400,
+							1600,
+							1600,
+							1600
+						]
+					}
+				},
+				{
+					"title": "Your call",
+					"relatesTo": [],
+					"beats": [{
+						"kind": "say",
+						"text": "Want the badge under the subject, or the owner shown on phones? Say it, and I'll pass it to the agent that built this.",
+						"action": "",
+						"find": "",
+						"role": "",
+						"query": "",
+						"value": "",
+						"mic": true
+					}, {
+						"kind": "say",
+						"text": "That's recapp.",
+						"action": "",
+						"find": "",
+						"role": "",
+						"query": "",
+						"value": "",
+						"outro": true
+					}],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": ""
+				}
+			] },
+			"timeline": {
+				"duration": 128969,
+				"viewport": {
+					"width": 1280,
+					"height": 800
+				},
+				"segments": [
+					{
+						"pointIndex": 0,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 0,
+						"end": 7425,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "6881c1a752ce72a88ec8d29dda8767695c03b42b9fd75f902a662d429df54857.wav",
+							"durationMs": 7175,
+							"words": [
+								{
+									"text": "You",
+									"startMs": 0,
+									"endMs": 378
+								},
+								{
+									"text": "design",
+									"startMs": 378,
+									"endMs": 755
+								},
+								{
+									"text": "it.",
+									"startMs": 755,
+									"endMs": 1133
+								},
+								{
+									"text": "Claude",
+									"startMs": 1133,
+									"endMs": 1511
+								},
+								{
+									"text": "Code",
+									"startMs": 1511,
+									"endMs": 1888
+								},
+								{
+									"text": "changed",
+									"startMs": 1888,
+									"endMs": 2266
+								},
+								{
+									"text": "three",
+									"startMs": 2266,
+									"endMs": 2643
+								},
+								{
+									"text": "things",
+									"startMs": 2643,
+									"endMs": 3021
+								},
+								{
+									"text": "in",
+									"startMs": 3021,
+									"endMs": 3399
+								},
+								{
+									"text": "Maya's",
+									"startMs": 3399,
+									"endMs": 3776
+								},
+								{
+									"text": "support",
+									"startMs": 3776,
+									"endMs": 4154
+								},
+								{
+									"text": "inbox,",
+									"startMs": 4154,
+									"endMs": 4532
+								},
+								{
+									"text": "and",
+									"startMs": 4532,
+									"endMs": 4909
+								},
+								{
+									"text": "never",
+									"startMs": 4909,
+									"endMs": 5287
+								},
+								{
+									"text": "once",
+									"startMs": 5287,
+									"endMs": 5664
+								},
+								{
+									"text": "looked",
+									"startMs": 5664,
+									"endMs": 6042
+								},
+								{
+									"text": "at",
+									"startMs": 6042,
+									"endMs": 6420
+								},
+								{
+									"text": "a",
+									"startMs": 6420,
+									"endMs": 6797
+								},
+								{
+									"text": "page.",
+									"startMs": 6797,
+									"endMs": 7175
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 0,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 7425,
+						"end": 13940,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "796954985ae0886d2fcd945954948c3537b7c46b6892735b4132daa2445191a6.wav",
+							"durationMs": 6265,
+							"words": [
+								{
+									"text": "recapp",
+									"startMs": 0,
+									"endMs": 348
+								},
+								{
+									"text": "did.",
+									"startMs": 348,
+									"endMs": 696
+								},
+								{
+									"text": "Here's",
+									"startMs": 696,
+									"endMs": 1044
+								},
+								{
+									"text": "every",
+									"startMs": 1044,
+									"endMs": 1392
+								},
+								{
+									"text": "new",
+									"startMs": 1392,
+									"endMs": 1740
+								},
+								{
+									"text": "screen",
+									"startMs": 1740,
+									"endMs": 2088
+								},
+								{
+									"text": "and",
+									"startMs": 2088,
+									"endMs": 2436
+								},
+								{
+									"text": "state,",
+									"startMs": 2436,
+									"endMs": 2784
+								},
+								{
+									"text": "live.",
+									"startMs": 2784,
+									"endMs": 3133
+								},
+								{
+									"text": "Click",
+									"startMs": 3133,
+									"endMs": 3481
+								},
+								{
+									"text": "any",
+									"startMs": 3481,
+									"endMs": 3829
+								},
+								{
+									"text": "of",
+									"startMs": 3829,
+									"endMs": 4177
+								},
+								{
+									"text": "them,",
+									"startMs": 4177,
+									"endMs": 4525
+								},
+								{
+									"text": "and",
+									"startMs": 4525,
+									"endMs": 4873
+								},
+								{
+									"text": "stop",
+									"startMs": 4873,
+									"endMs": 5221
+								},
+								{
+									"text": "me",
+									"startMs": 5221,
+									"endMs": 5569
+								},
+								{
+									"text": "to",
+									"startMs": 5569,
+									"endMs": 5917
+								},
+								{
+									"text": "ask.",
+									"startMs": 5917,
+									"endMs": 6265
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 15940,
+						"end": 17580,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": -1,
+						"clip": {
+							"file": "0f056ea0410a716cb54c883afc5dfa438e0a2aab61b9b2b97cc2b85774d7782b.wav",
+							"durationMs": 1390,
+							"words": [
+								{
+									"text": "Four",
+									"startMs": 0,
+									"endMs": 463
+								},
+								{
+									"text": "new",
+									"startMs": 463,
+									"endMs": 927
+								},
+								{
+									"text": "pieces.",
+									"startMs": 927,
+									"endMs": 1390
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 1,
+						"kind": "show",
+						"start": 17580,
+						"end": 21940,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "7102d9bb836ba3466ba6a11b7145df7b7ded3db5fb6c5ab7ca72cf41bc817440.wav",
+							"durationMs": 3860,
+							"words": [
+								{
+									"text": "A",
+									"startMs": 0,
+									"endMs": 351
+								},
+								{
+									"text": "search",
+									"startMs": 351,
+									"endMs": 702
+								},
+								{
+									"text": "box",
+									"startMs": 702,
+									"endMs": 1053
+								},
+								{
+									"text": "with",
+									"startMs": 1053,
+									"endMs": 1404
+								},
+								{
+									"text": "an",
+									"startMs": 1404,
+									"endMs": 1755
+								},
+								{
+									"text": "urgency",
+									"startMs": 1755,
+									"endMs": 2105
+								},
+								{
+									"text": "menu,",
+									"startMs": 2105,
+									"endMs": 2456
+								},
+								{
+									"text": "and",
+									"startMs": 2456,
+									"endMs": 2807
+								},
+								{
+									"text": "an",
+									"startMs": 2807,
+									"endMs": 3158
+								},
+								{
+									"text": "empty",
+									"startMs": 3158,
+									"endMs": 3509
+								},
+								{
+									"text": "state.",
+									"startMs": 3509,
+									"endMs": 3860
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 2,
+						"kind": "show",
+						"start": 21940,
+						"end": 25130,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "afed09d70033d1f559b707ac65e55ec51e6a6f143f0eb3700144d478ede7528f.wav",
+							"durationMs": 2690,
+							"words": [
+								{
+									"text": "Two",
+									"startMs": 0,
+									"endMs": 336
+								},
+								{
+									"text": "rows",
+									"startMs": 336,
+									"endMs": 673
+								},
+								{
+									"text": "of",
+									"startMs": 673,
+									"endMs": 1009
+								},
+								{
+									"text": "tabs,",
+									"startMs": 1009,
+									"endMs": 1345
+								},
+								{
+									"text": "each",
+									"startMs": 1345,
+									"endMs": 1681
+								},
+								{
+									"text": "with",
+									"startMs": 1681,
+									"endMs": 2018
+								},
+								{
+									"text": "a",
+									"startMs": 2018,
+									"endMs": 2354
+								},
+								{
+									"text": "count.",
+									"startMs": 2354,
+									"endMs": 2690
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 3,
+						"kind": "show",
+						"start": 25130,
+						"end": 29815,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 2,
+						"clip": {
+							"file": "d28cec3781ec1461e449b03994d3a53bfe06a329f6e4944664646a4abd2f39a5.wav",
+							"durationMs": 4185,
+							"words": [
+								{
+									"text": "An",
+									"startMs": 0,
+									"endMs": 322
+								},
+								{
+									"text": "owner,",
+									"startMs": 322,
+									"endMs": 644
+								},
+								{
+									"text": "as",
+									"startMs": 644,
+									"endMs": 966
+								},
+								{
+									"text": "initials",
+									"startMs": 966,
+									"endMs": 1288
+								},
+								{
+									"text": "in",
+									"startMs": 1288,
+									"endMs": 1610
+								},
+								{
+									"text": "the",
+									"startMs": 1610,
+									"endMs": 1932
+								},
+								{
+									"text": "list",
+									"startMs": 1932,
+									"endMs": 2253
+								},
+								{
+									"text": "and",
+									"startMs": 2253,
+									"endMs": 2575
+								},
+								{
+									"text": "a",
+									"startMs": 2575,
+									"endMs": 2897
+								},
+								{
+									"text": "menu",
+									"startMs": 2897,
+									"endMs": 3219
+								},
+								{
+									"text": "on",
+									"startMs": 3219,
+									"endMs": 3541
+								},
+								{
+									"text": "the",
+									"startMs": 3541,
+									"endMs": 3863
+								},
+								{
+									"text": "ticket.",
+									"startMs": 3863,
+									"endMs": 4185
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 4,
+						"kind": "show",
+						"start": 29815,
+						"end": 34955,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 3,
+						"clip": {
+							"file": "65aa4c04f9eb355cd3f7cd52f1d1e0e018cda8629f79562bad94d2481cb7be10.wav",
+							"durationMs": 4640,
+							"words": [
+								{
+									"text": "And",
+									"startMs": 0,
+									"endMs": 290
+								},
+								{
+									"text": "a",
+									"startMs": 290,
+									"endMs": 580
+								},
+								{
+									"text": "late",
+									"startMs": 580,
+									"endMs": 870
+								},
+								{
+									"text": "mark:",
+									"startMs": 870,
+									"endMs": 1160
+								},
+								{
+									"text": "a",
+									"startMs": 1160,
+									"endMs": 1450
+								},
+								{
+									"text": "red",
+									"startMs": 1450,
+									"endMs": 1740
+								},
+								{
+									"text": "badge,",
+									"startMs": 1740,
+									"endMs": 2030
+								},
+								{
+									"text": "a",
+									"startMs": 2030,
+									"endMs": 2320
+								},
+								{
+									"text": "red",
+									"startMs": 2320,
+									"endMs": 2610
+								},
+								{
+									"text": "tint,",
+									"startMs": 2610,
+									"endMs": 2900
+								},
+								{
+									"text": "and",
+									"startMs": 2900,
+									"endMs": 3190
+								},
+								{
+									"text": "the",
+									"startMs": 3190,
+									"endMs": 3480
+								},
+								{
+									"text": "row",
+									"startMs": 3480,
+									"endMs": 3770
+								},
+								{
+									"text": "goes",
+									"startMs": 3770,
+									"endMs": 4060
+								},
+								{
+									"text": "on",
+									"startMs": 4060,
+									"endMs": 4350
+								},
+								{
+									"text": "top.",
+									"startMs": 4350,
+									"endMs": 4640
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 0,
+						"kind": "do",
+						"start": 36955,
+						"end": 41185,
+						"snapshotId": 0,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "b914b1c04d78cb22c6b39466c32d85776e48fe686239c47139ab6cdc57735057.wav",
+							"durationMs": 3730,
+							"words": [
+								{
+									"text": "Here's",
+									"startMs": 0,
+									"endMs": 414
+								},
+								{
+									"text": "the",
+									"startMs": 414,
+									"endMs": 829
+								},
+								{
+									"text": "inbox,",
+									"startMs": 829,
+									"endMs": 1243
+								},
+								{
+									"text": "live.",
+									"startMs": 1243,
+									"endMs": 1658
+								},
+								{
+									"text": "Not",
+									"startMs": 1658,
+									"endMs": 2072
+								},
+								{
+									"text": "a",
+									"startMs": 2072,
+									"endMs": 2487
+								},
+								{
+									"text": "video:",
+									"startMs": 2487,
+									"endMs": 2901
+								},
+								{
+									"text": "click",
+									"startMs": 2901,
+									"endMs": 3316
+								},
+								{
+									"text": "anything.",
+									"startMs": 3316,
+									"endMs": 3730
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 41185,
+						"end": 47895,
+						"snapshotId": 0,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "334729efce91e7d5ca14ba906f8a372ef35e00ac7a25fb9e7768cb03019650a0.wav",
+							"durationMs": 6460,
+							"words": [
+								{
+									"text": "Stop",
+									"startMs": 0,
+									"endMs": 294
+								},
+								{
+									"text": "me",
+									"startMs": 294,
+									"endMs": 587
+								},
+								{
+									"text": "any",
+									"startMs": 587,
+									"endMs": 881
+								},
+								{
+									"text": "time,",
+									"startMs": 881,
+									"endMs": 1175
+								},
+								{
+									"text": "out",
+									"startMs": 1175,
+									"endMs": 1468
+								},
+								{
+									"text": "loud",
+									"startMs": 1468,
+									"endMs": 1762
+								},
+								{
+									"text": "or",
+									"startMs": 1762,
+									"endMs": 2055
+								},
+								{
+									"text": "by",
+									"startMs": 2055,
+									"endMs": 2349
+								},
+								{
+									"text": "typing.",
+									"startMs": 2349,
+									"endMs": 2643
+								},
+								{
+									"text": "Ask",
+									"startMs": 2643,
+									"endMs": 2936
+								},
+								{
+									"text": "why,",
+									"startMs": 2936,
+									"endMs": 3230
+								},
+								{
+									"text": "ask",
+									"startMs": 3230,
+									"endMs": 3524
+								},
+								{
+									"text": "me",
+									"startMs": 3524,
+									"endMs": 3817
+								},
+								{
+									"text": "to",
+									"startMs": 3817,
+									"endMs": 4111
+								},
+								{
+									"text": "show",
+									"startMs": 4111,
+									"endMs": 4405
+								},
+								{
+									"text": "a",
+									"startMs": 4405,
+									"endMs": 4698
+								},
+								{
+									"text": "state,",
+									"startMs": 4698,
+									"endMs": 4992
+								},
+								{
+									"text": "or",
+									"startMs": 4992,
+									"endMs": 5285
+								},
+								{
+									"text": "ask",
+									"startMs": 5285,
+									"endMs": 5579
+								},
+								{
+									"text": "for",
+									"startMs": 5579,
+									"endMs": 5873
+								},
+								{
+									"text": "a",
+									"startMs": 5873,
+									"endMs": 6166
+								},
+								{
+									"text": "change.",
+									"startMs": 6166,
+									"endMs": 6460
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 2,
+						"kind": "do",
+						"start": 47895,
+						"end": 51845,
+						"snapshotId": 1,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "695d35e6cf349d58eb81ac9b6069270b8a5c903d824046e26f83c203bbe81f59.wav",
+							"durationMs": 1975,
+							"words": [
+								{
+									"text": "The",
+									"startMs": 0,
+									"endMs": 329
+								},
+								{
+									"text": "late",
+									"startMs": 329,
+									"endMs": 658
+								},
+								{
+									"text": "rows",
+									"startMs": 658,
+									"endMs": 988
+								},
+								{
+									"text": "sit",
+									"startMs": 988,
+									"endMs": 1317
+								},
+								{
+									"text": "on",
+									"startMs": 1317,
+									"endMs": 1646
+								},
+								{
+									"text": "top.",
+									"startMs": 1646,
+									"endMs": 1975
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 3,
+						"kind": "say",
+						"start": 51845,
+						"end": 59855,
+						"snapshotId": 1,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "24e18ab055a5411bb0c55b7da4b4c88dddc8ac451c1b5782b2f3c4cd50eb7329.wav",
+							"durationMs": 7760,
+							"words": [
+								{
+									"text": "Look",
+									"startMs": 0,
+									"endMs": 370
+								},
+								{
+									"text": "at",
+									"startMs": 370,
+									"endMs": 739
+								},
+								{
+									"text": "the",
+									"startMs": 739,
+									"endMs": 1109
+								},
+								{
+									"text": "third",
+									"startMs": 1109,
+									"endMs": 1478
+								},
+								{
+									"text": "row:",
+									"startMs": 1478,
+									"endMs": 1848
+								},
+								{
+									"text": "the",
+									"startMs": 1848,
+									"endMs": 2217
+								},
+								{
+									"text": "badge",
+									"startMs": 2217,
+									"endMs": 2587
+								},
+								{
+									"text": "cuts",
+									"startMs": 2587,
+									"endMs": 2956
+								},
+								{
+									"text": "the",
+									"startMs": 2956,
+									"endMs": 3326
+								},
+								{
+									"text": "subject",
+									"startMs": 3326,
+									"endMs": 3695
+								},
+								{
+									"text": "short.",
+									"startMs": 3695,
+									"endMs": 4065
+								},
+								{
+									"text": "Nobody",
+									"startMs": 4065,
+									"endMs": 4434
+								},
+								{
+									"text": "saw",
+									"startMs": 4434,
+									"endMs": 4804
+								},
+								{
+									"text": "that,",
+									"startMs": 4804,
+									"endMs": 5173
+								},
+								{
+									"text": "because",
+									"startMs": 5173,
+									"endMs": 5543
+								},
+								{
+									"text": "the",
+									"startMs": 5543,
+									"endMs": 5912
+								},
+								{
+									"text": "agent",
+									"startMs": 5912,
+									"endMs": 6282
+								},
+								{
+									"text": "never",
+									"startMs": 6282,
+									"endMs": 6651
+								},
+								{
+									"text": "opened",
+									"startMs": 6651,
+									"endMs": 7021
+								},
+								{
+									"text": "the",
+									"startMs": 7021,
+									"endMs": 7390
+								},
+								{
+									"text": "page.",
+									"startMs": 7390,
+									"endMs": 7760
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 4,
+						"kind": "do",
+						"start": 59855,
+						"end": 65395,
+						"snapshotId": 2,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "6f5bc72ca8c38089130bccc918e0655bc500acb907631b2e7f8d816df712852d.wav",
+							"durationMs": 3405,
+							"words": [
+								{
+									"text": "The",
+									"startMs": 0,
+									"endMs": 426
+								},
+								{
+									"text": "empty",
+									"startMs": 426,
+									"endMs": 851
+								},
+								{
+									"text": "state:",
+									"startMs": 851,
+									"endMs": 1277
+								},
+								{
+									"text": "I",
+									"startMs": 1277,
+									"endMs": 1703
+								},
+								{
+									"text": "search",
+									"startMs": 1703,
+									"endMs": 2128
+								},
+								{
+									"text": "for",
+									"startMs": 2128,
+									"endMs": 2554
+								},
+								{
+									"text": "espresso",
+									"startMs": 2554,
+									"endMs": 2979
+								},
+								{
+									"text": "machine.",
+									"startMs": 2979,
+									"endMs": 3405
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 5,
+						"kind": "say",
+						"start": 65395,
+						"end": 67555,
+						"snapshotId": 2,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "f00b2e79d6db4fdbd726a5669cb6b00dc704f1b1da11d1e4486f0ff25a25648f.wav",
+							"durationMs": 1910,
+							"words": [
+								{
+									"text": "One",
+									"startMs": 0,
+									"endMs": 318
+								},
+								{
+									"text": "line,",
+									"startMs": 318,
+									"endMs": 637
+								},
+								{
+									"text": "and",
+									"startMs": 637,
+									"endMs": 955
+								},
+								{
+									"text": "a",
+									"startMs": 955,
+									"endMs": 1273
+								},
+								{
+									"text": "way",
+									"startMs": 1273,
+									"endMs": 1592
+								},
+								{
+									"text": "out.",
+									"startMs": 1592,
+									"endMs": 1910
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 6,
+						"kind": "do",
+						"start": 67555,
+						"end": 72505,
+						"snapshotId": 3,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "a9848196afc9f626e551321e62866ce28dea4270c52c8771cf3c197af3fe7418.wav",
+							"durationMs": 1260,
+							"words": [{
+								"text": "Clear",
+								"startMs": 0,
+								"endMs": 630
+							}, {
+								"text": "filters.",
+								"startMs": 630,
+								"endMs": 1260
+							}]
+						},
+						"scrolls": {
+							"toTarget": 0,
+							"toResult": 42
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 7,
+						"kind": "do",
+						"start": 72505,
+						"end": 77179,
+						"snapshotId": 4,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "e6ce514de3d7081cd60b3cfad1bfb696540ffcd22ccff49306aac33c78c524a3.wav",
+							"durationMs": 1520,
+							"words": [
+								{
+									"text": "Now",
+									"startMs": 0,
+									"endMs": 380
+								},
+								{
+									"text": "a",
+									"startMs": 380,
+									"endMs": 760
+								},
+								{
+									"text": "ticket",
+									"startMs": 760,
+									"endMs": 1140
+								},
+								{
+									"text": "page.",
+									"startMs": 1140,
+									"endMs": 1520
+								}
+							]
+						},
+						"scrolls": {
+							"toTarget": 324,
+							"toResult": 0
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 8,
+						"kind": "do",
+						"start": 77179,
+						"end": 81129,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "25de633f9a82e1c28ed946dffdf3077997e52ea70d5c2a10a2019985403838b9.wav",
+							"durationMs": 2170,
+							"words": [
+								{
+									"text": "The",
+									"startMs": 0,
+									"endMs": 362
+								},
+								{
+									"text": "owner",
+									"startMs": 362,
+									"endMs": 723
+								},
+								{
+									"text": "menu.",
+									"startMs": 723,
+									"endMs": 1085
+								},
+								{
+									"text": "I",
+									"startMs": 1085,
+									"endMs": 1447
+								},
+								{
+									"text": "pick",
+									"startMs": 1447,
+									"endMs": 1808
+								},
+								{
+									"text": "Lena.",
+									"startMs": 1808,
+									"endMs": 2170
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 9,
+						"kind": "say",
+						"start": 81129,
+						"end": 85369,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "8627d18e544a39f729533a88dfe823221e8eef7a47044cd73c56a6fdfadb0896.wav",
+							"durationMs": 3990,
+							"words": [
+								{
+									"text": "It",
+									"startMs": 0,
+									"endMs": 333
+								},
+								{
+									"text": "saves",
+									"startMs": 333,
+									"endMs": 665
+								},
+								{
+									"text": "at",
+									"startMs": 665,
+									"endMs": 998
+								},
+								{
+									"text": "once",
+									"startMs": 998,
+									"endMs": 1330
+								},
+								{
+									"text": "and",
+									"startMs": 1330,
+									"endMs": 1663
+								},
+								{
+									"text": "says",
+									"startMs": 1663,
+									"endMs": 1995
+								},
+								{
+									"text": "Saved,",
+									"startMs": 1995,
+									"endMs": 2328
+								},
+								{
+									"text": "in",
+									"startMs": 2328,
+									"endMs": 2660
+								},
+								{
+									"text": "green,",
+									"startMs": 2660,
+									"endMs": 2993
+								},
+								{
+									"text": "for",
+									"startMs": 2993,
+									"endMs": 3325
+								},
+								{
+									"text": "a",
+									"startMs": 3325,
+									"endMs": 3658
+								},
+								{
+									"text": "moment.",
+									"startMs": 3658,
+									"endMs": 3990
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 87369,
+						"end": 90699,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": -1,
+						"clip": {
+							"file": "6d8e68f230d9ac27dc00427d9d23fdacdd177987ea32880db2de810776e6cf26.wav",
+							"durationMs": 3080,
+							"words": [
+								{
+									"text": "When",
+									"startMs": 0,
+									"endMs": 342
+								},
+								{
+									"text": "a",
+									"startMs": 342,
+									"endMs": 684
+								},
+								{
+									"text": "picture",
+									"startMs": 684,
+									"endMs": 1027
+								},
+								{
+									"text": "says",
+									"startMs": 1027,
+									"endMs": 1369
+								},
+								{
+									"text": "it",
+									"startMs": 1369,
+									"endMs": 1711
+								},
+								{
+									"text": "better,",
+									"startMs": 1711,
+									"endMs": 2053
+								},
+								{
+									"text": "I",
+									"startMs": 2053,
+									"endMs": 2396
+								},
+								{
+									"text": "draw",
+									"startMs": 2396,
+									"endMs": 2738
+								},
+								{
+									"text": "one.",
+									"startMs": 2738,
+									"endMs": 3080
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 1,
+						"kind": "show",
+						"start": 90699,
+						"end": 95514,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "e0fd8fb467148e2ade4a9c744c79e63776782a366505a7964a79054b5103aa28.wav",
+							"durationMs": 4315,
+							"words": [
+								{
+									"text": "Two",
+									"startMs": 0,
+									"endMs": 392
+								},
+								{
+									"text": "screens",
+									"startMs": 392,
+									"endMs": 785
+								},
+								{
+									"text": "changed:",
+									"startMs": 785,
+									"endMs": 1177
+								},
+								{
+									"text": "the",
+									"startMs": 1177,
+									"endMs": 1569
+								},
+								{
+									"text": "inbox,",
+									"startMs": 1569,
+									"endMs": 1961
+								},
+								{
+									"text": "and",
+									"startMs": 1961,
+									"endMs": 2354
+								},
+								{
+									"text": "the",
+									"startMs": 2354,
+									"endMs": 2746
+								},
+								{
+									"text": "ticket",
+									"startMs": 2746,
+									"endMs": 3138
+								},
+								{
+									"text": "page",
+									"startMs": 3138,
+									"endMs": 3530
+								},
+								{
+									"text": "it",
+									"startMs": 3530,
+									"endMs": 3923
+								},
+								{
+									"text": "opens.",
+									"startMs": 3923,
+									"endMs": 4315
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 2,
+						"kind": "show",
+						"start": 95514,
+						"end": 100849,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "6366492417f74677078f04f42f53602fdde2bda5ddd1a3c1905fb94ec53c37af.wav",
+							"durationMs": 4835,
+							"words": [
+								{
+									"text": "Inside",
+									"startMs": 0,
+									"endMs": 372
+								},
+								{
+									"text": "the",
+									"startMs": 372,
+									"endMs": 744
+								},
+								{
+									"text": "inbox:",
+									"startMs": 744,
+									"endMs": 1116
+								},
+								{
+									"text": "the",
+									"startMs": 1116,
+									"endMs": 1488
+								},
+								{
+									"text": "search",
+									"startMs": 1488,
+									"endMs": 1860
+								},
+								{
+									"text": "and",
+									"startMs": 1860,
+									"endMs": 2232
+								},
+								{
+									"text": "tabs,",
+									"startMs": 2232,
+									"endMs": 2603
+								},
+								{
+									"text": "the",
+									"startMs": 2603,
+									"endMs": 2975
+								},
+								{
+									"text": "rows,",
+									"startMs": 2975,
+									"endMs": 3347
+								},
+								{
+									"text": "and",
+									"startMs": 3347,
+									"endMs": 3719
+								},
+								{
+									"text": "the",
+									"startMs": 3719,
+									"endMs": 4091
+								},
+								{
+									"text": "empty",
+									"startMs": 4091,
+									"endMs": 4463
+								},
+								{
+									"text": "state.",
+									"startMs": 4463,
+									"endMs": 4835
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 3,
+						"kind": "show",
+						"start": 100849,
+						"end": 106054,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 2,
+						"clip": {
+							"file": "27884bdde333764f7568dc6280ea59cd4d8dd6ad1eb0d18959f51c6fe14f18cd.wav",
+							"durationMs": 4705,
+							"words": [
+								{
+									"text": "The",
+									"startMs": 0,
+									"endMs": 362
+								},
+								{
+									"text": "rows",
+									"startMs": 362,
+									"endMs": 724
+								},
+								{
+									"text": "are",
+									"startMs": 724,
+									"endMs": 1086
+								},
+								{
+									"text": "where",
+									"startMs": 1086,
+									"endMs": 1448
+								},
+								{
+									"text": "it",
+									"startMs": 1448,
+									"endMs": 1810
+								},
+								{
+									"text": "needs",
+									"startMs": 1810,
+									"endMs": 2172
+								},
+								{
+									"text": "you:",
+									"startMs": 2172,
+									"endMs": 2533
+								},
+								{
+									"text": "the",
+									"startMs": 2533,
+									"endMs": 2895
+								},
+								{
+									"text": "late",
+									"startMs": 2895,
+									"endMs": 3257
+								},
+								{
+									"text": "badge",
+									"startMs": 3257,
+									"endMs": 3619
+								},
+								{
+									"text": "cuts",
+									"startMs": 3619,
+									"endMs": 3981
+								},
+								{
+									"text": "long",
+									"startMs": 3981,
+									"endMs": 4343
+								},
+								{
+									"text": "subjects.",
+									"startMs": 4343,
+									"endMs": 4705
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 4,
+						"kind": "show",
+						"start": 106054,
+						"end": 112429,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 3,
+						"clip": {
+							"file": "79f1b5f40fa985c99d1045c70460bf7ab12de7691efdf8961f91a9a02372e828.wav",
+							"durationMs": 5875,
+							"words": [
+								{
+									"text": "And",
+									"startMs": 0,
+									"endMs": 420
+								},
+								{
+									"text": "under",
+									"startMs": 420,
+									"endMs": 839
+								},
+								{
+									"text": "nine",
+									"startMs": 839,
+									"endMs": 1259
+								},
+								{
+									"text": "hundred",
+									"startMs": 1259,
+									"endMs": 1679
+								},
+								{
+									"text": "pixels",
+									"startMs": 1679,
+									"endMs": 2098
+								},
+								{
+									"text": "the",
+									"startMs": 2098,
+									"endMs": 2518
+								},
+								{
+									"text": "Owner",
+									"startMs": 2518,
+									"endMs": 2938
+								},
+								{
+									"text": "column",
+									"startMs": 2938,
+									"endMs": 3357
+								},
+								{
+									"text": "disappears.",
+									"startMs": 3357,
+									"endMs": 3777
+								},
+								{
+									"text": "Nobody",
+									"startMs": 3777,
+									"endMs": 4196
+								},
+								{
+									"text": "has",
+									"startMs": 4196,
+									"endMs": 4616
+								},
+								{
+									"text": "looked",
+									"startMs": 4616,
+									"endMs": 5036
+								},
+								{
+									"text": "at",
+									"startMs": 5036,
+									"endMs": 5455
+								},
+								{
+									"text": "that.",
+									"startMs": 5455,
+									"endMs": 5875
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 5,
+						"kind": "say",
+						"start": 112429,
+						"end": 117189,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 3,
+						"clip": {
+							"file": "e11de5d490da5d709201a0c0fdc84148d162ad15081168baceafb3c1af48f7f1.wav",
+							"durationMs": 4510,
+							"words": [
+								{
+									"text": "This",
+									"startMs": 0,
+									"endMs": 322
+								},
+								{
+									"text": "picture",
+									"startMs": 322,
+									"endMs": 644
+								},
+								{
+									"text": "is",
+									"startMs": 644,
+									"endMs": 966
+								},
+								{
+									"text": "live",
+									"startMs": 966,
+									"endMs": 1289
+								},
+								{
+									"text": "too.",
+									"startMs": 1289,
+									"endMs": 1611
+								},
+								{
+									"text": "Click",
+									"startMs": 1611,
+									"endMs": 1933
+								},
+								{
+									"text": "a",
+									"startMs": 1933,
+									"endMs": 2255
+								},
+								{
+									"text": "box,",
+									"startMs": 2255,
+									"endMs": 2577
+								},
+								{
+									"text": "or",
+									"startMs": 2577,
+									"endMs": 2899
+								},
+								{
+									"text": "go",
+									"startMs": 2899,
+									"endMs": 3221
+								},
+								{
+									"text": "inside",
+									"startMs": 3221,
+									"endMs": 3544
+								},
+								{
+									"text": "it,",
+									"startMs": 3544,
+									"endMs": 3866
+								},
+								{
+									"text": "and",
+									"startMs": 3866,
+									"endMs": 4188
+								},
+								{
+									"text": "ask.",
+									"startMs": 4188,
+									"endMs": 4510
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 119189,
+						"end": 127459,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "d8c8f471a2506f12d30e4e2a400c6b7978d53b8892efea23298409aaa3968ee7.wav",
+							"durationMs": 8020,
+							"words": [
+								{
+									"text": "Want",
+									"startMs": 0,
+									"endMs": 334
+								},
+								{
+									"text": "the",
+									"startMs": 334,
+									"endMs": 668
+								},
+								{
+									"text": "badge",
+									"startMs": 668,
+									"endMs": 1003
+								},
+								{
+									"text": "under",
+									"startMs": 1003,
+									"endMs": 1337
+								},
+								{
+									"text": "the",
+									"startMs": 1337,
+									"endMs": 1671
+								},
+								{
+									"text": "subject,",
+									"startMs": 1671,
+									"endMs": 2005
+								},
+								{
+									"text": "or",
+									"startMs": 2005,
+									"endMs": 2339
+								},
+								{
+									"text": "the",
+									"startMs": 2339,
+									"endMs": 2673
+								},
+								{
+									"text": "owner",
+									"startMs": 2673,
+									"endMs": 3008
+								},
+								{
+									"text": "shown",
+									"startMs": 3008,
+									"endMs": 3342
+								},
+								{
+									"text": "on",
+									"startMs": 3342,
+									"endMs": 3676
+								},
+								{
+									"text": "phones?",
+									"startMs": 3676,
+									"endMs": 4010
+								},
+								{
+									"text": "Say",
+									"startMs": 4010,
+									"endMs": 4344
+								},
+								{
+									"text": "it,",
+									"startMs": 4344,
+									"endMs": 4678
+								},
+								{
+									"text": "and",
+									"startMs": 4678,
+									"endMs": 5013
+								},
+								{
+									"text": "I'll",
+									"startMs": 5013,
+									"endMs": 5347
+								},
+								{
+									"text": "pass",
+									"startMs": 5347,
+									"endMs": 5681
+								},
+								{
+									"text": "it",
+									"startMs": 5681,
+									"endMs": 6015
+								},
+								{
+									"text": "to",
+									"startMs": 6015,
+									"endMs": 6349
+								},
+								{
+									"text": "the",
+									"startMs": 6349,
+									"endMs": 6683
+								},
+								{
+									"text": "agent",
+									"startMs": 6683,
+									"endMs": 7018
+								},
+								{
+									"text": "that",
+									"startMs": 7018,
+									"endMs": 7352
+								},
+								{
+									"text": "built",
+									"startMs": 7352,
+									"endMs": 7686
+								},
+								{
+									"text": "this.",
+									"startMs": 7686,
+									"endMs": 8020
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 127459,
+						"end": 128969,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "221d511a00253af449ded1260cfab867acb2a38cef1337e22cb511324ceb373b.wav",
+							"durationMs": 1260,
+							"words": [{
+								"text": "That's",
+								"startMs": 0,
+								"endMs": 630
+							}, {
+								"text": "recapp.",
+								"startMs": 630,
+								"endMs": 1260
+							}]
+						}
+					}
+				],
+				"points": [
+					{
+						"start": 0,
+						"end": 15940
+					},
+					{
+						"start": 15940,
+						"end": 36955
+					},
+					{
+						"start": 36955,
+						"end": 87369
+					},
+					{
+						"start": 87369,
+						"end": 119189
+					},
+					{
+						"start": 119189,
+						"end": 128969
+					}
+				]
+			},
+			"failures": [],
+			"snapshots": [
+				{
+					"id": 0,
+					"pointIndex": 2,
+					"beatIndex": 0,
+					"file": "0000.png",
+					"url": "http://127.0.0.1:39733/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 1,
+					"pointIndex": 2,
+					"beatIndex": 2,
+					"file": "0001.png",
+					"url": "http://127.0.0.1:39733/",
+					"status": 200,
+					"box": {
+						"x": 339.515625,
+						"y": 379.4375,
+						"width": 150.703125,
+						"height": 20
+					},
+					"before": {
+						"file": "0001-before.png",
+						"url": "http://127.0.0.1:39733/"
+					},
+					"scroll": null
+				},
+				{
+					"id": 2,
+					"pointIndex": 2,
+					"beatIndex": 4,
+					"file": "0002.png",
+					"url": "http://127.0.0.1:39733/?q=espresso+machine",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 164.6875,
+						"width": 1008,
+						"height": 42.5
+					},
+					"before": {
+						"file": "0002-before.png",
+						"url": "http://127.0.0.1:39733/"
+					},
+					"scroll": null
+				},
+				{
+					"id": 3,
+					"pointIndex": 2,
+					"beatIndex": 6,
+					"file": "0003.png",
+					"url": "http://127.0.0.1:39733/",
+					"status": 200,
+					"box": {
+						"x": 580.71875,
+						"y": 441.6875,
+						"width": 118.546875,
+						"height": 40.5
+					},
+					"before": {
+						"file": "0003-before.png",
+						"url": "http://127.0.0.1:39733/?q=espresso+machine"
+					},
+					"scroll": {
+						"from": 0,
+						"aim": 0,
+						"landed": 0,
+						"result": 42,
+						"before": null,
+						"after": {
+							"file": "0003-page.png",
+							"height": 2173
+						}
+					}
+				},
+				{
+					"id": 4,
+					"pointIndex": 2,
+					"beatIndex": 7,
+					"file": "0004.png",
+					"url": "http://127.0.0.1:39733/tickets/1054",
+					"status": 200,
+					"box": {
+						"x": 69,
+						"y": 364.1875,
+						"width": 1142,
+						"height": 72
+					},
+					"before": {
+						"file": "0004-before.png",
+						"url": "http://127.0.0.1:39733/"
+					},
+					"scroll": {
+						"from": 42,
+						"aim": 366,
+						"landed": 0,
+						"result": 0,
+						"before": {
+							"file": "0004-before-page.png",
+							"height": 2173
+						},
+						"after": null
+					}
+				},
+				{
+					"id": 5,
+					"pointIndex": 2,
+					"beatIndex": 8,
+					"file": "0005.png",
+					"url": "http://127.0.0.1:39733/tickets/1054",
+					"status": 200,
+					"box": {
+						"x": 1035,
+						"y": 328.1875,
+						"width": 156,
+						"height": 33
+					},
+					"before": {
+						"file": "0005-before.png",
+						"url": "http://127.0.0.1:39733/tickets/1054"
+					},
+					"scroll": null
+				}
+			]
+		},
+		"visuals": [{
+			"pointIndex": 1,
+			"title": "What's new on screen",
+			"template": "table",
+			"elements": [{
+				"id": "pieces",
+				"type": "table",
+				"kind": null,
+				"label": "New on screen",
+				"steps": [
+					-1,
+					0,
+					1,
+					2,
+					3
+				],
+				"dimmed": []
+			}]
+		}, {
+			"pointIndex": 3,
+			"title": "Screens and states",
+			"template": "flow",
+			"elements": [
+				{
+					"id": "inbox",
+					"type": "node",
+					"kind": "client",
+					"label": "Inbox",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3
+					],
+					"dimmed": [3]
+				},
+				{
+					"id": "filters",
+					"type": "node",
+					"kind": "generic",
+					"label": "Search and tabs",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3
+					],
+					"dimmed": [2, 3]
+				},
+				{
+					"id": "rows",
+					"type": "node",
+					"kind": "generic",
+					"label": "Rows",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3
+					],
+					"dimmed": [3]
+				},
+				{
+					"id": "empty",
+					"type": "node",
+					"kind": "generic",
+					"label": "Empty state",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3
+					],
+					"dimmed": [2, 3]
+				},
+				{
+					"id": "filters->rows",
+					"type": "edge",
+					"kind": null,
+					"label": "Search and tabs → Rows",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3
+					],
+					"dimmed": [2, 3]
+				},
+				{
+					"id": "filters->empty",
+					"type": "edge",
+					"kind": null,
+					"label": "Search and tabs → Empty state",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3
+					],
+					"dimmed": [2, 3]
+				},
+				{
+					"id": "ticket",
+					"type": "node",
+					"kind": "client",
+					"label": "Ticket page",
+					"steps": [
+						-1,
+						0,
+						3
+					],
+					"dimmed": [3]
+				},
+				{
+					"id": "narrow",
+					"type": "node",
+					"kind": "generic",
+					"label": "Under 900 px",
+					"steps": [
+						-1,
+						0,
+						3
+					],
+					"dimmed": [0]
+				},
+				{
+					"id": "inbox->ticket",
+					"type": "edge",
+					"kind": null,
+					"label": "open a ticket",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3
 					],
 					"dimmed": [
 						1,
@@ -37565,60 +44681,13 @@ var _landing_function_default = askHandler({
 					]
 				},
 				{
-					"id": "lost",
-					"type": "node",
-					"kind": "generic",
-					"label": "Lost in the list",
-					"steps": [1],
-					"dimmed": []
-				},
-				{
-					"id": "bank",
-					"type": "node",
-					"kind": "external",
-					"label": "Bank dispute",
-					"steps": [1],
-					"dimmed": []
-				},
-				{
-					"id": "refund",
-					"type": "node",
-					"kind": "external",
-					"label": "Refund",
+					"id": "ticket->inbox",
+					"type": "edge",
+					"kind": null,
+					"label": "back, Owner shows",
 					"steps": [
 						-1,
 						0,
-						1,
-						4
-					],
-					"dimmed": [0, 1]
-				},
-				{
-					"id": "priya->inbox",
-					"type": "edge",
-					"kind": null,
-					"label": "Priya → Your inbox",
-					"steps": [
-						-1,
-						0,
-						1,
-						2,
-						3,
-						4
-					],
-					"dimmed": [
-						1,
-						2,
-						3,
-						4
-					]
-				},
-				{
-					"id": "inbox->lost",
-					"type": "edge",
-					"kind": null,
-					"label": "Your inbox → Lost in the list",
-					"steps": [
 						1,
 						2,
 						3
@@ -37630,25 +44699,16 @@ var _landing_function_default = askHandler({
 					]
 				},
 				{
-					"id": "lost->bank",
+					"id": "inbox->narrow",
 					"type": "edge",
 					"kind": null,
-					"label": "Lost in the list → Bank dispute",
-					"steps": [1],
-					"dimmed": []
-				},
-				{
-					"id": "inbox->refund",
-					"type": "edge",
-					"kind": null,
-					"label": "Your inbox → Refund",
+					"label": "Inbox → Under 900 px",
 					"steps": [
 						-1,
 						0,
 						1,
 						2,
-						3,
-						4
+						3
 					],
 					"dimmed": [
 						0,
@@ -37658,33 +44718,6561 @@ var _landing_function_default = askHandler({
 					]
 				}
 			]
-		},
-		{
-			"pointIndex": 4,
-			"title": "Your decision",
-			"template": "table",
-			"elements": [{
-				"id": "clock",
-				"type": "table",
-				"kind": null,
-				"label": "A message on Friday, 11 pm",
-				"steps": [
-					-1,
-					0,
-					1
-				],
-				"dimmed": []
-			}]
+		}],
+		"knowledge": [{
+			"name": "landing/demos/founder-report/knowledge.md",
+			"text": "# Hollow Oak Support: Maya's report on three changes\n\nMaya Ortiz runs customer support at Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. She is not a developer: she cannot read code and cannot run the inbox on her laptop. She asked Claude Code, in the web interface, for three changes to the support inbox her team uses, and Claude Code answered each with pages of text. She then typed /recapp as her next message, and the show on this page is the recap she got: the founder's cut, a report in the words of her business, with the real app shown live. The company, its team, its customers and its tickets are invented for this demo; the work on the inbox is a real Claude Code thread (model Sonnet), the app is the one it left, and every step in the show ran in a real browser.\n\nrecapp is for anyone who hands work to a coding agent and gets a lot back. A founder like Maya gets a report: what she asked for, what she got, what is not finished and what needs her decision, and she can correct it by talking. A designer sees the result: the screens and their states. A developer can go inside: how it works, file by file. This show is Maya's cut, so it speaks in outcomes. When a visitor asks how it works inside, answer as you would a developer, with the details below.\n\nThe browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## How to answer on this page\n\n- The visitor is most likely not a developer. Answer in plain words about customers, the team and money first; give technical details (the server, the API, the files) only when asked how it works inside.\n- When the visitor wants to see something, show it on the live app with act_on_page rather than only describing it: for example open the late tickets, search for a customer, or open a ticket.\n- When the visitor asks for a change, such as pausing the clock at night and on weekends, or different answer times, note it in their list of changes and say that, in their own project, it would go to the agent that built this.\n\n## The three messages, as Maya sent them\n\n1. Hi! I run support at Hollow Oak Coffee, and I don't code, so please keep it simple for me. Our inbox has twenty-something tickets and it grows every week, and I scroll forever to find one. I want to find any ticket by typing anything I remember: the customer's name or email, the subject, or a word they wrote. Let me see open, waiting and solved tickets separately, with how many are in each, and only the urgent ones when I need to. If I send a teammate a link, they should see exactly what I'm looking at. If nothing matches, tell me and let me clear it. Please check it really works before you tell me it's done.\n2. Thank you, that's much better. Next: nobody knows whose ticket is whose, so some get answered twice and some never. Let us give each ticket to someone on the team or leave it with nobody, show in the list who has each one, and give me quick views of my tickets and of tickets nobody has, with counts. Only people on the team can get a ticket. Tickets someone already answered should start with whoever answered last.\n3. Last one. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. Right now nobody notices when we break that promise. Show me which tickets are late and how long the customer has been waiting, put them at the top, and let me see only the late ones with a count. Once we reply, the mark should go away by itself.\n\n## How the thread worked\n\n- The agent checked its work by starting the app (`npm start`) on its own port and calling it with curl, and stopped the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- The list was sorted by latest activity, newest first, with no owners and no clock. Nadia Petrova's refund for a broken grinder (#1038), waiting since her last message 40 hours earlier, was 19th of 24, below the first screen; Priya Raman's double charge (#1054) was first only because it was the newest, and would sink as new tickets came in.\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does\n\nThe show is Maya's report, about two and a half minutes long:\n\n1. An intro typed on black: what recapp is, Maya's story, and who recapp is for (founders get a report, designers the screens, developers the code).\n2. The report as a table: find any ticket fast (done), know whose ticket is whose (done), catch broken promises (done, with one gap: the red marks do not refresh by themselves), and one decision that is Maya's (do nights and weekends count?).\n3. The live inbox: types \"Priya\" in the search, opens #1054 (Priya Raman, charged $32 twice, nobody owns it) and gives it to Lena Fischer, who does billing (\"Saved\"); goes back to the inbox and turns on Overdue: 5 tickets, Nadia Petrova's refund (#1038) on top, which was 19th of 24 in the old list.\n4. A picture of Priya's $32: her ticket arrives; before the changes it had no owner, sank under newer tickets, and days later she would dispute the charge with her bank (a dispute takes the money back by force and costs the shop a fee); now it has an owner (Lena) and a clock (urgent: one hour, 25 minutes left), and if the hour is missed it jumps to the top in red; so Lena refunds her today and Priya stays a subscriber at $32 a month.\n5. Maya's decision as a table: a message on Friday at 11 pm is late at midnight if urgent and at 3 am on Saturday if high while the clock always runs; with office hours, 9 to 6 on weekdays, it would be late on Monday at 10 am and 1 pm. Her answer would go to the agent that built the inbox.\n\nThe variants of this page use the same story: one lets the visitor pick a role first (I build it, I design it, I run the business), one opens on the report, where each row plays its part of the show.\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
+		}],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
 		}
-	],
-	"knowledge": [{
-		"name": "landing/demos/founder-report/knowledge.md",
-		"text": "# Hollow Oak Support: Maya's report on three changes\n\nMaya Ortiz runs customer support at Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. She is not a developer: she cannot read code and cannot run the inbox on her laptop. She asked Claude Code, in the web interface, for three changes to the support inbox her team uses, and Claude Code answered each with pages of text. She then typed /recapp as her next message, and the show on this page is the recap she got: the founder's cut, a report in the words of her business, with the real app shown live. The company, its team, its customers and its tickets are invented for this demo; the work on the inbox is a real Claude Code thread (model Sonnet), the app is the one it left, and every step in the show ran in a real browser.\n\nrecapp is for anyone who hands work to a coding agent and gets a lot back. A founder like Maya gets a report: what she asked for, what she got, what is not finished and what needs her decision, and she can correct it by talking. A designer sees the result: the screens and their states. A developer can go inside: how it works, file by file. This show is Maya's cut, so it speaks in outcomes. When a visitor asks how it works inside, answer as you would a developer, with the details below.\n\nThe browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## How to answer on this page\n\n- The visitor is most likely not a developer. Answer in plain words about customers, the team and money first; give technical details (the server, the API, the files) only when asked how it works inside.\n- When the visitor wants to see something, show it on the live app with act_on_page rather than only describing it: for example open the late tickets, search for a customer, or open a ticket.\n- When the visitor asks for a change, such as pausing the clock at night and on weekends, or different answer times, note it in their list of changes and say that, in their own project, it would go to the agent that built this.\n\n## The three messages, as Maya sent them\n\n1. Hi! I run support at Hollow Oak Coffee, and I don't code, so please keep it simple for me. Our inbox has twenty-something tickets and it grows every week, and I scroll forever to find one. I want to find any ticket by typing anything I remember: the customer's name or email, the subject, or a word they wrote. Let me see open, waiting and solved tickets separately, with how many are in each, and only the urgent ones when I need to. If I send a teammate a link, they should see exactly what I'm looking at. If nothing matches, tell me and let me clear it. Please check it really works before you tell me it's done.\n2. Thank you, that's much better. Next: nobody knows whose ticket is whose, so some get answered twice and some never. Let us give each ticket to someone on the team or leave it with nobody, show in the list who has each one, and give me quick views of my tickets and of tickets nobody has, with counts. Only people on the team can get a ticket. Tickets someone already answered should start with whoever answered last.\n3. Last one. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. Right now nobody notices when we break that promise. Show me which tickets are late and how long the customer has been waiting, put them at the top, and let me see only the late ones with a count. Once we reply, the mark should go away by itself.\n\n## How the thread worked\n\n- The agent checked its work by starting the app (`npm start`) on its own port and calling it with curl, and stopped the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- The list was sorted by latest activity, newest first, with no owners and no clock. Nadia Petrova's refund for a broken grinder (#1038), waiting since her last message 40 hours earlier, was 19th of 24, below the first screen; Priya Raman's double charge (#1054) was first only because it was the newest, and would sink as new tickets came in.\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does in the app\n\n1. Opens the inbox: 24 tickets, the five overdue ones at the top.\n2. Searches \"refund\": 3 tickets; the tabs say Open 2, Pending 0, Solved 1.\n3. Picks Urgent, then the Open tab: 2 tickets, #1038 and #1054; the address is `?q=refund&status=open&priority=urgent`.\n4. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: \"Saved\".\n5. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.\n6. Clicks All tickets and points at the first overdue badge: #1038, \"Overdue · waiting 1 day\", owner Sam Patel (SP).\n7. Turns on the Overdue filter: 5 tickets.\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
-	}],
-	"voice": {
-		"voiceId": "SAz9YHcvj6GT2YYXdXww",
-		"model": "eleven_flash_v2_5",
-		"transcribeModel": "scribe_v3"
+	},
+	{
+		"recapId": "103628e1",
+		"show": {
+			"presentation": { "points": [
+				{
+					"title": "What recapp is",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "When AI builds software for you, recapp shows you what it built, live, and you can talk back.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "Maya can't code. She asked Claude Code, an AI, for three changes and got pages of text back.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "say",
+							"text": "Run the business? You get a report. Design it? The screens. Build it? The code.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "",
+					"intro": true,
+					"roles": [
+						{
+							"label": "I build it",
+							"demo": "a6326ef1"
+						},
+						{
+							"label": "I design it",
+							"demo": "2163889b"
+						},
+						{
+							"label": "I run the business",
+							"demo": null
+						}
+					]
+				},
+				{
+					"title": "Maya's report",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "Hi Maya, I'm recapp. I read the AI's pages of text, so you don't have to. Here's your report.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						},
+						{
+							"kind": "show",
+							"text": "Find any ticket fast: done.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "Know whose ticket is whose: done.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "show",
+							"text": "Catch broken promises: done, with one gap. A late ticket turns red only when you reload.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 2
+						},
+						{
+							"kind": "show",
+							"text": "And one decision is yours.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 3
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "table",
+					"scene": {
+						"visual": {
+							"template": "table",
+							"data": {
+								"id": "maya-requests",
+								"title": "Maya's report",
+								"summary": "What Maya asked Claude Code for, what she got, what is not finished and what needs her decision, in the words of her business.",
+								"tables": [{
+									"id": "requests",
+									"label": "Your requests",
+									"columns": [
+										{
+											"id": "asked",
+											"label": "You asked"
+										},
+										{
+											"id": "got",
+											"label": "What came back"
+										},
+										{
+											"id": "state",
+											"label": "Status"
+										}
+									],
+									"rows": [
+										{
+											"id": "find",
+											"cells": {
+												"asked": "Find any ticket fast",
+												"got": "One search box, tabs that count"
+											},
+											"note": "Message 1. Search by name, email, subject or anything written; open, pending and solved tabs with counts; an urgency filter; the link keeps what you see. Done."
+										},
+										{
+											"id": "owner",
+											"cells": {
+												"asked": "Know whose ticket is whose",
+												"got": "An owner on every ticket"
+											},
+											"note": "Message 2. An Assignee choice on each ticket, an Owner column, Mine and Unassigned views. Done; a bug found in testing was fixed."
+										},
+										{
+											"id": "late",
+											"cells": {
+												"asked": "Catch broken promises",
+												"got": "Late tickets on top, in red"
+											},
+											"note": "Message 3. Late tickets are marked with how long the customer has waited, go to the top and have their own view. Done."
+										}
+									]
+								}]
+							},
+							"steps": [
+								{
+									"apply": [{
+										"table": "requests",
+										"update": "find",
+										"cells": { "state": "Done" }
+									}],
+									"focus": ["requests#find"]
+								},
+								{
+									"apply": [{
+										"table": "requests",
+										"update": "owner",
+										"cells": { "state": "Done" }
+									}],
+									"focus": ["requests#owner"]
+								},
+								{
+									"apply": [{
+										"table": "requests",
+										"update": "late",
+										"cells": { "state": "Done, one gap" }
+									}],
+									"focus": ["requests#late"],
+									"callout": [{
+										"at": "requests#late",
+										"text": "Gap: turns red on reload"
+									}]
+								},
+								{
+									"apply": [{
+										"table": "requests",
+										"insert": {
+											"id": "decide",
+											"cells": {
+												"asked": "Your decision",
+												"got": "Do nights and weekends count?",
+												"state": "Ask me"
+											},
+											"note": "The promise clock counts every hour, nights and weekends included. Nobody said whether it should."
+										}
+									}],
+									"focus": ["requests#decide"]
+								}
+							]
+						},
+						"stepMs": [
+							800,
+							800,
+							800,
+							800
+						]
+					}
+				},
+				{
+					"title": "See it live",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "do",
+							"text": "To check an AI's work, you'd have to run it. You don't: I ran it. This is the real inbox, live.",
+							"action": "goto",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "/",
+							"chip": "Live app · click anything"
+						},
+						{
+							"kind": "say",
+							"text": "Not a video: click anything. Or stop me and ask, out loud or by typing.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"mic": true
+						},
+						{
+							"kind": "do",
+							"text": "First, any ticket in a second: I type Priya.",
+							"action": "fill",
+							"find": "placeholder",
+							"role": "",
+							"query": "Search subject, customer or conversation",
+							"value": "Priya"
+						},
+						{
+							"kind": "do",
+							"text": "Priya was charged thirty-two dollars twice, and nobody owns her ticket.",
+							"action": "click",
+							"find": "role",
+							"role": "link",
+							"query": "#1054 Charged twice for my November box",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "Second, owners: I give it to Lena, who does billing. Saved, for the whole team.",
+							"action": "select",
+							"find": "label",
+							"role": "",
+							"query": "Assignee",
+							"value": "lena"
+						},
+						{
+							"kind": "do",
+							"text": "Third, broken promises.",
+							"action": "click",
+							"find": "role",
+							"role": "link",
+							"query": "Back to inbox",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "Here they are: five customers waited past your promise.",
+							"action": "click",
+							"find": "role",
+							"role": "button",
+							"query": "Overdue",
+							"value": "",
+							"question": "Show me only the late ones."
+						},
+						{
+							"kind": "say",
+							"text": "She's waited longest: over a day for her refund, against a one-hour promise.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"question": "Why is Nadia on top?"
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": ""
+				},
+				{
+					"title": "Follow the money",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "What does it mean for your money? Follow Priya's thirty-two dollars.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"chip": "Click any box to ask about it"
+						},
+						{
+							"kind": "show",
+							"text": "Her ticket arrives.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "Before today, a ticket like hers had no owner and sank under newer ones. Days later, she'd dispute the charge with her bank.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "show",
+							"text": "She asks her bank for the money back. The bank takes it from you, adds a fee, and she rarely comes back.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 2,
+							"question": "What's a bank dispute?"
+						},
+						{
+							"kind": "show",
+							"text": "Now it has an owner, Lena, and a clock: urgent means one hour.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 3
+						},
+						{
+							"kind": "show",
+							"text": "Miss it, and it jumps to the top, in red.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 4
+						},
+						{
+							"kind": "show",
+							"text": "So Lena can refund her today, and Priya stays a customer.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 5
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "flow",
+					"scene": {
+						"visual": {
+							"template": "flow",
+							"data": {
+								"id": "priya-refund",
+								"title": "Priya's $32",
+								"summary": "What happens to a customer who was charged twice, from her ticket arriving to her refund: where it used to get lost, and what catches it now.",
+								"direction": "right",
+								"nodes": [
+									{
+										"id": "priya",
+										"kind": "user",
+										"label": "Priya",
+										"sublabel": "charged $32 twice",
+										"note": "Priya Raman, a subscriber. Her card was charged $32 twice for the November box, order HO-88213. Ticket #1054, urgent, 35 minutes ago."
+									},
+									{
+										"id": "inbox",
+										"kind": "service",
+										"label": "Your inbox",
+										"sublabel": "24 tickets",
+										"change": "changed",
+										"note": "The Hollow Oak support inbox after the three changes: every ticket has an owner, a promise clock and a place in the list by how late it is.",
+										"inside": {
+											"direction": "right",
+											"nodes": [
+												{
+													"id": "owner",
+													"kind": "generic",
+													"label": "An owner",
+													"sublabel": "Lena, billing",
+													"note": "Each ticket can be given to someone on the team. Priya's goes to Lena Fischer, who does billing."
+												},
+												{
+													"id": "clock",
+													"kind": "generic",
+													"label": "A clock",
+													"sublabel": "urgent: 1 hour",
+													"note": "The promise: urgent 1 hour, high 4 hours, normal a day, low two days, counted from the customer's last message.",
+													"data": {
+														"urgent": "1 hour",
+														"high": "4 hours",
+														"normal": "1 day",
+														"low": "2 days"
+													}
+												},
+												{
+													"id": "top",
+													"kind": "generic",
+													"label": "Late goes on top",
+													"sublabel": "red, with the wait",
+													"note": "A ticket past its promise goes to the top of the inbox with a red mark that says how long the customer has waited, until someone replies."
+												}
+											],
+											"edges": [{
+												"from": "owner",
+												"to": "clock"
+											}, {
+												"from": "clock",
+												"to": "top"
+											}]
+										}
+									},
+									{
+										"id": "lost",
+										"kind": "generic",
+										"label": "Lost in the list",
+										"sublabel": "no owner, no clock",
+										"note": "How it went before the changes: no owner, sorted by latest activity, so newer tickets pushed it down. Nadia's refund sank to 19th of 24 this way.",
+										"hidden": true
+									},
+									{
+										"id": "bank",
+										"kind": "external",
+										"label": "Bank dispute",
+										"sublabel": "$32 lost, plus a fee",
+										"note": "A customer who hears nothing about a double charge disputes it with the bank: the money goes back by force, the shop pays a dispute fee, and the customer usually leaves.",
+										"hidden": true
+									},
+									{
+										"id": "refund",
+										"kind": "external",
+										"label": "Refund",
+										"sublabel": "$32 back, she stays",
+										"note": "Lena refunds the second charge the same day, and a subscriber answered on time keeps her $32-a-month subscription."
+									}
+								],
+								"edges": [
+									{
+										"from": "priya",
+										"to": "inbox"
+									},
+									{
+										"from": "inbox",
+										"to": "lost",
+										"hidden": true
+									},
+									{
+										"from": "lost",
+										"to": "bank",
+										"hidden": true
+									},
+									{
+										"from": "inbox",
+										"to": "refund"
+									}
+								]
+							},
+							"steps": [
+								{
+									"focus": ["priya", "inbox"],
+									"send": [{
+										"path": ["priya", "inbox"],
+										"label": "$32 × 2",
+										"tone": "request"
+									}],
+									"set": { "inbox": { "badge": "#1054" } }
+								},
+								{
+									"show": [
+										"lost",
+										"bank",
+										"inbox->lost",
+										"lost->bank"
+									],
+									"focus": ["lost", "bank"],
+									"send": [{
+										"path": [
+											"inbox",
+											"lost",
+											"bank"
+										],
+										"label": "days later",
+										"tone": "error"
+									}],
+									"set": {
+										"lost": { "status": "error" },
+										"bank": { "status": "error" }
+									}
+								},
+								{
+									"focus": ["bank"],
+									"pulse": ["bank"],
+									"set": { "bank": { "badge": "you pay a fee" } }
+								},
+								{
+									"open": "inbox",
+									"camera": ["owner", "clock"],
+									"focus": ["owner", "clock"],
+									"set": {
+										"owner": {
+											"badge": "Lena",
+											"status": "ok"
+										},
+										"clock": {
+											"badge": "25 min left",
+											"status": "busy"
+										}
+									},
+									"send": [{
+										"path": ["owner", "clock"],
+										"label": "#1054",
+										"tone": "request"
+									}],
+									"callout": [{
+										"at": "clock",
+										"text": "Urgent 1 h · High 4 h · Normal 1 day · Low 2 days"
+									}]
+								},
+								{
+									"camera": ["clock", "top"],
+									"focus": ["top"],
+									"set": { "top": {
+										"badge": "if missed",
+										"status": "error"
+									} },
+									"send": [{
+										"path": ["clock", "top"],
+										"label": "late",
+										"tone": "error"
+									}]
+								},
+								{
+									"open": null,
+									"camera": "all",
+									"hide": [
+										"lost",
+										"bank",
+										"inbox->lost",
+										"lost->bank"
+									],
+									"focus": ["inbox", "refund"],
+									"send": [{
+										"path": ["inbox", "refund"],
+										"label": "$32 back",
+										"tone": "response"
+									}],
+									"set": { "refund": { "status": "ok" } }
+								}
+							]
+						},
+						"stepMs": [
+							2700,
+							5900,
+							800,
+							3500,
+							3500,
+							3500
+						]
+					}
+				},
+				{
+					"title": "Your decision",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "show",
+							"text": "One decision is yours. The clock never sleeps: an urgent message at eleven on Friday night is late by midnight.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "With office hours, it would be late on Monday at ten.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "say",
+							"text": "Which do you want? Just tell me.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"mic": true
+						},
+						{
+							"kind": "say",
+							"text": "Noted. In your project, that change goes to the agent that built this, and you get a new recap when it's done.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"question": "Pause the clock at night and on weekends."
+						},
+						{
+							"kind": "say",
+							"text": "That's recapp.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"outro": true
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "table",
+					"scene": {
+						"visual": {
+							"template": "table",
+							"data": {
+								"id": "promise-clock",
+								"title": "When is a ticket late?",
+								"summary": "The decision Maya has to make: whether the promise clock runs at night and on weekends, shown on a message that comes in on Friday at 11 pm.",
+								"tables": [{
+									"id": "clock",
+									"label": "A message on Friday, 11 pm",
+									"columns": [
+										{
+											"id": "msg",
+											"label": "Urgency"
+										},
+										{
+											"id": "now",
+											"label": "Clock always on (now)"
+										},
+										{
+											"id": "office",
+											"label": "Office hours, 9 to 6"
+										}
+									],
+									"rows": [{
+										"id": "urgent",
+										"cells": {
+											"msg": "Urgent, 1 hour",
+											"now": "Late at midnight"
+										},
+										"note": "Today the clock counts every hour, so an urgent message at 11 pm on Friday is late at midnight."
+									}, {
+										"id": "high",
+										"cells": {
+											"msg": "High, 4 hours",
+											"now": "Late Saturday, 3 am"
+										},
+										"note": "A high-urgency message at 11 pm on Friday is late at 3 am on Saturday."
+									}]
+								}]
+							},
+							"steps": [{ "focus": ["clock.now"] }, {
+								"apply": [{
+									"table": "clock",
+									"update": "urgent",
+									"cells": { "office": "Late Monday, 10 am" }
+								}, {
+									"table": "clock",
+									"update": "high",
+									"cells": { "office": "Late Monday, 1 pm" }
+								}],
+								"focus": ["clock.office"],
+								"callout": [{
+									"at": "clock.office",
+									"text": "Your answer goes to the agent that built this"
+								}]
+							}]
+						},
+						"stepMs": [800, 800]
+					}
+				}
+			] },
+			"timeline": {
+				"duration": 151740,
+				"viewport": {
+					"width": 1280,
+					"height": 800
+				},
+				"segments": [
+					{
+						"pointIndex": 0,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 0,
+						"end": 6645,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "d5c76da8acd3a32a23fceab82e643e9e52f565622b1f2b207b4acea82d2cb22c.wav",
+							"durationMs": 6395,
+							"words": [
+								{
+									"text": "When",
+									"startMs": 0,
+									"endMs": 355
+								},
+								{
+									"text": "AI",
+									"startMs": 355,
+									"endMs": 711
+								},
+								{
+									"text": "builds",
+									"startMs": 711,
+									"endMs": 1066
+								},
+								{
+									"text": "software",
+									"startMs": 1066,
+									"endMs": 1421
+								},
+								{
+									"text": "for",
+									"startMs": 1421,
+									"endMs": 1776
+								},
+								{
+									"text": "you,",
+									"startMs": 1776,
+									"endMs": 2132
+								},
+								{
+									"text": "recapp",
+									"startMs": 2132,
+									"endMs": 2487
+								},
+								{
+									"text": "shows",
+									"startMs": 2487,
+									"endMs": 2842
+								},
+								{
+									"text": "you",
+									"startMs": 2842,
+									"endMs": 3198
+								},
+								{
+									"text": "what",
+									"startMs": 3198,
+									"endMs": 3553
+								},
+								{
+									"text": "it",
+									"startMs": 3553,
+									"endMs": 3908
+								},
+								{
+									"text": "built,",
+									"startMs": 3908,
+									"endMs": 4263
+								},
+								{
+									"text": "live,",
+									"startMs": 4263,
+									"endMs": 4619
+								},
+								{
+									"text": "and",
+									"startMs": 4619,
+									"endMs": 4974
+								},
+								{
+									"text": "you",
+									"startMs": 4974,
+									"endMs": 5329
+								},
+								{
+									"text": "can",
+									"startMs": 5329,
+									"endMs": 5684
+								},
+								{
+									"text": "talk",
+									"startMs": 5684,
+									"endMs": 6040
+								},
+								{
+									"text": "back.",
+									"startMs": 6040,
+									"endMs": 6395
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 0,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 6645,
+						"end": 13225,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "05575430a6efe0a89a372cd463e9026ecf1d84e0c64a68027e881def321dd69f.wav",
+							"durationMs": 6330,
+							"words": [
+								{
+									"text": "Maya",
+									"startMs": 0,
+									"endMs": 352
+								},
+								{
+									"text": "can't",
+									"startMs": 352,
+									"endMs": 703
+								},
+								{
+									"text": "code.",
+									"startMs": 703,
+									"endMs": 1055
+								},
+								{
+									"text": "She",
+									"startMs": 1055,
+									"endMs": 1407
+								},
+								{
+									"text": "asked",
+									"startMs": 1407,
+									"endMs": 1758
+								},
+								{
+									"text": "Claude",
+									"startMs": 1758,
+									"endMs": 2110
+								},
+								{
+									"text": "Code,",
+									"startMs": 2110,
+									"endMs": 2462
+								},
+								{
+									"text": "an",
+									"startMs": 2462,
+									"endMs": 2813
+								},
+								{
+									"text": "AI,",
+									"startMs": 2813,
+									"endMs": 3165
+								},
+								{
+									"text": "for",
+									"startMs": 3165,
+									"endMs": 3517
+								},
+								{
+									"text": "three",
+									"startMs": 3517,
+									"endMs": 3868
+								},
+								{
+									"text": "changes",
+									"startMs": 3868,
+									"endMs": 4220
+								},
+								{
+									"text": "and",
+									"startMs": 4220,
+									"endMs": 4572
+								},
+								{
+									"text": "got",
+									"startMs": 4572,
+									"endMs": 4923
+								},
+								{
+									"text": "pages",
+									"startMs": 4923,
+									"endMs": 5275
+								},
+								{
+									"text": "of",
+									"startMs": 5275,
+									"endMs": 5627
+								},
+								{
+									"text": "text",
+									"startMs": 5627,
+									"endMs": 5978
+								},
+								{
+									"text": "back.",
+									"startMs": 5978,
+									"endMs": 6330
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 0,
+						"beatIndex": 2,
+						"kind": "say",
+						"start": 13225,
+						"end": 18960,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "0151bd4a65f631d0c63b72f01f054adbf8ea5f3943578b237f9ec82846b18977.wav",
+							"durationMs": 5485,
+							"words": [
+								{
+									"text": "Run",
+									"startMs": 0,
+									"endMs": 366
+								},
+								{
+									"text": "the",
+									"startMs": 366,
+									"endMs": 731
+								},
+								{
+									"text": "business?",
+									"startMs": 731,
+									"endMs": 1097
+								},
+								{
+									"text": "You",
+									"startMs": 1097,
+									"endMs": 1463
+								},
+								{
+									"text": "get",
+									"startMs": 1463,
+									"endMs": 1828
+								},
+								{
+									"text": "a",
+									"startMs": 1828,
+									"endMs": 2194
+								},
+								{
+									"text": "report.",
+									"startMs": 2194,
+									"endMs": 2560
+								},
+								{
+									"text": "Design",
+									"startMs": 2560,
+									"endMs": 2925
+								},
+								{
+									"text": "it?",
+									"startMs": 2925,
+									"endMs": 3291
+								},
+								{
+									"text": "The",
+									"startMs": 3291,
+									"endMs": 3657
+								},
+								{
+									"text": "screens.",
+									"startMs": 3657,
+									"endMs": 4022
+								},
+								{
+									"text": "Build",
+									"startMs": 4022,
+									"endMs": 4388
+								},
+								{
+									"text": "it?",
+									"startMs": 4388,
+									"endMs": 4754
+								},
+								{
+									"text": "The",
+									"startMs": 4754,
+									"endMs": 5119
+								},
+								{
+									"text": "code.",
+									"startMs": 5119,
+									"endMs": 5485
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 20960,
+						"end": 27605,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": -1,
+						"clip": {
+							"file": "e50774d3ad0a58be211b1faac73ec6ce44cd18f761dc645f43e192bb8ffbfd16.wav",
+							"durationMs": 6395,
+							"words": [
+								{
+									"text": "Hi",
+									"startMs": 0,
+									"endMs": 337
+								},
+								{
+									"text": "Maya,",
+									"startMs": 337,
+									"endMs": 673
+								},
+								{
+									"text": "I'm",
+									"startMs": 673,
+									"endMs": 1010
+								},
+								{
+									"text": "recapp.",
+									"startMs": 1010,
+									"endMs": 1346
+								},
+								{
+									"text": "I",
+									"startMs": 1346,
+									"endMs": 1683
+								},
+								{
+									"text": "read",
+									"startMs": 1683,
+									"endMs": 2019
+								},
+								{
+									"text": "the",
+									"startMs": 2019,
+									"endMs": 2356
+								},
+								{
+									"text": "AI's",
+									"startMs": 2356,
+									"endMs": 2693
+								},
+								{
+									"text": "pages",
+									"startMs": 2693,
+									"endMs": 3029
+								},
+								{
+									"text": "of",
+									"startMs": 3029,
+									"endMs": 3366
+								},
+								{
+									"text": "text,",
+									"startMs": 3366,
+									"endMs": 3702
+								},
+								{
+									"text": "so",
+									"startMs": 3702,
+									"endMs": 4039
+								},
+								{
+									"text": "you",
+									"startMs": 4039,
+									"endMs": 4376
+								},
+								{
+									"text": "don't",
+									"startMs": 4376,
+									"endMs": 4712
+								},
+								{
+									"text": "have",
+									"startMs": 4712,
+									"endMs": 5049
+								},
+								{
+									"text": "to.",
+									"startMs": 5049,
+									"endMs": 5385
+								},
+								{
+									"text": "Here's",
+									"startMs": 5385,
+									"endMs": 5722
+								},
+								{
+									"text": "your",
+									"startMs": 5722,
+									"endMs": 6058
+								},
+								{
+									"text": "report.",
+									"startMs": 6058,
+									"endMs": 6395
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 1,
+						"kind": "show",
+						"start": 27605,
+						"end": 30210,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "28811b7b450cdf82a2ae8a539070718c56260cc26f9a229ad9faf6e21104b065.wav",
+							"durationMs": 2105,
+							"words": [
+								{
+									"text": "Find",
+									"startMs": 0,
+									"endMs": 421
+								},
+								{
+									"text": "any",
+									"startMs": 421,
+									"endMs": 842
+								},
+								{
+									"text": "ticket",
+									"startMs": 842,
+									"endMs": 1263
+								},
+								{
+									"text": "fast:",
+									"startMs": 1263,
+									"endMs": 1684
+								},
+								{
+									"text": "done.",
+									"startMs": 1684,
+									"endMs": 2105
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 2,
+						"kind": "show",
+						"start": 30210,
+						"end": 33205,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "e5f2196d0d452e04d7a8bd9d2ff6c55141f0460a42c142a29d6a1b2fc89400a6.wav",
+							"durationMs": 2495,
+							"words": [
+								{
+									"text": "Know",
+									"startMs": 0,
+									"endMs": 416
+								},
+								{
+									"text": "whose",
+									"startMs": 416,
+									"endMs": 832
+								},
+								{
+									"text": "ticket",
+									"startMs": 832,
+									"endMs": 1248
+								},
+								{
+									"text": "is",
+									"startMs": 1248,
+									"endMs": 1663
+								},
+								{
+									"text": "whose:",
+									"startMs": 1663,
+									"endMs": 2079
+								},
+								{
+									"text": "done.",
+									"startMs": 2079,
+									"endMs": 2495
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 3,
+						"kind": "show",
+						"start": 33205,
+						"end": 39775,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 2,
+						"clip": {
+							"file": "393fe7e1b9e41fd231cab5446cb1ce01594c9f18d491f9f4076ce474bfd5780d.wav",
+							"durationMs": 6070,
+							"words": [
+								{
+									"text": "Catch",
+									"startMs": 0,
+									"endMs": 379
+								},
+								{
+									"text": "broken",
+									"startMs": 379,
+									"endMs": 759
+								},
+								{
+									"text": "promises:",
+									"startMs": 759,
+									"endMs": 1138
+								},
+								{
+									"text": "done,",
+									"startMs": 1138,
+									"endMs": 1518
+								},
+								{
+									"text": "with",
+									"startMs": 1518,
+									"endMs": 1897
+								},
+								{
+									"text": "one",
+									"startMs": 1897,
+									"endMs": 2276
+								},
+								{
+									"text": "gap.",
+									"startMs": 2276,
+									"endMs": 2656
+								},
+								{
+									"text": "A",
+									"startMs": 2656,
+									"endMs": 3035
+								},
+								{
+									"text": "late",
+									"startMs": 3035,
+									"endMs": 3414
+								},
+								{
+									"text": "ticket",
+									"startMs": 3414,
+									"endMs": 3794
+								},
+								{
+									"text": "turns",
+									"startMs": 3794,
+									"endMs": 4173
+								},
+								{
+									"text": "red",
+									"startMs": 4173,
+									"endMs": 4553
+								},
+								{
+									"text": "only",
+									"startMs": 4553,
+									"endMs": 4932
+								},
+								{
+									"text": "when",
+									"startMs": 4932,
+									"endMs": 5311
+								},
+								{
+									"text": "you",
+									"startMs": 5311,
+									"endMs": 5691
+								},
+								{
+									"text": "reload.",
+									"startMs": 5691,
+									"endMs": 6070
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 4,
+						"kind": "show",
+						"start": 39775,
+						"end": 42315,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 3,
+						"clip": {
+							"file": "0f9ffb38e3564beef4475a472be8cba0c00a60bea18671e311c8a51b56acb77f.wav",
+							"durationMs": 2040,
+							"words": [
+								{
+									"text": "And",
+									"startMs": 0,
+									"endMs": 408
+								},
+								{
+									"text": "one",
+									"startMs": 408,
+									"endMs": 816
+								},
+								{
+									"text": "decision",
+									"startMs": 816,
+									"endMs": 1224
+								},
+								{
+									"text": "is",
+									"startMs": 1224,
+									"endMs": 1632
+								},
+								{
+									"text": "yours.",
+									"startMs": 1632,
+									"endMs": 2040
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 0,
+						"kind": "do",
+						"start": 44315,
+						"end": 51340,
+						"snapshotId": 0,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "4a03a198ee98277f5b50b65ac1cff22f623de0c81f5a3915240b6e3c95b783d9.wav",
+							"durationMs": 6525,
+							"words": [
+								{
+									"text": "To",
+									"startMs": 0,
+									"endMs": 311
+								},
+								{
+									"text": "check",
+									"startMs": 311,
+									"endMs": 621
+								},
+								{
+									"text": "an",
+									"startMs": 621,
+									"endMs": 932
+								},
+								{
+									"text": "AI's",
+									"startMs": 932,
+									"endMs": 1243
+								},
+								{
+									"text": "work,",
+									"startMs": 1243,
+									"endMs": 1554
+								},
+								{
+									"text": "you'd",
+									"startMs": 1554,
+									"endMs": 1864
+								},
+								{
+									"text": "have",
+									"startMs": 1864,
+									"endMs": 2175
+								},
+								{
+									"text": "to",
+									"startMs": 2175,
+									"endMs": 2486
+								},
+								{
+									"text": "run",
+									"startMs": 2486,
+									"endMs": 2796
+								},
+								{
+									"text": "it.",
+									"startMs": 2796,
+									"endMs": 3107
+								},
+								{
+									"text": "You",
+									"startMs": 3107,
+									"endMs": 3418
+								},
+								{
+									"text": "don't:",
+									"startMs": 3418,
+									"endMs": 3729
+								},
+								{
+									"text": "I",
+									"startMs": 3729,
+									"endMs": 4039
+								},
+								{
+									"text": "ran",
+									"startMs": 4039,
+									"endMs": 4350
+								},
+								{
+									"text": "it.",
+									"startMs": 4350,
+									"endMs": 4661
+								},
+								{
+									"text": "This",
+									"startMs": 4661,
+									"endMs": 4971
+								},
+								{
+									"text": "is",
+									"startMs": 4971,
+									"endMs": 5282
+								},
+								{
+									"text": "the",
+									"startMs": 5282,
+									"endMs": 5593
+								},
+								{
+									"text": "real",
+									"startMs": 5593,
+									"endMs": 5904
+								},
+								{
+									"text": "inbox,",
+									"startMs": 5904,
+									"endMs": 6214
+								},
+								{
+									"text": "live.",
+									"startMs": 6214,
+									"endMs": 6525
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 51340,
+						"end": 56555,
+						"snapshotId": 0,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "fc3c64f879ef2495f1d7584387f1159cb5d7bc1c4a3e5ce59b7374bced157d53.wav",
+							"durationMs": 4965,
+							"words": [
+								{
+									"text": "Not",
+									"startMs": 0,
+									"endMs": 331
+								},
+								{
+									"text": "a",
+									"startMs": 331,
+									"endMs": 662
+								},
+								{
+									"text": "video:",
+									"startMs": 662,
+									"endMs": 993
+								},
+								{
+									"text": "click",
+									"startMs": 993,
+									"endMs": 1324
+								},
+								{
+									"text": "anything.",
+									"startMs": 1324,
+									"endMs": 1655
+								},
+								{
+									"text": "Or",
+									"startMs": 1655,
+									"endMs": 1986
+								},
+								{
+									"text": "stop",
+									"startMs": 1986,
+									"endMs": 2317
+								},
+								{
+									"text": "me",
+									"startMs": 2317,
+									"endMs": 2648
+								},
+								{
+									"text": "and",
+									"startMs": 2648,
+									"endMs": 2979
+								},
+								{
+									"text": "ask,",
+									"startMs": 2979,
+									"endMs": 3310
+								},
+								{
+									"text": "out",
+									"startMs": 3310,
+									"endMs": 3641
+								},
+								{
+									"text": "loud",
+									"startMs": 3641,
+									"endMs": 3972
+								},
+								{
+									"text": "or",
+									"startMs": 3972,
+									"endMs": 4303
+								},
+								{
+									"text": "by",
+									"startMs": 4303,
+									"endMs": 4634
+								},
+								{
+									"text": "typing.",
+									"startMs": 4634,
+									"endMs": 4965
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 2,
+						"kind": "do",
+						"start": 56555,
+						"end": 60885,
+						"snapshotId": 1,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "20189457bd49fa879f029b124f5bda39ad5c538480c73639bfc58c70acffb626.wav",
+							"durationMs": 3210,
+							"words": [
+								{
+									"text": "First,",
+									"startMs": 0,
+									"endMs": 357
+								},
+								{
+									"text": "any",
+									"startMs": 357,
+									"endMs": 713
+								},
+								{
+									"text": "ticket",
+									"startMs": 713,
+									"endMs": 1070
+								},
+								{
+									"text": "in",
+									"startMs": 1070,
+									"endMs": 1427
+								},
+								{
+									"text": "a",
+									"startMs": 1427,
+									"endMs": 1783
+								},
+								{
+									"text": "second:",
+									"startMs": 1783,
+									"endMs": 2140
+								},
+								{
+									"text": "I",
+									"startMs": 2140,
+									"endMs": 2497
+								},
+								{
+									"text": "type",
+									"startMs": 2497,
+									"endMs": 2853
+								},
+								{
+									"text": "Priya.",
+									"startMs": 2853,
+									"endMs": 3210
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 3,
+						"kind": "do",
+						"start": 60885,
+						"end": 66350,
+						"snapshotId": 2,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "d1559326b17504b3a5c10ee2f9070030b16d879170531e8d63a7d2a5b88f7823.wav",
+							"durationMs": 4965,
+							"words": [
+								{
+									"text": "Priya",
+									"startMs": 0,
+									"endMs": 451
+								},
+								{
+									"text": "was",
+									"startMs": 451,
+									"endMs": 903
+								},
+								{
+									"text": "charged",
+									"startMs": 903,
+									"endMs": 1354
+								},
+								{
+									"text": "thirty-two",
+									"startMs": 1354,
+									"endMs": 1805
+								},
+								{
+									"text": "dollars",
+									"startMs": 1805,
+									"endMs": 2257
+								},
+								{
+									"text": "twice,",
+									"startMs": 2257,
+									"endMs": 2708
+								},
+								{
+									"text": "and",
+									"startMs": 2708,
+									"endMs": 3160
+								},
+								{
+									"text": "nobody",
+									"startMs": 3160,
+									"endMs": 3611
+								},
+								{
+									"text": "owns",
+									"startMs": 3611,
+									"endMs": 4062
+								},
+								{
+									"text": "her",
+									"startMs": 4062,
+									"endMs": 4514
+								},
+								{
+									"text": "ticket.",
+									"startMs": 4514,
+									"endMs": 4965
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 4,
+						"kind": "do",
+						"start": 66350,
+						"end": 72335,
+						"snapshotId": 3,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "21fcf5be19f2b58e9e6a74f82132cad044e8b60257a77bfffd724378141537e7.wav",
+							"durationMs": 5485,
+							"words": [
+								{
+									"text": "Second,",
+									"startMs": 0,
+									"endMs": 366
+								},
+								{
+									"text": "owners:",
+									"startMs": 366,
+									"endMs": 731
+								},
+								{
+									"text": "I",
+									"startMs": 731,
+									"endMs": 1097
+								},
+								{
+									"text": "give",
+									"startMs": 1097,
+									"endMs": 1463
+								},
+								{
+									"text": "it",
+									"startMs": 1463,
+									"endMs": 1828
+								},
+								{
+									"text": "to",
+									"startMs": 1828,
+									"endMs": 2194
+								},
+								{
+									"text": "Lena,",
+									"startMs": 2194,
+									"endMs": 2560
+								},
+								{
+									"text": "who",
+									"startMs": 2560,
+									"endMs": 2925
+								},
+								{
+									"text": "does",
+									"startMs": 2925,
+									"endMs": 3291
+								},
+								{
+									"text": "billing.",
+									"startMs": 3291,
+									"endMs": 3657
+								},
+								{
+									"text": "Saved,",
+									"startMs": 3657,
+									"endMs": 4022
+								},
+								{
+									"text": "for",
+									"startMs": 4022,
+									"endMs": 4388
+								},
+								{
+									"text": "the",
+									"startMs": 4388,
+									"endMs": 4754
+								},
+								{
+									"text": "whole",
+									"startMs": 4754,
+									"endMs": 5119
+								},
+								{
+									"text": "team.",
+									"startMs": 5119,
+									"endMs": 5485
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 5,
+						"kind": "do",
+						"start": 72335,
+						"end": 76285,
+						"snapshotId": 4,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "e9e45c3c62d3224e23c818241981c5966fef039fdfe751e709d545f8c492aa2e.wav",
+							"durationMs": 1845,
+							"words": [
+								{
+									"text": "Third,",
+									"startMs": 0,
+									"endMs": 615
+								},
+								{
+									"text": "broken",
+									"startMs": 615,
+									"endMs": 1230
+								},
+								{
+									"text": "promises.",
+									"startMs": 1230,
+									"endMs": 1845
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 6,
+						"kind": "do",
+						"start": 76285,
+						"end": 80710,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "bdf709dd864d52b375b551ca1fd04dd2a39691edb4210935bc8d47808eaf6f40.wav",
+							"durationMs": 3925,
+							"words": [
+								{
+									"text": "Here",
+									"startMs": 0,
+									"endMs": 436
+								},
+								{
+									"text": "they",
+									"startMs": 436,
+									"endMs": 872
+								},
+								{
+									"text": "are:",
+									"startMs": 872,
+									"endMs": 1308
+								},
+								{
+									"text": "five",
+									"startMs": 1308,
+									"endMs": 1744
+								},
+								{
+									"text": "customers",
+									"startMs": 1744,
+									"endMs": 2181
+								},
+								{
+									"text": "waited",
+									"startMs": 2181,
+									"endMs": 2617
+								},
+								{
+									"text": "past",
+									"startMs": 2617,
+									"endMs": 3053
+								},
+								{
+									"text": "your",
+									"startMs": 3053,
+									"endMs": 3489
+								},
+								{
+									"text": "promise.",
+									"startMs": 3489,
+									"endMs": 3925
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 7,
+						"kind": "say",
+						"start": 80710,
+						"end": 86250,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "fd9621269fe8a3d43c1780d6c1ee6f2a5b7701f3761746546bcb258e93479888.wav",
+							"durationMs": 5290,
+							"words": [
+								{
+									"text": "She's",
+									"startMs": 0,
+									"endMs": 407
+								},
+								{
+									"text": "waited",
+									"startMs": 407,
+									"endMs": 814
+								},
+								{
+									"text": "longest:",
+									"startMs": 814,
+									"endMs": 1221
+								},
+								{
+									"text": "over",
+									"startMs": 1221,
+									"endMs": 1628
+								},
+								{
+									"text": "a",
+									"startMs": 1628,
+									"endMs": 2035
+								},
+								{
+									"text": "day",
+									"startMs": 2035,
+									"endMs": 2442
+								},
+								{
+									"text": "for",
+									"startMs": 2442,
+									"endMs": 2848
+								},
+								{
+									"text": "her",
+									"startMs": 2848,
+									"endMs": 3255
+								},
+								{
+									"text": "refund,",
+									"startMs": 3255,
+									"endMs": 3662
+								},
+								{
+									"text": "against",
+									"startMs": 3662,
+									"endMs": 4069
+								},
+								{
+									"text": "a",
+									"startMs": 4069,
+									"endMs": 4476
+								},
+								{
+									"text": "one-hour",
+									"startMs": 4476,
+									"endMs": 4883
+								},
+								{
+									"text": "promise.",
+									"startMs": 4883,
+									"endMs": 5290
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 88250,
+						"end": 93270,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": -1,
+						"clip": {
+							"file": "cc45d9c3c38925a43a96cc3fd45b8aa6a16fd526f520db034d696d5fdfe5e0bf.wav",
+							"durationMs": 4770,
+							"words": [
+								{
+									"text": "What",
+									"startMs": 0,
+									"endMs": 434
+								},
+								{
+									"text": "does",
+									"startMs": 434,
+									"endMs": 867
+								},
+								{
+									"text": "it",
+									"startMs": 867,
+									"endMs": 1301
+								},
+								{
+									"text": "mean",
+									"startMs": 1301,
+									"endMs": 1735
+								},
+								{
+									"text": "for",
+									"startMs": 1735,
+									"endMs": 2168
+								},
+								{
+									"text": "your",
+									"startMs": 2168,
+									"endMs": 2602
+								},
+								{
+									"text": "money?",
+									"startMs": 2602,
+									"endMs": 3035
+								},
+								{
+									"text": "Follow",
+									"startMs": 3035,
+									"endMs": 3469
+								},
+								{
+									"text": "Priya's",
+									"startMs": 3469,
+									"endMs": 3903
+								},
+								{
+									"text": "thirty-two",
+									"startMs": 3903,
+									"endMs": 4336
+								},
+								{
+									"text": "dollars.",
+									"startMs": 4336,
+									"endMs": 4770
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 1,
+						"kind": "show",
+						"start": 93270,
+						"end": 95970,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "a142e9b2567cef1677588111f0ef948716f70377df7a18e1772d85296eb7cfa9.wav",
+							"durationMs": 1585,
+							"words": [
+								{
+									"text": "Her",
+									"startMs": 0,
+									"endMs": 528
+								},
+								{
+									"text": "ticket",
+									"startMs": 528,
+									"endMs": 1057
+								},
+								{
+									"text": "arrives.",
+									"startMs": 1057,
+									"endMs": 1585
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 2,
+						"kind": "show",
+						"start": 95970,
+						"end": 104880,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "1cfb434f77aebb2b5341a3fa139bd4ac3f84c923917cc464bc027b536405037f.wav",
+							"durationMs": 8410,
+							"words": [
+								{
+									"text": "Before",
+									"startMs": 0,
+									"endMs": 366
+								},
+								{
+									"text": "today,",
+									"startMs": 366,
+									"endMs": 731
+								},
+								{
+									"text": "a",
+									"startMs": 731,
+									"endMs": 1097
+								},
+								{
+									"text": "ticket",
+									"startMs": 1097,
+									"endMs": 1463
+								},
+								{
+									"text": "like",
+									"startMs": 1463,
+									"endMs": 1828
+								},
+								{
+									"text": "hers",
+									"startMs": 1828,
+									"endMs": 2194
+								},
+								{
+									"text": "had",
+									"startMs": 2194,
+									"endMs": 2560
+								},
+								{
+									"text": "no",
+									"startMs": 2560,
+									"endMs": 2925
+								},
+								{
+									"text": "owner",
+									"startMs": 2925,
+									"endMs": 3291
+								},
+								{
+									"text": "and",
+									"startMs": 3291,
+									"endMs": 3657
+								},
+								{
+									"text": "sank",
+									"startMs": 3657,
+									"endMs": 4022
+								},
+								{
+									"text": "under",
+									"startMs": 4022,
+									"endMs": 4388
+								},
+								{
+									"text": "newer",
+									"startMs": 4388,
+									"endMs": 4753
+								},
+								{
+									"text": "ones.",
+									"startMs": 4753,
+									"endMs": 5119
+								},
+								{
+									"text": "Days",
+									"startMs": 5119,
+									"endMs": 5485
+								},
+								{
+									"text": "later,",
+									"startMs": 5485,
+									"endMs": 5850
+								},
+								{
+									"text": "she'd",
+									"startMs": 5850,
+									"endMs": 6216
+								},
+								{
+									"text": "dispute",
+									"startMs": 6216,
+									"endMs": 6582
+								},
+								{
+									"text": "the",
+									"startMs": 6582,
+									"endMs": 6947
+								},
+								{
+									"text": "charge",
+									"startMs": 6947,
+									"endMs": 7313
+								},
+								{
+									"text": "with",
+									"startMs": 7313,
+									"endMs": 7679
+								},
+								{
+									"text": "her",
+									"startMs": 7679,
+									"endMs": 8044
+								},
+								{
+									"text": "bank.",
+									"startMs": 8044,
+									"endMs": 8410
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 3,
+						"kind": "show",
+						"start": 104880,
+						"end": 112490,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 2,
+						"clip": {
+							"file": "b5e282113cec162d355a144aaa97fd1cf28a81bd73da7a419276d6cc3aba9064.wav",
+							"durationMs": 7110,
+							"words": [
+								{
+									"text": "She",
+									"startMs": 0,
+									"endMs": 323
+								},
+								{
+									"text": "asks",
+									"startMs": 323,
+									"endMs": 646
+								},
+								{
+									"text": "her",
+									"startMs": 646,
+									"endMs": 970
+								},
+								{
+									"text": "bank",
+									"startMs": 970,
+									"endMs": 1293
+								},
+								{
+									"text": "for",
+									"startMs": 1293,
+									"endMs": 1616
+								},
+								{
+									"text": "the",
+									"startMs": 1616,
+									"endMs": 1939
+								},
+								{
+									"text": "money",
+									"startMs": 1939,
+									"endMs": 2262
+								},
+								{
+									"text": "back.",
+									"startMs": 2262,
+									"endMs": 2585
+								},
+								{
+									"text": "The",
+									"startMs": 2585,
+									"endMs": 2909
+								},
+								{
+									"text": "bank",
+									"startMs": 2909,
+									"endMs": 3232
+								},
+								{
+									"text": "takes",
+									"startMs": 3232,
+									"endMs": 3555
+								},
+								{
+									"text": "it",
+									"startMs": 3555,
+									"endMs": 3878
+								},
+								{
+									"text": "from",
+									"startMs": 3878,
+									"endMs": 4201
+								},
+								{
+									"text": "you,",
+									"startMs": 4201,
+									"endMs": 4525
+								},
+								{
+									"text": "adds",
+									"startMs": 4525,
+									"endMs": 4848
+								},
+								{
+									"text": "a",
+									"startMs": 4848,
+									"endMs": 5171
+								},
+								{
+									"text": "fee,",
+									"startMs": 5171,
+									"endMs": 5494
+								},
+								{
+									"text": "and",
+									"startMs": 5494,
+									"endMs": 5817
+								},
+								{
+									"text": "she",
+									"startMs": 5817,
+									"endMs": 6140
+								},
+								{
+									"text": "rarely",
+									"startMs": 6140,
+									"endMs": 6464
+								},
+								{
+									"text": "comes",
+									"startMs": 6464,
+									"endMs": 6787
+								},
+								{
+									"text": "back.",
+									"startMs": 6787,
+									"endMs": 7110
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 4,
+						"kind": "show",
+						"start": 112490,
+						"end": 117370,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 3,
+						"clip": {
+							"file": "d96f76562860d69eabdecf52792b62b5d03bc5fb89626eb8b457af1890cbad55.wav",
+							"durationMs": 4380,
+							"words": [
+								{
+									"text": "Now",
+									"startMs": 0,
+									"endMs": 337
+								},
+								{
+									"text": "it",
+									"startMs": 337,
+									"endMs": 674
+								},
+								{
+									"text": "has",
+									"startMs": 674,
+									"endMs": 1011
+								},
+								{
+									"text": "an",
+									"startMs": 1011,
+									"endMs": 1348
+								},
+								{
+									"text": "owner,",
+									"startMs": 1348,
+									"endMs": 1685
+								},
+								{
+									"text": "Lena,",
+									"startMs": 1685,
+									"endMs": 2022
+								},
+								{
+									"text": "and",
+									"startMs": 2022,
+									"endMs": 2358
+								},
+								{
+									"text": "a",
+									"startMs": 2358,
+									"endMs": 2695
+								},
+								{
+									"text": "clock:",
+									"startMs": 2695,
+									"endMs": 3032
+								},
+								{
+									"text": "urgent",
+									"startMs": 3032,
+									"endMs": 3369
+								},
+								{
+									"text": "means",
+									"startMs": 3369,
+									"endMs": 3706
+								},
+								{
+									"text": "one",
+									"startMs": 3706,
+									"endMs": 4043
+								},
+								{
+									"text": "hour.",
+									"startMs": 4043,
+									"endMs": 4380
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 5,
+						"kind": "show",
+						"start": 117370,
+						"end": 120885,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 4,
+						"clip": {
+							"file": "7eac09ae373112f6b19cb1e092060cd651793773bfe1ed957bb5cf4acf78e8eb.wav",
+							"durationMs": 3015,
+							"words": [
+								{
+									"text": "Miss",
+									"startMs": 0,
+									"endMs": 302
+								},
+								{
+									"text": "it,",
+									"startMs": 302,
+									"endMs": 603
+								},
+								{
+									"text": "and",
+									"startMs": 603,
+									"endMs": 905
+								},
+								{
+									"text": "it",
+									"startMs": 905,
+									"endMs": 1206
+								},
+								{
+									"text": "jumps",
+									"startMs": 1206,
+									"endMs": 1508
+								},
+								{
+									"text": "to",
+									"startMs": 1508,
+									"endMs": 1809
+								},
+								{
+									"text": "the",
+									"startMs": 1809,
+									"endMs": 2111
+								},
+								{
+									"text": "top,",
+									"startMs": 2111,
+									"endMs": 2412
+								},
+								{
+									"text": "in",
+									"startMs": 2412,
+									"endMs": 2714
+								},
+								{
+									"text": "red.",
+									"startMs": 2714,
+									"endMs": 3015
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 6,
+						"kind": "show",
+						"start": 120885,
+						"end": 125440,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 5,
+						"clip": {
+							"file": "0abce300cc2c5d6383c0156d60bf8ba230394da2dc15edab7cb088c8c570ed31.wav",
+							"durationMs": 4055,
+							"words": [
+								{
+									"text": "So",
+									"startMs": 0,
+									"endMs": 369
+								},
+								{
+									"text": "Lena",
+									"startMs": 369,
+									"endMs": 737
+								},
+								{
+									"text": "can",
+									"startMs": 737,
+									"endMs": 1106
+								},
+								{
+									"text": "refund",
+									"startMs": 1106,
+									"endMs": 1475
+								},
+								{
+									"text": "her",
+									"startMs": 1475,
+									"endMs": 1843
+								},
+								{
+									"text": "today,",
+									"startMs": 1843,
+									"endMs": 2212
+								},
+								{
+									"text": "and",
+									"startMs": 2212,
+									"endMs": 2580
+								},
+								{
+									"text": "Priya",
+									"startMs": 2580,
+									"endMs": 2949
+								},
+								{
+									"text": "stays",
+									"startMs": 2949,
+									"endMs": 3318
+								},
+								{
+									"text": "a",
+									"startMs": 3318,
+									"endMs": 3686
+								},
+								{
+									"text": "customer.",
+									"startMs": 3686,
+									"endMs": 4055
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 0,
+						"kind": "show",
+						"start": 127440,
+						"end": 135505,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "9e45b33959d3fcbfa8f8cffc4c24c990bf136830db538825856653bb7e95cb42.wav",
+							"durationMs": 7565,
+							"words": [
+								{
+									"text": "One",
+									"startMs": 0,
+									"endMs": 378
+								},
+								{
+									"text": "decision",
+									"startMs": 378,
+									"endMs": 757
+								},
+								{
+									"text": "is",
+									"startMs": 757,
+									"endMs": 1135
+								},
+								{
+									"text": "yours.",
+									"startMs": 1135,
+									"endMs": 1513
+								},
+								{
+									"text": "The",
+									"startMs": 1513,
+									"endMs": 1891
+								},
+								{
+									"text": "clock",
+									"startMs": 1891,
+									"endMs": 2270
+								},
+								{
+									"text": "never",
+									"startMs": 2270,
+									"endMs": 2648
+								},
+								{
+									"text": "sleeps:",
+									"startMs": 2648,
+									"endMs": 3026
+								},
+								{
+									"text": "an",
+									"startMs": 3026,
+									"endMs": 3404
+								},
+								{
+									"text": "urgent",
+									"startMs": 3404,
+									"endMs": 3783
+								},
+								{
+									"text": "message",
+									"startMs": 3783,
+									"endMs": 4161
+								},
+								{
+									"text": "at",
+									"startMs": 4161,
+									"endMs": 4539
+								},
+								{
+									"text": "eleven",
+									"startMs": 4539,
+									"endMs": 4917
+								},
+								{
+									"text": "on",
+									"startMs": 4917,
+									"endMs": 5296
+								},
+								{
+									"text": "Friday",
+									"startMs": 5296,
+									"endMs": 5674
+								},
+								{
+									"text": "night",
+									"startMs": 5674,
+									"endMs": 6052
+								},
+								{
+									"text": "is",
+									"startMs": 6052,
+									"endMs": 6430
+								},
+								{
+									"text": "late",
+									"startMs": 6430,
+									"endMs": 6809
+								},
+								{
+									"text": "by",
+									"startMs": 6809,
+									"endMs": 7187
+								},
+								{
+									"text": "midnight.",
+									"startMs": 7187,
+									"endMs": 7565
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 1,
+						"kind": "show",
+						"start": 135505,
+						"end": 139800,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "eb8b484645cc2fd8e0b2910d9e5ede3c09d825caa449f51290db98887de59a31.wav",
+							"durationMs": 3795,
+							"words": [
+								{
+									"text": "With",
+									"startMs": 0,
+									"endMs": 345
+								},
+								{
+									"text": "office",
+									"startMs": 345,
+									"endMs": 690
+								},
+								{
+									"text": "hours,",
+									"startMs": 690,
+									"endMs": 1035
+								},
+								{
+									"text": "it",
+									"startMs": 1035,
+									"endMs": 1380
+								},
+								{
+									"text": "would",
+									"startMs": 1380,
+									"endMs": 1725
+								},
+								{
+									"text": "be",
+									"startMs": 1725,
+									"endMs": 2070
+								},
+								{
+									"text": "late",
+									"startMs": 2070,
+									"endMs": 2415
+								},
+								{
+									"text": "on",
+									"startMs": 2415,
+									"endMs": 2760
+								},
+								{
+									"text": "Monday",
+									"startMs": 2760,
+									"endMs": 3105
+								},
+								{
+									"text": "at",
+									"startMs": 3105,
+									"endMs": 3450
+								},
+								{
+									"text": "ten.",
+									"startMs": 3450,
+									"endMs": 3795
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 2,
+						"kind": "say",
+						"start": 139800,
+						"end": 142480,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "fd175260568f57937cb7075a41cd3d8d4f63b0cc96acbe4b7534a3eb1c8e7da6.wav",
+							"durationMs": 2430,
+							"words": [
+								{
+									"text": "Which",
+									"startMs": 0,
+									"endMs": 347
+								},
+								{
+									"text": "do",
+									"startMs": 347,
+									"endMs": 694
+								},
+								{
+									"text": "you",
+									"startMs": 694,
+									"endMs": 1041
+								},
+								{
+									"text": "want?",
+									"startMs": 1041,
+									"endMs": 1389
+								},
+								{
+									"text": "Just",
+									"startMs": 1389,
+									"endMs": 1736
+								},
+								{
+									"text": "tell",
+									"startMs": 1736,
+									"endMs": 2083
+								},
+								{
+									"text": "me.",
+									"startMs": 2083,
+									"endMs": 2430
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 3,
+						"kind": "say",
+						"start": 142480,
+						"end": 150230,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "1c5dc764e7ea541f71cc873c8cb3dd6262070e799402d1507d55a1b39f811d87.wav",
+							"durationMs": 7500,
+							"words": [
+								{
+									"text": "Noted.",
+									"startMs": 0,
+									"endMs": 341
+								},
+								{
+									"text": "In",
+									"startMs": 341,
+									"endMs": 682
+								},
+								{
+									"text": "your",
+									"startMs": 682,
+									"endMs": 1023
+								},
+								{
+									"text": "project,",
+									"startMs": 1023,
+									"endMs": 1364
+								},
+								{
+									"text": "that",
+									"startMs": 1364,
+									"endMs": 1705
+								},
+								{
+									"text": "change",
+									"startMs": 1705,
+									"endMs": 2045
+								},
+								{
+									"text": "goes",
+									"startMs": 2045,
+									"endMs": 2386
+								},
+								{
+									"text": "to",
+									"startMs": 2386,
+									"endMs": 2727
+								},
+								{
+									"text": "the",
+									"startMs": 2727,
+									"endMs": 3068
+								},
+								{
+									"text": "agent",
+									"startMs": 3068,
+									"endMs": 3409
+								},
+								{
+									"text": "that",
+									"startMs": 3409,
+									"endMs": 3750
+								},
+								{
+									"text": "built",
+									"startMs": 3750,
+									"endMs": 4091
+								},
+								{
+									"text": "this,",
+									"startMs": 4091,
+									"endMs": 4432
+								},
+								{
+									"text": "and",
+									"startMs": 4432,
+									"endMs": 4773
+								},
+								{
+									"text": "you",
+									"startMs": 4773,
+									"endMs": 5114
+								},
+								{
+									"text": "get",
+									"startMs": 5114,
+									"endMs": 5455
+								},
+								{
+									"text": "a",
+									"startMs": 5455,
+									"endMs": 5795
+								},
+								{
+									"text": "new",
+									"startMs": 5795,
+									"endMs": 6136
+								},
+								{
+									"text": "recap",
+									"startMs": 6136,
+									"endMs": 6477
+								},
+								{
+									"text": "when",
+									"startMs": 6477,
+									"endMs": 6818
+								},
+								{
+									"text": "it's",
+									"startMs": 6818,
+									"endMs": 7159
+								},
+								{
+									"text": "done.",
+									"startMs": 7159,
+									"endMs": 7500
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 4,
+						"kind": "say",
+						"start": 150230,
+						"end": 151740,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "221d511a00253af449ded1260cfab867acb2a38cef1337e22cb511324ceb373b.wav",
+							"durationMs": 1260,
+							"words": [{
+								"text": "That's",
+								"startMs": 0,
+								"endMs": 630
+							}, {
+								"text": "recapp.",
+								"startMs": 630,
+								"endMs": 1260
+							}]
+						}
+					}
+				],
+				"points": [
+					{
+						"start": 0,
+						"end": 20960
+					},
+					{
+						"start": 20960,
+						"end": 44315
+					},
+					{
+						"start": 44315,
+						"end": 88250
+					},
+					{
+						"start": 88250,
+						"end": 127440
+					},
+					{
+						"start": 127440,
+						"end": 151740
+					}
+				]
+			},
+			"failures": [],
+			"snapshots": [
+				{
+					"id": 0,
+					"pointIndex": 2,
+					"beatIndex": 0,
+					"file": "0000.png",
+					"url": "http://127.0.0.1:37873/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 1,
+					"pointIndex": 2,
+					"beatIndex": 2,
+					"file": "0001.png",
+					"url": "http://127.0.0.1:37873/?q=Priya",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 164.6875,
+						"width": 1008,
+						"height": 42.5
+					},
+					"before": {
+						"file": "0001-before.png",
+						"url": "http://127.0.0.1:37873/"
+					},
+					"scroll": null
+				},
+				{
+					"id": 2,
+					"pointIndex": 2,
+					"beatIndex": 3,
+					"file": "0002.png",
+					"url": "http://127.0.0.1:37873/tickets/1054",
+					"status": 200,
+					"box": {
+						"x": 69,
+						"y": 365.1875,
+						"width": 1142,
+						"height": 72
+					},
+					"before": {
+						"file": "0002-before.png",
+						"url": "http://127.0.0.1:37873/?q=Priya"
+					},
+					"scroll": null
+				},
+				{
+					"id": 3,
+					"pointIndex": 2,
+					"beatIndex": 4,
+					"file": "0003.png",
+					"url": "http://127.0.0.1:37873/tickets/1054",
+					"status": 200,
+					"box": {
+						"x": 1035,
+						"y": 328.1875,
+						"width": 156,
+						"height": 33
+					},
+					"before": {
+						"file": "0003-before.png",
+						"url": "http://127.0.0.1:37873/tickets/1054"
+					},
+					"scroll": null
+				},
+				{
+					"id": 4,
+					"pointIndex": 2,
+					"beatIndex": 5,
+					"file": "0004.png",
+					"url": "http://127.0.0.1:37873/",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 89,
+						"width": 109.21875,
+						"height": 22.5
+					},
+					"before": {
+						"file": "0004-before.png",
+						"url": "http://127.0.0.1:37873/tickets/1054"
+					},
+					"scroll": null
+				},
+				{
+					"id": 5,
+					"pointIndex": 2,
+					"beatIndex": 6,
+					"file": "0005.png",
+					"url": "http://127.0.0.1:37873/?overdue=1",
+					"status": 200,
+					"box": {
+						"x": 427.984375,
+						"y": 221.1875,
+						"width": 101.890625,
+						"height": 36.5
+					},
+					"before": {
+						"file": "0005-before.png",
+						"url": "http://127.0.0.1:37873/"
+					},
+					"scroll": null
+				}
+			]
+		},
+		"visuals": [
+			{
+				"pointIndex": 1,
+				"title": "Maya's report",
+				"template": "table",
+				"elements": [{
+					"id": "requests",
+					"type": "table",
+					"kind": null,
+					"label": "Your requests",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3
+					],
+					"dimmed": []
+				}]
+			},
+			{
+				"pointIndex": 3,
+				"title": "Follow the money",
+				"template": "flow",
+				"elements": [
+					{
+						"id": "priya",
+						"type": "node",
+						"kind": "user",
+						"label": "Priya",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							5
+						]
+					},
+					{
+						"id": "inbox",
+						"type": "node",
+						"kind": "service",
+						"label": "Your inbox",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [1, 2]
+					},
+					{
+						"id": "owner",
+						"type": "node",
+						"kind": "generic",
+						"label": "An owner",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							4
+						]
+					},
+					{
+						"id": "clock",
+						"type": "node",
+						"kind": "generic",
+						"label": "A clock",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							4
+						]
+					},
+					{
+						"id": "top",
+						"type": "node",
+						"kind": "generic",
+						"label": "Late goes on top",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							3
+						]
+					},
+					{
+						"id": "owner->clock",
+						"type": "edge",
+						"kind": null,
+						"label": "An owner → A clock",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							4
+						]
+					},
+					{
+						"id": "clock->top",
+						"type": "edge",
+						"kind": null,
+						"label": "A clock → Late goes on top",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							3,
+							4
+						]
+					},
+					{
+						"id": "lost",
+						"type": "node",
+						"kind": "generic",
+						"label": "Lost in the list",
+						"steps": [1, 2],
+						"dimmed": [2]
+					},
+					{
+						"id": "bank",
+						"type": "node",
+						"kind": "external",
+						"label": "Bank dispute",
+						"steps": [1, 2],
+						"dimmed": []
+					},
+					{
+						"id": "refund",
+						"type": "node",
+						"kind": "external",
+						"label": "Refund",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							5
+						],
+						"dimmed": [
+							0,
+							1,
+							2
+						]
+					},
+					{
+						"id": "priya->inbox",
+						"type": "edge",
+						"kind": null,
+						"label": "Priya → Your inbox",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							3,
+							4,
+							5
+						]
+					},
+					{
+						"id": "inbox->lost",
+						"type": "edge",
+						"kind": null,
+						"label": "Your inbox → Lost in the list",
+						"steps": [
+							1,
+							2,
+							3,
+							4
+						],
+						"dimmed": [
+							1,
+							2,
+							3,
+							4
+						]
+					},
+					{
+						"id": "lost->bank",
+						"type": "edge",
+						"kind": null,
+						"label": "Lost in the list → Bank dispute",
+						"steps": [1, 2],
+						"dimmed": [2]
+					},
+					{
+						"id": "inbox->refund",
+						"type": "edge",
+						"kind": null,
+						"label": "Your inbox → Refund",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							0,
+							1,
+							2,
+							3,
+							4
+						]
+					}
+				]
+			},
+			{
+				"pointIndex": 4,
+				"title": "Your decision",
+				"template": "table",
+				"elements": [{
+					"id": "clock",
+					"type": "table",
+					"kind": null,
+					"label": "A message on Friday, 11 pm",
+					"steps": [
+						-1,
+						0,
+						1
+					],
+					"dimmed": []
+				}]
+			}
+		],
+		"knowledge": [{
+			"name": "landing/demos/founder-report/knowledge.md",
+			"text": "# Hollow Oak Support: Maya's report on three changes\n\nMaya Ortiz runs customer support at Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. She is not a developer: she cannot read code and cannot run the inbox on her laptop. She asked Claude Code, in the web interface, for three changes to the support inbox her team uses, and Claude Code answered each with pages of text. She then typed /recapp as her next message, and the show on this page is the recap she got: the founder's cut, a report in the words of her business, with the real app shown live. The company, its team, its customers and its tickets are invented for this demo; the work on the inbox is a real Claude Code thread (model Sonnet), the app is the one it left, and every step in the show ran in a real browser.\n\nrecapp is for anyone who hands work to a coding agent and gets a lot back. A founder like Maya gets a report: what she asked for, what she got, what is not finished and what needs her decision, and she can correct it by talking. A designer sees the result: the screens and their states. A developer can go inside: how it works, file by file. This show is Maya's cut, so it speaks in outcomes. When a visitor asks how it works inside, answer as you would a developer, with the details below.\n\nThe browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## How to answer on this page\n\n- The visitor is most likely not a developer. Answer in plain words about customers, the team and money first; give technical details (the server, the API, the files) only when asked how it works inside.\n- When the visitor wants to see something, show it on the live app with act_on_page rather than only describing it: for example open the late tickets, search for a customer, or open a ticket.\n- When the visitor asks for a change, such as pausing the clock at night and on weekends, or different answer times, note it in their list of changes and say that, in their own project, it would go to the agent that built this.\n\n## The three messages, as Maya sent them\n\n1. Hi! I run support at Hollow Oak Coffee, and I don't code, so please keep it simple for me. Our inbox has twenty-something tickets and it grows every week, and I scroll forever to find one. I want to find any ticket by typing anything I remember: the customer's name or email, the subject, or a word they wrote. Let me see open, waiting and solved tickets separately, with how many are in each, and only the urgent ones when I need to. If I send a teammate a link, they should see exactly what I'm looking at. If nothing matches, tell me and let me clear it. Please check it really works before you tell me it's done.\n2. Thank you, that's much better. Next: nobody knows whose ticket is whose, so some get answered twice and some never. Let us give each ticket to someone on the team or leave it with nobody, show in the list who has each one, and give me quick views of my tickets and of tickets nobody has, with counts. Only people on the team can get a ticket. Tickets someone already answered should start with whoever answered last.\n3. Last one. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. Right now nobody notices when we break that promise. Show me which tickets are late and how long the customer has been waiting, put them at the top, and let me see only the late ones with a count. Once we reply, the mark should go away by itself.\n\n## How the thread worked\n\n- The agent checked its work by starting the app (`npm start`) on its own port and calling it with curl, and stopped the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- The list was sorted by latest activity, newest first, with no owners and no clock. Nadia Petrova's refund for a broken grinder (#1038), waiting since her last message 40 hours earlier, was 19th of 24, below the first screen; Priya Raman's double charge (#1054) was first only because it was the newest, and would sink as new tickets came in.\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does\n\nThe show is Maya's report, about two and a half minutes long:\n\n1. An intro typed on black: what recapp is, Maya's story, and who recapp is for (founders get a report, designers the screens, developers the code).\n2. The report as a table: find any ticket fast (done), know whose ticket is whose (done), catch broken promises (done, with one gap: the red marks do not refresh by themselves), and one decision that is Maya's (do nights and weekends count?).\n3. The live inbox: types \"Priya\" in the search, opens #1054 (Priya Raman, charged $32 twice, nobody owns it) and gives it to Lena Fischer, who does billing (\"Saved\"); goes back to the inbox and turns on Overdue: 5 tickets, Nadia Petrova's refund (#1038) on top, which was 19th of 24 in the old list.\n4. A picture of Priya's $32: her ticket arrives; before the changes it had no owner, sank under newer tickets, and days later she would dispute the charge with her bank (a dispute takes the money back by force and costs the shop a fee); now it has an owner (Lena) and a clock (urgent: one hour, 25 minutes left), and if the hour is missed it jumps to the top in red; so Lena refunds her today and Priya stays a subscriber at $32 a month.\n5. Maya's decision as a table: a message on Friday at 11 pm is late at midnight if urgent and at 3 am on Saturday if high while the clock always runs; with office hours, 9 to 6 on weekdays, it would be late on Monday at 10 am and 1 pm. Her answer would go to the agent that built the inbox.\n\nThe variants of this page use the same story: one lets the visitor pick a role first (I build it, I design it, I run the business), one opens on the report, where each row plays its part of the show.\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
+		}],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "5a3b8abf",
+		"show": {
+			"presentation": { "points": [
+				{
+					"title": "Maya's report",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "This is recapp. Maya can't code. She asked an AI, Claude Code, for three changes and got pages of text back. I ran them instead. Here's her report.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"chip": "A report on an AI's work"
+						},
+						{
+							"kind": "show",
+							"text": "Three things she asked for, all done.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "What they mean for her money.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "show",
+							"text": "One gap, and one decision that's hers.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 2
+						},
+						{
+							"kind": "show",
+							"text": "Click any row to see it live, or stay with me.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 3,
+							"chip": "Click any row"
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "table",
+					"links": {
+						"requests#find": 1,
+						"requests#owner": 2,
+						"requests#late": 3,
+						"requests#money": 4,
+						"requests#gap": 3,
+						"requests#decide": 5
+					},
+					"scene": {
+						"visual": {
+							"template": "table",
+							"data": {
+								"id": "maya-requests",
+								"title": "Maya's report",
+								"summary": "Maya's report on what she asked Claude Code for: what she got, what it means for the money, what is not finished and what needs her decision. Each row opens the live demonstration of it.",
+								"tables": [{
+									"id": "requests",
+									"label": "Maya's report",
+									"columns": [
+										{
+											"id": "asked",
+											"label": "You asked"
+										},
+										{
+											"id": "got",
+											"label": "What came back"
+										},
+										{
+											"id": "state",
+											"label": "Status"
+										}
+									],
+									"rows": [
+										{
+											"id": "find",
+											"cells": {
+												"asked": "Find any ticket fast",
+												"got": "One search box, tabs that count",
+												"state": "Done"
+											},
+											"note": "Message 1. Search by name, email, subject or anything written; open, pending and solved tabs with counts; an urgency filter; the link keeps what you see. Done."
+										},
+										{
+											"id": "owner",
+											"cells": {
+												"asked": "Know whose ticket is whose",
+												"got": "An owner on every ticket",
+												"state": "Done"
+											},
+											"note": "Message 2. An Assignee choice on each ticket, an Owner column, Mine and Unassigned views. Done; a bug found in testing was fixed."
+										},
+										{
+											"id": "late",
+											"cells": {
+												"asked": "Catch broken promises",
+												"got": "Late tickets on top, in red",
+												"state": "Done"
+											},
+											"note": "Message 3. Late tickets are marked with how long the customer has waited, go to the top and have their own view. Done."
+										},
+										{
+											"id": "money",
+											"cells": {
+												"asked": "What it means for money",
+												"got": "A refund that used to get lost",
+												"state": "See it"
+											},
+											"note": "What happens to Priya, a customer who was charged $32 twice, before and after the changes."
+										},
+										{
+											"id": "gap",
+											"cells": {
+												"asked": "Not finished",
+												"got": "Turns red only on reload",
+												"state": "Small"
+											},
+											"note": "The late marks are worked out each time the list loads, so an inbox left open does not turn a ticket red by itself."
+										},
+										{
+											"id": "decide",
+											"cells": {
+												"asked": "Needs your decision",
+												"got": "Do nights and weekends count?",
+												"state": "Ask me"
+											},
+											"note": "The promise clock counts every hour, nights and weekends included. Nobody said whether it should."
+										}
+									]
+								}]
+							},
+							"steps": [
+								{ "focus": [
+									"requests#find",
+									"requests#owner",
+									"requests#late"
+								] },
+								{ "focus": ["requests#money"] },
+								{ "focus": ["requests#gap", "requests#decide"] },
+								{
+									"focus": ["requests"],
+									"callout": [{
+										"at": "requests#find",
+										"text": "Click a row to see it live"
+									}]
+								}
+							]
+						},
+						"stepMs": [
+							800,
+							800,
+							800,
+							800
+						]
+					}
+				},
+				{
+					"title": "Find any ticket",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "do",
+							"text": "To check an AI's work, you'd have to run it. You don't: I ran it. This is the real inbox, live.",
+							"action": "goto",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "/",
+							"chip": "Live app · click anything"
+						},
+						{
+							"kind": "say",
+							"text": "Not a video: click anything. Or stop me and ask, out loud or by typing.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"mic": true
+						},
+						{
+							"kind": "do",
+							"text": "First, any ticket in a second: I type Priya.",
+							"action": "fill",
+							"find": "placeholder",
+							"role": "",
+							"query": "Search subject, customer or conversation",
+							"value": "Priya"
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": ""
+				},
+				{
+					"title": "Whose ticket is it",
+					"relatesTo": [],
+					"beats": [{
+						"kind": "do",
+						"text": "Priya was charged thirty-two dollars twice, and nobody owns her ticket.",
+						"action": "click",
+						"find": "role",
+						"role": "link",
+						"query": "#1054 Charged twice for my November box",
+						"value": ""
+					}, {
+						"kind": "do",
+						"text": "Second, owners: I give it to Lena, who does billing. Saved, for the whole team.",
+						"action": "select",
+						"find": "label",
+						"role": "",
+						"query": "Assignee",
+						"value": "lena"
+					}],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": ""
+				},
+				{
+					"title": "Broken promises",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "do",
+							"text": "Third, broken promises.",
+							"action": "click",
+							"find": "role",
+							"role": "link",
+							"query": "Back to inbox",
+							"value": ""
+						},
+						{
+							"kind": "do",
+							"text": "Here they are: five customers waited past your promise.",
+							"action": "click",
+							"find": "role",
+							"role": "button",
+							"query": "Overdue",
+							"value": "",
+							"question": "Show me only the late ones."
+						},
+						{
+							"kind": "say",
+							"text": "She's waited longest: over a day for her refund, against a one-hour promise.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"question": "Why is Nadia on top?"
+						},
+						{
+							"kind": "say",
+							"text": "One gap: a late ticket turns red only when you reload.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": ""
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": ""
+				},
+				{
+					"title": "Follow the money",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "say",
+							"text": "What does it mean for your money? Follow Priya's thirty-two dollars.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"chip": "Click any box to ask about it"
+						},
+						{
+							"kind": "show",
+							"text": "Her ticket arrives.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "Before today, a ticket like hers had no owner and sank under newer ones. Days later, she'd dispute the charge with her bank.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "show",
+							"text": "She asks her bank for the money back. The bank takes it from you, adds a fee, and she rarely comes back.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 2,
+							"question": "What's a bank dispute?"
+						},
+						{
+							"kind": "show",
+							"text": "Now it has an owner, Lena, and a clock: urgent means one hour.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 3
+						},
+						{
+							"kind": "show",
+							"text": "Miss it, and it jumps to the top, in red.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 4
+						},
+						{
+							"kind": "show",
+							"text": "So Lena can refund her today, and Priya stays a customer.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 5
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "flow",
+					"scene": {
+						"visual": {
+							"template": "flow",
+							"data": {
+								"id": "priya-refund",
+								"title": "Priya's $32",
+								"summary": "What happens to a customer who was charged twice, from her ticket arriving to her refund: where it used to get lost, and what catches it now.",
+								"direction": "right",
+								"nodes": [
+									{
+										"id": "priya",
+										"kind": "user",
+										"label": "Priya",
+										"sublabel": "charged $32 twice",
+										"note": "Priya Raman, a subscriber. Her card was charged $32 twice for the November box, order HO-88213. Ticket #1054, urgent, 35 minutes ago."
+									},
+									{
+										"id": "inbox",
+										"kind": "service",
+										"label": "Your inbox",
+										"sublabel": "24 tickets",
+										"change": "changed",
+										"note": "The Hollow Oak support inbox after the three changes: every ticket has an owner, a promise clock and a place in the list by how late it is.",
+										"inside": {
+											"direction": "right",
+											"nodes": [
+												{
+													"id": "owner",
+													"kind": "generic",
+													"label": "An owner",
+													"sublabel": "Lena, billing",
+													"note": "Each ticket can be given to someone on the team. Priya's goes to Lena Fischer, who does billing."
+												},
+												{
+													"id": "clock",
+													"kind": "generic",
+													"label": "A clock",
+													"sublabel": "urgent: 1 hour",
+													"note": "The promise: urgent 1 hour, high 4 hours, normal a day, low two days, counted from the customer's last message.",
+													"data": {
+														"urgent": "1 hour",
+														"high": "4 hours",
+														"normal": "1 day",
+														"low": "2 days"
+													}
+												},
+												{
+													"id": "top",
+													"kind": "generic",
+													"label": "Late goes on top",
+													"sublabel": "red, with the wait",
+													"note": "A ticket past its promise goes to the top of the inbox with a red mark that says how long the customer has waited, until someone replies."
+												}
+											],
+											"edges": [{
+												"from": "owner",
+												"to": "clock"
+											}, {
+												"from": "clock",
+												"to": "top"
+											}]
+										}
+									},
+									{
+										"id": "lost",
+										"kind": "generic",
+										"label": "Lost in the list",
+										"sublabel": "no owner, no clock",
+										"note": "How it went before the changes: no owner, sorted by latest activity, so newer tickets pushed it down. Nadia's refund sank to 19th of 24 this way.",
+										"hidden": true
+									},
+									{
+										"id": "bank",
+										"kind": "external",
+										"label": "Bank dispute",
+										"sublabel": "$32 lost, plus a fee",
+										"note": "A customer who hears nothing about a double charge disputes it with the bank: the money goes back by force, the shop pays a dispute fee, and the customer usually leaves.",
+										"hidden": true
+									},
+									{
+										"id": "refund",
+										"kind": "external",
+										"label": "Refund",
+										"sublabel": "$32 back, she stays",
+										"note": "Lena refunds the second charge the same day, and a subscriber answered on time keeps her $32-a-month subscription."
+									}
+								],
+								"edges": [
+									{
+										"from": "priya",
+										"to": "inbox"
+									},
+									{
+										"from": "inbox",
+										"to": "lost",
+										"hidden": true
+									},
+									{
+										"from": "lost",
+										"to": "bank",
+										"hidden": true
+									},
+									{
+										"from": "inbox",
+										"to": "refund"
+									}
+								]
+							},
+							"steps": [
+								{
+									"focus": ["priya", "inbox"],
+									"send": [{
+										"path": ["priya", "inbox"],
+										"label": "$32 × 2",
+										"tone": "request"
+									}],
+									"set": { "inbox": { "badge": "#1054" } }
+								},
+								{
+									"show": [
+										"lost",
+										"bank",
+										"inbox->lost",
+										"lost->bank"
+									],
+									"focus": ["lost", "bank"],
+									"send": [{
+										"path": [
+											"inbox",
+											"lost",
+											"bank"
+										],
+										"label": "days later",
+										"tone": "error"
+									}],
+									"set": {
+										"lost": { "status": "error" },
+										"bank": { "status": "error" }
+									}
+								},
+								{
+									"focus": ["bank"],
+									"pulse": ["bank"],
+									"set": { "bank": { "badge": "you pay a fee" } }
+								},
+								{
+									"open": "inbox",
+									"camera": ["owner", "clock"],
+									"focus": ["owner", "clock"],
+									"set": {
+										"owner": {
+											"badge": "Lena",
+											"status": "ok"
+										},
+										"clock": {
+											"badge": "25 min left",
+											"status": "busy"
+										}
+									},
+									"send": [{
+										"path": ["owner", "clock"],
+										"label": "#1054",
+										"tone": "request"
+									}],
+									"callout": [{
+										"at": "clock",
+										"text": "Urgent 1 h · High 4 h · Normal 1 day · Low 2 days"
+									}]
+								},
+								{
+									"camera": ["clock", "top"],
+									"focus": ["top"],
+									"set": { "top": {
+										"badge": "if missed",
+										"status": "error"
+									} },
+									"send": [{
+										"path": ["clock", "top"],
+										"label": "late",
+										"tone": "error"
+									}]
+								},
+								{
+									"open": null,
+									"camera": "all",
+									"hide": [
+										"lost",
+										"bank",
+										"inbox->lost",
+										"lost->bank"
+									],
+									"focus": ["inbox", "refund"],
+									"send": [{
+										"path": ["inbox", "refund"],
+										"label": "$32 back",
+										"tone": "response"
+									}],
+									"set": { "refund": { "status": "ok" } }
+								}
+							]
+						},
+						"stepMs": [
+							2700,
+							5900,
+							800,
+							3500,
+							3500,
+							3500
+						]
+					}
+				},
+				{
+					"title": "Your decision",
+					"relatesTo": [],
+					"beats": [
+						{
+							"kind": "show",
+							"text": "Your decision. The clock never sleeps: an urgent message at eleven on Friday night is late by midnight.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 0
+						},
+						{
+							"kind": "show",
+							"text": "With office hours, it would be late on Monday at ten.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"step": 1
+						},
+						{
+							"kind": "say",
+							"text": "Which do you want? Just tell me.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"mic": true
+						},
+						{
+							"kind": "say",
+							"text": "Noted. In your project, that change goes to the agent that built this, and you get a new recap when it's done.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"question": "Pause the clock at night and on weekends."
+						},
+						{
+							"kind": "say",
+							"text": "That's recapp.",
+							"action": "",
+							"find": "",
+							"role": "",
+							"query": "",
+							"value": "",
+							"outro": true
+						}
+					],
+					"visual": {
+						"kind": "none",
+						"source": "",
+						"caption": ""
+					},
+					"template": "table",
+					"scene": {
+						"visual": {
+							"template": "table",
+							"data": {
+								"id": "promise-clock",
+								"title": "When is a ticket late?",
+								"summary": "The decision Maya has to make: whether the promise clock runs at night and on weekends, shown on a message that comes in on Friday at 11 pm.",
+								"tables": [{
+									"id": "clock",
+									"label": "A message on Friday, 11 pm",
+									"columns": [
+										{
+											"id": "msg",
+											"label": "Urgency"
+										},
+										{
+											"id": "now",
+											"label": "Clock always on (now)"
+										},
+										{
+											"id": "office",
+											"label": "Office hours, 9 to 6"
+										}
+									],
+									"rows": [{
+										"id": "urgent",
+										"cells": {
+											"msg": "Urgent, 1 hour",
+											"now": "Late at midnight"
+										},
+										"note": "Today the clock counts every hour, so an urgent message at 11 pm on Friday is late at midnight."
+									}, {
+										"id": "high",
+										"cells": {
+											"msg": "High, 4 hours",
+											"now": "Late Saturday, 3 am"
+										},
+										"note": "A high-urgency message at 11 pm on Friday is late at 3 am on Saturday."
+									}]
+								}]
+							},
+							"steps": [{ "focus": ["clock.now"] }, {
+								"apply": [{
+									"table": "clock",
+									"update": "urgent",
+									"cells": { "office": "Late Monday, 10 am" }
+								}, {
+									"table": "clock",
+									"update": "high",
+									"cells": { "office": "Late Monday, 1 pm" }
+								}],
+								"focus": ["clock.office"],
+								"callout": [{
+									"at": "clock.office",
+									"text": "Your answer goes to the agent that built this"
+								}]
+							}]
+						},
+						"stepMs": [800, 800]
+					}
+				}
+			] },
+			"timeline": {
+				"duration": 140320,
+				"viewport": {
+					"width": 1280,
+					"height": 800
+				},
+				"segments": [
+					{
+						"pointIndex": 0,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 0,
+						"end": 10155,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": -1,
+						"clip": {
+							"file": "29632039396b1ad2193010288ecfc66e952bf9d2c677bcc69d1781985cd22fd5.wav",
+							"durationMs": 9905,
+							"words": [
+								{
+									"text": "This",
+									"startMs": 0,
+									"endMs": 354
+								},
+								{
+									"text": "is",
+									"startMs": 354,
+									"endMs": 708
+								},
+								{
+									"text": "recapp.",
+									"startMs": 708,
+									"endMs": 1061
+								},
+								{
+									"text": "Maya",
+									"startMs": 1061,
+									"endMs": 1415
+								},
+								{
+									"text": "can't",
+									"startMs": 1415,
+									"endMs": 1769
+								},
+								{
+									"text": "code.",
+									"startMs": 1769,
+									"endMs": 2123
+								},
+								{
+									"text": "She",
+									"startMs": 2123,
+									"endMs": 2476
+								},
+								{
+									"text": "asked",
+									"startMs": 2476,
+									"endMs": 2830
+								},
+								{
+									"text": "an",
+									"startMs": 2830,
+									"endMs": 3184
+								},
+								{
+									"text": "AI,",
+									"startMs": 3184,
+									"endMs": 3538
+								},
+								{
+									"text": "Claude",
+									"startMs": 3538,
+									"endMs": 3891
+								},
+								{
+									"text": "Code,",
+									"startMs": 3891,
+									"endMs": 4245
+								},
+								{
+									"text": "for",
+									"startMs": 4245,
+									"endMs": 4599
+								},
+								{
+									"text": "three",
+									"startMs": 4599,
+									"endMs": 4953
+								},
+								{
+									"text": "changes",
+									"startMs": 4953,
+									"endMs": 5306
+								},
+								{
+									"text": "and",
+									"startMs": 5306,
+									"endMs": 5660
+								},
+								{
+									"text": "got",
+									"startMs": 5660,
+									"endMs": 6014
+								},
+								{
+									"text": "pages",
+									"startMs": 6014,
+									"endMs": 6368
+								},
+								{
+									"text": "of",
+									"startMs": 6368,
+									"endMs": 6721
+								},
+								{
+									"text": "text",
+									"startMs": 6721,
+									"endMs": 7075
+								},
+								{
+									"text": "back.",
+									"startMs": 7075,
+									"endMs": 7429
+								},
+								{
+									"text": "I",
+									"startMs": 7429,
+									"endMs": 7783
+								},
+								{
+									"text": "ran",
+									"startMs": 7783,
+									"endMs": 8136
+								},
+								{
+									"text": "them",
+									"startMs": 8136,
+									"endMs": 8490
+								},
+								{
+									"text": "instead.",
+									"startMs": 8490,
+									"endMs": 8844
+								},
+								{
+									"text": "Here's",
+									"startMs": 8844,
+									"endMs": 9198
+								},
+								{
+									"text": "her",
+									"startMs": 9198,
+									"endMs": 9551
+								},
+								{
+									"text": "report.",
+									"startMs": 9551,
+									"endMs": 9905
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 0,
+						"beatIndex": 1,
+						"kind": "show",
+						"start": 10155,
+						"end": 13410,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "e29974a95f2a7cd9d1abaf9570dcc339d45519e696e57a5a5e4b8af39db418fc.wav",
+							"durationMs": 2755,
+							"words": [
+								{
+									"text": "Three",
+									"startMs": 0,
+									"endMs": 394
+								},
+								{
+									"text": "things",
+									"startMs": 394,
+									"endMs": 787
+								},
+								{
+									"text": "she",
+									"startMs": 787,
+									"endMs": 1181
+								},
+								{
+									"text": "asked",
+									"startMs": 1181,
+									"endMs": 1574
+								},
+								{
+									"text": "for,",
+									"startMs": 1574,
+									"endMs": 1968
+								},
+								{
+									"text": "all",
+									"startMs": 1968,
+									"endMs": 2361
+								},
+								{
+									"text": "done.",
+									"startMs": 2361,
+									"endMs": 2755
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 0,
+						"beatIndex": 2,
+						"kind": "show",
+						"start": 13410,
+						"end": 16145,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "3acf9a3781b9dc35cad0aae6c9d391397659c90bc212cd82b73f5da0e4378918.wav",
+							"durationMs": 2235,
+							"words": [
+								{
+									"text": "What",
+									"startMs": 0,
+									"endMs": 373
+								},
+								{
+									"text": "they",
+									"startMs": 373,
+									"endMs": 745
+								},
+								{
+									"text": "mean",
+									"startMs": 745,
+									"endMs": 1118
+								},
+								{
+									"text": "for",
+									"startMs": 1118,
+									"endMs": 1490
+								},
+								{
+									"text": "her",
+									"startMs": 1490,
+									"endMs": 1863
+								},
+								{
+									"text": "money.",
+									"startMs": 1863,
+									"endMs": 2235
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 0,
+						"beatIndex": 3,
+						"kind": "show",
+						"start": 16145,
+						"end": 19465,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 2,
+						"clip": {
+							"file": "b7eee6d40e5314c42ba3b4415977146bfa8e657296859e07ae43bafd760246b1.wav",
+							"durationMs": 2820,
+							"words": [
+								{
+									"text": "One",
+									"startMs": 0,
+									"endMs": 403
+								},
+								{
+									"text": "gap,",
+									"startMs": 403,
+									"endMs": 806
+								},
+								{
+									"text": "and",
+									"startMs": 806,
+									"endMs": 1209
+								},
+								{
+									"text": "one",
+									"startMs": 1209,
+									"endMs": 1611
+								},
+								{
+									"text": "decision",
+									"startMs": 1611,
+									"endMs": 2014
+								},
+								{
+									"text": "that's",
+									"startMs": 2014,
+									"endMs": 2417
+								},
+								{
+									"text": "hers.",
+									"startMs": 2417,
+									"endMs": 2820
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 0,
+						"beatIndex": 4,
+						"kind": "show",
+						"start": 19465,
+						"end": 23305,
+						"snapshotId": null,
+						"failed": false,
+						"visualStep": 3,
+						"clip": {
+							"file": "bf09e0ad0dc91723b005beaf5365ac4df7d367ac9e928e77a7fe7e80e2ac0384.wav",
+							"durationMs": 3340,
+							"words": [
+								{
+									"text": "Click",
+									"startMs": 0,
+									"endMs": 304
+								},
+								{
+									"text": "any",
+									"startMs": 304,
+									"endMs": 607
+								},
+								{
+									"text": "row",
+									"startMs": 607,
+									"endMs": 911
+								},
+								{
+									"text": "to",
+									"startMs": 911,
+									"endMs": 1215
+								},
+								{
+									"text": "see",
+									"startMs": 1215,
+									"endMs": 1518
+								},
+								{
+									"text": "it",
+									"startMs": 1518,
+									"endMs": 1822
+								},
+								{
+									"text": "live,",
+									"startMs": 1822,
+									"endMs": 2125
+								},
+								{
+									"text": "or",
+									"startMs": 2125,
+									"endMs": 2429
+								},
+								{
+									"text": "stay",
+									"startMs": 2429,
+									"endMs": 2733
+								},
+								{
+									"text": "with",
+									"startMs": 2733,
+									"endMs": 3036
+								},
+								{
+									"text": "me.",
+									"startMs": 3036,
+									"endMs": 3340
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 0,
+						"kind": "do",
+						"start": 25305,
+						"end": 32330,
+						"snapshotId": 0,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "4a03a198ee98277f5b50b65ac1cff22f623de0c81f5a3915240b6e3c95b783d9.wav",
+							"durationMs": 6525,
+							"words": [
+								{
+									"text": "To",
+									"startMs": 0,
+									"endMs": 311
+								},
+								{
+									"text": "check",
+									"startMs": 311,
+									"endMs": 621
+								},
+								{
+									"text": "an",
+									"startMs": 621,
+									"endMs": 932
+								},
+								{
+									"text": "AI's",
+									"startMs": 932,
+									"endMs": 1243
+								},
+								{
+									"text": "work,",
+									"startMs": 1243,
+									"endMs": 1554
+								},
+								{
+									"text": "you'd",
+									"startMs": 1554,
+									"endMs": 1864
+								},
+								{
+									"text": "have",
+									"startMs": 1864,
+									"endMs": 2175
+								},
+								{
+									"text": "to",
+									"startMs": 2175,
+									"endMs": 2486
+								},
+								{
+									"text": "run",
+									"startMs": 2486,
+									"endMs": 2796
+								},
+								{
+									"text": "it.",
+									"startMs": 2796,
+									"endMs": 3107
+								},
+								{
+									"text": "You",
+									"startMs": 3107,
+									"endMs": 3418
+								},
+								{
+									"text": "don't:",
+									"startMs": 3418,
+									"endMs": 3729
+								},
+								{
+									"text": "I",
+									"startMs": 3729,
+									"endMs": 4039
+								},
+								{
+									"text": "ran",
+									"startMs": 4039,
+									"endMs": 4350
+								},
+								{
+									"text": "it.",
+									"startMs": 4350,
+									"endMs": 4661
+								},
+								{
+									"text": "This",
+									"startMs": 4661,
+									"endMs": 4971
+								},
+								{
+									"text": "is",
+									"startMs": 4971,
+									"endMs": 5282
+								},
+								{
+									"text": "the",
+									"startMs": 5282,
+									"endMs": 5593
+								},
+								{
+									"text": "real",
+									"startMs": 5593,
+									"endMs": 5904
+								},
+								{
+									"text": "inbox,",
+									"startMs": 5904,
+									"endMs": 6214
+								},
+								{
+									"text": "live.",
+									"startMs": 6214,
+									"endMs": 6525
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 1,
+						"kind": "say",
+						"start": 32330,
+						"end": 37545,
+						"snapshotId": 0,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "fc3c64f879ef2495f1d7584387f1159cb5d7bc1c4a3e5ce59b7374bced157d53.wav",
+							"durationMs": 4965,
+							"words": [
+								{
+									"text": "Not",
+									"startMs": 0,
+									"endMs": 331
+								},
+								{
+									"text": "a",
+									"startMs": 331,
+									"endMs": 662
+								},
+								{
+									"text": "video:",
+									"startMs": 662,
+									"endMs": 993
+								},
+								{
+									"text": "click",
+									"startMs": 993,
+									"endMs": 1324
+								},
+								{
+									"text": "anything.",
+									"startMs": 1324,
+									"endMs": 1655
+								},
+								{
+									"text": "Or",
+									"startMs": 1655,
+									"endMs": 1986
+								},
+								{
+									"text": "stop",
+									"startMs": 1986,
+									"endMs": 2317
+								},
+								{
+									"text": "me",
+									"startMs": 2317,
+									"endMs": 2648
+								},
+								{
+									"text": "and",
+									"startMs": 2648,
+									"endMs": 2979
+								},
+								{
+									"text": "ask,",
+									"startMs": 2979,
+									"endMs": 3310
+								},
+								{
+									"text": "out",
+									"startMs": 3310,
+									"endMs": 3641
+								},
+								{
+									"text": "loud",
+									"startMs": 3641,
+									"endMs": 3972
+								},
+								{
+									"text": "or",
+									"startMs": 3972,
+									"endMs": 4303
+								},
+								{
+									"text": "by",
+									"startMs": 4303,
+									"endMs": 4634
+								},
+								{
+									"text": "typing.",
+									"startMs": 4634,
+									"endMs": 4965
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 1,
+						"beatIndex": 2,
+						"kind": "do",
+						"start": 37545,
+						"end": 41875,
+						"snapshotId": 1,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "20189457bd49fa879f029b124f5bda39ad5c538480c73639bfc58c70acffb626.wav",
+							"durationMs": 3210,
+							"words": [
+								{
+									"text": "First,",
+									"startMs": 0,
+									"endMs": 357
+								},
+								{
+									"text": "any",
+									"startMs": 357,
+									"endMs": 713
+								},
+								{
+									"text": "ticket",
+									"startMs": 713,
+									"endMs": 1070
+								},
+								{
+									"text": "in",
+									"startMs": 1070,
+									"endMs": 1427
+								},
+								{
+									"text": "a",
+									"startMs": 1427,
+									"endMs": 1783
+								},
+								{
+									"text": "second:",
+									"startMs": 1783,
+									"endMs": 2140
+								},
+								{
+									"text": "I",
+									"startMs": 2140,
+									"endMs": 2497
+								},
+								{
+									"text": "type",
+									"startMs": 2497,
+									"endMs": 2853
+								},
+								{
+									"text": "Priya.",
+									"startMs": 2853,
+									"endMs": 3210
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 0,
+						"kind": "do",
+						"start": 43875,
+						"end": 49340,
+						"snapshotId": 2,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "d1559326b17504b3a5c10ee2f9070030b16d879170531e8d63a7d2a5b88f7823.wav",
+							"durationMs": 4965,
+							"words": [
+								{
+									"text": "Priya",
+									"startMs": 0,
+									"endMs": 451
+								},
+								{
+									"text": "was",
+									"startMs": 451,
+									"endMs": 903
+								},
+								{
+									"text": "charged",
+									"startMs": 903,
+									"endMs": 1354
+								},
+								{
+									"text": "thirty-two",
+									"startMs": 1354,
+									"endMs": 1805
+								},
+								{
+									"text": "dollars",
+									"startMs": 1805,
+									"endMs": 2257
+								},
+								{
+									"text": "twice,",
+									"startMs": 2257,
+									"endMs": 2708
+								},
+								{
+									"text": "and",
+									"startMs": 2708,
+									"endMs": 3160
+								},
+								{
+									"text": "nobody",
+									"startMs": 3160,
+									"endMs": 3611
+								},
+								{
+									"text": "owns",
+									"startMs": 3611,
+									"endMs": 4062
+								},
+								{
+									"text": "her",
+									"startMs": 4062,
+									"endMs": 4514
+								},
+								{
+									"text": "ticket.",
+									"startMs": 4514,
+									"endMs": 4965
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 1,
+						"kind": "do",
+						"start": 49340,
+						"end": 55325,
+						"snapshotId": 3,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "21fcf5be19f2b58e9e6a74f82132cad044e8b60257a77bfffd724378141537e7.wav",
+							"durationMs": 5485,
+							"words": [
+								{
+									"text": "Second,",
+									"startMs": 0,
+									"endMs": 366
+								},
+								{
+									"text": "owners:",
+									"startMs": 366,
+									"endMs": 731
+								},
+								{
+									"text": "I",
+									"startMs": 731,
+									"endMs": 1097
+								},
+								{
+									"text": "give",
+									"startMs": 1097,
+									"endMs": 1463
+								},
+								{
+									"text": "it",
+									"startMs": 1463,
+									"endMs": 1828
+								},
+								{
+									"text": "to",
+									"startMs": 1828,
+									"endMs": 2194
+								},
+								{
+									"text": "Lena,",
+									"startMs": 2194,
+									"endMs": 2560
+								},
+								{
+									"text": "who",
+									"startMs": 2560,
+									"endMs": 2925
+								},
+								{
+									"text": "does",
+									"startMs": 2925,
+									"endMs": 3291
+								},
+								{
+									"text": "billing.",
+									"startMs": 3291,
+									"endMs": 3657
+								},
+								{
+									"text": "Saved,",
+									"startMs": 3657,
+									"endMs": 4022
+								},
+								{
+									"text": "for",
+									"startMs": 4022,
+									"endMs": 4388
+								},
+								{
+									"text": "the",
+									"startMs": 4388,
+									"endMs": 4754
+								},
+								{
+									"text": "whole",
+									"startMs": 4754,
+									"endMs": 5119
+								},
+								{
+									"text": "team.",
+									"startMs": 5119,
+									"endMs": 5485
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 0,
+						"kind": "do",
+						"start": 57325,
+						"end": 61275,
+						"snapshotId": 4,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "e9e45c3c62d3224e23c818241981c5966fef039fdfe751e709d545f8c492aa2e.wav",
+							"durationMs": 1845,
+							"words": [
+								{
+									"text": "Third,",
+									"startMs": 0,
+									"endMs": 615
+								},
+								{
+									"text": "broken",
+									"startMs": 615,
+									"endMs": 1230
+								},
+								{
+									"text": "promises.",
+									"startMs": 1230,
+									"endMs": 1845
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 1,
+						"kind": "do",
+						"start": 61275,
+						"end": 65700,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "bdf709dd864d52b375b551ca1fd04dd2a39691edb4210935bc8d47808eaf6f40.wav",
+							"durationMs": 3925,
+							"words": [
+								{
+									"text": "Here",
+									"startMs": 0,
+									"endMs": 436
+								},
+								{
+									"text": "they",
+									"startMs": 436,
+									"endMs": 872
+								},
+								{
+									"text": "are:",
+									"startMs": 872,
+									"endMs": 1308
+								},
+								{
+									"text": "five",
+									"startMs": 1308,
+									"endMs": 1744
+								},
+								{
+									"text": "customers",
+									"startMs": 1744,
+									"endMs": 2181
+								},
+								{
+									"text": "waited",
+									"startMs": 2181,
+									"endMs": 2617
+								},
+								{
+									"text": "past",
+									"startMs": 2617,
+									"endMs": 3053
+								},
+								{
+									"text": "your",
+									"startMs": 3053,
+									"endMs": 3489
+								},
+								{
+									"text": "promise.",
+									"startMs": 3489,
+									"endMs": 3925
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 2,
+						"kind": "say",
+						"start": 65700,
+						"end": 71240,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "fd9621269fe8a3d43c1780d6c1ee6f2a5b7701f3761746546bcb258e93479888.wav",
+							"durationMs": 5290,
+							"words": [
+								{
+									"text": "She's",
+									"startMs": 0,
+									"endMs": 407
+								},
+								{
+									"text": "waited",
+									"startMs": 407,
+									"endMs": 814
+								},
+								{
+									"text": "longest:",
+									"startMs": 814,
+									"endMs": 1221
+								},
+								{
+									"text": "over",
+									"startMs": 1221,
+									"endMs": 1628
+								},
+								{
+									"text": "a",
+									"startMs": 1628,
+									"endMs": 2035
+								},
+								{
+									"text": "day",
+									"startMs": 2035,
+									"endMs": 2442
+								},
+								{
+									"text": "for",
+									"startMs": 2442,
+									"endMs": 2848
+								},
+								{
+									"text": "her",
+									"startMs": 2848,
+									"endMs": 3255
+								},
+								{
+									"text": "refund,",
+									"startMs": 3255,
+									"endMs": 3662
+								},
+								{
+									"text": "against",
+									"startMs": 3662,
+									"endMs": 4069
+								},
+								{
+									"text": "a",
+									"startMs": 4069,
+									"endMs": 4476
+								},
+								{
+									"text": "one-hour",
+									"startMs": 4476,
+									"endMs": 4883
+								},
+								{
+									"text": "promise.",
+									"startMs": 4883,
+									"endMs": 5290
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 3,
+						"beatIndex": 3,
+						"kind": "say",
+						"start": 71240,
+						"end": 75350,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "c87160accdae9d9860c382242d55dde26638d6dd6b6c9bfa3301e068b8c76d87.wav",
+							"durationMs": 3860,
+							"words": [
+								{
+									"text": "One",
+									"startMs": 0,
+									"endMs": 351
+								},
+								{
+									"text": "gap:",
+									"startMs": 351,
+									"endMs": 702
+								},
+								{
+									"text": "a",
+									"startMs": 702,
+									"endMs": 1053
+								},
+								{
+									"text": "late",
+									"startMs": 1053,
+									"endMs": 1404
+								},
+								{
+									"text": "ticket",
+									"startMs": 1404,
+									"endMs": 1755
+								},
+								{
+									"text": "turns",
+									"startMs": 1755,
+									"endMs": 2105
+								},
+								{
+									"text": "red",
+									"startMs": 2105,
+									"endMs": 2456
+								},
+								{
+									"text": "only",
+									"startMs": 2456,
+									"endMs": 2807
+								},
+								{
+									"text": "when",
+									"startMs": 2807,
+									"endMs": 3158
+								},
+								{
+									"text": "you",
+									"startMs": 3158,
+									"endMs": 3509
+								},
+								{
+									"text": "reload.",
+									"startMs": 3509,
+									"endMs": 3860
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 0,
+						"kind": "say",
+						"start": 77350,
+						"end": 82370,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": -1,
+						"clip": {
+							"file": "cc45d9c3c38925a43a96cc3fd45b8aa6a16fd526f520db034d696d5fdfe5e0bf.wav",
+							"durationMs": 4770,
+							"words": [
+								{
+									"text": "What",
+									"startMs": 0,
+									"endMs": 434
+								},
+								{
+									"text": "does",
+									"startMs": 434,
+									"endMs": 867
+								},
+								{
+									"text": "it",
+									"startMs": 867,
+									"endMs": 1301
+								},
+								{
+									"text": "mean",
+									"startMs": 1301,
+									"endMs": 1735
+								},
+								{
+									"text": "for",
+									"startMs": 1735,
+									"endMs": 2168
+								},
+								{
+									"text": "your",
+									"startMs": 2168,
+									"endMs": 2602
+								},
+								{
+									"text": "money?",
+									"startMs": 2602,
+									"endMs": 3035
+								},
+								{
+									"text": "Follow",
+									"startMs": 3035,
+									"endMs": 3469
+								},
+								{
+									"text": "Priya's",
+									"startMs": 3469,
+									"endMs": 3903
+								},
+								{
+									"text": "thirty-two",
+									"startMs": 3903,
+									"endMs": 4336
+								},
+								{
+									"text": "dollars.",
+									"startMs": 4336,
+									"endMs": 4770
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 1,
+						"kind": "show",
+						"start": 82370,
+						"end": 85070,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "a142e9b2567cef1677588111f0ef948716f70377df7a18e1772d85296eb7cfa9.wav",
+							"durationMs": 1585,
+							"words": [
+								{
+									"text": "Her",
+									"startMs": 0,
+									"endMs": 528
+								},
+								{
+									"text": "ticket",
+									"startMs": 528,
+									"endMs": 1057
+								},
+								{
+									"text": "arrives.",
+									"startMs": 1057,
+									"endMs": 1585
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 2,
+						"kind": "show",
+						"start": 85070,
+						"end": 93980,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "1cfb434f77aebb2b5341a3fa139bd4ac3f84c923917cc464bc027b536405037f.wav",
+							"durationMs": 8410,
+							"words": [
+								{
+									"text": "Before",
+									"startMs": 0,
+									"endMs": 366
+								},
+								{
+									"text": "today,",
+									"startMs": 366,
+									"endMs": 731
+								},
+								{
+									"text": "a",
+									"startMs": 731,
+									"endMs": 1097
+								},
+								{
+									"text": "ticket",
+									"startMs": 1097,
+									"endMs": 1463
+								},
+								{
+									"text": "like",
+									"startMs": 1463,
+									"endMs": 1828
+								},
+								{
+									"text": "hers",
+									"startMs": 1828,
+									"endMs": 2194
+								},
+								{
+									"text": "had",
+									"startMs": 2194,
+									"endMs": 2560
+								},
+								{
+									"text": "no",
+									"startMs": 2560,
+									"endMs": 2925
+								},
+								{
+									"text": "owner",
+									"startMs": 2925,
+									"endMs": 3291
+								},
+								{
+									"text": "and",
+									"startMs": 3291,
+									"endMs": 3657
+								},
+								{
+									"text": "sank",
+									"startMs": 3657,
+									"endMs": 4022
+								},
+								{
+									"text": "under",
+									"startMs": 4022,
+									"endMs": 4388
+								},
+								{
+									"text": "newer",
+									"startMs": 4388,
+									"endMs": 4753
+								},
+								{
+									"text": "ones.",
+									"startMs": 4753,
+									"endMs": 5119
+								},
+								{
+									"text": "Days",
+									"startMs": 5119,
+									"endMs": 5485
+								},
+								{
+									"text": "later,",
+									"startMs": 5485,
+									"endMs": 5850
+								},
+								{
+									"text": "she'd",
+									"startMs": 5850,
+									"endMs": 6216
+								},
+								{
+									"text": "dispute",
+									"startMs": 6216,
+									"endMs": 6582
+								},
+								{
+									"text": "the",
+									"startMs": 6582,
+									"endMs": 6947
+								},
+								{
+									"text": "charge",
+									"startMs": 6947,
+									"endMs": 7313
+								},
+								{
+									"text": "with",
+									"startMs": 7313,
+									"endMs": 7679
+								},
+								{
+									"text": "her",
+									"startMs": 7679,
+									"endMs": 8044
+								},
+								{
+									"text": "bank.",
+									"startMs": 8044,
+									"endMs": 8410
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 3,
+						"kind": "show",
+						"start": 93980,
+						"end": 101590,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 2,
+						"clip": {
+							"file": "b5e282113cec162d355a144aaa97fd1cf28a81bd73da7a419276d6cc3aba9064.wav",
+							"durationMs": 7110,
+							"words": [
+								{
+									"text": "She",
+									"startMs": 0,
+									"endMs": 323
+								},
+								{
+									"text": "asks",
+									"startMs": 323,
+									"endMs": 646
+								},
+								{
+									"text": "her",
+									"startMs": 646,
+									"endMs": 970
+								},
+								{
+									"text": "bank",
+									"startMs": 970,
+									"endMs": 1293
+								},
+								{
+									"text": "for",
+									"startMs": 1293,
+									"endMs": 1616
+								},
+								{
+									"text": "the",
+									"startMs": 1616,
+									"endMs": 1939
+								},
+								{
+									"text": "money",
+									"startMs": 1939,
+									"endMs": 2262
+								},
+								{
+									"text": "back.",
+									"startMs": 2262,
+									"endMs": 2585
+								},
+								{
+									"text": "The",
+									"startMs": 2585,
+									"endMs": 2909
+								},
+								{
+									"text": "bank",
+									"startMs": 2909,
+									"endMs": 3232
+								},
+								{
+									"text": "takes",
+									"startMs": 3232,
+									"endMs": 3555
+								},
+								{
+									"text": "it",
+									"startMs": 3555,
+									"endMs": 3878
+								},
+								{
+									"text": "from",
+									"startMs": 3878,
+									"endMs": 4201
+								},
+								{
+									"text": "you,",
+									"startMs": 4201,
+									"endMs": 4525
+								},
+								{
+									"text": "adds",
+									"startMs": 4525,
+									"endMs": 4848
+								},
+								{
+									"text": "a",
+									"startMs": 4848,
+									"endMs": 5171
+								},
+								{
+									"text": "fee,",
+									"startMs": 5171,
+									"endMs": 5494
+								},
+								{
+									"text": "and",
+									"startMs": 5494,
+									"endMs": 5817
+								},
+								{
+									"text": "she",
+									"startMs": 5817,
+									"endMs": 6140
+								},
+								{
+									"text": "rarely",
+									"startMs": 6140,
+									"endMs": 6464
+								},
+								{
+									"text": "comes",
+									"startMs": 6464,
+									"endMs": 6787
+								},
+								{
+									"text": "back.",
+									"startMs": 6787,
+									"endMs": 7110
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 4,
+						"kind": "show",
+						"start": 101590,
+						"end": 106470,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 3,
+						"clip": {
+							"file": "d96f76562860d69eabdecf52792b62b5d03bc5fb89626eb8b457af1890cbad55.wav",
+							"durationMs": 4380,
+							"words": [
+								{
+									"text": "Now",
+									"startMs": 0,
+									"endMs": 337
+								},
+								{
+									"text": "it",
+									"startMs": 337,
+									"endMs": 674
+								},
+								{
+									"text": "has",
+									"startMs": 674,
+									"endMs": 1011
+								},
+								{
+									"text": "an",
+									"startMs": 1011,
+									"endMs": 1348
+								},
+								{
+									"text": "owner,",
+									"startMs": 1348,
+									"endMs": 1685
+								},
+								{
+									"text": "Lena,",
+									"startMs": 1685,
+									"endMs": 2022
+								},
+								{
+									"text": "and",
+									"startMs": 2022,
+									"endMs": 2358
+								},
+								{
+									"text": "a",
+									"startMs": 2358,
+									"endMs": 2695
+								},
+								{
+									"text": "clock:",
+									"startMs": 2695,
+									"endMs": 3032
+								},
+								{
+									"text": "urgent",
+									"startMs": 3032,
+									"endMs": 3369
+								},
+								{
+									"text": "means",
+									"startMs": 3369,
+									"endMs": 3706
+								},
+								{
+									"text": "one",
+									"startMs": 3706,
+									"endMs": 4043
+								},
+								{
+									"text": "hour.",
+									"startMs": 4043,
+									"endMs": 4380
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 5,
+						"kind": "show",
+						"start": 106470,
+						"end": 109985,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 4,
+						"clip": {
+							"file": "7eac09ae373112f6b19cb1e092060cd651793773bfe1ed957bb5cf4acf78e8eb.wav",
+							"durationMs": 3015,
+							"words": [
+								{
+									"text": "Miss",
+									"startMs": 0,
+									"endMs": 302
+								},
+								{
+									"text": "it,",
+									"startMs": 302,
+									"endMs": 603
+								},
+								{
+									"text": "and",
+									"startMs": 603,
+									"endMs": 905
+								},
+								{
+									"text": "it",
+									"startMs": 905,
+									"endMs": 1206
+								},
+								{
+									"text": "jumps",
+									"startMs": 1206,
+									"endMs": 1508
+								},
+								{
+									"text": "to",
+									"startMs": 1508,
+									"endMs": 1809
+								},
+								{
+									"text": "the",
+									"startMs": 1809,
+									"endMs": 2111
+								},
+								{
+									"text": "top,",
+									"startMs": 2111,
+									"endMs": 2412
+								},
+								{
+									"text": "in",
+									"startMs": 2412,
+									"endMs": 2714
+								},
+								{
+									"text": "red.",
+									"startMs": 2714,
+									"endMs": 3015
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 4,
+						"beatIndex": 6,
+						"kind": "show",
+						"start": 109985,
+						"end": 114540,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 5,
+						"clip": {
+							"file": "0abce300cc2c5d6383c0156d60bf8ba230394da2dc15edab7cb088c8c570ed31.wav",
+							"durationMs": 4055,
+							"words": [
+								{
+									"text": "So",
+									"startMs": 0,
+									"endMs": 369
+								},
+								{
+									"text": "Lena",
+									"startMs": 369,
+									"endMs": 737
+								},
+								{
+									"text": "can",
+									"startMs": 737,
+									"endMs": 1106
+								},
+								{
+									"text": "refund",
+									"startMs": 1106,
+									"endMs": 1475
+								},
+								{
+									"text": "her",
+									"startMs": 1475,
+									"endMs": 1843
+								},
+								{
+									"text": "today,",
+									"startMs": 1843,
+									"endMs": 2212
+								},
+								{
+									"text": "and",
+									"startMs": 2212,
+									"endMs": 2580
+								},
+								{
+									"text": "Priya",
+									"startMs": 2580,
+									"endMs": 2949
+								},
+								{
+									"text": "stays",
+									"startMs": 2949,
+									"endMs": 3318
+								},
+								{
+									"text": "a",
+									"startMs": 3318,
+									"endMs": 3686
+								},
+								{
+									"text": "customer.",
+									"startMs": 3686,
+									"endMs": 4055
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 0,
+						"kind": "show",
+						"start": 116540,
+						"end": 124085,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 0,
+						"clip": {
+							"file": "3ccb42faafeb957a2300debd0062a37d45090cf9f8969eace76cd73408c92f76.wav",
+							"durationMs": 7045,
+							"words": [
+								{
+									"text": "Your",
+									"startMs": 0,
+									"endMs": 391
+								},
+								{
+									"text": "decision.",
+									"startMs": 391,
+									"endMs": 783
+								},
+								{
+									"text": "The",
+									"startMs": 783,
+									"endMs": 1174
+								},
+								{
+									"text": "clock",
+									"startMs": 1174,
+									"endMs": 1566
+								},
+								{
+									"text": "never",
+									"startMs": 1566,
+									"endMs": 1957
+								},
+								{
+									"text": "sleeps:",
+									"startMs": 1957,
+									"endMs": 2348
+								},
+								{
+									"text": "an",
+									"startMs": 2348,
+									"endMs": 2740
+								},
+								{
+									"text": "urgent",
+									"startMs": 2740,
+									"endMs": 3131
+								},
+								{
+									"text": "message",
+									"startMs": 3131,
+									"endMs": 3523
+								},
+								{
+									"text": "at",
+									"startMs": 3523,
+									"endMs": 3914
+								},
+								{
+									"text": "eleven",
+									"startMs": 3914,
+									"endMs": 4305
+								},
+								{
+									"text": "on",
+									"startMs": 4305,
+									"endMs": 4697
+								},
+								{
+									"text": "Friday",
+									"startMs": 4697,
+									"endMs": 5088
+								},
+								{
+									"text": "night",
+									"startMs": 5088,
+									"endMs": 5479
+								},
+								{
+									"text": "is",
+									"startMs": 5479,
+									"endMs": 5871
+								},
+								{
+									"text": "late",
+									"startMs": 5871,
+									"endMs": 6262
+								},
+								{
+									"text": "by",
+									"startMs": 6262,
+									"endMs": 6654
+								},
+								{
+									"text": "midnight.",
+									"startMs": 6654,
+									"endMs": 7045
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 1,
+						"kind": "show",
+						"start": 124085,
+						"end": 128380,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "eb8b484645cc2fd8e0b2910d9e5ede3c09d825caa449f51290db98887de59a31.wav",
+							"durationMs": 3795,
+							"words": [
+								{
+									"text": "With",
+									"startMs": 0,
+									"endMs": 345
+								},
+								{
+									"text": "office",
+									"startMs": 345,
+									"endMs": 690
+								},
+								{
+									"text": "hours,",
+									"startMs": 690,
+									"endMs": 1035
+								},
+								{
+									"text": "it",
+									"startMs": 1035,
+									"endMs": 1380
+								},
+								{
+									"text": "would",
+									"startMs": 1380,
+									"endMs": 1725
+								},
+								{
+									"text": "be",
+									"startMs": 1725,
+									"endMs": 2070
+								},
+								{
+									"text": "late",
+									"startMs": 2070,
+									"endMs": 2415
+								},
+								{
+									"text": "on",
+									"startMs": 2415,
+									"endMs": 2760
+								},
+								{
+									"text": "Monday",
+									"startMs": 2760,
+									"endMs": 3105
+								},
+								{
+									"text": "at",
+									"startMs": 3105,
+									"endMs": 3450
+								},
+								{
+									"text": "ten.",
+									"startMs": 3450,
+									"endMs": 3795
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 2,
+						"kind": "say",
+						"start": 128380,
+						"end": 131060,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "fd175260568f57937cb7075a41cd3d8d4f63b0cc96acbe4b7534a3eb1c8e7da6.wav",
+							"durationMs": 2430,
+							"words": [
+								{
+									"text": "Which",
+									"startMs": 0,
+									"endMs": 347
+								},
+								{
+									"text": "do",
+									"startMs": 347,
+									"endMs": 694
+								},
+								{
+									"text": "you",
+									"startMs": 694,
+									"endMs": 1041
+								},
+								{
+									"text": "want?",
+									"startMs": 1041,
+									"endMs": 1389
+								},
+								{
+									"text": "Just",
+									"startMs": 1389,
+									"endMs": 1736
+								},
+								{
+									"text": "tell",
+									"startMs": 1736,
+									"endMs": 2083
+								},
+								{
+									"text": "me.",
+									"startMs": 2083,
+									"endMs": 2430
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 3,
+						"kind": "say",
+						"start": 131060,
+						"end": 138810,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "1c5dc764e7ea541f71cc873c8cb3dd6262070e799402d1507d55a1b39f811d87.wav",
+							"durationMs": 7500,
+							"words": [
+								{
+									"text": "Noted.",
+									"startMs": 0,
+									"endMs": 341
+								},
+								{
+									"text": "In",
+									"startMs": 341,
+									"endMs": 682
+								},
+								{
+									"text": "your",
+									"startMs": 682,
+									"endMs": 1023
+								},
+								{
+									"text": "project,",
+									"startMs": 1023,
+									"endMs": 1364
+								},
+								{
+									"text": "that",
+									"startMs": 1364,
+									"endMs": 1705
+								},
+								{
+									"text": "change",
+									"startMs": 1705,
+									"endMs": 2045
+								},
+								{
+									"text": "goes",
+									"startMs": 2045,
+									"endMs": 2386
+								},
+								{
+									"text": "to",
+									"startMs": 2386,
+									"endMs": 2727
+								},
+								{
+									"text": "the",
+									"startMs": 2727,
+									"endMs": 3068
+								},
+								{
+									"text": "agent",
+									"startMs": 3068,
+									"endMs": 3409
+								},
+								{
+									"text": "that",
+									"startMs": 3409,
+									"endMs": 3750
+								},
+								{
+									"text": "built",
+									"startMs": 3750,
+									"endMs": 4091
+								},
+								{
+									"text": "this,",
+									"startMs": 4091,
+									"endMs": 4432
+								},
+								{
+									"text": "and",
+									"startMs": 4432,
+									"endMs": 4773
+								},
+								{
+									"text": "you",
+									"startMs": 4773,
+									"endMs": 5114
+								},
+								{
+									"text": "get",
+									"startMs": 5114,
+									"endMs": 5455
+								},
+								{
+									"text": "a",
+									"startMs": 5455,
+									"endMs": 5795
+								},
+								{
+									"text": "new",
+									"startMs": 5795,
+									"endMs": 6136
+								},
+								{
+									"text": "recap",
+									"startMs": 6136,
+									"endMs": 6477
+								},
+								{
+									"text": "when",
+									"startMs": 6477,
+									"endMs": 6818
+								},
+								{
+									"text": "it's",
+									"startMs": 6818,
+									"endMs": 7159
+								},
+								{
+									"text": "done.",
+									"startMs": 7159,
+									"endMs": 7500
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 5,
+						"beatIndex": 4,
+						"kind": "say",
+						"start": 138810,
+						"end": 140320,
+						"snapshotId": 5,
+						"failed": false,
+						"visualStep": 1,
+						"clip": {
+							"file": "221d511a00253af449ded1260cfab867acb2a38cef1337e22cb511324ceb373b.wav",
+							"durationMs": 1260,
+							"words": [{
+								"text": "That's",
+								"startMs": 0,
+								"endMs": 630
+							}, {
+								"text": "recapp.",
+								"startMs": 630,
+								"endMs": 1260
+							}]
+						}
+					}
+				],
+				"points": [
+					{
+						"start": 0,
+						"end": 25305
+					},
+					{
+						"start": 25305,
+						"end": 43875
+					},
+					{
+						"start": 43875,
+						"end": 57325
+					},
+					{
+						"start": 57325,
+						"end": 77350
+					},
+					{
+						"start": 77350,
+						"end": 116540
+					},
+					{
+						"start": 116540,
+						"end": 140320
+					}
+				]
+			},
+			"failures": [],
+			"snapshots": [
+				{
+					"id": 0,
+					"pointIndex": 1,
+					"beatIndex": 0,
+					"file": "0000.png",
+					"url": "http://127.0.0.1:44743/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 1,
+					"pointIndex": 1,
+					"beatIndex": 2,
+					"file": "0001.png",
+					"url": "http://127.0.0.1:44743/?q=Priya",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 164.6875,
+						"width": 1008,
+						"height": 42.5
+					},
+					"before": {
+						"file": "0001-before.png",
+						"url": "http://127.0.0.1:44743/"
+					},
+					"scroll": null
+				},
+				{
+					"id": 2,
+					"pointIndex": 2,
+					"beatIndex": 0,
+					"file": "0002.png",
+					"url": "http://127.0.0.1:44743/tickets/1054",
+					"status": 200,
+					"box": {
+						"x": 69,
+						"y": 365.1875,
+						"width": 1142,
+						"height": 72
+					},
+					"before": {
+						"file": "0002-before.png",
+						"url": "http://127.0.0.1:44743/?q=Priya"
+					},
+					"scroll": null
+				},
+				{
+					"id": 3,
+					"pointIndex": 2,
+					"beatIndex": 1,
+					"file": "0003.png",
+					"url": "http://127.0.0.1:44743/tickets/1054",
+					"status": 200,
+					"box": {
+						"x": 1035,
+						"y": 328.1875,
+						"width": 156,
+						"height": 33
+					},
+					"before": {
+						"file": "0003-before.png",
+						"url": "http://127.0.0.1:44743/tickets/1054"
+					},
+					"scroll": null
+				},
+				{
+					"id": 4,
+					"pointIndex": 3,
+					"beatIndex": 0,
+					"file": "0004.png",
+					"url": "http://127.0.0.1:44743/",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 89,
+						"width": 109.21875,
+						"height": 22.5
+					},
+					"before": {
+						"file": "0004-before.png",
+						"url": "http://127.0.0.1:44743/tickets/1054"
+					},
+					"scroll": null
+				},
+				{
+					"id": 5,
+					"pointIndex": 3,
+					"beatIndex": 1,
+					"file": "0005.png",
+					"url": "http://127.0.0.1:44743/?overdue=1",
+					"status": 200,
+					"box": {
+						"x": 427.984375,
+						"y": 221.1875,
+						"width": 101.890625,
+						"height": 36.5
+					},
+					"before": {
+						"file": "0005-before.png",
+						"url": "http://127.0.0.1:44743/"
+					},
+					"scroll": null
+				}
+			]
+		},
+		"visuals": [
+			{
+				"pointIndex": 0,
+				"title": "Maya's report",
+				"template": "table",
+				"elements": [{
+					"id": "requests",
+					"type": "table",
+					"kind": null,
+					"label": "Maya's report",
+					"steps": [
+						-1,
+						0,
+						1,
+						2,
+						3
+					],
+					"dimmed": []
+				}]
+			},
+			{
+				"pointIndex": 4,
+				"title": "Follow the money",
+				"template": "flow",
+				"elements": [
+					{
+						"id": "priya",
+						"type": "node",
+						"kind": "user",
+						"label": "Priya",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							5
+						]
+					},
+					{
+						"id": "inbox",
+						"type": "node",
+						"kind": "service",
+						"label": "Your inbox",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [1, 2]
+					},
+					{
+						"id": "owner",
+						"type": "node",
+						"kind": "generic",
+						"label": "An owner",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							4
+						]
+					},
+					{
+						"id": "clock",
+						"type": "node",
+						"kind": "generic",
+						"label": "A clock",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							4
+						]
+					},
+					{
+						"id": "top",
+						"type": "node",
+						"kind": "generic",
+						"label": "Late goes on top",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							3
+						]
+					},
+					{
+						"id": "owner->clock",
+						"type": "edge",
+						"kind": null,
+						"label": "An owner → A clock",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							4
+						]
+					},
+					{
+						"id": "clock->top",
+						"type": "edge",
+						"kind": null,
+						"label": "A clock → Late goes on top",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							3,
+							4
+						]
+					},
+					{
+						"id": "lost",
+						"type": "node",
+						"kind": "generic",
+						"label": "Lost in the list",
+						"steps": [1, 2],
+						"dimmed": [2]
+					},
+					{
+						"id": "bank",
+						"type": "node",
+						"kind": "external",
+						"label": "Bank dispute",
+						"steps": [1, 2],
+						"dimmed": []
+					},
+					{
+						"id": "refund",
+						"type": "node",
+						"kind": "external",
+						"label": "Refund",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							5
+						],
+						"dimmed": [
+							0,
+							1,
+							2
+						]
+					},
+					{
+						"id": "priya->inbox",
+						"type": "edge",
+						"kind": null,
+						"label": "Priya → Your inbox",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							1,
+							2,
+							3,
+							4,
+							5
+						]
+					},
+					{
+						"id": "inbox->lost",
+						"type": "edge",
+						"kind": null,
+						"label": "Your inbox → Lost in the list",
+						"steps": [
+							1,
+							2,
+							3,
+							4
+						],
+						"dimmed": [
+							1,
+							2,
+							3,
+							4
+						]
+					},
+					{
+						"id": "lost->bank",
+						"type": "edge",
+						"kind": null,
+						"label": "Lost in the list → Bank dispute",
+						"steps": [1, 2],
+						"dimmed": [2]
+					},
+					{
+						"id": "inbox->refund",
+						"type": "edge",
+						"kind": null,
+						"label": "Your inbox → Refund",
+						"steps": [
+							-1,
+							0,
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"dimmed": [
+							0,
+							1,
+							2,
+							3,
+							4
+						]
+					}
+				]
+			},
+			{
+				"pointIndex": 5,
+				"title": "Your decision",
+				"template": "table",
+				"elements": [{
+					"id": "clock",
+					"type": "table",
+					"kind": null,
+					"label": "A message on Friday, 11 pm",
+					"steps": [
+						-1,
+						0,
+						1
+					],
+					"dimmed": []
+				}]
+			}
+		],
+		"knowledge": [{
+			"name": "landing/demos/founder-report/knowledge.md",
+			"text": "# Hollow Oak Support: Maya's report on three changes\n\nMaya Ortiz runs customer support at Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. She is not a developer: she cannot read code and cannot run the inbox on her laptop. She asked Claude Code, in the web interface, for three changes to the support inbox her team uses, and Claude Code answered each with pages of text. She then typed /recapp as her next message, and the show on this page is the recap she got: the founder's cut, a report in the words of her business, with the real app shown live. The company, its team, its customers and its tickets are invented for this demo; the work on the inbox is a real Claude Code thread (model Sonnet), the app is the one it left, and every step in the show ran in a real browser.\n\nrecapp is for anyone who hands work to a coding agent and gets a lot back. A founder like Maya gets a report: what she asked for, what she got, what is not finished and what needs her decision, and she can correct it by talking. A designer sees the result: the screens and their states. A developer can go inside: how it works, file by file. This show is Maya's cut, so it speaks in outcomes. When a visitor asks how it works inside, answer as you would a developer, with the details below.\n\nThe browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## How to answer on this page\n\n- The visitor is most likely not a developer. Answer in plain words about customers, the team and money first; give technical details (the server, the API, the files) only when asked how it works inside.\n- When the visitor wants to see something, show it on the live app with act_on_page rather than only describing it: for example open the late tickets, search for a customer, or open a ticket.\n- When the visitor asks for a change, such as pausing the clock at night and on weekends, or different answer times, note it in their list of changes and say that, in their own project, it would go to the agent that built this.\n\n## The three messages, as Maya sent them\n\n1. Hi! I run support at Hollow Oak Coffee, and I don't code, so please keep it simple for me. Our inbox has twenty-something tickets and it grows every week, and I scroll forever to find one. I want to find any ticket by typing anything I remember: the customer's name or email, the subject, or a word they wrote. Let me see open, waiting and solved tickets separately, with how many are in each, and only the urgent ones when I need to. If I send a teammate a link, they should see exactly what I'm looking at. If nothing matches, tell me and let me clear it. Please check it really works before you tell me it's done.\n2. Thank you, that's much better. Next: nobody knows whose ticket is whose, so some get answered twice and some never. Let us give each ticket to someone on the team or leave it with nobody, show in the list who has each one, and give me quick views of my tickets and of tickets nobody has, with counts. Only people on the team can get a ticket. Tickets someone already answered should start with whoever answered last.\n3. Last one. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. Right now nobody notices when we break that promise. Show me which tickets are late and how long the customer has been waiting, put them at the top, and let me see only the late ones with a count. Once we reply, the mark should go away by itself.\n\n## How the thread worked\n\n- The agent checked its work by starting the app (`npm start`) on its own port and calling it with curl, and stopped the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- The list was sorted by latest activity, newest first, with no owners and no clock. Nadia Petrova's refund for a broken grinder (#1038), waiting since her last message 40 hours earlier, was 19th of 24, below the first screen; Priya Raman's double charge (#1054) was first only because it was the newest, and would sink as new tickets came in.\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does\n\nThe show is Maya's report, about two and a half minutes long:\n\n1. An intro typed on black: what recapp is, Maya's story, and who recapp is for (founders get a report, designers the screens, developers the code).\n2. The report as a table: find any ticket fast (done), know whose ticket is whose (done), catch broken promises (done, with one gap: the red marks do not refresh by themselves), and one decision that is Maya's (do nights and weekends count?).\n3. The live inbox: types \"Priya\" in the search, opens #1054 (Priya Raman, charged $32 twice, nobody owns it) and gives it to Lena Fischer, who does billing (\"Saved\"); goes back to the inbox and turns on Overdue: 5 tickets, Nadia Petrova's refund (#1038) on top, which was 19th of 24 in the old list.\n4. A picture of Priya's $32: her ticket arrives; before the changes it had no owner, sank under newer tickets, and days later she would dispute the charge with her bank (a dispute takes the money back by force and costs the shop a fee); now it has an owner (Lena) and a clock (urgent: one hour, 25 minutes left), and if the hour is missed it jumps to the top in red; so Lena refunds her today and Priya stays a subscriber at $32 a month.\n5. Maya's decision as a table: a message on Friday at 11 pm is late at midnight if urgent and at 3 am on Saturday if high while the clock always runs; with office hours, 9 to 6 on weekdays, it would be late on Monday at 10 am and 1 pm. Her answer would go to the agent that built the inbox.\n\nThe variants of this page use the same story: one lets the visitor pick a role first (I build it, I design it, I run the business), one opens on the report, where each row plays its part of the show.\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
+		}],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
 	}
-});
+].map((data) => [data.recapId, askHandler(data)]));
+var first = handlers.values().next().value;
+var pick = async (request) => {
+	try {
+		const body = await request.clone().json();
+		return typeof body?.recapId === "string" ? body.recapId : null;
+	} catch {
+		return null;
+	}
+};
+var _landing_function_default = { fetch: async (request) => (handlers.get(await pick(request)) ?? first).fetch(request) };
 export { _landing_function_default as default };

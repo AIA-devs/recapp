@@ -85,7 +85,7 @@ export function VoiceRow({ speaking, invite = false, onType, lead, after, childr
       </div>
       <div className="subtitle">{children}</div>
       {after}
-      {invite && onType && (
+      {onType && (
         <button type="button" className="type-instead" data-testid="type-instead" onClick={onType}>
           Type a question
         </button>

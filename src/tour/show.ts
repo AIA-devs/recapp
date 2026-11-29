@@ -79,8 +79,15 @@ function chipOf(beat: Raw, where: string): { chip?: string } {
   return { chip: beat.chip.trim() };
 }
 
+function questionOf(beat: Raw, where: string): { question?: string } {
+  if (beat.question === undefined) return {};
+  if (typeof beat.question !== "string" || beat.question.trim() === "" || beat.question.length > 120) throw new TourError(`${where}.question must be what the viewer asks, at most 120 characters`);
+  return { question: beat.question.trim() };
+}
+
 export function beatOf(raw: unknown, where: string): Beat {
-  return { ...plainBeatOf(raw, where), ...chipOf(record(raw, where), where) };
+  const beat = record(raw, where);
+  return { ...plainBeatOf(raw, where), ...chipOf(beat, where), ...questionOf(beat, where) };
 }
 
 function plainBeatOf(raw: unknown, where: string): Beat {

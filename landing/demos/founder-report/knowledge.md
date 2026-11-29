@@ -110,15 +110,17 @@ Counts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tick
 
 The search "refund" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.
 
-## What the show does in the app
+## What the show does
 
-1. Opens the inbox: 24 tickets, the five overdue ones at the top.
-2. Searches "refund": 3 tickets; the tabs say Open 2, Pending 0, Solved 1.
-3. Picks Urgent, then the Open tab: 2 tickets, #1038 and #1054; the address is `?q=refund&status=open&priority=urgent`.
-4. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: "Saved".
-5. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.
-6. Clicks All tickets and points at the first overdue badge: #1038, "Overdue · waiting 1 day", owner Sam Patel (SP).
-7. Turns on the Overdue filter: 5 tickets.
+The show is Maya's report, about two and a half minutes long:
+
+1. An intro typed on black: what recapp is, Maya's story, and who recapp is for (founders get a report, designers the screens, developers the code).
+2. The report as a table: find any ticket fast (done), know whose ticket is whose (done), catch broken promises (done, with one gap: the red marks do not refresh by themselves), and one decision that is Maya's (do nights and weekends count?).
+3. The live inbox: types "Priya" in the search, opens #1054 (Priya Raman, charged $32 twice, nobody owns it) and gives it to Lena Fischer, who does billing ("Saved"); goes back to the inbox and turns on Overdue: 5 tickets, Nadia Petrova's refund (#1038) on top, which was 19th of 24 in the old list.
+4. A picture of Priya's $32: her ticket arrives; before the changes it had no owner, sank under newer tickets, and days later she would dispute the charge with her bank (a dispute takes the money back by force and costs the shop a fee); now it has an owner (Lena) and a clock (urgent: one hour, 25 minutes left), and if the hour is missed it jumps to the top in red; so Lena refunds her today and Priya stays a subscriber at $32 a month.
+5. Maya's decision as a table: a message on Friday at 11 pm is late at midnight if urgent and at 3 am on Saturday if high while the clock always runs; with office hours, 9 to 6 on weekdays, it would be late on Monday at 10 am and 1 pm. Her answer would go to the agent that built the inbox.
+
+The variants of this page use the same story: one lets the visitor pick a role first (I build it, I design it, I run the business), one opens on the report, where each row plays its part of the show.
 
 The recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.
 

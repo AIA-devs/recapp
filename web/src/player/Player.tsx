@@ -179,6 +179,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const ended = state.status === "ended" && !onLive && !veil?.shown;
   const invite = !onLive && !ended && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true;
   const chip = !onLive && !ended && !introView.shown ? chipAt(controls.show.points[frame.pointIndex]?.beats, frame.beatIndex) : null;
+  const viewerLine = !onLive && !ended && !introView.shown ? (controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.question ?? null) : null;
   const current = chapters.find((chapter) => chapter.pointIndex === frame.pointIndex) ?? null;
   const project = projectName(recap.session.cwd);
   const use = { pageInUse: onLive, chosen, time: state.time, playing: state.status === "playing" };
@@ -218,6 +219,12 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
                 {chip}
               </div>
             )}
+            {viewerLine && (
+              <div className="stage-question" data-testid="stage-question" key={viewerLine}>
+                <span className="stage-question-who">You asked</span>
+                <span className="stage-question-text">{viewerLine}</span>
+              </div>
+            )}
           </>
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
@@ -241,7 +248,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
           speaking={state.status === "playing"}
           invite={invite}
           onType={
-            voice
+            voice && embed && !onLive && !ended
               ? () => {
                   player.pause();
                   voice.openPanel("ask");
