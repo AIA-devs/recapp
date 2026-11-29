@@ -254,7 +254,7 @@ export function StagedViewer() {
   const single = offer.askFor !== null;
   return (
     <div className="staged-offer" data-testid="staged-offer" data-single={single || undefined} key={offer.key + offer.since}>
-      <span className="staged-offer-lead">{single ? "Ask this, or it gets asked for you" : "Ask anything with the mic, or tap a question"}</span>
+      <span className="staged-offer-lead">{single ? "Ask this, or it gets asked for you" : "Your turn: ask anything with the mic, or tap a question"}</span>
       <div className="staged-offer-chips">
         {offer.chips.map((chip) => (
           <button key={chip.text} type="button" className="staged-chip" data-testid="staged-chip" onMouseDown={keepFocus} onClick={() => ask.current(chip, YOU)}>

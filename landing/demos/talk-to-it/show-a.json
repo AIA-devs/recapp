@@ -99,7 +99,7 @@
           "say": "You gave Claude Code, an AI coding agent, a big task. It came back with pages of text."
         },
         {
-          "say": "Type /recapp, and the agent that did the work shows you the real app, by voice."
+          "say": "Reply /recapp, and the agent that did the work shows you the real app, by voice."
         },
         {
           "say": "Interrupt it any time, by voice or by typing. Watch Maya, who had it build her shop's inbox."
@@ -160,10 +160,10 @@
       "title": "Ask for a change",
       "beats": [
         {
-          "say": "See the initials in the Owner column? That's who has each ticket."
+          "say": "Overdue tickets get a red label, so nobody misses them."
         },
         {
-          "viewer": "Hmm, I don't love initials. Can it show first names?",
+          "viewer": "Hmm, red feels alarming. Can that label be amber?",
           "who": "Maya",
           "after": 99999,
           "answer": [
@@ -171,33 +171,33 @@
               "say": "Sure, I'll write that down."
             },
             {
-              "change": "Show the owner's first name next to the initials in the Owner column of the inbox.",
-              "understood": "In the inbox, the Owner column shows each owner's first name next to the initials."
+              "change": "Make the overdue label amber instead of red.",
+              "understood": "Overdue tickets get an amber label and tint instead of red."
             },
             {
               "panel": "changes"
             },
             {
-              "wait": 1200
+              "wait": 1000
             },
             {
-              "say": "It goes to the agent that built this, which has the whole context. A few minutes later:"
+              "say": "I'm sending it to the agent that built this. It has the whole context. A few minutes later:"
             },
             {
               "progress": "working"
             },
             {
-              "wait": 1000
+              "wait": 2000
             },
             {
-              "apply": "names"
+              "apply": "amber"
             },
             {
               "progress": "done",
-              "result": "The Owner column shows first names next to the initials."
+              "result": "Overdue labels are amber now."
             },
             {
-              "say": "Done. Look: first names."
+              "say": "Done. Look: amber."
             },
             {
               "wait": 700
