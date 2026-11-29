@@ -1,0 +1,943 @@
+{
+  "agent": [
+    {
+      "file": "4a991ec698abda51d94cbe3ad483363bc2997c2525abda7227c996540794ce05.mp3",
+      "durationMs": 3390,
+      "text": "Three tickets. The tabs count them: two open, one solved.",
+      "words": [
+        {
+          "text": "Three",
+          "startMs": 0,
+          "endMs": 244
+        },
+        {
+          "text": "tickets.",
+          "startMs": 279,
+          "endMs": 778
+        },
+        {
+          "text": "The",
+          "startMs": 929,
+          "endMs": 1057
+        },
+        {
+          "text": "tabs",
+          "startMs": 1103,
+          "endMs": 1370
+        },
+        {
+          "text": "count",
+          "startMs": 1417,
+          "endMs": 1591
+        },
+        {
+          "text": "them:",
+          "startMs": 1637,
+          "endMs": 1846
+        },
+        {
+          "text": "two",
+          "startMs": 1939,
+          "endMs": 2113
+        },
+        {
+          "text": "open,",
+          "startMs": 2171,
+          "endMs": 2508
+        },
+        {
+          "text": "one",
+          "startMs": 2554,
+          "endMs": 2752
+        },
+        {
+          "text": "solved.",
+          "startMs": 2787,
+          "endMs": 3390
+        }
+      ]
+    },
+    {
+      "file": "0482cb274d39cbf66eb4844a3f5207adc690dba73eb65554e41bdf55023cf14d.mp3",
+      "durationMs": 4133,
+      "text": "That's the overdue mark. This customer has waited longer than you promise.",
+      "words": [
+        {
+          "text": "That's",
+          "startMs": 0,
+          "endMs": 267
+        },
+        {
+          "text": "the",
+          "startMs": 302,
+          "endMs": 383
+        },
+        {
+          "text": "overdue",
+          "startMs": 453,
+          "endMs": 824
+        },
+        {
+          "text": "mark.",
+          "startMs": 871,
+          "endMs": 1370
+        },
+        {
+          "text": "This",
+          "startMs": 1544,
+          "endMs": 1730
+        },
+        {
+          "text": "customer",
+          "startMs": 1788,
+          "endMs": 2137
+        },
+        {
+          "text": "has",
+          "startMs": 2183,
+          "endMs": 2276
+        },
+        {
+          "text": "waited",
+          "startMs": 2322,
+          "endMs": 2566
+        },
+        {
+          "text": "longer",
+          "startMs": 2636,
+          "endMs": 3019
+        },
+        {
+          "text": "than",
+          "startMs": 3065,
+          "endMs": 3181
+        },
+        {
+          "text": "you",
+          "startMs": 3216,
+          "endMs": 3298
+        },
+        {
+          "text": "promise.",
+          "startMs": 3356,
+          "endMs": 4133
+        }
+      ]
+    },
+    {
+      "file": "59303412fa1c60058f0f3f90feae737da597f64d8ee913e2b3dc4df5832fe425.mp3",
+      "durationMs": 1254,
+      "text": "Sure, I'll write that down.",
+      "words": [
+        {
+          "text": "Sure,",
+          "startMs": 0,
+          "endMs": 209
+        },
+        {
+          "text": "I'll",
+          "startMs": 232,
+          "endMs": 337
+        },
+        {
+          "text": "write",
+          "startMs": 372,
+          "endMs": 534
+        },
+        {
+          "text": "that",
+          "startMs": 557,
+          "endMs": 697
+        },
+        {
+          "text": "down.",
+          "startMs": 743,
+          "endMs": 1254
+        }
+      ]
+    },
+    {
+      "file": "f1263074ade7b33ef6d51f72850886c9e26ffa8d5fc5583c1df13dd3d1ae1137.mp3",
+      "durationMs": 5201,
+      "text": "I'm sending it to the agent that built this. It has the whole context. A few minutes later:",
+      "words": [
+        {
+          "text": "I'm",
+          "startMs": 0,
+          "endMs": 174
+        },
+        {
+          "text": "sending",
+          "startMs": 232,
+          "endMs": 522
+        },
+        {
+          "text": "it",
+          "startMs": 569,
+          "endMs": 639
+        },
+        {
+          "text": "to",
+          "startMs": 673,
+          "endMs": 720
+        },
+        {
+          "text": "the",
+          "startMs": 755,
+          "endMs": 836
+        },
+        {
+          "text": "agent",
+          "startMs": 894,
+          "endMs": 1149
+        },
+        {
+          "text": "that",
+          "startMs": 1184,
+          "endMs": 1300
+        },
+        {
+          "text": "built",
+          "startMs": 1347,
+          "endMs": 1544
+        },
+        {
+          "text": "this.",
+          "startMs": 1579,
+          "endMs": 1951
+        },
+        {
+          "text": "It",
+          "startMs": 2067,
+          "endMs": 2183
+        },
+        {
+          "text": "has",
+          "startMs": 2218,
+          "endMs": 2334
+        },
+        {
+          "text": "the",
+          "startMs": 2380,
+          "endMs": 2450
+        },
+        {
+          "text": "whole",
+          "startMs": 2485,
+          "endMs": 2647
+        },
+        {
+          "text": "context.",
+          "startMs": 2682,
+          "endMs": 3379
+        },
+        {
+          "text": "A",
+          "startMs": 3982,
+          "endMs": 4052
+        },
+        {
+          "text": "few",
+          "startMs": 4133,
+          "endMs": 4249
+        },
+        {
+          "text": "minutes",
+          "startMs": 4284,
+          "endMs": 4516
+        },
+        {
+          "text": "later:",
+          "startMs": 4563,
+          "endMs": 5201
+        }
+      ]
+    },
+    {
+      "file": "a9ea16a3dc591623d668074408fe3985549ffc8e1e2821ef5e535fd6e636508d.mp3",
+      "durationMs": 1440,
+      "text": "Done. Look: amber.",
+      "words": [
+        {
+          "text": "Done.",
+          "startMs": 0,
+          "endMs": 383
+        },
+        {
+          "text": "Look:",
+          "startMs": 499,
+          "endMs": 766
+        },
+        {
+          "text": "amber.",
+          "startMs": 813,
+          "endMs": 1440
+        }
+      ]
+    },
+    {
+      "file": "36f6a6ad546137e96aa85a993918c2817ca903dea3a841f964f1a2813fcd4ead.mp3",
+      "durationMs": 3808,
+      "text": "That's the server, opened up. You can click any box to open it yourself.",
+      "words": [
+        {
+          "text": "That's",
+          "startMs": 0,
+          "endMs": 244
+        },
+        {
+          "text": "the",
+          "startMs": 279,
+          "endMs": 348
+        },
+        {
+          "text": "server,",
+          "startMs": 383,
+          "endMs": 720
+        },
+        {
+          "text": "opened",
+          "startMs": 743,
+          "endMs": 1021
+        },
+        {
+          "text": "up.",
+          "startMs": 1056,
+          "endMs": 1346
+        },
+        {
+          "text": "You",
+          "startMs": 1671,
+          "endMs": 1776
+        },
+        {
+          "text": "can",
+          "startMs": 1811,
+          "endMs": 1915
+        },
+        {
+          "text": "click",
+          "startMs": 1962,
+          "endMs": 2147
+        },
+        {
+          "text": "any",
+          "startMs": 2217,
+          "endMs": 2380
+        },
+        {
+          "text": "box",
+          "startMs": 2438,
+          "endMs": 2716
+        },
+        {
+          "text": "to",
+          "startMs": 2763,
+          "endMs": 2809
+        },
+        {
+          "text": "open",
+          "startMs": 2867,
+          "endMs": 3053
+        },
+        {
+          "text": "it",
+          "startMs": 3088,
+          "endMs": 3134
+        },
+        {
+          "text": "yourself.",
+          "startMs": 3158,
+          "endMs": 3808
+        }
+      ]
+    },
+    {
+      "file": "b3e7b186ec780c6b496a63f1c5882d37e07c9880543fa4d2f050261a0eb96916.mp3",
+      "durationMs": 4226,
+      "text": "I wish! I only have a browser and your app. But anything in the app, I can show you.",
+      "words": [
+        {
+          "text": "I",
+          "startMs": 0,
+          "endMs": 70
+        },
+        {
+          "text": "wish!",
+          "startMs": 139,
+          "endMs": 499
+        },
+        {
+          "text": "I",
+          "startMs": 615,
+          "endMs": 662
+        },
+        {
+          "text": "only",
+          "startMs": 743,
+          "endMs": 894
+        },
+        {
+          "text": "have",
+          "startMs": 917,
+          "endMs": 1022
+        },
+        {
+          "text": "a",
+          "startMs": 1045,
+          "endMs": 1068
+        },
+        {
+          "text": "browser",
+          "startMs": 1103,
+          "endMs": 1463
+        },
+        {
+          "text": "and",
+          "startMs": 1510,
+          "endMs": 1579
+        },
+        {
+          "text": "your",
+          "startMs": 1614,
+          "endMs": 1730
+        },
+        {
+          "text": "app.",
+          "startMs": 1800,
+          "endMs": 2171
+        },
+        {
+          "text": "But",
+          "startMs": 2322,
+          "endMs": 2462
+        },
+        {
+          "text": "anything",
+          "startMs": 2508,
+          "endMs": 2798
+        },
+        {
+          "text": "in",
+          "startMs": 2833,
+          "endMs": 2880
+        },
+        {
+          "text": "the",
+          "startMs": 2914,
+          "endMs": 2984
+        },
+        {
+          "text": "app,",
+          "startMs": 3042,
+          "endMs": 3263
+        },
+        {
+          "text": "I",
+          "startMs": 3286,
+          "endMs": 3321
+        },
+        {
+          "text": "can",
+          "startMs": 3390,
+          "endMs": 3518
+        },
+        {
+          "text": "show",
+          "startMs": 3576,
+          "endMs": 3750
+        },
+        {
+          "text": "you.",
+          "startMs": 3808,
+          "endMs": 4226
+        }
+      ]
+    },
+    {
+      "file": "d4bd32ed88a40e6835279e51ac0a0f5986e32449459ffc9264c81d9c9426cccd.mp3",
+      "durationMs": 5155,
+      "text": "Two things: a ticket exactly at its limit, and a low priority ticket going overdue.",
+      "words": [
+        {
+          "text": "Two",
+          "startMs": 0,
+          "endMs": 197
+        },
+        {
+          "text": "things:",
+          "startMs": 279,
+          "endMs": 720
+        },
+        {
+          "text": "a",
+          "startMs": 1045,
+          "endMs": 1103
+        },
+        {
+          "text": "ticket",
+          "startMs": 1173,
+          "endMs": 1417
+        },
+        {
+          "text": "exactly",
+          "startMs": 1486,
+          "endMs": 1962
+        },
+        {
+          "text": "at",
+          "startMs": 2009,
+          "endMs": 2078
+        },
+        {
+          "text": "its",
+          "startMs": 2113,
+          "endMs": 2229
+        },
+        {
+          "text": "limit,",
+          "startMs": 2287,
+          "endMs": 2624
+        },
+        {
+          "text": "and",
+          "startMs": 2705,
+          "endMs": 2856
+        },
+        {
+          "text": "a",
+          "startMs": 2903,
+          "endMs": 2938
+        },
+        {
+          "text": "low",
+          "startMs": 2996,
+          "endMs": 3146
+        },
+        {
+          "text": "priority",
+          "startMs": 3216,
+          "endMs": 3599
+        },
+        {
+          "text": "ticket",
+          "startMs": 3657,
+          "endMs": 3971
+        },
+        {
+          "text": "going",
+          "startMs": 4040,
+          "endMs": 4331
+        },
+        {
+          "text": "overdue.",
+          "startMs": 4389,
+          "endMs": 5155
+        }
+      ]
+    },
+    {
+      "file": "46238a68f2ac0e6cb1a1e1b23dabc5c71b9e51d242510465c916223cc2a0b87c.mp3",
+      "durationMs": 1950,
+      "text": "And no page was opened in a browser.",
+      "words": [
+        {
+          "text": "And",
+          "startMs": 0,
+          "endMs": 139
+        },
+        {
+          "text": "no",
+          "startMs": 197,
+          "endMs": 290
+        },
+        {
+          "text": "page",
+          "startMs": 360,
+          "endMs": 592
+        },
+        {
+          "text": "was",
+          "startMs": 615,
+          "endMs": 708
+        },
+        {
+          "text": "opened",
+          "startMs": 766,
+          "endMs": 1045
+        },
+        {
+          "text": "in",
+          "startMs": 1080,
+          "endMs": 1126
+        },
+        {
+          "text": "a",
+          "startMs": 1161,
+          "endMs": 1185
+        },
+        {
+          "text": "browser.",
+          "startMs": 1219,
+          "endMs": 1951
+        }
+      ]
+    },
+    {
+      "file": "402455c615d40fccebcd28f40ec70cc42bb219c64bb68138aabbf4f8e669329b.mp3",
+      "durationMs": 3158,
+      "text": "Here they are. The tabs count only urgent tickets now.",
+      "words": [
+        {
+          "text": "Here",
+          "startMs": 0,
+          "endMs": 197
+        },
+        {
+          "text": "they",
+          "startMs": 232,
+          "endMs": 348
+        },
+        {
+          "text": "are.",
+          "startMs": 406,
+          "endMs": 697
+        },
+        {
+          "text": "The",
+          "startMs": 940,
+          "endMs": 1068
+        },
+        {
+          "text": "tabs",
+          "startMs": 1126,
+          "endMs": 1428
+        },
+        {
+          "text": "count",
+          "startMs": 1474,
+          "endMs": 1671
+        },
+        {
+          "text": "only",
+          "startMs": 1718,
+          "endMs": 1904
+        },
+        {
+          "text": "urgent",
+          "startMs": 1985,
+          "endMs": 2356
+        },
+        {
+          "text": "tickets",
+          "startMs": 2391,
+          "endMs": 2705
+        },
+        {
+          "text": "now.",
+          "startMs": 2751,
+          "endMs": 3157
+        }
+      ]
+    },
+    {
+      "file": "a727b5d2c06c28742a266defdf1ee23677a17c8064a16c9dcc32d8fe85241124.mp3",
+      "durationMs": 4180,
+      "text": "Not from here, sorry. I can only work inside this app. Try asking me about a ticket.",
+      "words": [
+        {
+          "text": "Not",
+          "startMs": 0,
+          "endMs": 186
+        },
+        {
+          "text": "from",
+          "startMs": 221,
+          "endMs": 337
+        },
+        {
+          "text": "here,",
+          "startMs": 395,
+          "endMs": 592
+        },
+        {
+          "text": "sorry.",
+          "startMs": 627,
+          "endMs": 1068
+        },
+        {
+          "text": "I",
+          "startMs": 1184,
+          "endMs": 1231
+        },
+        {
+          "text": "can",
+          "startMs": 1300,
+          "endMs": 1405
+        },
+        {
+          "text": "only",
+          "startMs": 1440,
+          "endMs": 1579
+        },
+        {
+          "text": "work",
+          "startMs": 1614,
+          "endMs": 1765
+        },
+        {
+          "text": "inside",
+          "startMs": 1800,
+          "endMs": 2078
+        },
+        {
+          "text": "this",
+          "startMs": 2101,
+          "endMs": 2229
+        },
+        {
+          "text": "app.",
+          "startMs": 2287,
+          "endMs": 2624
+        },
+        {
+          "text": "Try",
+          "startMs": 2740,
+          "endMs": 2949
+        },
+        {
+          "text": "asking",
+          "startMs": 3019,
+          "endMs": 3274
+        },
+        {
+          "text": "me",
+          "startMs": 3309,
+          "endMs": 3367
+        },
+        {
+          "text": "about",
+          "startMs": 3402,
+          "endMs": 3553
+        },
+        {
+          "text": "a",
+          "startMs": 3587,
+          "endMs": 3611
+        },
+        {
+          "text": "ticket.",
+          "startMs": 3646,
+          "endMs": 4180
+        }
+      ]
+    }
+  ],
+  "viewer": [
+    {
+      "file": "4e06c0e93521b12606f1987396f67e6a7d6a894c55b2c6407ea56c2fe52a78a4.mp3",
+      "durationMs": 1997,
+      "text": "What happens if I search for refund?",
+      "words": [
+        {
+          "text": "What",
+          "startMs": 0,
+          "endMs": 186
+        },
+        {
+          "text": "happens",
+          "startMs": 255,
+          "endMs": 592
+        },
+        {
+          "text": "if",
+          "startMs": 627,
+          "endMs": 697
+        },
+        {
+          "text": "I",
+          "startMs": 766,
+          "endMs": 789
+        },
+        {
+          "text": "search",
+          "startMs": 859,
+          "endMs": 1091
+        },
+        {
+          "text": "for",
+          "startMs": 1126,
+          "endMs": 1230
+        },
+        {
+          "text": "refund?",
+          "startMs": 1300,
+          "endMs": 1997
+        }
+      ]
+    },
+    {
+      "file": "9d30c8ad96e9f67b535d7ca54dd93b29cf4badd0fc24b376ef567188ce5e56ed.mp3",
+      "durationMs": 1625,
+      "text": "Sorry, what's that red label?",
+      "words": [
+        {
+          "text": "Sorry,",
+          "startMs": 0,
+          "endMs": 383
+        },
+        {
+          "text": "what's",
+          "startMs": 406,
+          "endMs": 604
+        },
+        {
+          "text": "that",
+          "startMs": 639,
+          "endMs": 789
+        },
+        {
+          "text": "red",
+          "startMs": 859,
+          "endMs": 1022
+        },
+        {
+          "text": "label?",
+          "startMs": 1080,
+          "endMs": 1625
+        }
+      ]
+    },
+    {
+      "file": "875bc5e106165a13928c3825d1710d50369a56a521082b8b6501d40af7c97b96.mp3",
+      "durationMs": 3762,
+      "text": "Hmm, red feels alarming. Can that label be amber?",
+      "words": [
+        {
+          "text": "Hmm,",
+          "startMs": 0,
+          "endMs": 639
+        },
+        {
+          "text": "red",
+          "startMs": 1336,
+          "endMs": 1521
+        },
+        {
+          "text": "feels",
+          "startMs": 1568,
+          "endMs": 1823
+        },
+        {
+          "text": "alarming.",
+          "startMs": 1870,
+          "endMs": 2369
+        },
+        {
+          "text": "Can",
+          "startMs": 2427,
+          "endMs": 2566
+        },
+        {
+          "text": "that",
+          "startMs": 2613,
+          "endMs": 2729
+        },
+        {
+          "text": "label",
+          "startMs": 2775,
+          "endMs": 3007
+        },
+        {
+          "text": "be",
+          "startMs": 3065,
+          "endMs": 3147
+        },
+        {
+          "text": "amber?",
+          "startMs": 3205,
+          "endMs": 3762
+        }
+      ]
+    },
+    {
+      "file": "39887b8912185c2d263b272efc7ee780e446981fb9e8e5c522f4f59e6bca99dc.mp3",
+      "durationMs": 1533,
+      "text": "And how does it work inside?",
+      "words": [
+        {
+          "text": "And",
+          "startMs": 0,
+          "endMs": 128
+        },
+        {
+          "text": "how",
+          "startMs": 174,
+          "endMs": 255
+        },
+        {
+          "text": "does",
+          "startMs": 302,
+          "endMs": 430
+        },
+        {
+          "text": "it",
+          "startMs": 464,
+          "endMs": 522
+        },
+        {
+          "text": "work",
+          "startMs": 557,
+          "endMs": 720
+        },
+        {
+          "text": "inside?",
+          "startMs": 778,
+          "endMs": 1533
+        }
+      ]
+    },
+    {
+      "file": "e4a00501c7a0baabfdbc594e63a065f7bf370b1e3363b3af5f6ca08085bbffcc.mp3",
+      "durationMs": 1950,
+      "text": "Great. Can you make me a coffee?",
+      "words": [
+        {
+          "text": "Great.",
+          "startMs": 0,
+          "endMs": 488
+        },
+        {
+          "text": "Can",
+          "startMs": 615,
+          "endMs": 766
+        },
+        {
+          "text": "you",
+          "startMs": 824,
+          "endMs": 894
+        },
+        {
+          "text": "make",
+          "startMs": 929,
+          "endMs": 1068
+        },
+        {
+          "text": "me",
+          "startMs": 1091,
+          "endMs": 1207
+        },
+        {
+          "text": "a",
+          "startMs": 1230,
+          "endMs": 1253
+        },
+        {
+          "text": "coffee?",
+          "startMs": 1300,
+          "endMs": 1950
+        }
+      ]
+    }
+  ]
+}

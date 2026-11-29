@@ -147,6 +147,8 @@ input[type="search"]:focus { outline: 2px solid rgba(111, 68, 38, 0.25); border-
 .tab-overdue[aria-pressed="true"] { color: #b42318; background: #fdeceb; border-color: #f6c9c5; }
 .overdue-badge { flex: none; padding: 1px 8px; border-radius: 999px; background: #fdeceb; color: #b42318; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ticket-row.is-overdue { background: #fffaf9; }
+.look-amber .overdue-badge { background: #fef3d7; color: #8a5300; }
+.look-amber .ticket-row.is-overdue { background: #fffcf3; }
 
 .filters { display: flex; gap: 12px; margin-bottom: 14px; }
 .filters input[type="search"] { flex: 1; min-width: 0; padding: 9px 12px; }

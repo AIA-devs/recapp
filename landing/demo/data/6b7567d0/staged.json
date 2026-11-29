@@ -1,0 +1,737 @@
+{
+  "agent": [
+    {
+      "file": "83d6010f1c7e2bc301d62c85f56cd0e4e4ba3bd8a72bb61f81654a3141aefad1.wav",
+      "durationMs": 4055,
+      "text": "Three tickets. The tabs count them: two open, one solved.",
+      "words": [
+        {
+          "text": "Three",
+          "startMs": 0,
+          "endMs": 406
+        },
+        {
+          "text": "tickets.",
+          "startMs": 406,
+          "endMs": 811
+        },
+        {
+          "text": "The",
+          "startMs": 811,
+          "endMs": 1217
+        },
+        {
+          "text": "tabs",
+          "startMs": 1217,
+          "endMs": 1622
+        },
+        {
+          "text": "count",
+          "startMs": 1622,
+          "endMs": 2028
+        },
+        {
+          "text": "them:",
+          "startMs": 2028,
+          "endMs": 2433
+        },
+        {
+          "text": "two",
+          "startMs": 2433,
+          "endMs": 2839
+        },
+        {
+          "text": "open,",
+          "startMs": 2839,
+          "endMs": 3244
+        },
+        {
+          "text": "one",
+          "startMs": 3244,
+          "endMs": 3650
+        },
+        {
+          "text": "solved.",
+          "startMs": 3650,
+          "endMs": 4055
+        }
+      ]
+    },
+    {
+      "file": "777e9791ffc05d8ff51cc531d00bdbd58b4431d28eb2c5f3cf8b53c1e68a48fe.wav",
+      "durationMs": 5160,
+      "text": "That's the overdue mark. This customer has waited longer than you promise.",
+      "words": [
+        {
+          "text": "That's",
+          "startMs": 0,
+          "endMs": 430
+        },
+        {
+          "text": "the",
+          "startMs": 430,
+          "endMs": 860
+        },
+        {
+          "text": "overdue",
+          "startMs": 860,
+          "endMs": 1290
+        },
+        {
+          "text": "mark.",
+          "startMs": 1290,
+          "endMs": 1720
+        },
+        {
+          "text": "This",
+          "startMs": 1720,
+          "endMs": 2150
+        },
+        {
+          "text": "customer",
+          "startMs": 2150,
+          "endMs": 2580
+        },
+        {
+          "text": "has",
+          "startMs": 2580,
+          "endMs": 3010
+        },
+        {
+          "text": "waited",
+          "startMs": 3010,
+          "endMs": 3440
+        },
+        {
+          "text": "longer",
+          "startMs": 3440,
+          "endMs": 3870
+        },
+        {
+          "text": "than",
+          "startMs": 3870,
+          "endMs": 4300
+        },
+        {
+          "text": "you",
+          "startMs": 4300,
+          "endMs": 4730
+        },
+        {
+          "text": "promise.",
+          "startMs": 4730,
+          "endMs": 5160
+        }
+      ]
+    },
+    {
+      "file": "93d7acd6a17d1c1513b1d1097c17cc4e45ed1f42931854f1fcb50761ea52c2c8.wav",
+      "durationMs": 2105,
+      "text": "Sure, I'll write that down.",
+      "words": [
+        {
+          "text": "Sure,",
+          "startMs": 0,
+          "endMs": 421
+        },
+        {
+          "text": "I'll",
+          "startMs": 421,
+          "endMs": 842
+        },
+        {
+          "text": "write",
+          "startMs": 842,
+          "endMs": 1263
+        },
+        {
+          "text": "that",
+          "startMs": 1263,
+          "endMs": 1684
+        },
+        {
+          "text": "down.",
+          "startMs": 1684,
+          "endMs": 2105
+        }
+      ]
+    },
+    {
+      "file": "b3de1bc3fcd83918b3263a71ab42b2d43c0c4317b655e180efec0428857fd479.wav",
+      "durationMs": 6265,
+      "text": "I'm sending it to the agent that built this. It has the whole context. A few minutes later:",
+      "words": [
+        {
+          "text": "I'm",
+          "startMs": 0,
+          "endMs": 348
+        },
+        {
+          "text": "sending",
+          "startMs": 348,
+          "endMs": 696
+        },
+        {
+          "text": "it",
+          "startMs": 696,
+          "endMs": 1044
+        },
+        {
+          "text": "to",
+          "startMs": 1044,
+          "endMs": 1392
+        },
+        {
+          "text": "the",
+          "startMs": 1392,
+          "endMs": 1740
+        },
+        {
+          "text": "agent",
+          "startMs": 1740,
+          "endMs": 2088
+        },
+        {
+          "text": "that",
+          "startMs": 2088,
+          "endMs": 2436
+        },
+        {
+          "text": "built",
+          "startMs": 2436,
+          "endMs": 2784
+        },
+        {
+          "text": "this.",
+          "startMs": 2784,
+          "endMs": 3133
+        },
+        {
+          "text": "It",
+          "startMs": 3133,
+          "endMs": 3481
+        },
+        {
+          "text": "has",
+          "startMs": 3481,
+          "endMs": 3829
+        },
+        {
+          "text": "the",
+          "startMs": 3829,
+          "endMs": 4177
+        },
+        {
+          "text": "whole",
+          "startMs": 4177,
+          "endMs": 4525
+        },
+        {
+          "text": "context.",
+          "startMs": 4525,
+          "endMs": 4873
+        },
+        {
+          "text": "A",
+          "startMs": 4873,
+          "endMs": 5221
+        },
+        {
+          "text": "few",
+          "startMs": 5221,
+          "endMs": 5569
+        },
+        {
+          "text": "minutes",
+          "startMs": 5569,
+          "endMs": 5917
+        },
+        {
+          "text": "later:",
+          "startMs": 5917,
+          "endMs": 6265
+        }
+      ]
+    },
+    {
+      "file": "fb62126bad1a6ed96690062e0c05029095a81dff87e5212b1c2d36b541266a76.wav",
+      "durationMs": 1520,
+      "text": "Done. Look: amber.",
+      "words": [
+        {
+          "text": "Done.",
+          "startMs": 0,
+          "endMs": 507
+        },
+        {
+          "text": "Look:",
+          "startMs": 507,
+          "endMs": 1013
+        },
+        {
+          "text": "amber.",
+          "startMs": 1013,
+          "endMs": 1520
+        }
+      ]
+    },
+    {
+      "file": "901675ce49426db31b42bf2d3fc9cc8229cd83e0c874661337801a77d483b7d6.wav",
+      "durationMs": 5030,
+      "text": "That's the server, opened up. You can click any box to open it yourself.",
+      "words": [
+        {
+          "text": "That's",
+          "startMs": 0,
+          "endMs": 359
+        },
+        {
+          "text": "the",
+          "startMs": 359,
+          "endMs": 719
+        },
+        {
+          "text": "server,",
+          "startMs": 719,
+          "endMs": 1078
+        },
+        {
+          "text": "opened",
+          "startMs": 1078,
+          "endMs": 1437
+        },
+        {
+          "text": "up.",
+          "startMs": 1437,
+          "endMs": 1796
+        },
+        {
+          "text": "You",
+          "startMs": 1796,
+          "endMs": 2156
+        },
+        {
+          "text": "can",
+          "startMs": 2156,
+          "endMs": 2515
+        },
+        {
+          "text": "click",
+          "startMs": 2515,
+          "endMs": 2874
+        },
+        {
+          "text": "any",
+          "startMs": 2874,
+          "endMs": 3234
+        },
+        {
+          "text": "box",
+          "startMs": 3234,
+          "endMs": 3593
+        },
+        {
+          "text": "to",
+          "startMs": 3593,
+          "endMs": 3952
+        },
+        {
+          "text": "open",
+          "startMs": 3952,
+          "endMs": 4311
+        },
+        {
+          "text": "it",
+          "startMs": 4311,
+          "endMs": 4671
+        },
+        {
+          "text": "yourself.",
+          "startMs": 4671,
+          "endMs": 5030
+        }
+      ]
+    },
+    {
+      "file": "e5d706d092f65f4c877eb96414684f5656bc46f537f48361b01cf55b4b58c107.wav",
+      "durationMs": 5810,
+      "text": "I wish! I only have a browser and your app. But anything in the app, I can show you.",
+      "words": [
+        {
+          "text": "I",
+          "startMs": 0,
+          "endMs": 306
+        },
+        {
+          "text": "wish!",
+          "startMs": 306,
+          "endMs": 612
+        },
+        {
+          "text": "I",
+          "startMs": 612,
+          "endMs": 917
+        },
+        {
+          "text": "only",
+          "startMs": 917,
+          "endMs": 1223
+        },
+        {
+          "text": "have",
+          "startMs": 1223,
+          "endMs": 1529
+        },
+        {
+          "text": "a",
+          "startMs": 1529,
+          "endMs": 1835
+        },
+        {
+          "text": "browser",
+          "startMs": 1835,
+          "endMs": 2141
+        },
+        {
+          "text": "and",
+          "startMs": 2141,
+          "endMs": 2446
+        },
+        {
+          "text": "your",
+          "startMs": 2446,
+          "endMs": 2752
+        },
+        {
+          "text": "app.",
+          "startMs": 2752,
+          "endMs": 3058
+        },
+        {
+          "text": "But",
+          "startMs": 3058,
+          "endMs": 3364
+        },
+        {
+          "text": "anything",
+          "startMs": 3364,
+          "endMs": 3669
+        },
+        {
+          "text": "in",
+          "startMs": 3669,
+          "endMs": 3975
+        },
+        {
+          "text": "the",
+          "startMs": 3975,
+          "endMs": 4281
+        },
+        {
+          "text": "app,",
+          "startMs": 4281,
+          "endMs": 4587
+        },
+        {
+          "text": "I",
+          "startMs": 4587,
+          "endMs": 4893
+        },
+        {
+          "text": "can",
+          "startMs": 4893,
+          "endMs": 5198
+        },
+        {
+          "text": "show",
+          "startMs": 5198,
+          "endMs": 5504
+        },
+        {
+          "text": "you.",
+          "startMs": 5504,
+          "endMs": 5810
+        }
+      ]
+    },
+    {
+      "file": "a81ec869b750fd1368b9ed4c9c7011ef27b9cf1d5c2f1de22c439c3cd033b9cf.wav",
+      "durationMs": 5745,
+      "text": "Two things: a ticket exactly at its limit, and a low priority ticket going overdue.",
+      "words": [
+        {
+          "text": "Two",
+          "startMs": 0,
+          "endMs": 383
+        },
+        {
+          "text": "things:",
+          "startMs": 383,
+          "endMs": 766
+        },
+        {
+          "text": "a",
+          "startMs": 766,
+          "endMs": 1149
+        },
+        {
+          "text": "ticket",
+          "startMs": 1149,
+          "endMs": 1532
+        },
+        {
+          "text": "exactly",
+          "startMs": 1532,
+          "endMs": 1915
+        },
+        {
+          "text": "at",
+          "startMs": 1915,
+          "endMs": 2298
+        },
+        {
+          "text": "its",
+          "startMs": 2298,
+          "endMs": 2681
+        },
+        {
+          "text": "limit,",
+          "startMs": 2681,
+          "endMs": 3064
+        },
+        {
+          "text": "and",
+          "startMs": 3064,
+          "endMs": 3447
+        },
+        {
+          "text": "a",
+          "startMs": 3447,
+          "endMs": 3830
+        },
+        {
+          "text": "low",
+          "startMs": 3830,
+          "endMs": 4213
+        },
+        {
+          "text": "priority",
+          "startMs": 4213,
+          "endMs": 4596
+        },
+        {
+          "text": "ticket",
+          "startMs": 4596,
+          "endMs": 4979
+        },
+        {
+          "text": "going",
+          "startMs": 4979,
+          "endMs": 5362
+        },
+        {
+          "text": "overdue.",
+          "startMs": 5362,
+          "endMs": 5745
+        }
+      ]
+    },
+    {
+      "file": "861f9f3cd1507e92012aa73780e212a0f7d3e4111adf4cc2ef815bb7dd23081d.wav",
+      "durationMs": 2690,
+      "text": "And no page was opened in a browser.",
+      "words": [
+        {
+          "text": "And",
+          "startMs": 0,
+          "endMs": 336
+        },
+        {
+          "text": "no",
+          "startMs": 336,
+          "endMs": 673
+        },
+        {
+          "text": "page",
+          "startMs": 673,
+          "endMs": 1009
+        },
+        {
+          "text": "was",
+          "startMs": 1009,
+          "endMs": 1345
+        },
+        {
+          "text": "opened",
+          "startMs": 1345,
+          "endMs": 1681
+        },
+        {
+          "text": "in",
+          "startMs": 1681,
+          "endMs": 2018
+        },
+        {
+          "text": "a",
+          "startMs": 2018,
+          "endMs": 2354
+        },
+        {
+          "text": "browser.",
+          "startMs": 2354,
+          "endMs": 2690
+        }
+      ]
+    },
+    {
+      "file": "c0e1af2ed8f8515d12af46c6a2790b5bcc0dfeb6e335531c03e87fe4f573a69a.wav",
+      "durationMs": 3860,
+      "text": "Here they are. The tabs count only urgent tickets now.",
+      "words": [
+        {
+          "text": "Here",
+          "startMs": 0,
+          "endMs": 386
+        },
+        {
+          "text": "they",
+          "startMs": 386,
+          "endMs": 772
+        },
+        {
+          "text": "are.",
+          "startMs": 772,
+          "endMs": 1158
+        },
+        {
+          "text": "The",
+          "startMs": 1158,
+          "endMs": 1544
+        },
+        {
+          "text": "tabs",
+          "startMs": 1544,
+          "endMs": 1930
+        },
+        {
+          "text": "count",
+          "startMs": 1930,
+          "endMs": 2316
+        },
+        {
+          "text": "only",
+          "startMs": 2316,
+          "endMs": 2702
+        },
+        {
+          "text": "urgent",
+          "startMs": 2702,
+          "endMs": 3088
+        },
+        {
+          "text": "tickets",
+          "startMs": 3088,
+          "endMs": 3474
+        },
+        {
+          "text": "now.",
+          "startMs": 3474,
+          "endMs": 3860
+        }
+      ]
+    },
+    {
+      "file": "dd2aaac3fa9d6d2ff0e63e2a272daab2f4a800b9dc51a28aefd38710867ecca4.wav",
+      "durationMs": 5810,
+      "text": "Not from here, sorry. I can only work inside this app. Try asking me about a ticket.",
+      "words": [
+        {
+          "text": "Not",
+          "startMs": 0,
+          "endMs": 342
+        },
+        {
+          "text": "from",
+          "startMs": 342,
+          "endMs": 684
+        },
+        {
+          "text": "here,",
+          "startMs": 684,
+          "endMs": 1025
+        },
+        {
+          "text": "sorry.",
+          "startMs": 1025,
+          "endMs": 1367
+        },
+        {
+          "text": "I",
+          "startMs": 1367,
+          "endMs": 1709
+        },
+        {
+          "text": "can",
+          "startMs": 1709,
+          "endMs": 2051
+        },
+        {
+          "text": "only",
+          "startMs": 2051,
+          "endMs": 2392
+        },
+        {
+          "text": "work",
+          "startMs": 2392,
+          "endMs": 2734
+        },
+        {
+          "text": "inside",
+          "startMs": 2734,
+          "endMs": 3076
+        },
+        {
+          "text": "this",
+          "startMs": 3076,
+          "endMs": 3418
+        },
+        {
+          "text": "app.",
+          "startMs": 3418,
+          "endMs": 3759
+        },
+        {
+          "text": "Try",
+          "startMs": 3759,
+          "endMs": 4101
+        },
+        {
+          "text": "asking",
+          "startMs": 4101,
+          "endMs": 4443
+        },
+        {
+          "text": "me",
+          "startMs": 4443,
+          "endMs": 4785
+        },
+        {
+          "text": "about",
+          "startMs": 4785,
+          "endMs": 5126
+        },
+        {
+          "text": "a",
+          "startMs": 5126,
+          "endMs": 5468
+        },
+        {
+          "text": "ticket.",
+          "startMs": 5468,
+          "endMs": 5810
+        }
+      ]
+    }
+  ],
+  "viewer": []
+}

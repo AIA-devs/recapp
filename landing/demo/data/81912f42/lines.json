@@ -1,0 +1,2799 @@
+{
+  "thinking": [
+    {
+      "file": "3b6a3134448981dee6738bc8f699bd0617c3aa8f986254f02b93663ef96a3a61.wav",
+      "durationMs": 2690,
+      "text": "One moment, let me think about that.",
+      "words": [
+        {
+          "text": "One",
+          "startMs": 0,
+          "endMs": 384
+        },
+        {
+          "text": "moment,",
+          "startMs": 384,
+          "endMs": 769
+        },
+        {
+          "text": "let",
+          "startMs": 769,
+          "endMs": 1153
+        },
+        {
+          "text": "me",
+          "startMs": 1153,
+          "endMs": 1537
+        },
+        {
+          "text": "think",
+          "startMs": 1537,
+          "endMs": 1921
+        },
+        {
+          "text": "about",
+          "startMs": 1921,
+          "endMs": 2306
+        },
+        {
+          "text": "that.",
+          "startMs": 2306,
+          "endMs": 2690
+        }
+      ]
+    },
+    {
+      "file": "f5b48a855cde1345e4966aeae3220aadd0be067a60c1a9ecbf2421340c995ba5.wav",
+      "durationMs": 2170,
+      "text": "Good question, let me check.",
+      "words": [
+        {
+          "text": "Good",
+          "startMs": 0,
+          "endMs": 434
+        },
+        {
+          "text": "question,",
+          "startMs": 434,
+          "endMs": 868
+        },
+        {
+          "text": "let",
+          "startMs": 868,
+          "endMs": 1302
+        },
+        {
+          "text": "me",
+          "startMs": 1302,
+          "endMs": 1736
+        },
+        {
+          "text": "check.",
+          "startMs": 1736,
+          "endMs": 2170
+        }
+      ]
+    },
+    {
+      "file": "53c654c91675daf1181627c277287457c7d53f1741b6d0cf528cc27e3e2c94b9.wav",
+      "durationMs": 3145,
+      "text": "Let me look into that and come back to you.",
+      "words": [
+        {
+          "text": "Let",
+          "startMs": 0,
+          "endMs": 315
+        },
+        {
+          "text": "me",
+          "startMs": 315,
+          "endMs": 629
+        },
+        {
+          "text": "look",
+          "startMs": 629,
+          "endMs": 944
+        },
+        {
+          "text": "into",
+          "startMs": 944,
+          "endMs": 1258
+        },
+        {
+          "text": "that",
+          "startMs": 1258,
+          "endMs": 1573
+        },
+        {
+          "text": "and",
+          "startMs": 1573,
+          "endMs": 1887
+        },
+        {
+          "text": "come",
+          "startMs": 1887,
+          "endMs": 2202
+        },
+        {
+          "text": "back",
+          "startMs": 2202,
+          "endMs": 2516
+        },
+        {
+          "text": "to",
+          "startMs": 2516,
+          "endMs": 2831
+        },
+        {
+          "text": "you.",
+          "startMs": 2831,
+          "endMs": 3145
+        }
+      ]
+    },
+    {
+      "file": "bf42e29a40f6c0900635ab46a7b27793694ec2a79fc38bcb879aed687c90e1a0.wav",
+      "durationMs": 2625,
+      "text": "Give me a moment to check the work.",
+      "words": [
+        {
+          "text": "Give",
+          "startMs": 0,
+          "endMs": 328
+        },
+        {
+          "text": "me",
+          "startMs": 328,
+          "endMs": 656
+        },
+        {
+          "text": "a",
+          "startMs": 656,
+          "endMs": 984
+        },
+        {
+          "text": "moment",
+          "startMs": 984,
+          "endMs": 1313
+        },
+        {
+          "text": "to",
+          "startMs": 1313,
+          "endMs": 1641
+        },
+        {
+          "text": "check",
+          "startMs": 1641,
+          "endMs": 1969
+        },
+        {
+          "text": "the",
+          "startMs": 1969,
+          "endMs": 2297
+        },
+        {
+          "text": "work.",
+          "startMs": 2297,
+          "endMs": 2625
+        }
+      ]
+    },
+    {
+      "file": "514f82e747bd398b12964a65add1670076392d206bc558b10931b67f4484274f.wav",
+      "durationMs": 1780,
+      "text": "Okay, let me find out.",
+      "words": [
+        {
+          "text": "Okay,",
+          "startMs": 0,
+          "endMs": 356
+        },
+        {
+          "text": "let",
+          "startMs": 356,
+          "endMs": 712
+        },
+        {
+          "text": "me",
+          "startMs": 712,
+          "endMs": 1068
+        },
+        {
+          "text": "find",
+          "startMs": 1068,
+          "endMs": 1424
+        },
+        {
+          "text": "out.",
+          "startMs": 1424,
+          "endMs": 1780
+        }
+      ]
+    },
+    {
+      "file": "7a16ad2a22ffcef5dd121ddbc447337a10509015077bba1e766b2921ee8de937.wav",
+      "durationMs": 2820,
+      "text": "Let me look at that part more closely.",
+      "words": [
+        {
+          "text": "Let",
+          "startMs": 0,
+          "endMs": 353
+        },
+        {
+          "text": "me",
+          "startMs": 353,
+          "endMs": 705
+        },
+        {
+          "text": "look",
+          "startMs": 705,
+          "endMs": 1058
+        },
+        {
+          "text": "at",
+          "startMs": 1058,
+          "endMs": 1410
+        },
+        {
+          "text": "that",
+          "startMs": 1410,
+          "endMs": 1763
+        },
+        {
+          "text": "part",
+          "startMs": 1763,
+          "endMs": 2115
+        },
+        {
+          "text": "more",
+          "startMs": 2115,
+          "endMs": 2468
+        },
+        {
+          "text": "closely.",
+          "startMs": 2468,
+          "endMs": 2820
+        }
+      ]
+    },
+    {
+      "file": "9b1d31d36eaefb2c452b04f52da3e7e0ed57845456792ad9be126d3f1d5b4dd9.wav",
+      "durationMs": 3275,
+      "text": "Good question about this piece, let me check.",
+      "words": [
+        {
+          "text": "Good",
+          "startMs": 0,
+          "endMs": 409
+        },
+        {
+          "text": "question",
+          "startMs": 409,
+          "endMs": 819
+        },
+        {
+          "text": "about",
+          "startMs": 819,
+          "endMs": 1228
+        },
+        {
+          "text": "this",
+          "startMs": 1228,
+          "endMs": 1638
+        },
+        {
+          "text": "piece,",
+          "startMs": 1638,
+          "endMs": 2047
+        },
+        {
+          "text": "let",
+          "startMs": 2047,
+          "endMs": 2456
+        },
+        {
+          "text": "me",
+          "startMs": 2456,
+          "endMs": 2866
+        },
+        {
+          "text": "check.",
+          "startMs": 2866,
+          "endMs": 3275
+        }
+      ]
+    },
+    {
+      "file": "3427be6eb71a753bcce34a20ec4bc3907f9830f6aa45f764a97b53bffcb2de76.wav",
+      "durationMs": 2365,
+      "text": "Let me see how that part works.",
+      "words": [
+        {
+          "text": "Let",
+          "startMs": 0,
+          "endMs": 338
+        },
+        {
+          "text": "me",
+          "startMs": 338,
+          "endMs": 676
+        },
+        {
+          "text": "see",
+          "startMs": 676,
+          "endMs": 1014
+        },
+        {
+          "text": "how",
+          "startMs": 1014,
+          "endMs": 1351
+        },
+        {
+          "text": "that",
+          "startMs": 1351,
+          "endMs": 1689
+        },
+        {
+          "text": "part",
+          "startMs": 1689,
+          "endMs": 2027
+        },
+        {
+          "text": "works.",
+          "startMs": 2027,
+          "endMs": 2365
+        }
+      ]
+    }
+  ],
+  "guide": [
+    {
+      "file": "add410cd3930ef4072ae08c4f0a1579e26327a7d6bb4fc2aff2b9e3de31410b2.wav",
+      "durationMs": 4250,
+      "text": "You picked Your requests. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 354
+        },
+        {
+          "text": "picked",
+          "startMs": 354,
+          "endMs": 708
+        },
+        {
+          "text": "Your",
+          "startMs": 708,
+          "endMs": 1063
+        },
+        {
+          "text": "requests.",
+          "startMs": 1063,
+          "endMs": 1417
+        },
+        {
+          "text": "What",
+          "startMs": 1417,
+          "endMs": 1771
+        },
+        {
+          "text": "do",
+          "startMs": 1771,
+          "endMs": 2125
+        },
+        {
+          "text": "you",
+          "startMs": 2125,
+          "endMs": 2479
+        },
+        {
+          "text": "want",
+          "startMs": 2479,
+          "endMs": 2833
+        },
+        {
+          "text": "to",
+          "startMs": 2833,
+          "endMs": 3188
+        },
+        {
+          "text": "know",
+          "startMs": 3188,
+          "endMs": 3542
+        },
+        {
+          "text": "about",
+          "startMs": 3542,
+          "endMs": 3896
+        },
+        {
+          "text": "it?",
+          "startMs": 3896,
+          "endMs": 4250
+        }
+      ]
+    },
+    {
+      "file": "2bbbdbe836937046c711eef318b7bf3b142dbf23b4225d19dd4321b3f99f39b3.wav",
+      "durationMs": 3990,
+      "text": "You picked You asked. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 333
+        },
+        {
+          "text": "picked",
+          "startMs": 333,
+          "endMs": 665
+        },
+        {
+          "text": "You",
+          "startMs": 665,
+          "endMs": 998
+        },
+        {
+          "text": "asked.",
+          "startMs": 998,
+          "endMs": 1330
+        },
+        {
+          "text": "What",
+          "startMs": 1330,
+          "endMs": 1663
+        },
+        {
+          "text": "do",
+          "startMs": 1663,
+          "endMs": 1995
+        },
+        {
+          "text": "you",
+          "startMs": 1995,
+          "endMs": 2328
+        },
+        {
+          "text": "want",
+          "startMs": 2328,
+          "endMs": 2660
+        },
+        {
+          "text": "to",
+          "startMs": 2660,
+          "endMs": 2993
+        },
+        {
+          "text": "know",
+          "startMs": 2993,
+          "endMs": 3325
+        },
+        {
+          "text": "about",
+          "startMs": 3325,
+          "endMs": 3658
+        },
+        {
+          "text": "it?",
+          "startMs": 3658,
+          "endMs": 3990
+        }
+      ]
+    },
+    {
+      "file": "acf38597906067b9f7c3b92aff5783913e8bce05d10e069506d2fa4cdc93b1e7.wav",
+      "durationMs": 4315,
+      "text": "You picked What came back. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 332
+        },
+        {
+          "text": "picked",
+          "startMs": 332,
+          "endMs": 664
+        },
+        {
+          "text": "What",
+          "startMs": 664,
+          "endMs": 996
+        },
+        {
+          "text": "came",
+          "startMs": 996,
+          "endMs": 1328
+        },
+        {
+          "text": "back.",
+          "startMs": 1328,
+          "endMs": 1660
+        },
+        {
+          "text": "What",
+          "startMs": 1660,
+          "endMs": 1992
+        },
+        {
+          "text": "do",
+          "startMs": 1992,
+          "endMs": 2323
+        },
+        {
+          "text": "you",
+          "startMs": 2323,
+          "endMs": 2655
+        },
+        {
+          "text": "want",
+          "startMs": 2655,
+          "endMs": 2987
+        },
+        {
+          "text": "to",
+          "startMs": 2987,
+          "endMs": 3319
+        },
+        {
+          "text": "know",
+          "startMs": 3319,
+          "endMs": 3651
+        },
+        {
+          "text": "about",
+          "startMs": 3651,
+          "endMs": 3983
+        },
+        {
+          "text": "it?",
+          "startMs": 3983,
+          "endMs": 4315
+        }
+      ]
+    },
+    {
+      "file": "14aec3a6bec187f449a48c98d56f8efabcf49a8c6170a5a51ab85fc5d915f189.wav",
+      "durationMs": 3795,
+      "text": "You picked Status. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 345
+        },
+        {
+          "text": "picked",
+          "startMs": 345,
+          "endMs": 690
+        },
+        {
+          "text": "Status.",
+          "startMs": 690,
+          "endMs": 1035
+        },
+        {
+          "text": "What",
+          "startMs": 1035,
+          "endMs": 1380
+        },
+        {
+          "text": "do",
+          "startMs": 1380,
+          "endMs": 1725
+        },
+        {
+          "text": "you",
+          "startMs": 1725,
+          "endMs": 2070
+        },
+        {
+          "text": "want",
+          "startMs": 2070,
+          "endMs": 2415
+        },
+        {
+          "text": "to",
+          "startMs": 2415,
+          "endMs": 2760
+        },
+        {
+          "text": "know",
+          "startMs": 2760,
+          "endMs": 3105
+        },
+        {
+          "text": "about",
+          "startMs": 3105,
+          "endMs": 3450
+        },
+        {
+          "text": "it?",
+          "startMs": 3450,
+          "endMs": 3795
+        }
+      ]
+    },
+    {
+      "file": "30b0f32ab0ded6cc1b5c5d4ed0bc054287b03bc5dd4dec0b0ecbe66816c5ffc3.wav",
+      "durationMs": 4640,
+      "text": "You picked Your requests row 1. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 331
+        },
+        {
+          "text": "picked",
+          "startMs": 331,
+          "endMs": 663
+        },
+        {
+          "text": "Your",
+          "startMs": 663,
+          "endMs": 994
+        },
+        {
+          "text": "requests",
+          "startMs": 994,
+          "endMs": 1326
+        },
+        {
+          "text": "row",
+          "startMs": 1326,
+          "endMs": 1657
+        },
+        {
+          "text": "1.",
+          "startMs": 1657,
+          "endMs": 1989
+        },
+        {
+          "text": "What",
+          "startMs": 1989,
+          "endMs": 2320
+        },
+        {
+          "text": "do",
+          "startMs": 2320,
+          "endMs": 2651
+        },
+        {
+          "text": "you",
+          "startMs": 2651,
+          "endMs": 2983
+        },
+        {
+          "text": "want",
+          "startMs": 2983,
+          "endMs": 3314
+        },
+        {
+          "text": "to",
+          "startMs": 3314,
+          "endMs": 3646
+        },
+        {
+          "text": "know",
+          "startMs": 3646,
+          "endMs": 3977
+        },
+        {
+          "text": "about",
+          "startMs": 3977,
+          "endMs": 4309
+        },
+        {
+          "text": "it?",
+          "startMs": 4309,
+          "endMs": 4640
+        }
+      ]
+    },
+    {
+      "file": "1d6c5c48fbceab2df3b7db48b4529fc1fa47bc907a68ea713a6901dd4260814b.wav",
+      "durationMs": 4640,
+      "text": "You picked Your requests row 2. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 331
+        },
+        {
+          "text": "picked",
+          "startMs": 331,
+          "endMs": 663
+        },
+        {
+          "text": "Your",
+          "startMs": 663,
+          "endMs": 994
+        },
+        {
+          "text": "requests",
+          "startMs": 994,
+          "endMs": 1326
+        },
+        {
+          "text": "row",
+          "startMs": 1326,
+          "endMs": 1657
+        },
+        {
+          "text": "2.",
+          "startMs": 1657,
+          "endMs": 1989
+        },
+        {
+          "text": "What",
+          "startMs": 1989,
+          "endMs": 2320
+        },
+        {
+          "text": "do",
+          "startMs": 2320,
+          "endMs": 2651
+        },
+        {
+          "text": "you",
+          "startMs": 2651,
+          "endMs": 2983
+        },
+        {
+          "text": "want",
+          "startMs": 2983,
+          "endMs": 3314
+        },
+        {
+          "text": "to",
+          "startMs": 3314,
+          "endMs": 3646
+        },
+        {
+          "text": "know",
+          "startMs": 3646,
+          "endMs": 3977
+        },
+        {
+          "text": "about",
+          "startMs": 3977,
+          "endMs": 4309
+        },
+        {
+          "text": "it?",
+          "startMs": 4309,
+          "endMs": 4640
+        }
+      ]
+    },
+    {
+      "file": "039322f6da58c8e6967bdd915e1f121e88e6f107180e80f495216ef570dfa42e.wav",
+      "durationMs": 4640,
+      "text": "You picked Your requests row 3. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 331
+        },
+        {
+          "text": "picked",
+          "startMs": 331,
+          "endMs": 663
+        },
+        {
+          "text": "Your",
+          "startMs": 663,
+          "endMs": 994
+        },
+        {
+          "text": "requests",
+          "startMs": 994,
+          "endMs": 1326
+        },
+        {
+          "text": "row",
+          "startMs": 1326,
+          "endMs": 1657
+        },
+        {
+          "text": "3.",
+          "startMs": 1657,
+          "endMs": 1989
+        },
+        {
+          "text": "What",
+          "startMs": 1989,
+          "endMs": 2320
+        },
+        {
+          "text": "do",
+          "startMs": 2320,
+          "endMs": 2651
+        },
+        {
+          "text": "you",
+          "startMs": 2651,
+          "endMs": 2983
+        },
+        {
+          "text": "want",
+          "startMs": 2983,
+          "endMs": 3314
+        },
+        {
+          "text": "to",
+          "startMs": 3314,
+          "endMs": 3646
+        },
+        {
+          "text": "know",
+          "startMs": 3646,
+          "endMs": 3977
+        },
+        {
+          "text": "about",
+          "startMs": 3977,
+          "endMs": 4309
+        },
+        {
+          "text": "it?",
+          "startMs": 4309,
+          "endMs": 4640
+        }
+      ]
+    },
+    {
+      "file": "d652a7e94486639cd18c0f9ca9fda6d9d273ce8d0864e4b9706ff9ab79b2d82e.wav",
+      "durationMs": 5355,
+      "text": "You picked Your requests row 1, You asked. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 335
+        },
+        {
+          "text": "picked",
+          "startMs": 335,
+          "endMs": 669
+        },
+        {
+          "text": "Your",
+          "startMs": 669,
+          "endMs": 1004
+        },
+        {
+          "text": "requests",
+          "startMs": 1004,
+          "endMs": 1339
+        },
+        {
+          "text": "row",
+          "startMs": 1339,
+          "endMs": 1673
+        },
+        {
+          "text": "1,",
+          "startMs": 1673,
+          "endMs": 2008
+        },
+        {
+          "text": "You",
+          "startMs": 2008,
+          "endMs": 2343
+        },
+        {
+          "text": "asked.",
+          "startMs": 2343,
+          "endMs": 2678
+        },
+        {
+          "text": "What",
+          "startMs": 2678,
+          "endMs": 3012
+        },
+        {
+          "text": "do",
+          "startMs": 3012,
+          "endMs": 3347
+        },
+        {
+          "text": "you",
+          "startMs": 3347,
+          "endMs": 3682
+        },
+        {
+          "text": "want",
+          "startMs": 3682,
+          "endMs": 4016
+        },
+        {
+          "text": "to",
+          "startMs": 4016,
+          "endMs": 4351
+        },
+        {
+          "text": "know",
+          "startMs": 4351,
+          "endMs": 4686
+        },
+        {
+          "text": "about",
+          "startMs": 4686,
+          "endMs": 5020
+        },
+        {
+          "text": "it?",
+          "startMs": 5020,
+          "endMs": 5355
+        }
+      ]
+    },
+    {
+      "file": "a3b9b01ca3a02ffe546a248f07f376bef1ca9dec4983dc7529dde45bd649bd24.wav",
+      "durationMs": 5680,
+      "text": "You picked Your requests row 1, What came back. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 334
+        },
+        {
+          "text": "picked",
+          "startMs": 334,
+          "endMs": 668
+        },
+        {
+          "text": "Your",
+          "startMs": 668,
+          "endMs": 1002
+        },
+        {
+          "text": "requests",
+          "startMs": 1002,
+          "endMs": 1336
+        },
+        {
+          "text": "row",
+          "startMs": 1336,
+          "endMs": 1671
+        },
+        {
+          "text": "1,",
+          "startMs": 1671,
+          "endMs": 2005
+        },
+        {
+          "text": "What",
+          "startMs": 2005,
+          "endMs": 2339
+        },
+        {
+          "text": "came",
+          "startMs": 2339,
+          "endMs": 2673
+        },
+        {
+          "text": "back.",
+          "startMs": 2673,
+          "endMs": 3007
+        },
+        {
+          "text": "What",
+          "startMs": 3007,
+          "endMs": 3341
+        },
+        {
+          "text": "do",
+          "startMs": 3341,
+          "endMs": 3675
+        },
+        {
+          "text": "you",
+          "startMs": 3675,
+          "endMs": 4009
+        },
+        {
+          "text": "want",
+          "startMs": 4009,
+          "endMs": 4344
+        },
+        {
+          "text": "to",
+          "startMs": 4344,
+          "endMs": 4678
+        },
+        {
+          "text": "know",
+          "startMs": 4678,
+          "endMs": 5012
+        },
+        {
+          "text": "about",
+          "startMs": 5012,
+          "endMs": 5346
+        },
+        {
+          "text": "it?",
+          "startMs": 5346,
+          "endMs": 5680
+        }
+      ]
+    },
+    {
+      "file": "f5c2104193ac9e448eee4f8d5fab6c8c77203f0d1a885261d963da014a3550f9.wav",
+      "durationMs": 5160,
+      "text": "You picked Your requests row 1, Status. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 344
+        },
+        {
+          "text": "picked",
+          "startMs": 344,
+          "endMs": 688
+        },
+        {
+          "text": "Your",
+          "startMs": 688,
+          "endMs": 1032
+        },
+        {
+          "text": "requests",
+          "startMs": 1032,
+          "endMs": 1376
+        },
+        {
+          "text": "row",
+          "startMs": 1376,
+          "endMs": 1720
+        },
+        {
+          "text": "1,",
+          "startMs": 1720,
+          "endMs": 2064
+        },
+        {
+          "text": "Status.",
+          "startMs": 2064,
+          "endMs": 2408
+        },
+        {
+          "text": "What",
+          "startMs": 2408,
+          "endMs": 2752
+        },
+        {
+          "text": "do",
+          "startMs": 2752,
+          "endMs": 3096
+        },
+        {
+          "text": "you",
+          "startMs": 3096,
+          "endMs": 3440
+        },
+        {
+          "text": "want",
+          "startMs": 3440,
+          "endMs": 3784
+        },
+        {
+          "text": "to",
+          "startMs": 3784,
+          "endMs": 4128
+        },
+        {
+          "text": "know",
+          "startMs": 4128,
+          "endMs": 4472
+        },
+        {
+          "text": "about",
+          "startMs": 4472,
+          "endMs": 4816
+        },
+        {
+          "text": "it?",
+          "startMs": 4816,
+          "endMs": 5160
+        }
+      ]
+    },
+    {
+      "file": "989ff9e4d4be64605c0a7317d65dc450f85f297393d289cd28c3d5bd5c29be64.wav",
+      "durationMs": 5355,
+      "text": "You picked Your requests row 2, You asked. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 335
+        },
+        {
+          "text": "picked",
+          "startMs": 335,
+          "endMs": 669
+        },
+        {
+          "text": "Your",
+          "startMs": 669,
+          "endMs": 1004
+        },
+        {
+          "text": "requests",
+          "startMs": 1004,
+          "endMs": 1339
+        },
+        {
+          "text": "row",
+          "startMs": 1339,
+          "endMs": 1673
+        },
+        {
+          "text": "2,",
+          "startMs": 1673,
+          "endMs": 2008
+        },
+        {
+          "text": "You",
+          "startMs": 2008,
+          "endMs": 2343
+        },
+        {
+          "text": "asked.",
+          "startMs": 2343,
+          "endMs": 2678
+        },
+        {
+          "text": "What",
+          "startMs": 2678,
+          "endMs": 3012
+        },
+        {
+          "text": "do",
+          "startMs": 3012,
+          "endMs": 3347
+        },
+        {
+          "text": "you",
+          "startMs": 3347,
+          "endMs": 3682
+        },
+        {
+          "text": "want",
+          "startMs": 3682,
+          "endMs": 4016
+        },
+        {
+          "text": "to",
+          "startMs": 4016,
+          "endMs": 4351
+        },
+        {
+          "text": "know",
+          "startMs": 4351,
+          "endMs": 4686
+        },
+        {
+          "text": "about",
+          "startMs": 4686,
+          "endMs": 5020
+        },
+        {
+          "text": "it?",
+          "startMs": 5020,
+          "endMs": 5355
+        }
+      ]
+    },
+    {
+      "file": "9a1f8f144f444660a3886464c5d6591701e16d9f47a2e442ff806c43ede91c30.wav",
+      "durationMs": 5680,
+      "text": "You picked Your requests row 2, What came back. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 334
+        },
+        {
+          "text": "picked",
+          "startMs": 334,
+          "endMs": 668
+        },
+        {
+          "text": "Your",
+          "startMs": 668,
+          "endMs": 1002
+        },
+        {
+          "text": "requests",
+          "startMs": 1002,
+          "endMs": 1336
+        },
+        {
+          "text": "row",
+          "startMs": 1336,
+          "endMs": 1671
+        },
+        {
+          "text": "2,",
+          "startMs": 1671,
+          "endMs": 2005
+        },
+        {
+          "text": "What",
+          "startMs": 2005,
+          "endMs": 2339
+        },
+        {
+          "text": "came",
+          "startMs": 2339,
+          "endMs": 2673
+        },
+        {
+          "text": "back.",
+          "startMs": 2673,
+          "endMs": 3007
+        },
+        {
+          "text": "What",
+          "startMs": 3007,
+          "endMs": 3341
+        },
+        {
+          "text": "do",
+          "startMs": 3341,
+          "endMs": 3675
+        },
+        {
+          "text": "you",
+          "startMs": 3675,
+          "endMs": 4009
+        },
+        {
+          "text": "want",
+          "startMs": 4009,
+          "endMs": 4344
+        },
+        {
+          "text": "to",
+          "startMs": 4344,
+          "endMs": 4678
+        },
+        {
+          "text": "know",
+          "startMs": 4678,
+          "endMs": 5012
+        },
+        {
+          "text": "about",
+          "startMs": 5012,
+          "endMs": 5346
+        },
+        {
+          "text": "it?",
+          "startMs": 5346,
+          "endMs": 5680
+        }
+      ]
+    },
+    {
+      "file": "ccae10b4864bccc2e37a264f8f19f2c6d22ae000310168fe31b382c3959dd4cf.wav",
+      "durationMs": 5160,
+      "text": "You picked Your requests row 2, Status. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 344
+        },
+        {
+          "text": "picked",
+          "startMs": 344,
+          "endMs": 688
+        },
+        {
+          "text": "Your",
+          "startMs": 688,
+          "endMs": 1032
+        },
+        {
+          "text": "requests",
+          "startMs": 1032,
+          "endMs": 1376
+        },
+        {
+          "text": "row",
+          "startMs": 1376,
+          "endMs": 1720
+        },
+        {
+          "text": "2,",
+          "startMs": 1720,
+          "endMs": 2064
+        },
+        {
+          "text": "Status.",
+          "startMs": 2064,
+          "endMs": 2408
+        },
+        {
+          "text": "What",
+          "startMs": 2408,
+          "endMs": 2752
+        },
+        {
+          "text": "do",
+          "startMs": 2752,
+          "endMs": 3096
+        },
+        {
+          "text": "you",
+          "startMs": 3096,
+          "endMs": 3440
+        },
+        {
+          "text": "want",
+          "startMs": 3440,
+          "endMs": 3784
+        },
+        {
+          "text": "to",
+          "startMs": 3784,
+          "endMs": 4128
+        },
+        {
+          "text": "know",
+          "startMs": 4128,
+          "endMs": 4472
+        },
+        {
+          "text": "about",
+          "startMs": 4472,
+          "endMs": 4816
+        },
+        {
+          "text": "it?",
+          "startMs": 4816,
+          "endMs": 5160
+        }
+      ]
+    },
+    {
+      "file": "89efb660134d125603610d179fb0efa0f9716b999d0b2b56aed525c5ce5c7229.wav",
+      "durationMs": 5355,
+      "text": "You picked Your requests row 3, You asked. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 335
+        },
+        {
+          "text": "picked",
+          "startMs": 335,
+          "endMs": 669
+        },
+        {
+          "text": "Your",
+          "startMs": 669,
+          "endMs": 1004
+        },
+        {
+          "text": "requests",
+          "startMs": 1004,
+          "endMs": 1339
+        },
+        {
+          "text": "row",
+          "startMs": 1339,
+          "endMs": 1673
+        },
+        {
+          "text": "3,",
+          "startMs": 1673,
+          "endMs": 2008
+        },
+        {
+          "text": "You",
+          "startMs": 2008,
+          "endMs": 2343
+        },
+        {
+          "text": "asked.",
+          "startMs": 2343,
+          "endMs": 2678
+        },
+        {
+          "text": "What",
+          "startMs": 2678,
+          "endMs": 3012
+        },
+        {
+          "text": "do",
+          "startMs": 3012,
+          "endMs": 3347
+        },
+        {
+          "text": "you",
+          "startMs": 3347,
+          "endMs": 3682
+        },
+        {
+          "text": "want",
+          "startMs": 3682,
+          "endMs": 4016
+        },
+        {
+          "text": "to",
+          "startMs": 4016,
+          "endMs": 4351
+        },
+        {
+          "text": "know",
+          "startMs": 4351,
+          "endMs": 4686
+        },
+        {
+          "text": "about",
+          "startMs": 4686,
+          "endMs": 5020
+        },
+        {
+          "text": "it?",
+          "startMs": 5020,
+          "endMs": 5355
+        }
+      ]
+    },
+    {
+      "file": "bf1c426ad4611d3780e316a81fd65efc25645686f819b3bcd77810ae28b5b1ee.wav",
+      "durationMs": 5680,
+      "text": "You picked Your requests row 3, What came back. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 334
+        },
+        {
+          "text": "picked",
+          "startMs": 334,
+          "endMs": 668
+        },
+        {
+          "text": "Your",
+          "startMs": 668,
+          "endMs": 1002
+        },
+        {
+          "text": "requests",
+          "startMs": 1002,
+          "endMs": 1336
+        },
+        {
+          "text": "row",
+          "startMs": 1336,
+          "endMs": 1671
+        },
+        {
+          "text": "3,",
+          "startMs": 1671,
+          "endMs": 2005
+        },
+        {
+          "text": "What",
+          "startMs": 2005,
+          "endMs": 2339
+        },
+        {
+          "text": "came",
+          "startMs": 2339,
+          "endMs": 2673
+        },
+        {
+          "text": "back.",
+          "startMs": 2673,
+          "endMs": 3007
+        },
+        {
+          "text": "What",
+          "startMs": 3007,
+          "endMs": 3341
+        },
+        {
+          "text": "do",
+          "startMs": 3341,
+          "endMs": 3675
+        },
+        {
+          "text": "you",
+          "startMs": 3675,
+          "endMs": 4009
+        },
+        {
+          "text": "want",
+          "startMs": 4009,
+          "endMs": 4344
+        },
+        {
+          "text": "to",
+          "startMs": 4344,
+          "endMs": 4678
+        },
+        {
+          "text": "know",
+          "startMs": 4678,
+          "endMs": 5012
+        },
+        {
+          "text": "about",
+          "startMs": 5012,
+          "endMs": 5346
+        },
+        {
+          "text": "it?",
+          "startMs": 5346,
+          "endMs": 5680
+        }
+      ]
+    },
+    {
+      "file": "7e57ea43af7e9a0f367f59d801663ab101937b41502cf44994db143094d7e745.wav",
+      "durationMs": 5160,
+      "text": "You picked Your requests row 3, Status. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 344
+        },
+        {
+          "text": "picked",
+          "startMs": 344,
+          "endMs": 688
+        },
+        {
+          "text": "Your",
+          "startMs": 688,
+          "endMs": 1032
+        },
+        {
+          "text": "requests",
+          "startMs": 1032,
+          "endMs": 1376
+        },
+        {
+          "text": "row",
+          "startMs": 1376,
+          "endMs": 1720
+        },
+        {
+          "text": "3,",
+          "startMs": 1720,
+          "endMs": 2064
+        },
+        {
+          "text": "Status.",
+          "startMs": 2064,
+          "endMs": 2408
+        },
+        {
+          "text": "What",
+          "startMs": 2408,
+          "endMs": 2752
+        },
+        {
+          "text": "do",
+          "startMs": 2752,
+          "endMs": 3096
+        },
+        {
+          "text": "you",
+          "startMs": 3096,
+          "endMs": 3440
+        },
+        {
+          "text": "want",
+          "startMs": 3440,
+          "endMs": 3784
+        },
+        {
+          "text": "to",
+          "startMs": 3784,
+          "endMs": 4128
+        },
+        {
+          "text": "know",
+          "startMs": 4128,
+          "endMs": 4472
+        },
+        {
+          "text": "about",
+          "startMs": 4472,
+          "endMs": 4816
+        },
+        {
+          "text": "it?",
+          "startMs": 4816,
+          "endMs": 5160
+        }
+      ]
+    },
+    {
+      "file": "08baf3cf494747b22bb79bc4f77e70d8b8c6a9da8d9eb69e54865acb569c7f0e.wav",
+      "durationMs": 4055,
+      "text": "You picked Inbox page. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 338
+        },
+        {
+          "text": "picked",
+          "startMs": 338,
+          "endMs": 676
+        },
+        {
+          "text": "Inbox",
+          "startMs": 676,
+          "endMs": 1014
+        },
+        {
+          "text": "page.",
+          "startMs": 1014,
+          "endMs": 1352
+        },
+        {
+          "text": "What",
+          "startMs": 1352,
+          "endMs": 1690
+        },
+        {
+          "text": "do",
+          "startMs": 1690,
+          "endMs": 2028
+        },
+        {
+          "text": "you",
+          "startMs": 2028,
+          "endMs": 2365
+        },
+        {
+          "text": "want",
+          "startMs": 2365,
+          "endMs": 2703
+        },
+        {
+          "text": "to",
+          "startMs": 2703,
+          "endMs": 3041
+        },
+        {
+          "text": "know",
+          "startMs": 3041,
+          "endMs": 3379
+        },
+        {
+          "text": "about",
+          "startMs": 3379,
+          "endMs": 3717
+        },
+        {
+          "text": "it?",
+          "startMs": 3717,
+          "endMs": 4055
+        }
+      ]
+    },
+    {
+      "file": "62e476a9ecc229b17cf4dd2cd08f6b3e49503ff3beec1999981fec35d9ecaffc.wav",
+      "durationMs": 4055,
+      "text": "We are inside The ticket list. Ask what you want to know.",
+      "words": [
+        {
+          "text": "We",
+          "startMs": 0,
+          "endMs": 338
+        },
+        {
+          "text": "are",
+          "startMs": 338,
+          "endMs": 676
+        },
+        {
+          "text": "inside",
+          "startMs": 676,
+          "endMs": 1014
+        },
+        {
+          "text": "The",
+          "startMs": 1014,
+          "endMs": 1352
+        },
+        {
+          "text": "ticket",
+          "startMs": 1352,
+          "endMs": 1690
+        },
+        {
+          "text": "list.",
+          "startMs": 1690,
+          "endMs": 2028
+        },
+        {
+          "text": "Ask",
+          "startMs": 2028,
+          "endMs": 2365
+        },
+        {
+          "text": "what",
+          "startMs": 2365,
+          "endMs": 2703
+        },
+        {
+          "text": "you",
+          "startMs": 2703,
+          "endMs": 3041
+        },
+        {
+          "text": "want",
+          "startMs": 3041,
+          "endMs": 3379
+        },
+        {
+          "text": "to",
+          "startMs": 3379,
+          "endMs": 3717
+        },
+        {
+          "text": "know.",
+          "startMs": 3717,
+          "endMs": 4055
+        }
+      ]
+    },
+    {
+      "file": "c62b0f56e92e5b07d886d94211712f1c49d5fcf5c9716ee3d79a7b7e2b4608d1.wav",
+      "durationMs": 4510,
+      "text": "You picked Search and filter. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 347
+        },
+        {
+          "text": "picked",
+          "startMs": 347,
+          "endMs": 694
+        },
+        {
+          "text": "Search",
+          "startMs": 694,
+          "endMs": 1041
+        },
+        {
+          "text": "and",
+          "startMs": 1041,
+          "endMs": 1388
+        },
+        {
+          "text": "filter.",
+          "startMs": 1388,
+          "endMs": 1735
+        },
+        {
+          "text": "What",
+          "startMs": 1735,
+          "endMs": 2082
+        },
+        {
+          "text": "do",
+          "startMs": 2082,
+          "endMs": 2428
+        },
+        {
+          "text": "you",
+          "startMs": 2428,
+          "endMs": 2775
+        },
+        {
+          "text": "want",
+          "startMs": 2775,
+          "endMs": 3122
+        },
+        {
+          "text": "to",
+          "startMs": 3122,
+          "endMs": 3469
+        },
+        {
+          "text": "know",
+          "startMs": 3469,
+          "endMs": 3816
+        },
+        {
+          "text": "about",
+          "startMs": 3816,
+          "endMs": 4163
+        },
+        {
+          "text": "it?",
+          "startMs": 4163,
+          "endMs": 4510
+        }
+      ]
+    },
+    {
+      "file": "320f16ab6f2c47059b694aa4510ceb9cac86e8ddca6a6a402aeff2149d69e959.wav",
+      "durationMs": 4315,
+      "text": "You picked Count the tabs. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 332
+        },
+        {
+          "text": "picked",
+          "startMs": 332,
+          "endMs": 664
+        },
+        {
+          "text": "Count",
+          "startMs": 664,
+          "endMs": 996
+        },
+        {
+          "text": "the",
+          "startMs": 996,
+          "endMs": 1328
+        },
+        {
+          "text": "tabs.",
+          "startMs": 1328,
+          "endMs": 1660
+        },
+        {
+          "text": "What",
+          "startMs": 1660,
+          "endMs": 1992
+        },
+        {
+          "text": "do",
+          "startMs": 1992,
+          "endMs": 2323
+        },
+        {
+          "text": "you",
+          "startMs": 2323,
+          "endMs": 2655
+        },
+        {
+          "text": "want",
+          "startMs": 2655,
+          "endMs": 2987
+        },
+        {
+          "text": "to",
+          "startMs": 2987,
+          "endMs": 3319
+        },
+        {
+          "text": "know",
+          "startMs": 3319,
+          "endMs": 3651
+        },
+        {
+          "text": "about",
+          "startMs": 3651,
+          "endMs": 3983
+        },
+        {
+          "text": "it?",
+          "startMs": 3983,
+          "endMs": 4315
+        }
+      ]
+    },
+    {
+      "file": "0591d69c4f2d26be0e583aede5f1774afd82476a924677360451902cc1241596.wav",
+      "durationMs": 4445,
+      "text": "You picked Work out overdue. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 342
+        },
+        {
+          "text": "picked",
+          "startMs": 342,
+          "endMs": 684
+        },
+        {
+          "text": "Work",
+          "startMs": 684,
+          "endMs": 1026
+        },
+        {
+          "text": "out",
+          "startMs": 1026,
+          "endMs": 1368
+        },
+        {
+          "text": "overdue.",
+          "startMs": 1368,
+          "endMs": 1710
+        },
+        {
+          "text": "What",
+          "startMs": 1710,
+          "endMs": 2052
+        },
+        {
+          "text": "do",
+          "startMs": 2052,
+          "endMs": 2393
+        },
+        {
+          "text": "you",
+          "startMs": 2393,
+          "endMs": 2735
+        },
+        {
+          "text": "want",
+          "startMs": 2735,
+          "endMs": 3077
+        },
+        {
+          "text": "to",
+          "startMs": 3077,
+          "endMs": 3419
+        },
+        {
+          "text": "know",
+          "startMs": 3419,
+          "endMs": 3761
+        },
+        {
+          "text": "about",
+          "startMs": 3761,
+          "endMs": 4103
+        },
+        {
+          "text": "it?",
+          "startMs": 4103,
+          "endMs": 4445
+        }
+      ]
+    },
+    {
+      "file": "32091efd2a4aa15bf078f48a4cf77271a9b40e5f63fd4a6b7020af992b789b58.wav",
+      "durationMs": 3665,
+      "text": "You picked Sort. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 333
+        },
+        {
+          "text": "picked",
+          "startMs": 333,
+          "endMs": 666
+        },
+        {
+          "text": "Sort.",
+          "startMs": 666,
+          "endMs": 1000
+        },
+        {
+          "text": "What",
+          "startMs": 1000,
+          "endMs": 1333
+        },
+        {
+          "text": "do",
+          "startMs": 1333,
+          "endMs": 1666
+        },
+        {
+          "text": "you",
+          "startMs": 1666,
+          "endMs": 1999
+        },
+        {
+          "text": "want",
+          "startMs": 1999,
+          "endMs": 2332
+        },
+        {
+          "text": "to",
+          "startMs": 2332,
+          "endMs": 2665
+        },
+        {
+          "text": "know",
+          "startMs": 2665,
+          "endMs": 2999
+        },
+        {
+          "text": "about",
+          "startMs": 2999,
+          "endMs": 3332
+        },
+        {
+          "text": "it?",
+          "startMs": 3332,
+          "endMs": 3665
+        }
+      ]
+    },
+    {
+      "file": "c7fea848dd5d5fac060bedcb1e3cff8acf15db2f43f3102d9b77323fc0e5689a.wav",
+      "durationMs": 5680,
+      "text": "You picked Search and filter to Count the tabs. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 334
+        },
+        {
+          "text": "picked",
+          "startMs": 334,
+          "endMs": 668
+        },
+        {
+          "text": "Search",
+          "startMs": 668,
+          "endMs": 1002
+        },
+        {
+          "text": "and",
+          "startMs": 1002,
+          "endMs": 1336
+        },
+        {
+          "text": "filter",
+          "startMs": 1336,
+          "endMs": 1671
+        },
+        {
+          "text": "to",
+          "startMs": 1671,
+          "endMs": 2005
+        },
+        {
+          "text": "Count",
+          "startMs": 2005,
+          "endMs": 2339
+        },
+        {
+          "text": "the",
+          "startMs": 2339,
+          "endMs": 2673
+        },
+        {
+          "text": "tabs.",
+          "startMs": 2673,
+          "endMs": 3007
+        },
+        {
+          "text": "What",
+          "startMs": 3007,
+          "endMs": 3341
+        },
+        {
+          "text": "do",
+          "startMs": 3341,
+          "endMs": 3675
+        },
+        {
+          "text": "you",
+          "startMs": 3675,
+          "endMs": 4009
+        },
+        {
+          "text": "want",
+          "startMs": 4009,
+          "endMs": 4344
+        },
+        {
+          "text": "to",
+          "startMs": 4344,
+          "endMs": 4678
+        },
+        {
+          "text": "know",
+          "startMs": 4678,
+          "endMs": 5012
+        },
+        {
+          "text": "about",
+          "startMs": 5012,
+          "endMs": 5346
+        },
+        {
+          "text": "it?",
+          "startMs": 5346,
+          "endMs": 5680
+        }
+      ]
+    },
+    {
+      "file": "5ea839a3b258aba36b2270a0f5f9cf32d4b15e98f2b53791351c9e4a73a55a64.wav",
+      "durationMs": 5810,
+      "text": "You picked Search and filter to Work out overdue. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 342
+        },
+        {
+          "text": "picked",
+          "startMs": 342,
+          "endMs": 684
+        },
+        {
+          "text": "Search",
+          "startMs": 684,
+          "endMs": 1025
+        },
+        {
+          "text": "and",
+          "startMs": 1025,
+          "endMs": 1367
+        },
+        {
+          "text": "filter",
+          "startMs": 1367,
+          "endMs": 1709
+        },
+        {
+          "text": "to",
+          "startMs": 1709,
+          "endMs": 2051
+        },
+        {
+          "text": "Work",
+          "startMs": 2051,
+          "endMs": 2392
+        },
+        {
+          "text": "out",
+          "startMs": 2392,
+          "endMs": 2734
+        },
+        {
+          "text": "overdue.",
+          "startMs": 2734,
+          "endMs": 3076
+        },
+        {
+          "text": "What",
+          "startMs": 3076,
+          "endMs": 3418
+        },
+        {
+          "text": "do",
+          "startMs": 3418,
+          "endMs": 3759
+        },
+        {
+          "text": "you",
+          "startMs": 3759,
+          "endMs": 4101
+        },
+        {
+          "text": "want",
+          "startMs": 4101,
+          "endMs": 4443
+        },
+        {
+          "text": "to",
+          "startMs": 4443,
+          "endMs": 4785
+        },
+        {
+          "text": "know",
+          "startMs": 4785,
+          "endMs": 5126
+        },
+        {
+          "text": "about",
+          "startMs": 5126,
+          "endMs": 5468
+        },
+        {
+          "text": "it?",
+          "startMs": 5468,
+          "endMs": 5810
+        }
+      ]
+    },
+    {
+      "file": "2c7dea756e50135bf48d46b77c90c577c263eb28a2516f9b1dc609f9040d1317.wav",
+      "durationMs": 4965,
+      "text": "You picked Work out overdue to Sort. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 331
+        },
+        {
+          "text": "picked",
+          "startMs": 331,
+          "endMs": 662
+        },
+        {
+          "text": "Work",
+          "startMs": 662,
+          "endMs": 993
+        },
+        {
+          "text": "out",
+          "startMs": 993,
+          "endMs": 1324
+        },
+        {
+          "text": "overdue",
+          "startMs": 1324,
+          "endMs": 1655
+        },
+        {
+          "text": "to",
+          "startMs": 1655,
+          "endMs": 1986
+        },
+        {
+          "text": "Sort.",
+          "startMs": 1986,
+          "endMs": 2317
+        },
+        {
+          "text": "What",
+          "startMs": 2317,
+          "endMs": 2648
+        },
+        {
+          "text": "do",
+          "startMs": 2648,
+          "endMs": 2979
+        },
+        {
+          "text": "you",
+          "startMs": 2979,
+          "endMs": 3310
+        },
+        {
+          "text": "want",
+          "startMs": 3310,
+          "endMs": 3641
+        },
+        {
+          "text": "to",
+          "startMs": 3641,
+          "endMs": 3972
+        },
+        {
+          "text": "know",
+          "startMs": 3972,
+          "endMs": 4303
+        },
+        {
+          "text": "about",
+          "startMs": 4303,
+          "endMs": 4634
+        },
+        {
+          "text": "it?",
+          "startMs": 4634,
+          "endMs": 4965
+        }
+      ]
+    },
+    {
+      "file": "ab7edc91dabeb7d3c1f13c16a6683dfdc7fbde2c07bc08a51f9120788fb482a7.wav",
+      "durationMs": 4380,
+      "text": "You picked Assign a ticket. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 337
+        },
+        {
+          "text": "picked",
+          "startMs": 337,
+          "endMs": 674
+        },
+        {
+          "text": "Assign",
+          "startMs": 674,
+          "endMs": 1011
+        },
+        {
+          "text": "a",
+          "startMs": 1011,
+          "endMs": 1348
+        },
+        {
+          "text": "ticket.",
+          "startMs": 1348,
+          "endMs": 1685
+        },
+        {
+          "text": "What",
+          "startMs": 1685,
+          "endMs": 2022
+        },
+        {
+          "text": "do",
+          "startMs": 2022,
+          "endMs": 2358
+        },
+        {
+          "text": "you",
+          "startMs": 2358,
+          "endMs": 2695
+        },
+        {
+          "text": "want",
+          "startMs": 2695,
+          "endMs": 3032
+        },
+        {
+          "text": "to",
+          "startMs": 3032,
+          "endMs": 3369
+        },
+        {
+          "text": "know",
+          "startMs": 3369,
+          "endMs": 3706
+        },
+        {
+          "text": "about",
+          "startMs": 3706,
+          "endMs": 4043
+        },
+        {
+          "text": "it?",
+          "startMs": 4043,
+          "endMs": 4380
+        }
+      ]
+    },
+    {
+      "file": "8c2fc306a65ea0edded0b2345810bfe4d44129e088ac5450fc1ce2950bcd0400.wav",
+      "durationMs": 4185,
+      "text": "You picked Tickets file. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 349
+        },
+        {
+          "text": "picked",
+          "startMs": 349,
+          "endMs": 698
+        },
+        {
+          "text": "Tickets",
+          "startMs": 698,
+          "endMs": 1046
+        },
+        {
+          "text": "file.",
+          "startMs": 1046,
+          "endMs": 1395
+        },
+        {
+          "text": "What",
+          "startMs": 1395,
+          "endMs": 1744
+        },
+        {
+          "text": "do",
+          "startMs": 1744,
+          "endMs": 2093
+        },
+        {
+          "text": "you",
+          "startMs": 2093,
+          "endMs": 2441
+        },
+        {
+          "text": "want",
+          "startMs": 2441,
+          "endMs": 2790
+        },
+        {
+          "text": "to",
+          "startMs": 2790,
+          "endMs": 3139
+        },
+        {
+          "text": "know",
+          "startMs": 3139,
+          "endMs": 3488
+        },
+        {
+          "text": "about",
+          "startMs": 3488,
+          "endMs": 3836
+        },
+        {
+          "text": "it?",
+          "startMs": 3836,
+          "endMs": 4185
+        }
+      ]
+    },
+    {
+      "file": "4b60c83630d22a56365d18da95bbbaa964319b492f59024b34f05fb9be9cbfc6.wav",
+      "durationMs": 5290,
+      "text": "You picked Inbox page to The ticket list. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 331
+        },
+        {
+          "text": "picked",
+          "startMs": 331,
+          "endMs": 661
+        },
+        {
+          "text": "Inbox",
+          "startMs": 661,
+          "endMs": 992
+        },
+        {
+          "text": "page",
+          "startMs": 992,
+          "endMs": 1323
+        },
+        {
+          "text": "to",
+          "startMs": 1323,
+          "endMs": 1653
+        },
+        {
+          "text": "The",
+          "startMs": 1653,
+          "endMs": 1984
+        },
+        {
+          "text": "ticket",
+          "startMs": 1984,
+          "endMs": 2314
+        },
+        {
+          "text": "list.",
+          "startMs": 2314,
+          "endMs": 2645
+        },
+        {
+          "text": "What",
+          "startMs": 2645,
+          "endMs": 2976
+        },
+        {
+          "text": "do",
+          "startMs": 2976,
+          "endMs": 3306
+        },
+        {
+          "text": "you",
+          "startMs": 3306,
+          "endMs": 3637
+        },
+        {
+          "text": "want",
+          "startMs": 3637,
+          "endMs": 3968
+        },
+        {
+          "text": "to",
+          "startMs": 3968,
+          "endMs": 4298
+        },
+        {
+          "text": "know",
+          "startMs": 4298,
+          "endMs": 4629
+        },
+        {
+          "text": "about",
+          "startMs": 4629,
+          "endMs": 4959
+        },
+        {
+          "text": "it?",
+          "startMs": 4959,
+          "endMs": 5290
+        }
+      ]
+    },
+    {
+      "file": "1b23ede669f722347e97f5ac7a977d114d122b10c9fc4cb8053eb7101a80546a.wav",
+      "durationMs": 5290,
+      "text": "You picked Inbox page to Assign a ticket. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 331
+        },
+        {
+          "text": "picked",
+          "startMs": 331,
+          "endMs": 661
+        },
+        {
+          "text": "Inbox",
+          "startMs": 661,
+          "endMs": 992
+        },
+        {
+          "text": "page",
+          "startMs": 992,
+          "endMs": 1323
+        },
+        {
+          "text": "to",
+          "startMs": 1323,
+          "endMs": 1653
+        },
+        {
+          "text": "Assign",
+          "startMs": 1653,
+          "endMs": 1984
+        },
+        {
+          "text": "a",
+          "startMs": 1984,
+          "endMs": 2314
+        },
+        {
+          "text": "ticket.",
+          "startMs": 2314,
+          "endMs": 2645
+        },
+        {
+          "text": "What",
+          "startMs": 2645,
+          "endMs": 2976
+        },
+        {
+          "text": "do",
+          "startMs": 2976,
+          "endMs": 3306
+        },
+        {
+          "text": "you",
+          "startMs": 3306,
+          "endMs": 3637
+        },
+        {
+          "text": "want",
+          "startMs": 3637,
+          "endMs": 3968
+        },
+        {
+          "text": "to",
+          "startMs": 3968,
+          "endMs": 4298
+        },
+        {
+          "text": "know",
+          "startMs": 4298,
+          "endMs": 4629
+        },
+        {
+          "text": "about",
+          "startMs": 4629,
+          "endMs": 4959
+        },
+        {
+          "text": "it?",
+          "startMs": 4959,
+          "endMs": 5290
+        }
+      ]
+    },
+    {
+      "file": "4a7ab7cd7e2e4c18f6256488ed5ae48b59192d56d29ae18c1acb7aa8025f3de1.wav",
+      "durationMs": 5420,
+      "text": "You picked The ticket list to Tickets file. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 339
+        },
+        {
+          "text": "picked",
+          "startMs": 339,
+          "endMs": 678
+        },
+        {
+          "text": "The",
+          "startMs": 678,
+          "endMs": 1016
+        },
+        {
+          "text": "ticket",
+          "startMs": 1016,
+          "endMs": 1355
+        },
+        {
+          "text": "list",
+          "startMs": 1355,
+          "endMs": 1694
+        },
+        {
+          "text": "to",
+          "startMs": 1694,
+          "endMs": 2033
+        },
+        {
+          "text": "Tickets",
+          "startMs": 2033,
+          "endMs": 2371
+        },
+        {
+          "text": "file.",
+          "startMs": 2371,
+          "endMs": 2710
+        },
+        {
+          "text": "What",
+          "startMs": 2710,
+          "endMs": 3049
+        },
+        {
+          "text": "do",
+          "startMs": 3049,
+          "endMs": 3388
+        },
+        {
+          "text": "you",
+          "startMs": 3388,
+          "endMs": 3726
+        },
+        {
+          "text": "want",
+          "startMs": 3726,
+          "endMs": 4065
+        },
+        {
+          "text": "to",
+          "startMs": 4065,
+          "endMs": 4404
+        },
+        {
+          "text": "know",
+          "startMs": 4404,
+          "endMs": 4743
+        },
+        {
+          "text": "about",
+          "startMs": 4743,
+          "endMs": 5081
+        },
+        {
+          "text": "it?",
+          "startMs": 5081,
+          "endMs": 5420
+        }
+      ]
+    },
+    {
+      "file": "b4d1ecbd2a9487af1bfe3fccf774eb8edb4e9a95baa6ea6beefa5e05fed0f0be.wav",
+      "durationMs": 5420,
+      "text": "You picked Assign a ticket to Tickets file. What do you want to know about it?",
+      "words": [
+        {
+          "text": "You",
+          "startMs": 0,
+          "endMs": 339
+        },
+        {
+          "text": "picked",
+          "startMs": 339,
+          "endMs": 678
+        },
+        {
+          "text": "Assign",
+          "startMs": 678,
+          "endMs": 1016
+        },
+        {
+          "text": "a",
+          "startMs": 1016,
+          "endMs": 1355
+        },
+        {
+          "text": "ticket",
+          "startMs": 1355,
+          "endMs": 1694
+        },
+        {
+          "text": "to",
+          "startMs": 1694,
+          "endMs": 2033
+        },
+        {
+          "text": "Tickets",
+          "startMs": 2033,
+          "endMs": 2371
+        },
+        {
+          "text": "file.",
+          "startMs": 2371,
+          "endMs": 2710
+        },
+        {
+          "text": "What",
+          "startMs": 2710,
+          "endMs": 3049
+        },
+        {
+          "text": "do",
+          "startMs": 3049,
+          "endMs": 3388
+        },
+        {
+          "text": "you",
+          "startMs": 3388,
+          "endMs": 3726
+        },
+        {
+          "text": "want",
+          "startMs": 3726,
+          "endMs": 4065
+        },
+        {
+          "text": "to",
+          "startMs": 4065,
+          "endMs": 4404
+        },
+        {
+          "text": "know",
+          "startMs": 4404,
+          "endMs": 4743
+        },
+        {
+          "text": "about",
+          "startMs": 4743,
+          "endMs": 5081
+        },
+        {
+          "text": "it?",
+          "startMs": 5081,
+          "endMs": 5420
+        }
+      ]
+    }
+  ]
+}
