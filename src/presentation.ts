@@ -75,6 +75,19 @@ export interface Beat {
   viewer?: StagedQuestion;
   offers?: StagedQuestion[];
   mark?: string;
+  change?: ChangeCue;
+}
+
+export interface ChangeCue {
+  text: string;
+  step: 1 | 2 | 3;
+}
+
+export interface Prepared {
+  question: string;
+  answer: string;
+  play?: { point: number; beat: number };
+  change?: true;
 }
 
 export interface Role {
@@ -116,6 +129,7 @@ export interface Point {
   tag?: string;
   roles?: Role[];
   links?: Record<string, number>;
+  prepared?: Prepared[];
 }
 
 export interface Presentation {

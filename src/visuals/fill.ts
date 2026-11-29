@@ -161,7 +161,8 @@ export function normalBeat(raw: unknown): Beat {
   const chip = typeof beat.chip === "string" ? { chip: beat.chip } : {};
   const question = typeof beat.question === "string" && beat.question.trim() !== "" ? { question: beat.question, ...(typeof beat.asker === "string" ? { asker: beat.asker } : {}) } : {};
   const mark = typeof beat.mark === "string" && beat.mark.trim() !== "" ? { mark: beat.mark } : {};
-  return { ...plainBeat(beat), ...chip, ...question, ...mark };
+  const change = isRecord(beat.change) && typeof beat.change.text === "string" && (beat.change.step === 1 || beat.change.step === 2 || beat.change.step === 3) ? { change: { text: beat.change.text, step: beat.change.step as 1 | 2 | 3 } } : {};
+  return { ...plainBeat(beat), ...chip, ...question, ...mark, ...change };
 }
 
 function plainBeat(beat: Record<string, unknown>): Beat {

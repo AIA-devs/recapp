@@ -1,4 +1,4 @@
-import type { Beat, Role } from "../presentation.js";
+import type { Beat, ChangeCue, Prepared, Role } from "../presentation.js";
 import { TourError, type TourPoint } from "./show.js";
 
 type Raw = Record<string, unknown>;
@@ -9,8 +9,9 @@ function isRecord(value: unknown): value is Raw {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function beatCues(beat: Raw, where: string): Pick<Beat, "chip" | "question" | "asker"> {
-  const cues: Pick<Beat, "chip" | "question" | "asker"> = {};
+export function beatCues(beat: Raw, where: string): Pick<Beat, "chip" | "question" | "asker" | "change"> {
+  const cues: Pick<Beat, "chip" | "question" | "asker" | "change"> = {};
+  if (beat.change !== undefined) cues.change = changeOf(beat.change, `${where}.change`);
   if (beat.chip !== undefined) {
     if (typeof beat.chip !== "string" || beat.chip.length > 60) throw new TourError(`${where}.chip must be a short text of at most 60 characters, or "" to take the chip away`);
     cues.chip = beat.chip.trim();
@@ -25,6 +26,33 @@ export function beatCues(beat: Raw, where: string): Pick<Beat, "chip" | "questio
     cues.asker = beat.asker.trim();
   }
   return cues;
+}
+
+function changeOf(raw: unknown, where: string): ChangeCue {
+  if (!isRecord(raw) || typeof raw.text !== "string" || raw.text.trim() === "" || raw.text.length > 120) throw new TourError(`${where} must be { "text": the change, at most 120 characters, "step": 1, 2 or 3 }`);
+  if (raw.step !== 1 && raw.step !== 2 && raw.step !== 3) throw new TourError(`${where}.step must be 1 (noted), 2 (sent to the agent) or 3 (a new recap comes)`);
+  return { text: raw.text.trim(), step: raw.step };
+}
+
+function preparedOf(raw: unknown, where: string): Prepared[] {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 4) throw new TourError(`${where} must be a list of one to four prepared questions`);
+  return raw.map((value: unknown, index) => {
+    const at = `${where}[${index}]`;
+    if (!isRecord(value)) throw new TourError(`${at} must be an object`);
+    if (typeof value.question !== "string" || value.question.trim() === "" || value.question.length > 80) throw new TourError(`${at}.question must be a short question, at most 80 characters`);
+    if (typeof value.answer !== "string" || value.answer.trim() === "" || value.answer.length > 300) throw new TourError(`${at}.answer must be the answer recapp says, at most 300 characters`);
+    const item: Prepared = { question: value.question.trim(), answer: value.answer.trim() };
+    if (value.play !== undefined) {
+      const play = value.play;
+      if (!isRecord(play) || !Number.isInteger(play.point) || !Number.isInteger(play.beat) || (play.point as number) < 0 || (play.beat as number) < 0) throw new TourError(`${at}.play must be { "point": n, "beat": m }, the beat of the show that does it on the app`);
+      item.play = { point: play.point as number, beat: play.beat as number };
+    }
+    if (value.change !== undefined) {
+      if (value.change !== true) throw new TourError(`${at}.change must be true or left out`);
+      item.change = true;
+    }
+    return item;
+  });
 }
 
 function rolesOf(raw: unknown, where: string): Role[] {
@@ -52,8 +80,9 @@ function linksOf(raw: unknown, where: string): Record<string, number> {
   return raw as Record<string, number>;
 }
 
-export function pointCues(point: Raw, where: string, drawn: boolean): Pick<TourPoint, "roles" | "links"> {
-  const cues: Pick<TourPoint, "roles" | "links"> = {};
+export function pointCues(point: Raw, where: string, drawn: boolean): Pick<TourPoint, "roles" | "links" | "prepared"> {
+  const cues: Pick<TourPoint, "roles" | "links" | "prepared"> = {};
+  if (point.prepared !== undefined) cues.prepared = preparedOf(point.prepared, `${where}.prepared`);
   if (point.roles !== undefined) {
     if (point.intro !== true) throw new TourError(`${where}.roles can only be offered by the intro`);
     cues.roles = rolesOf(point.roles, `${where}.roles`);
@@ -65,8 +94,11 @@ export function pointCues(point: Raw, where: string, drawn: boolean): Pick<TourP
   return cues;
 }
 
-export function checkLinks(points: readonly Pick<TourPoint, "links">[]): void {
+export function checkLinks(points: readonly Pick<TourPoint, "links" | "prepared" | "beats">[]): void {
   points.forEach((point, index) => {
+    for (const item of point.prepared ?? []) {
+      if (item.play && !points[item.play.point]?.beats[item.play.beat]) throw new TourError(`points[${index}].prepared plays point ${item.play.point}, beat ${item.play.beat}, which the show does not have`);
+    }
     for (const [id, target] of Object.entries(point.links ?? {})) {
       if (target >= points.length || target === index) throw new TourError(`points[${index}].links.${id} must name another point of the show, from 0 to ${points.length - 1}`);
     }

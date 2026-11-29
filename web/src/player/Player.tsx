@@ -24,6 +24,7 @@ import { RolePicker, StageCues, TypeQuestion, useRolePick } from "./Cues";
 import { autoplayAsked, noticeEnded, useEmbedStart, useEndedNotice } from "./embed";
 import { AskChips, AskDock, useAnswers, useLeaveAnswer } from "./Answers";
 import { useShowNotes } from "./ShowNotes";
+import { PreparedStage } from "./Prepared";
 import { EndCard } from "./EndCard";
 import { ChatIntro } from "./ChatIntro";
 import { IntroScreen } from "./Intro";
@@ -261,6 +262,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             {beatNow?.asked && !onLive && <AskedBubble text={beatNow.text} share={frame.progress} />}
             {beatNow?.card && !onLive && <ChangeCard text={beatNow.card} agent={chatIntro?.scene.agent ?? "the agent"} />}
             <StageCues beats={controls.show.points[frame.pointIndex]?.beats} beatIndex={frame.beatIndex} hidden={onLive || ended || introView.shown} />
+            <PreparedStage paused={state.status === "paused"} hidden={ended || introView.shown} />
           </>
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} shown={layout === "browser"} />}
@@ -322,7 +324,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             </>
           }
         >
-          <Captions lines={lines} current={frame.cueIndex} spokenWords={frame.spokenWords} spoken={spoken} />
+          <Captions lines={lines} current={frame.cueIndex} spokenWords={state.status === "paused" ? null : frame.spokenWords} spoken={spoken} />
         </VoiceRow>
       </div>
     </section>

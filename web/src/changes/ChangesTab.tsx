@@ -34,7 +34,7 @@ function Empty() {
   return (
     <div className="ask-empty" data-testid="changes-empty">
       <h2 className="ask-empty-title">Ask for changes as you watch</h2>
-      <p>When you ask in the Ask tab for something to be different, the copy of the thread notes it here with the moment and a picture of the page. You can also add one by hand below.</p>
+      <p>When you ask in the Ask tab for something to be different, recapp notes it here with the moment and a picture of the page. You can also add one by hand below.</p>
       <p className="muted">Nothing in the project changes until you review this list and send it.</p>
     </div>
   );
@@ -85,7 +85,7 @@ function WorkReport() {
     phase === "working"
       ? `${agentSubject(working)} is carrying out changes`
       : phase === "waiting"
-        ? "Sent. The changes go to their agents once the copy of the thread has finished answering"
+        ? "Sent. The changes go to their agents once recapp has finished answering"
         : run?.done?.ok
           ? "Every change went to its agent"
           : run?.done

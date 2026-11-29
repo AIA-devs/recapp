@@ -28,7 +28,7 @@ import { playStaged, type StagedScript } from "./staged.js";
 export type { StagedScript };
 
 export const MAX_WAITING = 8;
-export const NO_ANSWER = "The copy of the thread gave no answer";
+export const NO_ANSWER = "recapp gave no answer";
 export const UNREACHABLE = "The answer could not be fetched. Check the connection and ask again.";
 export const CUT_SHORT = "The answer stopped before it was finished. Ask again.";
 export const TOO_MANY_STEPS = `The answer took more than ${ASK_ROUNDS} rounds of steps on the live page.`;

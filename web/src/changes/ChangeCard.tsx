@@ -128,7 +128,7 @@ function Progress({ status, agent }: { status: ChangeStatus; agent: ChangeAgent 
   if (status === "sent") {
     return (
       <p className="ask-state" data-testid="change-state">
-        Sent. It goes to {agentName(agent)} once the copy of the thread has finished answering.
+        Sent. It goes to {agentName(agent)} once recapp has finished answering.
       </p>
     );
   }

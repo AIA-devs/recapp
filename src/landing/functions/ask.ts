@@ -50,7 +50,7 @@ const ANSWER_BLOCKS = new Set(["text", "thinking", "redacted_thinking", "tool_us
 const BAD_ANSWER_TURN = 'Each answer turn in "turns" must be the assistant turn that asked for the live page, as it came';
 const BAD_RESULTS = 'Each answer turn in "turns" must be followed by the results of its tool calls, in order';
 
-export const NO_KEY = "Questions cannot be answered on this page right now.";
+export const NO_KEY = "Questions cannot be answered on this page right now. Try one of the questions below: their answers are ready.";
 export const UNAVAILABLE = "The answer service is not available right now.";
 export const DECLINED = "This question cannot be answered here.";
 export const TOO_LONG = "The answer took too long.";

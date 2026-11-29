@@ -90,7 +90,7 @@
           "say": "Maya can't code. She asked Claude Code, an AI, for three changes and got pages of text back."
         },
         {
-          "say": "For founders, a report. For designers, the screens. For developers, the code."
+          "say": "It's for anyone who hands work to an AI, coder or not."
         }
       ],
       "roles": [
@@ -139,7 +139,8 @@
                   "id": "find",
                   "cells": {
                     "asked": "Find any ticket fast",
-                    "got": "One search box, tabs that count"
+                    "got": "One search box, tabs that count",
+                    "state": "Done"
                   },
                   "note": "Message 1. Search by name, email, subject or anything written; open, pending and solved tabs with counts; an urgency filter; the link keeps what you see. Done."
                 },
@@ -147,7 +148,8 @@
                   "id": "owner",
                   "cells": {
                     "asked": "Know whose ticket is whose",
-                    "got": "An owner on every ticket"
+                    "got": "An owner on every ticket",
+                    "state": "Done"
                   },
                   "note": "Message 2. An Assignee choice on each ticket, an Owner column, Mine and Unassigned views. Done; a bug found in testing was fixed."
                 },
@@ -155,68 +157,12 @@
                   "id": "late",
                   "cells": {
                     "asked": "Catch broken promises",
-                    "got": "Late tickets on top, in red"
+                    "got": "Late tickets on top, in red",
+                    "state": "Done"
                   },
                   "note": "Message 3. Late tickets are marked with how long the customer has waited, go to the top and have their own view. Done."
-                }
-              ]
-            }
-          ]
-        },
-        "steps": [
-          {
-            "apply": [
-              {
-                "table": "requests",
-                "update": "find",
-                "cells": {
-                  "state": "Done"
-                }
-              }
-            ],
-            "focus": [
-              "requests#find"
-            ]
-          },
-          {
-            "apply": [
-              {
-                "table": "requests",
-                "update": "owner",
-                "cells": {
-                  "state": "Done"
-                }
-              }
-            ],
-            "focus": [
-              "requests#owner"
-            ]
-          },
-          {
-            "apply": [
-              {
-                "table": "requests",
-                "update": "late",
-                "cells": {
-                  "state": "Done, one gap"
-                }
-              }
-            ],
-            "focus": [
-              "requests#late"
-            ],
-            "callout": [
-              {
-                "at": "requests#late",
-                "text": "Not finished yet"
-              }
-            ]
-          },
-          {
-            "apply": [
-              {
-                "table": "requests",
-                "insert": {
+                },
+                {
                   "id": "decide",
                   "cells": {
                     "asked": "Your decision",
@@ -225,8 +171,12 @@
                   },
                   "note": "The promise clock counts every hour, nights and weekends included. Nobody said whether it should."
                 }
-              }
-            ],
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
             "focus": [
               "requests#decide"
             ]
@@ -235,23 +185,30 @@
       },
       "beats": [
         {
-          "say": "Hi Maya, I'm recapp. I read the AI's pages of text, so you don't have to. Here's your report."
+          "say": "Hi Maya, I'm recapp. Here's your report."
         },
         {
           "show": 0,
-          "text": "Find any ticket fast: done."
+          "text": "Three asks, all done, and one decision that's yours."
+        }
+      ],
+      "prepared": [
+        {
+          "question": "Why is Nadia on top?",
+          "answer": "Nadia has waited longest: over a day for her refund, against a one-hour promise."
         },
         {
-          "show": 1,
-          "text": "Know whose ticket is whose: done."
+          "question": "Show me only the late ones.",
+          "answer": "Here they are: five customers waited past your promise.",
+          "play": {
+            "point": 2,
+            "beat": 6
+          }
         },
         {
-          "show": 2,
-          "text": "Catch broken promises: done, with one gap. A late ticket turns red only when you reload."
-        },
-        {
-          "show": 3,
-          "text": "And one decision is yours."
+          "question": "Pause the clock at night and on weekends.",
+          "answer": "Noted. It's in your list of changes, and it goes to the agent that built this when you send it.",
+          "change": true
         }
       ]
     },
@@ -264,7 +221,7 @@
           "chip": "Live app · click anything"
         },
         {
-          "say": "Not a video: click anything. Stop me any time to ask a question or ask for a change, out loud or by typing.",
+          "say": "Not a video: click anything. Stop me any time, out loud or by typing. Ask a question, or ask for a change, and I hand it to the agent that built this.",
           "mic": true
         },
         {
@@ -460,6 +417,12 @@
               {
                 "path": [
                   "inbox",
+                  "lost"
+                ],
+                "tone": "error"
+              },
+              {
+                "path": [
                   "lost",
                   "bank"
                 ],
@@ -490,76 +453,54 @@
             }
           },
           {
-            "open": "inbox",
-            "camera": [
-              "owner",
-              "clock"
-            ],
-            "focus": [
-              "owner",
-              "clock"
-            ],
-            "set": {
-              "owner": {
-                "badge": "Lena",
-                "status": "ok"
-              },
-              "clock": {
-                "badge": "25 min left",
-                "status": "busy"
-              }
-            },
-            "send": [
-              {
-                "path": [
-                  "owner",
-                  "clock"
-                ],
-                "label": "#1054",
-                "tone": "request"
-              }
-            ],
-            "callout": [
-              {
-                "at": "clock",
-                "text": "Urgent 1 h · High 4 h · Normal 1 day · Low 2 days"
-              }
-            ]
-          },
-          {
-            "camera": [
-              "clock",
-              "top"
-            ],
-            "focus": [
-              "top"
-            ],
-            "set": {
-              "top": {
-                "badge": "if missed",
-                "status": "error"
-              }
-            },
-            "send": [
-              {
-                "path": [
-                  "clock",
-                  "top"
-                ],
-                "label": "late",
-                "tone": "error"
-              }
-            ]
-          },
-          {
-            "open": null,
-            "camera": "all",
             "hide": [
               "lost",
               "bank",
               "inbox->lost",
               "lost->bank"
             ],
+            "camera": [
+              "priya",
+              "inbox"
+            ],
+            "focus": [
+              "inbox"
+            ],
+            "set": {
+              "inbox": {
+                "badge": "Lena · 1 hour",
+                "status": "busy"
+              }
+            },
+            "callout": [
+              {
+                "at": "inbox",
+                "text": "An owner and a clock: urgent means 1 hour"
+              }
+            ]
+          },
+          {
+            "camera": [
+              "priya",
+              "inbox"
+            ],
+            "focus": [
+              "inbox"
+            ],
+            "set": {
+              "inbox": {
+                "status": "error"
+              }
+            },
+            "callout": [
+              {
+                "at": "inbox",
+                "text": "Late? It jumps to the top, in red"
+              }
+            ]
+          },
+          {
+            "camera": "all",
             "focus": [
               "inbox",
               "refund"
@@ -575,6 +516,9 @@
               }
             ],
             "set": {
+              "inbox": {
+                "status": null
+              },
               "refund": {
                 "status": "ok"
               }
@@ -705,9 +649,27 @@
           "mic": true
         },
         {
-          "say": "Noted. That goes back to the AI agent that built this, and when it's done, you get a new recap like this one.",
+          "say": "Noted. It's in your list of changes.",
           "question": "Pause the clock at night and on weekends.",
-          "asker": "Maya says"
+          "asker": "Maya says",
+          "change": {
+            "text": "Pause the clock at night and on weekends",
+            "step": 1
+          }
+        },
+        {
+          "say": "When you send it, it goes straight to Claude Code, the agent that built this.",
+          "change": {
+            "text": "Pause the clock at night and on weekends",
+            "step": 2
+          }
+        },
+        {
+          "say": "And when it's done, you get a new recap like this one.",
+          "change": {
+            "text": "Pause the clock at night and on weekends",
+            "step": 3
+          }
         },
         {
           "say": "That's recapp.",

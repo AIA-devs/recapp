@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { UserRequest } from "../agents/types.js";
 import type { BriefAnswer } from "../pipeline/brief.js";
-import { CHAT_LOOKS, CHAT_PHASES, type ActionName, type AnswerEnd, type Beat, type ChatLook, type ChatPhase, type ChatScene, type FindBy, type Role, type SceneVisual, type ShowAnswer } from "../presentation.js";
+import { CHAT_LOOKS, CHAT_PHASES, type ActionName, type AnswerEnd, type Beat, type ChatLook, type ChatPhase, type ChatScene, type FindBy, type Prepared, type Role, type SceneVisual, type ShowAnswer } from "../presentation.js";
 import { beatCues, checkLinks, pointCues } from "./cues.js";
 import type { Brief } from "../recap.js";
 import type { Hands } from "../presentation.js";
@@ -26,6 +26,7 @@ export interface TourPoint {
   tag?: string;
   roles?: Role[];
   links?: Record<string, number>;
+  prepared?: Prepared[];
 }
 
 export type TourBrief = Omit<Brief, "run" | "demo"> & { install: string; notes: string };
@@ -366,6 +367,7 @@ export function showAnswer(tour: Tour): ShowAnswer {
       ...(point.tag ? { tag: point.tag } : {}),
       ...(point.roles ? { roles: point.roles.map((role) => ({ ...role })) } : {}),
       ...(point.links ? { links: { ...point.links } } : {}),
+      ...(point.prepared ? { prepared: point.prepared.map((item) => ({ ...item })) } : {}),
     })),
     visuals: tour.points.flatMap((point, index) =>
       point.visual ? [{ point: index + 1, template: point.visual.template, data: point.visual.data, steps: point.visual.steps, beats: point.beats.map((beat) => ({ ...beat, step: beat.step ?? 0 })) }] : [],
