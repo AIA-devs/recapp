@@ -85,6 +85,11 @@ export function VoiceRow({ speaking, invite = false, lead, after, children }: { 
       </div>
       <div className="subtitle">{children}</div>
       {after}
+      {invite && voice && (
+        <button type="button" className="ask-invite" data-testid="ask-invite" onClick={() => voice.openPanel("ask")}>
+          Type a question
+        </button>
+      )}
       {badge && <MicButton badge={badge} />}
     </div>
   );

@@ -21,7 +21,7 @@ import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { useEmbedStart, useEndedNotice } from "./embed";
 import { EndCard } from "./EndCard";
-import { ChatIntro } from "./ChatIntro";
+import { ChatIntro, StageTag } from "./ChatIntro";
 import { IntroScreen } from "./Intro";
 import { OutroScreen } from "./Outro";
 import { loadLibrary } from "./library";
@@ -168,6 +168,8 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const ended = state.status === "ended" && !onLive && !veil?.shown;
   const invite = !onLive && !ended && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true;
   const current = chapters.find((chapter) => chapter.pointIndex === frame.pointIndex) ?? null;
+  const pointTag = controls.show.points[frame.pointIndex]?.tag ?? null;
+  const tag = pointTag !== null && !onLive && !ended && !chatView.shown && state.status !== "loading" && (frame.layout === "diagram" ? frame.scene !== null || frame.diagram !== null : frame.picture !== null) ? pointTag : null;
   const project = projectName(recap.session.cwd);
   const use = { pageInUse: onLive, chosen, time: state.time, playing: state.status === "playing" };
   const layout = shownLayout(frame.layout, use);
@@ -201,6 +203,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             </div>
             {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
             {chatIntro && chatView.shown && !onLive && <ChatIntro scene={chatIntro.scene} view={chatView} onSkip={() => jumpTo(chatView.skipTo)} onRun={() => jumpTo(chatView.runAt)} />}
+            {tag !== null && <StageTag text={tag} />}
           </>
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}

@@ -94,6 +94,46 @@ test("only the first point may be an intro, it only speaks, and the flag reaches
   assert.equal(next && "intro" in next, false);
 });
 
+test("an intro can play a chat whose parts its say beats name in order, and the chat reaches the recap's show", async () => {
+  const base = JSON.parse(JSON.stringify(small())) as Record<string, unknown>;
+  const chat = { project: "board", request: "Add a board", work: ["Edit app.js"], worked: "Worked for 2m", answer: "Done." };
+  const beats = [{ say: "You asked.", chat: "ask" }, { say: "I answered.", chat: "answer", hold: 800 }, { say: "You typed recapp.", chat: "recapp" }];
+  const intro = { title: "Chat", intro: true, chat, beats };
+  const page = { title: "Page", beats: [{ goto: "/a/", text: "Open a" }, { say: "Hello." }] };
+  const tour = parseTour({ ...base, points: [intro, page] });
+  assert.deepEqual(tour.points[0]?.chat, { look: "terminal", agent: "Claude Code", command: "/recapp", hint: "", preparing: "", ...chat });
+  assert.deepEqual(
+    tour.points[0]?.beats.map((beat) => [beat.chat, beat.hold]),
+    [
+      ["ask", undefined],
+      ["answer", 800],
+      ["recapp", undefined],
+    ],
+  );
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, beats: [...beats].reverse() }, page] }), /goes back in the chat/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, beats: [{ say: "Hi." }] }, page] }), /must say which part of it they play/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, chat: { ...chat, look: "phone" } }, page] }), /look must be one of terminal, web/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, beats: [{ say: "Hi.", chat: "dance" }] }, page] }), /chat must be one of/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, chat: undefined }, page] }), /moves the chat, but the intro has none/);
+  assert.throws(() => parseTour({ ...base, points: [intro, { ...page, chat }] }), /has a chat, but only an intro can/);
+  assert.throws(() => beatOf({ goto: "/", text: "Open", hold: 500 }, "b"), /only a "say" beat can hold/);
+  assert.throws(() => beatOf({ say: "Hi.", hold: -5 }, "b"), /hold must be a whole number/);
+
+  const recap = recapWith(["brief", "script", "visuals"]);
+  await runPipeline(recap, tourAdapter(tour, "copy"), tmpdir(), async () => {});
+  const [opening, next] = recap.presentation?.points ?? [];
+  assert.equal(opening?.chat?.request, "Add a board");
+  assert.deepEqual(
+    opening?.beats.map((beat) => [beat.chat, beat.hold]),
+    [
+      ["ask", undefined],
+      ["answer", 800],
+      ["recapp", undefined],
+    ],
+  );
+  assert.equal(next && "chat" in next, false);
+});
+
 test("the outro is the closing say beats of the last point, and the flag reaches the recap's show", async () => {
   const base = JSON.parse(JSON.stringify(small())) as Record<string, unknown>;
   const page = { title: "Page", beats: [{ goto: "/a/", text: "Open a" }, { say: "Hello." }] };

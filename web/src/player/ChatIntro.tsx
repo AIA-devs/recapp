@@ -69,6 +69,15 @@ function Answer({ text }: { text: string }) {
   );
 }
 
+export function StageTag({ text }: { text: string }) {
+  return (
+    <div className="stage-tag" data-testid="stage-tag" aria-hidden="true">
+      <span className="stage-tag-dot" />
+      {text}
+    </div>
+  );
+}
+
 function toolParts(line: string): { name: string; rest: string } {
   const found = /^(\w+)\s*(.*)$/.exec(line);
   return found ? { name: found[1] ?? line, rest: found[2] ?? "" } : { name: line, rest: "" };

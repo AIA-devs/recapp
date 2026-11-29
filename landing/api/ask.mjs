@@ -34623,7 +34623,7 @@ var _landing_function_default = askHandler({
 				"beats": [
 					{
 						"kind": "say",
-						"text": "You asked me, Claude Code, your AI coder, for three features in your support inbox.",
+						"text": "You asked Claude Code, an AI coder, for three features.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -34633,18 +34633,18 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "say",
-						"text": "I built them, and wrote you three pages about it.",
+						"text": "It answered with three pages. Nobody reads that.",
 						"action": "",
 						"find": "",
 						"role": "",
 						"query": "",
 						"value": "",
 						"chat": "answer",
-						"hold": 900
+						"hold": 700
 					},
 					{
 						"kind": "say",
-						"text": "Nobody reads that. So you typed slash recapp, and now I show you instead.",
+						"text": "So you type slash recapp, and the agent shows you its work instead, live.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -34683,7 +34683,7 @@ var _landing_function_default = askHandler({
 					"worked": "Worked for 4m 52s · 130 tool uses",
 					"answer": "## Search and filters\n\nThe inbox now has search, status tabs with counts, and a priority dropdown. I tested the server side with curl. I couldn't open a browser, so the page behavior (tabs, URL updates, back button, empty state) is untested.\n\n**What I checked with curl**\n- With no filters, the counts are 24 all, 11 open, 6 pending and 7 solved.\n- `q=refund` returns 3 tickets, and the tab counts are 2 open, 0 pending, 1 solved. One match is \"Refund for a broken grinder\". Another, \"Subscription renewed after I cancelled\", matches only through its conversation text.\n- `q=PRIYA raman` finds Priya's ticket, so search ignores case, and a customer name works.\n- `priority=urgent` gives 3 tickets, and the counts follow the priority.\n- `status=pending` lists the 6 pending tickets, and the counts still show all the statuses.\n- `q=zzzz` returns no tickets and zero counts.\n- `status=bogus` returns a 400 error.\n- The page HTML is served with the new controls.\n- I didn't test `status` combined with `q` or `priority`, because my shell wouldn't run a URL containing `&`. The code applies all three together.\n\n**How it works**\n- **Search:** it covers the subject, the customer's name and email, and every message in the conversation. Each word you type has to appear somewhere in the ticket, so `refund grinder` narrows the results.\n- **Server filtering:** `GET /api/tickets` now takes `q`, `status` and `priority`, and returns `{ tickets, counts }`. The filtering is in `store.js` and `server.js`.\n- **Counts:** they follow the search and the priority but not the status tab, so each tab shows what it would list.\n- **Address:** the search, status and priority are kept as `?q=…&status=…&priority=…`.\n  - The page restores them on load.\n  - The back and forward buttons restore them too.\n  - Typing in the search box updates the address without adding history entries. Changing a tab or the priority adds one.\n- **Nothing matches:** the list shows \"No tickets match these filters.\" with a **Clear filters** button.\n- **Other details:**\n  - Typing waits 200 ms before searching.\n  - A slow, older response can't overwrite a newer one.\n  - A bad `status` or `priority` in a shared link falls back to \"all\".\n  - The header line now says \"N tickets\", or \"N tickets found\" when filtering. It no longer says how many are open, because the Open tab shows that.\n\nI added no libraries. I stopped the server I started, and I didn't commit anything. The changes are in `store.js`, `server.js`, `public/app.js`, `public/index.html` and `public/styles.css`.\n\n## Assigning tickets\n\nYou can now assign tickets to people on the team. I tested the server side with curl, but I couldn't open a browser, so I haven't seen the screens. That means the inbox column, the tab layout and the ticket-page dropdown still need a quick look from you.\n\n**What it does**\n- **Ticket page:** there is an Assignee dropdown with \"Unassigned\" and the four team members, with \"(you)\" next to Maya. The change saves right away and shows \"Saved\".\n- **Inbox:** a new Owner column shows the assignee's initials in a colored circle. Hovering shows the full name, and unassigned tickets show \"—\". The column is hidden on narrow screens, as the customer and updated columns already are.\n- **Views:** a new row of tabs above the status tabs reads \"All tickets\", \"Mine\" and \"Unassigned\", each with a count. It works together with search, priority and status. The address keeps it as `?view=mine` or `?view=unassigned`.\n  - The status tab counts follow the chosen view.\n  - The view counts follow the chosen status.\n  - Both follow the search and the priority.\n- **Server:** assignments are saved on the server, and anyone who isn't on the team is refused with a 400 error.\n- **Starting point:** a ticket starts assigned to the last team member who answered it. Tickets only the customer has written to start unassigned. `npm run reset` restores this. A saved `data/inbox.json` from before this change gets the same starting point the first time it's read.\n\n**What I checked with curl**\n- After a reset, 3 tickets are Maya's, 10 are unassigned and the rest belong to Sam, Lena and Jordan. For example, #1038 starts with Sam, who answered it last, even though the customer wrote after.\n- The combination `q=refund`, `view=mine` and `status=open` returns only #1054 once it's assigned to Maya. The counts match: 1 open in the status tabs, and 2 / 1 / 0 for all / mine / unassigned.\n- Assigning to Maya works. Assigning to `mallory`, to `customer` or to a number returns 400. Assigning on a ticket that doesn't exist returns 404. A bad `view` value returns 400.\n- Testing found a bug: unassigning a ticket was silently undone on the next load, because the default assignee was refilled whenever the value was empty. I fixed it so only a missing value gets the default. Then I confirmed that #1038 stays unassigned across requests, and that a reset puts it back with Sam.\n- I didn't test an old `data/inbox.json` that has no assignee field, because I wasn't writing scratch files. That path shares the same default code the reset uses.\n\nThe server I started is stopped, and the inbox data is back at the seed. Nothing is committed. The earlier search and filter work is also still uncommitted.\n\n## Overdue tickets\n\nOverdue tickets are now marked, sorted to the top and filterable. I checked it with curl against the seed data, but I haven't opened it in a browser. The red badge, the Overdue toggle and the row tint are untested by eye.\n\n**How it works**\n- **Overdue rule:** the server works it out on every list request and stores nothing. A ticket is overdue when it's open, the customer wrote last, and that message is older than the limit for its priority (urgent 60 min, high 4 h, normal 24 h, low 48 h). The limits are in `ANSWER_WITHIN` in `store.js`.\n- **List:** each ticket comes back with `overdue` and `waitingMinutes`. Overdue tickets sort first, longest wait at the top, then the rest by latest activity. I chose longest-wait-first within the overdue group so the worst case is the first row.\n- **Row:** an overdue row gets a red badge like \"Overdue · waiting 6 h\", plus a faint tint.\n- **Filter:** an \"Overdue\" toggle sits beside Mine and Unassigned, with a count, and is kept in the address as `?overdue=1`. Click it again to turn it off. The count follows the search, priority, status and view, and the other tab counts now follow the Overdue filter.\n- **Clearing:** nothing is stored, so a reply clears the mark on the next load. \"Clear filters\" also resets this filter.\n\n**What I checked against the seed**\n- Exactly 5 tickets were overdue, and I confirmed each by hand against the limits:\n\n| Ticket | Priority | Waiting |\n|---|---|---|\n| #1038 | urgent | 40 h |\n| #1041 | high | 30 h |\n| #1045 | normal | 26 h |\n| #1050 | high | 6 h |\n| #1048 | urgent | 80 min |\n\n- Nearby tickets that should not be overdue were not:\n  - #1054 (urgent, 36 min), #1053 (high, about 2 h), #1052 and #1051 (normal, 1 h and 5 h), #1032 and #1031 (low, 4 h and 30 h).\n  - #1047, which the customer wrote last, but it's solved.\n- Search, priority and view all follow the filter. `priority=high` with `view=unassigned` and `overdue=1` returns #1041 and #1050, and `overdueCount` is 2. A search for \"delivery\" lists its two overdue hits first, and the Overdue count is 2.\n- I replied to #1048, which is urgent and was overdue. The next list no longer showed it, and the overdue count went from 5 to 4.\n- `overdue=yes` returns a 400 error.\n\n**Not checked**\n- Exact boundaries, such as 60 versus 61 minutes: the code uses \"longer than\", so exactly at the limit is still on time. A direct check wasn't approved here.\n- A low-priority ticket going overdue, since no seed ticket is that old.\n\nThe server is stopped and the inbox data is back at the seed. Nothing from this or the earlier steps is committed yet.",
 					"command": "/recapp",
-					"hint": "Walk me through this work on the real app",
+					"hint": "The agent shows you its work on the live app, by voice",
 					"preparing": "Preparing your recap"
 				}
 			},
@@ -34693,7 +34693,7 @@ var _landing_function_default = askHandler({
 				"beats": [
 					{
 						"kind": "say",
-						"text": "This is your recap. Same agent, but instead of pages, I show you the work.",
+						"text": "This is your recap. I'm the agent that did the work, now showing it instead of telling, no code reading needed.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -34702,7 +34702,7 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "show",
-						"text": "Search and filters: done, checked on the server with curl.",
+						"text": "Search and filters: done.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -34712,7 +34712,7 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "show",
-						"text": "Assignment: done. A test caught a bug, and it got fixed.",
+						"text": "Assignment: done. My test caught a bug, and I fixed it.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -34722,7 +34722,7 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "show",
-						"text": "Overdue: partly done. A ticket exactly at its limit was never tested.",
+						"text": "Overdue: partly done. One case was never tested.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -34732,22 +34732,13 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "show",
-						"text": "And no page was opened in a browser.",
+						"text": "And I never opened the app in a browser. So let's look together.",
 						"action": "",
 						"find": "",
 						"role": "",
 						"query": "",
 						"value": "",
 						"step": 3
-					},
-					{
-						"kind": "say",
-						"text": "So let's look.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": ""
 					}
 				],
 				"visual": {
@@ -34841,7 +34832,7 @@ var _landing_function_default = askHandler({
 								"focus": ["requests.status"],
 								"callout": [{
 									"at": "requests.status",
-									"text": "Checked with curl only"
+									"text": "Never opened in a browser"
 								}]
 							}
 						]
@@ -34860,7 +34851,7 @@ var _landing_function_default = askHandler({
 				"beats": [
 					{
 						"kind": "do",
-						"text": "Here's your inbox.",
+						"text": "Here's your inbox: the real app, running live in this page, not a video.",
 						"action": "goto",
 						"find": "",
 						"role": "",
@@ -34869,16 +34860,7 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "say",
-						"text": "It's not a video. It's the real app, live in your browser: pause me and click anything.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": ""
-					},
-					{
-						"kind": "say",
-						"text": "Stop me any time, by voice or by typing: ask why, ask me to show you something, or ask for a change.",
+						"text": "Stop me any time and ask, by voice or by typing: why it works, show me something, or change it.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -34910,7 +34892,8 @@ var _landing_function_default = askHandler({
 					"source": "",
 					"caption": ""
 				},
-				"template": ""
+				"template": "",
+				"tag": "Live app · pause and click anything"
 			},
 			{
 				"title": "Whose ticket is it",
@@ -34976,46 +34959,36 @@ var _landing_function_default = askHandler({
 					"source": "",
 					"caption": ""
 				},
-				"template": ""
+				"template": "",
+				"tag": "Live app · pause and click anything"
 			},
 			{
 				"title": "Overdue goes first",
 				"relatesTo": [],
-				"beats": [
-					{
-						"kind": "do",
-						"text": "Back to all tickets.",
-						"action": "click",
-						"find": "role",
-						"role": "button",
-						"query": "All tickets",
-						"value": ""
-					},
-					{
-						"kind": "do",
-						"text": "Look at the top row.",
-						"action": "hover",
-						"find": "css",
-						"role": "",
-						"query": ".overdue-badge",
-						"value": ""
-					},
-					{
-						"kind": "say",
-						"text": "Broken promises come first, with how long the customer has waited.",
-						"action": "",
-						"find": "",
-						"role": "",
-						"query": "",
-						"value": ""
-					}
-				],
+				"beats": [{
+					"kind": "do",
+					"text": "Back to all tickets.",
+					"action": "click",
+					"find": "role",
+					"role": "button",
+					"query": "All tickets",
+					"value": ""
+				}, {
+					"kind": "do",
+					"text": "Broken promises come first, with how long the customer has waited.",
+					"action": "hover",
+					"find": "css",
+					"role": "",
+					"query": ".overdue-badge",
+					"value": ""
+				}],
 				"visual": {
 					"kind": "none",
 					"source": "",
 					"caption": ""
 				},
-				"template": ""
+				"template": "",
+				"tag": "Live app · pause and click anything"
 			},
 			{
 				"title": "How the server does it",
@@ -35032,7 +35005,7 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "show",
-						"text": "Every click on the page is one request to the list endpoint. Let's look inside.",
+						"text": "Every click on the page asks the server for the list. Let's look inside.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -35052,7 +35025,7 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "show",
-						"text": "Overdue is worked out on every request, never stored: open, the customer wrote last, and waiting past the limit for its priority.",
+						"text": "Overdue is worked out fresh on every request, never stored.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -35062,7 +35035,7 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "show",
-						"text": "Every box opens like that one. When I'm done, click any of them yourself.",
+						"text": "Every box opens like that. Pause me and click one yourself.",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -35077,6 +35050,7 @@ var _landing_function_default = askHandler({
 					"caption": ""
 				},
 				"template": "flow",
+				"tag": "Diagram · click any box to open it",
 				"scene": {
 					"visual": {
 						"template": "flow",
@@ -35293,7 +35267,7 @@ var _landing_function_default = askHandler({
 				"relatesTo": [],
 				"beats": [{
 					"kind": "say",
-					"text": "Want something changed? In your own project, tell me, and I hand it to a copy of the agent that built it.",
+					"text": "Want a change? Say it, and I hand it to the agent that built it, which knows the whole job.",
 					"action": "",
 					"find": "",
 					"role": "",
@@ -35319,7 +35293,7 @@ var _landing_function_default = askHandler({
 			}
 		] },
 		"timeline": {
-			"duration": 157025,
+			"duration": 140155,
 			"viewport": {
 				"width": 1280,
 				"height": 800
@@ -35330,88 +35304,63 @@ var _landing_function_default = askHandler({
 					"beatIndex": 0,
 					"kind": "say",
 					"start": 0,
-					"end": 5995,
+					"end": 4175,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
-						"file": "29db174621ef093894800650c5fd0ebfe176aad8a23f588c5319f6eb1dbab130.wav",
-						"durationMs": 5745,
+						"file": "aa52582a6ef4597115f72e68db3744b4a9bea1597accf5bfa96b0e641a5ac6da.wav",
+						"durationMs": 3925,
 						"words": [
 							{
 								"text": "You",
 								"startMs": 0,
-								"endMs": 383
+								"endMs": 393
 							},
 							{
 								"text": "asked",
-								"startMs": 383,
-								"endMs": 766
-							},
-							{
-								"text": "me,",
-								"startMs": 766,
-								"endMs": 1149
+								"startMs": 393,
+								"endMs": 785
 							},
 							{
 								"text": "Claude",
-								"startMs": 1149,
-								"endMs": 1532
+								"startMs": 785,
+								"endMs": 1178
 							},
 							{
 								"text": "Code,",
-								"startMs": 1532,
-								"endMs": 1915
+								"startMs": 1178,
+								"endMs": 1570
 							},
 							{
-								"text": "your",
-								"startMs": 1915,
-								"endMs": 2298
+								"text": "an",
+								"startMs": 1570,
+								"endMs": 1963
 							},
 							{
 								"text": "AI",
-								"startMs": 2298,
-								"endMs": 2681
+								"startMs": 1963,
+								"endMs": 2355
 							},
 							{
 								"text": "coder,",
-								"startMs": 2681,
-								"endMs": 3064
+								"startMs": 2355,
+								"endMs": 2748
 							},
 							{
 								"text": "for",
-								"startMs": 3064,
-								"endMs": 3447
+								"startMs": 2748,
+								"endMs": 3140
 							},
 							{
 								"text": "three",
-								"startMs": 3447,
-								"endMs": 3830
+								"startMs": 3140,
+								"endMs": 3533
 							},
 							{
-								"text": "features",
-								"startMs": 3830,
-								"endMs": 4213
-							},
-							{
-								"text": "in",
-								"startMs": 4213,
-								"endMs": 4596
-							},
-							{
-								"text": "your",
-								"startMs": 4596,
-								"endMs": 4979
-							},
-							{
-								"text": "support",
-								"startMs": 4979,
-								"endMs": 5362
-							},
-							{
-								"text": "inbox.",
-								"startMs": 5362,
-								"endMs": 5745
+								"text": "features.",
+								"startMs": 3533,
+								"endMs": 3925
 							}
 						]
 					}
@@ -35420,64 +35369,54 @@ var _landing_function_default = askHandler({
 					"pointIndex": 0,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 5995,
-					"end": 10680,
+					"start": 4175,
+					"end": 8595,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
-						"file": "ca4257cfaf3acc0c0810b69e0b3b76aa1ed4a4caf70739e2fe55ac12fd2912a8.wav",
-						"durationMs": 3535,
+						"file": "55041fa2a8b36e592bc42eb914bbfa0e94dff19f0e04019bdfcda60524a6c381.wav",
+						"durationMs": 3470,
 						"words": [
 							{
-								"text": "I",
+								"text": "It",
 								"startMs": 0,
-								"endMs": 354
+								"endMs": 434
 							},
 							{
-								"text": "built",
-								"startMs": 354,
-								"endMs": 707
+								"text": "answered",
+								"startMs": 434,
+								"endMs": 868
 							},
 							{
-								"text": "them,",
-								"startMs": 707,
-								"endMs": 1061
-							},
-							{
-								"text": "and",
-								"startMs": 1061,
-								"endMs": 1414
-							},
-							{
-								"text": "wrote",
-								"startMs": 1414,
-								"endMs": 1768
-							},
-							{
-								"text": "you",
-								"startMs": 1768,
-								"endMs": 2121
+								"text": "with",
+								"startMs": 868,
+								"endMs": 1301
 							},
 							{
 								"text": "three",
-								"startMs": 2121,
-								"endMs": 2475
+								"startMs": 1301,
+								"endMs": 1735
 							},
 							{
-								"text": "pages",
-								"startMs": 2475,
-								"endMs": 2828
+								"text": "pages.",
+								"startMs": 1735,
+								"endMs": 2169
 							},
 							{
-								"text": "about",
-								"startMs": 2828,
-								"endMs": 3182
+								"text": "Nobody",
+								"startMs": 2169,
+								"endMs": 2603
 							},
 							{
-								"text": "it.",
-								"startMs": 3182,
-								"endMs": 3535
+								"text": "reads",
+								"startMs": 2603,
+								"endMs": 3036
+							},
+							{
+								"text": "that.",
+								"startMs": 3036,
+								"endMs": 3470
 							}
 						]
 					}
@@ -35486,82 +35425,82 @@ var _landing_function_default = askHandler({
 					"pointIndex": 0,
 					"beatIndex": 2,
 					"kind": "say",
-					"start": 10680,
-					"end": 16025,
+					"start": 8595,
+					"end": 13940,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
-						"file": "f946aeb3727daaa703c9b96ee66f3b8208c388c9bea28f266a9fe459bcf0c879.wav",
+						"file": "4a9fe969e886627371965100df715826ba49a5f426eec1894b166c55b61acc06.wav",
 						"durationMs": 5095,
 						"words": [
 							{
-								"text": "Nobody",
+								"text": "So",
 								"startMs": 0,
 								"endMs": 364
 							},
 							{
-								"text": "reads",
+								"text": "you",
 								"startMs": 364,
 								"endMs": 728
 							},
 							{
-								"text": "that.",
+								"text": "type",
 								"startMs": 728,
 								"endMs": 1092
 							},
 							{
-								"text": "So",
+								"text": "slash",
 								"startMs": 1092,
 								"endMs": 1456
 							},
 							{
-								"text": "you",
+								"text": "recapp,",
 								"startMs": 1456,
 								"endMs": 1820
 							},
 							{
-								"text": "typed",
+								"text": "and",
 								"startMs": 1820,
 								"endMs": 2184
 							},
 							{
-								"text": "slash",
+								"text": "the",
 								"startMs": 2184,
 								"endMs": 2548
 							},
 							{
-								"text": "recapp,",
+								"text": "agent",
 								"startMs": 2548,
 								"endMs": 2911
 							},
 							{
-								"text": "and",
+								"text": "shows",
 								"startMs": 2911,
 								"endMs": 3275
 							},
 							{
-								"text": "now",
+								"text": "you",
 								"startMs": 3275,
 								"endMs": 3639
 							},
 							{
-								"text": "I",
+								"text": "its",
 								"startMs": 3639,
 								"endMs": 4003
 							},
 							{
-								"text": "show",
+								"text": "work",
 								"startMs": 4003,
 								"endMs": 4367
 							},
 							{
-								"text": "you",
+								"text": "instead,",
 								"startMs": 4367,
 								"endMs": 4731
 							},
 							{
-								"text": "instead.",
+								"text": "live.",
 								"startMs": 4731,
 								"endMs": 5095
 							}
@@ -35572,89 +35511,119 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 0,
 					"kind": "say",
-					"start": 18025,
-					"end": 23435,
+					"start": 15940,
+					"end": 23755,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": -1,
 					"clip": {
-						"file": "8cb07b8f8c4daa85e025d443ae8f568df19d1417d5c94ee11810f456bb4f4aa7.wav",
-						"durationMs": 5160,
+						"file": "3b798a04a012dd56230ef6ee44a92e54fd3044b115708d4e2ae49d0e0a5a0269.wav",
+						"durationMs": 7565,
 						"words": [
 							{
 								"text": "This",
 								"startMs": 0,
-								"endMs": 344
+								"endMs": 360
 							},
 							{
 								"text": "is",
-								"startMs": 344,
-								"endMs": 688
+								"startMs": 360,
+								"endMs": 720
 							},
 							{
 								"text": "your",
-								"startMs": 688,
-								"endMs": 1032
+								"startMs": 720,
+								"endMs": 1081
 							},
 							{
 								"text": "recap.",
-								"startMs": 1032,
-								"endMs": 1376
+								"startMs": 1081,
+								"endMs": 1441
 							},
 							{
-								"text": "Same",
-								"startMs": 1376,
-								"endMs": 1720
-							},
-							{
-								"text": "agent,",
-								"startMs": 1720,
-								"endMs": 2064
-							},
-							{
-								"text": "but",
-								"startMs": 2064,
-								"endMs": 2408
-							},
-							{
-								"text": "instead",
-								"startMs": 2408,
-								"endMs": 2752
-							},
-							{
-								"text": "of",
-								"startMs": 2752,
-								"endMs": 3096
-							},
-							{
-								"text": "pages,",
-								"startMs": 3096,
-								"endMs": 3440
-							},
-							{
-								"text": "I",
-								"startMs": 3440,
-								"endMs": 3784
-							},
-							{
-								"text": "show",
-								"startMs": 3784,
-								"endMs": 4128
-							},
-							{
-								"text": "you",
-								"startMs": 4128,
-								"endMs": 4472
+								"text": "I'm",
+								"startMs": 1441,
+								"endMs": 1801
 							},
 							{
 								"text": "the",
-								"startMs": 4472,
-								"endMs": 4816
+								"startMs": 1801,
+								"endMs": 2161
 							},
 							{
-								"text": "work.",
-								"startMs": 4816,
-								"endMs": 5160
+								"text": "agent",
+								"startMs": 2161,
+								"endMs": 2522
+							},
+							{
+								"text": "that",
+								"startMs": 2522,
+								"endMs": 2882
+							},
+							{
+								"text": "did",
+								"startMs": 2882,
+								"endMs": 3242
+							},
+							{
+								"text": "the",
+								"startMs": 3242,
+								"endMs": 3602
+							},
+							{
+								"text": "work,",
+								"startMs": 3602,
+								"endMs": 3963
+							},
+							{
+								"text": "now",
+								"startMs": 3963,
+								"endMs": 4323
+							},
+							{
+								"text": "showing",
+								"startMs": 4323,
+								"endMs": 4683
+							},
+							{
+								"text": "it",
+								"startMs": 4683,
+								"endMs": 5043
+							},
+							{
+								"text": "instead",
+								"startMs": 5043,
+								"endMs": 5404
+							},
+							{
+								"text": "of",
+								"startMs": 5404,
+								"endMs": 5764
+							},
+							{
+								"text": "telling,",
+								"startMs": 5764,
+								"endMs": 6124
+							},
+							{
+								"text": "no",
+								"startMs": 6124,
+								"endMs": 6484
+							},
+							{
+								"text": "code",
+								"startMs": 6484,
+								"endMs": 6845
+							},
+							{
+								"text": "reading",
+								"startMs": 6845,
+								"endMs": 7205
+							},
+							{
+								"text": "needed.",
+								"startMs": 7205,
+								"endMs": 7565
 							}
 						]
 					}
@@ -35663,64 +35632,34 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 1,
 					"kind": "show",
-					"start": 23435,
-					"end": 28055,
+					"start": 23755,
+					"end": 26230,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": 0,
 					"clip": {
-						"file": "d2fe49095929435bcc52aec8bbf22c814e8e02dab30682d189e418fc6f5c64f0.wav",
-						"durationMs": 4120,
+						"file": "ec39822635959a9f433d16c5948193acecb5bf601cc05e7b2f78dd4e997b5685.wav",
+						"durationMs": 1975,
 						"words": [
 							{
 								"text": "Search",
 								"startMs": 0,
-								"endMs": 412
+								"endMs": 494
 							},
 							{
 								"text": "and",
-								"startMs": 412,
-								"endMs": 824
+								"startMs": 494,
+								"endMs": 988
 							},
 							{
 								"text": "filters:",
-								"startMs": 824,
-								"endMs": 1236
+								"startMs": 988,
+								"endMs": 1481
 							},
 							{
-								"text": "done,",
-								"startMs": 1236,
-								"endMs": 1648
-							},
-							{
-								"text": "checked",
-								"startMs": 1648,
-								"endMs": 2060
-							},
-							{
-								"text": "on",
-								"startMs": 2060,
-								"endMs": 2472
-							},
-							{
-								"text": "the",
-								"startMs": 2472,
-								"endMs": 2884
-							},
-							{
-								"text": "server",
-								"startMs": 2884,
-								"endMs": 3296
-							},
-							{
-								"text": "with",
-								"startMs": 3296,
-								"endMs": 3708
-							},
-							{
-								"text": "curl.",
-								"startMs": 3708,
-								"endMs": 4120
+								"text": "done.",
+								"startMs": 1481,
+								"endMs": 1975
 							}
 						]
 					}
@@ -35729,69 +35668,69 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 2,
 					"kind": "show",
-					"start": 28055,
-					"end": 32545,
+					"start": 26230,
+					"end": 30655,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": 1,
 					"clip": {
-						"file": "401467ed6817309fdc6ea9962d9a93f2586acb6f0ea249311f4b2c7c10a45c8c.wav",
-						"durationMs": 3990,
+						"file": "f36e7e04b0b34c4192c6aac09a41730a628bb138e4ff4f7a38c047e348426a62.wav",
+						"durationMs": 3925,
 						"words": [
 							{
 								"text": "Assignment:",
 								"startMs": 0,
-								"endMs": 363
+								"endMs": 357
 							},
 							{
 								"text": "done.",
-								"startMs": 363,
-								"endMs": 725
+								"startMs": 357,
+								"endMs": 714
 							},
 							{
-								"text": "A",
-								"startMs": 725,
-								"endMs": 1088
+								"text": "My",
+								"startMs": 714,
+								"endMs": 1070
 							},
 							{
 								"text": "test",
-								"startMs": 1088,
-								"endMs": 1451
+								"startMs": 1070,
+								"endMs": 1427
 							},
 							{
 								"text": "caught",
-								"startMs": 1451,
-								"endMs": 1814
+								"startMs": 1427,
+								"endMs": 1784
 							},
 							{
 								"text": "a",
-								"startMs": 1814,
-								"endMs": 2176
+								"startMs": 1784,
+								"endMs": 2141
 							},
 							{
 								"text": "bug,",
-								"startMs": 2176,
-								"endMs": 2539
+								"startMs": 2141,
+								"endMs": 2498
 							},
 							{
 								"text": "and",
-								"startMs": 2539,
-								"endMs": 2902
+								"startMs": 2498,
+								"endMs": 2855
 							},
 							{
-								"text": "it",
-								"startMs": 2902,
-								"endMs": 3265
+								"text": "I",
+								"startMs": 2855,
+								"endMs": 3211
 							},
 							{
-								"text": "got",
-								"startMs": 3265,
-								"endMs": 3627
+								"text": "fixed",
+								"startMs": 3211,
+								"endMs": 3568
 							},
 							{
-								"text": "fixed.",
-								"startMs": 3627,
-								"endMs": 3990
+								"text": "it.",
+								"startMs": 3568,
+								"endMs": 3925
 							}
 						]
 					}
@@ -35800,74 +35739,54 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 3,
 					"kind": "show",
-					"start": 32545,
-					"end": 37880,
+					"start": 30655,
+					"end": 34625,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": 2,
 					"clip": {
-						"file": "e806a80fb5682a8d14a6ecd685b9fb14ac5a42a3c179bc8fc9d3dce3981ab4d2.wav",
-						"durationMs": 4835,
+						"file": "d6551649c7150d9d76502d384c5535f156f2ea635ab0ed36ba9e46c9e8e1e710.wav",
+						"durationMs": 3470,
 						"words": [
 							{
 								"text": "Overdue:",
 								"startMs": 0,
-								"endMs": 403
+								"endMs": 434
 							},
 							{
 								"text": "partly",
-								"startMs": 403,
-								"endMs": 806
+								"startMs": 434,
+								"endMs": 868
 							},
 							{
 								"text": "done.",
-								"startMs": 806,
-								"endMs": 1209
+								"startMs": 868,
+								"endMs": 1301
 							},
 							{
-								"text": "A",
-								"startMs": 1209,
-								"endMs": 1612
+								"text": "One",
+								"startMs": 1301,
+								"endMs": 1735
 							},
 							{
-								"text": "ticket",
-								"startMs": 1612,
-								"endMs": 2015
-							},
-							{
-								"text": "exactly",
-								"startMs": 2015,
-								"endMs": 2418
-							},
-							{
-								"text": "at",
-								"startMs": 2418,
-								"endMs": 2820
-							},
-							{
-								"text": "its",
-								"startMs": 2820,
-								"endMs": 3223
-							},
-							{
-								"text": "limit",
-								"startMs": 3223,
-								"endMs": 3626
+								"text": "case",
+								"startMs": 1735,
+								"endMs": 2169
 							},
 							{
 								"text": "was",
-								"startMs": 3626,
-								"endMs": 4029
+								"startMs": 2169,
+								"endMs": 2603
 							},
 							{
 								"text": "never",
-								"startMs": 4029,
-								"endMs": 4432
+								"startMs": 2603,
+								"endMs": 3036
 							},
 							{
 								"text": "tested.",
-								"startMs": 4432,
-								"endMs": 4835
+								"startMs": 3036,
+								"endMs": 3470
 							}
 						]
 					}
@@ -35876,85 +35795,79 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 4,
 					"kind": "show",
-					"start": 37880,
-					"end": 41070,
+					"start": 34625,
+					"end": 39635,
 					"snapshotId": null,
 					"failed": false,
 					"visualStep": 3,
 					"clip": {
-						"file": "861f9f3cd1507e92012aa73780e212a0f7d3e4111adf4cc2ef815bb7dd23081d.wav",
-						"durationMs": 2690,
+						"file": "20d3f3148eaa3e805e4655f07f18a794338c1bb8b2c3f31b8d5740ee1945bf4b.wav",
+						"durationMs": 4510,
 						"words": [
 							{
 								"text": "And",
 								"startMs": 0,
-								"endMs": 336
+								"endMs": 347
 							},
 							{
-								"text": "no",
-								"startMs": 336,
-								"endMs": 673
+								"text": "I",
+								"startMs": 347,
+								"endMs": 694
 							},
 							{
-								"text": "page",
-								"startMs": 673,
-								"endMs": 1009
-							},
-							{
-								"text": "was",
-								"startMs": 1009,
-								"endMs": 1345
+								"text": "never",
+								"startMs": 694,
+								"endMs": 1041
 							},
 							{
 								"text": "opened",
-								"startMs": 1345,
-								"endMs": 1681
+								"startMs": 1041,
+								"endMs": 1388
+							},
+							{
+								"text": "the",
+								"startMs": 1388,
+								"endMs": 1735
+							},
+							{
+								"text": "app",
+								"startMs": 1735,
+								"endMs": 2082
 							},
 							{
 								"text": "in",
-								"startMs": 1681,
-								"endMs": 2018
+								"startMs": 2082,
+								"endMs": 2428
 							},
 							{
 								"text": "a",
-								"startMs": 2018,
-								"endMs": 2354
+								"startMs": 2428,
+								"endMs": 2775
 							},
 							{
 								"text": "browser.",
-								"startMs": 2354,
-								"endMs": 2690
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 1,
-					"beatIndex": 5,
-					"kind": "say",
-					"start": 41070,
-					"end": 42580,
-					"snapshotId": null,
-					"failed": false,
-					"visualStep": 3,
-					"clip": {
-						"file": "99495566d326d86b9608545fbbd4e5f5a192dd29a28aef1e11b67208f7b19deb.wav",
-						"durationMs": 1260,
-						"words": [
+								"startMs": 2775,
+								"endMs": 3122
+							},
 							{
 								"text": "So",
-								"startMs": 0,
-								"endMs": 420
+								"startMs": 3122,
+								"endMs": 3469
 							},
 							{
 								"text": "let's",
-								"startMs": 420,
-								"endMs": 840
+								"startMs": 3469,
+								"endMs": 3816
 							},
 							{
-								"text": "look.",
-								"startMs": 840,
-								"endMs": 1260
+								"text": "look",
+								"startMs": 3816,
+								"endMs": 4163
+							},
+							{
+								"text": "together.",
+								"startMs": 4163,
+								"endMs": 4510
 							}
 						]
 					}
@@ -35963,29 +35876,84 @@ var _landing_function_default = askHandler({
 					"pointIndex": 2,
 					"beatIndex": 0,
 					"kind": "do",
-					"start": 44580,
-					"end": 46930,
+					"start": 41635,
+					"end": 47165,
 					"snapshotId": 0,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
-						"file": "5beded4e561392be5daa78904f20fbfb70404d6c97e92a028367ff9405f4051b.wav",
-						"durationMs": 1520,
+						"file": "2a0a2f357afbd6506f2b6bffc0273971dfa57236a1bd42b954ad930374798897.wav",
+						"durationMs": 5030,
 						"words": [
 							{
 								"text": "Here's",
 								"startMs": 0,
-								"endMs": 507
+								"endMs": 359
 							},
 							{
 								"text": "your",
-								"startMs": 507,
-								"endMs": 1013
+								"startMs": 359,
+								"endMs": 719
 							},
 							{
-								"text": "inbox.",
-								"startMs": 1013,
-								"endMs": 1520
+								"text": "inbox:",
+								"startMs": 719,
+								"endMs": 1078
+							},
+							{
+								"text": "the",
+								"startMs": 1078,
+								"endMs": 1437
+							},
+							{
+								"text": "real",
+								"startMs": 1437,
+								"endMs": 1796
+							},
+							{
+								"text": "app,",
+								"startMs": 1796,
+								"endMs": 2156
+							},
+							{
+								"text": "running",
+								"startMs": 2156,
+								"endMs": 2515
+							},
+							{
+								"text": "live",
+								"startMs": 2515,
+								"endMs": 2874
+							},
+							{
+								"text": "in",
+								"startMs": 2874,
+								"endMs": 3234
+							},
+							{
+								"text": "this",
+								"startMs": 3234,
+								"endMs": 3593
+							},
+							{
+								"text": "page,",
+								"startMs": 3593,
+								"endMs": 3952
+							},
+							{
+								"text": "not",
+								"startMs": 3952,
+								"endMs": 4311
+							},
+							{
+								"text": "a",
+								"startMs": 4311,
+								"endMs": 4671
+							},
+							{
+								"text": "video.",
+								"startMs": 4671,
+								"endMs": 5030
 							}
 						]
 					}
@@ -35994,99 +35962,114 @@ var _landing_function_default = askHandler({
 					"pointIndex": 2,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 46930,
-					"end": 53185,
+					"start": 47165,
+					"end": 53940,
 					"snapshotId": 0,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
-						"file": "8c2d00bfb42268c8c3712b9f71c13d928ec42dd493b9ce55651dec03aed1c9e9.wav",
-						"durationMs": 6005,
+						"file": "6b0aa27bec7af55c02ece950439e5b6c5d6eed1cc9527fe34e51c693067cf25a.wav",
+						"durationMs": 6525,
 						"words": [
 							{
-								"text": "It's",
+								"text": "Stop",
 								"startMs": 0,
-								"endMs": 353
-							},
-							{
-								"text": "not",
-								"startMs": 353,
-								"endMs": 706
-							},
-							{
-								"text": "a",
-								"startMs": 706,
-								"endMs": 1060
-							},
-							{
-								"text": "video.",
-								"startMs": 1060,
-								"endMs": 1413
-							},
-							{
-								"text": "It's",
-								"startMs": 1413,
-								"endMs": 1766
-							},
-							{
-								"text": "the",
-								"startMs": 1766,
-								"endMs": 2119
-							},
-							{
-								"text": "real",
-								"startMs": 2119,
-								"endMs": 2473
-							},
-							{
-								"text": "app,",
-								"startMs": 2473,
-								"endMs": 2826
-							},
-							{
-								"text": "live",
-								"startMs": 2826,
-								"endMs": 3179
-							},
-							{
-								"text": "in",
-								"startMs": 3179,
-								"endMs": 3532
-							},
-							{
-								"text": "your",
-								"startMs": 3532,
-								"endMs": 3886
-							},
-							{
-								"text": "browser:",
-								"startMs": 3886,
-								"endMs": 4239
-							},
-							{
-								"text": "pause",
-								"startMs": 4239,
-								"endMs": 4592
+								"endMs": 326
 							},
 							{
 								"text": "me",
-								"startMs": 4592,
-								"endMs": 4945
+								"startMs": 326,
+								"endMs": 653
+							},
+							{
+								"text": "any",
+								"startMs": 653,
+								"endMs": 979
+							},
+							{
+								"text": "time",
+								"startMs": 979,
+								"endMs": 1305
 							},
 							{
 								"text": "and",
-								"startMs": 4945,
-								"endMs": 5299
+								"startMs": 1305,
+								"endMs": 1631
 							},
 							{
-								"text": "click",
-								"startMs": 5299,
-								"endMs": 5652
+								"text": "ask,",
+								"startMs": 1631,
+								"endMs": 1958
 							},
 							{
-								"text": "anything.",
-								"startMs": 5652,
-								"endMs": 6005
+								"text": "by",
+								"startMs": 1958,
+								"endMs": 2284
+							},
+							{
+								"text": "voice",
+								"startMs": 2284,
+								"endMs": 2610
+							},
+							{
+								"text": "or",
+								"startMs": 2610,
+								"endMs": 2936
+							},
+							{
+								"text": "by",
+								"startMs": 2936,
+								"endMs": 3263
+							},
+							{
+								"text": "typing:",
+								"startMs": 3263,
+								"endMs": 3589
+							},
+							{
+								"text": "why",
+								"startMs": 3589,
+								"endMs": 3915
+							},
+							{
+								"text": "it",
+								"startMs": 3915,
+								"endMs": 4241
+							},
+							{
+								"text": "works,",
+								"startMs": 4241,
+								"endMs": 4568
+							},
+							{
+								"text": "show",
+								"startMs": 4568,
+								"endMs": 4894
+							},
+							{
+								"text": "me",
+								"startMs": 4894,
+								"endMs": 5220
+							},
+							{
+								"text": "something,",
+								"startMs": 5220,
+								"endMs": 5546
+							},
+							{
+								"text": "or",
+								"startMs": 5546,
+								"endMs": 5873
+							},
+							{
+								"text": "change",
+								"startMs": 5873,
+								"endMs": 6199
+							},
+							{
+								"text": "it.",
+								"startMs": 6199,
+								"endMs": 6525
 							}
 						]
 					}
@@ -36094,135 +36077,9 @@ var _landing_function_default = askHandler({
 				{
 					"pointIndex": 2,
 					"beatIndex": 2,
-					"kind": "say",
-					"start": 53185,
-					"end": 60285,
-					"snapshotId": 0,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "63d85f43ca1c9e5682f0c710fb4708f8ed91f88587d15bd89d88546cd3dd34fc.wav",
-						"durationMs": 6850,
-						"words": [
-							{
-								"text": "Stop",
-								"startMs": 0,
-								"endMs": 311
-							},
-							{
-								"text": "me",
-								"startMs": 311,
-								"endMs": 623
-							},
-							{
-								"text": "any",
-								"startMs": 623,
-								"endMs": 934
-							},
-							{
-								"text": "time,",
-								"startMs": 934,
-								"endMs": 1245
-							},
-							{
-								"text": "by",
-								"startMs": 1245,
-								"endMs": 1557
-							},
-							{
-								"text": "voice",
-								"startMs": 1557,
-								"endMs": 1868
-							},
-							{
-								"text": "or",
-								"startMs": 1868,
-								"endMs": 2180
-							},
-							{
-								"text": "by",
-								"startMs": 2180,
-								"endMs": 2491
-							},
-							{
-								"text": "typing:",
-								"startMs": 2491,
-								"endMs": 2802
-							},
-							{
-								"text": "ask",
-								"startMs": 2802,
-								"endMs": 3114
-							},
-							{
-								"text": "why,",
-								"startMs": 3114,
-								"endMs": 3425
-							},
-							{
-								"text": "ask",
-								"startMs": 3425,
-								"endMs": 3736
-							},
-							{
-								"text": "me",
-								"startMs": 3736,
-								"endMs": 4048
-							},
-							{
-								"text": "to",
-								"startMs": 4048,
-								"endMs": 4359
-							},
-							{
-								"text": "show",
-								"startMs": 4359,
-								"endMs": 4670
-							},
-							{
-								"text": "you",
-								"startMs": 4670,
-								"endMs": 4982
-							},
-							{
-								"text": "something,",
-								"startMs": 4982,
-								"endMs": 5293
-							},
-							{
-								"text": "or",
-								"startMs": 5293,
-								"endMs": 5605
-							},
-							{
-								"text": "ask",
-								"startMs": 5605,
-								"endMs": 5916
-							},
-							{
-								"text": "for",
-								"startMs": 5916,
-								"endMs": 6227
-							},
-							{
-								"text": "a",
-								"startMs": 6227,
-								"endMs": 6539
-							},
-							{
-								"text": "change.",
-								"startMs": 6539,
-								"endMs": 6850
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 2,
-					"beatIndex": 3,
 					"kind": "do",
-					"start": 60285,
-					"end": 64725,
+					"start": 53940,
+					"end": 58380,
 					"snapshotId": 1,
 					"failed": false,
 					"visualStep": null,
@@ -36255,10 +36112,10 @@ var _landing_function_default = askHandler({
 				},
 				{
 					"pointIndex": 2,
-					"beatIndex": 4,
+					"beatIndex": 3,
 					"kind": "say",
-					"start": 64725,
-					"end": 71045,
+					"start": 58380,
+					"end": 64700,
 					"snapshotId": 1,
 					"failed": false,
 					"visualStep": null,
@@ -36348,8 +36205,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 0,
 					"kind": "do",
-					"start": 73045,
-					"end": 76995,
+					"start": 66700,
+					"end": 70650,
 					"snapshotId": 2,
 					"failed": false,
 					"visualStep": null,
@@ -36379,8 +36236,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 76995,
-					"end": 82145,
+					"start": 70650,
+					"end": 75800,
 					"snapshotId": 2,
 					"failed": false,
 					"visualStep": null,
@@ -36465,8 +36322,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 2,
 					"kind": "do",
-					"start": 82145,
-					"end": 86095,
+					"start": 75800,
+					"end": 79750,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": null,
@@ -36506,8 +36363,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 3,
 					"kind": "do",
-					"start": 86095,
-					"end": 90045,
+					"start": 79750,
+					"end": 83700,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": null,
@@ -36542,8 +36399,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 4,
 					"kind": "do",
-					"start": 90045,
-					"end": 93995,
+					"start": 83700,
+					"end": 87650,
 					"snapshotId": 5,
 					"failed": false,
 					"visualStep": null,
@@ -36565,8 +36422,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 5,
 					"kind": "say",
-					"start": 93995,
-					"end": 99405,
+					"start": 87650,
+					"end": 93060,
 					"snapshotId": 5,
 					"failed": false,
 					"visualStep": null,
@@ -36651,8 +36508,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 4,
 					"beatIndex": 0,
 					"kind": "do",
-					"start": 101405,
-					"end": 106355,
+					"start": 95060,
+					"end": 100010,
 					"snapshotId": 6,
 					"failed": false,
 					"visualStep": null,
@@ -36691,49 +36548,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 4,
 					"beatIndex": 1,
 					"kind": "do",
-					"start": 106355,
-					"end": 110305,
-					"snapshotId": 7,
-					"failed": false,
-					"visualStep": null,
-					"clip": {
-						"file": "8b9d84742e3079f03a2e6c906d1fa1b42d991256b0d41ef735986f5247f46e6f.wav",
-						"durationMs": 1650,
-						"words": [
-							{
-								"text": "Look",
-								"startMs": 0,
-								"endMs": 330
-							},
-							{
-								"text": "at",
-								"startMs": 330,
-								"endMs": 660
-							},
-							{
-								"text": "the",
-								"startMs": 660,
-								"endMs": 990
-							},
-							{
-								"text": "top",
-								"startMs": 990,
-								"endMs": 1320
-							},
-							{
-								"text": "row.",
-								"startMs": 1320,
-								"endMs": 1650
-							}
-						]
-					}
-				},
-				{
-					"pointIndex": 4,
-					"beatIndex": 2,
-					"kind": "say",
-					"start": 110305,
-					"end": 115195,
+					"start": 100010,
+					"end": 105150,
 					"snapshotId": 7,
 					"failed": false,
 					"visualStep": null,
@@ -36803,8 +36619,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 5,
 					"beatIndex": 0,
 					"kind": "say",
-					"start": 117195,
-					"end": 120525,
+					"start": 107150,
+					"end": 110480,
 					"snapshotId": 7,
 					"failed": false,
 					"visualStep": -1,
@@ -36864,89 +36680,84 @@ var _landing_function_default = askHandler({
 					"pointIndex": 5,
 					"beatIndex": 1,
 					"kind": "show",
-					"start": 120525,
-					"end": 126510,
+					"start": 110480,
+					"end": 116010,
 					"snapshotId": 7,
 					"failed": false,
 					"visualStep": 0,
 					"clip": {
-						"file": "b40b88dbdc52a4f007662cc2c7ee9929c6a97cda11298fda2ec4770a569371e5.wav",
-						"durationMs": 5485,
+						"file": "03e906c417704918f8a98544e12530f26d1f8fa31bc2ed3f51dd8c96e1dcb4a8.wav",
+						"durationMs": 5030,
 						"words": [
 							{
 								"text": "Every",
 								"startMs": 0,
-								"endMs": 366
+								"endMs": 359
 							},
 							{
 								"text": "click",
-								"startMs": 366,
-								"endMs": 731
+								"startMs": 359,
+								"endMs": 719
 							},
 							{
 								"text": "on",
-								"startMs": 731,
-								"endMs": 1097
+								"startMs": 719,
+								"endMs": 1078
 							},
 							{
 								"text": "the",
-								"startMs": 1097,
-								"endMs": 1463
+								"startMs": 1078,
+								"endMs": 1437
 							},
 							{
 								"text": "page",
-								"startMs": 1463,
-								"endMs": 1828
+								"startMs": 1437,
+								"endMs": 1796
 							},
 							{
-								"text": "is",
-								"startMs": 1828,
-								"endMs": 2194
-							},
-							{
-								"text": "one",
-								"startMs": 2194,
-								"endMs": 2560
-							},
-							{
-								"text": "request",
-								"startMs": 2560,
-								"endMs": 2925
-							},
-							{
-								"text": "to",
-								"startMs": 2925,
-								"endMs": 3291
+								"text": "asks",
+								"startMs": 1796,
+								"endMs": 2156
 							},
 							{
 								"text": "the",
-								"startMs": 3291,
-								"endMs": 3657
+								"startMs": 2156,
+								"endMs": 2515
 							},
 							{
-								"text": "list",
-								"startMs": 3657,
-								"endMs": 4022
+								"text": "server",
+								"startMs": 2515,
+								"endMs": 2874
 							},
 							{
-								"text": "endpoint.",
-								"startMs": 4022,
-								"endMs": 4388
+								"text": "for",
+								"startMs": 2874,
+								"endMs": 3234
+							},
+							{
+								"text": "the",
+								"startMs": 3234,
+								"endMs": 3593
+							},
+							{
+								"text": "list.",
+								"startMs": 3593,
+								"endMs": 3952
 							},
 							{
 								"text": "Let's",
-								"startMs": 4388,
-								"endMs": 4754
+								"startMs": 3952,
+								"endMs": 4311
 							},
 							{
 								"text": "look",
-								"startMs": 4754,
-								"endMs": 5119
+								"startMs": 4311,
+								"endMs": 4671
 							},
 							{
 								"text": "inside.",
-								"startMs": 5119,
-								"endMs": 5485
+								"startMs": 4671,
+								"endMs": 5030
 							}
 						]
 					}
@@ -36955,8 +36766,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 5,
 					"beatIndex": 2,
 					"kind": "show",
-					"start": 126510,
-					"end": 131260,
+					"start": 116010,
+					"end": 120760,
 					"snapshotId": 7,
 					"failed": false,
 					"visualStep": 1,
@@ -37021,124 +36832,64 @@ var _landing_function_default = askHandler({
 					"pointIndex": 5,
 					"beatIndex": 3,
 					"kind": "show",
-					"start": 131260,
-					"end": 140495,
+					"start": 120760,
+					"end": 125445,
 					"snapshotId": 7,
 					"failed": false,
 					"visualStep": 2,
 					"clip": {
-						"file": "9c412e44bbb49bfeed665f7ba784eb85537adcc5ce470484c65ad1905b4dcf18.wav",
-						"durationMs": 8735,
+						"file": "faec385dddb4e27f1ef18f62e0eb779833f684a3e775e92e4b74e4b8726a4511.wav",
+						"durationMs": 4185,
 						"words": [
 							{
 								"text": "Overdue",
 								"startMs": 0,
-								"endMs": 397
+								"endMs": 419
 							},
 							{
 								"text": "is",
-								"startMs": 397,
-								"endMs": 794
+								"startMs": 419,
+								"endMs": 837
 							},
 							{
 								"text": "worked",
-								"startMs": 794,
-								"endMs": 1191
+								"startMs": 837,
+								"endMs": 1256
 							},
 							{
 								"text": "out",
-								"startMs": 1191,
-								"endMs": 1588
+								"startMs": 1256,
+								"endMs": 1674
+							},
+							{
+								"text": "fresh",
+								"startMs": 1674,
+								"endMs": 2093
 							},
 							{
 								"text": "on",
-								"startMs": 1588,
-								"endMs": 1985
+								"startMs": 2093,
+								"endMs": 2511
 							},
 							{
 								"text": "every",
-								"startMs": 1985,
-								"endMs": 2382
+								"startMs": 2511,
+								"endMs": 2930
 							},
 							{
 								"text": "request,",
-								"startMs": 2382,
-								"endMs": 2779
+								"startMs": 2930,
+								"endMs": 3348
 							},
 							{
 								"text": "never",
-								"startMs": 2779,
-								"endMs": 3176
+								"startMs": 3348,
+								"endMs": 3767
 							},
 							{
-								"text": "stored:",
-								"startMs": 3176,
-								"endMs": 3573
-							},
-							{
-								"text": "open,",
-								"startMs": 3573,
-								"endMs": 3970
-							},
-							{
-								"text": "the",
-								"startMs": 3970,
-								"endMs": 4368
-							},
-							{
-								"text": "customer",
-								"startMs": 4368,
-								"endMs": 4765
-							},
-							{
-								"text": "wrote",
-								"startMs": 4765,
-								"endMs": 5162
-							},
-							{
-								"text": "last,",
-								"startMs": 5162,
-								"endMs": 5559
-							},
-							{
-								"text": "and",
-								"startMs": 5559,
-								"endMs": 5956
-							},
-							{
-								"text": "waiting",
-								"startMs": 5956,
-								"endMs": 6353
-							},
-							{
-								"text": "past",
-								"startMs": 6353,
-								"endMs": 6750
-							},
-							{
-								"text": "the",
-								"startMs": 6750,
-								"endMs": 7147
-							},
-							{
-								"text": "limit",
-								"startMs": 7147,
-								"endMs": 7544
-							},
-							{
-								"text": "for",
-								"startMs": 7544,
-								"endMs": 7941
-							},
-							{
-								"text": "its",
-								"startMs": 7941,
-								"endMs": 8338
-							},
-							{
-								"text": "priority.",
-								"startMs": 8338,
-								"endMs": 8735
+								"text": "stored.",
+								"startMs": 3767,
+								"endMs": 4185
 							}
 						]
 					}
@@ -37147,84 +36898,69 @@ var _landing_function_default = askHandler({
 					"pointIndex": 5,
 					"beatIndex": 4,
 					"kind": "show",
-					"start": 140495,
-					"end": 146090,
+					"start": 125445,
+					"end": 130130,
 					"snapshotId": 7,
 					"failed": false,
 					"visualStep": 3,
 					"clip": {
-						"file": "d8c21406ad4e3158875a71d55ddbe5e5677480b3526d79dc5b97d534e8fdc261.wav",
-						"durationMs": 5095,
+						"file": "572d097a5cc85064013a0338ef73cadc2faff7b2656256d9dc0d23d8cbe09815.wav",
+						"durationMs": 4185,
 						"words": [
 							{
 								"text": "Every",
 								"startMs": 0,
-								"endMs": 364
+								"endMs": 380
 							},
 							{
 								"text": "box",
-								"startMs": 364,
-								"endMs": 728
+								"startMs": 380,
+								"endMs": 761
 							},
 							{
 								"text": "opens",
-								"startMs": 728,
-								"endMs": 1092
+								"startMs": 761,
+								"endMs": 1141
 							},
 							{
 								"text": "like",
-								"startMs": 1092,
-								"endMs": 1456
+								"startMs": 1141,
+								"endMs": 1522
 							},
 							{
-								"text": "that",
-								"startMs": 1456,
-								"endMs": 1820
+								"text": "that.",
+								"startMs": 1522,
+								"endMs": 1902
 							},
 							{
-								"text": "one.",
-								"startMs": 1820,
-								"endMs": 2184
+								"text": "Pause",
+								"startMs": 1902,
+								"endMs": 2283
 							},
 							{
-								"text": "When",
-								"startMs": 2184,
-								"endMs": 2548
+								"text": "me",
+								"startMs": 2283,
+								"endMs": 2663
 							},
 							{
-								"text": "I'm",
-								"startMs": 2548,
-								"endMs": 2911
-							},
-							{
-								"text": "done,",
-								"startMs": 2911,
-								"endMs": 3275
+								"text": "and",
+								"startMs": 2663,
+								"endMs": 3044
 							},
 							{
 								"text": "click",
-								"startMs": 3275,
-								"endMs": 3639
+								"startMs": 3044,
+								"endMs": 3424
 							},
 							{
-								"text": "any",
-								"startMs": 3639,
-								"endMs": 4003
-							},
-							{
-								"text": "of",
-								"startMs": 4003,
-								"endMs": 4367
-							},
-							{
-								"text": "them",
-								"startMs": 4367,
-								"endMs": 4731
+								"text": "one",
+								"startMs": 3424,
+								"endMs": 3805
 							},
 							{
 								"text": "yourself.",
-								"startMs": 4731,
-								"endMs": 5095
+								"startMs": 3805,
+								"endMs": 4185
 							}
 						]
 					}
@@ -37233,124 +36969,114 @@ var _landing_function_default = askHandler({
 					"pointIndex": 6,
 					"beatIndex": 0,
 					"kind": "say",
-					"start": 148090,
-					"end": 155515,
+					"start": 132130,
+					"end": 138645,
 					"snapshotId": 7,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
-						"file": "be90218f97857425cabbfd8ac962ee374309d5ae9b17e0e37f1063e0840b6435.wav",
-						"durationMs": 7175,
+						"file": "7de1ef4d5654bded78e8e35e0b4449c255b14111c01ba742f63b407de44bcfc8.wav",
+						"durationMs": 6265,
 						"words": [
 							{
 								"text": "Want",
 								"startMs": 0,
-								"endMs": 326
-							},
-							{
-								"text": "something",
-								"startMs": 326,
-								"endMs": 652
-							},
-							{
-								"text": "changed?",
-								"startMs": 652,
-								"endMs": 978
-							},
-							{
-								"text": "In",
-								"startMs": 978,
-								"endMs": 1305
-							},
-							{
-								"text": "your",
-								"startMs": 1305,
-								"endMs": 1631
-							},
-							{
-								"text": "own",
-								"startMs": 1631,
-								"endMs": 1957
-							},
-							{
-								"text": "project,",
-								"startMs": 1957,
-								"endMs": 2283
-							},
-							{
-								"text": "tell",
-								"startMs": 2283,
-								"endMs": 2609
-							},
-							{
-								"text": "me,",
-								"startMs": 2609,
-								"endMs": 2935
-							},
-							{
-								"text": "and",
-								"startMs": 2935,
-								"endMs": 3261
-							},
-							{
-								"text": "I",
-								"startMs": 3261,
-								"endMs": 3588
-							},
-							{
-								"text": "hand",
-								"startMs": 3588,
-								"endMs": 3914
-							},
-							{
-								"text": "it",
-								"startMs": 3914,
-								"endMs": 4240
-							},
-							{
-								"text": "to",
-								"startMs": 4240,
-								"endMs": 4566
+								"endMs": 313
 							},
 							{
 								"text": "a",
-								"startMs": 4566,
-								"endMs": 4892
+								"startMs": 313,
+								"endMs": 627
 							},
 							{
-								"text": "copy",
-								"startMs": 4892,
-								"endMs": 5218
+								"text": "change?",
+								"startMs": 627,
+								"endMs": 940
 							},
 							{
-								"text": "of",
-								"startMs": 5218,
-								"endMs": 5544
+								"text": "Say",
+								"startMs": 940,
+								"endMs": 1253
+							},
+							{
+								"text": "it,",
+								"startMs": 1253,
+								"endMs": 1566
+							},
+							{
+								"text": "and",
+								"startMs": 1566,
+								"endMs": 1880
+							},
+							{
+								"text": "I",
+								"startMs": 1880,
+								"endMs": 2193
+							},
+							{
+								"text": "hand",
+								"startMs": 2193,
+								"endMs": 2506
+							},
+							{
+								"text": "it",
+								"startMs": 2506,
+								"endMs": 2819
+							},
+							{
+								"text": "to",
+								"startMs": 2819,
+								"endMs": 3133
 							},
 							{
 								"text": "the",
-								"startMs": 5544,
-								"endMs": 5870
+								"startMs": 3133,
+								"endMs": 3446
 							},
 							{
 								"text": "agent",
-								"startMs": 5870,
-								"endMs": 6197
+								"startMs": 3446,
+								"endMs": 3759
 							},
 							{
 								"text": "that",
-								"startMs": 6197,
-								"endMs": 6523
+								"startMs": 3759,
+								"endMs": 4072
 							},
 							{
 								"text": "built",
-								"startMs": 6523,
-								"endMs": 6849
+								"startMs": 4072,
+								"endMs": 4386
 							},
 							{
-								"text": "it.",
-								"startMs": 6849,
-								"endMs": 7175
+								"text": "it,",
+								"startMs": 4386,
+								"endMs": 4699
+							},
+							{
+								"text": "which",
+								"startMs": 4699,
+								"endMs": 5012
+							},
+							{
+								"text": "knows",
+								"startMs": 5012,
+								"endMs": 5325
+							},
+							{
+								"text": "the",
+								"startMs": 5325,
+								"endMs": 5639
+							},
+							{
+								"text": "whole",
+								"startMs": 5639,
+								"endMs": 5952
+							},
+							{
+								"text": "job.",
+								"startMs": 5952,
+								"endMs": 6265
 							}
 						]
 					}
@@ -37359,8 +37085,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 6,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 155515,
-					"end": 157025,
+					"start": 138645,
+					"end": 140155,
 					"snapshotId": 7,
 					"failed": false,
 					"visualStep": null,
@@ -37382,31 +37108,31 @@ var _landing_function_default = askHandler({
 			"points": [
 				{
 					"start": 0,
-					"end": 18025
+					"end": 15940
 				},
 				{
-					"start": 18025,
-					"end": 44580
+					"start": 15940,
+					"end": 41635
 				},
 				{
-					"start": 44580,
-					"end": 73045
+					"start": 41635,
+					"end": 66700
 				},
 				{
-					"start": 73045,
-					"end": 101405
+					"start": 66700,
+					"end": 95060
 				},
 				{
-					"start": 101405,
-					"end": 117195
+					"start": 95060,
+					"end": 107150
 				},
 				{
-					"start": 117195,
-					"end": 148090
+					"start": 107150,
+					"end": 132130
 				},
 				{
-					"start": 148090,
-					"end": 157025
+					"start": 132130,
+					"end": 140155
 				}
 			]
 		},
@@ -37417,7 +37143,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 2,
 				"beatIndex": 0,
 				"file": "0000.png",
-				"url": "http://127.0.0.1:34575/",
+				"url": "http://127.0.0.1:35961/",
 				"status": 200,
 				"box": null,
 				"before": null,
@@ -37426,9 +37152,9 @@ var _landing_function_default = askHandler({
 			{
 				"id": 1,
 				"pointIndex": 2,
-				"beatIndex": 3,
+				"beatIndex": 2,
 				"file": "0001.png",
-				"url": "http://127.0.0.1:34575/?q=refund",
+				"url": "http://127.0.0.1:35961/?q=refund",
 				"status": 200,
 				"box": {
 					"x": 68,
@@ -37438,7 +37164,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0001-before.png",
-					"url": "http://127.0.0.1:34575/"
+					"url": "http://127.0.0.1:35961/"
 				},
 				"scroll": null
 			},
@@ -37447,7 +37173,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 3,
 				"beatIndex": 0,
 				"file": "0002.png",
-				"url": "http://127.0.0.1:34575/tickets/1054",
+				"url": "http://127.0.0.1:35961/tickets/1054",
 				"status": 200,
 				"box": {
 					"x": 69,
@@ -37457,7 +37183,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0002-before.png",
-					"url": "http://127.0.0.1:34575/?q=refund"
+					"url": "http://127.0.0.1:35961/?q=refund"
 				},
 				"scroll": null
 			},
@@ -37466,7 +37192,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 3,
 				"beatIndex": 2,
 				"file": "0003.png",
-				"url": "http://127.0.0.1:34575/tickets/1054",
+				"url": "http://127.0.0.1:35961/tickets/1054",
 				"status": 200,
 				"box": {
 					"x": 1035,
@@ -37476,7 +37202,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0003-before.png",
-					"url": "http://127.0.0.1:34575/tickets/1054"
+					"url": "http://127.0.0.1:35961/tickets/1054"
 				},
 				"scroll": null
 			},
@@ -37485,7 +37211,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 3,
 				"beatIndex": 3,
 				"file": "0004.png",
-				"url": "http://127.0.0.1:34575/",
+				"url": "http://127.0.0.1:35961/",
 				"status": 200,
 				"box": {
 					"x": 68,
@@ -37495,7 +37221,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0004-before.png",
-					"url": "http://127.0.0.1:34575/tickets/1054"
+					"url": "http://127.0.0.1:35961/tickets/1054"
 				},
 				"scroll": null
 			},
@@ -37504,7 +37230,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 3,
 				"beatIndex": 4,
 				"file": "0005.png",
-				"url": "http://127.0.0.1:34575/?view=mine",
+				"url": "http://127.0.0.1:35961/?view=mine",
 				"status": 200,
 				"box": {
 					"x": 197.5625,
@@ -37514,7 +37240,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0005-before.png",
-					"url": "http://127.0.0.1:34575/"
+					"url": "http://127.0.0.1:35961/"
 				},
 				"scroll": null
 			},
@@ -37523,7 +37249,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 4,
 				"beatIndex": 0,
 				"file": "0006.png",
-				"url": "http://127.0.0.1:34575/",
+				"url": "http://127.0.0.1:35961/",
 				"status": 200,
 				"box": {
 					"x": 68,
@@ -37533,7 +37259,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0006-before.png",
-					"url": "http://127.0.0.1:34575/?view=mine"
+					"url": "http://127.0.0.1:35961/?view=mine"
 				},
 				"scroll": {
 					"from": 0,
@@ -37552,7 +37278,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 4,
 				"beatIndex": 1,
 				"file": "0007.png",
-				"url": "http://127.0.0.1:34575/",
+				"url": "http://127.0.0.1:35961/",
 				"status": 200,
 				"box": {
 					"x": 339.515625,
@@ -37562,7 +37288,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0007-before.png",
-					"url": "http://127.0.0.1:34575/"
+					"url": "http://127.0.0.1:35961/"
 				},
 				"scroll": null
 			}

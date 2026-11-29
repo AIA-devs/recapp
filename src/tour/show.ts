@@ -16,6 +16,7 @@ export interface TourPoint {
   visual: SceneVisual | null;
   intro?: true;
   chat?: ChatScene;
+  tag?: string;
 }
 
 export type TourBrief = Omit<Brief, "run" | "demo"> & { install: string; notes: string };
@@ -146,6 +147,7 @@ function pointOf(raw: unknown, index: number): TourPoint {
   const visual = visualOf(point.visual, `${where}.visual`);
   if (!visual && beats.some((beat) => beat.kind === "show")) throw new TourError(`${where} shows steps of a visual but has none`);
   const title = text(point.title, `${where}.title`);
+  const tagged = point.tag === undefined ? {} : { tag: text(point.tag, `${where}.tag`) };
   const muted = beats.findIndex((beat) => beat.muted);
   const outro = beats.findIndex((beat) => beat.outro);
   if (outro >= 0) {
@@ -158,7 +160,7 @@ function pointOf(raw: unknown, index: number): TourPoint {
     if (muted >= 0) throw new TourError(`${where}.beats[${muted}] is muted, but only the lines of an intro can be`);
     if (point.chat !== undefined) throw new TourError(`${where} has a chat, but only an intro can`);
     if (phased >= 0) throw new TourError(`${where}.beats[${phased}] moves the chat, but only an intro has one`);
-    return { title, beats, visual };
+    return { title, beats, visual, ...tagged };
   }
   if (point.intro !== true) throw new TourError(`${where}.intro must be true or left out`);
   if (index !== 0) throw new TourError(`${where} is an intro, but only the first point of the show may be one`);
@@ -264,6 +266,7 @@ export function showAnswer(tour: Tour): ShowAnswer {
       template: point.visual?.template ?? "",
       ...(point.intro ? { intro: true as const } : {}),
       ...(point.intro && point.chat ? { chat: point.chat } : {}),
+      ...(point.tag ? { tag: point.tag } : {}),
     })),
     visuals: tour.points.flatMap((point, index) =>
       point.visual ? [{ point: index + 1, template: point.visual.template, data: point.visual.data, steps: point.visual.steps, beats: point.beats.map((beat) => ({ ...beat, step: beat.step ?? 0 })) }] : [],

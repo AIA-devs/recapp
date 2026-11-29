@@ -64,6 +64,7 @@ export interface Point {
   scene?: PointScene | null;
   intro?: true;
   chat?: ChatScene;
+  tag?: string;
 }
 
 export interface Presentation {

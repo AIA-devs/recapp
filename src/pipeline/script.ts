@@ -80,6 +80,7 @@ export function writtenShow(answer: ShowAnswer): Presentation {
       template: (point.template ?? "").trim(),
       ...(point.intro === true ? { intro: true as const } : {}),
       ...(point.intro === true && point.chat ? { chat: point.chat } : {}),
+      ...(typeof point.tag === "string" && point.tag.trim() !== "" ? { tag: point.tag.trim() } : {}),
     })),
   };
 }
