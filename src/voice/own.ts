@@ -10,7 +10,6 @@ import { CACHE_FOLDER, speechHash, spoken } from "./cache.js";
 import { candidateIds, libraryDescribe, type Describe } from "../ask/visual.js";
 import type { SceneVisual } from "../presentation.js";
 import { guideTextOf, keptGuideLine, pickedLine, spokenLabel, withGuideLine } from "./guide.js";
-import { THINKING_LINES } from "./thinking.js";
 import { turnTexts } from "../turns.js";
 import type { VoiceProvider } from "./types.js";
 
@@ -108,7 +107,7 @@ export function guideTexts(presentation: Pick<Presentation, "points"> | null | u
 }
 
 export function ownTexts(recap: Pick<Recap, "presentation">, describe: Describe | null = null): string[] {
-  return [...new Set([...THINKING_LINES, ...guideTexts(recap.presentation, describe), ...turnTexts(recap.presentation)])];
+  return [...new Set([...guideTexts(recap.presentation, describe), ...turnTexts(recap.presentation)])];
 }
 
 export function keptOwnLines(recap: Pick<Recap, "narration" | "guide">, texts: readonly string[]): (SpokenPart | null)[] {

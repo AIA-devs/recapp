@@ -13,7 +13,6 @@ import { CACHE_FOLDER, speechHash } from "../voice/cache.js";
 import type { SpokenWord } from "../voice/types.js";
 import { libraryDescribe } from "../ask/visual.js";
 import { keptOwnLines, guideTexts } from "../voice/own.js";
-import { THINKING_LINES } from "../voice/thinking.js";
 import { turnTexts } from "../turns.js";
 import { STAGED_FILE, stagedQuestions, stagedTexts } from "../staged.js";
 import { spoken } from "../voice/cache.js";
@@ -257,14 +256,13 @@ async function bridgeLines(home: string, recap: Recap): Promise<SpokenPart[]> {
 }
 
 export interface OwnLines {
-  thinking: SpokenPart[];
   guide: SpokenPart[];
   missing: string[];
 }
 
 export async function ownLines(home: string, recap: Recap): Promise<OwnLines> {
   const provider = speakerOf(recap);
-  const found: OwnLines = { thinking: [], guide: [], missing: [] };
+  const found: OwnLines = { guide: [], missing: [] };
   if (!provider || (recap.narration?.clips.length ?? 0) === 0) return found;
   const take = async (texts: readonly string[], into: SpokenPart[]) => {
     const kept = keptOwnLines(recap, texts);
@@ -274,7 +272,6 @@ export async function ownLines(home: string, recap: Recap): Promise<OwnLines> {
       else found.missing.push(text);
     }
   };
-  await take(THINKING_LINES, found.thinking);
   await take([...new Set([...guideTexts(recap.presentation, await libraryDescribe()), ...turnTexts(recap.presentation)])], found.guide);
   return found;
 }
@@ -330,7 +327,7 @@ async function recapFiles(home: string, recapId: string, demo: string, library: 
   const bridge = await bridgeLines(home, recap);
   const own = await ownLines(home, recap);
   const staged = await stagedLines(home, recap);
-  const voices = [...new Set([...recordings, ...[...bridge, ...own.thinking, ...own.guide, ...staged.agent, ...staged.viewer].map((line) => safeName(line.file, "a recording"))])];
+  const voices = [...new Set([...recordings, ...[...bridge, ...own.guide, ...staged.agent, ...staged.viewer].map((line) => safeName(line.file, "a recording"))])];
   const copies: Copied[] = [
     ...(library ? [{ from: library, to: join(demo, LIBRARY_PATH) }] : []),
     ...snapshots.map((file) => ({ from: join(recapDir, SNAPSHOTS_FOLDER, file), to: join(data, SNAPSHOTS_FOLDER, file) })),
@@ -348,7 +345,7 @@ async function writeRecap(files: RecapFiles, project: string | null | undefined)
   const view: RecapView = { ...recap, session: { ...recap.session, sessionId: "", cwd: name }, status: "ready" };
   await writeFile(join(data, RECAP_FILE), `${JSON.stringify(view, null, 2)}\n`);
   await writeFile(join(data, BRIDGE_FILE), `${JSON.stringify({ lines: files.bridge }, null, 2)}\n`);
-  await writeFile(join(data, LINES_FILE), `${JSON.stringify({ thinking: files.own.thinking, guide: files.own.guide }, null, 2)}\n`);
+  await writeFile(join(data, LINES_FILE), `${JSON.stringify({ guide: files.own.guide }, null, 2)}\n`);
   if (stagedQuestions(recap.presentation).length > 0) await writeFile(join(data, STAGED_FILE), `${JSON.stringify({ agent: files.staged.agent, viewer: files.staged.viewer }, null, 2)}\n`);
 }
 
@@ -386,5 +383,5 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
   await writeFile(join(landing, "vercel.json"), `${JSON.stringify(vercelConfig(product?.rewrites), null, 2)}\n`);
   await writeFile(join(landing, "config.js"), landingConfig(recapId, [main, ...extras].filter((files) => onlyAStage(files.recap)).map((files) => files.recap.id)));
   const { snapshots, recordings, bridge, own, staged } = main;
-  return { recapId, also: extras.map((files) => files.recap.id), snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, own: own.thinking.length + own.guide.length, unspoken: own.missing, staged: staged.agent.length + staged.viewer.length, stagedCharacters: staged.characters, functions, pages };
+  return { recapId, also: extras.map((files) => files.recap.id), snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, own: own.guide.length, unspoken: own.missing, staged: staged.agent.length + staged.viewer.length, stagedCharacters: staged.characters, functions, pages };
 }

@@ -73,7 +73,7 @@ test("narrating a recap prepared earlier adds the narration and its timeline and
   const { narration, timeline, stages, guide, bridge, ...rest } = recap;
   const { narration: _gone, timeline: _old, stages: oldStages, guide: _guide, bridge: _bridge, ...restBefore } = before;
   assert.equal(voice.calls, 2 + (guide?.lines.length ?? 0) + (bridge?.lines.length ?? 0));
-  assert.ok((guide?.lines.length ?? 0) >= 8, "the agent's own lines are recorded with the narration");
+  assert.equal(guide?.lines.length ?? 0, 0, "a show without visuals records no line of its own, and nothing to fill the wait for an answer");
   assert.deepEqual(rest, restBefore);
   assert.deepEqual(stages.slice(0, 5), oldStages);
   assert.equal(stages[5]?.name, "narration");

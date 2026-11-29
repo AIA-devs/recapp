@@ -11,7 +11,6 @@ import { debugging, keepHeard } from "./heard.js";
 import { recapLanguage } from "./language.js";
 import { SlidingLimit } from "./limit.js";
 import { MAX_RECORDING_BYTES, RECORDING_TYPES, recordingType } from "./recording.js";
-import { THINKING_LINES } from "./thinking.js";
 import { turnTexts } from "../turns.js";
 import type { VoiceProvider } from "./types.js";
 import { keyTerms } from "./vocabulary.js";
@@ -25,7 +24,6 @@ const VOICE = /^\/api\/recaps\/([a-f0-9]{8})\/voice$/;
 const TRANSCRIBE = /^\/api\/recaps\/([a-f0-9]{8})\/voice\/transcribe$/;
 const BRIDGE = /^\/api\/recaps\/([a-f0-9]{8})\/voice\/bridge$/;
 const GUIDE = /^\/api\/recaps\/([a-f0-9]{8})\/voice\/guide$/;
-const THINKING = /^\/api\/recaps\/([a-f0-9]{8})\/voice\/thinking$/;
 
 export interface Availability {
   provider: string | null;
@@ -179,15 +177,6 @@ export function voiceRoutes(options: VoiceRoutesOptions): VoiceRoutes {
       }
       if (text === null) throw new Refusal(400, "That is not in the visual of that point");
       sendJson(res, 200, { line: await ownLines(recap, [text], "A line about the visual").then((lines) => lines[0] ?? null) });
-      return true;
-    }
-
-    const thinking = THINKING.exec(path);
-    if (thinking) {
-      const recap = options.store.get(thinking[1] ?? "");
-      if (!recap) throw new Refusal(404, "No such recap");
-      if (method !== "GET") throw new Refusal(405, "Use GET");
-      sendJson(res, 200, { lines: await ownLines(recap, THINKING_LINES, "The lines said while the copy thinks") });
       return true;
     }
 

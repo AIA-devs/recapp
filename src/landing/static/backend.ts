@@ -224,12 +224,11 @@ export class StaticBackend {
       const body = response?.ok ? ((await response.json().catch(() => null)) as { lines?: unknown } | null) : null;
       return json(200, { lines: Array.isArray(body?.lines) ? body.lines : [] });
     }
-    if (rest === "/voice/thinking" || rest === "/voice/guide") {
+    if (rest === "/voice/guide") {
       if (method !== "GET") throw new Refused(405, "Use GET");
       const response = await this.options.fetch(demoDataUrl(this.options.base, kept.recap.id, LINES_FILE), { cache: "no-store" }).catch(() => null);
-      const body = response?.ok ? ((await response.json().catch(() => null)) as { thinking?: unknown; guide?: unknown } | null) : null;
+      const body = response?.ok ? ((await response.json().catch(() => null)) as { guide?: unknown } | null) : null;
       const list = (value: unknown): { text?: unknown }[] => (Array.isArray(value) ? value : []);
-      if (rest === "/voice/thinking") return json(200, { lines: list(body?.thinking) });
       const query = new URL(request.url).searchParams;
       if (!query.has("point")) return json(200, { lines: list(body?.guide) });
       const asked = guideTargetOf(query);

@@ -105,7 +105,7 @@ test("lines kept with the recap are used only for the voice of its narration", (
   assert.equal(bridgeKept(recap), null);
 });
 
-test("going back silences an answer or the thinking line before anything else, with a spoken line or without one", () => {
+test("going back silences an answer before anything else, with a spoken line or without one", () => {
   for (const lines of [BRIDGE_LINES.length, 0]) {
     const effects: BridgeEffect[] = bridgeStep(NO_BRIDGE, { ...back, lines }).effects;
     assert.deepEqual(effects[0], { type: "silence" });
