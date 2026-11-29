@@ -28,14 +28,14 @@ tour() {
 [ -d "$shared" ] || { echo "The tour home with the voice cache is missing: $shared" >&2; exit 1; }
 
 tour best-of landing/demos/best-of/show.json "$voice"
-tour ask-b landing/demos/ask-recapp/b.json "$voice"
+tour pitch landing/demos/best-of/pitch.json "$voice"
 
 also=()
-for name in ask-b ask-a hands-on-a chat-a chat-b founder-a talk-a; do
+for name in pitch ask-b ask-a hands-on-a chat-a chat-b founder-a talk-a; do
   [ -f ".recapp/$name/tour.json" ] || continue
   knowledge=$inbox/knowledge.md
   [ "$name" = founder-a ] && knowledge=landing/demos/founder-report/knowledge.md
-  case "$name" in ask-*) knowledge=$inbox/recapp.md ;; esac
+  case "$name" in ask-*|pitch) knowledge=$inbox/recapp.md ;; esac
   also+=(--also ".recapp/$name=$knowledge")
 done
 
