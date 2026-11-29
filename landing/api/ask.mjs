@@ -35077,7 +35077,6 @@ var handlers = new Map([
 										"tone": "error"
 									}, {
 										"path": ["lost", "bank"],
-										"label": "days later",
 										"tone": "error"
 									}],
 									"set": {
@@ -35193,7 +35192,7 @@ var handlers = new Map([
 						},
 						{
 							"kind": "say",
-							"text": "When you send it, it goes straight to Claude Code, the agent that built this.",
+							"text": "You send it, and it goes straight to Claude Code, the agent that built this.",
 							"action": "",
 							"find": "",
 							"role": "",
@@ -35293,7 +35292,7 @@ var handlers = new Map([
 				}
 			] },
 			"timeline": {
-				"duration": 124497,
+				"duration": 124218,
 				"viewport": {
 					"width": 1280,
 					"height": 800
@@ -37268,88 +37267,88 @@ var handlers = new Map([
 						"beatIndex": 4,
 						"kind": "say",
 						"start": 115992,
-						"end": 120236,
+						"end": 119957,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
-							"file": "5e96f085a69b15e35b2a7f22d9603edfd2a342efa0e78e569c3b541cf062cddd.mp3",
-							"durationMs": 3994,
+							"file": "caa2d1d32bbe7a138902a42a28d1c8e2a20db9e1bd33f33c61bdd7fb2d288b4d.mp3",
+							"durationMs": 3715,
 							"words": [
 								{
-									"text": "When",
+									"text": "You",
 									"startMs": 0,
-									"endMs": 174
-								},
-								{
-									"text": "you",
-									"startMs": 221,
-									"endMs": 302
+									"endMs": 128
 								},
 								{
 									"text": "send",
-									"startMs": 372,
-									"endMs": 580
+									"startMs": 197,
+									"endMs": 383
 								},
 								{
 									"text": "it,",
-									"startMs": 650,
-									"endMs": 801
+									"startMs": 441,
+									"endMs": 580
+								},
+								{
+									"text": "and",
+									"startMs": 604,
+									"endMs": 720
 								},
 								{
 									"text": "it",
-									"startMs": 836,
-									"endMs": 952
+									"startMs": 755,
+									"endMs": 813
 								},
 								{
 									"text": "goes",
-									"startMs": 1022,
-									"endMs": 1219
+									"startMs": 848,
+									"endMs": 1010
 								},
 								{
 									"text": "straight",
-									"startMs": 1266,
-									"endMs": 1556
+									"startMs": 1056,
+									"endMs": 1346
 								},
 								{
 									"text": "to",
-									"startMs": 1591,
-									"endMs": 1661
+									"startMs": 1381,
+									"endMs": 1439
 								},
 								{
 									"text": "Claude",
-									"startMs": 1730,
-									"endMs": 2067
+									"startMs": 1486,
+									"endMs": 1753
 								},
 								{
 									"text": "Code,",
-									"startMs": 2102,
-									"endMs": 2566
+									"startMs": 1799,
+									"endMs": 2229
 								},
 								{
 									"text": "the",
-									"startMs": 2694,
-									"endMs": 2810
+									"startMs": 2403,
+									"endMs": 2507
 								},
 								{
 									"text": "agent",
-									"startMs": 2868,
-									"endMs": 3123
+									"startMs": 2565,
+									"endMs": 2821
 								},
 								{
 									"text": "that",
-									"startMs": 3147,
-									"endMs": 3263
+									"startMs": 2844,
+									"endMs": 2949
 								},
 								{
 									"text": "built",
-									"startMs": 3298,
-									"endMs": 3483
+									"startMs": 2983,
+									"endMs": 3158
 								},
 								{
 									"text": "this.",
-									"startMs": 3518,
-									"endMs": 3994
+									"startMs": 3192,
+									"endMs": 3715
 								}
 							]
 						}
@@ -37358,8 +37357,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 5,
 						"kind": "say",
-						"start": 120236,
-						"end": 123272,
+						"start": 119957,
+						"end": 122993,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
@@ -37434,8 +37433,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 123272,
-						"end": 124497,
+						"start": 122993,
+						"end": 124218,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
@@ -37473,7 +37472,7 @@ var handlers = new Map([
 					},
 					{
 						"start": 101070,
-						"end": 124497
+						"end": 124218
 					}
 				]
 			},
@@ -37484,7 +37483,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 0,
 					"file": "0000.png",
-					"url": "http://127.0.0.1:41523/",
+					"url": "http://127.0.0.1:45367/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -37495,7 +37494,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 2,
 					"file": "0001.png",
-					"url": "http://127.0.0.1:41523/?q=Priya",
+					"url": "http://127.0.0.1:45367/?q=Priya",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -37505,7 +37504,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0001-before.png",
-						"url": "http://127.0.0.1:41523/"
+						"url": "http://127.0.0.1:45367/"
 					},
 					"scroll": null
 				},
@@ -37514,7 +37513,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 3,
 					"file": "0002.png",
-					"url": "http://127.0.0.1:41523/tickets/1054",
+					"url": "http://127.0.0.1:45367/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -37524,7 +37523,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0002-before.png",
-						"url": "http://127.0.0.1:41523/?q=Priya"
+						"url": "http://127.0.0.1:45367/?q=Priya"
 					},
 					"scroll": null
 				},
@@ -37533,7 +37532,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 4,
 					"file": "0003.png",
-					"url": "http://127.0.0.1:41523/tickets/1054",
+					"url": "http://127.0.0.1:45367/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 1035,
@@ -37543,7 +37542,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0003-before.png",
-						"url": "http://127.0.0.1:41523/tickets/1054"
+						"url": "http://127.0.0.1:45367/tickets/1054"
 					},
 					"scroll": null
 				},
@@ -37552,7 +37551,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 5,
 					"file": "0004.png",
-					"url": "http://127.0.0.1:41523/",
+					"url": "http://127.0.0.1:45367/",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -37562,7 +37561,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0004-before.png",
-						"url": "http://127.0.0.1:41523/tickets/1054"
+						"url": "http://127.0.0.1:45367/tickets/1054"
 					},
 					"scroll": null
 				},
@@ -37571,7 +37570,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 6,
 					"file": "0005.png",
-					"url": "http://127.0.0.1:41523/?overdue=1",
+					"url": "http://127.0.0.1:45367/?overdue=1",
 					"status": 200,
 					"box": {
 						"x": 427.984375,
@@ -37581,7 +37580,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0005-before.png",
-						"url": "http://127.0.0.1:41523/"
+						"url": "http://127.0.0.1:45367/"
 					},
 					"scroll": null
 				}
@@ -45092,7 +45091,6 @@ var handlers = new Map([
 										"tone": "error"
 									}, {
 										"path": ["lost", "bank"],
-										"label": "days later",
 										"tone": "error"
 									}],
 									"set": {
@@ -45208,7 +45206,7 @@ var handlers = new Map([
 						},
 						{
 							"kind": "say",
-							"text": "When you send it, it goes straight to Claude Code, the agent that built this.",
+							"text": "You send it, and it goes straight to Claude Code, the agent that built this.",
 							"action": "",
 							"find": "",
 							"role": "",
@@ -45308,7 +45306,7 @@ var handlers = new Map([
 				}
 			] },
 			"timeline": {
-				"duration": 124497,
+				"duration": 124218,
 				"viewport": {
 					"width": 1280,
 					"height": 800
@@ -47283,88 +47281,88 @@ var handlers = new Map([
 						"beatIndex": 4,
 						"kind": "say",
 						"start": 115992,
-						"end": 120236,
+						"end": 119957,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
-							"file": "5e96f085a69b15e35b2a7f22d9603edfd2a342efa0e78e569c3b541cf062cddd.mp3",
-							"durationMs": 3994,
+							"file": "caa2d1d32bbe7a138902a42a28d1c8e2a20db9e1bd33f33c61bdd7fb2d288b4d.mp3",
+							"durationMs": 3715,
 							"words": [
 								{
-									"text": "When",
+									"text": "You",
 									"startMs": 0,
-									"endMs": 174
-								},
-								{
-									"text": "you",
-									"startMs": 221,
-									"endMs": 302
+									"endMs": 128
 								},
 								{
 									"text": "send",
-									"startMs": 372,
-									"endMs": 580
+									"startMs": 197,
+									"endMs": 383
 								},
 								{
 									"text": "it,",
-									"startMs": 650,
-									"endMs": 801
+									"startMs": 441,
+									"endMs": 580
+								},
+								{
+									"text": "and",
+									"startMs": 604,
+									"endMs": 720
 								},
 								{
 									"text": "it",
-									"startMs": 836,
-									"endMs": 952
+									"startMs": 755,
+									"endMs": 813
 								},
 								{
 									"text": "goes",
-									"startMs": 1022,
-									"endMs": 1219
+									"startMs": 848,
+									"endMs": 1010
 								},
 								{
 									"text": "straight",
-									"startMs": 1266,
-									"endMs": 1556
+									"startMs": 1056,
+									"endMs": 1346
 								},
 								{
 									"text": "to",
-									"startMs": 1591,
-									"endMs": 1661
+									"startMs": 1381,
+									"endMs": 1439
 								},
 								{
 									"text": "Claude",
-									"startMs": 1730,
-									"endMs": 2067
+									"startMs": 1486,
+									"endMs": 1753
 								},
 								{
 									"text": "Code,",
-									"startMs": 2102,
-									"endMs": 2566
+									"startMs": 1799,
+									"endMs": 2229
 								},
 								{
 									"text": "the",
-									"startMs": 2694,
-									"endMs": 2810
+									"startMs": 2403,
+									"endMs": 2507
 								},
 								{
 									"text": "agent",
-									"startMs": 2868,
-									"endMs": 3123
+									"startMs": 2565,
+									"endMs": 2821
 								},
 								{
 									"text": "that",
-									"startMs": 3147,
-									"endMs": 3263
+									"startMs": 2844,
+									"endMs": 2949
 								},
 								{
 									"text": "built",
-									"startMs": 3298,
-									"endMs": 3483
+									"startMs": 2983,
+									"endMs": 3158
 								},
 								{
 									"text": "this.",
-									"startMs": 3518,
-									"endMs": 3994
+									"startMs": 3192,
+									"endMs": 3715
 								}
 							]
 						}
@@ -47373,8 +47371,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 5,
 						"kind": "say",
-						"start": 120236,
-						"end": 123272,
+						"start": 119957,
+						"end": 122993,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
@@ -47449,8 +47447,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 123272,
-						"end": 124497,
+						"start": 122993,
+						"end": 124218,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
@@ -47488,7 +47486,7 @@ var handlers = new Map([
 					},
 					{
 						"start": 101070,
-						"end": 124497
+						"end": 124218
 					}
 				]
 			},
@@ -47499,7 +47497,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 0,
 					"file": "0000.png",
-					"url": "http://127.0.0.1:41267/",
+					"url": "http://127.0.0.1:39957/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47510,7 +47508,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 2,
 					"file": "0001.png",
-					"url": "http://127.0.0.1:41267/?q=Priya",
+					"url": "http://127.0.0.1:39957/?q=Priya",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -47520,7 +47518,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0001-before.png",
-						"url": "http://127.0.0.1:41267/"
+						"url": "http://127.0.0.1:39957/"
 					},
 					"scroll": null
 				},
@@ -47529,7 +47527,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 3,
 					"file": "0002.png",
-					"url": "http://127.0.0.1:41267/tickets/1054",
+					"url": "http://127.0.0.1:39957/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -47539,7 +47537,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0002-before.png",
-						"url": "http://127.0.0.1:41267/?q=Priya"
+						"url": "http://127.0.0.1:39957/?q=Priya"
 					},
 					"scroll": null
 				},
@@ -47548,7 +47546,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 4,
 					"file": "0003.png",
-					"url": "http://127.0.0.1:41267/tickets/1054",
+					"url": "http://127.0.0.1:39957/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 1035,
@@ -47558,7 +47556,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0003-before.png",
-						"url": "http://127.0.0.1:41267/tickets/1054"
+						"url": "http://127.0.0.1:39957/tickets/1054"
 					},
 					"scroll": null
 				},
@@ -47567,7 +47565,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 5,
 					"file": "0004.png",
-					"url": "http://127.0.0.1:41267/",
+					"url": "http://127.0.0.1:39957/",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -47577,7 +47575,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0004-before.png",
-						"url": "http://127.0.0.1:41267/tickets/1054"
+						"url": "http://127.0.0.1:39957/tickets/1054"
 					},
 					"scroll": null
 				},
@@ -47586,7 +47584,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 6,
 					"file": "0005.png",
-					"url": "http://127.0.0.1:41267/?overdue=1",
+					"url": "http://127.0.0.1:39957/?overdue=1",
 					"status": 200,
 					"box": {
 						"x": 427.984375,
@@ -47596,7 +47594,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0005-before.png",
-						"url": "http://127.0.0.1:41267/"
+						"url": "http://127.0.0.1:39957/"
 					},
 					"scroll": null
 				}
@@ -48370,7 +48368,6 @@ var handlers = new Map([
 										"tone": "error"
 									}, {
 										"path": ["lost", "bank"],
-										"label": "days later",
 										"tone": "error"
 									}],
 									"set": {
@@ -48486,7 +48483,7 @@ var handlers = new Map([
 						},
 						{
 							"kind": "say",
-							"text": "When you send it, it goes straight to Claude Code, the agent that built this.",
+							"text": "You send it, and it goes straight to Claude Code, the agent that built this.",
 							"action": "",
 							"find": "",
 							"role": "",
@@ -48586,7 +48583,7 @@ var handlers = new Map([
 				}
 			] },
 			"timeline": {
-				"duration": 148130,
+				"duration": 148065,
 				"viewport": {
 					"width": 1280,
 					"height": 800
@@ -50540,88 +50537,88 @@ var handlers = new Map([
 						"beatIndex": 4,
 						"kind": "say",
 						"start": 136905,
-						"end": 142510,
+						"end": 142445,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
-							"file": "015da8c9e7edef439b6dddc23fea13af87bac2ba92a700fb87359e6393a76763.wav",
-							"durationMs": 5355,
+							"file": "2e8b2afe78d6bfd8961b7ac90e8639f8cad03028c921a2f414c006f5819c2e8a.wav",
+							"durationMs": 5290,
 							"words": [
 								{
-									"text": "When",
+									"text": "You",
 									"startMs": 0,
-									"endMs": 357
-								},
-								{
-									"text": "you",
-									"startMs": 357,
-									"endMs": 714
+									"endMs": 353
 								},
 								{
 									"text": "send",
-									"startMs": 714,
-									"endMs": 1071
+									"startMs": 353,
+									"endMs": 705
 								},
 								{
 									"text": "it,",
-									"startMs": 1071,
-									"endMs": 1428
+									"startMs": 705,
+									"endMs": 1058
+								},
+								{
+									"text": "and",
+									"startMs": 1058,
+									"endMs": 1411
 								},
 								{
 									"text": "it",
-									"startMs": 1428,
-									"endMs": 1785
+									"startMs": 1411,
+									"endMs": 1763
 								},
 								{
 									"text": "goes",
-									"startMs": 1785,
-									"endMs": 2142
+									"startMs": 1763,
+									"endMs": 2116
 								},
 								{
 									"text": "straight",
-									"startMs": 2142,
-									"endMs": 2499
+									"startMs": 2116,
+									"endMs": 2469
 								},
 								{
 									"text": "to",
-									"startMs": 2499,
-									"endMs": 2856
+									"startMs": 2469,
+									"endMs": 2821
 								},
 								{
 									"text": "Claude",
-									"startMs": 2856,
-									"endMs": 3213
+									"startMs": 2821,
+									"endMs": 3174
 								},
 								{
 									"text": "Code,",
-									"startMs": 3213,
-									"endMs": 3570
+									"startMs": 3174,
+									"endMs": 3527
 								},
 								{
 									"text": "the",
-									"startMs": 3570,
-									"endMs": 3927
+									"startMs": 3527,
+									"endMs": 3879
 								},
 								{
 									"text": "agent",
-									"startMs": 3927,
-									"endMs": 4284
+									"startMs": 3879,
+									"endMs": 4232
 								},
 								{
 									"text": "that",
-									"startMs": 4284,
-									"endMs": 4641
+									"startMs": 4232,
+									"endMs": 4585
 								},
 								{
 									"text": "built",
-									"startMs": 4641,
-									"endMs": 4998
+									"startMs": 4585,
+									"endMs": 4937
 								},
 								{
 									"text": "this.",
-									"startMs": 4998,
-									"endMs": 5355
+									"startMs": 4937,
+									"endMs": 5290
 								}
 							]
 						}
@@ -50630,8 +50627,8 @@ var handlers = new Map([
 						"pointIndex": 5,
 						"beatIndex": 5,
 						"kind": "say",
-						"start": 142510,
-						"end": 146620,
+						"start": 142445,
+						"end": 146555,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
@@ -50706,8 +50703,8 @@ var handlers = new Map([
 						"pointIndex": 5,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 146620,
-						"end": 148130,
+						"start": 146555,
+						"end": 148065,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
@@ -50749,7 +50746,7 @@ var handlers = new Map([
 					},
 					{
 						"start": 119445,
-						"end": 148130
+						"end": 148065
 					}
 				]
 			},
@@ -50760,7 +50757,7 @@ var handlers = new Map([
 					"pointIndex": 1,
 					"beatIndex": 0,
 					"file": "0000.png",
-					"url": "http://127.0.0.1:33263/",
+					"url": "http://127.0.0.1:36935/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -50771,7 +50768,7 @@ var handlers = new Map([
 					"pointIndex": 1,
 					"beatIndex": 2,
 					"file": "0001.png",
-					"url": "http://127.0.0.1:33263/?q=Priya",
+					"url": "http://127.0.0.1:36935/?q=Priya",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -50781,7 +50778,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0001-before.png",
-						"url": "http://127.0.0.1:33263/"
+						"url": "http://127.0.0.1:36935/"
 					},
 					"scroll": null
 				},
@@ -50790,7 +50787,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 0,
 					"file": "0002.png",
-					"url": "http://127.0.0.1:33263/tickets/1054",
+					"url": "http://127.0.0.1:36935/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -50800,7 +50797,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0002-before.png",
-						"url": "http://127.0.0.1:33263/?q=Priya"
+						"url": "http://127.0.0.1:36935/?q=Priya"
 					},
 					"scroll": null
 				},
@@ -50809,7 +50806,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 1,
 					"file": "0003.png",
-					"url": "http://127.0.0.1:33263/tickets/1054",
+					"url": "http://127.0.0.1:36935/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 1035,
@@ -50819,7 +50816,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0003-before.png",
-						"url": "http://127.0.0.1:33263/tickets/1054"
+						"url": "http://127.0.0.1:36935/tickets/1054"
 					},
 					"scroll": null
 				},
@@ -50828,7 +50825,7 @@ var handlers = new Map([
 					"pointIndex": 3,
 					"beatIndex": 0,
 					"file": "0004.png",
-					"url": "http://127.0.0.1:33263/",
+					"url": "http://127.0.0.1:36935/",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -50838,7 +50835,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0004-before.png",
-						"url": "http://127.0.0.1:33263/tickets/1054"
+						"url": "http://127.0.0.1:36935/tickets/1054"
 					},
 					"scroll": null
 				},
@@ -50847,7 +50844,7 @@ var handlers = new Map([
 					"pointIndex": 3,
 					"beatIndex": 1,
 					"file": "0005.png",
-					"url": "http://127.0.0.1:33263/?overdue=1",
+					"url": "http://127.0.0.1:36935/?overdue=1",
 					"status": 200,
 					"box": {
 						"x": 427.984375,
@@ -50857,7 +50854,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0005-before.png",
-						"url": "http://127.0.0.1:33263/"
+						"url": "http://127.0.0.1:36935/"
 					},
 					"scroll": null
 				}
