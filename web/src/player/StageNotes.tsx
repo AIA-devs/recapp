@@ -25,7 +25,7 @@ export function AskedBubble({ text, share }: { text: string; share: number }) {
   const shown = text.slice(0, Math.ceil(text.length * Math.min(1, share / ASK_TYPING_SHARE)));
   return (
     <div className="asked" data-testid="asked">
-      <span className="asked-who">You</span>
+      <span className="asked-who">People ask</span>
       <span className="asked-text">
         {shown}
         {shown.length < text.length && <span className="asked-caret" aria-hidden="true" />}

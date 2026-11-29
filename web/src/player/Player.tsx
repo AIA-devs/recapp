@@ -271,7 +271,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             {chatIntro && chatView.shown && !onLive && <ChatIntro scene={chatIntro.scene} view={chatView} paused={begun && state.status === "paused"} onToggle={() => toggleShow.current()} onSkip={() => jumpTo(chatView.skipTo)} onRun={() => jumpTo(chatView.runAt)} />}
             {tag !== null && <StageTag text={tag} />}
             <ShowWait show={controls.show} player={player} state={state} away={onLive} onDiagram={frame.layout === "diagram"} lifted={answers.length > 0} />
-            {beatNow?.asked && !onLive && state.status === "playing" && <AskedBubble text={beatNow.text} share={frame.progress} />}
+            {beatNow?.asked && !onLive && state.status === "playing" && dock === "hidden" && <AskedBubble text={beatNow.text} share={frame.progress} />}
             {beatNow?.card && !onLive && <ChangeCard text={beatNow.card} agent={chatIntro?.scene.agent ?? "the agent"} next={`Next: ${chatIntro?.scene.agent ?? "the agent"} makes it, and your next recap shows you the result.`} />}
             <StageCues beats={controls.show.points[frame.pointIndex]?.beats} beatIndex={frame.beatIndex} hidden={onLive || ended || introView.shown} />
             <PreparedStage paused={state.status === "paused"} hidden={ended || introView.shown} />

@@ -74,7 +74,7 @@ export const Captions = memo(function Captions({
       ) : (
         line && (
           <p className="caption" data-current data-acting={line.acting || undefined} data-asked={line.asked || undefined} data-testid="caption" data-words={spokenWords !== null && line.words ? spokenWords : undefined}>
-            {line.asked && <span className="caption-who">You</span>}
+            {line.asked && <span className="caption-who">People ask</span>}
             <Words text={line.text} words={line.words} spoken={spokenWords} />
           </p>
         )

@@ -14,7 +14,8 @@ export type DockMode = "hidden" | "offer" | "answering" | "held";
 export function answersOf(points: readonly Point[]): Answer[] {
   const prepared = points.flatMap((point, pointIndex): Answer[] => (point.ask === undefined ? [] : [{ pointIndex, ask: point.ask, also: point.also ?? [], then: point.then ?? "back" }]));
   const asks = new Set(prepared.map((answer) => answer.ask));
-  const chapters = points.flatMap((point, pointIndex): Answer[] => {
+  const offered = prepared.length > 0 || points.some((point) => point.beats.some((beat) => beat.chips === true));
+  const chapters = !offered ? [] : points.flatMap((point, pointIndex): Answer[] => {
     const first = point.ask === undefined ? point.beats[0] : undefined;
     return first?.asked && !asks.has(first.text) ? [{ pointIndex, ask: first.text, also: [], then: "back", chapter: true }] : [];
   });
@@ -69,7 +70,7 @@ export function answerView(answers: readonly Answer[], points: readonly Point[],
   const answering = state.answering ?? null;
   const question = answering === null ? null : (answers.find((answer) => answer.pointIndex === answering)?.ask ?? null);
   const asking = askedQuestion(points, at.pointIndex, at.beatIndex);
-  const chips = points[at.pointIndex]?.beats[at.beatIndex]?.chips === true || asking !== null;
+  const chips = points[at.pointIndex]?.beats[at.beatIndex]?.chips === true || (asking !== null && answers.some((answer) => answer.ask === asking));
   const range = answering === null ? null : (timeline.points[answering] ?? null);
   const end = timeline.main ?? timeline.duration;
   return {
