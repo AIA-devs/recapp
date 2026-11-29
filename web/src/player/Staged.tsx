@@ -61,6 +61,11 @@ function subscribeClock(listener: () => void): () => void {
   };
 }
 
+export function useStagedTime(): (time: number) => number {
+  const state = useSyncExternalStore(subscribeClock, () => clockState);
+  return (time: number) => time + state.extras.reduce((sum, extra) => (extra.at < time - 1 ? sum + extra.ms : sum), 0);
+}
+
 export function useStagedClock(time: number, duration: number): { time: number; duration: number } {
   const state = useSyncExternalStore(subscribeClock, () => clockState);
   const [now, setNow] = useState(() => performance.now());

@@ -23,6 +23,7 @@ export interface Viz {
   clearPoint(): void;
   open?(id: string | null): { applied: string[]; skipped: { id: string; reason: string }[] };
   clearSelection?(): void;
+  select?(ids: readonly string[]): unknown;
   setTheme(theme: Scheme): void;
   on(event: string, handler: (payload: unknown) => void): () => void;
   getSelection?(): unknown;

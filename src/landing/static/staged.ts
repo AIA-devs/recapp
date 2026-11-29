@@ -89,7 +89,7 @@ export async function playStaged(question: Question, script: StagedScript, conte
         const timeline = context.timeline;
         const first = timeline?.segments.find((segment) => segment.pointIndex === step.pointIndex);
         const time = first ? Math.min(first.end - 1, first.start + 50) : null;
-        context.publish({ event: "visual", data: { id, call: calls++, pointIndex: step.pointIndex, ids: step.ids, text: step.text, time, ...(step.within ? { within: step.within } : {}) } });
+        context.publish({ event: "visual", data: { id, call: calls++, pointIndex: step.pointIndex, ids: step.ids, text: step.text, time, ...(step.within ? { within: step.within } : {}), ...(step.pick ? { pick: true } : {}) } });
         return pause(STAGED_POINT_MS);
       }
       case "change":

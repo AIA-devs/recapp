@@ -6,6 +6,7 @@ import { clock } from "../format";
 import { keepFocus } from "./focus";
 import { Icon } from "../Icon";
 import { useShowControls } from "./ShowProvider";
+import { useStagedTime } from "./Staged";
 
 export interface ReturnToShow {
   at: number | null;
@@ -91,11 +92,12 @@ export function useReturnToShow(): ReturnToShow | null {
 
 export function BackToShowButton({ hidden = false }: { hidden?: boolean }) {
   const back = useReturnToShow();
+  const shown = useStagedTime();
   if (!back || back.at === null || hidden) return null;
   return (
     <button type="button" className="button button-primary back-to-show" data-testid="back-to-show" onMouseDown={keepFocus} onClick={back.back}>
       <Icon name="play" />
-      <span className="continue-text">Back to the show at {clock(back.at)}</span>
+      <span className="continue-text">Back to the show at {clock(shown(back.at))}</span>
     </button>
   );
 }

@@ -213,7 +213,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         }
         over={
           <>
-            {ended ? <EndCard duration={player.timeline.duration} points={chapters.length} brief={recap.brief} onReplay={() => player.playFrom(0)} onAsk={() => {
+            {ended ? <EndCard duration={clockShown.duration} points={chapters.length} brief={recap.brief} onReplay={() => player.playFrom(0)} onAsk={() => {
               voice?.openPanel("ask");
               live?.showLive();
             }} /> : null}
