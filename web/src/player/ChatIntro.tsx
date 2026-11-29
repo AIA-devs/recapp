@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "rea
 import type { ChatView } from "../../../src/player/chat.js";
 import type { ChatScene } from "../../../src/presentation.js";
 import { keepFocus } from "./focus";
-import { only } from "./Intro";
+import { only, PausedSign } from "./Intro";
 import "./chat.css";
 
 const ANSWER_LEAD = 0.42;
@@ -74,7 +74,7 @@ function toolParts(line: string): { name: string; rest: string } {
   return found ? { name: found[1] ?? line, rest: found[2] ?? "" } : { name: line, rest: "" };
 }
 
-export function ChatIntro({ scene, view, onSkip, onRun }: { scene: ChatScene; view: ChatView; onSkip: () => void; onRun: () => void }) {
+export function ChatIntro({ scene, view, paused = false, onSkip, onRun }: { scene: ChatScene; view: ChatView; paused?: boolean; onSkip: () => void; onRun: () => void }) {
   const log = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const answer = useRef<HTMLDivElement>(null);
@@ -206,6 +206,7 @@ export function ChatIntro({ scene, view, onSkip, onRun }: { scene: ChatScene; vi
           </div>
         </div>
       </div>
+      {paused && <PausedSign />}
       {view.skipTo !== null && (
         <button type="button" className="chat-skip" data-testid="chat-skip" onMouseDown={keepFocus} onClick={only(onSkip)}>
           Skip intro

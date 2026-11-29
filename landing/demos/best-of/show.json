@@ -205,28 +205,14 @@
                 "cells": {
                   "open": "Nothing"
                 }
-              }
-            ],
-            "focus": [
-              "requests#find"
-            ]
-          },
-          {
-            "apply": [
+              },
               {
                 "table": "requests",
                 "update": "owner",
                 "cells": {
                   "open": "Nothing"
                 }
-              }
-            ],
-            "focus": [
-              "requests#owner"
-            ]
-          },
-          {
-            "apply": [
+              },
               {
                 "table": "requests",
                 "update": "late",
@@ -253,18 +239,7 @@
         },
         {
           "show": 0,
-          "text": "Find any ticket fast: done."
-        },
-        {
-          "show": 1,
-          "text": "Know whose ticket is whose: done."
-        },
-        {
-          "show": 2,
-          "text": "Catch broken promises: done, but one case was never tested."
-        },
-        {
-          "say": "It's for founders, designers and developers who hand Claude Code big jobs."
+          "text": "The report, for founders, designers and developers: two requests done, one case never tested."
         }
       ]
     },
@@ -694,6 +669,37 @@
         },
         {
           "say": "Your turn: click a ticket. The app is yours until you press play."
+        }
+      ]
+    },
+    {
+      "title": "Why is one request only partly done?",
+      "ask": "Why is one request only partly done?",
+      "also": [
+        "why partly done",
+        "why is it partly done",
+        "what is still open",
+        "what was not tested",
+        "what was never tested",
+        "what did it not test",
+        "why only partly done",
+        "what is the gap"
+      ],
+      "beats": [
+        {
+          "goto": "/",
+          "text": "Because of one case. Catching late replies works: look at the red marks."
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Overdue"
+          },
+          "text": "Five customers have waited too long, and the inbox finds them.",
+          "mark": "a.ticket-row .overdue-badge"
+        },
+        {
+          "say": "But Claude Code never tried a ticket exactly at its time limit. So I report that part as open, not done."
         }
       ]
     },

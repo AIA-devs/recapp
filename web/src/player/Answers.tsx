@@ -11,7 +11,7 @@ import { keepFocus } from "./focus";
 import { useReturnPoint } from "./ReturnToShow";
 import { useShowControls } from "./ShowProvider";
 
-const DOCK_CHIPS = 5;
+const DOCK_CHIPS = 6;
 
 function docked(answers: readonly Answer[], asking: string | null): Answer[] {
   const shown = answers.slice(0, DOCK_CHIPS);

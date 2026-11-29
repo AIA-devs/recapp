@@ -323,6 +323,7 @@ var handlers = new Map([
 			"November box",
 			"Back to inbox",
 			"Search subject, customer or conversation",
+			"Overdue",
 			".overdue-badge",
 			"Your chat with Claude Code",
 			"Your report",

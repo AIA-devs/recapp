@@ -28,7 +28,7 @@ export function only(action: () => void) {
   };
 }
 
-export function IntroScreen({ view, loading, onToggle, onSkip }: { view: IntroView; loading: LoadingView | null; onToggle: () => void; onSkip: () => void }) {
+export function IntroScreen({ view, loading, paused = false, onToggle, onSkip }: { view: IntroView; loading: LoadingView | null; paused?: boolean; onToggle: () => void; onSkip: () => void }) {
   const last = useRef(view);
   if (view.shown) last.current = view;
   const [wasShown, setWasShown] = useState(view.shown);
@@ -79,6 +79,7 @@ export function IntroScreen({ view, loading, onToggle, onSkip }: { view: IntroVi
           ))}
         </p>
       )}
+      {paused && shown.typing && <PausedSign />}
       {shown.skipTo !== null && (
         <button type="button" className="intro-skip" data-testid="intro-skip" onMouseDown={keepFocus} onClick={only(onSkip)}>
           Skip intro
@@ -86,5 +87,13 @@ export function IntroScreen({ view, loading, onToggle, onSkip }: { view: IntroVi
       )}
     </section>,
     document.body,
+  );
+}
+
+export function PausedSign() {
+  return (
+    <span className="intro-paused" data-testid="intro-paused" role="status">
+      Paused · click to go on
+    </span>
   );
 }
