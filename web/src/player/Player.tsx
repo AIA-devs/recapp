@@ -223,7 +223,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         asks={answers.length > 0 ? <AskChips answers={answers} onPick={pick} onOwn={() => {
               setOutroClosed(true);
               askOwn();
-            }} /> : null}
+            }} onInstall={embed ? () => noticeEnded(embed) : undefined} /> : null}
       />
       <Stage
         layout={layout}

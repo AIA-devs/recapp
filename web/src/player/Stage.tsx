@@ -93,10 +93,16 @@ export function StageSwitch({ to, onClick }: { to: StageLayout; onClick: () => v
   );
 }
 
-export function BrowserFrame({ address, children }: { address: string; children: ReactNode }) {
+export function BrowserFrame({ address, tag = null, children }: { address: string; tag?: string | null; children: ReactNode }) {
   const slot = useContext(AddressSlot);
   const bar = (
     <div className="address">
+      {tag && (
+        <span className="address-live" data-testid="live-tag">
+          <span className="address-live-dot" aria-hidden="true" />
+          {tag}
+        </span>
+      )}
       <span className="address-text" data-testid="address" data-url={address} title={address}>
         {shownAddress(address)}
       </span>

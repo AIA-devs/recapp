@@ -90,6 +90,20 @@ export function VoiceRow({ speaking, invite = false, lead, after, children }: { 
   );
 }
 
+export function StageMic() {
+  const voice = useVoice();
+  const conversation = useConversation();
+  const state = voice?.state ?? null;
+  const badge = voice && conversation && state ? micBadge(state, conversation.readiness.ready, voice.activity, voice.hint) : null;
+  if (!badge) return null;
+  return (
+    <span className="stage-mic" data-look={badge.look} data-testid="stage-mic">
+      <MicButton badge={badge} />
+      <span className="stage-mic-text">{badge.text}</span>
+    </span>
+  );
+}
+
 interface Trouble {
   key: string;
   reason: string;

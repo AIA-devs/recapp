@@ -97,18 +97,18 @@
       "intro": true,
       "beats": [
         {
-          "say": "Your coding agent worked for an hour, then sent back pages of text."
+          "say": "Your coding agent worked for an hour and sent back pages of text."
         },
         {
-          "say": "Type /recapp, and the agent that did the work walks you through it: on the real app, by voice."
+          "say": "Type /recapp, and that agent shows you what it built: on the real app, by voice."
         },
         {
-          "say": "Here's one, for a real Claude Code thread."
+          "say": "For founders, designers and developers using Claude Code."
         }
       ]
     },
     {
-      "title": "Three messages",
+      "title": "Three requests",
       "visual": {
         "template": "table",
         "data": {
@@ -138,7 +138,7 @@
                   "id": "search",
                   "cells": {
                     "asked": "Search and filters",
-                    "got": "Server-side, kept in URL"
+                    "got": "Search, tabs, priority filter"
                   },
                   "note": "Message 1. Search, status tabs with counts and a priority dropdown, filtered on the server and kept in the address. Done: checked with curl against the seed data."
                 },
@@ -215,22 +215,19 @@
       },
       "beats": [
         {
-          "say": "Hi, I'm recapp. I read the whole thread, so you don't have to."
-        },
-        {
-          "say": "You sent three messages. Here's what came back."
+          "say": "I'm recapp. Here's a real one: Claude Code added three features to a coffee company's support inbox."
         },
         {
           "show": 0,
-          "text": "Search and filters: done, checked on the server with curl."
+          "text": "Search and filters: done."
         },
         {
           "show": 1,
-          "text": "Assignment: done. A test caught a bug, and it got fixed."
+          "text": "Assigning tickets: done, and a bug got fixed on the way."
         },
         {
           "show": 2,
-          "text": "Overdue: partly done. A ticket exactly at its limit was never tested."
+          "text": "Overdue marks: partly done. One case was never tested."
         }
       ]
     },
@@ -239,10 +236,7 @@
       "beats": [
         {
           "goto": "/",
-          "text": "Here's your inbox."
-        },
-        {
-          "say": "It's not a video. It's the real app, running in your browser: click it any time."
+          "text": "It's not a video. This is that inbox: the real app, running in your browser."
         },
         {
           "fill": {
@@ -252,7 +246,7 @@
           "text": "I search for refund."
         },
         {
-          "say": "Three tickets, by subject or by conversation. The tabs count them: two open, one solved."
+          "say": "Three tickets. Pause me and click one: it's yours."
         },
         {
           "say": "Stop me any time to ask, by voice or by typing.",
@@ -432,15 +426,40 @@
         "steps": [
           {
             "focus": [
-              "list"
+              "page",
+              "list",
+              "inbox"
             ],
             "pulse": [
               "list"
             ],
+            "send": [
+              {
+                "path": [
+                  "page",
+                  "list"
+                ],
+                "label": "refund",
+                "tone": "request"
+              },
+              {
+                "path": [
+                  "list",
+                  "inbox"
+                ],
+                "label": "read",
+                "tone": "data"
+              }
+            ],
+            "set": {
+              "inbox": {
+                "badge": "24 tickets"
+              }
+            },
             "callout": [
               {
                 "at": "list",
-                "text": "All the work happens here"
+                "text": "Your search goes here"
               }
             ]
           },
@@ -448,7 +467,7 @@
             "open": "list",
             "set": {
               "filter": {
-                "badge": "2 of 24"
+                "badge": "3 of 24"
               }
             },
             "send": [
@@ -465,7 +484,7 @@
                   "filter",
                   "overdue"
                 ],
-                "label": "2 tickets",
+                "label": "3 tickets",
                 "tone": "data",
                 "with": "previous"
               }
@@ -483,7 +502,7 @@
             "set": {
               "overdue": {
                 "status": "active",
-                "badge": "1 of 2"
+                "badge": "1 of 3"
               }
             },
             "send": [
@@ -502,29 +521,6 @@
                 "text": "Urgent 1 h · High 4 h · Normal 1 day · Low 2 days"
               }
             ]
-          },
-          {
-            "open": null,
-            "camera": "all",
-            "focus": [
-              "page",
-              "list"
-            ],
-            "send": [
-              {
-                "path": [
-                  "list",
-                  "page"
-                ],
-                "label": "2 tickets",
-                "tone": "response"
-              }
-            ],
-            "set": {
-              "page": {
-                "badge": "#1038 first"
-              }
-            }
           }
         ]
       },
@@ -534,22 +530,36 @@
         },
         {
           "show": 0,
-          "text": "All the work happens in the list endpoint. Let's look inside."
+          "text": "Your search went to one place on the server."
         },
         {
           "show": 1,
-          "text": "Inside, it keeps tickets that match the priority and every search word, then applies status, view and overdue."
+          "text": "I open it: it filters, counts the tabs and finds what's overdue."
         },
         {
           "show": 2,
-          "text": "Overdue is worked out on every request, never stored: open, the customer wrote last, and waiting past the limit for its priority."
+          "text": "Overdue is worked out fresh on every request."
         },
         {
-          "show": 3,
-          "text": "The page gets two tickets back, with the overdue one on top."
+          "say": "Click any box yourself to go inside."
+        }
+      ]
+    },
+    {
+      "title": "Changes",
+      "beats": [
+        {
+          "goto": "/",
+          "text": "Want something changed? Just say it: make the overdue badge orange."
         },
         {
-          "say": "Click any box to go inside. The diagram is live too."
+          "hover": {
+            "css": ".overdue-badge"
+          },
+          "text": "I note it, with this moment and a picture."
+        },
+        {
+          "say": "Then it goes back to the agent that built it, with the whole thread."
         }
       ]
     },
@@ -557,11 +567,7 @@
       "title": "Ask me",
       "beats": [
         {
-          "say": "Want something changed? Tell me, and I hand it back to the agent that built it.",
-          "mic": true
-        },
-        {
-          "say": "And ask me anything about recapp itself: pick a question, or just say it.",
+          "say": "Now ask me anything about recapp: pick a question, or just say it.",
           "chips": true
         },
         {
@@ -1061,6 +1067,29 @@
         },
         {
           "say": "Here's the install button."
+        }
+      ]
+    },
+    {
+      "title": "What is this?",
+      "ask": "What is this?",
+      "also": [
+        "what is it",
+        "what is recapp",
+        "whats this",
+        "what does it do",
+        "what is this thing"
+      ],
+      "beats": [
+        {
+          "say": "I'm recapp. When a coding agent finishes a big task, I walk you through what it built: on the real app, by voice."
+        },
+        {
+          "goto": "/",
+          "text": "Like this support inbox. Claude Code built its search, owners and overdue marks in five minutes."
+        },
+        {
+          "say": "Ask me how it works, or click the app yourself."
         }
       ]
     },

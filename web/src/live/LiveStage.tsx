@@ -92,8 +92,10 @@ function LiveBrowser({ engine, frame }: { engine: LiveEngine; frame: Frame }) {
   const returnAt = returnToShow?.at ?? null;
   const backLabel = `Back to the show${returnAt === null ? "" : ` at ${clock(returnAt)}`}`;
 
+  const tag = framed ? "Live app · yours now" : realShown && !titled ? "Live app · click to try" : null;
+
   return (
-    <BrowserFrame address={address}>
+    <BrowserFrame address={address} tag={tag}>
       <div
         ref={surface}
         className="live-surface"

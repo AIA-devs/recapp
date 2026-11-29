@@ -4,6 +4,7 @@ import { INTRO_FADE_MS } from "../../../src/player/intro.js";
 import type { OutroView } from "../../../src/player/outro.js";
 import { keepFocus } from "./focus";
 import { only, Pieces } from "./Intro";
+import { StageMic } from "../voice/MicButton";
 
 export function OutroScreen({ view, onToggle, onClose, onReplay, asks = null }: { view: OutroView; onToggle: () => void; onClose: () => void; onReplay: () => void; asks?: ReactNode }) {
   const last = useRef(view);
@@ -40,7 +41,12 @@ export function OutroScreen({ view, onToggle, onClose, onReplay, asks = null }: 
           Replay
         </button>
       )}
-      {shown.ended && asks !== null && <div className="outro-about">{asks}</div>}
+      {shown.ended && asks !== null && (
+        <div className="outro-about">
+          {shown.mic && <StageMic />}
+          {asks}
+        </div>
+      )}
     </section>,
     document.body,
   );

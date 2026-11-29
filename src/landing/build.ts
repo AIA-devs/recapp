@@ -13,11 +13,19 @@ function rewriteOf(raw: string): Rewrite {
   return { source: raw.slice(0, split), destination: raw.slice(split + 1) };
 }
 
+function alsoOf(raw: string): { home: string; recapId: string | null } {
+  const split = raw.lastIndexOf(":");
+  const id = split > 0 ? raw.slice(split + 1) : "";
+  if (/^[a-f0-9]{8}$/.test(id)) return { home: resolve(raw.slice(0, split)), recapId: id };
+  return { home: resolve(raw), recapId: null };
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
       home: { type: "string" },
       recap: { type: "string" },
+      also: { type: "string", multiple: true, default: [] },
       "no-functions": { type: "boolean", default: false },
       knowledge: { type: "string", multiple: true, default: [] },
       project: { type: "string" },
@@ -30,6 +38,7 @@ async function main(): Promise<void> {
   const built = await buildSite({
     home: resolve(values.home),
     recapId: values.recap ?? null,
+    also: values.also.map(alsoOf),
     repoRoot: ROOT,
     project: values.project ?? null,
     product: values.product ? { folder: resolve(values.product), storage: values["product-storage"] ?? null, rewrites: values["product-rewrite"].map(rewriteOf) } : null,
@@ -37,7 +46,7 @@ async function main(): Promise<void> {
   });
   const functions = built.functions.length > 0 ? built.functions.map((file) => relative(ROOT, resolve(ROOT, file))).join(", ") : "not built";
   const product = built.pages > 0 ? `the product's ${built.pages} pages with the driver in landing/product` : "no live product";
-  console.log(`Landing built for recap ${built.recapId}: ${built.snapshots} snapshots, ${built.recordings} recordings, ${built.bridge} lines back to the show, ${built.own} of the agent's own lines; functions ${functions}; ${product}.`);
+  console.log(`Landing built for recap ${built.recapId}${built.also.length > 0 ? ` and ${built.also.join(", ")}` : ""}: ${built.snapshots} snapshots, ${built.recordings} recordings, ${built.bridge} lines back to the show, ${built.own} of the agent's own lines; functions ${functions}; ${product}.`);
   if (built.unspoken.length > 0) {
     const characters = built.unspoken.reduce((sum, text) => sum + text.length, 0);
     console.warn(`${built.unspoken.length} of the agent's own lines have no recording and show as text only (${characters} characters). Run "recapp narrate ${built.recapId}" on this home with the voice set up, then build again.`);

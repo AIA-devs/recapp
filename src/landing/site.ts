@@ -44,9 +44,15 @@ export interface ProductOptions {
   rewrites?: Rewrite[];
 }
 
+export interface ExtraRecap {
+  home: string;
+  recapId?: string | null;
+}
+
 export interface SiteOptions {
   home: string;
   recapId?: string | null;
+  also?: ExtraRecap[];
   repoRoot: string;
   web?: (repoRoot: string, env: Record<string, string>) => Promise<void>;
   functions?: BuildFunctions | null;
@@ -56,6 +62,7 @@ export interface SiteOptions {
 
 export interface Built {
   recapId: string;
+  also: string[];
   snapshots: number;
   recordings: number;
   bridge: number;
@@ -228,30 +235,59 @@ async function placeProduct(product: ProductOptions, to: string): Promise<number
   return pages;
 }
 
-export async function buildSite(options: SiteOptions): Promise<Built> {
-  const { home, repoRoot } = options;
-  const recapId = options.recapId ?? (await tourRecapId(home));
+interface RecapFiles {
+  recap: ReadyRecap;
+  data: string;
+  copies: Copied[];
+  snapshots: string[];
+  recordings: string[];
+  bridge: SpokenPart[];
+  own: OwnLines;
+}
+
+async function recapFiles(home: string, recapId: string, demo: string, library: string | null): Promise<RecapFiles> {
   if (!RECAP_ID.test(recapId)) throw new SiteError(`${JSON.stringify(recapId)} is not a recap id`);
   const recap = await readRecap(home, recapId);
-  const landing = join(repoRoot, LANDING_FOLDER);
-  const demo = join(landing, DEMO_FOLDER);
   const data = join(demo, DATA_FOLDER, recapId);
   const recapDir = join(home, "recaps", recapId);
-
-  const library = join(repoRoot, "visuals", "dist", "visuals.js");
   const snapshots = imageFiles(recap.snapshots).map((file) => safeName(file, "a snapshot"));
   const recordings = recordingFiles(recap.timeline).map((file) => safeName(file, "a recording"));
   const bridge = await bridgeLines(home, recap);
   const own = await ownLines(home, recap);
   const voices = [...new Set([...recordings, ...[...bridge, ...own.thinking, ...own.guide].map((line) => safeName(line.file, "a recording"))])];
   const copies: Copied[] = [
-    { from: library, to: join(demo, LIBRARY_PATH) },
+    ...(library ? [{ from: library, to: join(demo, LIBRARY_PATH) }] : []),
     ...snapshots.map((file) => ({ from: join(recapDir, SNAPSHOTS_FOLDER, file), to: join(data, SNAPSHOTS_FOLDER, file) })),
     ...voices.map((file) => ({ from: join(home, CACHE_FOLDER, file), to: join(data, VOICE_FOLDER, file) })),
   ];
   const missing: string[] = [];
   for (const { from } of copies) if (!(await present(from))) missing.push(from);
-  if (missing.length > 0) throw new SiteError(`Files the show uses are missing:\n${missing.map((path) => `  ${path}`).join("\n")}`);
+  if (missing.length > 0) throw new SiteError(`Files the show of ${recapId} uses are missing:\n${missing.map((path) => `  ${path}`).join("\n")}`);
+  return { recap, data, copies, snapshots, recordings, bridge, own };
+}
+
+async function writeRecap(files: RecapFiles, project: string | null | undefined): Promise<void> {
+  const { recap, data } = files;
+  const name = project?.trim() || basename(recap.session.cwd);
+  const view: RecapView = { ...recap, session: { ...recap.session, sessionId: "", cwd: name }, status: "ready" };
+  await writeFile(join(data, RECAP_FILE), `${JSON.stringify(view, null, 2)}\n`);
+  await writeFile(join(data, BRIDGE_FILE), `${JSON.stringify({ lines: files.bridge }, null, 2)}\n`);
+  await writeFile(join(data, LINES_FILE), `${JSON.stringify({ thinking: files.own.thinking, guide: files.own.guide }, null, 2)}\n`);
+}
+
+export async function buildSite(options: SiteOptions): Promise<Built> {
+  const { home, repoRoot } = options;
+  const recapId = options.recapId ?? (await tourRecapId(home));
+  const landing = join(repoRoot, LANDING_FOLDER);
+  const demo = join(landing, DEMO_FOLDER);
+  const library = join(repoRoot, "visuals", "dist", "visuals.js");
+  const main = await recapFiles(home, recapId, demo, library);
+  const extras: RecapFiles[] = [];
+  for (const extra of options.also ?? []) {
+    const id = extra.recapId ?? (await tourRecapId(extra.home));
+    if (id === recapId || extras.some((files) => files.recap.id === id)) continue;
+    extras.push(await recapFiles(extra.home, id, demo, null));
+  }
   const product = options.product ?? null;
   if (product && !(await present(join(product.folder, "index.html")))) throw new SiteError(`The product folder ${product.folder} has no index.html`);
   for (const rewrite of product?.rewrites ?? []) {
@@ -262,15 +298,14 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
   await rm(join(landing, PRODUCT_FOLDER), { recursive: true, force: true });
   if (options.functions) await rm(join(landing, FUNCTIONS_FOLDER), { recursive: true, force: true });
   await (options.web ?? viteBuild)(repoRoot, { VITE_RECAPP_PRODUCT: product ? PRODUCT_PATH : "" });
-  await copyAll(copies);
+  for (const files of [main, ...extras]) {
+    await copyAll(files.copies);
+    await writeRecap(files, options.project);
+  }
   const pages = product ? await placeProduct(product, join(landing, PRODUCT_FOLDER)) : 0;
-  const project = options.project?.trim() || basename(recap.session.cwd);
-  const view: RecapView = { ...recap, session: { ...recap.session, sessionId: "", cwd: project }, status: "ready" };
-  await writeFile(join(data, RECAP_FILE), `${JSON.stringify(view, null, 2)}\n`);
-  await writeFile(join(data, BRIDGE_FILE), `${JSON.stringify({ lines: bridge }, null, 2)}\n`);
-  await writeFile(join(data, LINES_FILE), `${JSON.stringify({ thinking: own.thinking, guide: own.guide }, null, 2)}\n`);
   const functions = options.functions ? await options.functions({ home, recapId, repoRoot, outDir: join(landing, FUNCTIONS_FOLDER) }) : [];
   await writeFile(join(landing, "vercel.json"), `${JSON.stringify(vercelConfig(product?.rewrites), null, 2)}\n`);
   await writeFile(join(landing, "config.js"), landingConfig(recapId));
-  return { recapId, snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, own: own.thinking.length + own.guide.length, unspoken: own.missing, functions, pages };
+  const { snapshots, recordings, bridge, own } = main;
+  return { recapId, also: extras.map((files) => files.recap.id), snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, own: own.thinking.length + own.guide.length, unspoken: own.missing, functions, pages };
 }

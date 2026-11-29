@@ -1,0 +1,896 @@
+{
+  "language": "English",
+  "requests": [
+    "Hi! This is the support inbox we use at Hollow Oak Coffee. With twenty-something tickets it was fine, but we get more every week, and scrolling the whole list to find one is getting old. Could you add search and filters to the inbox? Search should find a ticket by its subject, the customer's name or email, or anything written in the conversation. Status as tabs above the list (All, Open, Pending, Solved) with how many tickets are in each, and priority as a dropdown next to the search. The counts should follow the search and the priority: if I search for \"refund\", the tabs should tell me how many refund tickets are open, pending and solved. Do the filtering on the server, not in the browser, the list will only get longer. And keep the search and the filters in the address, so I can send a teammate a link to exactly what I'm looking at, and reloading or going back doesn't lose it. If nothing matches, say so and offer a way to clear the filters. No new libraries, keep it as simple as the rest of the code, and please check that it actually works before you tell me it's done.",
+    "Great, that's already much better. Next thing: right now nobody knows whose ticket is whose. On the ticket page, let us assign the ticket to someone on the team, or leave it unassigned. In the inbox, show who has each ticket, initials are fine. And give me a quick way to see only my tickets: \"Mine\" and \"Unassigned\" views with counts, like the status tabs, that work together with the search and the other filters and are kept in the address too. Save the assignment on the server, and refuse anyone who isn't on the team. Tickets someone on the team has already answered should start assigned to whoever answered last, the rest unassigned, and npm run reset should put it back that way. Check it, and don't leave the server running.",
+    "Last one, and it's mostly on the server. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. I want the inbox to show when we've broken that promise. A ticket is overdue when it's open, the last message in it is from the customer, and they've been waiting longer than the limit for its priority, counted from that last message. Work it out on the server every time the list is asked for, don't store it, so it's always right. In the list, mark overdue tickets with how long the customer has been waiting, put them at the top, and add an \"Overdue\" filter with a count like the others. Once we reply, the mark should go away on its own. Check it with curl against the seed data, and don't leave the server running."
+  ],
+  "knowledge": [
+    "landing/demos/support-inbox/knowledge.md",
+    "landing/demos/support-inbox/recapp.md"
+  ],
+  "product": {
+    "start": "cd landing/demos/support-inbox/app && node reset.js && HOST=127.0.0.1 node server.js",
+    "url": "http://127.0.0.1:4860/",
+    "portEnv": "PORT"
+  },
+  "brief": {
+    "title": "Hollow Oak support inbox: search, filters, assignment and overdue marks",
+    "summary": "The inbox now has server-side search, status tabs with counts and a priority dropdown, all kept in the address. Tickets can be assigned to someone on the team, with an Owner column and Mine and Unassigned views. Overdue tickets are worked out on the server, marked with how long the customer has waited, sorted to the top and filterable. Everything was tested through the server with curl against the seed data; no page was opened in a browser during the thread. Nothing is committed.",
+    "items": [
+      {
+        "request": "Search by subject, customer name or email and conversation; status tabs (All, Open, Pending, Solved) with counts; a priority dropdown; counts that follow the search and the priority; filtering on the server; search and filters kept in the address; an empty state with a way to clear the filters; no new libraries.",
+        "status": "done",
+        "result": "GET /api/tickets filters on the server by q, status and priority and returns the tickets with the counts. The page has a search box, a priority dropdown and All, Open, Pending, Solved tabs with counts. The filters live in the address, are restored on load and on back and forward, and 'No tickets match these filters.' comes with a Clear filters button. No libraries were added.",
+        "evidence": "Checked with curl on the seed data: 24 tickets (11 open, 6 pending, 7 solved); q=refund gave 3 tickets with 2 open, 0 pending, 1 solved; a name search in any case, the priority filter, an empty result and a bad status (400) were checked too. Status combined with q or priority was not run with curl. No page was opened in a browser."
+      },
+      {
+        "request": "Assign a ticket to someone on the team or leave it unassigned on the ticket page; owner initials in the inbox; Mine and Unassigned views with counts that work with the other filters and are kept in the address; saved on the server; anyone not on the team refused; answered tickets start with whoever on the team answered last, the rest unassigned, and npm run reset restores that.",
+        "status": "done",
+        "result": "The ticket page has an Assignee dropdown that saves at once and shows 'Saved'. The inbox has an Owner column with initials and All tickets, Mine and Unassigned tabs with counts, kept in the address as view=. The server refuses anyone not on the team with a 400. The starting owners come from the last team reply, and npm run reset puts them back.",
+        "evidence": "Checked with curl after a reset: 3 mine, 10 unassigned. Assigning to maya worked; mallory, customer or a number gave 400, and an unknown ticket 404. The test found a bug where an unassign was undone on the next load; it was fixed, and unassigning and the reset were checked again. An old data file without assignees was not tested. No page was opened in a browser."
+      },
+      {
+        "request": "Overdue tickets, worked out on the server on every list request and never stored: open, the customer wrote last, and waiting longer than 1 hour (urgent), 4 hours (high), a day (normal) or two days (low) since that message. Marked with how long the customer has waited, sorted to the top, with an Overdue filter and count; the mark goes away once the team replies; checked with curl against the seed data.",
+        "status": "partly_done",
+        "result": "The server works out overdue and the waiting time for each ticket on every request and stores nothing. Overdue tickets come first, the longest wait at the top. The row gets a red badge such as 'Overdue · waiting 6 h' and a faint tint. An Overdue toggle with a count is kept in the address as overdue=1, and the other counts follow it.",
+        "evidence": "Curl on the seed data gave exactly 5 overdue tickets (#1038, #1041, #1045, #1050, #1048), each checked by hand against the limits. Combined filters worked, and overdue=yes gave 400. A reply to #1048 cleared it, and the count went from 5 to 4. Exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue were not tested, and no page was opened in a browser."
+      }
+    ],
+    "decisions": [
+      {
+        "decision": "Search words are combined with AND: every word must appear somewhere in the ticket.",
+        "reason": "Typing more words narrows the results. It was not specified."
+      },
+      {
+        "decision": "Each group of tabs is counted with every filter except its own.",
+        "reason": "Each tab then shows how many tickets it would list, as asked for the status tabs."
+      },
+      {
+        "decision": "Overdue tickets are sorted longest wait first; the rest by latest activity.",
+        "reason": "The worst case goes at the top. The order inside the overdue group was not specified."
+      },
+      {
+        "decision": "Overdue is a toggle that a second press turns off, and exactly at the limit still counts as on time.",
+        "reason": "It is a flag rather than a choice between options, and 'longer than the limit' was read literally."
+      },
+      {
+        "decision": "A stored data file without assignees gets the starting owners on first read, and an empty assignee is kept as a deliberate unassign.",
+        "reason": "Old data behaves like a reset, and an unassign must not be undone."
+      },
+      {
+        "decision": "The old '… N open' summary line became 'N tickets' or 'N tickets found'.",
+        "reason": "The Open tab now shows that number."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Is anything committed?",
+        "answer": "No. All three changes are uncommitted in the working tree."
+      },
+      {
+        "question": "Does 'Mine' mean Maya?",
+        "answer": "Yes. The current user is Maya Ortiz in the seed data, and there is no login."
+      },
+      {
+        "question": "Do overdue marks update by themselves while the page is open?",
+        "answer": "No. They are worked out each time the list is asked for, so reload or change a filter."
+      },
+      {
+        "question": "Does replying change the assignee?",
+        "answer": "No. Only the starting owner comes from the last team reply."
+      }
+    ],
+    "risks": [
+      "No page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the address and back button behaviour were not seen.",
+      "Overdue exactly at the limit and a low-priority ticket going overdue were not tested.",
+      "Status combined with search or priority was not run with curl, although the code applies them together.",
+      "An old data file without the assignee field was not tested.",
+      "Nothing is committed, and the data file was put back to the seed at the end."
+    ],
+    "install": "",
+    "notes": "Node 20 or newer, no dependencies. The tickets are in data/inbox.json, created from seed.json with the times moved so the seed's moment is now; npm run reset puts it back, starting owners included."
+  },
+  "points": [
+    {
+      "title": "Ask me anything",
+      "beats": [
+        {
+          "say": "Ask me anything about recapp.",
+          "outro": true,
+          "mic": true
+        }
+      ]
+    },
+    {
+      "title": "What is this?",
+      "ask": "What is this?",
+      "also": [
+        "what is it",
+        "what is recapp",
+        "whats this",
+        "what does it do",
+        "what is this thing"
+      ],
+      "beats": [
+        {
+          "say": "I'm recapp. When a coding agent finishes a big task, I walk you through what it built: on the real app, by voice."
+        },
+        {
+          "goto": "/",
+          "text": "Like this support inbox. Claude Code built its search, owners and overdue marks in five minutes."
+        },
+        {
+          "say": "Ask me how it works, or click the app yourself."
+        }
+      ]
+    },
+    {
+      "title": "Is this a video?",
+      "ask": "Is this a video?",
+      "then": "wait",
+      "also": [
+        "is it a video",
+        "is this real",
+        "is it real",
+        "is this live",
+        "is it live",
+        "is this a recording",
+        "is it a recording",
+        "video"
+      ],
+      "beats": [
+        {
+          "goto": "/",
+          "text": "No. This is the real app, running in your browser right now."
+        },
+        {
+          "fill": {
+            "placeholder": "Search subject, customer or conversation"
+          },
+          "value": "decaf",
+          "text": "Watch: I search for decaf."
+        },
+        {
+          "say": "Your turn: click a ticket. The app is yours until you press play."
+        }
+      ]
+    },
+    {
+      "title": "How does it work?",
+      "ask": "How does it work?",
+      "also": [
+        "how does this work",
+        "how it works",
+        "how does recapp work",
+        "how did you make this"
+      ],
+      "visual": {
+        "template": "flow",
+        "data": {
+          "id": "this-recap",
+          "title": "How this recap was made",
+          "summary": "What happened for this very recap: your three messages, the Claude Code thread, the copy of the agent, the brief, the show on the real app, and the changes that go back.",
+          "direction": "right",
+          "nodes": [
+            {
+              "id": "you",
+              "kind": "user",
+              "label": "You",
+              "sublabel": "three messages",
+              "note": "1. Search and filters for the inbox. 2. Assign tickets to someone on the team, with Mine and Unassigned views. 3. Mark tickets whose promised answer time has passed."
+            },
+            {
+              "id": "thread",
+              "kind": "agent",
+              "label": "Claude Code thread",
+              "sublabel": "5 minutes of work",
+              "note": "The real, unedited thread: three messages and the agent's work after each, in just under five minutes. It checked everything with curl and never opened a page in a browser."
+            },
+            {
+              "id": "copy",
+              "kind": "agent",
+              "label": "A copy of the agent",
+              "sublabel": "reads the whole thread",
+              "note": "When you type /recapp, recapp forks the same Claude Code session. Your thread is not touched, and the copy holds the whole conversation."
+            },
+            {
+              "id": "brief",
+              "kind": "file",
+              "label": "The brief",
+              "sublabel": "2 done, 1 partly",
+              "note": "Each of your requests with its status and how it was checked, the decisions made without asking you, and the risks.",
+              "inside": {
+                "direction": "down",
+                "nodes": [
+                  {
+                    "id": "b-search",
+                    "kind": "generic",
+                    "label": "Search and filters",
+                    "sublabel": "Done",
+                    "note": "Search, status tabs with counts and a priority dropdown, filtered on the server and kept in the address. Checked with curl on the seed data."
+                  },
+                  {
+                    "id": "b-assign",
+                    "kind": "generic",
+                    "label": "Assignment",
+                    "sublabel": "Done",
+                    "note": "An Assignee dropdown, an Owner column, Mine and Unassigned views. A bug that undid an unassign was found and fixed."
+                  },
+                  {
+                    "id": "b-overdue",
+                    "kind": "generic",
+                    "label": "Overdue marks",
+                    "sublabel": "Partly done",
+                    "note": "Overdue worked out on the server, a red badge with the wait, an Overdue filter. A ticket exactly at its limit and a low-priority ticket going overdue were not tested."
+                  }
+                ]
+              }
+            },
+            {
+              "id": "show",
+              "kind": "file",
+              "label": "The show",
+              "sublabel": "4 points, narrated",
+              "note": "Three messages, The real app, How the server does it, Ask me. Each point has narration, steps on the app and, where it helps, a diagram."
+            },
+            {
+              "id": "app",
+              "kind": "client",
+              "label": "Your real app",
+              "sublabel": "running in your browser",
+              "note": "recapp starts the real app and plays the show on it. On this page it runs live in your own browser: click it and it's yours."
+            },
+            {
+              "id": "changes",
+              "kind": "file",
+              "label": "Your changes",
+              "sublabel": "back to the agent",
+              "note": "Say what should change. You review the list and send it, and each change goes to the coding agent that has the context for it."
+            }
+          ],
+          "edges": [
+            {
+              "from": "you",
+              "to": "thread"
+            },
+            {
+              "from": "thread",
+              "to": "copy",
+              "style": "data"
+            },
+            {
+              "from": "copy",
+              "to": "brief"
+            },
+            {
+              "from": "copy",
+              "to": "show"
+            },
+            {
+              "from": "show",
+              "to": "app"
+            },
+            {
+              "from": "app",
+              "to": "changes",
+              "style": "async"
+            },
+            {
+              "from": "changes",
+              "to": "thread",
+              "style": "async"
+            }
+          ]
+        },
+        "steps": [
+          {
+            "focus": [
+              "you",
+              "thread"
+            ],
+            "send": [
+              {
+                "path": [
+                  "you",
+                  "thread"
+                ],
+                "label": "3 messages",
+                "tone": "request"
+              }
+            ],
+            "set": {
+              "thread": {
+                "badge": "5 min"
+              }
+            }
+          },
+          {
+            "focus": [
+              "thread",
+              "copy"
+            ],
+            "send": [
+              {
+                "path": [
+                  "thread",
+                  "copy"
+                ],
+                "label": "/recapp",
+                "tone": "data"
+              }
+            ],
+            "set": {
+              "copy": {
+                "badge": "whole thread"
+              }
+            }
+          },
+          {
+            "open": "brief",
+            "focus": [
+              "b-search",
+              "b-assign",
+              "b-overdue"
+            ],
+            "set": {
+              "b-search": {
+                "status": "ok"
+              },
+              "b-assign": {
+                "status": "ok"
+              },
+              "b-overdue": {
+                "status": "error"
+              }
+            }
+          },
+          {
+            "camera": [
+              "b-overdue"
+            ],
+            "focus": [
+              "b-overdue"
+            ],
+            "callout": [
+              {
+                "at": "b-overdue",
+                "text": "Not tested: a ticket exactly at its limit"
+              }
+            ]
+          },
+          {
+            "open": null,
+            "camera": "all",
+            "focus": [
+              "show",
+              "app"
+            ],
+            "send": [
+              {
+                "path": [
+                  "copy",
+                  "show"
+                ],
+                "label": "4 points",
+                "tone": "data"
+              },
+              {
+                "path": [
+                  "show",
+                  "app"
+                ],
+                "label": "plays on",
+                "tone": "event"
+              }
+            ]
+          },
+          {
+            "focus": [
+              "changes",
+              "thread"
+            ],
+            "send": [
+              {
+                "path": [
+                  "app",
+                  "changes"
+                ],
+                "label": "make it orange",
+                "tone": "request"
+              },
+              {
+                "path": [
+                  "changes",
+                  "thread"
+                ],
+                "label": "sent back",
+                "tone": "event"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "show": 0,
+          "text": "You sent Claude Code three messages, and it worked on them for five minutes."
+        },
+        {
+          "show": 1,
+          "text": "When you typed /recapp, a copy of that agent read the whole thread."
+        },
+        {
+          "show": 2,
+          "text": "It wrote the brief: two requests done, one partly done."
+        },
+        {
+          "show": 3,
+          "text": "Partly, because a ticket exactly at its limit was never tested."
+        },
+        {
+          "show": 4,
+          "text": "Then it wrote the show and played it on your real app."
+        },
+        {
+          "show": 5,
+          "text": "And what you ask to change goes back to the agent that built it."
+        },
+        {
+          "say": "Click any box to look inside."
+        }
+      ]
+    },
+    {
+      "title": "Who is it for?",
+      "ask": "Who is it for?",
+      "also": [
+        "who is this for",
+        "who needs it",
+        "who needs this",
+        "who would use it",
+        "who would use this",
+        "who uses it"
+      ],
+      "visual": {
+        "template": "table",
+        "data": {
+          "id": "three-messages",
+          "title": "You sent three messages",
+          "summary": "The three messages sent to Claude Code, what came back for each, and the status the brief gives it.",
+          "tables": [
+            {
+              "id": "requests",
+              "label": "Your requests",
+              "columns": [
+                {
+                  "id": "asked",
+                  "label": "You asked"
+                },
+                {
+                  "id": "got",
+                  "label": "What came back"
+                },
+                {
+                  "id": "status",
+                  "label": "Status"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "search",
+                  "cells": {
+                    "asked": "Search and filters",
+                    "got": "Server-side, kept in URL"
+                  },
+                  "note": "Message 1. Search, status tabs with counts and a priority dropdown, filtered on the server and kept in the address. Done: checked with curl against the seed data."
+                },
+                {
+                  "id": "assign",
+                  "cells": {
+                    "asked": "Whose ticket is whose",
+                    "got": "Owner column, Mine view"
+                  },
+                  "note": "Message 2. An Assignee dropdown, an Owner column with initials, Mine and Unassigned views with counts. Done: checked with curl; a bug that undid an unassign was found and fixed."
+                },
+                {
+                  "id": "overdue",
+                  "cells": {
+                    "asked": "Flag broken promises",
+                    "got": "Overdue badge and filter"
+                  },
+                  "note": "Message 3. Overdue worked out on the server, a red badge with the wait, overdue first, an Overdue filter. Partly done: the exact limits and a low-priority ticket going overdue were not tested."
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "apply": [
+              {
+                "table": "requests",
+                "update": "search",
+                "cells": {
+                  "status": "Done"
+                }
+              },
+              {
+                "table": "requests",
+                "update": "assign",
+                "cells": {
+                  "status": "Done"
+                }
+              },
+              {
+                "table": "requests",
+                "update": "overdue",
+                "cells": {
+                  "status": "Partly done"
+                }
+              }
+            ],
+            "focus": [
+              "requests.status"
+            ],
+            "callout": [
+              {
+                "at": "requests.status",
+                "text": "No code to read"
+              }
+            ]
+          },
+          {
+            "focus": [
+              "requests#overdue"
+            ],
+            "callout": [
+              {
+                "at": "requests#overdue",
+                "text": "Not tested: a ticket exactly at its limit"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "say": "For anyone who gives Claude Code big tasks and gets pages of text back."
+        },
+        {
+          "show": 0,
+          "text": "A founder or a designer sees what's done and what wasn't checked, without reading code."
+        },
+        {
+          "show": 1,
+          "text": "A developer gets the evidence, and can go inside every part."
+        }
+      ]
+    },
+    {
+      "title": "Can I talk to it?",
+      "ask": "Can I talk to it?",
+      "also": [
+        "can i talk to you",
+        "can i ask questions",
+        "can i ask it questions",
+        "does it have voice",
+        "can i speak to it"
+      ],
+      "beats": [
+        {
+          "goto": "/",
+          "text": "Yes. Press the microphone, or type, and ask about anything on screen."
+        },
+        {
+          "say": "Or ask me to do something, like: open Priya's ticket.",
+          "mic": true
+        },
+        {
+          "click": {
+            "role": "link",
+            "name": "#1054 Charged twice for my November box"
+          },
+          "text": "Done, right here on the real app."
+        }
+      ]
+    },
+    {
+      "title": "What if I want a change?",
+      "ask": "What if I want a change?",
+      "also": [
+        "can i change something",
+        "what if i want something changed",
+        "how do i change it",
+        "can it fix things",
+        "what happens to changes"
+      ],
+      "beats": [
+        {
+          "goto": "/",
+          "text": "Just say it. For example: make the overdue badge orange."
+        },
+        {
+          "hover": {
+            "css": ".overdue-badge"
+          },
+          "text": "I note the change, with this moment and a picture."
+        },
+        {
+          "say": "You send the list, and each change goes back to the agent that built it, with the whole thread."
+        }
+      ]
+    },
+    {
+      "title": "How do I get it?",
+      "ask": "How do I get it?",
+      "then": "install",
+      "also": [
+        "how do i install it",
+        "where can i get it",
+        "how do i try it",
+        "how can i try it",
+        "how do i use it",
+        "install"
+      ],
+      "beats": [
+        {
+          "say": "Install recapp from GitHub. It runs on your machine, with your own Claude Code."
+        },
+        {
+          "say": "When Claude Code finishes a big task, type /recapp in the same chat."
+        },
+        {
+          "say": "Here's the install button."
+        }
+      ]
+    },
+    {
+      "title": "What does it cost?",
+      "ask": "What does it cost?",
+      "also": [
+        "how much does it cost",
+        "is it free",
+        "whats the price",
+        "what is the price",
+        "how much is it",
+        "price"
+      ],
+      "visual": {
+        "template": "table",
+        "data": {
+          "id": "what-you-pay",
+          "title": "What you pay for",
+          "summary": "What running recapp costs: recapp itself, the copy of the agent and the voice.",
+          "tables": [
+            {
+              "id": "costs",
+              "label": "Costs",
+              "columns": [
+                {
+                  "id": "part",
+                  "label": "Part"
+                },
+                {
+                  "id": "paid",
+                  "label": "Paid with"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "recapp",
+                  "cells": {
+                    "part": "recapp itself",
+                    "paid": "Free for now"
+                  },
+                  "note": "recapp is free for now and has no paid plans."
+                },
+                {
+                  "id": "copy",
+                  "cells": {
+                    "part": "The copy of the agent",
+                    "paid": "Your own Claude Code"
+                  },
+                  "note": "The copy that prepares the recap and answers is Claude Code, on the same account your thread uses."
+                },
+                {
+                  "id": "voice",
+                  "cells": {
+                    "part": "The voice",
+                    "paid": "Your ElevenLabs key"
+                  },
+                  "note": "Optional. Without a key the show plays with subtitles and you type your questions."
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "focus": [
+              "costs#recapp"
+            ]
+          },
+          {
+            "focus": [
+              "costs#copy",
+              "costs#voice"
+            ],
+            "callout": [
+              {
+                "at": "costs#voice",
+                "text": "Optional: subtitles work without it"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "show": 0,
+          "text": "recapp itself is free for now."
+        },
+        {
+          "show": 1,
+          "text": "The copy of the agent runs on your own Claude Code, and the voice on your own ElevenLabs key."
+        }
+      ]
+    },
+    {
+      "title": "How will you make money?",
+      "ask": "How will you make money?",
+      "also": [
+        "how do you make money",
+        "whats the business model",
+        "what is the business model",
+        "business model",
+        "how will it make money"
+      ],
+      "visual": {
+        "template": "table",
+        "data": {
+          "id": "ways-to-sell",
+          "title": "Ways to sell it later",
+          "summary": "recapp is free for now. Three possible ways to sell it later; none is built or decided.",
+          "tables": [
+            {
+              "id": "ways",
+              "label": "Ways to sell it",
+              "columns": [
+                {
+                  "id": "way",
+                  "label": "Way"
+                },
+                {
+                  "id": "who",
+                  "label": "Who pays"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "hosted",
+                  "cells": {
+                    "way": "A hosted version",
+                    "who": "Teams that don't want to run it"
+                  },
+                  "note": "Possible, not built."
+                },
+                {
+                  "id": "link",
+                  "cells": {
+                    "way": "A recap link instead of a report",
+                    "who": "Agencies, for their clients"
+                  },
+                  "note": "An agency sends its client a recap of the work instead of a written report. Possible, not built."
+                },
+                {
+                  "id": "cloud",
+                  "cells": {
+                    "way": "In a company's own cloud",
+                    "who": "Companies that keep code in-house"
+                  },
+                  "note": "Possible, not built."
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "focus": [
+              "ways#hosted"
+            ]
+          },
+          {
+            "focus": [
+              "ways#link"
+            ],
+            "callout": [
+              {
+                "at": "ways#link",
+                "text": "Sent instead of a report"
+              }
+            ]
+          },
+          {
+            "focus": [
+              "ways#cloud"
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "say": "It's free for now. Later, there are a few ways to sell it."
+        },
+        {
+          "show": 0,
+          "text": "A hosted version, for teams that don't want to run it themselves."
+        },
+        {
+          "show": 1,
+          "text": "A recap link that an agency sends its client, instead of a report."
+        },
+        {
+          "show": 2,
+          "text": "Or a version that runs in a company's own cloud."
+        }
+      ]
+    },
+    {
+      "title": "Why now?",
+      "ask": "Why now?",
+      "also": [
+        "why is this needed now",
+        "why now",
+        "why does this matter"
+      ],
+      "beats": [
+        {
+          "say": "Agents now start more than forty percent of pull requests on GitHub."
+        },
+        {
+          "say": "Someone has to understand all that work. Today they ask the agent to explain, again and again."
+        }
+      ]
+    },
+    {
+      "title": "Who else does this?",
+      "ask": "Who else does this?",
+      "also": [
+        "who are your competitors",
+        "competitors",
+        "what about competitors",
+        "isnt there something like this already"
+      ],
+      "beats": [
+        {
+          "say": "Agent managers watch agents while they run. I come after the agent has finished."
+        },
+        {
+          "say": "I explain the finished work on the real app, and take your corrections back to the agent."
+        }
+      ]
+    },
+    {
+      "title": "Does my code leave my machine?",
+      "ask": "Does my code leave my machine?",
+      "also": [
+        "is my code safe",
+        "where does my code go",
+        "is it local",
+        "does it run locally",
+        "what leaves my machine",
+        "privacy"
+      ],
+      "beats": [
+        {
+          "say": "recapp runs on your machine, and your recaps stay in a folder there."
+        },
+        {
+          "say": "Your thread goes to Anthropic, as it already does with Claude Code, and the narration to ElevenLabs. Nothing else goes anywhere."
+        }
+      ]
+    }
+  ]
+}

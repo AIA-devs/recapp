@@ -6,12 +6,18 @@ export interface Answer {
   ask: string;
   also: string[];
   then: AnswerEnd;
+  chapter?: true;
 }
 
 export type DockMode = "hidden" | "offer" | "answering" | "held";
 
 export function answersOf(points: readonly Point[]): Answer[] {
-  return points.flatMap((point, pointIndex) => (point.ask === undefined ? [] : [{ pointIndex, ask: point.ask, also: point.also ?? [], then: point.then ?? "back" }]));
+  const chapters = points.flatMap((point, pointIndex): Answer[] => {
+    const asked = point.ask === undefined ? point.beats.find((beat) => beat.asked) : undefined;
+    return asked ? [{ pointIndex, ask: asked.text, also: [], then: "back", chapter: true }] : [];
+  });
+  const prepared = points.flatMap((point, pointIndex): Answer[] => (point.ask === undefined ? [] : [{ pointIndex, ask: point.ask, also: point.also ?? [], then: point.then ?? "back" }]));
+  return [...chapters, ...prepared];
 }
 
 function plain(text: string): string {

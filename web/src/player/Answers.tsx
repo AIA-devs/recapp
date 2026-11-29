@@ -34,13 +34,28 @@ export function useAnswer(): (answer: Answer) => void {
       controls.pointer.clear();
       controls.stage.set(null);
       point?.forget();
-      controls.player.answer(answer.pointIndex, { wait: answer.then === "wait" });
+      if (answer.chapter) controls.player.playPoint(answer.pointIndex);
+      else controls.player.answer(answer.pointIndex, { wait: answer.then === "wait" });
     },
     [controls, point, voice],
   );
 }
 
-export function AskChips({ answers, onPick, onOwn, asking = null, label = "Ask recapp about recapp" }: { answers: readonly Answer[]; onPick: (answer: Answer) => void; onOwn?: () => void; asking?: string | null; label?: string }) {
+export function AskChips({
+  answers,
+  onPick,
+  onOwn,
+  onInstall,
+  asking = null,
+  label = "Ask recapp about recapp",
+}: {
+  answers: readonly Answer[];
+  onPick: (answer: Answer) => void;
+  onOwn?: () => void;
+  onInstall?: () => void;
+  asking?: string | null;
+  label?: string;
+}) {
   return (
     <div className="about-offer" data-testid="about-chips">
       <span className="about-label">{label}</span>
@@ -74,6 +89,20 @@ export function AskChips({ answers, onPick, onOwn, asking = null, label = "Ask r
           >
             <Icon name="mic" />
             Ask your own
+          </button>
+        )}
+        {onInstall && (
+          <button
+            type="button"
+            className="about-chip about-chip-go"
+            data-testid="about-install"
+            onMouseDown={keepFocus}
+            onClick={(event) => {
+              event.stopPropagation();
+              onInstall();
+            }}
+          >
+            Install recapp
           </button>
         )}
       </div>

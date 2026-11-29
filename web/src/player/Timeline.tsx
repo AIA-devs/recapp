@@ -13,7 +13,7 @@ export function Timeline({ player, time, marks, chapters, current }: { player: P
   const track = useRef<HTMLDivElement>(null);
   const dragging = useRef<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const { duration } = player.timeline;
+  const duration = player.end;
 
   const timeAt = (clientX: number): number => {
     const bounds = track.current?.getBoundingClientRect();

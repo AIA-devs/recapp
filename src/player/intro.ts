@@ -90,7 +90,7 @@ export function introOf(show: Show): Intro | null {
     if (segment.pointIndex !== pointIndex || segment.kind !== "say") return;
     const cues = show.cues.filter((cue) => cue.segmentIndex === segmentIndex && !cue.acting);
     const tokens = cues.flatMap(cueTokens);
-    if (tokens.length > 0) lines.push({ muted: point.beats[segment.beatIndex]?.muted === true, tokens });
+    if (tokens.length > 0) lines.push({ muted: point.beats[segment.beatIndex]?.muted === true || point.beats[segment.beatIndex]?.asked === true, tokens });
   });
   return {
     pointIndex,
