@@ -245,7 +245,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               <NarratedSound player={player} recordings={controls.recordings} state={state} away={away} />
               <TypeQuestion
                 onType={
-                  voice && embed && !onLive && !ended
+                  voice && embed && !ended
                     ? () => {
                         player.pause();
                         voice.openPanel("ask");
