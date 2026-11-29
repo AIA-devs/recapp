@@ -37,6 +37,7 @@ export function turnAt(windows: readonly TurnWindow[], time: number): TurnWindow
 }
 
 export function resumeAfterTurn(windows: readonly TurnWindow[], done: ReadonlySet<string>, time: number): number | null {
+  if (windows.some((candidate) => candidate.turn.free === true && time >= candidate.waitFrom && time < candidate.end)) return time;
   const window = windows.find((candidate) => done.has(candidate.key) && time >= candidate.start && time < candidate.resume);
   return window ? window.resume : null;
 }

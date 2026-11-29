@@ -11,6 +11,8 @@ export interface AskedInTurn {
   key: string;
   text: string;
   spoken: boolean;
+  answer: string;
+  change: boolean;
 }
 
 class TurnHub {

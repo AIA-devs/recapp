@@ -75,10 +75,41 @@ TRIED = {
     "change": "Noted. In your own project, that goes to the agent that built this.",
 }
 
+def short_show():
+    points = [{"title": "What recapp is", "intro": True, "beats": [{"say": line} for line in INTRO]}]
+    points.append({"title": "The real app", "beats": [
+        {"goto": "/", "text": "Here's your inbox."},
+        {"say": "This is the real app, running in your browser. Not a video. You get your turn in a minute."},
+        {"click": {"role": "link", "name": "#1054 Charged twice for my November box"}, "text": "Here's Priya's ticket."},
+        {"say": "She was charged twice, and nobody has it. Give it to Maya: that's you."},
+        {"select": {"label": "Assignee"}, "value": "maya", "text": "I assign it to Maya."},
+        {"click": {"role": "link", "name": "Back to inbox"}, "text": "Back to the inbox,"},
+        {"hover": {"css": ".overdue-badge"}, "text": "Look at the top row."},
+        {"say": "Broken promises come first, with how long the customer has waited."},
+    ]})
+    points.append({"title": "How the server does it", "visual": copy.deepcopy(flow), "beats": [
+        {"say": "When a picture says it better, I draw one."},
+        {"show": 0, "text": "Each filter change is one request, and the server reads the tickets fresh from its file."},
+        {"show": 1, "text": "All the work happens in the list endpoint. Let's look inside."},
+        {"show": 2, "text": "Inside, four steps run on every request. Diagrams open for you too."},
+        {"show": 3, "text": "Overdue is worked out on every request, never stored: open, the customer wrote last, and waiting past the limit for its priority."},
+    ]})
+    points.append({"title": "Your turn", "beats": [
+        {"goto": "/", "text": "Back to your inbox."},
+        {"say": "Your turn. Everything here is live: click the app, ask me anything, or tell me what you'd change.", "turn": {"expect": "ask", "free": True, "hint": "Try any of these", "wait": 45000, "skip": 0, "reacts": ASK, "question": "Why is this ticket on top?", "change": "Make the overdue badge orange", "mark": "a.ticket-row"}},
+        {"say": "That's recapp.", "outro": True},
+    ]})
+    out = dict(base)
+    out["hands"] = {"signs": True, "checklist": ["page", "open", "ask", "change"], "tried": {**TRIED, "change": CHANGE}}
+    out["points"] = points
+    return out
+
+
 variants = {
     "a": show([8000, 9000, 7000, 9000], False, {"signs": True}),
     "b": show([2000, 2000, 2000, 2000], True, {"signs": True}),
     "c": show([2000, 2000, 2000, 2000], True, {"signs": True, "checklist": ["page", "open", "ask", "change"], "tried": TRIED}),
+    "d": short_show(),
 }
 for name, value in variants.items():
     json.dump(value, open(f"landing/demos/hands-on/{name}.json", "w"), indent=2)

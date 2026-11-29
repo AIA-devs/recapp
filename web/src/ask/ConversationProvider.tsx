@@ -411,7 +411,7 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
         asked.current.add(body.id);
         storeAsked(recapId, asked.current);
         turnHub.tried("ask");
-        if (armed) turnHub.asked({ key: armed.key, text: text.trim(), spoken: options.spoken === true });
+        if (armed) turnHub.asked({ key: armed.key, text: text.trim(), spoken: options.spoken === true, answer: armed.answer, change: armed.change });
         return { ok: true, id: body.id };
       }
       if (response.status === 403 && !crossSite(body.error)) deny({ reason: errorOf(body) });

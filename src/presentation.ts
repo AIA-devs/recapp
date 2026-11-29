@@ -16,6 +16,7 @@ export interface Turn {
   place?: string;
   node?: string;
   question?: string;
+  change?: string;
   mark?: string;
   free?: true;
   quiet?: true;

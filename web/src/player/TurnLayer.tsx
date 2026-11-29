@@ -139,16 +139,21 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
     const next = new Set(triedRef.current).add(expect);
     triedRef.current = next;
     setTried(next);
-    const line = settings.tried?.[expect];
-    if (line && !openRef.current && !reactingRef.current && settings.checklist?.includes(expect)) guideRef.current?.sayLine(line, () => {});
+    const line = expect === "page" || expect === "open" ? settings.tried?.[expect] : undefined;
+    const busy = (openRef.current !== null && openRef.current.turn.free !== true) || reactingRef.current !== null;
+    if (line && !busy && settings.checklist?.includes(expect)) guideRef.current?.sayLine(line, () => {});
   };
   const tickRef = useRef(tick);
   tickRef.current = tick;
   const reactingRef = useRef(reacting);
   reactingRef.current = reacting;
 
-  const act = (window: TurnWindow, spoken: boolean) => {
+  const act = (window: TurnWindow, spoken: boolean, answer: string | null = null) => {
     if (doneRef.current.has(window.key) || !controls) return;
+    if (window.turn.free) {
+      if (answer !== null && !spoken) guideRef.current?.sayLine(answer, () => {});
+      return;
+    }
     markDone(window.key, true);
     tickRef.current(window.turn.expect);
     if (spoken) return;
@@ -160,11 +165,7 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
       point?.forget();
       player.playFrom(window.resume);
     };
-    if (window.turn.free) {
-      setReacting((current) => (current === window.key ? null : current));
-      return;
-    }
-    if (guideRef.current) guideRef.current.sayLine(window.turn.reacts, goOn);
+    if (guideRef.current) guideRef.current.sayLine(answer ?? window.turn.reacts, goOn);
     else goOn();
   };
   const actRef = useRef(act);
@@ -186,7 +187,7 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
     setDone(next);
   }, [windows, time]);
 
-  const armedKey = open && (open.turn.expect === "ask" || open.turn.expect === "change") ? open.key : null;
+  const armedKey = open && (open.turn.expect === "ask" || open.turn.expect === "change" || open.turn.free) ? open.key : null;
   useEffect(() => {
     const window = armedKey ? windows.find((candidate) => candidate.key === armedKey) : null;
     turnHub.armed = window ? { key: window.key, answer: window.turn.reacts, change: window.turn.expect === "change", question: window.turn.question ?? null } : null;
@@ -206,7 +207,7 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
 
   const fallback = open && show ? show.timeline.segments.findIndex((segment) => segment.pointIndex === open.pointIndex && segment.beatIndex === open.beatIndex + 1) : -1;
   const ringBox = open && !open.turn.quiet && open.turn.expect === "page" && fallback >= 0 && show ? (show.targets[fallback] ?? null) : null;
-  const ringMark = open && !open.turn.quiet && open.turn.expect === "page" ? (open.turn.mark ?? null) : null;
+  const ringMark = open && !open.turn.quiet && (open.turn.expect === "page" || open.turn.free) ? (open.turn.mark ?? null) : null;
   useEffect(() => {
     turnRing.set(ringBox || ringMark ? { box: ringBox, mark: ringMark } : null);
   }, [ringBox, ringMark]);
@@ -219,7 +220,7 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
       if (!state.control) return;
       tickRef.current("page");
       const window = openRef.current;
-      if (window?.turn.expect === "page" && placeMatches(window.turn, state.place)) actRef.current(window, false);
+      if (window?.turn.expect === "page" && !window.turn.free && placeMatches(window.turn, state.place)) actRef.current(window, false);
     };
     check();
     return engine.embed.subscribe(check);
@@ -242,8 +243,8 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
     const stopAsked = turnHub.onAsked((asked) => {
       const window = windows.find((candidate) => candidate.key === asked.key);
       if (!window) return;
-      if (window.turn.expect === "change") tickRef.current("change");
-      actRef.current(window, asked.spoken);
+      if (asked.change) tickRef.current("change");
+      actRef.current(window, asked.spoken, asked.answer);
     });
     const stopTried = turnHub.onTried((expect) => tickRef.current(expect));
     return () => {
@@ -265,10 +266,14 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   const diagramOpens = settings.signs === true && scene !== null && openable(scene.scene.visual.data) && (open?.turn.expect !== "open" || open.turn.quiet === true);
   const liveSign = settings.signs === true && onPage && (!open || open.turn.quiet === true) && reacting === null;
 
-  const send = async (text: string) => {
+  const send = async (text: string, change = false) => {
     if (!conversation || text.trim() === "") return;
     setProblem(null);
-    const outcome = await conversation.ask(text);
+    const armed = turnHub.armed;
+    if (change && armed) turnHub.armed = { ...armed, change: true, answer: settings.tried?.change ?? armed.answer, question: text };
+    const asking = conversation.ask(text);
+    turnHub.armed = armed;
+    const outcome = await asking;
     if (!outcome.ok) setProblem(outcome.error);
     else setDraft("");
   };
@@ -282,7 +287,8 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
     controls.player.playFrom(open.end);
   };
 
-  const talking = open && (open.turn.expect === "ask" || open.turn.expect === "change");
+  const free = open?.turn.free === true;
+  const talking = open && (open.turn.expect === "ask" || open.turn.expect === "change" || free);
   const left = open ? waitLeft(open, time) : 0;
   const checklist = settings.checklist ?? [];
 
@@ -303,7 +309,7 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
                 className="turn-input"
                 data-testid="turn-input"
                 value={draft}
-                placeholder={open.turn.expect === "ask" ? "Type your question" : "Type what you would change"}
+                placeholder={free ? "Ask anything" : open.turn.expect === "ask" ? "Type your question" : "Type what you would change"}
                 aria-label={open.turn.expect === "ask" ? "Your question" : "What you would change"}
                 onFocus={() => conversation?.begin()}
                 onChange={(event) => setDraft(event.target.value)}
@@ -313,9 +319,15 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
               </button>
             </form>
           )}
+          {free && open.turn.mark && <span className="turn-try">Click any ticket in the app</span>}
           {talking && open.turn.question && (
             <button type="button" className="turn-chip" data-testid="turn-chip" onMouseDown={keepFocus} onClick={() => void send(open.turn.question ?? "")}>
-              {open.turn.expect === "ask" ? `Ask: “${open.turn.question}”` : `Try: “${open.turn.question}”`}
+              {open.turn.expect === "change" && !free ? `Try: “${open.turn.question}”` : `Ask: “${open.turn.question}”`}
+            </button>
+          )}
+          {free && open.turn.change && (
+            <button type="button" className="turn-chip" data-testid="turn-chip-change" onMouseDown={keepFocus} onClick={() => void send(open.turn.change ?? "", true)}>
+              {`Change: “${open.turn.change}”`}
             </button>
           )}
           {talking && <span className="turn-or">or press the microphone below and say it</span>}
@@ -324,16 +336,14 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
               {problem}
             </span>
           )}
-          {!open.turn.free && (
-            <div className="turn-foot">
-              <span className="turn-bar" aria-hidden="true">
-                <span className="turn-bar-left" style={{ transform: `scaleX(${left.toFixed(3)})` }} />
-              </span>
-              <button type="button" className="turn-skip" data-testid="turn-skip" onMouseDown={keepFocus} onClick={doItForMe}>
-                Show me instead
-              </button>
-            </div>
-          )}
+          <div className="turn-foot">
+            <span className="turn-bar" aria-hidden="true">
+              <span className="turn-bar-left" style={{ transform: `scaleX(${left.toFixed(3)})` }} />
+            </span>
+            <button type="button" className="turn-skip" data-testid="turn-skip" onMouseDown={keepFocus} onClick={doItForMe}>
+              {free ? "I'm done" : "Show me instead"}
+            </button>
+          </div>
         </div>
       )}
       {reacting !== null && !open && !windows.find((window) => window.key === reacting)?.turn.quiet && (
@@ -361,14 +371,27 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
       {checklist.length > 0 && (
         <div className="turn-list" data-testid="turn-list" aria-label="Things to try">
           <span className="turn-list-title">Try it yourself</span>
-          {checklist.map((expect) => (
-            <span key={expect} className="turn-list-item" data-done={tried.has(expect) || undefined} data-testid={`try-${expect}`}>
+          {checklist.map((expect) => {
+            const box = (
               <span className="turn-list-box" aria-hidden="true">
                 {tried.has(expect) ? "✓" : ""}
               </span>
-              {EXPECT_LABELS[expect]}
-            </span>
-          ))}
+            );
+            if ((expect === "ask" || expect === "change") && voice) {
+              return (
+                <button type="button" key={expect} className="turn-list-item" data-done={tried.has(expect) || undefined} data-testid={`try-${expect}`} onMouseDown={keepFocus} onClick={() => voice.openPanel("ask")}>
+                  {box}
+                  {EXPECT_LABELS[expect]}
+                </button>
+              );
+            }
+            return (
+              <span key={expect} className="turn-list-item" data-done={tried.has(expect) || undefined} data-testid={`try-${expect}`}>
+                {box}
+                {EXPECT_LABELS[expect]}
+              </span>
+            );
+          })}
         </div>
       )}
     </>

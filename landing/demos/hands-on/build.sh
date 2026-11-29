@@ -23,7 +23,7 @@ for v in "${variants[@]}"; do
 done
 wait
 for v in "${variants[@]}"; do tail -9 "$keep/$v.log" | head -7; done
-for v in a b c d; do
+for v in d c b a; do
   [ -f ".recapp/hands-on-$v/tour.json" ] || continue
   id=$(node -e 'console.log(require(process.argv[1]).recapId)' "$PWD/.recapp/hands-on-$v/tour.json")
   node dist/landing/build.js --home ".recapp/hands-on-$v" --recap "$id" --knowledge landing/demos/support-inbox/knowledge.md --project "Hollow Oak Support" --product landing/demos/support-inbox/static --product-storage hollow-oak: --product-rewrite "/tickets/:id=/ticket.html" 2>&1 | grep -v rolldown
@@ -31,7 +31,7 @@ for v in a b c d; do
   echo "$v $id" >> "$keep/ids"
 done
 for folder in "$keep"/data-*; do cp -r "$folder" "landing/demo/data/${folder##*/data-}"; done
-first=$(head -1 "$keep/ids" | cut -d' ' -f2)
+first=$(tail -1 "$keep/ids" | cut -d' ' -f2)
 node -e 'const fs=require("fs");const f="landing/config.js";fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace(/tourRecapId: "[0-9a-f]{8}"/,`tourRecapId: "${process.argv[1]}"`))' "$first"
 cat "$keep/ids"
 rm -rf "$keep"

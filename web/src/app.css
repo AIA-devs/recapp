@@ -1745,6 +1745,11 @@ pre {
   color: var(--color-on-accent);
 }
 
+.turn-try {
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+}
+
 .turn-or,
 .turn-problem {
   color: var(--color-muted);
@@ -1848,6 +1853,20 @@ pre {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.turn-list-item {
+  cursor: pointer;
+}
+
+button.turn-list-item:hover {
+  color: var(--color-accent);
 }
 
 .turn-list-item[data-done] {
