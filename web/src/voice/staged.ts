@@ -67,6 +67,10 @@ export class StagedSpeech {
     await wait(TRANSCRIBE_MS);
     const state = this.host.getState();
     if (this.turn === staged && state.turn === turn && state.phase === "transcribing") this.host.dispatch({ type: "transcript", turn, text: staged.text });
+    if (this.heard !== null) {
+      this.heard = null;
+      this.host.notify();
+    }
     return true;
   }
 
@@ -84,10 +88,10 @@ export class StagedSpeech {
     }
   }
 
-  stop(): void {
-    if (this.typing !== null || this.heard !== null) {
+  stop(keepHeard = false): void {
+    if (this.typing !== null || (this.heard !== null && !keepHeard)) {
       this.typing = null;
-      this.heard = null;
+      if (!keepHeard) this.heard = null;
       this.host.notify();
     }
     if (this.frame) cancelAnimationFrame(this.frame);
@@ -131,7 +135,8 @@ export class StagedSpeech {
     const audio = clip ? new Audio(recordingUrl(this.host.recapId(), clip.file)) : null;
     const finish = () => {
       if (audio !== null && this.audio !== audio && this.timer === null) return;
-      this.stop();
+      this.heard = text;
+      this.stop(true);
       const state = this.host.getState();
       if (state.turn === turn && state.phase === "hearing") this.host.dispatch({ type: "speechEnd" });
     };

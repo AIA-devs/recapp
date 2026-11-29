@@ -83,13 +83,14 @@ export function StagedViewer() {
   const cues = useMemo<Cue[]>(() => {
     if (!show) return [];
     const found: Cue[] = [];
-    show.timeline.segments.forEach((segment) => {
+    show.timeline.segments.forEach((segment, index) => {
+      const end = show.timeline.segments[index + 1]?.start ?? segment.end;
       const beat = show.points[segment.pointIndex]?.beats[segment.beatIndex];
       if (!beat) return;
       const floor = show.timeline.points[segment.pointIndex]?.start ?? 0;
       const key = `${segment.pointIndex}.${segment.beatIndex}`;
-      if (beat.viewer) found.push({ key: `${key}.viewer`, at: Math.min(segment.end - 120, segment.start + beat.viewer.after), end: segment.end, floor, question: beat.viewer, chips: [] });
-      if (beat.chips && beat.chips.length > 0) found.push({ key: `${key}.chips`, at: Math.max(segment.start, segment.end - 120), end: segment.end, floor, question: null, chips: beat.chips });
+      if (beat.viewer) found.push({ key: `${key}.viewer`, at: Math.min(segment.end - 120, segment.start + beat.viewer.after), end, floor, question: beat.viewer, chips: [] });
+      if (beat.chips && beat.chips.length > 0) found.push({ key: `${key}.chips`, at: Math.max(segment.start, segment.end - 120), end, floor, question: null, chips: beat.chips });
     });
     return found;
   }, [show]);
