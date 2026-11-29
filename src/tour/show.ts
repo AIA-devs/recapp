@@ -126,7 +126,8 @@ function beatsOf(raw: unknown[], where: string): Beat[] {
 }
 
 export function beatOf(raw: unknown, where: string): Beat {
-  return { ...plainBeatOf(raw, where), ...beatCues(record(raw, where), where) };
+  const beat = record(raw, where);
+  return { ...plainBeatOf(raw, where), ...beatCues(beat, where), ...(beat.mark === undefined ? {} : { mark: text(beat.mark, `${where}.mark`) }) };
 }
 
 function plainBeatOf(raw: unknown, where: string): Beat {

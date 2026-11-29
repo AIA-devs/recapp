@@ -14,6 +14,11 @@ import { turnHub } from "./turnHub";
 import "./turns.css";
 
 const NO_HANDS: Hands = {};
+const TOUCH_PAUSE_MS = 800;
+const TOUCH_RESUME_MS = 700;
+const AUTO_LEAD_MS = 250;
+const AUTO_CHAR_MS = 45;
+const AUTO_SEND_MS = 450;
 
 function noSubscription(): () => void {
   return () => {};
@@ -47,49 +52,63 @@ class RingStore {
 
 export const turnRing = new RingStore();
 
-function marked(mark: string): Box | null {
+function marked(mark: string): Box[] {
   const frame = document.querySelector<HTMLIFrameElement>('[data-testid="live-embed"]');
   try {
-    const element = frame?.contentDocument?.querySelector(mark);
-    if (!element) return null;
-    const rect = element.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= VIEWPORT.height) return null;
-    return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+    const page = frame?.contentDocument;
+    if (!page) return [];
+    return mark.split(",").flatMap((part) => {
+      const rect = page.querySelector(part.trim())?.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= VIEWPORT.height) return [];
+      return [{ x: rect.left, y: rect.top, width: rect.width, height: rect.height }];
+    });
   } catch {
-    return null;
+    return [];
   }
+}
+
+function sameBoxes(a: readonly Box[], b: readonly Box[]): boolean {
+  return a.length === b.length && a.every((box, index) => box.x === b[index]?.x && box.y === b[index]?.y && box.width === b[index]?.width && box.height === b[index]?.height);
 }
 
 export function TurnRingView() {
   const ring = useSyncExternalStore(turnRing.subscribe, turnRing.get);
-  const [found, setFound] = useState<Box | null>(null);
+  const [found, setFound] = useState<Box[]>([]);
   const mark = ring?.mark ?? null;
   useEffect(() => {
-    setFound(null);
+    setFound([]);
     if (!mark) return;
     const look = () => setFound((before) => {
       const now = marked(mark);
-      return now && before && now.x === before.x && now.y === before.y && now.width === before.width && now.height === before.height ? before : now;
+      return sameBoxes(now, before) ? before : now;
     });
-    look();
-    const timer = setInterval(look, 400);
-    return () => clearInterval(timer);
+    let frame = 0;
+    const loop = () => {
+      look();
+      frame = requestAnimationFrame(loop);
+    };
+    loop();
+    return () => cancelAnimationFrame(frame);
   }, [mark]);
-  const box = mark ? found : (ring?.box ?? null);
-  if (!box) return null;
+  const boxes = mark ? found : ring?.box ? [ring.box] : [];
   const pad = 6;
   return (
-    <div
-      className="turn-ring"
-      data-testid="turn-ring"
-      aria-hidden="true"
-      style={{
-        left: percent((box.x - pad) / VIEWPORT.width),
-        top: percent((box.y - pad) / VIEWPORT.height),
-        width: percent((box.width + 2 * pad) / VIEWPORT.width),
-        height: percent((box.height + 2 * pad) / VIEWPORT.height),
-      }}
-    />
+    <>
+      {boxes.map((box, index) => (
+        <div
+          key={index}
+          className="turn-ring"
+          data-testid="turn-ring"
+          aria-hidden="true"
+          style={{
+            left: percent((box.x - pad) / VIEWPORT.width),
+            top: percent((box.y - pad) / VIEWPORT.height),
+            width: percent((box.width + 2 * pad) / VIEWPORT.width),
+            height: percent((box.height + 2 * pad) / VIEWPORT.height),
+          }}
+        />
+      ))}
+    </>
   );
 }
 
@@ -229,8 +248,12 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   }, [open?.key]);
 
   const fallback = open && show ? show.timeline.segments.findIndex((segment) => segment.pointIndex === open.pointIndex && segment.beatIndex === open.beatIndex + 1) : -1;
-  const ringBox = open && !open.turn.quiet && open.turn.expect === "page" && fallback >= 0 && show ? (show.targets[fallback] ?? null) : null;
-  const ringMark = open && !open.turn.quiet && (open.turn.expect === "page" || open.turn.free) ? (open.turn.mark ?? null) : null;
+  const ringBox = open && !late && !open.turn.quiet && open.turn.expect === "page" && fallback >= 0 && show ? (show.targets[fallback] ?? null) : null;
+  const turnMark = open && !late && !open.turn.quiet && open.turn.expect !== "open" ? (open.turn.mark ?? null) : null;
+  const reacted = reacting !== null ? windows.find((window) => window.key === reacting) : undefined;
+  const reactMark = reacted && (reacted.turn.expect === "ask" || reacted.turn.expect === "change") ? (reacted.turn.mark ?? null) : null;
+  const beatMark = show && moment ? (show.points[moment.frame.pointIndex]?.beats[moment.frame.beatIndex]?.mark ?? null) : null;
+  const ringMark = reactMark ?? turnMark ?? beatMark;
   useEffect(() => {
     turnRing.set(ringBox || ringMark ? { box: ringBox, mark: ringMark } : null);
   }, [ringBox, ringMark]);
@@ -277,6 +300,72 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
       stopTried();
     };
   }, [windows]);
+
+  const sendRef = useRef<(text: string, change?: boolean) => Promise<void>>(async () => {});
+  const diagramTouch = useRef(0);
+  useEffect(() => {
+    const onDown = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('[data-testid="visual"]')) diagramTouch.current = performance.now();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, []);
+
+  useEffect(() => {
+    if (!controls) return;
+    const player = controls.player;
+    let status = player.getState().status;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const stop = player.subscribe(() => {
+      const now = player.getState().status;
+      if (now === status) return;
+      status = now;
+      const window = openRef.current;
+      if (now !== "paused" || !window || window.turn.free || performance.now() - diagramTouch.current > TOUCH_PAUSE_MS) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        if (player.getState().status !== "paused" || reactingRef.current !== null || doneRef.current.has(window.key) || openRef.current?.key !== window.key) return;
+        point?.forget();
+        player.play();
+      }, TOUCH_RESUME_MS);
+    });
+    return () => {
+      stop();
+      if (timer) clearTimeout(timer);
+    };
+  }, [controls, point]);
+
+  const autoRef = useRef<string | null>(null);
+  const [typingFor, setTypingFor] = useState<string | null>(null);
+  const startAuto = (window: TurnWindow) => {
+    const text = window.turn.question;
+    if (!controls || !text || autoRef.current === window.key || doneRef.current.has(window.key)) return;
+    autoRef.current = window.key;
+    controls.player.pause();
+    setTypingFor(window.key);
+    let typed = 0;
+    const timer = setInterval(() => {
+      typed++;
+      setDraft(text.slice(0, typed));
+      if (typed < text.length) return;
+      clearInterval(timer);
+      setTimeout(() => {
+        setTypingFor(null);
+        void sendRef.current(text);
+      }, AUTO_SEND_MS);
+    }, AUTO_CHAR_MS);
+  };
+  const startAutoRef = useRef(startAuto);
+  startAutoRef.current = startAuto;
+  const playing = moment?.state.status === "playing";
+  useEffect(() => {
+    if (!open || !open.turn.auto || !playing || reacting !== null || done.has(open.key) || autoRef.current === open.key) return;
+    if (time >= open.end - AUTO_LEAD_MS) startAutoRef.current(open);
+  }, [open, playing, reacting, done, time]);
+  useEffect(() => {
+    if (autoRef.current !== null && !done.has(autoRef.current) && !windows.some((window) => window.key === autoRef.current && time >= window.start)) autoRef.current = null;
+  }, [done, time, windows]);
 
   const changeCount = changes.changes.length;
   const seenChanges = useRef(changeCount);
@@ -325,12 +414,14 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
     stop = questions.subscribe(check);
     check();
   };
+  sendRef.current = send;
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     void send(draft);
   };
   const doItForMe = () => {
     if (!open) return;
+    if (open.turn.auto) return startAuto(open);
     point?.forget();
     controls.player.playFrom(open.end);
   };
@@ -342,11 +433,11 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
 
   return (
     <>
-      {open && !open.turn.quiet && (
+      {open && !open.turn.quiet && !late && (
         <div className="turn-card" data-testid="turn-card" data-expect={open.turn.expect} data-waiting={time >= open.waitFrom || undefined} role="dialog" aria-label="Your turn">
           <div className="turn-head">
             <span className="turn-dot" aria-hidden="true" />
-            <span className="turn-label">{late ? "Your turn · or watch me do it" : "Your turn"}</span>
+            <span className="turn-label">{typingFor === open.key ? "I'll try one for you" : "Your turn"}</span>
           </div>
           <p className="turn-hint" data-testid="turn-hint">
             {open.turn.hint}

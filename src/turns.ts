@@ -27,6 +27,8 @@ export function turnProblem(raw: unknown): string | null {
   if (raw.match !== undefined && (!Array.isArray(raw.match) || !raw.match.every(filled))) return ".match must be a list of words that are not empty";
   if (raw.free !== undefined && raw.free !== true && raw.free !== false) return ".free must be true or left out";
   if (raw.quiet !== undefined && raw.quiet !== true && raw.quiet !== false) return ".quiet must be true or left out";
+  if (raw.auto !== undefined && raw.auto !== true && raw.auto !== false) return ".auto must be true or left out";
+  if (raw.auto === true && !filled(raw.question)) return ".auto needs a .question to type";
   return null;
 }
 
@@ -41,6 +43,7 @@ export function turnFrom(raw: unknown): Turn | null {
   if (Array.isArray(raw.match) && raw.match.length > 0) turn.match = raw.match.map((word) => String(word).toLowerCase());
   if (raw.free === true) turn.free = true;
   if (raw.quiet === true) turn.quiet = true;
+  if (raw.auto === true) turn.auto = true;
   return turn;
 }
 

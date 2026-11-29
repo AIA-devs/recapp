@@ -22,6 +22,7 @@ export interface Turn {
   mark?: string;
   free?: true;
   quiet?: true;
+  auto?: true;
 }
 
 export interface Hands {
@@ -73,6 +74,7 @@ export interface Beat {
   asker?: string;
   viewer?: StagedQuestion;
   offers?: StagedQuestion[];
+  mark?: string;
 }
 
 export interface Role {
