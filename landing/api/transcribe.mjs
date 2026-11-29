@@ -615,6 +615,41 @@ var handlers = new Map([
 			"model": "eleven_flash_v2_5",
 			"transcribeModel": "scribe_v3"
 		}
+	},
+	{
+		"recapId": "a4ccaf69",
+		"language": "en",
+		"keyTerms": [
+			"Charged twice",
+			"November box",
+			"Overdue",
+			"Search subject, customer or conversation",
+			".overdue-badge",
+			"Your chat with Claude Code",
+			"Your report",
+			"The real app",
+			"Ask for a change",
+			"What was never tested?",
+			"Is this a video?",
+			"How does it work?",
+			"Who is it for?",
+			"What does it cost?",
+			"How do I get it?",
+			"Can I talk to it?",
+			"I want",
+			"Show me the late tickets",
+			"Which tickets have no owner?",
+			"What is Claude Code?",
+			"Hollow Oak support inbox",
+			"search",
+			"filters",
+			"assignment and overdue marks"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
 	}
 ].map((data) => [data.recapId, transcribeHandler(data)]));
 var first = handlers.values().next().value;

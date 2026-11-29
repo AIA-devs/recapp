@@ -1,0 +1,50 @@
+html {
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
+.deck {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100svh;
+  overflow: hidden;
+  background: var(--bg);
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  outline: none;
+  user-select: none;
+}
+
+.deck-stage {
+  position: relative;
+  flex: none;
+  width: min(100vw, calc(100svh * 16 / 9));
+  aspect-ratio: 16 / 9;
+}
+
+.deck-slide {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.deck-slide[data-current] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-slide {
+    transition: none;
+  }
+}
