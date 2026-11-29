@@ -75,7 +75,7 @@ export function useStagedClock(time: number, duration: number): { time: number; 
     return () => clearInterval(timer);
   }, [state.active]);
   const before = state.extras.reduce((sum, extra) => (extra.at < time - 1 && extra.at !== state.active?.at ? sum + extra.ms : sum), 0);
-  const active = state.active ? Math.min(state.active.ms, Math.max(0, now - state.active.since)) : 0;
+  const active = state.active ? Math.max(0, now - state.active.since) : 0;
   const total = state.extras.reduce((sum, extra) => sum + extra.ms, 0);
   const shown = time + before + active;
   return { time: shown, duration: Math.max(duration + total, shown) };
