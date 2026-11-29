@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Brief, ItemStatus } from "../../../src/recap.js";
 import { clock } from "../format";
 import { Icon } from "../Icon";
@@ -23,7 +24,7 @@ export function endSummary(points: number, brief: Brief | null): string {
   return parts.join(" · ");
 }
 
-export function EndCard({ duration, points, brief, onReplay, onAsk }: { duration: number; points: number; brief: Brief | null; onReplay: () => void; onAsk: () => void }) {
+export function EndCard({ duration, points, brief, onReplay, onAsk, children }: { duration: number; points: number; brief: Brief | null; onReplay: () => void; onAsk: () => void; children?: ReactNode }) {
   return (
     <div className="end-card" data-testid="end-card" role="status">
       <Sphere size={96} span={92} pitch={6} dot={2.5} mood="idle" />
@@ -38,6 +39,7 @@ export function EndCard({ duration, points, brief, onReplay, onAsk }: { duration
           Ask a question
         </button>
       </div>
+      {children}
     </div>
   );
 }

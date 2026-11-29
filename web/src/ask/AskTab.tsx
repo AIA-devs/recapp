@@ -14,6 +14,7 @@ import { keepFocus } from "../player/focus";
 import { useMoment, useShowControls } from "../player/ShowProvider";
 import { useShownLayout } from "../player/useShownLayout";
 import { AnswerMoments, MomentLink } from "./AnswerText";
+import { answerPrepared } from "../player/Answers";
 import { useConversation, useQuestions, type AskOutcome } from "./ConversationProvider";
 import { VoiceProblem } from "../voice/VoiceProblem";
 import { QuestionField } from "./QuestionField";
@@ -303,6 +304,7 @@ export function AskTab() {
         goOn();
         return { ok: true, id: "" };
       }
+      if (answerPrepared(text)) return { ok: true, id: "" };
       const outcome = await ask(text);
       if (outcome.ok) follow();
       return outcome;

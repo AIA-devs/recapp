@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { INTRO_FADE_MS } from "../../../src/player/intro.js";
 import type { OutroView } from "../../../src/player/outro.js";
 import { keepFocus } from "./focus";
 import { only, Pieces } from "./Intro";
 
-export function OutroScreen({ view, onToggle, onClose, onReplay }: { view: OutroView; onToggle: () => void; onClose: () => void; onReplay: () => void }) {
+export function OutroScreen({ view, onToggle, onClose, onReplay, asks = null }: { view: OutroView; onToggle: () => void; onClose: () => void; onReplay: () => void; asks?: ReactNode }) {
   const last = useRef(view);
   if (view.shown) last.current = view;
   const [wasShown, setWasShown] = useState(view.shown);
@@ -23,7 +23,7 @@ export function OutroScreen({ view, onToggle, onClose, onReplay }: { view: Outro
   const shown = view.shown ? view : last.current;
 
   return createPortal(
-    <section className="intro outro" data-testid="outro" data-leaving={leaving || undefined} data-ended={shown.ended || undefined} aria-label="Outro" onClick={shown.ended ? onClose : onToggle}>
+    <section className="intro outro" data-testid="outro" data-leaving={leaving || undefined} data-ended={shown.ended || undefined} data-asks={(shown.ended && asks !== null) || undefined} aria-label="Outro" onClick={shown.ended ? (asks !== null ? undefined : onClose) : onToggle}>
       <p className="intro-text" data-testid="outro-text" data-text={shown.text}>
         {shown.lines.map((line, index) => (
           <span key={index} className="intro-line">
@@ -40,6 +40,7 @@ export function OutroScreen({ view, onToggle, onClose, onReplay }: { view: Outro
           Replay
         </button>
       )}
+      {shown.ended && asks !== null && <div className="outro-about">{asks}</div>}
     </section>,
     document.body,
   );

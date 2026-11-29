@@ -126,6 +126,10 @@ export function useEmbedStart(embed: boolean, player: PlayerController | null, s
   return { fresh, play };
 }
 
+export function noticeEnded(embed: boolean): void {
+  if (embed && window.parent !== window) window.parent.postMessage({ type: ENDED_MESSAGE }, "*");
+}
+
 export function useEndedNotice(embed: boolean, status: PlayerStatus, holdMs = 0): void {
   const last = useRef(status);
   useEffect(() => {

@@ -92,7 +92,7 @@ export function Timeline({ player, time, marks, chapters, current }: { player: P
 }
 
 export function Position({ time, duration, current }: { time: number; duration: number; current: Chapter | null }) {
-  const title = current ? `${current.number} · ${current.title}` : "";
+  const title = current ? (current.number > 0 ? `${current.number} · ${current.title}` : current.title) : "";
   return (
     <div className="position">
       <span className="position-point" data-testid="timeline-point" title={title}>

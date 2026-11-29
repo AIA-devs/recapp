@@ -16,9 +16,18 @@ function pointRange(timeline: Timeline, index: number): { start: number; end: nu
   return range;
 }
 
+export function mainEnd(timeline: Pick<Timeline, "duration" | "main">): number {
+  return timeline.main ?? timeline.duration;
+}
+
 export function clampTime(timeline: Timeline, time: number): number {
   if (!Number.isFinite(time)) return 0;
-  return Math.min(timeline.duration, Math.max(0, time));
+  return Math.min(mainEnd(timeline), Math.max(0, time));
+}
+
+export function answerPoints(timeline: Timeline): number[] {
+  const end = mainEnd(timeline);
+  return timeline.points.flatMap((range, index) => (range.end > range.start && range.start >= end && end < timeline.duration ? [index] : []));
 }
 
 export function segmentIndexAt(timeline: Timeline, time: number): number {
@@ -38,7 +47,8 @@ export function pointIndexAt(timeline: Timeline, time: number): number {
 }
 
 export function playablePoints(timeline: Timeline): number[] {
-  return timeline.points.flatMap((range, index) => (range.end > range.start ? [index] : []));
+  const end = mainEnd(timeline);
+  return timeline.points.flatMap((range, index) => (range.end > range.start && (range.start < end || end >= timeline.duration) ? [index] : []));
 }
 
 export function nextPlayablePoint(timeline: Timeline, pointIndex: number): number | null {
@@ -52,7 +62,9 @@ function previousPlayablePoint(timeline: Timeline, pointIndex: number): number |
 
 export function nextBeatTime(timeline: Timeline, time: number): number | null {
   const index = segmentIndexAt(timeline, time);
-  return index + 1 < timeline.segments.length ? segmentAt(timeline, index + 1).start : null;
+  if (index + 1 >= timeline.segments.length) return null;
+  const next = segmentAt(timeline, index + 1).start;
+  return next < mainEnd(timeline) || time >= mainEnd(timeline) ? next : null;
 }
 
 export function previousBeatTime(timeline: Timeline, time: number): number {
@@ -98,7 +110,7 @@ export function marksOf(timeline: Timeline, points: readonly Point[]): Marks {
   return {
     chapters: playablePoints(timeline).map((pointIndex) => ({ pointIndex, start: pointRange(timeline, pointIndex).start, end: pointRange(timeline, pointIndex).end })),
     snapshots: timeline.segments
-      .filter((segment) => segment.kind === "do")
+      .filter((segment) => segment.kind === "do" && (segment.start < mainEnd(timeline) || mainEnd(timeline) >= timeline.duration))
       .map((segment) => ({ time: swapTime(points, segment), failed: segment.failed })),
   };
 }
@@ -108,7 +120,7 @@ export function timeFromQuery(search: string, timeline: Timeline): number {
   if (raw === null || raw.trim() === "") return 0;
   const value = Number(raw);
   if (!Number.isFinite(value) || value < 0) return 0;
-  return Math.min(timeline.duration, Math.round(value));
+  return Math.min(mainEnd(timeline), Math.round(value));
 }
 
 export function queryWithTime(search: string, time: number): string {

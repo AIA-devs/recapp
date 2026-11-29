@@ -1,12 +1,29 @@
 import type { Timeline } from "../presentation.js";
 import type { Clock, Leader } from "./clock.js";
-import { clampTime, nextBeatTime, nextPointTime, previousBeatTime, previousPointTime } from "./timeline.js";
+import { clampTime, mainEnd, nextBeatTime, nextPointTime, previousBeatTime, previousPointTime } from "./timeline.js";
 
 export type PlayerStatus = "loading" | "paused" | "playing" | "ended";
 
 export interface PlayerState {
   time: number;
   status: PlayerStatus;
+  answering?: number;
+  held?: boolean;
+}
+
+export interface AnswerOptions {
+  wait?: boolean;
+  resume?: boolean;
+}
+
+interface Excursion {
+  pointIndex: number;
+  start: number;
+  end: number;
+  back: number;
+  resume: boolean;
+  wait: boolean;
+  held: boolean;
 }
 
 export interface PlayerOptions {
@@ -17,6 +34,8 @@ export interface PlayerOptions {
 export class PlayerController {
   private state: PlayerState;
   private loading: boolean;
+  private excursion: Excursion | null = null;
+  private readonly finished = new Set<(pointIndex: number) => void>();
   private readonly listeners = new Set<() => void>();
   private readonly unsubscribe: (() => void)[];
 
@@ -47,9 +66,43 @@ export class PlayerController {
     this.update();
   }
 
+  get end(): number {
+    return mainEnd(this.timeline);
+  }
+
+  get returnTime(): number | null {
+    return this.excursion?.back ?? null;
+  }
+
+  readonly onAnswered = (listener: (pointIndex: number) => void): (() => void) => {
+    this.finished.add(listener);
+    return () => {
+      this.finished.delete(listener);
+    };
+  };
+
+  answer(pointIndex: number, options: AnswerOptions = {}): void {
+    const range = this.timeline.points[pointIndex];
+    if (this.loading || !range || range.end <= range.start || range.start < this.end) return;
+    const back = this.excursion ? this.excursion.back : Math.min(this.end, this.clock.now());
+    this.excursion = { pointIndex, start: range.start, end: range.end, back, resume: options.resume ?? back < this.end, wait: options.wait ?? false, held: false };
+    this.clock.seek(range.start);
+    this.clock.play();
+    this.update();
+  }
+
+  leaveAnswer(play = false): void {
+    if (!this.excursion) return;
+    this.finish(play);
+  }
+
   play(): void {
     if (this.loading || this.clock.playing()) return;
-    if (this.clock.now() >= this.timeline.duration) this.clock.seek(0);
+    if (this.excursion?.held) {
+      this.finish(true);
+      return;
+    }
+    if (!this.excursion && this.clock.now() >= this.end) this.clock.seek(0);
     this.clock.play();
     this.update();
   }
@@ -69,7 +122,14 @@ export class PlayerController {
   }
 
   seek(time: number): void {
-    this.clock.seek(clampTime(this.timeline, time));
+    const excursion = this.excursion;
+    if (excursion && Number.isFinite(time) && time >= excursion.start && time <= excursion.end) {
+      excursion.held = excursion.held && time >= excursion.end;
+      this.clock.seek(time);
+    } else {
+      this.excursion = null;
+      this.clock.seek(clampTime(this.timeline, time));
+    }
     this.update();
   }
 
@@ -80,12 +140,13 @@ export class PlayerController {
 
   playPoint(pointIndex: number): void {
     const range = this.timeline.points[pointIndex];
+    if (range && range.start >= this.end && this.end < this.timeline.duration) return this.answer(pointIndex);
     if (range && range.end > range.start) this.playFrom(range.start);
   }
 
   nextBeat(): void {
     const time = nextBeatTime(this.timeline, this.clock.now());
-    if (time !== null) this.seek(time);
+    if (time !== null && (!this.excursion || time < this.excursion.end)) this.seek(time);
   }
 
   previousBeat(): void {
@@ -113,11 +174,32 @@ export class PlayerController {
 
   private onTick(time: number): void {
     if (!this.clock.playing()) return;
-    if (time >= this.timeline.duration) {
-      this.clock.seek(this.timeline.duration);
+    const excursion = this.excursion;
+    if (excursion && time >= excursion.end) {
+      if (!excursion.wait) return this.finish(excursion.resume);
+      excursion.held = true;
+      this.clock.seek(excursion.end);
+      this.clock.pause();
+      this.update();
+      for (const listener of [...this.finished]) listener(excursion.pointIndex);
+      return;
+    }
+    if (!excursion && time >= this.end) {
+      this.clock.seek(this.end);
       this.clock.pause();
     }
     this.update();
+  }
+
+  private finish(play: boolean): void {
+    const excursion = this.excursion;
+    if (!excursion) return;
+    this.excursion = null;
+    this.clock.pause();
+    this.clock.seek(clampTime(this.timeline, excursion.back));
+    if (play && excursion.back < this.end && !this.loading) this.clock.play();
+    this.update();
+    if (!excursion.held) for (const listener of [...this.finished]) listener(excursion.pointIndex);
   }
 
   private compute(): PlayerState {
@@ -125,13 +207,15 @@ export class PlayerController {
     let status: PlayerStatus = "paused";
     if (this.clock.playing()) status = "playing";
     else if (this.loading) status = "loading";
-    else if (time >= this.timeline.duration) status = "ended";
-    return { time, status };
+    else if (!this.excursion && time >= this.end) status = "ended";
+    const excursion = this.excursion;
+    if (!excursion) return { time, status };
+    return excursion.held ? { time, status, answering: excursion.pointIndex, held: true } : { time, status, answering: excursion.pointIndex };
   }
 
   private update(): void {
     const next = this.compute();
-    if (next.time === this.state.time && next.status === this.state.status) return;
+    if (next.time === this.state.time && next.status === this.state.status && next.answering === this.state.answering && next.held === this.state.held) return;
     this.state = next;
     for (const listener of [...this.listeners]) listener();
   }

@@ -1,0 +1,123 @@
+import { useCallback } from "react";
+import type { Answer, DockMode } from "../../../src/player/answers.js";
+import { Icon } from "../Icon";
+import { useVoice } from "../voice/VoiceProvider";
+import { keepFocus } from "./focus";
+import { useReturnPoint } from "./ReturnToShow";
+import { useShowControls } from "./ShowProvider";
+
+const DOCK_CHIPS = 5;
+
+let prepared: ((text: string) => boolean) | null = null;
+
+export function answerPrepared(text: string): boolean {
+  return prepared?.(text) ?? false;
+}
+
+export function offerPrepared(handler: (text: string) => boolean): () => void {
+  prepared = handler;
+  return () => {
+    if (prepared === handler) prepared = null;
+  };
+}
+
+export function useAnswer(): (answer: Answer) => void {
+  const controls = useShowControls();
+  const point = useReturnPoint();
+  const voice = useVoice();
+  return useCallback(
+    (answer: Answer) => {
+      if (!controls) return;
+      voice?.guide?.cancel();
+      voice?.bridge?.cancel();
+      voice?.setPanelOpen(false);
+      controls.pointer.clear();
+      controls.stage.set(null);
+      point?.forget();
+      controls.player.answer(answer.pointIndex, { wait: answer.then === "wait" });
+    },
+    [controls, point, voice],
+  );
+}
+
+export function AskChips({ answers, onPick, onOwn, asking = null, label = "Ask recapp about recapp" }: { answers: readonly Answer[]; onPick: (answer: Answer) => void; onOwn?: () => void; asking?: string | null; label?: string }) {
+  return (
+    <div className="about-offer" data-testid="about-chips">
+      <span className="about-label">{label}</span>
+      <div className="about-chips">
+        {answers.map((answer) => (
+          <button
+            key={answer.pointIndex}
+            type="button"
+            className="about-chip"
+            data-testid="about-chip"
+            data-asking={asking === answer.ask || undefined}
+            onMouseDown={keepFocus}
+            onClick={(event) => {
+              event.stopPropagation();
+              onPick(answer);
+            }}
+          >
+            {answer.ask}
+          </button>
+        ))}
+        {onOwn && (
+          <button
+            type="button"
+            className="about-chip about-chip-own"
+            data-testid="about-own"
+            onMouseDown={keepFocus}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOwn();
+            }}
+          >
+            <Icon name="mic" />
+            Ask your own
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AskDock({
+  mode,
+  answers,
+  question,
+  asking,
+  onPick,
+  onOwn,
+  onBack,
+}: {
+  mode: DockMode;
+  answers: readonly Answer[];
+  question: string | null;
+  asking: string | null;
+  onPick: (answer: Answer) => void;
+  onOwn: () => void;
+  onBack: () => void;
+}) {
+  if (mode === "hidden" || answers.length === 0) return null;
+  if (mode === "offer") {
+    return (
+      <div className="about-dock" data-testid="about-dock" data-mode={mode}>
+        <AskChips answers={answers.slice(0, DOCK_CHIPS)} onPick={onPick} onOwn={onOwn} asking={asking} />
+      </div>
+    );
+  }
+  return (
+    <div className="about-dock" data-testid="about-dock" data-mode={mode}>
+      <div className="about-answering">
+        <span className="about-label">You asked</span>
+        <span className="about-chip" data-asking>
+          {question ?? ""}
+        </span>
+        <button type="button" className={`button about-back${mode === "held" ? " button-primary" : ""}`} data-testid="about-back" onMouseDown={keepFocus} onClick={onBack}>
+          <Icon name="play" />
+          Back to the show
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -8,6 +8,7 @@ import { useConversation, type ConversationValue } from "../ask/ConversationProv
 import { useLive, type LiveControls } from "../live/LiveProvider";
 import { useReturnPoint } from "../player/ReturnToShow";
 import { useShowControls } from "../player/ShowProvider";
+import { answerPrepared } from "../player/Answers";
 import { pointIndexAt } from "../../../src/player/timeline.js";
 import { guideAllowed } from "../../../src/voice/guide.js";
 import { BridgeController, type BridgeView } from "./bridge";
@@ -195,6 +196,7 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
       mark: () => conversationRef.current?.mark() ?? null,
       leave: (at) => conversationRef.current?.leave(at) ?? null,
       ask: async (text, at) => {
+        if (answerPrepared(text)) return { ok: false, error: "" };
         const value = conversationRef.current;
         if (!value) return { ok: false, error: "The page is still loading." };
         return value.ask(text, { spoken: true, at });

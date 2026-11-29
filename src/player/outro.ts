@@ -1,4 +1,5 @@
 import type { Show } from "./frame.js";
+import { mainEnd } from "./timeline.js";
 import { cueTokens, typedLines, type IntroLine, type IntroSource } from "./intro.js";
 
 export const OUTRO_HOLD_MS = 2500;
@@ -19,7 +20,8 @@ export interface OutroView {
 export const NO_OUTRO: OutroView = { shown: false, lines: [], text: "", ended: false };
 
 export function outroOf(show: Show): Outro | null {
-  const pointIndex = show.points.length - 1;
+  const answers = show.points.findIndex((point) => point.ask !== undefined);
+  const pointIndex = (answers < 0 ? show.points.length : answers) - 1;
   const point = show.points[pointIndex];
   if (!point) return null;
   let start: number | null = null;
@@ -31,10 +33,10 @@ export function outroOf(show: Show): Outro | null {
     if (tokens.length > 0) lines.push({ muted: false, tokens });
   });
   if (start === null || lines.length === 0) return null;
-  return { start, end: show.timeline.duration, lines };
+  return { start, end: mainEnd(show.timeline), lines };
 }
 
 export function outroAt(outro: Outro | null, time: number): OutroView {
-  if (!outro || time < outro.start) return NO_OUTRO;
+  if (!outro || time < outro.start || time > outro.end) return NO_OUTRO;
   return { shown: true, ...typedLines(outro.lines, time), ended: time >= outro.end };
 }

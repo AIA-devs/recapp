@@ -17,7 +17,11 @@ export interface Beat {
   muted?: true;
   outro?: true;
   mic?: true;
+  chips?: true;
+  asked?: true;
 }
+
+export type AnswerEnd = "back" | "wait" | "install";
 
 export interface Visual {
   kind: "none" | "mermaid";
@@ -44,6 +48,9 @@ export interface Point {
   template?: string;
   scene?: PointScene | null;
   intro?: true;
+  ask?: string;
+  also?: string[];
+  then?: AnswerEnd;
 }
 
 export interface Presentation {
@@ -141,6 +148,7 @@ export interface Timeline {
   viewport: { width: number; height: number };
   segments: Segment[];
   points: { start: number; end: number }[];
+  main?: number;
 }
 
 export const VIEWPORT = { width: 1280, height: 800 } as const;
@@ -242,6 +250,7 @@ const SAY_MS_PER_CHAR = 62;
 export const SHOW_MIN_MS = 1200;
 export const SPOKEN_PAD_MS = 250;
 export const POINT_GAP_MS = 2000;
+export const ANSWER_TAIL_MS = 900;
 
 export function showLength(point: Point, beat: Beat, clip: Pick<SegmentClip, "durationMs"> | null = null): number {
   const needed = beat.step === undefined ? undefined : point.scene?.stepMs[beat.step];
@@ -259,10 +268,14 @@ export function beatLength(point: Point, beat: Beat, clip: SegmentClip | null = 
 export function buildTimeline(presentation: Presentation, snapshots: Snapshot[], failures: Failure[], clips: readonly TimelineClip[] = []): Timeline {
   const segments: Segment[] = [];
   const points: { start: number; end: number }[] = [];
-  const lastWithBeats = presentation.points.reduce((last, point, index) => (point.beats.length > 0 ? index : last), -1);
+  const firstAnswer = presentation.points.findIndex((point) => point.ask !== undefined);
+  const mainCount = firstAnswer < 0 ? presentation.points.length : firstAnswer;
+  const lastWithBeats = presentation.points.reduce((last, point, index) => (point.beats.length > 0 && index < mainCount ? index : last), -1);
   let clock = 0;
+  let main: number | null = null;
   let current: number | null = null;
   presentation.points.forEach((point, pointIndex) => {
+    if (pointIndex === mainCount) main = clock;
     const start = clock;
     const steps = point.scene?.visual.steps.length ?? 0;
     let visualStep: number | null = point.scene ? -1 : null;
@@ -283,7 +296,10 @@ export function buildTimeline(presentation: Presentation, snapshots: Snapshot[],
       clock += length;
     });
     if (point.beats.length > 0 && pointIndex < lastWithBeats) clock += POINT_GAP_MS;
+    if (point.beats.length > 0 && pointIndex >= mainCount) clock += ANSWER_TAIL_MS;
     points.push({ start, end: clock });
   });
-  return { duration: clock, viewport: { ...VIEWPORT }, segments, points };
+  const timeline: Timeline = { duration: clock, viewport: { ...VIEWPORT }, segments, points };
+  if (main !== null) timeline.main = main;
+  return timeline;
 }

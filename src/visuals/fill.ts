@@ -75,7 +75,7 @@ export function selectWanted(presentation: Presentation, templates: CatalogEntry
     const template = (point.template ?? "").trim();
     if (template === "") return;
     if (!known.has(template)) skipped.push({ pointIndex, template, reason: `there is no template "${template}"` });
-    else if (wanted.length >= MAX_VISUALS) skipped.push({ pointIndex, template, reason: `the show already has ${MAX_VISUALS} visuals` });
+    else if (point.ask === undefined && wanted.filter((entry) => entry.point.ask === undefined).length >= MAX_VISUALS) skipped.push({ pointIndex, template, reason: `the show already has ${MAX_VISUALS} visuals` });
     else wanted.push({ pointIndex, point, template });
   });
   return { wanted, skipped };
@@ -172,6 +172,8 @@ export function normalBeat(raw: unknown): Beat {
     ...(kind === "say" && beat.muted === true ? { muted: true as const } : {}),
     ...(kind === "say" && beat.outro === true ? { outro: true as const } : {}),
     ...(kind === "say" && beat.mic === true ? { mic: true as const } : {}),
+    ...(kind === "say" && beat.chips === true ? { chips: true as const } : {}),
+    ...(kind === "say" && beat.asked === true ? { asked: true as const } : {}),
   };
 }
 

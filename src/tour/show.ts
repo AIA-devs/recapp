@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { UserRequest } from "../agents/types.js";
 import type { BriefAnswer } from "../pipeline/brief.js";
-import type { ActionName, Beat, FindBy, SceneVisual, ShowAnswer } from "../presentation.js";
+import type { ActionName, AnswerEnd, Beat, FindBy, SceneVisual, ShowAnswer } from "../presentation.js";
 import type { Brief } from "../recap.js";
 
 export interface TourProduct {
@@ -15,6 +15,9 @@ export interface TourPoint {
   beats: Beat[];
   visual: SceneVisual | null;
   intro?: true;
+  ask?: string;
+  also?: string[];
+  then?: AnswerEnd;
 }
 
 export type TourBrief = Omit<Brief, "run" | "demo"> & { install: string; notes: string };
@@ -32,6 +35,7 @@ export class TourError extends Error {}
 
 const ACTIONS: readonly ActionName[] = ["goto", "click", "fill", "press", "select", "hover"];
 const TARGETS: readonly Exclude<FindBy, "">[] = ["role", "label", "text", "placeholder", "css"];
+const ENDS: readonly AnswerEnd[] = ["back", "wait", "install"];
 const STATUSES = new Set(["done", "done_differently", "partly_done", "not_done", "not_verified"]);
 
 type Raw = Record<string, unknown>;
@@ -63,7 +67,7 @@ function blank(): Pick<Beat, "action" | "find" | "role" | "query" | "value"> {
   return { action: "", find: "", role: "", query: "", value: "" };
 }
 
-function flag<Name extends "muted" | "outro" | "mic">(beat: Raw, name: Name, where: string): Partial<Record<Name, true>> {
+function flag<Name extends "muted" | "outro" | "mic" | "chips" | "asked">(beat: Raw, name: Name, where: string): Partial<Record<Name, true>> {
   const value = beat[name];
   if (value === undefined || value === false) return {};
   if (value !== true) throw new TourError(`${where}.${name} must be true or left out`);
@@ -73,7 +77,12 @@ function flag<Name extends "muted" | "outro" | "mic">(beat: Raw, name: Name, whe
 export function beatOf(raw: unknown, where: string): Beat {
   const beat = record(raw, where);
   if ("say" in beat) {
-    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where) };
+    const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...flag(beat, "chips", where), ...flag(beat, "asked", where) };
+    if (said.asked && (said.muted || said.outro || said.mic)) throw new TourError(`${where} is a question asked for the viewer, which is never spoken, so it cannot be muted, part of the outro or invite the microphone`);
+    return said;
+  }
+  for (const name of ["chips", "asked"] as const) {
+    if (beat[name] !== undefined && beat[name] !== false) throw new TourError(`${where}.${name} belongs to a "say" beat only`);
   }
   if (beat.outro !== undefined && beat.outro !== false) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can be part of the outro`);
   if ("show" in beat) {
@@ -105,6 +114,18 @@ function visualOf(raw: unknown, where: string): SceneVisual | null {
   };
 }
 
+function answerOf(point: Raw, where: string): Pick<TourPoint, "ask" | "also" | "then"> {
+  if (point.ask === undefined) {
+    if (point.also !== undefined || point.then !== undefined) throw new TourError(`${where} has "also" or "then", which only an answer to a question ("ask") can have`);
+    return {};
+  }
+  const ask = text(point.ask, `${where}.ask`);
+  const also = point.also === undefined ? [] : texts(point.also, `${where}.also`);
+  const then = point.then === undefined ? "back" : text(point.then, `${where}.then`);
+  if (!ENDS.includes(then as AnswerEnd)) throw new TourError(`${where}.then must be one of ${ENDS.join(", ")}`);
+  return { ask, ...(also.length > 0 ? { also } : {}), then: then as AnswerEnd };
+}
+
 function pointOf(raw: unknown, index: number): TourPoint {
   const where = `points[${index}]`;
   const point = record(raw, where);
@@ -113,8 +134,15 @@ function pointOf(raw: unknown, index: number): TourPoint {
   const visual = visualOf(point.visual, `${where}.visual`);
   if (!visual && beats.some((beat) => beat.kind === "show")) throw new TourError(`${where} shows steps of a visual but has none`);
   const title = text(point.title, `${where}.title`);
+  const answer = answerOf(point, where);
   const muted = beats.findIndex((beat) => beat.muted);
   const outro = beats.findIndex((beat) => beat.outro);
+  if (answer.ask !== undefined) {
+    if (point.intro !== undefined && point.intro !== false) throw new TourError(`${where} answers a question, so it cannot be the intro`);
+    if (outro >= 0) throw new TourError(`${where}.beats[${outro}] is part of the outro, but an answer to a question cannot hold the outro`);
+    if (muted >= 0) throw new TourError(`${where}.beats[${muted}] is muted, but only the lines of an intro can be`);
+    return { title, beats, visual, ...answer };
+  }
   if (outro >= 0) {
     if (point.intro === true) throw new TourError(`${where}.beats[${outro}] is part of the outro, but an intro cannot hold the outro`);
     const after = beats.findIndex((beat, at) => at > outro && !beat.outro);
@@ -163,8 +191,13 @@ export function parseTour(raw: unknown): Tour {
   const product = record(tour.product, "product");
   const points = list(tour.points, "points").map(pointOf);
   if (points.length === 0) throw new TourError("points must not be empty");
-  if (points.length === 1 && points[0]?.intro) throw new TourError("points[0] is an intro, so the show needs at least one point after it");
-  const early = points.findIndex((point, index) => index < points.length - 1 && point.beats.some((beat) => beat.outro));
+  const firstAnswer = points.findIndex((point) => point.ask !== undefined);
+  const mainCount = firstAnswer < 0 ? points.length : firstAnswer;
+  if (mainCount === 0) throw new TourError("points[0] answers a question, but the show must come before the answers");
+  const late = points.findIndex((point, index) => index > mainCount && point.ask === undefined);
+  if (late >= 0) throw new TourError(`points[${late}] follows the answers to questions, but the answers must be the last points, after the show`);
+  if (mainCount === 1 && points[0]?.intro) throw new TourError("points[0] is an intro, so the show needs at least one point after it");
+  const early = points.findIndex((point, index) => index < mainCount - 1 && point.beats.some((beat) => beat.outro));
   if (early >= 0) throw new TourError(`points[${early}] has beats of the outro, but only the last point of the show may end with an outro`);
   const requests = texts(tour.requests, "requests");
   if (requests.length === 0) throw new TourError("requests must not be empty");
@@ -218,6 +251,7 @@ export function showAnswer(tour: Tour): ShowAnswer {
       visual: { kind: "none", source: "", caption: "" },
       template: point.visual?.template ?? "",
       ...(point.intro ? { intro: true as const } : {}),
+      ...(point.ask !== undefined ? { ask: point.ask, then: point.then ?? "back", ...(point.also ? { also: [...point.also] } : {}) } : {}),
     })),
     visuals: tour.points.flatMap((point, index) =>
       point.visual ? [{ point: index + 1, template: point.visual.template, data: point.visual.data, steps: point.visual.steps, beats: point.beats.map((beat) => ({ ...beat, step: beat.step ?? 0 })) }] : [],

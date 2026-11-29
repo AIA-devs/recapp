@@ -1611,3 +1611,162 @@ pre {
     box-shadow: none;
   }
 }
+
+.about-dock {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-6);
+  z-index: 8;
+  display: flex;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - var(--space-9));
+  padding: var(--space-4) var(--space-5);
+  border: var(--line-width) solid var(--color-line-strong);
+  border-radius: var(--radius-window);
+  background: var(--color-veil);
+  backdrop-filter: blur(var(--size-veil-blur));
+  -webkit-backdrop-filter: blur(var(--size-veil-blur));
+  transform: translateX(-50%);
+  animation: about-dock-in var(--motion-veil-in) ease-out;
+}
+
+@keyframes about-dock-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+.about-offer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.about-label {
+  color: var(--color-mark);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.about-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.about-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-small);
+  padding: 0 var(--space-5);
+  border: var(--line-width) solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-raised);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-small);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast),
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.about-chip:hover,
+.about-chip:focus-visible {
+  border-color: var(--color-mark);
+  background: var(--color-surface);
+}
+
+.about-chip:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
+.about-chip[data-asking] {
+  border-color: var(--color-mark);
+  background: var(--color-mark);
+  color: var(--color-on-mark);
+  cursor: default;
+}
+
+.about-chip-own {
+  border-style: dashed;
+  color: var(--color-muted);
+}
+
+.about-chip-own .glyph {
+  width: 14px;
+  height: 14px;
+}
+
+.about-answering {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.about-back {
+  min-height: var(--size-control-small);
+  padding: 0 var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.about-back .glyph {
+  width: 14px;
+  height: 14px;
+}
+
+.outro-about {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-intro-skip);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-intro));
+  transform: translateX(-50%);
+  animation: about-dock-in var(--motion-veil-in) ease-out;
+}
+
+.outro-about .about-chip {
+  min-height: var(--size-control-play);
+  padding: 0 var(--space-6);
+  font-size: var(--text-md);
+}
+
+.outro[data-asks] .intro-skip {
+  top: var(--space-intro-skip);
+  bottom: auto;
+}
+
+.end-card .about-offer {
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 720px) {
+  .about-dock {
+    bottom: var(--space-3);
+    padding: var(--space-3);
+  }
+
+  .about-chip {
+    padding: 0 var(--space-4);
+  }
+
+  .outro-about {
+    bottom: var(--space-7);
+  }
+}
