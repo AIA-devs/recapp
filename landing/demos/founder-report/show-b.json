@@ -426,7 +426,6 @@
                   "lost",
                   "bank"
                 ],
-                "label": "days later",
                 "tone": "error"
               }
             ],
@@ -658,7 +657,7 @@
           }
         },
         {
-          "say": "When you send it, it goes straight to Claude Code, the agent that built this.",
+          "say": "You send it, and it goes straight to Claude Code, the agent that built this.",
           "change": {
             "text": "Pause the clock at night and on weekends",
             "step": 2
