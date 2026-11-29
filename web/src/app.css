@@ -782,6 +782,8 @@ pre {
   --outro-logo-ratio: 4.9185;
   --outro-gap: 1.1em;
   --outro-fit: 11.5;
+  --outro-pass-ramp: 0.3333;
+  --outro-pass-mid: calc(100% * (1 + var(--outro-pass-ramp)) / (2 + var(--outro-pass-ramp)));
   --outro-pass-to: 0%;
   display: flex;
   flex-wrap: wrap;
@@ -798,32 +800,45 @@ pre {
 
 .outro-lead,
 .outro-logo {
-  opacity: 0;
-  transition: opacity var(--motion-outro-in) ease-out;
-}
-
-.outro-lead:empty {
-  display: none;
+  visibility: hidden;
 }
 
 .outro-sign[data-said] .outro-lead,
 .outro-sign[data-named] .outro-logo {
-  opacity: 1;
+  visibility: visible;
 }
 
 .outro-logo {
   width: calc(var(--outro-logo-height) * var(--outro-logo-ratio));
   height: var(--outro-logo-height);
-  background: linear-gradient(90deg, var(--color-ink) 0 33.34%, var(--color-mark) 66.66%, var(--color-ink) 69.5% 100%) 100% 0 / 300% 100% no-repeat;
+  background: linear-gradient(
+      90deg,
+      var(--color-ink) calc(100% / (3 + var(--outro-pass-ramp))),
+      var(--color-mark) calc(100% * (1 + var(--outro-pass-ramp)) / (3 + var(--outro-pass-ramp))),
+      var(--color-mark) calc(200% / (3 + var(--outro-pass-ramp))),
+      var(--color-ink) calc(100% * (2 + var(--outro-pass-ramp)) / (3 + var(--outro-pass-ramp)))
+    )
+    100% 0 / calc(100% * (3 + var(--outro-pass-ramp))) 100% no-repeat;
 }
 
 .outro-sign[data-named] .outro-logo {
-  animation: outro-pass var(--motion-outro-pass) ease-in-out var(--motion-outro-in) both;
+  animation:
+    outro-pass-in var(--motion-outro-pass-in) linear var(--motion-outro-pass-delay) both,
+    outro-pass-out var(--motion-outro-pass-out) linear calc(var(--motion-outro-pass-delay) + var(--motion-outro-pass-in)) forwards;
 }
 
-@keyframes outro-pass {
+@keyframes outro-pass-in {
   from {
     background-position: 100% 0;
+  }
+  to {
+    background-position: var(--outro-pass-mid) 0;
+  }
+}
+
+@keyframes outro-pass-out {
+  from {
+    background-position: var(--outro-pass-mid) 0;
   }
   to {
     background-position: var(--outro-pass-to) 0;

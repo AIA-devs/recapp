@@ -16,6 +16,10 @@ function pointRange(timeline: Timeline, index: number): { start: number; end: nu
   return range;
 }
 
+export function clipStart(segment: Pick<Segment, "start" | "leadMs">): number {
+  return segment.start + (segment.leadMs ?? 0);
+}
+
 export function mainEnd(timeline: Pick<Timeline, "duration" | "main">): number {
   return timeline.main ?? timeline.duration;
 }

@@ -1,5 +1,6 @@
 import type { BeatWait } from "../presentation.js";
 import type { Show } from "./frame.js";
+import { clipStart } from "./timeline.js";
 
 const PAUSE_BEFORE_END_MS = 60;
 
@@ -15,7 +16,7 @@ export function waitSpots(show: Pick<Show, "timeline" | "points">): WaitSpot[] {
   return show.timeline.segments.flatMap((segment, segmentIndex) => {
     const wait = show.points[segment.pointIndex]?.beats[segment.beatIndex]?.wait;
     if (!wait) return [];
-    const said = segment.clip ? segment.start + segment.clip.durationMs : segment.end;
+    const said = segment.clip ? clipStart(segment) + segment.clip.durationMs : segment.end;
     const pauseAt = Math.max(segment.start, Math.min(said, segment.end - PAUSE_BEFORE_END_MS));
     return [{ segmentIndex, start: segment.start, pauseAt, resumeAt: segment.end, wait }];
   });

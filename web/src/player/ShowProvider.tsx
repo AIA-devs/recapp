@@ -3,6 +3,7 @@ import type { Timeline } from "../../../src/presentation.js";
 import { FrameClock } from "../../../src/player/clock.js";
 import { PlayerController, type PlayerState } from "../../../src/player/controller.js";
 import { frameAt, showOf, StageChoices, type Frame, type Show } from "../../../src/player/frame.js";
+import { leadIn } from "../../../src/player/outro.js";
 import { actionForKey, runAction, togglesOnSpace, typedInto, type KeyTarget } from "../../../src/player/keys.js";
 import { queryWithTime, timeFromQuery } from "../../../src/player/timeline.js";
 import { VisualPlace, VisualPointer, VisualSelection } from "../../../src/player/visual.js";
@@ -188,7 +189,7 @@ function noSubscription(): () => void {
 const NO_SNAPSHOTS: PlayableRecap["snapshots"] = [];
 
 export function ShowProvider({ recap, children }: { recap: PlayableRecap | null; children: ReactNode }) {
-  const show = useMemo(() => (recap ? showOf(recap) : null), [recap]);
+  const show = useMemo(() => (recap ? showOf(leadIn(recap)) : null), [recap]);
   const selection = useMemo(() => new VisualSelection(), [show]);
   const place = useMemo(() => new VisualPlace(), [show]);
   const stage = useMemo(() => new StageChoices(), [show]);
