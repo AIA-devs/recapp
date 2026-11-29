@@ -99,6 +99,7 @@ export function guideTexts(presentation: Pick<Presentation, "points"> | null | u
     const found = visual.template === "flow" ? visualTexts(data as Entry) : describe && Array.isArray(visual.steps) ? libraryTexts(visual, describe) : [];
     for (const text of found) texts.add(text);
   }
+  for (const point of presentation?.points ?? []) for (const item of point.prepared ?? []) texts.add(item.answer);
   return [...texts];
 }
 

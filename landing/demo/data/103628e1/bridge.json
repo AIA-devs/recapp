@@ -1,150 +1,150 @@
 {
   "lines": [
     {
-      "file": "cb4ee52de558ff185017adfb63b76686a74703de0acdbcb95aca376a04d8c44b.mp3",
-      "durationMs": 1625,
+      "file": "96b8b89900105a95ea78a84cc7d73a3b54815c5a3bf3e68aa7e5b02c5e5be032.wav",
+      "durationMs": 2430,
       "text": "Now, let's get back to the demo.",
       "words": [
         {
           "text": "Now,",
           "startMs": 0,
-          "endMs": 244
+          "endMs": 347
         },
         {
           "text": "let's",
-          "startMs": 290,
-          "endMs": 488
+          "startMs": 347,
+          "endMs": 694
         },
         {
           "text": "get",
-          "startMs": 522,
-          "endMs": 639
+          "startMs": 694,
+          "endMs": 1041
         },
         {
           "text": "back",
-          "startMs": 673,
-          "endMs": 813
+          "startMs": 1041,
+          "endMs": 1389
         },
         {
           "text": "to",
-          "startMs": 859,
-          "endMs": 905
+          "startMs": 1389,
+          "endMs": 1736
         },
         {
           "text": "the",
-          "startMs": 940,
-          "endMs": 1010
+          "startMs": 1736,
+          "endMs": 2083
         },
         {
           "text": "demo.",
-          "startMs": 1045,
-          "endMs": 1625
+          "startMs": 2083,
+          "endMs": 2430
         }
       ]
     },
     {
-      "file": "a5f5de144e59e78ee47015aabd4052d96c99f025652d43327820f26c556b4ab2.mp3",
-      "durationMs": 1347,
+      "file": "3bd57497326cfdf355bab431f6c7a60d851433787fdc3036ae269effdabbb5bc.wav",
+      "durationMs": 1845,
       "text": "Okay, back to the demo.",
       "words": [
         {
           "text": "Okay,",
           "startMs": 0,
-          "endMs": 337
+          "endMs": 369
         },
         {
           "text": "back",
-          "startMs": 372,
-          "endMs": 546
+          "startMs": 369,
+          "endMs": 738
         },
         {
           "text": "to",
-          "startMs": 580,
-          "endMs": 639
+          "startMs": 738,
+          "endMs": 1107
         },
         {
           "text": "the",
-          "startMs": 685,
-          "endMs": 755
+          "startMs": 1107,
+          "endMs": 1476
         },
         {
           "text": "demo.",
-          "startMs": 789,
-          "endMs": 1347
+          "startMs": 1476,
+          "endMs": 1845
         }
       ]
     },
     {
-      "file": "209c74d91829d8d18d61ef6fc7a9464beb1b2bb84a4567ae01443e3d6890aa4f.mp3",
-      "durationMs": 1997,
+      "file": "e7ebe40cb6d5ad1fc911dd53a589b370c70f65389073cf82e109b3f76c3a1494.wav",
+      "durationMs": 2820,
       "text": "Alright, let's pick the demo up again.",
       "words": [
         {
           "text": "Alright,",
           "startMs": 0,
-          "endMs": 395
+          "endMs": 403
         },
         {
           "text": "let's",
-          "startMs": 453,
-          "endMs": 673
+          "startMs": 403,
+          "endMs": 806
         },
         {
           "text": "pick",
-          "startMs": 720,
-          "endMs": 871
+          "startMs": 806,
+          "endMs": 1209
         },
         {
           "text": "the",
-          "startMs": 917,
-          "endMs": 1021
+          "startMs": 1209,
+          "endMs": 1611
         },
         {
           "text": "demo",
-          "startMs": 1068,
-          "endMs": 1300
+          "startMs": 1611,
+          "endMs": 2014
         },
         {
           "text": "up",
-          "startMs": 1347,
-          "endMs": 1439
+          "startMs": 2014,
+          "endMs": 2417
         },
         {
           "text": "again.",
-          "startMs": 1474,
-          "endMs": 1997
+          "startMs": 2417,
+          "endMs": 2820
         }
       ]
     },
     {
-      "file": "cc42fa53b2ab3148a07e9ad1c89a407f384cba5ebba368030f60db9ba98ff4cb.mp3",
-      "durationMs": 1440,
+      "file": "2a946767ee77e8316dc4bbc95e0b52da30ac34fceaa3b7844ce6f84efc46f631.wav",
+      "durationMs": 1845,
       "text": "Good. Back to the demo.",
       "words": [
         {
           "text": "Good.",
           "startMs": 0,
-          "endMs": 313
+          "endMs": 369
         },
         {
           "text": "Back",
-          "startMs": 441,
-          "endMs": 639
+          "startMs": 369,
+          "endMs": 738
         },
         {
           "text": "to",
-          "startMs": 685,
-          "endMs": 743
+          "startMs": 738,
+          "endMs": 1107
         },
         {
           "text": "the",
-          "startMs": 789,
-          "endMs": 859
+          "startMs": 1107,
+          "endMs": 1476
         },
         {
           "text": "demo.",
-          "startMs": 894,
-          "endMs": 1440
+          "startMs": 1476,
+          "endMs": 1845
         }
       ]
     }

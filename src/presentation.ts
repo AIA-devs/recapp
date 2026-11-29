@@ -20,6 +20,19 @@ export interface Beat {
   chip?: string;
   question?: string;
   asker?: string;
+  change?: ChangeCue;
+}
+
+export interface ChangeCue {
+  text: string;
+  step: 1 | 2 | 3;
+}
+
+export interface Prepared {
+  question: string;
+  answer: string;
+  play?: { point: number; beat: number };
+  change?: true;
 }
 
 export interface Role {
@@ -54,6 +67,7 @@ export interface Point {
   intro?: true;
   roles?: Role[];
   links?: Record<string, number>;
+  prepared?: Prepared[];
 }
 
 export interface Presentation {

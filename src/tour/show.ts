@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { UserRequest } from "../agents/types.js";
 import type { BriefAnswer } from "../pipeline/brief.js";
-import type { ActionName, Beat, FindBy, Role, SceneVisual, ShowAnswer } from "../presentation.js";
+import type { ActionName, Beat, FindBy, Prepared, Role, SceneVisual, ShowAnswer } from "../presentation.js";
 import { beatCues, checkLinks, pointCues } from "./cues.js";
 import type { Brief } from "../recap.js";
 
@@ -18,6 +18,7 @@ export interface TourPoint {
   intro?: true;
   roles?: Role[];
   links?: Record<string, number>;
+  prepared?: Prepared[];
 }
 
 export type TourBrief = Omit<Brief, "run" | "demo"> & { install: string; notes: string };
@@ -229,6 +230,7 @@ export function showAnswer(tour: Tour): ShowAnswer {
       ...(point.intro ? { intro: true as const } : {}),
       ...(point.roles ? { roles: point.roles.map((role) => ({ ...role })) } : {}),
       ...(point.links ? { links: { ...point.links } } : {}),
+      ...(point.prepared ? { prepared: point.prepared.map((item) => ({ ...item })) } : {}),
     })),
     visuals: tour.points.flatMap((point, index) =>
       point.visual ? [{ point: index + 1, template: point.visual.template, data: point.visual.data, steps: point.visual.steps, beats: point.beats.map((beat) => ({ ...beat, step: beat.step ?? 0 })) }] : [],

@@ -1,4 +1,4 @@
-import type { Beat, Point, Role } from "../presentation.js";
+import type { Beat, ChangeCue, Point, Prepared, Role } from "../presentation.js";
 import type { Intro, IntroStart } from "./intro.js";
 
 export const ROLE_PICK_MS = 6000;
@@ -22,6 +22,19 @@ export const ASKER = "You asked";
 export function questionAt(beats: readonly Beat[] | undefined, beatIndex: number): { text: string; asker: string } | null {
   const beat = beats?.[beatIndex];
   return beat?.question ? { text: beat.question, asker: beat.asker ?? ASKER } : null;
+}
+
+export function changeAt(beats: readonly Beat[] | undefined, beatIndex: number): ChangeCue | null {
+  if (!beats) return null;
+  for (let index = Math.min(beatIndex, beats.length - 1); index >= 0; index--) {
+    const change = beats[index]?.change;
+    if (change) return change;
+  }
+  return null;
+}
+
+export function preparedOf(points: readonly Pick<Point, "prepared">[]): Prepared[] {
+  return points.flatMap((point) => point.prepared ?? []);
 }
 
 export function linkedPoint(links: Record<string, number> | undefined, id: string): number | null {

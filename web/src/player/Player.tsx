@@ -19,6 +19,7 @@ import { Chrome } from "./Chrome";
 import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { RolePicker, StageCues, TypeQuestion, useRolePick } from "./Cues";
+import { PreparedStage } from "./Prepared";
 import { autoplayAsked, useEmbedStart, useEndedNotice } from "./embed";
 import { EndCard } from "./EndCard";
 import { IntroScreen } from "./Intro";
@@ -206,6 +207,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             </div>
             {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
             <StageCues beats={controls.show.points[frame.pointIndex]?.beats} beatIndex={frame.beatIndex} hidden={onLive || ended || introView.shown} />
+            <PreparedStage paused={state.status === "paused"} hidden={ended || introView.shown} />
           </>
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
@@ -256,7 +258,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             </>
           }
         >
-          <Captions lines={lines} current={frame.cueIndex} spokenWords={frame.spokenWords} spoken={spoken} />
+          <Captions lines={lines} current={frame.cueIndex} spokenWords={state.status === "paused" ? null : frame.spokenWords} spoken={spoken} />
         </VoiceRow>
       </div>
     </section>

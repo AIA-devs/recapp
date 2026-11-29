@@ -143,15 +143,6 @@
                   "note": "What happens to Priya, a customer who was charged $32 twice, before and after the changes."
                 },
                 {
-                  "id": "gap",
-                  "cells": {
-                    "asked": "Not finished",
-                    "got": "Turns red only on reload",
-                    "state": "Small"
-                  },
-                  "note": "The late marks are worked out each time the list loads, so an inbox left open does not turn a ticket red by itself."
-                },
-                {
                   "id": "decide",
                   "cells": {
                     "asked": "Needs your decision",
@@ -174,12 +165,7 @@
           },
           {
             "focus": [
-              "requests#money"
-            ]
-          },
-          {
-            "focus": [
-              "requests#gap",
+              "requests#money",
               "requests#decide"
             ]
           },
@@ -207,14 +193,10 @@
         },
         {
           "show": 1,
-          "text": "What they mean for her money."
+          "text": "What they mean for her money, and one decision that's hers."
         },
         {
           "show": 2,
-          "text": "One gap, and one decision that's hers."
-        },
-        {
-          "show": 3,
           "text": "Click any row to see that part, or stay with me.",
           "chip": "Click any row"
         }
@@ -224,9 +206,27 @@
         "requests#owner": 2,
         "requests#late": 3,
         "requests#money": 4,
-        "requests#gap": 3,
         "requests#decide": 5
-      }
+      },
+      "prepared": [
+        {
+          "question": "Why is Nadia on top?",
+          "answer": "Nadia has waited longest: over a day for her refund, against a one-hour promise."
+        },
+        {
+          "question": "Show me only the late ones.",
+          "answer": "Here they are: five customers waited past your promise.",
+          "play": {
+            "point": 3,
+            "beat": 1
+          }
+        },
+        {
+          "question": "Pause the clock at night and on weekends.",
+          "answer": "Noted. It's in your list of changes, and it goes to the agent that built this when you send it.",
+          "change": true
+        }
+      ]
     },
     {
       "title": "Find any ticket",
@@ -237,7 +237,7 @@
           "chip": "Live app · click anything"
         },
         {
-          "say": "Not a video: click anything. Stop me any time to ask a question or ask for a change, out loud or by typing.",
+          "say": "Not a video: click anything. Stop me any time, out loud or by typing. Ask a question, or ask for a change, and I hand it to the agent that built this.",
           "mic": true
         },
         {
@@ -291,9 +291,6 @@
           "say": "Nadia has waited longest: over a day for her refund, against a one-hour promise.",
           "question": "Why is Nadia on top?",
           "asker": "Maya asks"
-        },
-        {
-          "say": "One gap: a late ticket turns red only when you reload."
         }
       ]
     },
@@ -446,6 +443,12 @@
               {
                 "path": [
                   "inbox",
+                  "lost"
+                ],
+                "tone": "error"
+              },
+              {
+                "path": [
                   "lost",
                   "bank"
                 ],
@@ -476,76 +479,54 @@
             }
           },
           {
-            "open": "inbox",
-            "camera": [
-              "owner",
-              "clock"
-            ],
-            "focus": [
-              "owner",
-              "clock"
-            ],
-            "set": {
-              "owner": {
-                "badge": "Lena",
-                "status": "ok"
-              },
-              "clock": {
-                "badge": "25 min left",
-                "status": "busy"
-              }
-            },
-            "send": [
-              {
-                "path": [
-                  "owner",
-                  "clock"
-                ],
-                "label": "#1054",
-                "tone": "request"
-              }
-            ],
-            "callout": [
-              {
-                "at": "clock",
-                "text": "Urgent 1 h · High 4 h · Normal 1 day · Low 2 days"
-              }
-            ]
-          },
-          {
-            "camera": [
-              "clock",
-              "top"
-            ],
-            "focus": [
-              "top"
-            ],
-            "set": {
-              "top": {
-                "badge": "if missed",
-                "status": "error"
-              }
-            },
-            "send": [
-              {
-                "path": [
-                  "clock",
-                  "top"
-                ],
-                "label": "late",
-                "tone": "error"
-              }
-            ]
-          },
-          {
-            "open": null,
-            "camera": "all",
             "hide": [
               "lost",
               "bank",
               "inbox->lost",
               "lost->bank"
             ],
+            "camera": [
+              "priya",
+              "inbox"
+            ],
+            "focus": [
+              "inbox"
+            ],
+            "set": {
+              "inbox": {
+                "badge": "Lena · 1 hour",
+                "status": "busy"
+              }
+            },
+            "callout": [
+              {
+                "at": "inbox",
+                "text": "An owner and a clock: urgent means 1 hour"
+              }
+            ]
+          },
+          {
+            "camera": [
+              "priya",
+              "inbox"
+            ],
+            "focus": [
+              "inbox"
+            ],
+            "set": {
+              "inbox": {
+                "status": "error"
+              }
+            },
+            "callout": [
+              {
+                "at": "inbox",
+                "text": "Late? It jumps to the top, in red"
+              }
+            ]
+          },
+          {
+            "camera": "all",
             "focus": [
               "inbox",
               "refund"
@@ -561,6 +542,9 @@
               }
             ],
             "set": {
+              "inbox": {
+                "status": null
+              },
               "refund": {
                 "status": "ok"
               }
@@ -691,9 +675,27 @@
           "mic": true
         },
         {
-          "say": "Noted. That goes back to the AI agent that built this, and when it's done, you get a new recap like this one.",
+          "say": "Noted. It's in your list of changes.",
           "question": "Pause the clock at night and on weekends.",
-          "asker": "Maya says"
+          "asker": "Maya says",
+          "change": {
+            "text": "Pause the clock at night and on weekends",
+            "step": 1
+          }
+        },
+        {
+          "say": "When you send it, it goes straight to Claude Code, the agent that built this.",
+          "change": {
+            "text": "Pause the clock at night and on weekends",
+            "step": 2
+          }
+        },
+        {
+          "say": "And when it's done, you get a new recap like this one.",
+          "change": {
+            "text": "Pause the clock at night and on weekends",
+            "step": 3
+          }
         },
         {
           "say": "That's recapp.",

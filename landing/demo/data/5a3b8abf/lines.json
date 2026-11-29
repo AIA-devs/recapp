@@ -1002,83 +1002,6 @@
       ]
     },
     {
-      "file": "d6da4b38fb8011c4e55520420a390a39a90138696f31c36fdb3ba92423ab4b99.wav",
-      "durationMs": 4640,
-      "text": "You picked Maya's report row 6. What do you want to know about it?",
-      "words": [
-        {
-          "text": "You",
-          "startMs": 0,
-          "endMs": 331
-        },
-        {
-          "text": "picked",
-          "startMs": 331,
-          "endMs": 663
-        },
-        {
-          "text": "Maya's",
-          "startMs": 663,
-          "endMs": 994
-        },
-        {
-          "text": "report",
-          "startMs": 994,
-          "endMs": 1326
-        },
-        {
-          "text": "row",
-          "startMs": 1326,
-          "endMs": 1657
-        },
-        {
-          "text": "6.",
-          "startMs": 1657,
-          "endMs": 1989
-        },
-        {
-          "text": "What",
-          "startMs": 1989,
-          "endMs": 2320
-        },
-        {
-          "text": "do",
-          "startMs": 2320,
-          "endMs": 2651
-        },
-        {
-          "text": "you",
-          "startMs": 2651,
-          "endMs": 2983
-        },
-        {
-          "text": "want",
-          "startMs": 2983,
-          "endMs": 3314
-        },
-        {
-          "text": "to",
-          "startMs": 3314,
-          "endMs": 3646
-        },
-        {
-          "text": "know",
-          "startMs": 3646,
-          "endMs": 3977
-        },
-        {
-          "text": "about",
-          "startMs": 3977,
-          "endMs": 4309
-        },
-        {
-          "text": "it?",
-          "startMs": 4309,
-          "endMs": 4640
-        }
-      ]
-    },
-    {
       "file": "669be4b84be6e5607b8f6b83b36c0388f1475354c0990ce2a2bf94dd55b3d5f6.wav",
       "durationMs": 5355,
       "text": "You picked Maya's report row 1, You asked. What do you want to know about it?",
@@ -2333,267 +2256,6 @@
         },
         {
           "text": "5,",
-          "startMs": 1720,
-          "endMs": 2064
-        },
-        {
-          "text": "Status.",
-          "startMs": 2064,
-          "endMs": 2408
-        },
-        {
-          "text": "What",
-          "startMs": 2408,
-          "endMs": 2752
-        },
-        {
-          "text": "do",
-          "startMs": 2752,
-          "endMs": 3096
-        },
-        {
-          "text": "you",
-          "startMs": 3096,
-          "endMs": 3440
-        },
-        {
-          "text": "want",
-          "startMs": 3440,
-          "endMs": 3784
-        },
-        {
-          "text": "to",
-          "startMs": 3784,
-          "endMs": 4128
-        },
-        {
-          "text": "know",
-          "startMs": 4128,
-          "endMs": 4472
-        },
-        {
-          "text": "about",
-          "startMs": 4472,
-          "endMs": 4816
-        },
-        {
-          "text": "it?",
-          "startMs": 4816,
-          "endMs": 5160
-        }
-      ]
-    },
-    {
-      "file": "fa17db6d231f8a178ea889c0f458c3eb87078fc9ad8a4d21d9b743534a604980.wav",
-      "durationMs": 5355,
-      "text": "You picked Maya's report row 6, You asked. What do you want to know about it?",
-      "words": [
-        {
-          "text": "You",
-          "startMs": 0,
-          "endMs": 335
-        },
-        {
-          "text": "picked",
-          "startMs": 335,
-          "endMs": 669
-        },
-        {
-          "text": "Maya's",
-          "startMs": 669,
-          "endMs": 1004
-        },
-        {
-          "text": "report",
-          "startMs": 1004,
-          "endMs": 1339
-        },
-        {
-          "text": "row",
-          "startMs": 1339,
-          "endMs": 1673
-        },
-        {
-          "text": "6,",
-          "startMs": 1673,
-          "endMs": 2008
-        },
-        {
-          "text": "You",
-          "startMs": 2008,
-          "endMs": 2343
-        },
-        {
-          "text": "asked.",
-          "startMs": 2343,
-          "endMs": 2678
-        },
-        {
-          "text": "What",
-          "startMs": 2678,
-          "endMs": 3012
-        },
-        {
-          "text": "do",
-          "startMs": 3012,
-          "endMs": 3347
-        },
-        {
-          "text": "you",
-          "startMs": 3347,
-          "endMs": 3682
-        },
-        {
-          "text": "want",
-          "startMs": 3682,
-          "endMs": 4016
-        },
-        {
-          "text": "to",
-          "startMs": 4016,
-          "endMs": 4351
-        },
-        {
-          "text": "know",
-          "startMs": 4351,
-          "endMs": 4686
-        },
-        {
-          "text": "about",
-          "startMs": 4686,
-          "endMs": 5020
-        },
-        {
-          "text": "it?",
-          "startMs": 5020,
-          "endMs": 5355
-        }
-      ]
-    },
-    {
-      "file": "43134548036a6ead78d7c397d17770b8a0fe0c10904430eb182b1f3c40b9dc78.wav",
-      "durationMs": 5680,
-      "text": "You picked Maya's report row 6, What came back. What do you want to know about it?",
-      "words": [
-        {
-          "text": "You",
-          "startMs": 0,
-          "endMs": 334
-        },
-        {
-          "text": "picked",
-          "startMs": 334,
-          "endMs": 668
-        },
-        {
-          "text": "Maya's",
-          "startMs": 668,
-          "endMs": 1002
-        },
-        {
-          "text": "report",
-          "startMs": 1002,
-          "endMs": 1336
-        },
-        {
-          "text": "row",
-          "startMs": 1336,
-          "endMs": 1671
-        },
-        {
-          "text": "6,",
-          "startMs": 1671,
-          "endMs": 2005
-        },
-        {
-          "text": "What",
-          "startMs": 2005,
-          "endMs": 2339
-        },
-        {
-          "text": "came",
-          "startMs": 2339,
-          "endMs": 2673
-        },
-        {
-          "text": "back.",
-          "startMs": 2673,
-          "endMs": 3007
-        },
-        {
-          "text": "What",
-          "startMs": 3007,
-          "endMs": 3341
-        },
-        {
-          "text": "do",
-          "startMs": 3341,
-          "endMs": 3675
-        },
-        {
-          "text": "you",
-          "startMs": 3675,
-          "endMs": 4009
-        },
-        {
-          "text": "want",
-          "startMs": 4009,
-          "endMs": 4344
-        },
-        {
-          "text": "to",
-          "startMs": 4344,
-          "endMs": 4678
-        },
-        {
-          "text": "know",
-          "startMs": 4678,
-          "endMs": 5012
-        },
-        {
-          "text": "about",
-          "startMs": 5012,
-          "endMs": 5346
-        },
-        {
-          "text": "it?",
-          "startMs": 5346,
-          "endMs": 5680
-        }
-      ]
-    },
-    {
-      "file": "9d7d4907776b8ef9f093864dfd11994e73980f16627898cc2f379c3932d1231c.wav",
-      "durationMs": 5160,
-      "text": "You picked Maya's report row 6, Status. What do you want to know about it?",
-      "words": [
-        {
-          "text": "You",
-          "startMs": 0,
-          "endMs": 344
-        },
-        {
-          "text": "picked",
-          "startMs": 344,
-          "endMs": 688
-        },
-        {
-          "text": "Maya's",
-          "startMs": 688,
-          "endMs": 1032
-        },
-        {
-          "text": "report",
-          "startMs": 1032,
-          "endMs": 1376
-        },
-        {
-          "text": "row",
-          "startMs": 1376,
-          "endMs": 1720
-        },
-        {
-          "text": "6,",
           "startMs": 1720,
           "endMs": 2064
         },
@@ -4878,6 +4540,242 @@
           "text": "it?",
           "startMs": 6614,
           "endMs": 6915
+        }
+      ]
+    },
+    {
+      "file": "8b250c119d983f55680c4b88aec1df305b4e3f298696f9fee31b7f18d0b50249.wav",
+      "durationMs": 5550,
+      "text": "Nadia has waited longest: over a day for her refund, against a one-hour promise.",
+      "words": [
+        {
+          "text": "Nadia",
+          "startMs": 0,
+          "endMs": 396
+        },
+        {
+          "text": "has",
+          "startMs": 396,
+          "endMs": 793
+        },
+        {
+          "text": "waited",
+          "startMs": 793,
+          "endMs": 1189
+        },
+        {
+          "text": "longest:",
+          "startMs": 1189,
+          "endMs": 1586
+        },
+        {
+          "text": "over",
+          "startMs": 1586,
+          "endMs": 1982
+        },
+        {
+          "text": "a",
+          "startMs": 1982,
+          "endMs": 2379
+        },
+        {
+          "text": "day",
+          "startMs": 2379,
+          "endMs": 2775
+        },
+        {
+          "text": "for",
+          "startMs": 2775,
+          "endMs": 3171
+        },
+        {
+          "text": "her",
+          "startMs": 3171,
+          "endMs": 3568
+        },
+        {
+          "text": "refund,",
+          "startMs": 3568,
+          "endMs": 3964
+        },
+        {
+          "text": "against",
+          "startMs": 3964,
+          "endMs": 4361
+        },
+        {
+          "text": "a",
+          "startMs": 4361,
+          "endMs": 4757
+        },
+        {
+          "text": "one-hour",
+          "startMs": 4757,
+          "endMs": 5154
+        },
+        {
+          "text": "promise.",
+          "startMs": 5154,
+          "endMs": 5550
+        }
+      ]
+    },
+    {
+      "file": "bdf709dd864d52b375b551ca1fd04dd2a39691edb4210935bc8d47808eaf6f40.wav",
+      "durationMs": 3925,
+      "text": "Here they are: five customers waited past your promise.",
+      "words": [
+        {
+          "text": "Here",
+          "startMs": 0,
+          "endMs": 436
+        },
+        {
+          "text": "they",
+          "startMs": 436,
+          "endMs": 872
+        },
+        {
+          "text": "are:",
+          "startMs": 872,
+          "endMs": 1308
+        },
+        {
+          "text": "five",
+          "startMs": 1308,
+          "endMs": 1744
+        },
+        {
+          "text": "customers",
+          "startMs": 1744,
+          "endMs": 2181
+        },
+        {
+          "text": "waited",
+          "startMs": 2181,
+          "endMs": 2617
+        },
+        {
+          "text": "past",
+          "startMs": 2617,
+          "endMs": 3053
+        },
+        {
+          "text": "your",
+          "startMs": 3053,
+          "endMs": 3489
+        },
+        {
+          "text": "promise.",
+          "startMs": 3489,
+          "endMs": 3925
+        }
+      ]
+    },
+    {
+      "file": "4b3254b9434d3ae00120d7b0f8ae7f544f246583dd74903e0a54d88d6b891a88.wav",
+      "durationMs": 6525,
+      "text": "Noted. It's in your list of changes, and it goes to the agent that built this when you send it.",
+      "words": [
+        {
+          "text": "Noted.",
+          "startMs": 0,
+          "endMs": 326
+        },
+        {
+          "text": "It's",
+          "startMs": 326,
+          "endMs": 653
+        },
+        {
+          "text": "in",
+          "startMs": 653,
+          "endMs": 979
+        },
+        {
+          "text": "your",
+          "startMs": 979,
+          "endMs": 1305
+        },
+        {
+          "text": "list",
+          "startMs": 1305,
+          "endMs": 1631
+        },
+        {
+          "text": "of",
+          "startMs": 1631,
+          "endMs": 1958
+        },
+        {
+          "text": "changes,",
+          "startMs": 1958,
+          "endMs": 2284
+        },
+        {
+          "text": "and",
+          "startMs": 2284,
+          "endMs": 2610
+        },
+        {
+          "text": "it",
+          "startMs": 2610,
+          "endMs": 2936
+        },
+        {
+          "text": "goes",
+          "startMs": 2936,
+          "endMs": 3263
+        },
+        {
+          "text": "to",
+          "startMs": 3263,
+          "endMs": 3589
+        },
+        {
+          "text": "the",
+          "startMs": 3589,
+          "endMs": 3915
+        },
+        {
+          "text": "agent",
+          "startMs": 3915,
+          "endMs": 4241
+        },
+        {
+          "text": "that",
+          "startMs": 4241,
+          "endMs": 4568
+        },
+        {
+          "text": "built",
+          "startMs": 4568,
+          "endMs": 4894
+        },
+        {
+          "text": "this",
+          "startMs": 4894,
+          "endMs": 5220
+        },
+        {
+          "text": "when",
+          "startMs": 5220,
+          "endMs": 5546
+        },
+        {
+          "text": "you",
+          "startMs": 5546,
+          "endMs": 5873
+        },
+        {
+          "text": "send",
+          "startMs": 5873,
+          "endMs": 6199
+        },
+        {
+          "text": "it.",
+          "startMs": 6199,
+          "endMs": 6525
         }
       ]
     }

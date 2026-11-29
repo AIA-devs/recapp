@@ -16,6 +16,7 @@ import { useShownLayout } from "../player/useShownLayout";
 import { AnswerMoments, MomentLink } from "./AnswerText";
 import { useConversation, useQuestions, type AskOutcome } from "./ConversationProvider";
 import { VoiceProblem } from "../voice/VoiceProblem";
+import { PreparedList } from "../player/Prepared";
 import { QuestionField } from "./QuestionField";
 import "./ask.css";
 
@@ -98,7 +99,7 @@ function Status({ question, ahead }: { question: Question; ahead: number }) {
   if (question.status === "waiting") {
     return (
       <p className="ask-state" data-testid="answer-state">
-        {ahead === 0 ? "Waiting for the copy of the thread to start." : `Waiting for its turn: ${ahead === 1 ? "one question" : `${ahead} questions`} ahead.`}
+        {ahead === 0 ? "Waiting for recapp to start." : `Waiting for its turn: ${ahead === 1 ? "one question" : `${ahead} questions`} ahead.`}
       </p>
     );
   }
@@ -106,7 +107,7 @@ function Status({ question, ahead }: { question: Question; ahead: number }) {
     return (
       <p className="ask-state" data-testid="answer-state">
         <span className="spinner" aria-hidden="true" />
-        The copy of the thread is thinking…
+        recapp is thinking…
       </p>
     );
   }
@@ -141,7 +142,7 @@ const QuestionCard = memo(function QuestionCard({ question, ahead, show, recapId
         </p>
       </div>
       <div className="ask-answer">
-        <span className="ask-who">Agent</span>
+        <span className="ask-who">recapp</span>
         {question.status !== "failed" && <Status question={question} ahead={ahead} />}
         {question.answer !== "" && (
           <p className="ask-answer-text" data-testid="answer" data-streaming={question.status === "answering" || undefined}>
@@ -152,6 +153,7 @@ const QuestionCard = memo(function QuestionCard({ question, ahead, show, recapId
         <Actions recapId={recapId} actions={question.actions} />
         {latest && question.actions.length > 0 && <ShowLive />}
         {question.status === "failed" && <Status question={question} ahead={ahead} />}
+        {question.status === "failed" && <PreparedList lead="These questions have answers ready:" />}
       </div>
     </li>
   );
@@ -161,7 +163,8 @@ function Empty({ loading }: { loading: boolean }) {
   return (
     <div className="ask-empty" data-testid="ask-empty">
       <h2 className="ask-empty-title">Ask about what you see</h2>
-      <p>Stop at any moment and ask. The copy of the thread answers from the work it did, and times like 0:42 in an answer take the show there.</p>
+      <p>Stop at any moment and ask. recapp answers from the work the agent did, and times like 0:42 in an answer take the show there.</p>
+      <PreparedList lead="Or try one of these:" />
       <p className="muted">{loading ? "Loading earlier questions…" : "The show pauses while you ask, and waits for you to go back to it."}</p>
     </div>
   );
@@ -199,7 +202,7 @@ function Notices() {
       )}
       {value.readiness.ready && (busy || waiting > 0) && (
         <p className="ask-notice" role="status" data-testid="ask-busy">
-          {busy ? "The copy of the thread is answering a question." : "A question is waiting to be answered."} A new one waits its turn
+          {busy ? "recapp is answering a question." : "A question is waiting to be answered."} A new one waits its turn
           {waiting > 0 ? `, after ${waiting === 1 ? "one more" : `${waiting} more`}` : ""}.
         </p>
       )}
