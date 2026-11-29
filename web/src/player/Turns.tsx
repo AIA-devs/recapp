@@ -57,7 +57,7 @@ export function useGuideQuestion(player: PlayerController | null, onDiagram: boo
   }, [said, onDiagram, player, point, voice]);
 }
 
-export function ShowWait({ show, player, state, away, onDiagram }: { show: Show; player: PlayerController; state: PlayerState; away: boolean; onDiagram: boolean }) {
+export function ShowWait({ show, player, state, away, onDiagram, lifted = false }: { show: Show; player: PlayerController; state: PlayerState; away: boolean; onDiagram: boolean; lifted?: boolean }) {
   useGuideQuestion(player, onDiagram);
   const spots = useMemo(() => waitSpots(show), [show]);
   const voice = useVoice();
@@ -143,7 +143,7 @@ export function ShowWait({ show, player, state, away, onDiagram }: { show: Show;
   if (!active || !wait || away || (wait.hint === "" && wait.examples.length === 0 && wait.button === "")) return null;
   const left = secondsLeft(deadline, now);
   return (
-    <div className="wait-card" data-testid="wait-card" data-compact={wait.examples.length === 0 || undefined} role="group" aria-label="Your turn">
+    <div className="wait-card" data-testid="wait-card" data-compact={wait.examples.length === 0 || undefined} data-lifted={lifted || undefined} role="group" aria-label="Your turn">
       {wait.hint !== "" && <p className="wait-hint">{wait.hint}</p>}
       {wait.examples.length > 0 && (
         <div className="wait-examples">

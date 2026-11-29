@@ -47,6 +47,10 @@ function subscribeClock(listener: () => void): () => void {
   };
 }
 
+export function useStagedActive(): boolean {
+  return useSyncExternalStore(subscribeClock, () => clockState.active !== null);
+}
+
 export function useStagedClock(time: number, duration: number): { time: number; duration: number } {
   const state = useSyncExternalStore(subscribeClock, () => clockState);
   const [now, setNow] = useState(() => performance.now());

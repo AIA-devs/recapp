@@ -119,9 +119,10 @@
   animation: stage-notes-caret var(--motion-caret) steps(1) infinite;
 }
 
-.recap-page[data-embed] .chrome-address .address {
+.recap-page[data-embed] .chrome-address .address-text {
   display: none;
 }
+
 
 @media (max-width: 720px) {
   .stage-tag {

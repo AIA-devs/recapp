@@ -41,7 +41,7 @@ import { Stage, StageSwitch } from "./Stage";
 import { StageLoading } from "./StageLoading";
 import { TOGGLE_EVENT } from "./toggle";
 import { SoundControl } from "./SoundControl";
-import { StagedViewer, useStagedClock } from "./Staged";
+import { StagedViewer, useStagedActive, useStagedClock } from "./Staged";
 import { Position, Timeline, type Chapter } from "./Timeline";
 import { useNarration } from "./useNarration";
 import type { Recordings } from "./useRecordings";
@@ -183,6 +183,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     </>
   );
   const clockShown = useStagedClock(state.time, controls?.player.timeline.duration ?? 0);
+  const stagedNow = useStagedActive();
   if (!controls || !moment || !marks) {
     return (
       <section className="player" data-testid="player" data-status="loading" aria-label="Show">
@@ -207,7 +208,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const spoken = voiced ?? (asking === null ? null : { kind: "asked" as const, text: asking });
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
-  const dock = dockMode({ state, fresh: start.fresh, chips, away: onLive || veil?.shown === true || ended });
+  const dock = dockMode({ state, fresh: start.fresh, chips, away: onLive || veil?.shown === true || ended || stagedNow });
   const askOwn = () => {
     player.pause();
     voice?.openPanel("ask");
@@ -224,6 +225,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const opens = hands?.signs === true && frame.scene !== null && opensInside(frame.scene.scene.visual.data);
   const liveTag = wishedTag ?? (hands?.signs === true ? "Live app · click anything" : null);
   const tag = drawn && !onLive && !ended && !chatView.shown && state.status !== "loading" ? (wishedTag ?? (opens ? "Boxes open · click one to go inside" : null)) : null;
+  const typeShown = voice !== null && embed && !ended;
   const project = projectName(recap.session.cwd);
   const use = { pageInUse: onLive, chosen, time: state.time, playing: state.status === "playing" };
   const layout = shownLayout(frame.layout, use);
@@ -268,7 +270,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             {state.status !== "loading" && !ended && <TurnLayer hands={hands} onPage={layout === "browser"} />}
             {chatIntro && chatView.shown && !onLive && <ChatIntro scene={chatIntro.scene} view={chatView} onSkip={() => jumpTo(chatView.skipTo)} onRun={() => jumpTo(chatView.runAt)} />}
             {tag !== null && <StageTag text={tag} />}
-            <ShowWait show={controls.show} player={player} state={state} away={onLive} onDiagram={frame.layout === "diagram"} />
+            <ShowWait show={controls.show} player={player} state={state} away={onLive} onDiagram={frame.layout === "diagram"} lifted={answers.length > 0} />
             {beatNow?.asked && !onLive && state.status === "playing" && <AskedBubble text={beatNow.text} share={frame.progress} />}
             {beatNow?.card && !onLive && <ChangeCard text={beatNow.card} agent={chatIntro?.scene.agent ?? "the agent"} next={`Next: ${chatIntro?.scene.agent ?? "the agent"} makes it, and your next recap shows you the result.`} />}
             <StageCues beats={controls.show.points[frame.pointIndex]?.beats} beatIndex={frame.beatIndex} hidden={onLive || ended || introView.shown} />
@@ -305,7 +307,8 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         <VoiceRow
           speaking={state.status === "playing"}
           invite={invite}
-          micLabel={hands?.signs && !introView.shown ? (talkTurn ? "Talk or type" : "Ask me") : null}
+          micLabel={hands?.signs && !introView.shown && !typeShown ? (talkTurn ? "Talk or type" : "Ask me") : null}
+          typing={!typeShown}
           onAsk={() => {
             player.pause();
             openQuestion();
@@ -327,10 +330,10 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               <NarratedSound player={player} recordings={controls.recordings} state={state} away={away} />
               <TypeQuestion
                 onType={
-                  voice && embed && !ended
+                  typeShown
                     ? () => {
                         player.pause();
-                        voice.openPanel("ask");
+                        openQuestion();
                       }
                     : null
                 }

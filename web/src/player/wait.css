@@ -97,3 +97,7 @@
     padding: var(--space-5);
   }
 }
+
+.wait-card[data-lifted] {
+  bottom: calc(var(--space-8) + 96px);
+}

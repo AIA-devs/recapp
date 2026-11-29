@@ -295,6 +295,13 @@
           "text": "I'll open one for you: Priya's."
         },
         {
+          "click": {
+            "role": "link",
+            "name": "Back to inbox"
+          },
+          "text": "And back to the inbox."
+        },
+        {
           "say": "You can also just talk to me. Listen to Maya, a founder, watching this recap."
         },
         {
@@ -303,10 +310,6 @@
           "after": 99999,
           "goOn": true,
           "answer": [
-            {
-              "goto": "/",
-              "text": "Back to the inbox"
-            },
             {
               "fill": {
                 "placeholder": "Search subject, customer or conversation"
@@ -572,6 +575,8 @@
           },
           {
             "camera": [
+              "filter",
+              "count",
               "overdue",
               "sort"
             ],
