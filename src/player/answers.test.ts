@@ -74,7 +74,7 @@ test("an answer that waits holds its last moment until play is pressed", () => {
   player.seek(500);
   player.answer(2, { wait: true });
   frames.advance(video.end - video.start + 50);
-  assert.deepEqual(player.getState(), { time: video.end, status: "paused", answering: 2, held: true });
+  assert.deepEqual(player.getState(), { time: video.end - 1, status: "paused", answering: 2, held: true });
   player.play();
   assert.equal(player.getState().time, 500);
   assert.equal(player.getState().answering, undefined);
@@ -114,13 +114,13 @@ test("the outro belongs to the show and is gone during an answer", () => {
 });
 
 test("answers come from the points that ask, and questions asked for the viewer become chapters", () => {
-  const asked: Point[] = [point("What", [{ ...say("So what is this?"), asked: true }, say("It is recapp.")]), ...points];
+  const asked: Point[] = [point("What", [{ ...say("So what is this?"), asked: true }, say("It is recapp.")]), point("Late", [say("Here."), { ...say("Why?"), asked: true }]), point("Same", [{ ...say("Is this a video?"), asked: true }]), ...points];
   assert.deepEqual(
     answersOf(asked).map((answer) => [answer.pointIndex, answer.ask, answer.then, answer.chapter === true]),
     [
       [0, "So what is this?", "back", true],
-      [3, "Is this a video?", "wait", false],
-      [4, "How do I get it?", "install", false],
+      [5, "Is this a video?", "wait", false],
+      [6, "How do I get it?", "install", false],
     ],
   );
   assert.equal(askedQuestion(asked, 0, 0), "So what is this?");

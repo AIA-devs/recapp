@@ -12,11 +12,12 @@ export interface Answer {
 export type DockMode = "hidden" | "offer" | "answering" | "held";
 
 export function answersOf(points: readonly Point[]): Answer[] {
-  const chapters = points.flatMap((point, pointIndex): Answer[] => {
-    const asked = point.ask === undefined ? point.beats.find((beat) => beat.asked) : undefined;
-    return asked ? [{ pointIndex, ask: asked.text, also: [], then: "back", chapter: true }] : [];
-  });
   const prepared = points.flatMap((point, pointIndex): Answer[] => (point.ask === undefined ? [] : [{ pointIndex, ask: point.ask, also: point.also ?? [], then: point.then ?? "back" }]));
+  const asks = new Set(prepared.map((answer) => answer.ask));
+  const chapters = points.flatMap((point, pointIndex): Answer[] => {
+    const first = point.ask === undefined ? point.beats[0] : undefined;
+    return first?.asked && !asks.has(first.text) ? [{ pointIndex, ask: first.text, also: [], then: "back", chapter: true }] : [];
+  });
   return [...chapters, ...prepared];
 }
 

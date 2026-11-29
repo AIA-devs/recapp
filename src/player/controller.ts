@@ -124,7 +124,7 @@ export class PlayerController {
   seek(time: number): void {
     const excursion = this.excursion;
     if (excursion && Number.isFinite(time) && time >= excursion.start && time <= excursion.end) {
-      excursion.held = excursion.held && time >= excursion.end;
+      excursion.held = excursion.held && time >= excursion.end - 1;
       this.clock.seek(time);
     } else {
       this.excursion = null;
@@ -178,7 +178,7 @@ export class PlayerController {
     if (excursion && time >= excursion.end) {
       if (!excursion.wait) return this.finish(excursion.resume);
       excursion.held = true;
-      this.clock.seek(excursion.end);
+      this.clock.seek(Math.max(excursion.start, excursion.end - 1));
       this.clock.pause();
       this.update();
       for (const listener of [...this.finished]) listener(excursion.pointIndex);

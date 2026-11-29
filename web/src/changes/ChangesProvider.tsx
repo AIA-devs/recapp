@@ -26,7 +26,7 @@ export interface Refused {
 export interface ChangesValue {
   recap: RecapView;
   list: ChangeList;
-  add(text: string): Promise<Done<ChangeRequest>>;
+  add(text: string, options?: { quiet?: boolean }): Promise<Done<ChangeRequest>>;
   edit(id: string, text: string): Promise<Done<ChangeRequest>>;
   remove(id: string): Promise<Done>;
   settings(): Promise<Done<WorkSettings>>;
@@ -159,15 +159,17 @@ export function ChangesProvider({ recap, children }: { recap: RecapView; childre
   );
 
   const add = useCallback(
-    async (text: string): Promise<Done<ChangeRequest>> => {
+    async (text: string, options: { quiet?: boolean } = {}): Promise<Done<ChangeRequest>> => {
       const problem = changeProblem(text);
       if (problem) return { ok: false, status: null, error: problem };
       const show = controlsRef.current;
       const shown = momentRef.current;
       if (!show || !shown) return { ok: false, status: null, error: "The show is loading." };
       const at = momentOf(show.show, shown.frame);
-      if (returnRef.current) returnRef.current.leave(at.time);
-      else show.player.pause();
+      if (!options.quiet) {
+        if (returnRef.current) returnRef.current.leave(at.time);
+        else show.player.pause();
+      }
       return keep(await call<ChangeRequest>(changesUrl(recapId), "POST", { text: text.trim(), at, live: onLiveRef.current }));
     },
     [recapId, keep],

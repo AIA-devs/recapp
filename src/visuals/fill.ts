@@ -174,6 +174,7 @@ export function normalBeat(raw: unknown): Beat {
     ...(kind === "say" && beat.mic === true ? { mic: true as const } : {}),
     ...(kind === "say" && beat.chips === true ? { chips: true as const } : {}),
     ...(kind === "say" && beat.asked === true ? { asked: true as const } : {}),
+    ...(kind === "say" && typeof beat.note === "string" && beat.note.trim() !== "" ? { note: beat.note } : {}),
   };
 }
 

@@ -79,9 +79,10 @@ export function beatOf(raw: unknown, where: string): Beat {
   if ("say" in beat) {
     const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...flag(beat, "chips", where), ...flag(beat, "asked", where) };
     if (said.asked && (said.muted || said.outro || said.mic)) throw new TourError(`${where} is a question asked for the viewer, which is never spoken, so it cannot be muted, part of the outro or invite the microphone`);
+    if (beat.note !== undefined) said.note = text(beat.note, `${where}.note`);
     return said;
   }
-  for (const name of ["chips", "asked"] as const) {
+  for (const name of ["chips", "asked", "note"] as const) {
     if (beat[name] !== undefined && beat[name] !== false) throw new TourError(`${where}.${name} belongs to a "say" beat only`);
   }
   if (beat.outro !== undefined && beat.outro !== false) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can be part of the outro`);

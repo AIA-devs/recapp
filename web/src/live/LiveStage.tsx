@@ -20,9 +20,10 @@ interface StageProps {
   frame: Frame;
   viewport: Viewport;
   images: SnapshotImages;
+  shown?: boolean;
 }
 
-export function LiveStage({ frame, viewport, images }: StageProps) {
+export function LiveStage({ frame, viewport, images, shown = true }: StageProps) {
   const engine = useLiveEngine();
   if (!engine) {
     return (
@@ -31,14 +32,14 @@ export function LiveStage({ frame, viewport, images }: StageProps) {
       </BrowserFrame>
     );
   }
-  return <LiveBrowser engine={engine} frame={frame} />;
+  return <LiveBrowser engine={engine} frame={frame} shown={shown} />;
 }
 
 function fromControl(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(CONTROL) !== null;
 }
 
-function LiveBrowser({ engine, frame }: { engine: LiveEngine; frame: Frame }) {
+function LiveBrowser({ engine, frame, shown }: { engine: LiveEngine; frame: Frame; shown: boolean }) {
   const status = useLiveStatus(engine);
   const controls = useShowControls();
   const returnToShow = useReturnToShow();
@@ -92,7 +93,7 @@ function LiveBrowser({ engine, frame }: { engine: LiveEngine; frame: Frame }) {
   const returnAt = returnToShow?.at ?? null;
   const backLabel = `Back to the show${returnAt === null ? "" : ` at ${clock(returnAt)}`}`;
 
-  const tag = framed ? "Live app · yours now" : realShown && !titled ? "Live app · click to try" : null;
+  const tag = !shown ? null : framed ? "Live app · yours now" : realShown && !titled ? "Live app · click to try" : null;
 
   return (
     <BrowserFrame address={address} tag={tag}>

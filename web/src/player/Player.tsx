@@ -10,6 +10,7 @@ import { answersOf, askedQuestion, dockMode, matchAnswer } from "../../../src/pl
 import { BRIDGE_TITLE } from "../../../src/voice/bridge.js";
 import { conversationCaption } from "../../../src/voice/view.js";
 import { useQuestions } from "../ask/ConversationProvider";
+import { useChanges, useChangesState } from "../changes/ChangesProvider";
 import { projectName } from "../format";
 import { useLive } from "../live/LiveProvider";
 import { LiveStage } from "../live/LiveStage";
@@ -68,6 +69,8 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const questions = useQuestions();
   const said = useSaidWords();
   const show = controls?.show;
+  const changes = useChanges();
+  const changeList = useChangesState().changes;
 
   const chapters = useMemo<Chapter[]>(
     () => (show ? playablePoints(show.timeline).map((pointIndex, index) => ({ pointIndex, number: index + 1, title: show.points[pointIndex]?.title ?? "" })) : []),
@@ -122,6 +125,29 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   useEffect(() => {
     if (!outroView.shown && state.answering === undefined) setOutroClosed(false);
   }, [outroView.shown, state.answering]);
+
+  const noteAt = moment ? show?.points[moment.frame.pointIndex]?.beats[moment.frame.beatIndex]?.note ?? null : null;
+  const notePoint = moment?.frame.pointIndex ?? -1;
+  const noting = state.status === "playing" ? noteAt : null;
+  const opened = useRef<number | null>(null);
+  const noted = useRef(new Set<string>());
+  const changeListRef = useRef(changeList);
+  changeListRef.current = changeList;
+  useEffect(() => {
+    if (!noting || !changes) return;
+    if (opened.current === notePoint) return;
+    if (!noted.current.has(noting) && !changeListRef.current.some((change) => change.text === noting)) {
+      noted.current.add(noting);
+      void changes.add(noting, { quiet: true });
+    }
+    voice?.openPanel("changes");
+    opened.current = notePoint;
+  }, [noting, notePoint, changes, voice]);
+  useEffect(() => {
+    if (opened.current === null || opened.current === notePoint) return;
+    opened.current = null;
+    voice?.setPanelOpen(false);
+  }, [notePoint, voice]);
 
   const intro = useMemo(() => (show ? introOf(show) : null), [show]);
   const [played, setPlayed] = useState(false);
@@ -243,7 +269,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
           </>
         }
-        screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
+        screen={<LiveStage frame={frame} viewport={viewport} images={images} shown={layout === "browser"} />}
         side={
           frame.scene ? (
             <VisualBoundary key={`visual-${frame.scene.pointIndex}`}>

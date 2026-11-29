@@ -19,6 +19,7 @@ export interface Beat {
   mic?: true;
   chips?: true;
   asked?: true;
+  note?: string;
 }
 
 export type AnswerEnd = "back" | "wait" | "install";

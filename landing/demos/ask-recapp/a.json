@@ -145,7 +145,7 @@
                 {
                   "id": "assign",
                   "cells": {
-                    "asked": "Whose ticket is whose",
+                    "asked": "Assign tickets",
                     "got": "Owner column, Mine view"
                   },
                   "note": "Message 2. An Assignee dropdown, an Owner column with initials, Mine and Unassigned views with counts. Done: checked with curl; a bug that undid an unassign was found and fixed."
@@ -153,7 +153,7 @@
                 {
                   "id": "overdue",
                   "cells": {
-                    "asked": "Flag broken promises",
+                    "asked": "Mark overdue tickets",
                     "got": "Overdue badge and filter"
                   },
                   "note": "Message 3. Overdue worked out on the server, a red badge with the wait, overdue first, an Overdue filter. Partly done: the exact limits and a low-priority ticket going overdue were not tested."
@@ -223,7 +223,7 @@
         },
         {
           "show": 1,
-          "text": "Assigning tickets: done, and a bug got fixed on the way."
+          "text": "Assigning tickets: done."
         },
         {
           "show": 2,
@@ -534,11 +534,11 @@
         },
         {
           "show": 1,
-          "text": "I open it: it filters, counts the tabs and finds what's overdue."
+          "text": "Every box opens. Inside this one: filter, count, then overdue."
         },
         {
           "show": 2,
-          "text": "Overdue is worked out fresh on every request."
+          "text": "Overdue is worked out fresh, every time."
         },
         {
           "say": "Click any box yourself to go inside."
@@ -556,10 +556,14 @@
           "hover": {
             "css": ".overdue-badge"
           },
-          "text": "I note it, with this moment and a picture."
+          "text": "Like this badge."
         },
         {
-          "say": "Then it goes back to the agent that built it, with the whole thread."
+          "say": "I note it in your list of changes, with this moment and a picture.",
+          "note": "Make the overdue badge orange"
+        },
+        {
+          "say": "When you send the list, each change goes back to the agent that built it."
         }
       ]
     },
@@ -569,6 +573,20 @@
         {
           "say": "Now ask me anything about recapp: pick a question, or just say it.",
           "chips": true
+        },
+        {
+          "say": "Is this a video?",
+          "asked": true
+        },
+        {
+          "fill": {
+            "placeholder": "Search subject, customer or conversation"
+          },
+          "value": "decaf",
+          "text": "No. Watch: I search the real app for decaf."
+        },
+        {
+          "say": "Your turn: pause me and click a ticket."
         },
         {
           "say": "That's recapp.",
