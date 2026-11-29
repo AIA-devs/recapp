@@ -72,3 +72,10 @@ test("a typed question gets the recorded answer only when it is about the sugges
   assert.equal(questionMatches("Anything at all", undefined), true);
   assert.deepEqual(turnTexts({ points: [], hands: { offline: "This page cannot answer that." } }), ["This page cannot answer that."]);
 });
+
+test("a beat can ring elements of the live app, and a turn that does its own example needs one to type", () => {
+  assert.equal(beatOf({ say: "Look at the top row.", mark: "a.ticket-row" }, "beat").mark, "a.ticket-row");
+  assert.equal(beatOf({ hover: { css: ".overdue-badge" }, text: "Look.", mark: ".overdue-badge" }, "beat").mark, ".overdue-badge");
+  assert.equal(turnFrom({ expect: "change", hint: "Change", wait: 6000, reacts: "Noted.", auto: true })?.auto, undefined);
+  assert.equal(turnFrom({ expect: "change", hint: "Change", wait: 6000, reacts: "Noted.", auto: true, question: "Make it orange" })?.auto, true);
+});
