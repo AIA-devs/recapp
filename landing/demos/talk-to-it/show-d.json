@@ -356,8 +356,7 @@
               ],
               "visual": 4,
               "within": "list",
-              "text": "",
-              "pick": true
+              "text": "Checks the clock every time the list loads: late means waited longer than promised"
             },
             {
               "wait": 1500

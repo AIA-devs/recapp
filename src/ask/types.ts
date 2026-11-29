@@ -70,7 +70,6 @@ export interface VisualPointing {
   text: string;
   time: number | null;
   within?: string;
-  pick?: boolean;
 }
 
 export interface SkippedElement {

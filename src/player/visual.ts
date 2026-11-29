@@ -145,7 +145,6 @@ export interface Pointing {
   ids: string[];
   text: string;
   within?: string | null;
-  pick?: boolean;
 }
 
 export interface PointingResult {
@@ -181,12 +180,12 @@ export class VisualPointer {
     };
   };
 
-  show(target: { pointIndex: number; ids: readonly string[]; text: string; within?: string | null; pick?: boolean }, onResult: ((result: PointingResult) => void) | null = null): boolean {
+  show(target: { pointIndex: number; ids: readonly string[]; text: string; within?: string | null }, onResult: ((result: PointingResult) => void) | null = null): boolean {
     const { time, status } = this.player.getState();
     if (status === "playing" || target.ids.length === 0) return false;
     this.shownAt = time;
     this.onResult = onResult;
-    this.current = { serial: ++this.serial, pointIndex: target.pointIndex, ids: [...target.ids], text: target.text, ...(target.within ? { within: target.within } : {}), ...(target.pick ? { pick: true } : {}) };
+    this.current = { serial: ++this.serial, pointIndex: target.pointIndex, ids: [...target.ids], text: target.text, ...(target.within ? { within: target.within } : {}) };
     this.changed();
     return true;
   }

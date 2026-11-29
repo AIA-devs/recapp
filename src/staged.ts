@@ -3,7 +3,7 @@ import type { ActionName, Beat, FindBy } from "./presentation.js";
 export type StagedStep =
   | { kind: "say"; text: string }
   | { kind: "do"; text: string; action: ActionName; find: FindBy | ""; role: string; query: string; value: string }
-  | { kind: "point"; pointIndex: number; ids: string[]; within: string | null; text: string; pick: boolean }
+  | { kind: "point"; pointIndex: number; ids: string[]; within: string | null; text: string }
   | { kind: "change"; request: string; understood: string }
   | { kind: "panel"; tab: "changes" | "ask" | null }
   | { kind: "apply"; look: string }
@@ -69,7 +69,7 @@ function stepOf(raw: unknown, where: string): StagedStep {
     if (ids.length === 0) throw new StagedError(`${where}.point must list the ids of the visual to point at`);
     const pointIndex = raw.visual;
     if (typeof pointIndex !== "number" || !Number.isInteger(pointIndex) || pointIndex < 0) throw new StagedError(`${where}.visual must be the number of the point whose visual it points at, counted from 0`);
-    return { kind: "point", pointIndex, ids, within: raw.within === undefined ? null : text(raw.within, `${where}.within`), text: text(raw.text ?? "", `${where}.text`, true), pick: raw.pick === true };
+    return { kind: "point", pointIndex, ids, within: raw.within === undefined ? null : text(raw.within, `${where}.within`), text: text(raw.text ?? "", `${where}.text`, true) };
   }
   const action = ACTIONS.find((name) => name in raw);
   if (!action) throw new StagedError(`${where} must say something, wait, open a panel, apply a look, note a change, point at a visual or do one of ${ACTIONS.join(", ")}`);
