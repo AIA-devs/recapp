@@ -14,7 +14,6 @@ import { useShowControls } from "./ShowProvider";
 import "./staged.css";
 
 const JUMP_MS = 1500;
-const CHIPS_WAIT_MS = 12_000;
 const AFTER_ANSWER_MS = RESUME_AFTER_MS + 300;
 const YOU = "You";
 const TYPE_MS = 45;
@@ -46,6 +45,10 @@ function clipsFrom(body: unknown): Map<string, SpokenPart> {
     clips.set(line.text, { file: line.file, durationMs: typeof line.durationMs === "number" ? line.durationMs : 0, text: line.text, ...(words.length > 0 ? { words } : {}) });
   }
   return clips;
+}
+
+function chipsWait(chips: readonly StagedQuestion[]): number {
+  return Math.max(...chips.map((chip) => chip.wait));
 }
 
 function setLook(look: string | null): void {
@@ -124,7 +127,7 @@ export function StagedViewer() {
     const chips = cue.question ? [cue.question] : cue.chips.filter((chip) => !used.current.has(chip.text));
     if (chips.length === 0) return;
     player.pause();
-    setOffer({ key: cue.key, chips, waitMs: cue.question ? cue.question.wait : CHIPS_WAIT_MS, askFor: cue.question, since: performance.now() });
+    setOffer({ key: cue.key, chips, waitMs: cue.question ? cue.question.wait : chipsWait(cue.chips), askFor: cue.question, since: performance.now() });
   };
 
   useEffect(() => {
@@ -209,7 +212,7 @@ export function StagedViewer() {
       const cue = chipsCue.current;
       const left = cue ? cue.chips.filter((chip) => !used.current.has(chip.text)) : [];
       if (cue && left.length > 0) {
-        setOffer({ key: cue.key, chips: left, waitMs: CHIPS_WAIT_MS, askFor: null, since: performance.now() });
+        setOffer({ key: cue.key, chips: left, waitMs: chipsWait(cue.chips), askFor: null, since: performance.now() });
         return;
       }
       conversation?.goOn();

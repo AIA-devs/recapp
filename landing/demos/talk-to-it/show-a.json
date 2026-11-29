@@ -651,7 +651,8 @@
                 {
                   "say": "Two things: a ticket exactly at its limit, and a low priority ticket going overdue. And no page was opened in a browser."
                 }
-              ]
+              ],
+              "wait": 12000
             },
             {
               "viewer": "Show me only urgent tickets",
@@ -666,7 +667,8 @@
                 {
                   "say": "Here they are. The tabs count only urgent tickets now."
                 }
-              ]
+              ],
+              "wait": 12000
             },
             {
               "viewer": "Can you turn off the lights?",
@@ -674,7 +676,8 @@
                 {
                   "say": "Not from here, sorry. I can only work inside this app. Try asking me about a ticket."
                 }
-              ]
+              ],
+              "wait": 12000
             }
           ]
         },

@@ -135,31 +135,10 @@
       ]
     },
     {
-      "title": "Whose ticket is it",
+      "title": "Ask for a change",
       "beats": [
         {
-          "click": {
-            "role": "link",
-            "name": "#1054 Charged twice for my November box"
-          },
-          "text": "Here's Priya's ticket. She was charged twice."
-        },
-        {
-          "select": {
-            "label": "Assignee"
-          },
-          "value": "maya",
-          "text": "I give it to you."
-        },
-        {
-          "click": {
-            "role": "link",
-            "name": "Back to inbox"
-          },
-          "text": "Back to the inbox."
-        },
-        {
-          "say": "Your initials are in the Owner column now."
+          "say": "Owners' initials are in the Owner column."
         },
         {
           "viewer": "Hmm, I don't love initials. Can it show first names?",
@@ -223,7 +202,7 @@
               "point": [
                 "list"
               ],
-              "visual": 4,
+              "visual": 3,
               "text": ""
             },
             {
@@ -494,7 +473,8 @@
                 {
                   "say": "Two things: a ticket exactly at its limit, and a low priority ticket going overdue. And no page was opened in a browser."
                 }
-              ]
+              ],
+              "wait": 6000
             },
             {
               "viewer": "Show me only urgent tickets",
@@ -509,7 +489,8 @@
                 {
                   "say": "Here they are. The tabs count only urgent tickets now."
                 }
-              ]
+              ],
+              "wait": 6000
             },
             {
               "viewer": "Can you turn off the lights?",
@@ -517,7 +498,8 @@
                 {
                   "say": "Not from here, sorry. I can only work inside this app. Try asking me about a ticket."
                 }
-              ]
+              ],
+              "wait": 6000
             }
           ]
         },
