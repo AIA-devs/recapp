@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { UserRequest } from "../agents/types.js";
 import type { BriefAnswer } from "../pipeline/brief.js";
-import { CHAT_LOOKS, CHAT_PHASES, type ActionName, type AnswerEnd, type Beat, type ChatLook, type ChatPhase, type ChatScene, type FindBy, type Prepared, type Role, type SceneVisual, type ShowAnswer } from "../presentation.js";
+import { CHAT_LOOKS, CHAT_PHASES, type ActionName, type AnswerEnd, type Beat, type BeatWait, type ChatLook, type ChatPhase, type ChatScene, type FindBy, type Prepared, type Role, type SceneVisual, type ShowAnswer, type WaitExample } from "../presentation.js";
 import { beatCues, checkLinks, pointCues } from "./cues.js";
 import type { Brief } from "../recap.js";
 import type { Hands } from "../presentation.js";
@@ -96,6 +96,22 @@ function hold(beat: Raw, where: string): { hold?: number } {
   return { hold: beat.hold };
 }
 
+function waitOf(beat: Raw, where: string): { wait?: BeatWait } {
+  if (beat.wait === undefined) return {};
+  const wait = record(beat.wait, `${where}.wait`);
+  const ms = wait.ms ?? 20000;
+  if (typeof ms !== "number" || !Number.isInteger(ms) || ms < 1000) throw new TourError(`${where}.wait.ms must be a whole number of milliseconds, at least 1000`);
+  if (wait.ask !== undefined && typeof wait.ask !== "boolean") throw new TourError(`${where}.wait.ask must be true, false or left out`);
+  const examples = list(wait.examples ?? [], `${where}.wait.examples`).map((raw, index): WaitExample => {
+    const at = `${where}.wait.examples[${index}]`;
+    if (typeof raw === "string") return { text: text(raw, at) };
+    const example = record(raw, at);
+    if (example.change !== undefined && example.change !== true) throw new TourError(`${at}.change must be true or left out`);
+    return { text: text(example.text, `${at}.text`), ...(example.change === true ? { change: true as const } : {}) };
+  });
+  return { wait: { ms, hint: text(wait.hint ?? "", `${where}.wait.hint`, true), button: text(wait.button ?? "Continue", `${where}.wait.button`, true), ask: wait.ask === true, examples } };
+}
+
 function card(beat: Raw, where: string): { card?: string } {
   if (beat.card === undefined) return {};
   return { card: text(beat.card, `${where}.card`) };
@@ -138,7 +154,7 @@ function plainBeatOf(raw: unknown, where: string): Beat {
     return { kind: "say", text: text(beat.ask, `${where}.ask`), ...blank(), asked: true, ...hold(beat, where) };
   }
   if ("say" in beat) {
-    const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...(Array.isArray(beat.chips) ? { offers: staged(() => chipsOf(beat.chips, `${where}.chips`)) } : flag(beat, "chips", where)), ...flag(beat, "asked", where), ...chatPhase(beat, where), ...hold(beat, where), ...card(beat, where) };
+    const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...(Array.isArray(beat.chips) ? { offers: staged(() => chipsOf(beat.chips, `${where}.chips`)) } : flag(beat, "chips", where)), ...flag(beat, "asked", where), ...chatPhase(beat, where), ...hold(beat, where), ...card(beat, where), ...waitOf(beat, where) };
     if (said.asked && (said.muted || said.outro || said.mic)) throw new TourError(`${where} is a question asked for the viewer, which is never spoken, so it cannot be muted, part of the outro or invite the microphone`);
     if (beat.note !== undefined) said.note = text(beat.note, `${where}.note`);
     if (beat.turn === undefined) return said;
@@ -151,6 +167,7 @@ function plainBeatOf(raw: unknown, where: string): Beat {
     if (beat[name] !== undefined && beat[name] !== false) throw new TourError(`${where}.${name} belongs to a "say" beat only`);
   }
   if (beat.turn !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can hand the viewer a turn`);
+  if (beat.wait !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can wait`);
   if (beat.card !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can show a card`);
   if (beat.chat !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can move the chat`);
   if (beat.hold !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can hold`);

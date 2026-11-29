@@ -29,6 +29,7 @@ import { EndCard } from "./EndCard";
 import { ChatIntro } from "./ChatIntro";
 import { IntroScreen } from "./Intro";
 import { AskedBubble, ChangeCard, StageTag } from "./StageNotes";
+import { ShowWait, useOpenQuestion } from "./Turns";
 import { OutroScreen } from "./Outro";
 import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
@@ -76,6 +77,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const voice = useVoice();
   const questions = useQuestions();
   const said = useSaidWords();
+  const openQuestion = useOpenQuestion();
   const show = controls?.show;
 
   const chapters = useMemo<Chapter[]>(
@@ -259,8 +261,9 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             {state.status !== "loading" && !ended && <TurnLayer hands={hands} onPage={layout === "browser"} />}
             {chatIntro && chatView.shown && !onLive && <ChatIntro scene={chatIntro.scene} view={chatView} onSkip={() => jumpTo(chatView.skipTo)} onRun={() => jumpTo(chatView.runAt)} />}
             {tag !== null && <StageTag text={tag} />}
-            {beatNow?.asked && !onLive && <AskedBubble text={beatNow.text} share={frame.progress} />}
-            {beatNow?.card && !onLive && <ChangeCard text={beatNow.card} agent={chatIntro?.scene.agent ?? "the agent"} />}
+            <ShowWait show={controls.show} player={player} state={state} away={onLive} onDiagram={frame.layout === "diagram"} />
+            {beatNow?.asked && !onLive && state.status === "playing" && <AskedBubble text={beatNow.text} share={frame.progress} />}
+            {beatNow?.card && !onLive && <ChangeCard text={beatNow.card} agent={chatIntro?.scene.agent ?? "the agent"} next={`Next: ${chatIntro?.scene.agent ?? "the agent"} makes it, and your next recap shows you the result.`} />}
             <StageCues beats={controls.show.points[frame.pointIndex]?.beats} beatIndex={frame.beatIndex} hidden={onLive || ended || introView.shown} />
             <PreparedStage paused={state.status === "paused"} hidden={ended || introView.shown} />
           </>
@@ -296,6 +299,10 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
           speaking={state.status === "playing"}
           invite={invite}
           micLabel={hands?.signs && !introView.shown ? (talkTurn ? "Talk or type" : "Ask me") : null}
+          onAsk={() => {
+            player.pause();
+            openQuestion();
+          }}
           lead={
             <Transport
               player={player}

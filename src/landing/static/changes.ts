@@ -24,6 +24,15 @@ function stamp(date: Date): string {
   return date.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
 }
 
+export function pageOf(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return url;
+  }
+}
+
 export function pictureOf(recap: Pick<Recap, "snapshots">, at: Moment): string | null {
   if (at.snapshotId === null) return null;
   return recap.snapshots.find((snapshot) => snapshot.id === at.snapshotId)?.file ?? null;
@@ -49,7 +58,7 @@ export class StaticChanges {
     const change: ChangeRequest = {
       id,
       text,
-      at,
+      at: at.url ? { ...at, url: pageOf(at.url) } : at,
       picture: pictureOf(recap, at),
       questionId,
       notedAt: this.now().toISOString(),

@@ -146,6 +146,11 @@ test("a question of the viewer is an unspoken say beat, a card goes on a say bea
   assert.equal(asked?.text, "What does this do?");
   assert.equal(carded?.card, "Make it blue");
   assert.throws(() => beatOf({ ask: "Why?", say: "Because." }, "b"), /both asks and says/);
+  const waited = beatOf({ say: "Your turn.", wait: { ask: true, examples: ["What was tested?", { text: "Make it blue", change: true }], button: "Finish" } }, "b");
+  assert.deepEqual(waited.wait, { ms: 20000, hint: "", button: "Finish", ask: true, examples: [{ text: "What was tested?" }, { text: "Make it blue", change: true }] });
+  assert.equal(beatOf({ say: "Run it.", wait: { ms: 7000, button: "" } }, "b").wait?.button, "");
+  assert.throws(() => beatOf({ say: "Wait.", wait: { ms: 10 } }, "b"), /at least 1000/);
+  assert.throws(() => beatOf({ goto: "/", text: "Open", wait: {} }, "b"), /only a "say" beat can wait/);
   assert.throws(() => beatOf({ goto: "/", text: "Open", card: "x" }, "b"), /only a "say" beat can show a card/);
 
   const recap = recapWith(["brief", "script", "visuals"]);

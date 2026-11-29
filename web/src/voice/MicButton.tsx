@@ -30,7 +30,7 @@ export function presenceOf(state: VoiceState | null, badge: MicBadge | null, hin
   return { text: badge.text, mood: badge.problem ? "muted" : "idle", accent: false };
 }
 
-export function VoiceRow({ speaking, invite = false, micLabel = null, lead, after, children }: { speaking: boolean; invite?: boolean; micLabel?: string | null; lead?: ReactNode; after?: ReactNode; children: ReactNode }) {
+export function VoiceRow({ speaking, invite = false, micLabel = null, onAsk, lead, after, children }: { speaking: boolean; invite?: boolean; micLabel?: string | null; onAsk?: () => void; lead?: ReactNode; after?: ReactNode; children: ReactNode }) {
   const voice = useVoice();
   const conversation = useConversation();
   const root = useRef<HTMLDivElement>(null);
@@ -89,12 +89,12 @@ export function VoiceRow({ speaking, invite = false, micLabel = null, lead, afte
       <div className="subtitle">{children}</div>
       {after}
       {badge && micLabel && (
-        <button type="button" className="mic-label" data-testid="mic-label" title="Type a question instead" onMouseDown={keepFocus} onClick={() => voice?.openPanel("ask")}>
+        <button type="button" className="mic-label" data-testid="mic-label" title="Type a question instead" onMouseDown={keepFocus} onClick={onAsk ?? (() => voice?.openPanel("ask"))}>
           {micLabel}
         </button>
       )}
       {invite && voice && !micLabel && (
-        <button type="button" className="ask-invite" data-testid="ask-invite" onClick={() => voice.openPanel("ask")}>
+        <button type="button" className="ask-invite" data-testid="ask-invite" onClick={onAsk ?? (() => voice.openPanel("ask"))}>
           Type a question
         </button>
       )}
