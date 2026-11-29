@@ -67,7 +67,7 @@ export interface StagedLines {
 async function stagedSpeakers(recap: Recap, home: string, env: NodeJS.ProcessEnv): Promise<{ agent: VoiceProvider; viewer: VoiceProvider } | null> {
   const narration = speakerOf(recap);
   if (!narration || (recap.narration?.clips.length ?? 0) === 0) return null;
-  const agent = await voiceProvider(env, home);
+  const agent = await voiceProvider(narration.name === "fake" ? { ...env, RECAPP_VOICE: "fake" } : env, home);
   if (!agent || agent.name !== narration.name || agent.model !== narration.model || agent.voiceId !== narration.voiceId) {
     throw new SiteError(`The staged conversation must be spoken by the voice of the show (${narration.name}, ${narration.model}, ${narration.voiceId}), but the voice set up now is ${agent ? `${agent.name}, ${agent.model}, ${agent.voiceId}` : "none"}. Set RECAPP_VOICE${narration.name === "fake" ? "=fake" : ""} to match the narration.`);
   }

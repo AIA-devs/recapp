@@ -1,4 +1,4 @@
-import { avatar, el, loadTeam, priorityTag, statusPill, timeAgo } from "./common.js";
+import { avatar, el, loadTeam, look, LOOK_KEY, priorityTag, statusPill, timeAgo } from "./common.js";
 
 const list = document.getElementById("tickets");
 const summaryLine = document.getElementById("summary");
@@ -53,7 +53,8 @@ function ticketRow(ticket, team) {
   const owner = team.byId[ticket.assignee];
   if (owner) {
     assignee.title = owner.name;
-    assignee.append(avatar(owner.name, "small"), el("span", "visually-hidden", owner.name));
+    if (look() === "names") assignee.append(avatar(owner.name, "small"), el("span", "assignee-name", owner.name.split(" ")[0]));
+    else assignee.append(avatar(owner.name, "small"), el("span", "visually-hidden", owner.name));
   } else {
     assignee.append(el("span", "unassigned", "—"), el("span", "visually-hidden", "Unassigned"));
   }
@@ -176,7 +177,18 @@ window.addEventListener("popstate", () => {
   loadTickets();
 });
 
+function showLook() {
+  document.body.classList.toggle("look-names", look() === "names");
+}
+
+window.addEventListener("storage", (event) => {
+  if (event.key !== LOOK_KEY && event.key !== null) return;
+  showLook();
+  loadTickets();
+});
+
 filters = readUrl();
 showFilters();
+showLook();
 renderTabs();
 loadTickets();

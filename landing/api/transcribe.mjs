@@ -314,38 +314,173 @@ function transcribeHandler(data, env = process.env) {
 	return { fetch: (request) => transcribe(request, data, env) };
 }
 // \0landing-function
-var _landing_function_default = transcribeHandler({
-	"recapId": "668a5798",
-	"language": "en",
-	"keyTerms": [
-		"Search subject, customer or conversation",
-		".overdue-badge",
-		"Charged twice",
-		"November box",
-		"Your recap",
-		"Three requests",
-		"The real app",
-		"How the server does it",
-		"Changes",
-		"Ask me",
-		"Is this a video?",
-		"How does it work?",
-		"Who is it for?",
-		"Can I talk to it?",
-		"How do I get it?",
-		"What is this?",
-		"I want",
-		"What does it cost?",
-		"Can I click the diagrams?",
-		"Hollow Oak support inbox",
-		"search",
-		"filters",
-		"assignment and overdue marks"
-	],
-	"voice": {
-		"voiceId": "SAz9YHcvj6GT2YYXdXww",
-		"model": "eleven_flash_v2_5",
-		"transcribeModel": "scribe_v3"
+var handlers = new Map([
+	{
+		"recapId": "6861e210",
+		"language": "en",
+		"keyTerms": [
+			"Charged twice",
+			"November box",
+			"Assignee",
+			"Back to inbox",
+			".overdue-badge",
+			"What recapp is",
+			"Your turn: the real app",
+			"Your turn: the diagram",
+			"Your turn: a change",
+			"Hollow Oak support inbox",
+			"search",
+			"filters",
+			"assignment and overdue marks"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "7b3c1bc4",
+		"language": "en",
+		"keyTerms": [
+			"Search subject, customer or conversation",
+			"Charged twice",
+			"November box",
+			".overdue-badge",
+			"Ask me anything",
+			"What is this?",
+			"Is this a video?",
+			"How does it work?",
+			"Who is it for?",
+			"Can I talk to it?",
+			"I want",
+			"How do I get it?",
+			"What does it cost?",
+			"How will you make money?",
+			"Why now?",
+			"Who else does this?",
+			"Hollow Oak support inbox",
+			"search",
+			"filters",
+			"assignment and overdue marks"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "668a5798",
+		"language": "en",
+		"keyTerms": [
+			"Search subject, customer or conversation",
+			".overdue-badge",
+			"Charged twice",
+			"November box",
+			"Your recap",
+			"Three requests",
+			"The real app",
+			"How the server does it",
+			"Changes",
+			"Ask me",
+			"Is this a video?",
+			"How does it work?",
+			"Who is it for?",
+			"Can I talk to it?",
+			"How do I get it?",
+			"What is this?",
+			"I want",
+			"What does it cost?",
+			"Can I click the diagrams?",
+			"Hollow Oak support inbox",
+			"search",
+			"filters",
+			"assignment and overdue marks"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "d2612931",
+		"language": "en",
+		"keyTerms": [
+			"Search subject, customer or conversation",
+			"Charged twice",
+			"November box",
+			"Assignee",
+			"Your chat with Claude Code",
+			"Your recap",
+			"The real app",
+			"Whose ticket is it",
+			"How the server does it",
+			"That's recapp",
+			"Hollow Oak support inbox",
+			"search",
+			"filters",
+			"assignment and overdue marks"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "cd434c07",
+		"language": "en",
+		"keyTerms": [
+			"Search subject, customer or conversation",
+			"Charged twice",
+			"November box",
+			"Assignee",
+			"Back to inbox",
+			"Overdue",
+			"What recapp is",
+			"Maya's report",
+			"See it live",
+			"Follow the money",
+			"Your decision",
+			"find any ticket",
+			"an owner for each",
+			"late tickets first"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "fa99e5ac",
+		"language": "en",
+		"keyTerms": [
+			"Charged twice",
+			"November box",
+			"Assignee",
+			"Back to inbox",
+			"Your recap",
+			"Your inbox",
+			"Whose ticket is it",
+			"What came back",
+			"How it works inside",
+			"Now you",
+			"Hollow Oak support inbox",
+			"search",
+			"filters",
+			"assignment and overdue marks"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
 	}
-});
+].map((data) => [data.recapId, transcribeHandler(data)]));
+var first = handlers.values().next().value;
+var pick = async (request) => new URL(request.url, "http://localhost").searchParams.get("recap");
+var _landing_function_default = { fetch: async (request) => (handlers.get(await pick(request)) ?? first).fetch(request) };
 export { _landing_function_default as default };
