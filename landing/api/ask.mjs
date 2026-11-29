@@ -34674,7 +34674,7 @@ var _landing_function_default = askHandler({
 							"turn": {
 								"expect": "page",
 								"hint": "Click any ticket in the inbox",
-								"wait": 9e3,
+								"wait": 8e3,
 								"reacts": "You opened that yourself. It's the real app, and it's yours to click any time. I'll take Priya's ticket from here.",
 								"skip": 1,
 								"place": "/tickets/",
@@ -34702,7 +34702,7 @@ var _landing_function_default = askHandler({
 						},
 						{
 							"kind": "say",
-							"text": "She was charged twice, and nobody has it. Give it to Maya: that's you.",
+							"text": "She was charged twice, and nobody has it. I'll give it to Maya: that's you.",
 							"action": "",
 							"find": "",
 							"role": "",
@@ -34734,7 +34734,8 @@ var _landing_function_default = askHandler({
 							"find": "css",
 							"role": "",
 							"query": ".overdue-badge",
-							"value": ""
+							"value": "",
+							"mark": "a.ticket-row, a.ticket-row .overdue-badge"
 						},
 						{
 							"kind": "say",
@@ -34743,7 +34744,8 @@ var _landing_function_default = askHandler({
 							"find": "",
 							"role": "",
 							"query": "",
-							"value": ""
+							"value": "",
+							"mark": "a.ticket-row, a.ticket-row .overdue-badge"
 						},
 						{
 							"kind": "say",
@@ -34756,10 +34758,11 @@ var _landing_function_default = askHandler({
 							"turn": {
 								"expect": "ask",
 								"hint": "Ask me why this ticket is on top",
-								"wait": 1e4,
+								"wait": 6e3,
 								"reacts": "Good question. Nadia's refund is overdue: it's urgent, we promise an answer within an hour, and she has waited a day. Broken promises go on top.",
 								"skip": 1,
 								"question": "Why is this ticket on top?",
+								"mark": "a.ticket-row, a.ticket-row .overdue-badge",
 								"match": [
 									"top",
 									"first",
@@ -34783,7 +34786,8 @@ var _landing_function_default = askHandler({
 							"find": "",
 							"role": "",
 							"query": "",
-							"value": ""
+							"value": "",
+							"mark": "a.ticket-row, a.ticket-row .overdue-badge"
 						}
 					],
 					"visual": {
@@ -34837,7 +34841,7 @@ var _landing_function_default = askHandler({
 							"turn": {
 								"expect": "open",
 								"hint": "Click the highlighted box to go inside",
-								"wait": 8e3,
+								"wait": 6e3,
 								"reacts": "That's it, you're inside. Four steps run here every time you open the inbox.",
 								"skip": 1,
 								"node": "list"
@@ -35096,10 +35100,11 @@ var _landing_function_default = askHandler({
 							"turn": {
 								"expect": "change",
 								"hint": "Tell me what you would change",
-								"wait": 1e4,
+								"wait": 6e3,
 								"reacts": "Noted. It's on your list of changes, on the right. In your own project, it goes straight to the agent that built this, with the whole context.",
 								"skip": 1,
-								"question": "Make the overdue badge orange"
+								"question": "Make the overdue badge orange",
+								"auto": true
 							}
 						},
 						{
@@ -35132,7 +35137,7 @@ var _landing_function_default = askHandler({
 			]
 		},
 		"timeline": {
-			"duration": 144635,
+			"duration": 133543,
 			"viewport": {
 				"width": 1280,
 				"height": 800
@@ -35471,7 +35476,7 @@ var _landing_function_default = askHandler({
 					"beatIndex": 1,
 					"kind": "say",
 					"start": 19997,
-					"end": 34541,
+					"end": 33541,
 					"snapshotId": 0,
 					"failed": false,
 					"visualStep": null,
@@ -35571,8 +35576,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 2,
 					"kind": "do",
-					"start": 34541,
-					"end": 39257,
+					"start": 33541,
+					"end": 38257,
 					"snapshotId": 1,
 					"failed": false,
 					"visualStep": null,
@@ -35621,8 +35626,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 3,
 					"kind": "say",
-					"start": 39257,
-					"end": 46287,
+					"start": 38257,
+					"end": 45287,
 					"snapshotId": 1,
 					"failed": false,
 					"visualStep": null,
@@ -35757,84 +35762,89 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 4,
 					"kind": "say",
-					"start": 46287,
-					"end": 50809,
+					"start": 45287,
+					"end": 49717,
 					"snapshotId": 1,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
-						"file": "42b5e3f827b1104a9b39a3e9f03ea49bdc4dc709f5040176e92341154b93780e.mp3",
-						"durationMs": 4272,
+						"file": "1261897d1417f432572b413fdf224be52a8bf745f5ba7bff426d42f1b4ae097f.mp3",
+						"durationMs": 4180,
 						"words": [
 							{
 								"text": "She",
 								"startMs": 0,
-								"endMs": 139
+								"endMs": 116
 							},
 							{
 								"text": "was",
-								"startMs": 186,
-								"endMs": 290
+								"startMs": 163,
+								"endMs": 244
 							},
 							{
 								"text": "charged",
-								"startMs": 337,
-								"endMs": 662
+								"startMs": 279,
+								"endMs": 557
 							},
 							{
 								"text": "twice,",
-								"startMs": 708,
-								"endMs": 1138
+								"startMs": 580,
+								"endMs": 998
 							},
 							{
 								"text": "and",
-								"startMs": 1161,
-								"endMs": 1277
+								"startMs": 1021,
+								"endMs": 1149
 							},
 							{
 								"text": "nobody",
-								"startMs": 1347,
-								"endMs": 1649
+								"startMs": 1207,
+								"endMs": 1463
 							},
 							{
 								"text": "has",
-								"startMs": 1707,
-								"endMs": 1916
+								"startMs": 1521,
+								"endMs": 1718
 							},
 							{
 								"text": "it.",
-								"startMs": 1986,
-								"endMs": 2229
+								"startMs": 1788,
+								"endMs": 2020
 							},
 							{
-								"text": "Give",
-								"startMs": 2555,
-								"endMs": 2717
+								"text": "I'll",
+								"startMs": 2299,
+								"endMs": 2449
+							},
+							{
+								"text": "give",
+								"startMs": 2484,
+								"endMs": 2589
 							},
 							{
 								"text": "it",
-								"startMs": 2740,
-								"endMs": 2798
+								"startMs": 2612,
+								"endMs": 2670
 							},
 							{
 								"text": "to",
-								"startMs": 2833,
-								"endMs": 2880
+								"startMs": 2693,
+								"endMs": 2740
 							},
 							{
 								"text": "Maya:",
-								"startMs": 2938,
-								"endMs": 3390
+								"startMs": 2798,
+								"endMs": 3274
 							},
 							{
 								"text": "that's",
-								"startMs": 3507,
-								"endMs": 3739
+								"startMs": 3483,
+								"endMs": 3692
 							},
 							{
 								"text": "you.",
-								"startMs": 3785,
-								"endMs": 4273
+								"startMs": 3738,
+								"endMs": 4179
 							}
 						]
 					}
@@ -35843,8 +35853,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 5,
 					"kind": "do",
-					"start": 50809,
-					"end": 54759,
+					"start": 49717,
+					"end": 53667,
 					"snapshotId": 2,
 					"failed": false,
 					"visualStep": null,
@@ -35884,8 +35894,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 6,
 					"kind": "do",
-					"start": 54759,
-					"end": 58709,
+					"start": 53667,
+					"end": 57617,
 					"snapshotId": 3,
 					"failed": false,
 					"visualStep": null,
@@ -35920,8 +35930,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 7,
 					"kind": "do",
-					"start": 58709,
-					"end": 62659,
+					"start": 57617,
+					"end": 61567,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": null,
@@ -35961,8 +35971,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 8,
 					"kind": "say",
-					"start": 62659,
-					"end": 66392,
+					"start": 61567,
+					"end": 65300,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": null,
@@ -36032,8 +36042,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 9,
 					"kind": "say",
-					"start": 66392,
-					"end": 81193,
+					"start": 65300,
+					"end": 76101,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": null,
@@ -36123,8 +36133,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 1,
 					"beatIndex": 10,
 					"kind": "say",
-					"start": 81193,
-					"end": 86876,
+					"start": 76101,
+					"end": 81784,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": null,
@@ -36229,8 +36239,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 2,
 					"beatIndex": 0,
 					"kind": "say",
-					"start": 88876,
-					"end": 91448,
+					"start": 83784,
+					"end": 86356,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": -1,
@@ -36290,8 +36300,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 2,
 					"beatIndex": 1,
 					"kind": "show",
-					"start": 91448,
-					"end": 96548,
+					"start": 86356,
+					"end": 91456,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": 0,
@@ -36361,8 +36371,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 2,
 					"beatIndex": 2,
 					"kind": "show",
-					"start": 96548,
-					"end": 99184,
+					"start": 91456,
+					"end": 94092,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": 1,
@@ -36417,8 +36427,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 2,
 					"beatIndex": 3,
 					"kind": "say",
-					"start": 99184,
-					"end": 110220,
+					"start": 94092,
+					"end": 103128,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": 1,
@@ -36478,8 +36488,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 2,
 					"beatIndex": 4,
 					"kind": "show",
-					"start": 110220,
-					"end": 114760,
+					"start": 103128,
+					"end": 107668,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": 2,
@@ -36559,8 +36569,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 2,
 					"beatIndex": 5,
 					"kind": "show",
-					"start": 114760,
-					"end": 121483,
+					"start": 107668,
+					"end": 114391,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": 3,
@@ -36665,8 +36675,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 0,
 					"kind": "say",
-					"start": 123483,
-					"end": 138005,
+					"start": 116391,
+					"end": 126913,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": null,
@@ -36756,8 +36766,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 138005,
-					"end": 143410,
+					"start": 126913,
+					"end": 132318,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": null,
@@ -36867,8 +36877,8 @@ var _landing_function_default = askHandler({
 					"pointIndex": 3,
 					"beatIndex": 2,
 					"kind": "say",
-					"start": 143410,
-					"end": 144635,
+					"start": 132318,
+					"end": 133543,
 					"snapshotId": 4,
 					"failed": false,
 					"visualStep": null,
@@ -36894,15 +36904,15 @@ var _landing_function_default = askHandler({
 				},
 				{
 					"start": 16246,
-					"end": 88876
+					"end": 83784
 				},
 				{
-					"start": 88876,
-					"end": 123483
+					"start": 83784,
+					"end": 116391
 				},
 				{
-					"start": 123483,
-					"end": 144635
+					"start": 116391,
+					"end": 133543
 				}
 			]
 		},
@@ -36913,7 +36923,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 1,
 				"beatIndex": 0,
 				"file": "0000.png",
-				"url": "http://127.0.0.1:35207/",
+				"url": "http://127.0.0.1:38265/",
 				"status": 200,
 				"box": null,
 				"before": null,
@@ -36924,7 +36934,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 1,
 				"beatIndex": 2,
 				"file": "0001.png",
-				"url": "http://127.0.0.1:35207/tickets/1054",
+				"url": "http://127.0.0.1:38265/tickets/1054",
 				"status": 200,
 				"box": {
 					"x": 69,
@@ -36934,7 +36944,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0001-before.png",
-					"url": "http://127.0.0.1:35207/"
+					"url": "http://127.0.0.1:38265/"
 				},
 				"scroll": {
 					"from": 0,
@@ -36953,7 +36963,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 1,
 				"beatIndex": 5,
 				"file": "0002.png",
-				"url": "http://127.0.0.1:35207/tickets/1054",
+				"url": "http://127.0.0.1:38265/tickets/1054",
 				"status": 200,
 				"box": {
 					"x": 1035,
@@ -36963,7 +36973,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0002-before.png",
-					"url": "http://127.0.0.1:35207/tickets/1054"
+					"url": "http://127.0.0.1:38265/tickets/1054"
 				},
 				"scroll": null
 			},
@@ -36972,7 +36982,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 1,
 				"beatIndex": 6,
 				"file": "0003.png",
-				"url": "http://127.0.0.1:35207/",
+				"url": "http://127.0.0.1:38265/",
 				"status": 200,
 				"box": {
 					"x": 68,
@@ -36982,7 +36992,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0003-before.png",
-					"url": "http://127.0.0.1:35207/tickets/1054"
+					"url": "http://127.0.0.1:38265/tickets/1054"
 				},
 				"scroll": null
 			},
@@ -36991,7 +37001,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 1,
 				"beatIndex": 7,
 				"file": "0004.png",
-				"url": "http://127.0.0.1:35207/",
+				"url": "http://127.0.0.1:38265/",
 				"status": 200,
 				"box": {
 					"x": 339.515625,
@@ -37001,7 +37011,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0004-before.png",
-					"url": "http://127.0.0.1:35207/"
+					"url": "http://127.0.0.1:38265/"
 				},
 				"scroll": null
 			}
