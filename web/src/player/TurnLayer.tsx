@@ -8,6 +8,7 @@ import { useChangesState } from "../changes/ChangesProvider";
 import { useLive, useLiveEngine } from "../live/LiveProvider";
 import { useVoice } from "../voice/VoiceProvider";
 import { keepFocus } from "./focus";
+import { PromptCard } from "./PromptCard";
 import { useReturnPoint } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
 import { turnBusy, turnHub } from "./turnHub";
@@ -22,6 +23,7 @@ const AUTO_SEND_MS = 450;
 const OFFLINE_HOLD_MS = 3500;
 const REACT_MIN_MS = 6000;
 const REACT_CHARACTER_MS = 110;
+const RELEASE_MS = 400;
 
 function noSubscription(): () => void {
   return () => {};
@@ -434,8 +436,17 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
     seenChanges.current = changeCount;
   }, [changeCount]);
 
-  if (!controls || !show) return null;
+  const holding = useRef(false);
+  const release = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    holding.current = false;
+    return () => {
+      if (release.current) clearTimeout(release.current);
+      release.current = null;
+    };
+  }, [open?.key]);
 
+  if (!controls || !show) return null;
 
   const send = async (text: string, change = false) => {
     if (!conversation || text.trim() === "") return;
@@ -480,18 +491,45 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   const doItForMe = () => {
     if (!open) return;
     if (open.turn.auto) return startAuto(open);
+    conversation?.cancel();
     point?.forget();
     controls.player.playFrom(open.end);
   };
 
+  const onHold = (held: boolean) => {
+    if (release.current) clearTimeout(release.current);
+    release.current = null;
+    if (held) {
+      holding.current = true;
+      conversation?.begin();
+      return;
+    }
+    if (!holding.current) return;
+    holding.current = false;
+    release.current = setTimeout(() => {
+      release.current = null;
+      const now = controls.player.getState();
+      if (now.status !== "paused" || now.answering !== undefined || reactingRef.current !== null || openRef.current === null) return;
+      conversation?.cancel();
+      point?.forget();
+      controls.player.play();
+    }, RELEASE_MS);
+  };
+
   const free = open?.turn.free === true;
+  const prompted = open !== null && open.turn.expect === "change" && !free;
   const talking = open && (open.turn.expect === "ask" || open.turn.expect === "change" || free);
   const left = open ? waitLeft(open, time) : 0;
   const checklist = settings.checklist ?? [];
 
   return (
     <>
-      {open && !open.turn.quiet && !late && (
+      {open && prompted && !open.turn.quiet && !late && (
+        <div className="turn-prompt" data-testid="turn-card" data-expect={open.turn.expect} data-waiting={time >= open.waitFrom || undefined} role="dialog" aria-label="Make a change">
+          <PromptCard key={open.key} testId="turn" label="What you would change" placeholder="Make a change…" value={draft} problem={problem} next={{ label: "Continue demo", onPress: doItForMe }} onChange={setDraft} onSend={() => void send(draft)} onHold={onHold} />
+        </div>
+      )}
+      {open && !prompted && !open.turn.quiet && !late && (
         <div className="turn-card" data-testid="turn-card" data-expect={open.turn.expect} data-waiting={time >= open.waitFrom || undefined} role="dialog" aria-label="Your turn">
           <div className="turn-head">
             <span className="turn-dot" aria-hidden="true" />

@@ -147,6 +147,45 @@ function troubleOf(state: VoiceState): Trouble | null {
   }
 }
 
+export interface MicSwitch {
+  ready: boolean;
+  on: boolean;
+  label: string;
+  problem: string | null;
+  press(): void;
+}
+
+export function useMicSwitch(): MicSwitch | null {
+  const voice = useVoice();
+  const conversation = useConversation();
+  if (!voice || !conversation) return null;
+  const { engine, state } = voice;
+  const ready = conversation.readiness.ready;
+  const trouble = troubleOf(state);
+  const on = ready && !state.muted && trouble === null && state.mic !== "blocked";
+  const press = () => {
+    if (!engine || !ready) return;
+    if (trouble) {
+      if (trouble.retry) engine.retry();
+      return;
+    }
+    if (state.mic === "blocked") return void engine.unblock();
+    if (state.muted) {
+      voice.setMuted(false);
+      if (state.mic === "denied" || state.mic === "missing" || state.mic === "failed") engine.retry();
+      return;
+    }
+    voice.setMuted(true);
+  };
+  return {
+    ready,
+    on,
+    label: !ready ? conversation.readiness.reason : on ? "Turn the microphone off" : "Turn the microphone on and say it",
+    problem: trouble ? `${trouble.reason} ${trouble.advice}` : null,
+    press,
+  };
+}
+
 function MicButton({ badge }: { badge: MicBadge }) {
   const voice = useVoice();
   const conversation = useConversation();

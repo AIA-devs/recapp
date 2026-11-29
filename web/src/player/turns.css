@@ -18,6 +18,16 @@
   animation: turn-in var(--motion-fast) ease-out;
 }
 
+.turn-prompt {
+  position: absolute;
+  top: var(--space-6);
+  left: 50%;
+  z-index: 4;
+  width: min(var(--size-panel), calc(100% - 2 * var(--space-6)));
+  transform: translateX(-50%);
+  animation: turn-in var(--motion-fast) ease-out;
+}
+
 .turn-card[data-state="done"] {
   width: auto;
 }
@@ -377,6 +387,10 @@ button.turn-list-item:hover {
     padding: var(--space-4);
   }
 
+  .turn-prompt {
+    top: var(--space-3);
+  }
+
   .turn-hint {
     font-size: var(--text-md);
   }
@@ -389,6 +403,7 @@ button.turn-list-item:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .turn-card,
+  .turn-prompt,
   .turn-dot::after,
   .turn-sign-dot::after,
   .turn-ring {

@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 import arrowLeft from "./assets/icons/arrow-left.svg";
+import arrowUp from "./assets/icons/arrow-up.svg";
+import chevronRight from "./assets/icons/chevron-right.svg";
 import close from "./assets/icons/close.svg";
 import external from "./assets/icons/external.svg";
 import keyboard from "./assets/icons/keyboard.svg";
@@ -21,6 +23,8 @@ import logo from "./assets/logo.svg";
 
 const SOURCES = {
   "arrow-left": arrowLeft,
+  "arrow-up": arrowUp,
+  "chevron-right": chevronRight,
   close,
   external,
   keyboard,
