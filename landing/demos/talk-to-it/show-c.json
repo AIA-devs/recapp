@@ -99,7 +99,7 @@
           "say": "You gave Claude Code, an AI coding agent, a big task. It came back with pages of text."
         },
         {
-          "say": "Type /recapp in that chat, and the agent that did the work shows you the real app, by voice. Watch Maya cut in."
+          "say": "Type /recapp, and the agent that did the work shows you the real app, by voice. Watch Maya interrupt it."
         }
       ]
     },
@@ -108,16 +108,15 @@
       "beats": [
         {
           "goto": "/",
-          "text": "Hi Maya. This is your inbox: the real app, not a video. You can click it too."
+          "text": "Maya, this is your inbox: the real app, not a video. You can click it too."
         },
         {
-          "say": "You can stop me any time, by voice or by typing, like on a call.",
-          "mic": true
+          "say": "Search runs on the server now, so the list can keep growing."
         },
         {
           "viewer": "What happens if I search for refund?",
           "who": "Maya",
-          "after": 2400,
+          "after": 1700,
           "answer": [
             {
               "fill": {
@@ -138,7 +137,7 @@
       "title": "Ask for a change",
       "beats": [
         {
-          "say": "See the owners' initials in the Owner column?"
+          "say": "See the initials in the Owner column? That's who has each ticket."
         },
         {
           "viewer": "Hmm, I don't love initials. Can it show first names?",
@@ -159,7 +158,7 @@
               "wait": 1200
             },
             {
-              "say": "It goes to the agent that built this. It has the whole context."
+              "say": "It goes to the agent that built this, which has the whole context. A few minutes later:"
             },
             {
               "progress": "working"

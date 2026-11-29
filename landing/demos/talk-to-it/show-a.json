@@ -99,10 +99,10 @@
           "say": "You gave Claude Code, an AI coding agent, a big task. It came back with pages of text."
         },
         {
-          "say": "Type /recapp in that chat, and the agent that did the work shows you the real app, by voice."
+          "say": "Type /recapp, and the agent that did the work shows you the real app, by voice."
         },
         {
-          "say": "Coder or not, cut in any time. Watch Maya, who had it build her shop's support inbox."
+          "say": "Interrupt it any time, by voice or by typing. Watch Maya, who had it build her shop's inbox."
         }
       ]
     },
@@ -111,7 +111,28 @@
       "beats": [
         {
           "goto": "/",
-          "text": "Hi Maya. This is your inbox: the real app, not a video. You can click it too."
+          "text": "Maya, this is your inbox: the real app, not a video. You can click it too."
+        },
+        {
+          "say": "Search runs on the server now, so the list can keep growing."
+        },
+        {
+          "viewer": "What happens if I search for refund?",
+          "who": "Maya",
+          "after": 1700,
+          "answer": [
+            {
+              "fill": {
+                "placeholder": "Search subject, customer or conversation"
+              },
+              "value": "refund",
+              "text": "Search for refund"
+            },
+            {
+              "say": "Three tickets. The tabs count them: two open, one solved."
+            }
+          ],
+          "goOn": true
         },
         {
           "say": "Overdue tickets now go first, so nobody waits too long."
@@ -132,57 +153,14 @@
             }
           ],
           "goOn": true
-        },
-        {
-          "say": "You can stop me any time, by voice or by typing, like on a call.",
-          "mic": true
-        },
-        {
-          "viewer": "What happens if I search for refund?",
-          "who": "Maya",
-          "after": 2400,
-          "answer": [
-            {
-              "fill": {
-                "placeholder": "Search subject, customer or conversation"
-              },
-              "value": "refund",
-              "text": "Search for refund"
-            },
-            {
-              "say": "Three tickets. The tabs count them: two open, one solved."
-            }
-          ],
-          "goOn": true
         }
       ]
     },
     {
-      "title": "Whose ticket is it",
+      "title": "Ask for a change",
       "beats": [
         {
-          "click": {
-            "role": "link",
-            "name": "#1054 Charged twice for my November box"
-          },
-          "text": "Here's Priya's ticket. She was charged twice."
-        },
-        {
-          "select": {
-            "label": "Assignee"
-          },
-          "value": "maya",
-          "text": "I give it to you."
-        },
-        {
-          "click": {
-            "role": "link",
-            "name": "Back to inbox"
-          },
-          "text": "Back to the inbox."
-        },
-        {
-          "say": "See your initials in the Owner column?"
+          "say": "See the initials in the Owner column? That's who has each ticket."
         },
         {
           "viewer": "Hmm, I don't love initials. Can it show first names?",
@@ -203,7 +181,7 @@
               "wait": 1200
             },
             {
-              "say": "It goes to the agent that built this. It has the whole context."
+              "say": "It goes to the agent that built this, which has the whole context. A few minutes later:"
             },
             {
               "progress": "working"
@@ -647,7 +625,7 @@
                   "say": "Two things: a ticket exactly at its limit, and a low priority ticket going overdue. And no page was opened in a browser."
                 }
               ],
-              "wait": 15000
+              "wait": 10000
             },
             {
               "viewer": "Show me only urgent tickets",
@@ -663,7 +641,7 @@
                   "say": "Here they are. The tabs count only urgent tickets now."
                 }
               ],
-              "wait": 15000
+              "wait": 10000
             },
             {
               "viewer": "Can you turn off the lights?",
@@ -672,7 +650,7 @@
                   "say": "Not from here, sorry. I can only work inside this app. Try asking me about a ticket."
                 }
               ],
-              "wait": 15000
+              "wait": 10000
             }
           ]
         },
