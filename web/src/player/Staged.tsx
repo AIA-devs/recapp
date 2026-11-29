@@ -29,7 +29,7 @@ const STEP_MS = 250;
 
 interface ClockState {
   extras: { at: number; ms: number }[];
-  active: { since: number; ms: number } | null;
+  active: { at: number; since: number; ms: number } | null;
 }
 
 const clockListeners = new Set<() => void>();
@@ -38,6 +38,20 @@ let clockState: ClockState = { extras: [], active: null };
 function setClock(next: Partial<ClockState>): void {
   clockState = { ...clockState, ...next };
   for (const listener of [...clockListeners]) listener();
+}
+
+function startClock(at: number, ms: number): void {
+  const prior = clockState.active?.at === at ? clockState.active : null;
+  const now = performance.now();
+  const since = prior?.since ?? now;
+  setClock({ active: { at, since, ms: now - since + ms } });
+}
+
+function finishClock(): void {
+  const active = clockState.active;
+  if (!active) return;
+  const taken = performance.now() - active.since;
+  setClock({ extras: clockState.extras.map((extra) => (extra.at === active.at ? { ...extra, ms: taken } : extra)), active: null });
 }
 
 function subscribeClock(listener: () => void): () => void {
@@ -55,7 +69,7 @@ export function useStagedClock(time: number, duration: number): { time: number; 
     const timer = setInterval(() => setNow(performance.now()), 250);
     return () => clearInterval(timer);
   }, [state.active]);
-  const before = state.extras.reduce((sum, extra) => (extra.at < time - 1 ? sum + extra.ms : sum), 0);
+  const before = state.extras.reduce((sum, extra) => (extra.at < time - 1 && extra.at !== state.active?.at ? sum + extra.ms : sum), 0);
   const active = state.active ? Math.min(state.active.ms, Math.max(0, now - state.active.since)) : 0;
   const total = state.extras.reduce((sum, extra) => sum + extra.ms, 0);
   return { time: time + before + active, duration: duration + total };
@@ -150,7 +164,6 @@ export function StagedViewer() {
   const setAsking = (question: StagedQuestion | null) => {
     askingRef.current = question;
     setAskingState(question);
-    if (question === null) setClock({ active: null });
   };
   const used = useRef(new Set<string>());
 
@@ -180,6 +193,7 @@ export function StagedViewer() {
       if (point.get() !== null || askingRef.current === null || !engine) return;
       setAsking(null);
       setFinished(null);
+      finishClock();
       engine.staged.cancel();
       engine.dispatch({ type: "goingOn" });
     });
@@ -201,6 +215,7 @@ export function StagedViewer() {
   }, [recapId, cues.length]);
 
   const resumeEnd = useRef<number | null>(null);
+  const activeAt = useRef<number | null>(null);
   const ask = useRef<(question: StagedQuestion, who: string, end?: number) => void>(() => {});
   ask.current = (question, who, end) => {
     if (!engine) return;
@@ -208,7 +223,7 @@ export function StagedViewer() {
     setOffer(null);
     used.current.add(question.text);
     setAsking(question);
-    setClock({ active: { since: performance.now(), ms: estimateMs(question, lines) } });
+    if (activeAt.current !== null) startClock(activeAt.current, estimateMs(question, lines));
     const spoken = !question.typed && who !== YOU;
     engine.staged.start(question.text, who, spoken ? (clips.get(question.text) ?? null) : null, !spoken, question.typed && !question.chip ? TYPE_MS : 0);
   };
@@ -219,11 +234,14 @@ export function StagedViewer() {
     const phase = engine.getState().phase;
     if (phase !== "idle" && phase !== "answered") return;
     resumeEnd.current = cue.end;
+    activeAt.current = cue.at;
     if (cue.question && !cue.question.chip) return ask.current(cue.question, cue.question.who);
     const chips = cue.question ? [cue.question] : cue.chips.filter((chip) => !used.current.has(chip.text));
     if (chips.length === 0) return;
     player.pause();
-    setOffer({ key: cue.key, chips, waitMs: cue.question ? cue.question.wait : chipsWait(cue.chips), askFor: cue.question, since: performance.now() });
+    const waitMs = cue.question ? cue.question.wait : chipsWait(cue.chips);
+    startClock(cue.at, waitMs);
+    setOffer({ key: cue.key, chips, waitMs, askFor: cue.question, since: performance.now() });
   };
 
   useEffect(() => {
@@ -253,7 +271,9 @@ export function StagedViewer() {
   useEffect(() => {
     if (!player || !offer) return;
     return player.subscribe(() => {
-      if (player.getState().status === "playing") setOffer(null);
+      if (player.getState().status !== "playing") return;
+      setOffer(null);
+      finishClock();
     });
   }, [player, offer]);
 
@@ -262,6 +282,7 @@ export function StagedViewer() {
     const timer = setTimeout(() => {
       if (offer.askFor) return ask.current(offer.askFor, offer.askFor.who);
       setOffer(null);
+      finishClock();
       conversation?.goOn();
       if (player && player.getState().status !== "playing") player.play();
     }, offer.waitMs);
@@ -292,6 +313,7 @@ export function StagedViewer() {
         const at = point.get();
         setFinished(null);
         setAsking(null);
+        finishClock();
         voice?.engine?.dispatch({ type: "goingOn" });
         if (at === null || !player) return;
         point.forget();
@@ -307,9 +329,12 @@ export function StagedViewer() {
       const cue = chipsCue.current;
       const left = cue ? cue.chips.filter((chip) => !used.current.has(chip.text)) : [];
       if (cue && left.length > 0) {
-        setOffer({ key: cue.key, chips: left, waitMs: chipsWait(cue.chips), askFor: null, since: performance.now() });
+        const waitMs = chipsWait(cue.chips);
+        startClock(cue.at, waitMs);
+        setOffer({ key: cue.key, chips: left, waitMs, askFor: null, since: performance.now() });
         return;
       }
+      finishClock();
       conversation?.goOn();
       if (player.getState().status !== "playing" && back?.at == null) player.play();
     }, AFTER_ANSWER_MS);
