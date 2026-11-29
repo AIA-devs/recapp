@@ -14,6 +14,8 @@ import { turnHub } from "./turnHub";
 import "./turns.css";
 
 const NO_HANDS: Hands = {};
+const TOUCH_PAUSE_MS = 800;
+const TOUCH_RESUME_MS = 700;
 
 function noSubscription(): () => void {
   return () => {};
@@ -277,6 +279,40 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
       stopTried();
     };
   }, [windows]);
+
+  const diagramTouch = useRef(0);
+  useEffect(() => {
+    const onDown = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('[data-testid="visual"]')) diagramTouch.current = performance.now();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, []);
+
+  useEffect(() => {
+    if (!controls) return;
+    const player = controls.player;
+    let status = player.getState().status;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const stop = player.subscribe(() => {
+      const now = player.getState().status;
+      if (now === status) return;
+      status = now;
+      const window = openRef.current;
+      if (now !== "paused" || !window || window.turn.free || performance.now() - diagramTouch.current > TOUCH_PAUSE_MS) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        if (player.getState().status !== "paused" || reactingRef.current !== null || doneRef.current.has(window.key) || openRef.current?.key !== window.key) return;
+        point?.forget();
+        player.play();
+      }, TOUCH_RESUME_MS);
+    });
+    return () => {
+      stop();
+      if (timer) clearTimeout(timer);
+    };
+  }, [controls, point]);
 
   const changeCount = changes.changes.length;
   const seenChanges = useRef(changeCount);
