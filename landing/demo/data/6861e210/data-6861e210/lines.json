@@ -1935,6 +1935,153 @@
           "endMs": 7755
         }
       ]
+    },
+    {
+      "file": "8520b20d8d2d1a008d0331a4e73ee2bde0ee453fdda517df75faffdbfd85553e.mp3",
+      "durationMs": 8313,
+      "text": "That one needs the full agent, and this demo page doesn't run it. In your own project, I answer anything, from the whole thread. Try the suggested question.",
+      "words": [
+        {
+          "text": "That",
+          "startMs": 0,
+          "endMs": 186
+        },
+        {
+          "text": "one",
+          "startMs": 244,
+          "endMs": 372
+        },
+        {
+          "text": "needs",
+          "startMs": 406,
+          "endMs": 615
+        },
+        {
+          "text": "the",
+          "startMs": 650,
+          "endMs": 720
+        },
+        {
+          "text": "full",
+          "startMs": 755,
+          "endMs": 929
+        },
+        {
+          "text": "agent,",
+          "startMs": 987,
+          "endMs": 1358
+        },
+        {
+          "text": "and",
+          "startMs": 1382,
+          "endMs": 1509
+        },
+        {
+          "text": "this",
+          "startMs": 1544,
+          "endMs": 1672
+        },
+        {
+          "text": "demo",
+          "startMs": 1730,
+          "endMs": 1962
+        },
+        {
+          "text": "page",
+          "startMs": 2009,
+          "endMs": 2276
+        },
+        {
+          "text": "doesn't",
+          "startMs": 2322,
+          "endMs": 2577
+        },
+        {
+          "text": "run",
+          "startMs": 2612,
+          "endMs": 2752
+        },
+        {
+          "text": "it.",
+          "startMs": 2798,
+          "endMs": 3019
+        },
+        {
+          "text": "In",
+          "startMs": 3297,
+          "endMs": 3425
+        },
+        {
+          "text": "your",
+          "startMs": 3471,
+          "endMs": 3588
+        },
+        {
+          "text": "own",
+          "startMs": 3622,
+          "endMs": 3762
+        },
+        {
+          "text": "project,",
+          "startMs": 3820,
+          "endMs": 4423
+        },
+        {
+          "text": "I",
+          "startMs": 4482,
+          "endMs": 4540
+        },
+        {
+          "text": "answer",
+          "startMs": 4656,
+          "endMs": 4899
+        },
+        {
+          "text": "anything,",
+          "startMs": 4957,
+          "endMs": 5479
+        },
+        {
+          "text": "from",
+          "startMs": 5572,
+          "endMs": 5735
+        },
+        {
+          "text": "the",
+          "startMs": 5770,
+          "endMs": 5839
+        },
+        {
+          "text": "whole",
+          "startMs": 5886,
+          "endMs": 6072
+        },
+        {
+          "text": "thread.",
+          "startMs": 6106,
+          "endMs": 6513
+        },
+        {
+          "text": "Try",
+          "startMs": 6791,
+          "endMs": 6989
+        },
+        {
+          "text": "the",
+          "startMs": 7035,
+          "endMs": 7117
+        },
+        {
+          "text": "suggested",
+          "startMs": 7163,
+          "endMs": 7569
+        },
+        {
+          "text": "question.",
+          "startMs": 7604,
+          "endMs": 8312
+        }
+      ]
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "id": "6861e210",
-  "createdAt": "2026-11-29T02:12:53.278Z",
+  "createdAt": "2026-11-29T02:51:31.920Z",
   "session": {
     "agent": "claude-code",
     "sessionId": "",
@@ -17,48 +17,48 @@
       "status": "done",
       "note": "Read in 0 s: 3 messages from the person",
       "error": null,
-      "startedAt": "2026-11-29T02:12:53.280Z",
-      "finishedAt": "2026-11-29T02:12:53.293Z"
+      "startedAt": "2026-11-29T02:51:31.925Z",
+      "finishedAt": "2026-11-29T02:51:31.939Z"
     },
     {
       "name": "script",
       "status": "done",
       "note": "4 points, 18 beats, written in 0 s, 1 point asks for a visual",
       "error": null,
-      "startedAt": "2026-11-29T02:12:53.295Z",
-      "finishedAt": "2026-11-29T02:12:53.366Z"
+      "startedAt": "2026-11-29T02:51:31.940Z",
+      "finishedAt": "2026-11-29T02:51:32.001Z"
     },
     {
       "name": "visuals",
       "status": "done",
       "note": "1 visual drawn in 0 s: point 3 (flow, 4 steps).",
       "error": null,
-      "startedAt": "2026-11-29T02:12:53.373Z",
-      "finishedAt": "2026-11-29T02:12:53.454Z"
+      "startedAt": "2026-11-29T02:51:32.003Z",
+      "finishedAt": "2026-11-29T02:51:32.070Z"
     },
     {
       "name": "app",
       "status": "done",
-      "note": "Started at http://127.0.0.1:37955/",
+      "note": "Started at http://127.0.0.1:35207/",
       "error": null,
-      "startedAt": "2026-11-29T02:12:53.460Z",
-      "finishedAt": "2026-11-29T02:12:54.629Z"
+      "startedAt": "2026-11-29T02:51:32.077Z",
+      "finishedAt": "2026-11-29T02:51:32.878Z"
     },
     {
       "name": "snapshots",
       "status": "done",
       "note": "5 snapshots",
       "error": null,
-      "startedAt": "2026-11-29T02:12:54.633Z",
-      "finishedAt": "2026-11-29T02:13:09.993Z"
+      "startedAt": "2026-11-29T02:51:32.880Z",
+      "finishedAt": "2026-11-29T02:51:53.484Z"
     },
     {
       "name": "narration",
       "status": "done",
-      "note": "22 recordings, 7 from the cache, 1434 characters spoken; 31 lines of the agent's own recorded, 476 characters spoken",
+      "note": "22 recordings, 22 from the cache, 1434 characters spoken; 32 lines of the agent's own recorded, 156 characters spoken",
       "error": null,
-      "startedAt": "2026-11-29T02:13:09.997Z",
-      "finishedAt": "2026-11-29T02:13:16.047Z"
+      "startedAt": "2026-11-29T02:51:53.487Z",
+      "finishedAt": "2026-11-29T02:51:55.256Z"
     }
   ],
   "requests": [
@@ -193,10 +193,11 @@
       }
     ]
   },
-  "copyId": "81e8a9ef-8c48-4217-aaaf-9d967724decf",
+  "copyId": "14014c95-a513-47b9-8406-53d43b07b025",
   "presentation": {
     "hands": {
-      "signs": true
+      "signs": true,
+      "offline": "That one needs the full agent, and this demo page doesn't run it. In your own project, I answer anything, from the whole thread. Try the suggested question."
     },
     "points": [
       {
@@ -339,7 +340,21 @@
               "wait": 10000,
               "reacts": "Good question. Nadia's refund is overdue: it's urgent, we promise an answer within an hour, and she has waited a day. Broken promises go on top.",
               "skip": 1,
-              "question": "Why is this ticket on top?"
+              "question": "Why is this ticket on top?",
+              "match": [
+                "top",
+                "first",
+                "overdue",
+                "nadia",
+                "refund",
+                "sort",
+                "urgent",
+                "late",
+                "wait",
+                "1038",
+                "priority",
+                "above"
+              ]
             }
           },
           {
@@ -770,9 +785,9 @@
   },
   "product": {
     "command": "cd landing/demos/support-inbox/app && node reset.js && HOST=127.0.0.1 node server.js",
-    "url": "http://127.0.0.1:37955/",
+    "url": "http://127.0.0.1:35207/",
     "portEnv": "PORT",
-    "port": 37955,
+    "port": 35207,
     "ownerChecked": true
   },
   "snapshots": [
@@ -781,7 +796,7 @@
       "pointIndex": 1,
       "beatIndex": 0,
       "file": "0000.png",
-      "url": "http://127.0.0.1:37955/",
+      "url": "http://127.0.0.1:35207/",
       "status": 200,
       "box": null,
       "before": null,
@@ -792,7 +807,7 @@
       "pointIndex": 1,
       "beatIndex": 2,
       "file": "0001.png",
-      "url": "http://127.0.0.1:37955/tickets/1054",
+      "url": "http://127.0.0.1:35207/tickets/1054",
       "status": 200,
       "box": {
         "x": 69,
@@ -802,7 +817,7 @@
       },
       "before": {
         "file": "0001-before.png",
-        "url": "http://127.0.0.1:37955/"
+        "url": "http://127.0.0.1:35207/"
       },
       "scroll": {
         "from": 0,
@@ -821,7 +836,7 @@
       "pointIndex": 1,
       "beatIndex": 5,
       "file": "0002.png",
-      "url": "http://127.0.0.1:37955/tickets/1054",
+      "url": "http://127.0.0.1:35207/tickets/1054",
       "status": 200,
       "box": {
         "x": 1035,
@@ -831,7 +846,7 @@
       },
       "before": {
         "file": "0002-before.png",
-        "url": "http://127.0.0.1:37955/tickets/1054"
+        "url": "http://127.0.0.1:35207/tickets/1054"
       },
       "scroll": null
     },
@@ -840,7 +855,7 @@
       "pointIndex": 1,
       "beatIndex": 6,
       "file": "0003.png",
-      "url": "http://127.0.0.1:37955/",
+      "url": "http://127.0.0.1:35207/",
       "status": 200,
       "box": {
         "x": 68,
@@ -850,7 +865,7 @@
       },
       "before": {
         "file": "0003-before.png",
-        "url": "http://127.0.0.1:37955/tickets/1054"
+        "url": "http://127.0.0.1:35207/tickets/1054"
       },
       "scroll": null
     },
@@ -859,7 +874,7 @@
       "pointIndex": 1,
       "beatIndex": 7,
       "file": "0004.png",
-      "url": "http://127.0.0.1:37955/",
+      "url": "http://127.0.0.1:35207/",
       "status": 200,
       "box": {
         "x": 339.515625,
@@ -869,7 +884,7 @@
       },
       "before": {
         "file": "0004-before.png",
-        "url": "http://127.0.0.1:37955/"
+        "url": "http://127.0.0.1:35207/"
       },
       "scroll": null
     }
@@ -6321,6 +6336,153 @@
             "text": "context.",
             "startMs": 6896,
             "endMs": 7755
+          }
+        ]
+      },
+      {
+        "file": "8520b20d8d2d1a008d0331a4e73ee2bde0ee453fdda517df75faffdbfd85553e.mp3",
+        "durationMs": 8313,
+        "text": "That one needs the full agent, and this demo page doesn't run it. In your own project, I answer anything, from the whole thread. Try the suggested question.",
+        "words": [
+          {
+            "text": "That",
+            "startMs": 0,
+            "endMs": 186
+          },
+          {
+            "text": "one",
+            "startMs": 244,
+            "endMs": 372
+          },
+          {
+            "text": "needs",
+            "startMs": 406,
+            "endMs": 615
+          },
+          {
+            "text": "the",
+            "startMs": 650,
+            "endMs": 720
+          },
+          {
+            "text": "full",
+            "startMs": 755,
+            "endMs": 929
+          },
+          {
+            "text": "agent,",
+            "startMs": 987,
+            "endMs": 1358
+          },
+          {
+            "text": "and",
+            "startMs": 1382,
+            "endMs": 1509
+          },
+          {
+            "text": "this",
+            "startMs": 1544,
+            "endMs": 1672
+          },
+          {
+            "text": "demo",
+            "startMs": 1730,
+            "endMs": 1962
+          },
+          {
+            "text": "page",
+            "startMs": 2009,
+            "endMs": 2276
+          },
+          {
+            "text": "doesn't",
+            "startMs": 2322,
+            "endMs": 2577
+          },
+          {
+            "text": "run",
+            "startMs": 2612,
+            "endMs": 2752
+          },
+          {
+            "text": "it.",
+            "startMs": 2798,
+            "endMs": 3019
+          },
+          {
+            "text": "In",
+            "startMs": 3297,
+            "endMs": 3425
+          },
+          {
+            "text": "your",
+            "startMs": 3471,
+            "endMs": 3588
+          },
+          {
+            "text": "own",
+            "startMs": 3622,
+            "endMs": 3762
+          },
+          {
+            "text": "project,",
+            "startMs": 3820,
+            "endMs": 4423
+          },
+          {
+            "text": "I",
+            "startMs": 4482,
+            "endMs": 4540
+          },
+          {
+            "text": "answer",
+            "startMs": 4656,
+            "endMs": 4899
+          },
+          {
+            "text": "anything,",
+            "startMs": 4957,
+            "endMs": 5479
+          },
+          {
+            "text": "from",
+            "startMs": 5572,
+            "endMs": 5735
+          },
+          {
+            "text": "the",
+            "startMs": 5770,
+            "endMs": 5839
+          },
+          {
+            "text": "whole",
+            "startMs": 5886,
+            "endMs": 6072
+          },
+          {
+            "text": "thread.",
+            "startMs": 6106,
+            "endMs": 6513
+          },
+          {
+            "text": "Try",
+            "startMs": 6791,
+            "endMs": 6989
+          },
+          {
+            "text": "the",
+            "startMs": 7035,
+            "endMs": 7117
+          },
+          {
+            "text": "suggested",
+            "startMs": 7163,
+            "endMs": 7569
+          },
+          {
+            "text": "question.",
+            "startMs": 7604,
+            "endMs": 8312
           }
         ]
       }

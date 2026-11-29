@@ -1,6 +1,6 @@
 {
   "id": "3ca4a612",
-  "createdAt": "2026-11-29T02:12:52.937Z",
+  "createdAt": "2026-11-29T02:51:32.519Z",
   "session": {
     "agent": "claude-code",
     "sessionId": "",
@@ -17,48 +17,48 @@
       "status": "done",
       "note": "Read in 0 s: 3 messages from the person",
       "error": null,
-      "startedAt": "2026-11-29T02:12:52.939Z",
-      "finishedAt": "2026-11-29T02:12:52.954Z"
+      "startedAt": "2026-11-29T02:51:32.522Z",
+      "finishedAt": "2026-11-29T02:51:32.532Z"
     },
     {
       "name": "script",
       "status": "done",
       "note": "4 points, 14 beats, written in 0 s, 1 point asks for a visual",
       "error": null,
-      "startedAt": "2026-11-29T02:12:52.956Z",
-      "finishedAt": "2026-11-29T02:12:52.995Z"
+      "startedAt": "2026-11-29T02:51:32.534Z",
+      "finishedAt": "2026-11-29T02:51:32.561Z"
     },
     {
       "name": "visuals",
       "status": "done",
       "note": "1 visual drawn in 0 s: point 3 (flow, 4 steps).",
       "error": null,
-      "startedAt": "2026-11-29T02:12:52.996Z",
-      "finishedAt": "2026-11-29T02:12:53.031Z"
+      "startedAt": "2026-11-29T02:51:32.563Z",
+      "finishedAt": "2026-11-29T02:51:32.595Z"
     },
     {
       "name": "app",
       "status": "done",
-      "note": "Started at http://127.0.0.1:43485/",
+      "note": "Started at http://127.0.0.1:41593/",
       "error": null,
-      "startedAt": "2026-11-29T02:12:53.033Z",
-      "finishedAt": "2026-11-29T02:12:54.870Z"
+      "startedAt": "2026-11-29T02:51:32.597Z",
+      "finishedAt": "2026-11-29T02:51:34.311Z"
     },
     {
       "name": "snapshots",
       "status": "done",
       "note": "6 snapshots",
       "error": null,
-      "startedAt": "2026-11-29T02:12:54.924Z",
-      "finishedAt": "2026-11-29T02:13:12.554Z"
+      "startedAt": "2026-11-29T02:51:34.332Z",
+      "finishedAt": "2026-11-29T02:51:55.561Z"
     },
     {
       "name": "narration",
       "status": "done",
-      "note": "18 recordings, 18 from the cache, 1052 characters spoken; 32 lines of the agent's own recorded, 144 characters spoken",
+      "note": "18 recordings, 18 from the cache, 1052 characters spoken; 33 lines of the agent's own recorded, 156 characters spoken",
       "error": null,
-      "startedAt": "2026-11-29T02:13:12.557Z",
-      "finishedAt": "2026-11-29T02:13:13.373Z"
+      "startedAt": "2026-11-29T02:51:55.564Z",
+      "finishedAt": "2026-11-29T02:51:55.733Z"
     }
   ],
   "requests": [
@@ -195,7 +195,7 @@
       }
     ]
   },
-  "copyId": "fb65ad0a-32e4-4952-a8d3-4d195cddda59",
+  "copyId": "2db47259-5931-4351-9f55-0754d738712e",
   "presentation": {
     "hands": {
       "signs": true,
@@ -210,7 +210,8 @@
         "open": "You went inside a diagram. Any box with a corner mark opens.",
         "ask": "Good question. I answer from the whole thread, and I show it on the app.",
         "change": "Noted. It's on your list of changes, on the right. In your own project, it goes straight to the agent that built this, with the whole context."
-      }
+      },
+      "offline": "That one needs the full agent, and this demo page doesn't run it. In your own project, I answer anything, from the whole thread. Try the suggested question."
     },
     "points": [
       {
@@ -700,6 +701,20 @@
               "question": "Why is this ticket on top?",
               "mark": "a.ticket-row",
               "change": "Make the overdue badge orange",
+              "match": [
+                "top",
+                "first",
+                "overdue",
+                "nadia",
+                "refund",
+                "sort",
+                "urgent",
+                "late",
+                "wait",
+                "1038",
+                "priority",
+                "above"
+              ],
               "free": true
             }
           },
@@ -725,9 +740,9 @@
   },
   "product": {
     "command": "cd landing/demos/support-inbox/app && node reset.js && HOST=127.0.0.1 node server.js",
-    "url": "http://127.0.0.1:43485/",
+    "url": "http://127.0.0.1:41593/",
     "portEnv": "PORT",
-    "port": 43485,
+    "port": 41593,
     "ownerChecked": true
   },
   "snapshots": [
@@ -736,7 +751,7 @@
       "pointIndex": 1,
       "beatIndex": 0,
       "file": "0000.png",
-      "url": "http://127.0.0.1:43485/",
+      "url": "http://127.0.0.1:41593/",
       "status": 200,
       "box": null,
       "before": null,
@@ -747,7 +762,7 @@
       "pointIndex": 1,
       "beatIndex": 2,
       "file": "0001.png",
-      "url": "http://127.0.0.1:43485/tickets/1054",
+      "url": "http://127.0.0.1:41593/tickets/1054",
       "status": 200,
       "box": {
         "x": 69,
@@ -757,7 +772,7 @@
       },
       "before": {
         "file": "0001-before.png",
-        "url": "http://127.0.0.1:43485/"
+        "url": "http://127.0.0.1:41593/"
       },
       "scroll": {
         "from": 0,
@@ -776,7 +791,7 @@
       "pointIndex": 1,
       "beatIndex": 4,
       "file": "0002.png",
-      "url": "http://127.0.0.1:43485/tickets/1054",
+      "url": "http://127.0.0.1:41593/tickets/1054",
       "status": 200,
       "box": {
         "x": 1035,
@@ -786,7 +801,7 @@
       },
       "before": {
         "file": "0002-before.png",
-        "url": "http://127.0.0.1:43485/tickets/1054"
+        "url": "http://127.0.0.1:41593/tickets/1054"
       },
       "scroll": null
     },
@@ -795,7 +810,7 @@
       "pointIndex": 1,
       "beatIndex": 5,
       "file": "0003.png",
-      "url": "http://127.0.0.1:43485/",
+      "url": "http://127.0.0.1:41593/",
       "status": 200,
       "box": {
         "x": 68,
@@ -805,7 +820,7 @@
       },
       "before": {
         "file": "0003-before.png",
-        "url": "http://127.0.0.1:43485/tickets/1054"
+        "url": "http://127.0.0.1:41593/tickets/1054"
       },
       "scroll": null
     },
@@ -814,7 +829,7 @@
       "pointIndex": 1,
       "beatIndex": 6,
       "file": "0004.png",
-      "url": "http://127.0.0.1:43485/",
+      "url": "http://127.0.0.1:41593/",
       "status": 200,
       "box": {
         "x": 339.515625,
@@ -824,7 +839,7 @@
       },
       "before": {
         "file": "0004-before.png",
-        "url": "http://127.0.0.1:43485/"
+        "url": "http://127.0.0.1:41593/"
       },
       "scroll": null
     },
@@ -833,7 +848,7 @@
       "pointIndex": 3,
       "beatIndex": 0,
       "file": "0005.png",
-      "url": "http://127.0.0.1:43485/",
+      "url": "http://127.0.0.1:41593/",
       "status": 200,
       "box": null,
       "before": null,
@@ -5448,6 +5463,153 @@
             "text": "context.",
             "startMs": 9225,
             "endMs": 9580
+          }
+        ]
+      },
+      {
+        "file": "faf4c691270bb3c8bda19ba0defb5d995218f5eb5f64d0bfc7913623e72591c5.wav",
+        "durationMs": 10490,
+        "text": "That one needs the full agent, and this demo page doesn't run it. In your own project, I answer anything, from the whole thread. Try the suggested question.",
+        "words": [
+          {
+            "text": "That",
+            "startMs": 0,
+            "endMs": 375
+          },
+          {
+            "text": "one",
+            "startMs": 375,
+            "endMs": 749
+          },
+          {
+            "text": "needs",
+            "startMs": 749,
+            "endMs": 1124
+          },
+          {
+            "text": "the",
+            "startMs": 1124,
+            "endMs": 1499
+          },
+          {
+            "text": "full",
+            "startMs": 1499,
+            "endMs": 1873
+          },
+          {
+            "text": "agent,",
+            "startMs": 1873,
+            "endMs": 2248
+          },
+          {
+            "text": "and",
+            "startMs": 2248,
+            "endMs": 2623
+          },
+          {
+            "text": "this",
+            "startMs": 2623,
+            "endMs": 2997
+          },
+          {
+            "text": "demo",
+            "startMs": 2997,
+            "endMs": 3372
+          },
+          {
+            "text": "page",
+            "startMs": 3372,
+            "endMs": 3746
+          },
+          {
+            "text": "doesn't",
+            "startMs": 3746,
+            "endMs": 4121
+          },
+          {
+            "text": "run",
+            "startMs": 4121,
+            "endMs": 4496
+          },
+          {
+            "text": "it.",
+            "startMs": 4496,
+            "endMs": 4870
+          },
+          {
+            "text": "In",
+            "startMs": 4870,
+            "endMs": 5245
+          },
+          {
+            "text": "your",
+            "startMs": 5245,
+            "endMs": 5620
+          },
+          {
+            "text": "own",
+            "startMs": 5620,
+            "endMs": 5994
+          },
+          {
+            "text": "project,",
+            "startMs": 5994,
+            "endMs": 6369
+          },
+          {
+            "text": "I",
+            "startMs": 6369,
+            "endMs": 6744
+          },
+          {
+            "text": "answer",
+            "startMs": 6744,
+            "endMs": 7118
+          },
+          {
+            "text": "anything,",
+            "startMs": 7118,
+            "endMs": 7493
+          },
+          {
+            "text": "from",
+            "startMs": 7493,
+            "endMs": 7868
+          },
+          {
+            "text": "the",
+            "startMs": 7868,
+            "endMs": 8242
+          },
+          {
+            "text": "whole",
+            "startMs": 8242,
+            "endMs": 8617
+          },
+          {
+            "text": "thread.",
+            "startMs": 8617,
+            "endMs": 8991
+          },
+          {
+            "text": "Try",
+            "startMs": 8991,
+            "endMs": 9366
+          },
+          {
+            "text": "the",
+            "startMs": 9366,
+            "endMs": 9741
+          },
+          {
+            "text": "suggested",
+            "startMs": 9741,
+            "endMs": 10115
+          },
+          {
+            "text": "question.",
+            "startMs": 10115,
+            "endMs": 10490
           }
         ]
       }
