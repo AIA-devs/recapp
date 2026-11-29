@@ -1,9 +1,9 @@
 import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { buildFunctions } from "./functions/build.js";
+import { buildFunctions, type OtherRecap } from "./functions/build.js";
 import type { Rewrite } from "./serve.js";
-import { buildSite, SiteError } from "./site.js";
+import { buildSite, SiteError, tourRecapId } from "./site.js";
 
 const ROOT = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 
@@ -24,8 +24,16 @@ async function main(): Promise<void> {
       product: { type: "string" },
       "product-storage": { type: "string" },
       "product-rewrite": { type: "string", multiple: true, default: [] },
+      also: { type: "string", multiple: true, default: [] },
     },
   });
+  const also: OtherRecap[] = [];
+  for (const raw of values.also) {
+    const split = raw.indexOf("=");
+    if (split <= 0) throw new SiteError(`--also takes <home>=<knowledge file>, the home of another recap whose questions the functions answer too, not ${raw}`);
+    const home = resolve(raw.slice(0, split));
+    also.push({ home, recapId: await tourRecapId(home), knowledge: [resolve(raw.slice(split + 1))] });
+  }
   if (!values.home) throw new SiteError("Give the RECAPP home that holds the recap: npm run landing:build -- --home <path> [--recap <id>]");
   const built = await buildSite({
     home: resolve(values.home),
@@ -33,7 +41,7 @@ async function main(): Promise<void> {
     repoRoot: ROOT,
     project: values.project ?? null,
     product: values.product ? { folder: resolve(values.product), storage: values["product-storage"] ?? null, rewrites: values["product-rewrite"].map(rewriteOf) } : null,
-    functions: values["no-functions"] ? null : (options) => buildFunctions({ ...options, knowledge: values.knowledge.map((path) => resolve(path)) }),
+    functions: values["no-functions"] ? null : (options) => buildFunctions({ ...options, knowledge: values.knowledge.map((path) => resolve(path)), also }),
   });
   const functions = built.functions.length > 0 ? built.functions.map((file) => relative(ROOT, resolve(ROOT, file))).join(", ") : "not built";
   const product = built.pages > 0 ? `the product's ${built.pages} pages with the driver in landing/product` : "no live product";
