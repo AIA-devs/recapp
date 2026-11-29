@@ -9,7 +9,7 @@ export function StageTag({ text }: { text: string }) {
   );
 }
 
-const ASK_TYPING_SHARE = 0.55;
+const ASK_TYPING_SHARE = 0.35;
 
 export function AskedBubble({ text, share }: { text: string; share: number }) {
   const shown = text.slice(0, Math.ceil(text.length * Math.min(1, share / ASK_TYPING_SHARE)));

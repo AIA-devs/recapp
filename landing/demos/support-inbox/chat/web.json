@@ -122,7 +122,7 @@
       },
       "beats": [
         {
-          "say": "You asked Claude Code, an AI coder, for three features.",
+          "say": "You asked an AI coder for three features.",
           "chat": "ask"
         },
         {
