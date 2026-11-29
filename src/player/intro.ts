@@ -18,6 +18,7 @@ export interface Intro {
   reveal: number;
   next: number | null;
   lines: IntroSource[];
+  chat?: true;
 }
 
 export type IntroCentre = "loading" | "play" | null;
@@ -99,6 +100,7 @@ export function introOf(show: Show): Intro | null {
     reveal: following ? revealOf(show, following.start, following.end) : range.end,
     next: following ? following.start : null,
     lines,
+    ...(point.chat ? { chat: true as const } : {}),
   };
 }
 
@@ -114,6 +116,7 @@ export function introAt(intro: Intro | null, time: number, start: IntroStart): I
   const centre: IntroCentre = start.loading ? "loading" : start.started ? null : "play";
   const skipTo = start.loading ? null : intro.next;
   if (centre !== null) return { shown: true, centre, typing: false, lines: [], text: "", skipTo };
+  if (intro.chat) return NO_INTRO;
   return { shown: true, centre, typing: true, ...typedLines(intro.lines, time), skipTo };
 }
 

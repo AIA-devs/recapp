@@ -30,6 +30,24 @@ export interface Hands {
   offline?: string;
 }
 
+export type ChatLook = "terminal" | "web";
+export type ChatPhase = "ask" | "answer" | "invite" | "recapp";
+export const CHAT_LOOKS: readonly ChatLook[] = ["terminal", "web"];
+export const CHAT_PHASES: readonly ChatPhase[] = ["ask", "answer", "invite", "recapp"];
+
+export interface ChatScene {
+  look: ChatLook;
+  agent: string;
+  project: string;
+  request: string;
+  work: string[];
+  worked: string;
+  answer: string;
+  command: string;
+  hint: string;
+  preparing: string;
+}
+
 export interface Beat {
   kind: BeatKind;
   text: string;
@@ -46,6 +64,9 @@ export interface Beat {
   asked?: true;
   note?: string;
   turn?: Turn;
+  chat?: ChatPhase;
+  hold?: number;
+  card?: string;
 }
 
 export type AnswerEnd = "back" | "wait" | "install";
@@ -78,6 +99,8 @@ export interface Point {
   ask?: string;
   also?: string[];
   then?: AnswerEnd;
+  chat?: ChatScene;
+  tag?: string;
 }
 
 export interface Presentation {
@@ -290,7 +313,7 @@ export function showLength(point: Point, beat: Beat, clip: Pick<SegmentClip, "du
 export function beatLength(point: Point, beat: Beat, clip: SegmentClip | null = null, scrolls: Scrolls | null = null): number {
   if (beat.kind === "do") return actionLength(beat, clip, scrolls);
   if (beat.kind === "show") return showLength(point, beat, clip);
-  const wait = beat.turn?.wait ?? 0;
+  const wait = (beat.turn?.wait ?? 0) + (beat.hold ?? 0);
   if (clip) return Math.ceil(clip.durationMs) + SPOKEN_PAD_MS + wait;
   return Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS) + wait;
 }

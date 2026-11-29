@@ -83,6 +83,8 @@ export function writtenShow(answer: ShowAnswer): Presentation {
       template: (point.template ?? "").trim(),
       ...(point.intro === true ? { intro: true as const } : {}),
       ...(typeof point.ask === "string" ? { ask: point.ask, then: point.then ?? "back", ...(point.also ? { also: [...point.also] } : {}) } : {}),
+      ...(point.intro === true && point.chat ? { chat: point.chat } : {}),
+      ...(typeof point.tag === "string" && point.tag.trim() !== "" ? { tag: point.tag.trim() } : {}),
     })),
   };
 }

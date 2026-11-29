@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { runPipeline } from "../pipeline/index.js";
+import { linesToSay } from "../pipeline/narration.js";
 import { BEATS_SCHEMA, buildTimeline } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { openLibrary } from "../visuals/library.js";
@@ -92,6 +93,71 @@ test("only the first point may be an intro, it only speaks, and the flag reaches
     [false, true],
   );
   assert.equal(next && "intro" in next, false);
+});
+
+test("an intro can play a chat whose parts its say beats name in order, and the chat reaches the recap's show", async () => {
+  const base = JSON.parse(JSON.stringify(small())) as Record<string, unknown>;
+  const chat = { project: "board", request: "Add a board", work: ["Edit app.js"], worked: "Worked for 2m", answer: "Done." };
+  const beats = [{ say: "You asked.", chat: "ask" }, { say: "I answered.", chat: "answer", hold: 800 }, { say: "You typed recapp.", chat: "recapp" }];
+  const intro = { title: "Chat", intro: true, chat, beats };
+  const page = { title: "Page", beats: [{ goto: "/a/", text: "Open a" }, { say: "Hello." }] };
+  const tour = parseTour({ ...base, points: [intro, page] });
+  assert.deepEqual(tour.points[0]?.chat, { look: "terminal", agent: "Claude Code", command: "/recapp", hint: "", preparing: "", ...chat });
+  assert.deepEqual(
+    tour.points[0]?.beats.map((beat) => [beat.chat, beat.hold]),
+    [
+      ["ask", undefined],
+      ["answer", 800],
+      ["recapp", undefined],
+    ],
+  );
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, beats: [...beats].reverse() }, page] }), /goes back in the chat/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, beats: [{ say: "Hi." }] }, page] }), /must say which part of it they play/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, chat: { ...chat, look: "phone" } }, page] }), /look must be one of terminal, web/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, beats: [{ say: "Hi.", chat: "dance" }] }, page] }), /chat must be one of/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...intro, chat: undefined }, page] }), /moves the chat, but the intro has none/);
+  assert.throws(() => parseTour({ ...base, points: [intro, { ...page, chat }] }), /has a chat, but only an intro can/);
+  assert.throws(() => beatOf({ goto: "/", text: "Open", hold: 500 }, "b"), /only a "say" beat can hold/);
+  assert.throws(() => beatOf({ say: "Hi.", hold: -5 }, "b"), /hold must be a whole number/);
+
+  const recap = recapWith(["brief", "script", "visuals"]);
+  await runPipeline(recap, tourAdapter(tour, "copy"), tmpdir(), async () => {});
+  const [opening, next] = recap.presentation?.points ?? [];
+  assert.equal(opening?.chat?.request, "Add a board");
+  assert.deepEqual(
+    opening?.beats.map((beat) => [beat.chat, beat.hold]),
+    [
+      ["ask", undefined],
+      ["answer", 800],
+      ["recapp", undefined],
+    ],
+  );
+  assert.equal(next && "chat" in next, false);
+});
+
+test("a question of the viewer is an unspoken say beat, a card goes on a say beat, and both reach the recap's show", async () => {
+  const base = JSON.parse(JSON.stringify(small())) as Record<string, unknown>;
+  const page = { title: "Page", tag: "Live app", beats: [{ goto: "/a/", text: "Open a" }, { ask: "What does this do?" }, { say: "It shows a.", card: "Make it blue" }] };
+  const tour = parseTour({ ...base, points: [page] });
+  const [, asked, carded] = tour.points[0]?.beats ?? [];
+  assert.equal(tour.points[0]?.tag, "Live app");
+  assert.equal(asked?.kind, "say");
+  assert.equal(asked?.asked, true);
+  assert.equal(asked?.text, "What does this do?");
+  assert.equal(carded?.card, "Make it blue");
+  assert.throws(() => beatOf({ ask: "Why?", say: "Because." }, "b"), /both asks and says/);
+  assert.throws(() => beatOf({ goto: "/", text: "Open", card: "x" }, "b"), /only a "say" beat can show a card/);
+
+  const recap = recapWith(["brief", "script", "visuals"]);
+  await runPipeline(recap, tourAdapter(tour, "copy"), tmpdir(), async () => {});
+  const beats = recap.presentation?.points[0]?.beats ?? [];
+  assert.equal(beats[1]?.asked, true);
+  assert.equal(beats[2]?.card, "Make it blue");
+  assert.equal(recap.presentation?.points[0]?.tag, "Live app");
+  assert.deepEqual(
+    linesToSay(recap.presentation ?? { points: [] }).lines.map((line) => line.text),
+    ["Open a", "It shows a."],
+  );
 });
 
 test("the outro is the closing say beats of the last point, and the flag reaches the recap's show", async () => {

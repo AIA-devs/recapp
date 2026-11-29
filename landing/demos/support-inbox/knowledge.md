@@ -4,6 +4,10 @@ A real Claude Code thread (model Sonnet) added three features to Hollow Oak Supp
 
 The show on this page is the recap of that thread, as the person who sent the messages would get it. The visitor is asked to imagine being the developer of Hollow Oak Support. The browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.
 
+## The opening of the show
+
+The show opens with a drawing of the Claude Code chat in the player, before the recap starts: the person's request in one short message (the three real messages, shortened), the agent's tool calls flicking by, "Worked for 4m 52s · 130 tool uses" (the real totals of the thread), then the agent's three real answers joined into one long report that scrolls past, about three pages. The person then types /recapp as the next message, and the recap opens. The point of the opening: nobody reads pages like that, so the agent that did the work shows it instead, on the real app, and the person can interrupt it by voice or by typing. In some versions of the show the chat is drawn like the web interface at claude.ai/code instead of the terminal, or the visitor presses Run /recapp themselves.
+
 ## The three messages, verbatim
 
 1. Hi! This is the support inbox we use at Hollow Oak Coffee. With twenty-something tickets it was fine, but we get more every week, and scrolling the whole list to find one is getting old. Could you add search and filters to the inbox? Search should find a ticket by its subject, the customer's name or email, or anything written in the conversation. Status as tabs above the list (All, Open, Pending, Solved) with how many tickets are in each, and priority as a dropdown next to the search. The counts should follow the search and the priority: if I search for "refund", the tabs should tell me how many refund tickets are open, pending and solved. Do the filtering on the server, not in the browser, the list will only get longer. And keep the search and the filters in the address, so I can send a teammate a link to exactly what I'm looking at, and reloading or going back doesn't lose it. If nothing matches, say so and offer a way to clear the filters. No new libraries, keep it as simple as the rest of the code, and please check that it actually works before you tell me it's done.
@@ -105,11 +109,9 @@ The search "refund" finds #1038 Refund for a broken grinder (subject), #1054 Cha
 
 1. Opens the inbox: 24 tickets, the five overdue ones at the top.
 2. Searches "refund": 3 tickets; the tabs say Open 2, Pending 0, Solved 1.
-3. Picks Urgent, then the Open tab: 2 tickets, #1038 and #1054; the address is `?q=refund&status=open&priority=urgent`.
-4. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: "Saved".
-5. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.
-6. Clicks All tickets and points at the first overdue badge: #1038, "Overdue · waiting 1 day", owner Sam Patel (SP).
-7. Turns on the Overdue filter: 5 tickets.
+3. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: "Saved".
+4. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.
+5. Clicks All tickets and points at the first overdue badge: #1038, "Overdue · waiting 1 day", owner Sam Patel (SP).
 
 The recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.
 

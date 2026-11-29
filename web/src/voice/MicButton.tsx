@@ -90,6 +90,11 @@ export function VoiceRow({ speaking, invite = false, micLabel = null, lead, afte
           {micLabel}
         </button>
       )}
+      {invite && voice && !micLabel && (
+        <button type="button" className="ask-invite" data-testid="ask-invite" onClick={() => voice.openPanel("ask")}>
+          Type a question
+        </button>
+      )}
       {badge && <MicButton badge={badge} />}
     </div>
   );

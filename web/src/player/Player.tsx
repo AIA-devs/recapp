@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSPro
 import type { PlayerController, PlayerState } from "../../../src/player/controller.js";
 import type { RecapView } from "../../../src/recap.js";
 import { diagramOf, sceneOfPoint, shownLayout, stageSwitchTo, type StageChoice } from "../../../src/player/frame.js";
+import { chatAt, chatIntroOf, NO_CHAT } from "../../../src/player/chat.js";
 import { introAt, introOf, NO_INTRO, type IntroView } from "../../../src/player/intro.js";
 import { loadingView } from "../../../src/player/loading.js";
 import { NO_OUTRO, OUTRO_HOLD_MS, outroAt, outroOf } from "../../../src/player/outro.js";
@@ -23,7 +24,9 @@ import { noticeEnded, useEmbedStart, useEndedNotice } from "./embed";
 import { AskChips, AskDock, useAnswers, useLeaveAnswer } from "./Answers";
 import { useShowNotes } from "./ShowNotes";
 import { EndCard } from "./EndCard";
+import { ChatIntro } from "./ChatIntro";
 import { IntroScreen } from "./Intro";
+import { AskedBubble, ChangeCard, StageTag } from "./StageNotes";
 import { OutroScreen } from "./Outro";
 import { loadLibrary } from "./library";
 import { drawDiagram } from "./mermaid";
@@ -80,7 +83,15 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const { answers, pick } = useAnswers(show, controls?.player ?? null, embed);
   const leaveAnswer = useLeaveAnswer();
   useShowNotes(show, moment);
-  const lines = useMemo<CaptionLine[]>(() => show?.cues.map((cue) => ({ text: cue.text, acting: cue.acting, words: cue.words?.map((word) => word.text) })) ?? [], [show]);
+  const lines = useMemo<CaptionLine[]>(
+    () =>
+      show?.cues.map((cue) => {
+        const segment = show.timeline.segments[cue.segmentIndex];
+        const asked = segment ? show.points[segment.pointIndex]?.beats[segment.beatIndex]?.asked === true : false;
+        return { text: cue.text, acting: cue.acting, words: cue.words?.map((word) => word.text), ...(asked ? { asked } : {}) };
+      }) ?? [],
+    [show],
+  );
 
   useEffect(() => {
     show?.points.forEach((point, index) => {
@@ -143,12 +154,16 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     };
   }, [controls]);
 
-  const skipIntro = () => {
-    if (!controls || introView.skipTo === null) return;
-    controls.player.seek(introView.skipTo);
+  const chatIntro = useMemo(() => (show ? chatIntroOf(show) : null), [show]);
+  const chatView = useMemo(() => (begun ? chatAt(chatIntro, state.time) : NO_CHAT), [chatIntro, state.time, begun]);
+
+  const jumpTo = (time: number | null) => {
+    if (!controls || time === null) return;
+    controls.player.seek(time);
     if (start.fresh) start.play();
     else controls.player.play();
   };
+  const skipIntro = () => jumpTo(introView.skipTo);
 
   const introScreen = <IntroScreen view={introView} loading={controls ? loadingView(controls.images, controls.recordings) : null} onToggle={() => toggleShow.current()} onSkip={skipIntro} />;
   if (!controls || !moment || !marks) {
@@ -182,6 +197,9 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const turnNow = turnStillOpen(turnWindows(controls.show.timeline, controls.show.points), state.time)?.turn ?? null;
   const talkTurn = turnNow !== null && (turnNow.expect === "ask" || turnNow.expect === "change");
   const invite = !ended && (talkTurn || (!onLive && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true));
+  const pointTag = controls.show.points[frame.pointIndex]?.tag ?? null;
+  const beatNow = controls.show.points[frame.pointIndex]?.beats[frame.beatIndex] ?? null;
+  const tag = pointTag !== null && !onLive && !ended && !chatView.shown && state.status !== "loading" && (frame.layout === "diagram" ? frame.scene !== null || frame.diagram !== null : frame.picture !== null) ? pointTag : null;
   const project = projectName(recap.session.cwd);
   const use = { pageInUse: onLive, chosen, time: state.time, playing: state.status === "playing" };
   const layout = shownLayout(frame.layout, use);
@@ -224,6 +242,10 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             </div>
             {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
             {state.status !== "loading" && !ended && <TurnLayer hands={hands} onPage={layout === "browser"} />}
+            {chatIntro && chatView.shown && !onLive && <ChatIntro scene={chatIntro.scene} view={chatView} onSkip={() => jumpTo(chatView.skipTo)} onRun={() => jumpTo(chatView.runAt)} />}
+            {tag !== null && <StageTag text={tag} />}
+            {beatNow?.asked && !onLive && <AskedBubble text={beatNow.text} share={frame.progress} />}
+            {beatNow?.card && !onLive && <ChangeCard text={beatNow.card} agent={chatIntro?.scene.agent ?? "the agent"} />}
           </>
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} shown={layout === "browser"} />}
