@@ -220,3 +220,21 @@
   font: inherit;
   font-size: var(--text-sm);
 }
+
+.outro[data-asks] {
+  flex-direction: column;
+  justify-content: safe center;
+  gap: var(--space-7);
+  padding: var(--space-intro-skip) 0;
+  overflow-y: auto;
+}
+
+.outro[data-asks] .intro-text {
+  flex: 0 0 auto;
+}
+
+.outro[data-asks] .outro-about {
+  position: static;
+  transform: none;
+  animation: none;
+}
