@@ -23,6 +23,7 @@ const FORWARD_MS = 500;
 interface Cue {
   key: string;
   at: number;
+  end: number;
   floor: number;
   question: StagedQuestion | null;
   chips: StagedQuestion[];
@@ -87,8 +88,8 @@ export function StagedViewer() {
       if (!beat) return;
       const floor = show.timeline.points[segment.pointIndex]?.start ?? 0;
       const key = `${segment.pointIndex}.${segment.beatIndex}`;
-      if (beat.viewer) found.push({ key: `${key}.viewer`, at: Math.min(segment.end - 120, segment.start + beat.viewer.after), floor, question: beat.viewer, chips: [] });
-      if (beat.chips && beat.chips.length > 0) found.push({ key: `${key}.chips`, at: Math.max(segment.start, segment.end - 120), floor, question: null, chips: beat.chips });
+      if (beat.viewer) found.push({ key: `${key}.viewer`, at: Math.min(segment.end - 120, segment.start + beat.viewer.after), end: segment.end, floor, question: beat.viewer, chips: [] });
+      if (beat.chips && beat.chips.length > 0) found.push({ key: `${key}.chips`, at: Math.max(segment.start, segment.end - 120), end: segment.end, floor, question: null, chips: beat.chips });
     });
     return found;
   }, [show]);
@@ -108,9 +109,11 @@ export function StagedViewer() {
     };
   }, [recapId, cues.length]);
 
-  const ask = useRef<(question: StagedQuestion, who: string) => void>(() => {});
-  ask.current = (question, who) => {
+  const resumeEnd = useRef<number | null>(null);
+  const ask = useRef<(question: StagedQuestion, who: string, end?: number) => void>(() => {});
+  ask.current = (question, who, end) => {
     if (!engine) return;
+    if (end !== undefined) resumeEnd.current = end;
     setOffer(null);
     used.current.add(question.text);
     setAsking(question);
@@ -123,6 +126,7 @@ export function StagedViewer() {
     if (!player || !engine) return;
     const phase = engine.getState().phase;
     if (phase !== "idle" && phase !== "answered") return;
+    resumeEnd.current = cue.end;
     if (cue.question && !cue.question.chip) return ask.current(cue.question, cue.question.who);
     const chips = cue.question ? [cue.question] : cue.chips.filter((chip) => !used.current.has(chip.text));
     if (chips.length === 0) return;
@@ -198,10 +202,9 @@ export function StagedViewer() {
         voice?.engine?.dispatch({ type: "goingOn" });
         const at = point.get();
         if (at === null || !player) return;
-        if (player.getState().time > at + FORWARD_MS) {
-          point.forget();
-          player.play();
-        } else point.back(true);
+        point.forget();
+        if (player.getState().time > at + FORWARD_MS) player.play();
+        else player.playFrom(Math.max(at, resumeEnd.current ?? at));
       }, GO_ON_MS);
       return () => clearTimeout(timer);
     }

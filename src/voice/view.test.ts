@@ -359,3 +359,16 @@ test("touching the visual after an answer keeps the show where it is, and only t
   assert.deepEqual(voiceStep(thinking, { type: "stay" }), { state: thinking, effects: [] });
   assert.deepEqual(voiceStep(ready(), { type: "stay" }).effects, []);
 });
+
+test("a typed staged question pauses the show and is asked at once, and a staged voice the show cuts off asks nothing", () => {
+  const typed = voiceStep(ready(), { type: "typed", text: " Can it show names? " });
+  assert.equal(typed.state.phase, "thinking");
+  assert.equal(typed.state.said, "Can it show names?");
+  assert.deepEqual(typed.effects, [{ type: "cancelResume" }, { type: "stopAnswer" }, { type: "leaveShow", turn: 1 }, { type: "ask", turn: 1, text: "Can it show names?" }]);
+
+  const hearing = voiceStep(ready(), { type: "speechStart" });
+  const stopped = voiceStep(hearing.state, { type: "stagedStopped" });
+  assert.equal(stopped.state.phase, "idle");
+  assert.deepEqual(stopped.effects, []);
+  assert.deepEqual(voiceStep(typed.state, { type: "stagedStopped" }).state, typed.state);
+});

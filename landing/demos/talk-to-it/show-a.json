@@ -102,7 +102,133 @@
           "say": "Type /recapp in that chat, and the agent that did the work shows you the real app, by voice."
         },
         {
-          "say": "Coder or not, you can cut in any time. Watch Maya, who had it build her coffee shop's support inbox."
+          "say": "Coder or not, cut in any time. Watch Maya, who had it build her shop's support inbox."
+        }
+      ]
+    },
+    {
+      "title": "Your inbox",
+      "beats": [
+        {
+          "goto": "/",
+          "text": "Hi Maya. This is your inbox: the real app, not a video. You can click it too."
+        },
+        {
+          "say": "Overdue tickets now go first, so nobody waits too long."
+        },
+        {
+          "viewer": "Sorry, what's that red label?",
+          "who": "Maya",
+          "after": 1900,
+          "answer": [
+            {
+              "hover": {
+                "css": ".overdue-badge"
+              },
+              "text": "Point at the overdue badge"
+            },
+            {
+              "say": "That's the overdue mark. This customer has waited longer than you promise."
+            }
+          ],
+          "goOn": true
+        },
+        {
+          "say": "You can stop me any time, by voice or by typing, like on a call.",
+          "mic": true
+        },
+        {
+          "viewer": "What happens if I search for refund?",
+          "who": "Maya",
+          "after": 2400,
+          "answer": [
+            {
+              "fill": {
+                "placeholder": "Search subject, customer or conversation"
+              },
+              "value": "refund",
+              "text": "Search for refund"
+            },
+            {
+              "say": "Three tickets. The tabs count them: two open, one solved."
+            }
+          ],
+          "goOn": true
+        }
+      ]
+    },
+    {
+      "title": "Whose ticket is it",
+      "beats": [
+        {
+          "click": {
+            "role": "link",
+            "name": "#1054 Charged twice for my November box"
+          },
+          "text": "Here's Priya's ticket. She was charged twice."
+        },
+        {
+          "select": {
+            "label": "Assignee"
+          },
+          "value": "maya",
+          "text": "I give it to you."
+        },
+        {
+          "click": {
+            "role": "link",
+            "name": "Back to inbox"
+          },
+          "text": "Back to the inbox."
+        },
+        {
+          "say": "See your initials in the Owner column?"
+        },
+        {
+          "viewer": "Hmm, I don't love initials. Can it show first names?",
+          "who": "Maya",
+          "after": 99999,
+          "answer": [
+            {
+              "say": "Sure, I'll write that down."
+            },
+            {
+              "change": "Show the owner's first name next to the initials in the Owner column of the inbox.",
+              "understood": "In the inbox, the Owner column shows each owner's first name next to the initials."
+            },
+            {
+              "panel": "changes"
+            },
+            {
+              "wait": 1200
+            },
+            {
+              "say": "It goes to the agent that built this. It has the whole context."
+            },
+            {
+              "progress": "working"
+            },
+            {
+              "wait": 1000
+            },
+            {
+              "apply": "names"
+            },
+            {
+              "progress": "done",
+              "result": "The Owner column shows first names next to the initials."
+            },
+            {
+              "say": "Done. Look: first names."
+            },
+            {
+              "wait": 700
+            },
+            {
+              "panel": null
+            }
+          ],
+          "goOn": true
         }
       ]
     },
@@ -214,7 +340,7 @@
       },
       "beats": [
         {
-          "say": "Hi Maya. I read the whole thread. You asked for three things."
+          "say": "I read the whole thread. You asked Claude Code for three things."
         },
         {
           "show": 0,
@@ -227,134 +353,6 @@
         {
           "show": 2,
           "text": "Overdue: partly done. One case was never tested."
-        }
-      ]
-    },
-    {
-      "title": "Your inbox",
-      "beats": [
-        {
-          "goto": "/",
-          "text": "This is your inbox. It's the real app, not a video: you can click it too."
-        },
-        {
-          "say": "Overdue tickets now go first, so nobody waits too long."
-        },
-        {
-          "viewer": "Sorry, what's that red label?",
-          "who": "Maya",
-          "after": 1900,
-          "answer": [
-            {
-              "hover": {
-                "css": ".overdue-badge"
-              },
-              "text": "Point at the overdue badge"
-            },
-            {
-              "say": "That's the overdue mark. This customer has waited longer than you promise."
-            }
-          ]
-        },
-        {
-          "say": "You can stop me any time, by voice or by typing, like on a call.",
-          "mic": true
-        },
-        {
-          "viewer": "What happens if I search for refund?",
-          "who": "Maya",
-          "after": 2600,
-          "answer": [
-            {
-              "fill": {
-                "placeholder": "Search subject, customer or conversation"
-              },
-              "value": "refund",
-              "text": "Search for refund"
-            },
-            {
-              "say": "Three tickets. The tabs count them: two open, one solved."
-            }
-          ],
-          "goOn": true
-        }
-      ]
-    },
-    {
-      "title": "Whose ticket is it",
-      "beats": [
-        {
-          "click": {
-            "role": "link",
-            "name": "#1054 Charged twice for my November box"
-          },
-          "text": "Here's Priya's ticket. She was charged twice."
-        },
-        {
-          "select": {
-            "label": "Assignee"
-          },
-          "value": "maya",
-          "text": "I give it to you."
-        },
-        {
-          "click": {
-            "role": "link",
-            "name": "Back to inbox"
-          },
-          "text": "Back to the inbox."
-        },
-        {
-          "say": "See your initials in the Owner column?"
-        },
-        {
-          "viewer": "Hmm, I don't love initials. Can it show first names?",
-          "who": "Maya",
-          "after": 99999,
-          "answer": [
-            {
-              "say": "Sure, I'll write that down."
-            },
-            {
-              "change": "Show the owner's first name next to the initials in the Owner column of the inbox.",
-              "understood": "In the inbox, the Owner column shows each owner's first name next to the initials."
-            },
-            {
-              "panel": "changes"
-            },
-            {
-              "wait": 1200
-            },
-            {
-              "say": "It goes to the agent that built this. It has the whole context."
-            },
-            {
-              "progress": "working"
-            },
-            {
-              "wait": 1000
-            },
-            {
-              "apply": "names"
-            },
-            {
-              "progress": "done",
-              "result": "The Owner column shows first names next to the initials."
-            },
-            {
-              "say": "Done. Look: first names."
-            },
-            {
-              "wait": 700
-            },
-            {
-              "panel": null
-            }
-          ],
-          "goOn": true
-        },
-        {
-          "say": "That's the app."
         },
         {
           "viewer": "And how does it work inside?",
@@ -649,7 +647,7 @@
                   "say": "Two things: a ticket exactly at its limit, and a low priority ticket going overdue. And no page was opened in a browser."
                 }
               ],
-              "wait": 8000
+              "wait": 15000
             },
             {
               "viewer": "Show me only urgent tickets",
@@ -665,7 +663,7 @@
                   "say": "Here they are. The tabs count only urgent tickets now."
                 }
               ],
-              "wait": 8000
+              "wait": 15000
             },
             {
               "viewer": "Can you turn off the lights?",
@@ -674,7 +672,7 @@
                   "say": "Not from here, sorry. I can only work inside this app. Try asking me about a ticket."
                 }
               ],
-              "wait": 8000
+              "wait": 15000
             }
           ]
         },

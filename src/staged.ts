@@ -1,4 +1,4 @@
-import type { ActionName, Beat, FindBy, Presentation } from "./presentation.js";
+import type { ActionName, Beat, FindBy } from "./presentation.js";
 
 export type StagedStep =
   | { kind: "say"; text: string }
@@ -123,13 +123,15 @@ export function keptStaged(beat: Raw): Partial<Pick<Beat, "viewer" | "chips">> {
   return kept;
 }
 
+export type StagedShow = { points: readonly { beats: readonly Beat[] }[] } | null | undefined;
+
 export interface StagedAt {
   pointIndex: number;
   beatIndex: number;
   question: StagedQuestion;
 }
 
-export function stagedQuestions(presentation: Pick<Presentation, "points"> | null | undefined): StagedAt[] {
+export function stagedQuestions(presentation: StagedShow): StagedAt[] {
   const found: StagedAt[] = [];
   presentation?.points.forEach((point, pointIndex) =>
     point.beats.forEach((beat, beatIndex) => {
@@ -145,7 +147,7 @@ export interface StagedTexts {
   viewer: string[];
 }
 
-export function stagedTexts(presentation: Pick<Presentation, "points"> | null | undefined): StagedTexts {
+export function stagedTexts(presentation: StagedShow): StagedTexts {
   const agent = new Set<string>();
   const viewer = new Set<string>();
   for (const { question } of stagedQuestions(presentation)) {
@@ -155,7 +157,7 @@ export function stagedTexts(presentation: Pick<Presentation, "points"> | null | 
   return { agent: [...agent], viewer: [...viewer] };
 }
 
-export function findStaged(presentation: Pick<Presentation, "points"> | null | undefined, asked: string): StagedQuestion | null {
+export function findStaged(presentation: StagedShow, asked: string): StagedQuestion | null {
   const wanted = asked.trim();
   return stagedQuestions(presentation).find(({ question }) => question.text.trim() === wanted)?.question ?? null;
 }

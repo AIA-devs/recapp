@@ -108,7 +108,7 @@
       "beats": [
         {
           "goto": "/",
-          "text": "Maya, this is your inbox. It's the real app, not a video: you can click it too."
+          "text": "Hi Maya. This is your inbox: the real app, not a video. You can click it too."
         },
         {
           "say": "You can stop me any time, by voice or by typing, like on a call.",
@@ -117,7 +117,7 @@
         {
           "viewer": "What happens if I search for refund?",
           "who": "Maya",
-          "after": 2600,
+          "after": 2400,
           "answer": [
             {
               "fill": {

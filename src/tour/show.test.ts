@@ -255,3 +255,43 @@ test("the session that answers is given the documents as text, fenced, and nothi
   assert.deepEqual(args.slice(args.indexOf("--setting-sources"), args.indexOf("--setting-sources") + 2), ["--setting-sources", "project,local"]);
   assert.deepEqual(args.slice(-2), ["--model", "sonnet"]);
 });
+
+test("a viewer who cuts in rides on the beat it interrupts, chips ride on a say beat, and both reach the recap's show", async () => {
+  const base = JSON.parse(JSON.stringify(small())) as { points: { beats: Record<string, unknown>[] }[] } & Record<string, unknown>;
+  const [page, picture] = base.points;
+  const staged = [
+    {
+      ...page,
+      beats: [
+        { goto: "/a/", text: "Open a" },
+        { say: "Here is a." },
+        { viewer: "What happens if I search?", who: "Maya", after: 900, answer: [{ fill: { placeholder: "Search" }, value: "refund", text: "Search" }, { say: "Three tickets." }] },
+        { say: "Now you.", mic: true, chips: [{ viewer: "What was not tested?", answer: [{ say: "Two things." }] }] },
+      ],
+    },
+    { ...picture, beats: [{ show: 0, text: "A sends to B" }, { viewer: "How does it work?", goOn: true, answer: [{ point: ["a"], visual: 1 }, { say: "Like this." }] }] },
+  ];
+  const tour = parseTour({ ...base, points: staged });
+  assert.deepEqual(
+    tour.points.map((point) => point.beats.map((beat) => beat.kind)),
+    [["do", "say", "say"], ["show"]],
+  );
+  const cut = tour.points[0]?.beats[1]?.viewer;
+  assert.equal(cut?.text, "What happens if I search?");
+  assert.equal(cut?.who, "Maya");
+  assert.equal(cut?.after, 900);
+  assert.equal(cut?.typed, false);
+  assert.deepEqual(cut?.answer.map((step) => step.kind), ["do", "say"]);
+  assert.equal(tour.points[0]?.beats[2]?.chips?.[0]?.chip, true);
+  assert.equal(tour.points[0]?.beats[2]?.chips?.[0]?.typed, true);
+  assert.equal(tour.points[1]?.beats[0]?.viewer?.goOn, true);
+  assert.throws(() => parseTour({ ...base, points: [{ ...page, beats: [{ viewer: "Hi?", answer: [{ say: "Hi." }] }] }] }), /must follow the beat it interrupts/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...page, beats: [{ say: "Hi." }, { viewer: "Hi?", answer: [] }] }] }), /answer must list/);
+  assert.throws(() => parseTour({ ...base, points: [{ ...page, beats: [{ say: "Hi." }, { viewer: "Hi?", answer: [{ panel: "elsewhere" }] }] }] }), /panel must be/);
+
+  const recap = recapWith(["brief", "script", "visuals"]);
+  await runPipeline(recap, tourAdapter(tour, "copy"), tmpdir(), async () => {});
+  assert.equal(recap.presentation?.points[0]?.beats[1]?.viewer?.text, "What happens if I search?");
+  assert.equal(recap.presentation?.points[0]?.beats[2]?.chips?.length, 1);
+  assert.equal(recap.presentation?.points[1]?.beats[0]?.viewer?.answer[0]?.kind, "point");
+});
