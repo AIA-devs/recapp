@@ -4,7 +4,7 @@ import { VIEWPORT } from "../../../src/presentation.js";
 import { EXPECT_LABELS, forgottenTurns, placeMatches, resumeAfterTurn, turnStillOpen, turnWindows, waitLeft, type TurnWindow } from "../../../src/player/turns.js";
 import { useConversation } from "../ask/ConversationProvider";
 import { useChangesState } from "../changes/ChangesProvider";
-import { useLiveEngine } from "../live/LiveProvider";
+import { useLive, useLiveEngine } from "../live/LiveProvider";
 import { useVoice } from "../voice/VoiceProvider";
 import { keepFocus } from "./focus";
 import { useReturnPoint } from "./ReturnToShow";
@@ -100,6 +100,9 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   const controls = useShowControls();
   const moment = useMoment();
   const engine = useLiveEngine();
+  const live = useLive();
+  const liveRef = useRef(live);
+  liveRef.current = live;
   const point = useReturnPoint();
   const voice = useVoice();
   const conversation = useConversation();
@@ -155,7 +158,11 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   const act = (window: TurnWindow, spoken: boolean, answer: string | null = null) => {
     if (doneRef.current.has(window.key) || !controls) return;
     if (window.turn.free) {
-      if (answer !== null && !spoken) guideRef.current?.sayLine(answer, () => {});
+      if (answer !== null && !spoken)
+        guideRef.current?.sayLine(answer, () => {
+          point?.forget();
+          controls.player.play();
+        });
       return;
     }
     markDone(window.key, true);
@@ -164,10 +171,21 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
     const player = controls.player;
     if (player.getState().status === "playing") player.pause();
     setReacting(window.key);
+    let prepared = false;
+    const prepare = () => {
+      if (prepared || window.turn.expect !== "page") return;
+      prepared = true;
+      if (point && point.get() !== null) point.seek(window.resume);
+      liveRef.current?.showSnapshots();
+    };
+    const timer = window.turn.expect === "page" ? setTimeout(prepare, 2500) : null;
     const goOn = () => {
+      if (timer) clearTimeout(timer);
+      prepare();
       setReacting((current) => (current === window.key ? null : current));
-      if (point && point.get() !== null) point.back();
-      else player.playFrom(window.resume);
+      if (window.turn.expect === "page" && point && point.get() !== null) return point.back();
+      point?.forget();
+      player.playFrom(window.resume);
     };
     if (guideRef.current) guideRef.current.sayLine(answer ?? window.turn.reacts, goOn);
     else goOn();
