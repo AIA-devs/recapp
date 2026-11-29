@@ -893,12 +893,12 @@ pre {
   border: 0;
   border-radius: var(--radius-round);
   background: none;
-  color: var(--color-ink);
+  color: var(--color-mark);
   transition: color var(--motion-fast);
 }
 
 .intro-play:hover {
-  color: var(--color-muted);
+  color: var(--color-ink);
 }
 
 .intro-play svg {
