@@ -762,7 +762,7 @@ pre {
   margin: 0;
   padding: 0 var(--space-intro);
   font-size: var(--text-intro);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-light);
   line-height: var(--leading-intro);
   letter-spacing: var(--tracking-intro);
   text-align: left;
@@ -786,10 +786,7 @@ pre {
 }
 
 .intro-mark {
-  padding: 0 0.12em;
-  border-radius: var(--radius-mark);
-  background: var(--color-mark);
-  color: var(--color-on-mark);
+  font-weight: var(--weight-bold);
 }
 
 @keyframes caret {
