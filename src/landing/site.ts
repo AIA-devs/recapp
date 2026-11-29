@@ -15,6 +15,12 @@ import { libraryDescribe } from "../ask/visual.js";
 import { keptOwnLines, guideTexts } from "../voice/own.js";
 import { THINKING_LINES } from "../voice/thinking.js";
 import { turnTexts } from "../turns.js";
+import { STAGED_FILE, stagedQuestions, stagedTexts } from "../staged.js";
+import { spoken } from "../voice/cache.js";
+import { DEFAULT_TRANSCRIBE_MODEL, elevenLabsKey, voiceProvider } from "../voice/config.js";
+import { elevenLabs } from "../voice/elevenlabs.js";
+import { fakeVoice } from "../voice/fake.js";
+import type { VoiceProvider } from "../voice/types.js";
 import { BRIDGE_FILE, LINES_FILE, DATA_FOLDER, DEMO_FOLDER, LIBRARY_PATH, RECAP_FILE, SNAPSHOTS_FOLDER, VOICE_FOLDER } from "./static/paths.js";
 import type { Rewrite } from "./serve.js";
 
@@ -50,6 +56,63 @@ export interface ExtraRecap {
   recapId?: string | null;
 }
 
+export const VIEWER_VOICE_ID = "XrExE9yKIg1WjnnlVkGX";
+
+export interface StagedLines {
+  agent: SpokenPart[];
+  viewer: SpokenPart[];
+  characters: number;
+}
+
+async function stagedSpeakers(recap: Recap, home: string, env: NodeJS.ProcessEnv): Promise<{ agent: VoiceProvider; viewer: VoiceProvider } | null> {
+  const narration = speakerOf(recap);
+  if (!narration || (recap.narration?.clips.length ?? 0) === 0) return null;
+  const agent = await voiceProvider(env, home);
+  if (!agent || agent.name !== narration.name || agent.model !== narration.model || agent.voiceId !== narration.voiceId) {
+    throw new SiteError(`The staged conversation must be spoken by the voice of the show (${narration.name}, ${narration.model}, ${narration.voiceId}), but the voice set up now is ${agent ? `${agent.name}, ${agent.model}, ${agent.voiceId}` : "none"}. Set RECAPP_VOICE${narration.name === "fake" ? "=fake" : ""} to match the narration.`);
+  }
+  if (agent.name === "fake") return { agent, viewer: fakeVoice(env, VIEWER_VOICE_ID) };
+  const key = await elevenLabsKey(env, home);
+  if (!key) throw new SiteError("The staged viewer needs the ElevenLabs key");
+  return { agent, viewer: elevenLabs(key, { voiceId: VIEWER_VOICE_ID, model: agent.model, transcribeModel: DEFAULT_TRANSCRIBE_MODEL }) };
+}
+
+export async function stagedLines(home: string, recap: Recap, env: NodeJS.ProcessEnv = process.env): Promise<StagedLines> {
+  const texts = stagedTexts(recap.presentation);
+  const lines: StagedLines = { agent: [], viewer: [], characters: 0 };
+  if (texts.agent.length === 0 && texts.viewer.length === 0) return lines;
+  const speakers = await stagedSpeakers(recap, home, env);
+  if (!speakers) return lines;
+  const say = async (provider: VoiceProvider, text: string): Promise<SpokenPart> => {
+    const made = await spoken(provider, text, { language: BRIDGE_LANGUAGE, home });
+    if (!made.cached && provider.name !== "fake") lines.characters += made.characters;
+    return { file: made.file, durationMs: made.durationMs, text, ...(made.words && made.words.length > 0 ? { words: made.words } : {}) };
+  };
+  for (const text of texts.agent) lines.agent.push(await say(speakers.agent, text));
+  for (const text of texts.viewer) lines.viewer.push(await say(speakers.viewer, text));
+  return lines;
+}
+
+async function keptData(data: string, keep: string): Promise<string | null> {
+  const names = await readdir(data).catch(() => [] as string[]);
+  const others = names.filter((name) => RECAP_ID.test(name) && name !== keep);
+  if (others.length === 0) return null;
+  const aside = join(dirname(dirname(data)), `.kept-${process.pid}`);
+  await rm(aside, { recursive: true, force: true });
+  await mkdir(aside, { recursive: true });
+  for (const name of others) await cp(join(data, name), join(aside, name), { recursive: true });
+  return aside;
+}
+
+async function restoreData(aside: string | null, data: string): Promise<void> {
+  if (!aside) return;
+  for (const name of await readdir(aside)) {
+    await rm(join(data, name), { recursive: true, force: true });
+    await cp(join(aside, name), join(data, name), { recursive: true });
+  }
+  await rm(aside, { recursive: true, force: true });
+}
+
 export interface SiteOptions {
   home: string;
   recapId?: string | null;
@@ -59,6 +122,7 @@ export interface SiteOptions {
   functions?: BuildFunctions | null;
   project?: string | null;
   product?: ProductOptions | null;
+  keepRecaps?: boolean;
 }
 
 export interface Built {
@@ -69,6 +133,8 @@ export interface Built {
   bridge: number;
   own: number;
   unspoken: string[];
+  staged: number;
+  stagedCharacters: number;
   functions: string[];
   pages: number;
 }
@@ -244,6 +310,7 @@ interface RecapFiles {
   recordings: string[];
   bridge: SpokenPart[];
   own: OwnLines;
+  staged: StagedLines;
 }
 
 async function recapFiles(home: string, recapId: string, demo: string, library: string | null): Promise<RecapFiles> {
@@ -255,7 +322,8 @@ async function recapFiles(home: string, recapId: string, demo: string, library: 
   const recordings = recordingFiles(recap.timeline).map((file) => safeName(file, "a recording"));
   const bridge = await bridgeLines(home, recap);
   const own = await ownLines(home, recap);
-  const voices = [...new Set([...recordings, ...[...bridge, ...own.thinking, ...own.guide].map((line) => safeName(line.file, "a recording"))])];
+  const staged = await stagedLines(home, recap);
+  const voices = [...new Set([...recordings, ...[...bridge, ...own.thinking, ...own.guide, ...staged.agent, ...staged.viewer].map((line) => safeName(line.file, "a recording"))])];
   const copies: Copied[] = [
     ...(library ? [{ from: library, to: join(demo, LIBRARY_PATH) }] : []),
     ...snapshots.map((file) => ({ from: join(recapDir, SNAPSHOTS_FOLDER, file), to: join(data, SNAPSHOTS_FOLDER, file) })),
@@ -264,7 +332,7 @@ async function recapFiles(home: string, recapId: string, demo: string, library: 
   const missing: string[] = [];
   for (const { from } of copies) if (!(await present(from))) missing.push(from);
   if (missing.length > 0) throw new SiteError(`Files the show of ${recapId} uses are missing:\n${missing.map((path) => `  ${path}`).join("\n")}`);
-  return { recap, data, copies, snapshots, recordings, bridge, own };
+  return { recap, data, copies, snapshots, recordings, bridge, own, staged };
 }
 
 async function writeRecap(files: RecapFiles, project: string | null | undefined): Promise<void> {
@@ -274,6 +342,7 @@ async function writeRecap(files: RecapFiles, project: string | null | undefined)
   await writeFile(join(data, RECAP_FILE), `${JSON.stringify(view, null, 2)}\n`);
   await writeFile(join(data, BRIDGE_FILE), `${JSON.stringify({ lines: files.bridge }, null, 2)}\n`);
   await writeFile(join(data, LINES_FILE), `${JSON.stringify({ thinking: files.own.thinking, guide: files.own.guide }, null, 2)}\n`);
+  if (stagedQuestions(recap.presentation).length > 0) await writeFile(join(data, STAGED_FILE), `${JSON.stringify({ agent: files.staged.agent, viewer: files.staged.viewer }, null, 2)}\n`);
 }
 
 export async function buildSite(options: SiteOptions): Promise<Built> {
@@ -295,10 +364,12 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
     if (!rewrite.source.startsWith("/") || !rewrite.destination.startsWith("/")) throw new SiteError(`A rewrite of the product must go from one path to another: ${rewrite.source} to ${rewrite.destination}`);
   }
 
+  const aside = options.keepRecaps ? await keptData(join(demo, DATA_FOLDER), recapId) : null;
   await rm(demo, { recursive: true, force: true });
   await rm(join(landing, PRODUCT_FOLDER), { recursive: true, force: true });
   if (options.functions) await rm(join(landing, FUNCTIONS_FOLDER), { recursive: true, force: true });
   await (options.web ?? viteBuild)(repoRoot, { VITE_RECAPP_PRODUCT: product ? PRODUCT_PATH : "" });
+  await restoreData(aside, join(demo, DATA_FOLDER));
   for (const files of [main, ...extras]) {
     await copyAll(files.copies);
     await writeRecap(files, options.project);
@@ -307,6 +378,6 @@ export async function buildSite(options: SiteOptions): Promise<Built> {
   const functions = options.functions ? await options.functions({ home, recapId, repoRoot, outDir: join(landing, FUNCTIONS_FOLDER) }) : [];
   await writeFile(join(landing, "vercel.json"), `${JSON.stringify(vercelConfig(product?.rewrites), null, 2)}\n`);
   await writeFile(join(landing, "config.js"), landingConfig(recapId));
-  const { snapshots, recordings, bridge, own } = main;
-  return { recapId, also: extras.map((files) => files.recap.id), snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, own: own.thinking.length + own.guide.length, unspoken: own.missing, functions, pages };
+  const { snapshots, recordings, bridge, own, staged } = main;
+  return { recapId, also: extras.map((files) => files.recap.id), snapshots: snapshots.length, recordings: recordings.length, bridge: bridge.length, own: own.thinking.length + own.guide.length, unspoken: own.missing, staged: staged.agent.length + staged.viewer.length, stagedCharacters: staged.characters, functions, pages };
 }

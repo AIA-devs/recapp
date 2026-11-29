@@ -5,6 +5,16 @@ export const PRIORITY_LABELS = { urgent: "Urgent", high: "High", normal: "Normal
 
 const AVATAR_COLORS = ["#8a5a3b", "#2f6f73", "#5b5fc7", "#b4533c", "#3f7d4e", "#9a4f8c"];
 
+export const LOOK_KEY = "recapp-staged-look";
+
+export function look() {
+  try {
+    return localStorage.getItem(LOOK_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;

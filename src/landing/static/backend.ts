@@ -9,7 +9,8 @@ import { guideTargetOf, guideTextOf } from "../../voice/guide.js";
 import { StaticFrame } from "./page.js";
 import { ASK_PATH, BRIDGE_FILE, demoDataUrl, LINES_FILE, RECAP_FILE, TRANSCRIBE_PATH, transcribeUrl } from "./paths.js";
 import { ASK_TEXT_LIMIT } from "./protocol.js";
-import { StaticQuestions, type Fetch } from "./questions.js";
+import { StaticQuestions, type Fetch, type StagedScript } from "./questions.js";
+import { findStaged, STAGED_FILE } from "../../staged.js";
 import { LocalHub, localEventSourceClass, type LocalEventSource, type LocalEventSourceClass } from "./stream.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -23,6 +24,7 @@ function cannedTurn(body: unknown): { answer: string; change: boolean } | null {
   return { answer: turn.answer, change: turn.change === true };
 }
 const POINTED = /^\/questions\/[a-f0-9]{12}\/pointed$/;
+const SILENCE = /^\/questions\/([a-f0-9]{12})\/silence$/;
 const LIVE_ACTIONS = new Set(["/wake", "/keep", "/sleep", "/reset"]);
 const NO_NEW_RECAP = "This demo keeps change requests for the recapp team and carries none of them out, so there is no new recap to watch.";
 
@@ -98,8 +100,33 @@ export class StaticBackend {
       changes: () => changes.current(),
       ...(this.options.product ? { frame: () => this.frame.current(), product: this.options.product } : {}),
       now: this.options.now,
+      staged: (text) => this.staged(id, recap, text),
+      progress: (question, status, result) => changes.progress(question.id, status, result),
     });
     return { recap, raw, hub, questions, changes };
+  }
+
+  private readonly stagedLines = new Map<string, Promise<Map<string, SpokenPart>>>();
+
+  private async staged(id: string, recap: Recap, text: string): Promise<StagedScript | null> {
+    const question = findStaged(recap.presentation, text);
+    if (!question) return null;
+    let loading = this.stagedLines.get(id);
+    if (!loading) {
+      loading = this.loadStaged(id);
+      this.stagedLines.set(id, loading);
+    }
+    return { question, lines: await loading };
+  }
+
+  private async loadStaged(id: string): Promise<Map<string, SpokenPart>> {
+    const lines = new Map<string, SpokenPart>();
+    const response = await this.options.fetch(demoDataUrl(this.options.base, id, STAGED_FILE), { cache: "no-store" }).catch(() => null);
+    const body = response?.ok ? ((await response.json().catch(() => null)) as { agent?: unknown } | null) : null;
+    for (const line of Array.isArray(body?.agent) ? (body.agent as Partial<SpokenPart>[]) : []) {
+      if (typeof line?.text === "string" && typeof line.file === "string") lines.set(line.text, { file: line.file, durationMs: typeof line.durationMs === "number" ? line.durationMs : 0, text: line.text, ...(Array.isArray(line.words) ? { words: line.words } : {}) });
+    }
+    return lines;
   }
 
   private async connect(source: LocalEventSource): Promise<boolean> {
@@ -131,6 +158,11 @@ export class StaticBackend {
       return new Response(kept.raw, { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
     }
     if (rest === "/questions") return this.questions(request, kept);
+    const silence = SILENCE.exec(rest);
+    if (silence) {
+      if (method !== "POST") throw new Refused(404, "Not found");
+      return json(200, { stopped: kept.questions.silence(silence[1] ?? "") });
+    }
     if (POINTED.test(rest)) {
       if (method !== "POST") throw new Refused(404, "Not found");
       await readJson(request, MAX_BODY_BYTES);

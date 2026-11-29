@@ -6,6 +6,7 @@ import { beatCues, checkLinks, pointCues } from "./cues.js";
 import type { Brief } from "../recap.js";
 import type { Hands } from "../presentation.js";
 import { handsFrom, handsProblem, turnFrom, turnProblem } from "../turns.js";
+import { chipsOf, StagedError, stagedOf } from "../staged.js";
 
 export interface TourProduct {
   start: string;
@@ -99,6 +100,31 @@ function card(beat: Raw, where: string): { card?: string } {
   return { card: text(beat.card, `${where}.card`) };
 }
 
+function staged<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof StagedError) throw new TourError(error.message);
+    throw error;
+  }
+}
+
+function beatsOf(raw: unknown[], where: string): Beat[] {
+  const beats: Beat[] = [];
+  raw.forEach((entry, at) => {
+    const place = `${where}[${at}]`;
+    if (isRecord(entry) && "viewer" in entry) {
+      const before = beats[beats.length - 1];
+      if (!before) throw new TourError(`${place} is a viewer who cuts in, so it must follow the beat it interrupts`);
+      if (before.viewer) throw new TourError(`${place} cuts into a beat that is already interrupted`);
+      before.viewer = staged(() => stagedOf(entry, place));
+      return;
+    }
+    beats.push(beatOf(entry, place));
+  });
+  return beats;
+}
+
 export function beatOf(raw: unknown, where: string): Beat {
   return { ...plainBeatOf(raw, where), ...beatCues(record(raw, where), where) };
 }
@@ -110,7 +136,7 @@ function plainBeatOf(raw: unknown, where: string): Beat {
     return { kind: "say", text: text(beat.ask, `${where}.ask`), ...blank(), asked: true, ...hold(beat, where) };
   }
   if ("say" in beat) {
-    const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...flag(beat, "chips", where), ...flag(beat, "asked", where), ...chatPhase(beat, where), ...hold(beat, where), ...card(beat, where) };
+    const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...(Array.isArray(beat.chips) ? { offers: staged(() => chipsOf(beat.chips, `${where}.chips`)) } : flag(beat, "chips", where)), ...flag(beat, "asked", where), ...chatPhase(beat, where), ...hold(beat, where), ...card(beat, where) };
     if (said.asked && (said.muted || said.outro || said.mic)) throw new TourError(`${where} is a question asked for the viewer, which is never spoken, so it cannot be muted, part of the outro or invite the microphone`);
     if (beat.note !== undefined) said.note = text(beat.note, `${where}.note`);
     if (beat.turn === undefined) return said;
@@ -189,7 +215,7 @@ function chatOf(raw: unknown, where: string): ChatScene {
 function pointOf(raw: unknown, index: number): TourPoint {
   const where = `points[${index}]`;
   const point = record(raw, where);
-  const beats = list(point.beats, `${where}.beats`).map((beat, at) => beatOf(beat, `${where}.beats[${at}]`));
+  const beats = beatsOf(list(point.beats, `${where}.beats`), `${where}.beats`);
   if (beats.length === 0) throw new TourError(`${where}.beats must not be empty`);
   const visual = visualOf(point.visual, `${where}.visual`);
   if (!visual && beats.some((beat) => beat.kind === "show")) throw new TourError(`${where} shows steps of a visual but has none`);

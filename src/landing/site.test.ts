@@ -90,7 +90,7 @@ async function tree(dir: string): Promise<Record<string, string>> {
 test("the build lays out the landing with only the files the show uses", async () => {
   const { home, repo, recap, bridge, calls, options } = await fixture();
   const built = await buildSite(options);
-  assert.deepEqual(built, { recapId: "abcd1234", also: [], snapshots: 3, recordings: 2, bridge: 4, own: 0, unspoken: [...THINKING_LINES], functions: ["api/ask.mjs"], pages: 0 });
+  assert.deepEqual(built, { recapId: "abcd1234", also: [], snapshots: 3, recordings: 2, bridge: 4, own: 0, unspoken: [...THINKING_LINES], staged: 0, stagedCharacters: 0, functions: ["api/ask.mjs"], pages: 0 });
   const landing = join(repo, "landing");
   const files = Object.keys(await tree(landing)).sort();
   assert.deepEqual(

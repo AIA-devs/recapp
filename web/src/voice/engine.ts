@@ -10,6 +10,8 @@ import { recordingUrl, transcribeUrl, voiceUrl } from "../api";
 import { turnHub } from "../player/turnHub";
 import { MicError, Microphone } from "./capture";
 import { getSound, loudness } from "./sound";
+import { StagedSpeech } from "./staged";
+import { PART_ENDED } from "../../../src/staged.js";
 
 const NO_WORDS: readonly SpokenWord[] = [];
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
@@ -88,6 +90,20 @@ export class VoiceEngine {
   private thinkingAudio: HTMLAudioElement | null = null;
   private thinkingTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly stops = new AnswerStops((id) => this.deps.dropAnswer(id));
+  readonly staged = new StagedSpeech({
+    recapId: () => this.deps.recapId,
+    getState: () => this.state,
+    dispatch: (event) => this.dispatch(event),
+    setLevel: (level) => this.setLevel(level),
+    setOutsideSound: (on) => this.setOutsideSound(on),
+    notify: () => this.notify(),
+    showPlaying: () => this.deps.showPlaying(),
+    stopBridge: () => this.deps.stopBridge(),
+    leave: () => void this.deps.leave(null),
+    interrupt: () => {
+      this.interrupted = true;
+    },
+  });
 
   constructor(
     public deps: VoiceDeps,
@@ -145,6 +161,7 @@ export class VoiceEngine {
 
   destroy(): void {
     this.destroyed = true;
+    this.staged.stop();
     if (this.resumeTimer) clearTimeout(this.resumeTimer);
     if (this.notedTimer) clearTimeout(this.notedTimer);
     if (this.hintTimer) clearTimeout(this.hintTimer);
@@ -196,6 +213,7 @@ export class VoiceEngine {
     const started = playing && !this.wasPlaying;
     this.wasPlaying = playing;
     if (started) this.interrupted = false;
+    if (started) this.staged.onPlay();
     if (started) this.dispatch({ type: "showPlaying" });
     else this.pump();
   }
@@ -353,6 +371,7 @@ export class VoiceEngine {
   }
 
   private async transcribe(turn: number): Promise<void> {
+    if (await this.staged.transcript(turn)) return;
     const recording = this.recordings.get(turn);
     this.recordings.delete(turn);
     if (!recording) return this.dispatch({ type: "transcribeFailed", turn, reason: "The recording was lost. Speak again." });
@@ -376,7 +395,7 @@ export class VoiceEngine {
     const at = this.moments.get(turn) ?? null;
     this.moments.delete(turn);
     const sending = this.deps.ask(text, at).catch(() => ({ ok: false as const, error: UNREACHABLE }));
-    if (this.state.turn === turn && this.state.phase === "thinking" && !this.deps.showPlaying()) {
+    if (this.state.turn === turn && this.state.phase === "thinking" && !this.deps.showPlaying() && !this.staged.owns(turn)) {
       this.think({ type: "asked", spoken: true, lines: this.thinkingLines.length, voiced: this.thinkingLines.length > 0 && loudness(getSound()) > 0, about: aboutOf(at), pick: Math.random() });
     }
     const outcome = await sending;
@@ -419,6 +438,7 @@ export class VoiceEngine {
     const done = (event?: unknown) => {
       if (this.audio !== audio) return;
       this.audio = null;
+      window.dispatchEvent(new CustomEvent(PART_ENDED, { detail: { id, file: part.file } }));
       if (event instanceof Event && event.type === "ended") {
         this.spoken = [...this.spoken, part.file];
         for (const listener of [...this.listeners]) listener();

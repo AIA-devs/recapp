@@ -24,6 +24,8 @@ export type VoiceEvent =
   | { type: "service"; service: ServiceState }
   | { type: "mute"; on: boolean }
   | { type: "speechStart" }
+  | { type: "typed"; text: string }
+  | { type: "stagedStopped" }
   | { type: "speechDropped" }
   | { type: "speechEnd" }
   | { type: "transcript"; turn: number; text: string }
@@ -105,6 +107,16 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
         effects: [{ type: "cancelResume" }, { type: "stopAnswer" }, { type: "leaveShow", turn }],
       };
     }
+    case "typed": {
+      const turn = state.turn + 1;
+      return {
+        state: { ...state, phase: "thinking", turn, said: event.text.trim(), questionId: null, note: null },
+        effects: [{ type: "cancelResume" }, { type: "stopAnswer" }, { type: "leaveShow", turn }, { type: "ask", turn, text: event.text.trim() }],
+      };
+    }
+    case "stagedStopped":
+      if (state.phase !== "hearing" && state.phase !== "transcribing") return { state, effects: [] };
+      return { state: { ...state, phase: "idle", said: "", questionId: null, note: null }, effects: [] };
     case "speechDropped":
       if (state.phase !== "hearing") return { state, effects: [] };
       return { state: { ...state, phase: "idle", note: TOO_SHORT }, effects: [{ type: "backToShow", exact: true }] };

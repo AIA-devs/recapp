@@ -3,6 +3,7 @@ import { MAX_NARRATION_CHARACTERS } from "../pipeline/narration.js";
 import { CHAT_PHASES, type Beat, type ChatPhase, type Point, type PointScene, type Presentation, type SceneVisual, type ShowAnswer, type Turn, type VisualEntry } from "../presentation.js";
 import { turnFrom } from "../turns.js";
 import type { CatalogEntry, Issue, Library } from "./library.js";
+import { keptStaged } from "../staged.js";
 
 export const MAX_REPAIRS = 2;
 export const MAX_VISUALS = 3;
@@ -166,7 +167,7 @@ function plainBeat(beat: Record<string, unknown>): Beat {
   const kind = beat.kind === "do" || beat.kind === "show" ? beat.kind : "say";
   if (kind === "show") {
     const step = typeof beat.step === "number" && Number.isFinite(beat.step) ? beat.step : -1;
-    return { kind, text: text(beat.text), action: "", find: "", role: "", query: "", value: "", step };
+    return { kind, text: text(beat.text), action: "", find: "", role: "", query: "", value: "", step, ...keptStaged(beat) };
   }
   return {
     kind,
@@ -186,6 +187,7 @@ function plainBeat(beat: Record<string, unknown>): Beat {
     ...(kind === "say" && typeof beat.chat === "string" && (CHAT_PHASES as readonly string[]).includes(beat.chat) ? { chat: beat.chat as ChatPhase } : {}),
     ...(kind === "say" && typeof beat.hold === "number" && Number.isFinite(beat.hold) && beat.hold > 0 ? { hold: Math.round(beat.hold) } : {}),
     ...(kind === "say" && typeof beat.card === "string" && beat.card.trim() !== "" ? { card: beat.card.trim() } : {}),
+    ...keptStaged(beat),
   };
 }
 

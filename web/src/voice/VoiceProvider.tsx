@@ -29,6 +29,9 @@ export interface VoiceValue {
   activity: ActivityKind | null;
   noted: string | null;
   hint: string | null;
+  stagedWho: string | null;
+  typing: string | null;
+  heard: string | null;
   bridge: BridgeController | null;
   bridgeView: BridgeView;
   guide: GuideController | null;
@@ -292,6 +295,9 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
   const activity = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getActivity ?? (() => null));
   const noted = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getNoted ?? (() => null));
   const hint = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getHint ?? (() => null));
+  const stagedWho = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.staged.getWho ?? (() => null));
+  const typing = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.staged.getTyping ?? (() => null));
+  const heard = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.staged.getHeard ?? (() => null));
 
   const tap = conversation?.tap;
   const questions = conversation?.conversation;
@@ -354,6 +360,9 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
       activity,
       noted,
       hint,
+      stagedWho,
+      typing,
+      heard,
       bridge,
       bridgeView,
       guide,
@@ -368,7 +377,7 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
       },
       setMuted: (on) => engine?.dispatch({ type: "mute", on }),
     }),
-    [engine, state, spoken, saying, activity, noted, hint, bridge, bridgeView, guide, guideView, panelOpen, panelTab],
+    [engine, state, spoken, saying, activity, noted, hint, stagedWho, typing, heard, bridge, bridgeView, guide, guideView, panelOpen, panelTab],
   );
 
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;

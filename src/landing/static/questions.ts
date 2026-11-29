@@ -23,6 +23,9 @@ import {
   type ToolResult,
 } from "./protocol.js";
 import type { Sent } from "./stream.js";
+import { playStaged, type StagedScript } from "./staged.js";
+
+export type { StagedScript };
 
 export const MAX_WAITING = 8;
 export const NO_ANSWER = "The copy of the thread gave no answer";
@@ -45,6 +48,8 @@ export interface StaticQuestionsOptions {
   product?: string;
   now?(): Date;
   offline?: { text: string; line(): Promise<SpokenPart | null> };
+  staged?(text: string): Promise<StagedScript | null>;
+  progress?(question: Question, status: "sent" | "working" | "done", result: string): void;
 }
 
 type Settled = { settled: true; error: string | null; page?: PageRequest };
@@ -67,6 +72,7 @@ export class StaticQuestions {
   private readonly questions: Question[] = [];
   private readonly queue = new SerialQueues((_key, error) => console.error("Answering a question failed:", error));
   private readonly silenced = new Set<string>();
+  private readonly stopped = new Set<string>();
 
   constructor(private readonly options: StaticQuestionsOptions) {}
 
@@ -76,6 +82,14 @@ export class StaticQuestions {
 
   initialEvents(): Sent[] {
     return this.questions.map((question) => ({ event: "question", data: question }));
+  }
+
+  silence(id: string): boolean {
+    const question = this.questions.find((candidate) => candidate.id === id);
+    if (!question || (question.status !== "answering" && question.status !== "waiting")) return false;
+    this.silenced.add(id);
+    this.stopped.add(id);
+    return true;
   }
 
   idle(): Promise<void> {
@@ -136,7 +150,20 @@ export class StaticQuestions {
     this.publishQuestion(question);
     let error: string | null;
     try {
-      error = await this.stream(question);
+      const script = (await this.options.staged?.(question.text).catch(() => null)) ?? null;
+      error = script
+        ? await playStaged(question, script, {
+            publish: (sent) => this.options.publish(sent),
+            publishQuestion: () => this.publishQuestion(question),
+            frame: () => this.options.frame?.() ?? null,
+            product: this.options.product ?? "",
+            timeline: this.options.recap.timeline,
+            onChange: (call) => this.options.onChange(question, call),
+            progress: (status, result) => this.options.progress?.(question, status, result),
+            silenced: () => this.silenced.has(question.id),
+            stopped: () => this.stopped.has(question.id),
+          })
+        : await this.stream(question);
     } catch (failure) {
       error = short(failure instanceof Error ? failure.message : String(failure)) || CUT_SHORT;
     }
@@ -159,6 +186,7 @@ export class StaticQuestions {
       return;
     }
     this.silenced.delete(question.id);
+    this.stopped.delete(question.id);
     question.status = error === null ? "done" : "failed";
     question.error = error;
     this.publishQuestion(question);
@@ -265,6 +293,7 @@ export class StaticQuestions {
   }
 
   private speak(question: Question, { text, durationMs, words, audio }: SpeechPart): void {
+    if (this.stopped.has(question.id)) return;
     if (!question.speech || this.silenced.has(question.id)) return;
     let bytes: Uint8Array;
     try {
