@@ -512,7 +512,8 @@
             "wait": 10000,
             "skip": 1,
             "reacts": "Noted. It's on your list of changes, on the right. In your own project, it goes straight to the agent that built this, with the whole context.",
-            "question": "Make the overdue badge orange"
+            "question": "Make the overdue badge orange",
+            "auto": true
           }
         },
         {

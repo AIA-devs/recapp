@@ -40,6 +40,7 @@ def turn(expect, hint, wait, reacts, quiet, **more):
     value = {"expect": expect, "hint": hint, "wait": wait, "skip": 1, "reacts": reacts, **more}
     if quiet:
         value["quiet"] = True
+        value.pop("auto", None)
     return value
 
 
@@ -66,7 +67,7 @@ def show(waits, quiet, hands):
     ]
     points.append({"title": "Your turn: the diagram", "visual": copy.deepcopy(flow), "beats": diagram})
     last = [
-        {"say": "Last thing. Tell me what you'd change in this inbox. Say it, or type it.", "turn": turn("change", "Tell me what you would change", waits[3], CHANGE, quiet, question="Make the overdue badge orange")},
+        {"say": "Last thing. Tell me what you'd change in this inbox. Say it, or type it.", "turn": turn("change", "Tell me what you would change", waits[3], CHANGE, quiet, question="Make the overdue badge orange", auto=True)},
         {"say": "For example: make the overdue badge orange. I'd note it, and hand it to the agent that built this."},
     ]
     points.append({"title": "Your turn: a change", "beats": last + [{"say": "That's recapp.", "outro": True}]})

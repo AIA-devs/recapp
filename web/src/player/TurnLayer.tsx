@@ -16,6 +16,9 @@ import "./turns.css";
 const NO_HANDS: Hands = {};
 const TOUCH_PAUSE_MS = 800;
 const TOUCH_RESUME_MS = 700;
+const AUTO_LEAD_MS = 250;
+const AUTO_CHAR_MS = 45;
+const AUTO_SEND_MS = 450;
 
 function noSubscription(): () => void {
   return () => {};
@@ -280,6 +283,7 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
     };
   }, [windows]);
 
+  const sendRef = useRef<(text: string, change?: boolean) => Promise<void>>(async () => {});
   const diagramTouch = useRef(0);
   useEffect(() => {
     const onDown = (event: PointerEvent) => {
@@ -313,6 +317,37 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
       if (timer) clearTimeout(timer);
     };
   }, [controls, point]);
+
+  const autoRef = useRef<string | null>(null);
+  const [typingFor, setTypingFor] = useState<string | null>(null);
+  const startAuto = (window: TurnWindow) => {
+    const text = window.turn.question;
+    if (!controls || !text || autoRef.current === window.key || doneRef.current.has(window.key)) return;
+    autoRef.current = window.key;
+    controls.player.pause();
+    setTypingFor(window.key);
+    let typed = 0;
+    const timer = setInterval(() => {
+      typed++;
+      setDraft(text.slice(0, typed));
+      if (typed < text.length) return;
+      clearInterval(timer);
+      setTimeout(() => {
+        setTypingFor(null);
+        void sendRef.current(text);
+      }, AUTO_SEND_MS);
+    }, AUTO_CHAR_MS);
+  };
+  const startAutoRef = useRef(startAuto);
+  startAutoRef.current = startAuto;
+  const playing = moment?.state.status === "playing";
+  useEffect(() => {
+    if (!open || !open.turn.auto || !playing || reacting !== null || done.has(open.key) || autoRef.current === open.key) return;
+    if (time >= open.end - AUTO_LEAD_MS) startAutoRef.current(open);
+  }, [open, playing, reacting, done, time]);
+  useEffect(() => {
+    if (autoRef.current !== null && !done.has(autoRef.current) && !windows.some((window) => window.key === autoRef.current && time >= window.start)) autoRef.current = null;
+  }, [done, time, windows]);
 
   const changeCount = changes.changes.length;
   const seenChanges = useRef(changeCount);
@@ -361,12 +396,14 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
     stop = questions.subscribe(check);
     check();
   };
+  sendRef.current = send;
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     void send(draft);
   };
   const doItForMe = () => {
     if (!open) return;
+    if (open.turn.auto) return startAuto(open);
     point?.forget();
     controls.player.playFrom(open.end);
   };
@@ -382,7 +419,7 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
         <div className="turn-card" data-testid="turn-card" data-expect={open.turn.expect} data-waiting={time >= open.waitFrom || undefined} role="dialog" aria-label="Your turn">
           <div className="turn-head">
             <span className="turn-dot" aria-hidden="true" />
-            <span className="turn-label">{late ? "Your turn · or watch me do it" : "Your turn"}</span>
+            <span className="turn-label">{typingFor === open.key ? "I'll try one for you" : late ? "Your turn · or watch me do it" : "Your turn"}</span>
           </div>
           <p className="turn-hint" data-testid="turn-hint">
             {open.turn.hint}

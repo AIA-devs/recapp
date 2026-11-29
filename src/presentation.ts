@@ -21,6 +21,7 @@ export interface Turn {
   mark?: string;
   free?: true;
   quiet?: true;
+  auto?: true;
 }
 
 export interface Hands {
