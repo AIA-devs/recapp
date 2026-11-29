@@ -97,6 +97,9 @@
       "beats": [
         {
           "say": "I'm recapp. I show you what your AI agent built, live, and you can talk back."
+        },
+        {
+          "say": "No more reading the pages of text it sends back."
         }
       ]
     },
@@ -105,10 +108,7 @@
       "beats": [
         {
           "goto": "/",
-          "text": "Here's the inbox Claude Code built for Maya's coffee shop: the real app, not a video."
-        },
-        {
-          "say": "Search runs on the server now, so the list can keep growing."
+          "text": "Here's the inbox an AI agent, Claude Code, built for Maya's coffee shop. It's the real app, not a video."
         },
         {
           "viewer": "What happens if I search for refund?",
@@ -161,7 +161,7 @@
       "title": "Ask for a change",
       "beats": [
         {
-          "say": "Overdue tickets get a red label, so nobody misses them."
+          "say": "Ask me for anything you'd change."
         },
         {
           "viewer": "Hmm, red feels alarming. Can that label be amber?",
@@ -349,6 +349,17 @@
             },
             {
               "say": "That's the server, opened up. You can click any box to open it yourself."
+            },
+            {
+              "point": [
+                "overdue"
+              ],
+              "visual": 4,
+              "within": "list",
+              "text": "Checks the clock every time the list loads: late means waited longer than promised"
+            },
+            {
+              "wait": 1500
             }
           ],
           "typed": true
@@ -597,7 +608,7 @@
         },
         {
           "show": 1,
-          "text": "Overdue isn't saved anywhere. It's checked against the clock every time, so it can't go stale."
+          "text": "It decides a ticket is late by comparing the wait with what Maya promised."
         },
         {
           "viewer": "Great. Can you make me a coffee?",
@@ -630,7 +641,7 @@
                   "say": "And no page was opened in a browser."
                 }
               ],
-              "wait": 10000
+              "wait": 8000
             },
             {
               "viewer": "Show me only urgent tickets",
@@ -646,7 +657,7 @@
                   "say": "Here they are. The tabs count only urgent tickets now."
                 }
               ],
-              "wait": 10000
+              "wait": 8000
             },
             {
               "viewer": "Can you turn off the lights?",
@@ -655,7 +666,7 @@
                   "say": "Not from here, sorry. I can only work inside this app. Try asking me about a ticket."
                 }
               ],
-              "wait": 10000
+              "wait": 8000
             }
           ]
         },
