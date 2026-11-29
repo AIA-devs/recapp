@@ -773,6 +773,70 @@ pre {
   text-align: center;
 }
 
+.outro[data-sign] {
+  background: var(--color-stage);
+}
+
+.outro-sign {
+  --outro-logo-height: 1.54em;
+  --outro-logo-ratio: 4.9185;
+  --outro-gap: 1.1em;
+  --outro-fit: 11.5;
+  --outro-pass-to: 0%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em var(--outro-gap);
+  margin: 0;
+  font-size: min(var(--text-outro-sign), calc((100vw - 2 * var(--space-intro-narrow)) / var(--outro-fit)));
+  font-weight: var(--weight-light);
+  line-height: var(--leading-outro-sign);
+  letter-spacing: var(--tracking-outro-sign);
+  white-space: nowrap;
+}
+
+.outro-lead,
+.outro-logo {
+  opacity: 0;
+  transition: opacity var(--motion-outro-in) ease-out;
+}
+
+.outro-lead:empty {
+  display: none;
+}
+
+.outro-sign[data-said] .outro-lead,
+.outro-sign[data-named] .outro-logo {
+  opacity: 1;
+}
+
+.outro-logo {
+  width: calc(var(--outro-logo-height) * var(--outro-logo-ratio));
+  height: var(--outro-logo-height);
+  background: linear-gradient(90deg, var(--color-ink) 0 33.34%, var(--color-mark) 66.66%, var(--color-ink) 69.5% 100%) 100% 0 / 300% 100% no-repeat;
+}
+
+.outro-sign[data-named] .outro-logo {
+  animation: outro-pass var(--motion-outro-pass) ease-in-out var(--motion-outro-in) both;
+}
+
+@keyframes outro-pass {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: var(--outro-pass-to) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outro-sign[data-named] .outro-logo {
+    background-position: var(--outro-pass-to) 0;
+    animation: none;
+  }
+}
+
 .intro-line {
   display: block;
 }

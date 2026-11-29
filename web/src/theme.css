@@ -21,6 +21,7 @@
   --text-embed-narrow: var(--text-base);
   --text-intro: clamp(36px, 4.7vw, 64px);
   --text-intro-skip: 15px;
+  --text-outro-sign: max(4.7vw, 36px);
 
   --leading-tight: 1.2;
   --leading-snug: 1.35;
@@ -34,6 +35,7 @@
   --leading-heading: 24px;
   --leading-display: 32px;
   --leading-intro: 1.1;
+  --leading-outro-sign: 1.14;
 
   --weight-light: 300;
   --weight-normal: 400;
@@ -48,6 +50,7 @@
   --tracking-heading: -0.08px;
   --tracking-display: -0.56px;
   --tracking-intro: -0.035em;
+  --tracking-outro-sign: -0.02em;
 
   --space-0: 2px;
   --space-1: 4px;
@@ -169,6 +172,8 @@
   --motion-spin: 0.9s;
   --motion-intro-out: 600ms;
   --motion-caret: 1s;
+  --motion-outro-in: 180ms;
+  --motion-outro-pass: 700ms;
   --motion-chat-glow: 1.4s;
 
   --color-bg: #090909;

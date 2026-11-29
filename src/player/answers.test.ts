@@ -4,7 +4,7 @@ import type { Point } from "../presentation.js";
 import { answersOf, askedQuestion, dockMode, matchAnswer } from "./answers.js";
 import { FrameClock } from "./clock.js";
 import { PlayerController } from "./controller.js";
-import { outroAt, outroOf } from "./outro.js";
+import { outroAt, outroOf, signOf } from "./outro.js";
 import { showOf } from "./frame.js";
 import { say, TestFrames, timelineOf } from "./testing.js";
 import { marksOf, nextPointTime, playablePoints, timeFromQuery } from "./timeline.js";
@@ -102,6 +102,22 @@ test("only an answer point can be answered", () => {
   const { player } = setup();
   player.answer(0);
   assert.equal(player.getState().answering, undefined);
+});
+
+test("an outro that ends on the name shows its words first and the logo when the name is said", () => {
+  const show = showOf({ presentation: { points }, timeline, snapshots: [], failures: [] });
+  const outro = outroOf(show);
+  assert.ok(outro);
+  const [line] = outro.lines;
+  const named = line?.tokens[1]?.at ?? 0;
+  assert.deepEqual(signOf(outro, outro.start), { lead: "That\u2019s", named: false });
+  assert.deepEqual(signOf(outro, named), { lead: "That\u2019s", named: true });
+  assert.deepEqual(outroAt(outro, outro.end).sign, { lead: "That\u2019s", named: true });
+  assert.equal(signOf({ ...outro, mic: true }, named), null, "an outro that invites questions keeps its sentence");
+  assert.equal(signOf({ ...outro, lines: [...outro.lines, ...outro.lines] }, named), null);
+  const [first] = outro.lines;
+  assert.ok(first);
+  assert.equal(signOf({ ...outro, lines: [{ ...first, tokens: [...first.tokens].reverse() }] }, outro.end), null, "a sentence that does not end on the name is typed as before");
 });
 
 test("the outro belongs to the show and is gone during an answer", () => {

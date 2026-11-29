@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { INTRO_FADE_MS } from "../../../src/player/intro.js";
 import type { OutroView } from "../../../src/player/outro.js";
 import { keepFocus } from "./focus";
+import { Logo } from "../Icon";
 import { only, Pieces } from "./Intro";
 import { StageMic } from "../voice/MicButton";
 
@@ -24,18 +25,25 @@ export function OutroScreen({ view, onToggle, onClose, onReplay, asks = null }: 
   const shown = view.shown ? view : last.current;
 
   return createPortal(
-    <section className="intro outro" data-testid="outro" data-leaving={leaving || undefined} data-ended={shown.ended || undefined} data-asks={(shown.ended && asks !== null) || undefined} data-mic={shown.mic || undefined} aria-label="Outro" onClick={shown.ended ? (asks !== null ? undefined : onClose) : onToggle}>
-      <p className="intro-text" data-testid="outro-text" data-text={shown.text}>
-        {shown.lines.map((line, index) => (
-          <span key={index} className="intro-line">
-            <Pieces pieces={line.said} />
-            {line.caret && <span className="intro-caret" aria-hidden="true" />}
-            <span className="intro-rest" aria-hidden="true">
-              <Pieces pieces={line.rest} />
+    <section className="intro outro" data-testid="outro" data-sign={shown.sign ? true : undefined} data-leaving={leaving || undefined} data-ended={shown.ended || undefined} data-asks={(shown.ended && asks !== null) || undefined} data-mic={shown.mic || undefined} aria-label="Outro" onClick={shown.ended ? (asks !== null ? undefined : onClose) : onToggle}>
+      {shown.sign ? (
+        <p className="outro-sign" data-testid="outro-text" data-text={shown.text} data-said={shown.sign.lead !== "" || undefined} data-named={shown.sign.named || undefined}>
+          <span className="outro-lead">{shown.sign.lead}</span>
+          <Logo className="outro-logo" />
+        </p>
+      ) : (
+        <p className="intro-text" data-testid="outro-text" data-text={shown.text}>
+          {shown.lines.map((line, index) => (
+            <span key={index} className="intro-line">
+              <Pieces pieces={line.said} />
+              {line.caret && <span className="intro-caret" aria-hidden="true" />}
+              <span className="intro-rest" aria-hidden="true">
+                <Pieces pieces={line.rest} />
+              </span>
             </span>
-          </span>
-        ))}
-      </p>
+          ))}
+        </p>
+      )}
       {shown.ended && (
         <button type="button" className="intro-skip" data-testid="outro-replay" onMouseDown={keepFocus} onClick={only(onReplay)}>
           Replay
