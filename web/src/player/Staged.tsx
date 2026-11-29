@@ -19,6 +19,7 @@ const AFTER_ANSWER_MS = RESUME_AFTER_MS + 300;
 const YOU = "You";
 const TYPE_MS = 45;
 const GO_ON_MS = 700;
+const FORWARD_MS = 500;
 
 interface Cue {
   key: string;
@@ -192,7 +193,12 @@ export function StagedViewer() {
         setFinished(null);
         setAsking(null);
         voice?.engine?.dispatch({ type: "goingOn" });
-        if (point.get() !== null) point.back(true);
+        const at = point.get();
+        if (at === null || !player) return;
+        if (player.getState().time > at + FORWARD_MS) {
+          point.forget();
+          player.play();
+        } else point.back(true);
       }, GO_ON_MS);
       return () => clearTimeout(timer);
     }
