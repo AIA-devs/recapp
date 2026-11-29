@@ -287,9 +287,20 @@ button.turn-list-item:hover {
 .mic-label {
   flex: none;
   margin-right: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-width) solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
   color: var(--color-muted);
+  font: inherit;
   font-size: var(--text-xs);
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.mic-label:hover {
+  border-color: var(--color-accent);
+  color: var(--color-ink);
 }
 
 .voice-row[data-invite] .mic-label {

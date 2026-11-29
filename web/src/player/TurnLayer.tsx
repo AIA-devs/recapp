@@ -184,7 +184,6 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
       if (timer) clearTimeout(timer);
       prepare();
       setReacting((current) => (current === window.key ? null : current));
-      if (window.turn.expect === "page" && point && point.get() !== null) return point.back();
       point?.forget();
       player.playFrom(window.resume);
     };

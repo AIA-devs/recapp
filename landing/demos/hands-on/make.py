@@ -16,7 +16,7 @@ INTRO = [
     "It's for founders, designers and developers who hand big jobs to Claude Code, and get back pages of text nobody reads.",
 ]
 PAGE = "You opened that yourself. It's the real app, and it's yours to click any time. I'll take Priya's ticket from here."
-ASK = "Good question. It's overdue: Nadia's refund is urgent, and she has waited a day for a reply. Broken promises go on top."
+ASK = "Good question. Nadia's refund is overdue: it's urgent, we promise an answer within an hour, and she has waited a day. Broken promises go on top."
 ASK_SELF = "Here's the answer: it's overdue. Nadia's refund is urgent, and she has waited a day for a reply."
 OPEN = "That's it, you're inside. Four steps run here every time you open the inbox."
 CHANGE = "Noted. It's on your list of changes, on the right. In your own project, it goes straight to the agent that built this, with the whole context."
@@ -47,7 +47,7 @@ def show(waits, quiet, hands):
         {"goto": "/", "text": "Here's what it built: a support inbox for a coffee company."},
         {"say": "This is the real app, running in your browser. Not a video. Click any ticket. Go on.", "turn": turn("page", "Click any ticket in the inbox", waits[0], PAGE, quiet, place="/tickets/", mark="a.ticket-row")},
         {"click": {"role": "link", "name": "#1054 Charged twice for my November box"}, "text": "I'll open one for you: Priya's."},
-        {"say": "Stop me any time to ask, by voice or by typing.", "mic": True},
+        {"say": "Stop me any time, by voice or by typing. Ask why something works, ask me to show you something, or ask for a change.", "mic": True},
         {"say": "She was charged twice, and nobody has it. Give it to Maya: that's you."},
         {"select": {"label": "Assignee"}, "value": "maya", "text": "I assign it to Maya."},
         {"click": {"role": "link", "name": "Back to inbox"}, "text": "Back to the inbox,"},
@@ -102,7 +102,7 @@ def short_show():
 
 
 variants = {
-    "a": show([7000, 9000, 7000, 9000], False, {"signs": True}),
+    "a": show([9000, 10000, 8000, 10000], False, {"signs": True}),
     "b": show([2000, 2000, 2000, 2000], True, {"signs": True}),
     "c": show([2000, 2000, 2000, 2000], True, {"signs": True, "checklist": ["page", "open", "ask", "change"], "tried": TRIED}),
     "d": short_show(),

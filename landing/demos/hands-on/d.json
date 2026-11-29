@@ -475,7 +475,7 @@
             "hint": "Try any of these",
             "wait": 45000,
             "skip": 0,
-            "reacts": "Good question. It's overdue: Nadia's refund is urgent, and she has waited a day for a reply. Broken promises go on top.",
+            "reacts": "Good question. Nadia's refund is overdue: it's urgent, we promise an answer within an hour, and she has waited a day. Broken promises go on top.",
             "question": "Why is this ticket on top?",
             "change": "Make the overdue badge orange",
             "mark": "a.ticket-row"

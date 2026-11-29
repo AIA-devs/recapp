@@ -222,7 +222,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         <VoiceRow
           speaking={state.status === "playing"}
           invite={invite}
-          micLabel={hands?.signs ? (talkTurn ? "Press to talk" : "Ask me") : null}
+          micLabel={hands?.signs ? (talkTurn ? "Talk or type" : "Ask me") : null}
           lead={
             <Transport
               player={player}

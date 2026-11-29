@@ -86,9 +86,9 @@ export function VoiceRow({ speaking, invite = false, micLabel = null, lead, afte
       <div className="subtitle">{children}</div>
       {after}
       {badge && micLabel && (
-        <span className="mic-label" data-testid="mic-label" aria-hidden="true">
+        <button type="button" className="mic-label" data-testid="mic-label" title="Type a question instead" onMouseDown={keepFocus} onClick={() => voice?.openPanel("ask")}>
           {micLabel}
-        </span>
+        </button>
       )}
       {badge && <MicButton badge={badge} />}
     </div>

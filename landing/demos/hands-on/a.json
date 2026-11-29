@@ -118,7 +118,7 @@
           "turn": {
             "expect": "page",
             "hint": "Click any ticket in the inbox",
-            "wait": 7000,
+            "wait": 9000,
             "skip": 1,
             "reacts": "You opened that yourself. It's the real app, and it's yours to click any time. I'll take Priya's ticket from here.",
             "place": "/tickets/",
@@ -133,7 +133,7 @@
           "text": "I'll open one for you: Priya's."
         },
         {
-          "say": "Stop me any time to ask, by voice or by typing.",
+          "say": "Stop me any time, by voice or by typing. Ask why something works, ask me to show you something, or ask for a change.",
           "mic": true
         },
         {
@@ -167,9 +167,9 @@
           "turn": {
             "expect": "ask",
             "hint": "Ask me why this ticket is on top",
-            "wait": 9000,
+            "wait": 10000,
             "skip": 1,
-            "reacts": "Good question. It's overdue: Nadia's refund is urgent, and she has waited a day for a reply. Broken promises go on top.",
+            "reacts": "Good question. Nadia's refund is overdue: it's urgent, we promise an answer within an hour, and she has waited a day. Broken promises go on top.",
             "question": "Why is this ticket on top?"
           }
         },
@@ -470,7 +470,7 @@
           "turn": {
             "expect": "open",
             "hint": "Click the highlighted box to go inside",
-            "wait": 7000,
+            "wait": 8000,
             "skip": 1,
             "reacts": "That's it, you're inside. Four steps run here every time you open the inbox.",
             "node": "list"
@@ -494,7 +494,7 @@
           "turn": {
             "expect": "change",
             "hint": "Tell me what you would change",
-            "wait": 9000,
+            "wait": 10000,
             "skip": 1,
             "reacts": "Noted. It's on your list of changes, on the right. In your own project, it goes straight to the agent that built this, with the whole context.",
             "question": "Make the overdue badge orange"

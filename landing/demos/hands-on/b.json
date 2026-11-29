@@ -134,7 +134,7 @@
           "text": "I'll open one for you: Priya's."
         },
         {
-          "say": "Stop me any time to ask, by voice or by typing.",
+          "say": "Stop me any time, by voice or by typing. Ask why something works, ask me to show you something, or ask for a change.",
           "mic": true
         },
         {
@@ -170,7 +170,7 @@
             "hint": "Ask me why this ticket is on top",
             "wait": 2000,
             "skip": 1,
-            "reacts": "Good question. It's overdue: Nadia's refund is urgent, and she has waited a day for a reply. Broken promises go on top.",
+            "reacts": "Good question. Nadia's refund is overdue: it's urgent, we promise an answer within an hour, and she has waited a day. Broken promises go on top.",
             "question": "Why is this ticket on top?",
             "quiet": true
           }
