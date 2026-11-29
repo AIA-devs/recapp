@@ -90,7 +90,7 @@
           "say": "Maya can't code. She asked Claude Code, an AI, for three changes and got pages of text back."
         },
         {
-          "say": "Run the business? You get a report. Design it? The screens. Build it? The code."
+          "say": "For founders, a report. For designers, the screens. For developers, the code."
         }
       ],
       "roles": [
@@ -208,7 +208,7 @@
             "callout": [
               {
                 "at": "requests#late",
-                "text": "Gap: turns red on reload"
+                "text": "Not finished yet"
               }
             ]
           },
@@ -260,11 +260,11 @@
       "beats": [
         {
           "goto": "/",
-          "text": "To check an AI's work, you'd have to run it. You don't: I ran it. This is the real inbox, live.",
+          "text": "To check an AI's work, you'd have to run it. You don't: I ran it. This is the real app, live.",
           "chip": "Live app · click anything"
         },
         {
-          "say": "Not a video: click anything. Or stop me and ask, out loud or by typing.",
+          "say": "Not a video: click anything. Stop me any time to ask a question or ask for a change, out loud or by typing.",
           "mic": true
         },
         {
@@ -301,11 +301,13 @@
             "name": "Overdue"
           },
           "text": "Here they are: five customers waited past your promise.",
-          "question": "Show me only the late ones."
+          "question": "Show me only the late ones.",
+          "asker": "Maya asks"
         },
         {
-          "say": "She's waited longest: over a day for her refund, against a one-hour promise.",
-          "question": "Why is Nadia on top?"
+          "say": "Nadia has waited longest: over a day for her refund, against a one-hour promise.",
+          "question": "Why is Nadia on top?",
+          "asker": "Maya asks"
         }
       ]
     },
@@ -595,8 +597,9 @@
         },
         {
           "show": 2,
-          "text": "She asks her bank for the money back. The bank takes it from you, adds a fee, and she rarely comes back.",
-          "question": "What's a bank dispute?"
+          "text": "Priya asks her bank for the money back. The bank takes it from you, adds a fee, and she rarely comes back.",
+          "question": "Bank dispute",
+          "asker": "Maya clicked"
         },
         {
           "show": 3,
@@ -684,12 +687,6 @@
             ],
             "focus": [
               "clock.office"
-            ],
-            "callout": [
-              {
-                "at": "clock.office",
-                "text": "Your answer goes to the agent that built this"
-              }
             ]
           }
         ]
@@ -708,8 +705,9 @@
           "mic": true
         },
         {
-          "say": "Noted. In your project, that change goes to the agent that built this, and you get a new recap when it's done.",
-          "question": "Pause the clock at night and on weekends."
+          "say": "Noted. That goes back to the AI agent that built this, and when it's done, you get a new recap like this one.",
+          "question": "Pause the clock at night and on weekends.",
+          "asker": "Maya says"
         },
         {
           "say": "That's recapp.",

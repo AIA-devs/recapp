@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSPro
 import type { PlayerController, PlayerState } from "../../../src/player/controller.js";
 import type { RecapView } from "../../../src/recap.js";
 import { diagramOf, sceneOfPoint, shownLayout, stageSwitchTo, type StageChoice } from "../../../src/player/frame.js";
-import { introAt, introOf, NO_INTRO, rolesAt, type IntroView } from "../../../src/player/intro.js";
-import { chipAt, type Role } from "../../../src/presentation.js";
+import { introAt, introOf, NO_INTRO, type IntroView } from "../../../src/player/intro.js";
 import { loadingView } from "../../../src/player/loading.js";
 import { NO_OUTRO, OUTRO_HOLD_MS, outroAt, outroOf } from "../../../src/player/outro.js";
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
@@ -19,6 +18,7 @@ import { Captions, type CaptionLine } from "./Captions";
 import { Chrome } from "./Chrome";
 import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
+import { RolePicker, StageCues, TypeQuestion, useRolePick } from "./Cues";
 import { autoplayAsked, useEmbedStart, useEndedNotice } from "./embed";
 import { EndCard } from "./EndCard";
 import { IntroScreen } from "./Intro";
@@ -135,21 +135,10 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     };
   }, [controls]);
 
-  const [rolePicked, setRolePicked] = useState(false);
-  const pick = useMemo(() => (rolePicked ? null : rolesAt(intro, state.time, { loading, started: begun })), [rolePicked, intro, state.time, loading, begun]);
-  const pickRole = (role: Role) => {
-    setRolePicked(true);
-    if (role.demo !== null) {
-      const next = new URL(window.location.href);
-      next.pathname = `/r/${encodeURIComponent(role.demo)}`;
-      next.searchParams.set("autoplay", "1");
-      window.location.replace(next.toString());
-      return;
-    }
-    if (!controls) return;
+  const roles = useRolePick(show?.points ?? [], intro, state.time, { loading, started: begun }, () => {
     if (start.fresh) start.play();
-    else if (controls.player.getState().status !== "playing") controls.player.play();
-  };
+    else if (controls && controls.player.getState().status !== "playing") controls.player.play();
+  });
 
   const skipIntro = () => {
     if (!controls || introView.skipTo === null) return;
@@ -158,7 +147,12 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     else controls.player.play();
   };
 
-  const introScreen = <IntroScreen view={introView} loading={controls ? loadingView(controls.images, controls.recordings) : null} onToggle={() => toggleShow.current()} onSkip={skipIntro} pick={pick} onRole={pickRole} />;
+  const introScreen = (
+    <>
+      <IntroScreen view={introView} loading={controls ? loadingView(controls.images, controls.recordings) : null} onToggle={() => toggleShow.current()} onSkip={skipIntro} />
+      {introView.shown && <RolePicker pick={roles.pick} onRole={roles.choose} />}
+    </>
+  );
   if (!controls || !moment || !marks) {
     return (
       <section className="player" data-testid="player" data-status="loading" aria-label="Show">
@@ -178,8 +172,6 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
   const invite = !onLive && !ended && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true;
-  const chip = !onLive && !ended && !introView.shown ? chipAt(controls.show.points[frame.pointIndex]?.beats, frame.beatIndex) : null;
-  const viewerLine = !onLive && !ended && !introView.shown ? (controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.question ?? null) : null;
   const current = chapters.find((chapter) => chapter.pointIndex === frame.pointIndex) ?? null;
   const project = projectName(recap.session.cwd);
   const use = { pageInUse: onLive, chosen, time: state.time, playing: state.status === "playing" };
@@ -213,18 +205,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               </span>
             </div>
             {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
-            {chip && (
-              <div className="stage-chip" data-testid="stage-chip" key={chip}>
-                <span className="stage-chip-dot" aria-hidden="true" />
-                {chip}
-              </div>
-            )}
-            {viewerLine && (
-              <div className="stage-question" data-testid="stage-question" key={viewerLine}>
-                <span className="stage-question-who">You asked</span>
-                <span className="stage-question-text">{viewerLine}</span>
-              </div>
-            )}
+            <StageCues beats={controls.show.points[frame.pointIndex]?.beats} beatIndex={frame.beatIndex} hidden={onLive || ended || introView.shown} />
           </>
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
@@ -247,14 +228,6 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         <VoiceRow
           speaking={state.status === "playing"}
           invite={invite}
-          onType={
-            voice && embed && !onLive && !ended
-              ? () => {
-                  player.pause();
-                  voice.openPanel("ask");
-                }
-              : undefined
-          }
           lead={
             <Transport
               player={player}
@@ -270,6 +243,16 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             <>
               <Position time={state.time} duration={player.timeline.duration} current={current} />
               <NarratedSound player={player} recordings={controls.recordings} state={state} away={away} />
+              <TypeQuestion
+                onType={
+                  voice && embed && !onLive && !ended
+                    ? () => {
+                        player.pause();
+                        voice.openPanel("ask");
+                      }
+                    : null
+                }
+              />
             </>
           }
         >

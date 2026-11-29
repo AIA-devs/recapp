@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { UserRequest } from "../agents/types.js";
 import type { BriefAnswer } from "../pipeline/brief.js";
 import type { ActionName, Beat, FindBy, Role, SceneVisual, ShowAnswer } from "../presentation.js";
+import { beatCues, checkLinks, pointCues } from "./cues.js";
 import type { Brief } from "../recap.js";
 
 export interface TourProduct {
@@ -34,7 +35,6 @@ export class TourError extends Error {}
 
 const ACTIONS: readonly ActionName[] = ["goto", "click", "fill", "press", "select", "hover"];
 const TARGETS: readonly Exclude<FindBy, "">[] = ["role", "label", "text", "placeholder", "css"];
-const RECAP_ID = /^[a-f0-9]{8}$/;
 const STATUSES = new Set(["done", "done_differently", "partly_done", "not_done", "not_verified"]);
 
 type Raw = Record<string, unknown>;
@@ -73,21 +73,8 @@ function flag<Name extends "muted" | "outro" | "mic">(beat: Raw, name: Name, whe
   return { [name]: true } as Partial<Record<Name, true>>;
 }
 
-function chipOf(beat: Raw, where: string): { chip?: string } {
-  if (beat.chip === undefined) return {};
-  if (typeof beat.chip !== "string" || beat.chip.length > 60) throw new TourError(`${where}.chip must be a short text of at most 60 characters, or "" to take the chip away`);
-  return { chip: beat.chip.trim() };
-}
-
-function questionOf(beat: Raw, where: string): { question?: string } {
-  if (beat.question === undefined) return {};
-  if (typeof beat.question !== "string" || beat.question.trim() === "" || beat.question.length > 120) throw new TourError(`${where}.question must be what the viewer asks, at most 120 characters`);
-  return { question: beat.question.trim() };
-}
-
 export function beatOf(raw: unknown, where: string): Beat {
-  const beat = record(raw, where);
-  return { ...plainBeatOf(raw, where), ...chipOf(beat, where), ...questionOf(beat, where) };
+  return { ...plainBeatOf(raw, where), ...beatCues(record(raw, where), where) };
 }
 
 function plainBeatOf(raw: unknown, where: string): Beat {
@@ -125,29 +112,6 @@ function visualOf(raw: unknown, where: string): SceneVisual | null {
   };
 }
 
-function rolesOf(raw: unknown, where: string): Role[] {
-  const roles = list(raw, where).map((value, index) => {
-    const role = record(value, `${where}[${index}]`);
-    const demo = role.demo ?? null;
-    if (demo !== null && (typeof demo !== "string" || !RECAP_ID.test(demo))) throw new TourError(`${where}[${index}].demo must be the 8-character id of another recap, or null for this show`);
-    return { label: text(role.label, `${where}[${index}].label`), demo: demo as string | null };
-  });
-  if (roles.length < 2) throw new TourError(`${where} must offer at least two roles`);
-  if (roles.filter((role) => role.demo === null).length !== 1) throw new TourError(`${where} must have exactly one role with "demo": null, the one this show plays`);
-  return roles;
-}
-
-function linksOf(raw: unknown, where: string): Record<string, number> {
-  const links = record(raw, where);
-  const entries = Object.entries(links);
-  if (entries.length === 0) throw new TourError(`${where} must link at least one part of the visual`);
-  for (const [id, target] of entries) {
-    if (id.trim() === "") throw new TourError(`${where} has a link without the id of a part of the visual`);
-    if (typeof target !== "number" || !Number.isInteger(target) || target < 0) throw new TourError(`${where}.${id} must be the number of a point of the show, counted from 0`);
-  }
-  return links as Record<string, number>;
-}
-
 function pointOf(raw: unknown, index: number): TourPoint {
   const where = `points[${index}]`;
   const point = record(raw, where);
@@ -163,18 +127,17 @@ function pointOf(raw: unknown, index: number): TourPoint {
     const after = beats.findIndex((beat, at) => at > outro && !beat.outro);
     if (after >= 0) throw new TourError(`${where}.beats[${after}] follows the outro, but the outro must be the last beats of the show`);
   }
-  if (point.roles !== undefined && point.intro !== true) throw new TourError(`${where}.roles can only be offered by the intro`);
-  if (point.links !== undefined && !visual) throw new TourError(`${where}.links needs a visual whose parts it links`);
+  const cues = pointCues(point, where, visual !== null);
   if (point.intro === undefined || point.intro === false) {
     if (muted >= 0) throw new TourError(`${where}.beats[${muted}] is muted, but only the lines of an intro can be`);
-    return { title, beats, visual, ...(point.links === undefined ? {} : { links: linksOf(point.links, `${where}.links`) }) };
+    return { title, beats, visual, ...cues };
   }
   if (point.intro !== true) throw new TourError(`${where}.intro must be true or left out`);
   if (index !== 0) throw new TourError(`${where} is an intro, but only the first point of the show may be one`);
   if (visual) throw new TourError(`${where} is an intro, which is spoken over a black screen, so it cannot have a visual`);
   const other = beats.findIndex((beat) => beat.kind !== "say");
   if (other >= 0) throw new TourError(`${where}.beats[${other}] is not a "say" beat, but an intro only speaks: give it "say" beats alone`);
-  return { title, beats, visual, intro: true, ...(point.roles === undefined ? {} : { roles: rolesOf(point.roles, `${where}.roles`) }) };
+  return { title, beats, visual, intro: true, ...cues };
 }
 
 function briefOf(raw: unknown): TourBrief {
@@ -209,11 +172,7 @@ export function parseTour(raw: unknown): Tour {
   const points = list(tour.points, "points").map(pointOf);
   if (points.length === 0) throw new TourError("points must not be empty");
   if (points.length === 1 && points[0]?.intro) throw new TourError("points[0] is an intro, so the show needs at least one point after it");
-  points.forEach((point, index) => {
-    for (const [id, target] of Object.entries(point.links ?? {})) {
-      if (target >= points.length || target === index) throw new TourError(`points[${index}].links.${id} must name another point of the show, from 0 to ${points.length - 1}`);
-    }
-  });
+  checkLinks(points);
   const early = points.findIndex((point, index) => index < points.length - 1 && point.beats.some((beat) => beat.outro));
   if (early >= 0) throw new TourError(`points[${early}] has beats of the outro, but only the last point of the show may end with an outro`);
   const requests = texts(tour.requests, "requests");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ACTION_REST_MS, actionLength } from "./player/pace.js";
-import { buildTimeline, chipAt, linkedPoint, POINT_GAP_MS, SHOW_MIN_MS, SPOKEN_PAD_MS, type Beat, type Presentation } from "./presentation.js";
+import { buildTimeline, POINT_GAP_MS, SHOW_MIN_MS, SPOKEN_PAD_MS, type Beat, type Presentation } from "./presentation.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
 const act = (text: string): Beat => ({ kind: "do", text, action: "click", find: "role", role: "button", query: text, value: "" });
@@ -175,23 +175,4 @@ test("each segment knows the step of its point's visual, and a point without one
   );
   assert.equal(timeline.segments[8]?.end ?? 0, timeline.duration);
   assert.equal((timeline.segments[8]?.end ?? 0) - (timeline.segments[8]?.start ?? 0), SHOW_MIN_MS);
-});
-
-test("a picked part opens the point its own link or the link of the part around it names", () => {
-  const links = { "requests#find": 2, requests: 1 };
-  assert.equal(linkedPoint(links, "requests#find"), 2);
-  assert.equal(linkedPoint(links, "requests#find.asked"), 2);
-  assert.equal(linkedPoint(links, "requests.status"), 1);
-  assert.equal(linkedPoint(links, "other"), null);
-  assert.equal(linkedPoint(undefined, "requests"), null);
-});
-
-test("the chip over the stage is the last one a beat of the point set, until a beat takes it away", () => {
-  const plain = { kind: "say", text: "Hi.", action: "", find: "", role: "", query: "", value: "" } satisfies Beat;
-  const beats: Beat[] = [plain, { ...plain, chip: "Live app" }, plain, { ...plain, chip: "" }, plain];
-  assert.equal(chipAt(beats, 0), null);
-  assert.equal(chipAt(beats, 1), "Live app");
-  assert.equal(chipAt(beats, 2), "Live app");
-  assert.equal(chipAt(beats, 4), null);
-  assert.equal(chipAt(undefined, 0), null);
 });

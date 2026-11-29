@@ -288,4 +288,6 @@ test("a beat can put a chip over the stage, and an empty chip takes it away", ()
   assert.equal(beatOf({ say: "Look.", chip: "Live app" }, "b").chip, "Live app");
   assert.equal(beatOf({ goto: "/", text: "Open", chip: "" }, "b").chip, "");
   assert.throws(() => beatOf({ say: "Look.", chip: 3 }, "b"), /chip/);
+  assert.deepEqual(beatOf({ say: "It's a refund.", question: "Bank dispute", asker: "Maya clicked" }, "b").asker, "Maya clicked");
+  assert.throws(() => beatOf({ say: "Look.", asker: "Maya asks" }, "b"), /needs a "question"/);
 });

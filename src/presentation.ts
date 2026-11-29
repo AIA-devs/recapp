@@ -19,34 +19,12 @@ export interface Beat {
   mic?: true;
   chip?: string;
   question?: string;
-}
-
-export function chipAt(beats: readonly Beat[] | undefined, beatIndex: number): string | null {
-  if (!beats) return null;
-  for (let index = Math.min(beatIndex, beats.length - 1); index >= 0; index--) {
-    const chip = beats[index]?.chip;
-    if (chip !== undefined) return chip === "" ? null : chip;
-  }
-  return null;
+  asker?: string;
 }
 
 export interface Role {
   label: string;
   demo: string | null;
-}
-
-export function linkedPoint(links: Record<string, number> | undefined, id: string): number | null {
-  if (!links) return null;
-  let found: number | null = null;
-  let length = -1;
-  for (const [key, target] of Object.entries(links)) {
-    const matches = id === key || id.startsWith(`${key}.`);
-    if (matches && key.length > length) {
-      found = target;
-      length = key.length;
-    }
-  }
-  return found;
 }
 
 export interface Visual {

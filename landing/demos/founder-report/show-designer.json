@@ -84,10 +84,10 @@
       "intro": true,
       "beats": [
         {
-          "say": "You design it. Claude Code changed three things in Maya's support inbox, and never once looked at a page."
+          "say": "You design it. Claude Code, an AI, changed Maya's support inbox, and never once looked at a page."
         },
         {
-          "say": "recapp did. Here's every new screen and state, live. Click any of them, and stop me to ask."
+          "say": "recapp did. Here's every new screen and state, live, and you can talk back."
         }
       ]
     },
@@ -228,17 +228,16 @@
           "text": "The late rows sit on top."
         },
         {
-          "say": "Look at the third row: the badge cuts the subject short. Nobody saw that, because the agent never opened the page."
+          "say": "The badge cuts long subjects short. Nobody saw it, because the AI never opened the page.",
+          "question": "Why is the third subject cut off?"
         },
         {
           "fill": {
             "placeholder": "Search subject, customer or conversation"
           },
           "value": "espresso machine",
-          "text": "The empty state: I search for espresso machine."
-        },
-        {
-          "say": "One line, and a way out."
+          "text": "Here it is: I search for espresso machine. One line, and a way out.",
+          "question": "Show me the empty state."
         },
         {
           "click": {
@@ -432,7 +431,8 @@
         },
         {
           "show": 3,
-          "text": "And under nine hundred pixels the Owner column disappears. Nobody has looked at that."
+          "text": "The Owner column disappears, so on a phone nobody sees whose ticket it is. Nobody has looked at that yet.",
+          "question": "What happens under 900 pixels?"
         },
         {
           "say": "This picture is live too. Click a box, or go inside it, and ask."
@@ -443,8 +443,12 @@
       "title": "Your call",
       "beats": [
         {
-          "say": "Want the badge under the subject, or the owner shown on phones? Say it, and I'll pass it to the agent that built this.",
+          "say": "Want it different? Just tell me.",
           "mic": true
+        },
+        {
+          "say": "Noted. In your project, that change goes to the agent that built this, and you get a new recap when it's done.",
+          "question": "Put the late badge under the subject."
         },
         {
           "say": "That's recapp.",

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTimeline, type Beat, type Presentation, type Snapshot, type TimelineClip } from "../presentation.js";
 import { showOf } from "./frame.js";
-import { introAt, introOf, introPieces, NO_INTRO, ROLE_PICK_MS, rolesAt } from "./intro.js";
+import { introAt, introOf, introPieces, NO_INTRO } from "./intro.js";
 import { at, sampleShow, say, segmentOf } from "./testing.js";
 import { swapTime } from "./timeline.js";
 
@@ -120,19 +120,4 @@ test("the name recapp is marked wherever it stands as a word", () => {
     { text: "RECAPP", mark: true },
     { text: "'s way, not recapps.", mark: false },
   ]);
-});
-
-test("an intro with roles offers them for its first seconds, and only the time played fills the show's own role", () => {
-  const show = introShow();
-  const roles = [{ label: "I build it", demo: "a6326ef1" }, { label: "I run the business", demo: null }];
-  const first = show.points[0];
-  assert.ok(first);
-  first.roles = roles;
-  const intro = introOf(show);
-  assert.ok(intro);
-  assert.equal(rolesAt(intro, 0, { loading: true, started: false }), null);
-  assert.deepEqual(rolesAt(intro, 0, { loading: false, started: false }), { roles, share: 0 });
-  assert.deepEqual(rolesAt(intro, intro.start + ROLE_PICK_MS / 2, STARTED), { roles, share: 0.5 });
-  assert.equal(rolesAt(intro, intro.start + ROLE_PICK_MS, STARTED), null);
-  assert.equal(rolesAt(introOf(introShow()), 0, STARTED), null);
 });

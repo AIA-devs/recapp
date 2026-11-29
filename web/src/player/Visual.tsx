@@ -1,6 +1,6 @@
 import { Component, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { SceneFrame } from "../../../src/player/frame.js";
-import { linkedPoint } from "../../../src/presentation.js";
+import { linkedPoint } from "../../../src/player/cues.js";
 import { DiagramTouch, type TouchEffect } from "../../../src/player/diagramTouch.js";
 import { placeReportOf, pointWith, selectionReportOf, visualMove, type PointingResult } from "../../../src/player/visual.js";
 import { useVoice } from "../voice/VoiceProvider";
