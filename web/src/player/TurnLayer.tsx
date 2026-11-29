@@ -76,9 +76,13 @@ export function TurnRingView() {
       const now = marked(mark);
       return now && before && now.x === before.x && now.y === before.y && now.width === before.width && now.height === before.height ? before : now;
     });
-    look();
-    const timer = setInterval(look, 400);
-    return () => clearInterval(timer);
+    let frame = 0;
+    const loop = () => {
+      look();
+      frame = requestAnimationFrame(loop);
+    };
+    loop();
+    return () => cancelAnimationFrame(frame);
   }, [mark]);
   const box = mark ? found : (ring?.box ?? null);
   if (!box) return null;
@@ -234,8 +238,8 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   }, [open?.key]);
 
   const fallback = open && show ? show.timeline.segments.findIndex((segment) => segment.pointIndex === open.pointIndex && segment.beatIndex === open.beatIndex + 1) : -1;
-  const ringBox = open && !open.turn.quiet && open.turn.expect === "page" && fallback >= 0 && show ? (show.targets[fallback] ?? null) : null;
-  const ringMark = open && !open.turn.quiet && (open.turn.expect === "page" || open.turn.free) ? (open.turn.mark ?? null) : null;
+  const ringBox = open && !late && !open.turn.quiet && open.turn.expect === "page" && fallback >= 0 && show ? (show.targets[fallback] ?? null) : null;
+  const ringMark = open && !late && !open.turn.quiet && (open.turn.expect === "page" || open.turn.free) ? (open.turn.mark ?? null) : null;
   useEffect(() => {
     turnRing.set(ringBox || ringMark ? { box: ringBox, mark: ringMark } : null);
   }, [ringBox, ringMark]);
@@ -415,11 +419,11 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
 
   return (
     <>
-      {open && !open.turn.quiet && (
+      {open && !open.turn.quiet && !late && (
         <div className="turn-card" data-testid="turn-card" data-expect={open.turn.expect} data-waiting={time >= open.waitFrom || undefined} role="dialog" aria-label="Your turn">
           <div className="turn-head">
             <span className="turn-dot" aria-hidden="true" />
-            <span className="turn-label">{typingFor === open.key ? "I'll try one for you" : late ? "Your turn · or watch me do it" : "Your turn"}</span>
+            <span className="turn-label">{typingFor === open.key ? "I'll try one for you" : "Your turn"}</span>
           </div>
           <p className="turn-hint" data-testid="turn-hint">
             {open.turn.hint}
