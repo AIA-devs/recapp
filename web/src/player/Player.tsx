@@ -31,7 +31,7 @@ import { Stage, StageSwitch } from "./Stage";
 import { StageLoading } from "./StageLoading";
 import { TOGGLE_EVENT } from "./toggle";
 import { SoundControl } from "./SoundControl";
-import { StagedViewer } from "./Staged";
+import { StagedViewer, useStagedClock } from "./Staged";
 import { Position, Timeline, type Chapter } from "./Timeline";
 import { useNarration } from "./useNarration";
 import type { Recordings } from "./useRecordings";
@@ -143,6 +143,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   };
 
   const introScreen = <IntroScreen view={introView} loading={controls ? loadingView(controls.images, controls.recordings) : null} onToggle={() => toggleShow.current()} onSkip={skipIntro} />;
+  const clockShown = useStagedClock(state.time, controls?.player.timeline.duration ?? 0);
   if (!controls || !moment || !marks) {
     return (
       <section className="player" data-testid="player" data-status="loading" aria-label="Show">
@@ -238,7 +239,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
           }
           after={
             <>
-              <Position time={state.time} duration={player.timeline.duration} current={current} />
+              <Position time={clockShown.time} duration={clockShown.duration} current={current} />
               <NarratedSound player={player} recordings={controls.recordings} state={state} away={away} />
             </>
           }

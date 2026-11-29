@@ -20,6 +20,7 @@ export interface Beat {
   mic?: true;
   viewer?: StagedQuestion;
   chips?: StagedQuestion[];
+  field?: string;
 }
 
 export interface Visual {

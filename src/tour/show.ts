@@ -3,7 +3,7 @@ import type { UserRequest } from "../agents/types.js";
 import type { BriefAnswer } from "../pipeline/brief.js";
 import type { ActionName, Beat, FindBy, SceneVisual, ShowAnswer } from "../presentation.js";
 import type { Brief } from "../recap.js";
-import { chipsOf, StagedError, stagedOf } from "../staged.js";
+import { chipsOf, fieldOf, StagedError, stagedOf } from "../staged.js";
 
 export interface TourProduct {
   start: string;
@@ -100,7 +100,8 @@ export function beatOf(raw: unknown, where: string): Beat {
   const beat = record(raw, where);
   if ("say" in beat) {
     const chips = beat.chips === undefined ? {} : { chips: staged(() => chipsOf(beat.chips, `${where}.chips`)) };
-    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...chips };
+    const field = beat.field === undefined ? {} : { field: staged(() => fieldOf(beat.field, `${where}.field`)) };
+    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...chips, ...field };
   }
   if (beat.outro !== undefined && beat.outro !== false) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can be part of the outro`);
   if ("show" in beat) {
