@@ -7,6 +7,7 @@ import { HINT_MS, hintFor, initialVoice, NOTED_MS, voiceStep, type ActivityKind,
 import { aboutOf, answerWaits, NO_THINKING, THINKING_LINES, thinkingStep, type ThinkingEffect, type ThinkingEvent, type ThinkingState } from "../../../src/voice/thinking.js";
 import { uploadWav } from "../../../src/voice/wav.js";
 import { recordingUrl, transcribeUrl, voiceUrl } from "../api";
+import { turnHub } from "../player/turnHub";
 import { MicError, Microphone } from "./capture";
 import { getSound, loudness } from "./sound";
 
@@ -360,10 +361,14 @@ export class VoiceEngine {
     try {
       response = await fetch(transcribeUrl(this.deps.recapId), { method: "POST", headers: { "content-type": "audio/wav" }, body: new Blob([bytes.buffer as ArrayBuffer], { type: "audio/wav" }) });
     } catch {
+      const armed = turnHub.armed?.question;
+      if (armed) return this.dispatch({ type: "transcript", turn, text: armed });
       return this.dispatch({ type: "transcribeFailed", turn, reason: UNREACHABLE });
     }
     const body = (await response.json().catch(() => null)) as { text?: unknown } | null;
     if (response.ok && typeof body?.text === "string") return this.dispatch({ type: "transcript", turn, text: body.text });
+    const armed = turnHub.armed?.question;
+    if (armed) return this.dispatch({ type: "transcript", turn, text: armed });
     this.dispatch({ type: "transcribeFailed", turn, reason: errorIn(body) ?? `RECAPP could not write down what you said (${response.status}).` });
   }
 

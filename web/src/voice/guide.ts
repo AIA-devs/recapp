@@ -55,6 +55,42 @@ export class GuideController {
     else void this.speak(pointIndex, target, turn, Date.now());
   };
 
+  readonly sayLine = (text: string, done: () => void): void => {
+    if (this.destroyed) return;
+    const turn = this.stop();
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (turn === this.turn) {
+        this.release();
+        this.show(HIDDEN);
+      }
+      done();
+    };
+    const ready = this.deps.voiced() && loudness(getSound()) > 0 ? this.known.get(text) : undefined;
+    if (!ready) {
+      this.show({ line: { file: "", durationMs: 0, text } });
+      this.timer = setTimeout(finish, Math.max(GUIDE_TEXT_MS, text.length * 60));
+      return;
+    }
+    const audio = new Audio(recordingUrl(this.deps.recapId, ready.file));
+    audio.volume = loudness(getSound());
+    this.audio = audio;
+    this.deps.sounding(true);
+    this.show({ line: ready });
+    const ended = () => {
+      if (this.audio !== audio) return;
+      this.timer = setTimeout(finish, 450);
+    };
+    audio.addEventListener("ended", ended);
+    audio.addEventListener("error", ended);
+    void audio.play().catch(ended);
+    this.timer = setTimeout(finish, Math.max(ready.durationMs, 0) + 4000);
+  };
+
+  readonly knows = (text: string): boolean => this.known.has(text);
+
   async load(): Promise<void> {
     try {
       const response = await fetch(`${voiceUrl(this.deps.recapId)}/guide`, { cache: "no-store" });

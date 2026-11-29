@@ -10,6 +10,8 @@ import { crossSite, readinessOf, refusalOf, type Readiness } from "../../../src/
 import { visualOnScreen } from "../../../src/player/visual.js";
 import type { RecapView } from "../../../src/recap.js";
 import { eventsUrl, pointedUrl, questionsUrl } from "../api";
+import { turnHub } from "../player/turnHub";
+import { STATIC_BASE } from "../static/mode";
 import { useLive, type LiveControls } from "../live/LiveProvider";
 import { useReturnToShow, type ReturnToShow } from "../player/ReturnToShow";
 import { useMoment, useShowControls, type Moment, type ShowControls } from "../player/ShowProvider";
@@ -391,12 +393,14 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
       if (!at) return { ok: false, status: null, error: "The show is loading." };
       if (!given) draft.current = at;
       controlsRef.current?.pointer.clear();
+      const armed = STATIC_BASE !== null ? turnHub.armed : null;
+      const turn = armed ? { turn: { answer: armed.answer, change: armed.change } } : {};
       let response: Response;
       try {
         response = await fetch(questionsUrl(recapId), {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify(options.spoken ? { text: text.trim(), at, spoken: true } : { text: text.trim(), at }),
+          body: JSON.stringify(options.spoken ? { text: text.trim(), at, spoken: true, ...turn } : { text: text.trim(), at, ...turn }),
         });
       } catch {
         return { ok: false, status: null, error: "RECAPP could not be reached. Check that it is still running, then send the question again." };
@@ -406,6 +410,8 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
         if (!given) draft.current = null;
         asked.current.add(body.id);
         storeAsked(recapId, asked.current);
+        turnHub.tried("ask");
+        if (armed) turnHub.asked({ key: armed.key, text: text.trim(), spoken: options.spoken === true });
         return { ok: true, id: body.id };
       }
       if (response.status === 403 && !crossSite(body.error)) deny({ reason: errorOf(body) });

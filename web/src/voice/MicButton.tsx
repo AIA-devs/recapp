@@ -30,7 +30,7 @@ export function presenceOf(state: VoiceState | null, badge: MicBadge | null, hin
   return { text: badge.text, mood: badge.problem ? "muted" : "idle", accent: false };
 }
 
-export function VoiceRow({ speaking, invite = false, lead, after, children }: { speaking: boolean; invite?: boolean; lead?: ReactNode; after?: ReactNode; children: ReactNode }) {
+export function VoiceRow({ speaking, invite = false, micLabel = null, lead, after, children }: { speaking: boolean; invite?: boolean; micLabel?: string | null; lead?: ReactNode; after?: ReactNode; children: ReactNode }) {
   const voice = useVoice();
   const conversation = useConversation();
   const root = useRef<HTMLDivElement>(null);
@@ -85,6 +85,11 @@ export function VoiceRow({ speaking, invite = false, lead, after, children }: { 
       </div>
       <div className="subtitle">{children}</div>
       {after}
+      {badge && micLabel && (
+        <span className="mic-label" data-testid="mic-label" aria-hidden="true">
+          {micLabel}
+        </span>
+      )}
       {badge && <MicButton badge={badge} />}
     </div>
   );

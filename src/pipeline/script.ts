@@ -1,5 +1,6 @@
 import { SHOW_SCHEMA, type Beat, type Presentation, type ShowAnswer } from "../presentation.js";
 import type { Brief } from "../recap.js";
+import { handsFrom } from "../turns.js";
 import { MAX_VISUALS, normalBeat, templateList } from "../visuals/fill.js";
 import { openLibrary, type CatalogEntry } from "../visuals/library.js";
 import type { Stage } from "./index.js";
@@ -71,7 +72,9 @@ export function writtenBeats(beats: Beat[]): Beat[] {
 }
 
 export function writtenShow(answer: ShowAnswer): Presentation {
+  const hands = handsFrom(answer.hands);
   return {
+    ...(hands ? { hands } : {}),
     points: answer.points.map((point) => ({
       title: point.title,
       relatesTo: point.relatesTo,

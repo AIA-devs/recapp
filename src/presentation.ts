@@ -4,6 +4,26 @@ import type { Scrolls } from "./player/scroll.js";
 export type BeatKind = "say" | "do" | "show";
 export type ActionName = "goto" | "click" | "fill" | "press" | "select" | "hover";
 export type FindBy = "role" | "label" | "text" | "placeholder" | "css";
+export type TurnExpect = "page" | "open" | "ask" | "change";
+export const TURN_EXPECTS: readonly TurnExpect[] = ["page", "open", "ask", "change"];
+
+export interface Turn {
+  expect: TurnExpect;
+  hint: string;
+  wait: number;
+  reacts: string;
+  skip: number;
+  place?: string;
+  node?: string;
+  question?: string;
+  free?: true;
+}
+
+export interface Hands {
+  signs?: true;
+  checklist?: TurnExpect[];
+  tried?: Partial<Record<TurnExpect, string>>;
+}
 
 export interface Beat {
   kind: BeatKind;
@@ -17,6 +37,7 @@ export interface Beat {
   muted?: true;
   outro?: true;
   mic?: true;
+  turn?: Turn;
 }
 
 export interface Visual {
@@ -48,6 +69,7 @@ export interface Point {
 
 export interface Presentation {
   points: Point[];
+  hands?: Hands;
 }
 
 export interface Box {
@@ -191,6 +213,7 @@ export interface VisualEntry {
 export interface ShowAnswer {
   points: Point[];
   visuals: VisualEntry[];
+  hands?: Hands;
 }
 
 export const SHOW_SCHEMA = {
@@ -252,8 +275,9 @@ export function showLength(point: Point, beat: Beat, clip: Pick<SegmentClip, "du
 export function beatLength(point: Point, beat: Beat, clip: SegmentClip | null = null, scrolls: Scrolls | null = null): number {
   if (beat.kind === "do") return actionLength(beat, clip, scrolls);
   if (beat.kind === "show") return showLength(point, beat, clip);
-  if (clip) return Math.ceil(clip.durationMs) + SPOKEN_PAD_MS;
-  return Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);
+  const wait = beat.turn?.wait ?? 0;
+  if (clip) return Math.ceil(clip.durationMs) + SPOKEN_PAD_MS + wait;
+  return Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS) + wait;
 }
 
 export function buildTimeline(presentation: Presentation, snapshots: Snapshot[], failures: Failure[], clips: readonly TimelineClip[] = []): Timeline {

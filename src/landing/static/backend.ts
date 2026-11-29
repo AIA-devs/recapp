@@ -2,6 +2,7 @@ import { notReady, parseQuestion } from "../../ask/question.js";
 import { changeTextFrom, reviewedFrom } from "../../changes/request.js";
 import type { LiveStatus } from "../../live/status.js";
 import type { Recap } from "../../recap.js";
+import type { SpokenPart } from "../../ask/types.js";
 import { COLLECT_SETTINGS, StaticChanges } from "./changes.js";
 import { empty, json, readJson, readObject, Refused, refusal } from "./http.js";
 import { guideTargetOf, guideTextOf } from "../../voice/guide.js";
@@ -15,6 +16,12 @@ const MAX_BODY_BYTES = 64 * 1024;
 const MAX_SEND_BYTES = 512 * 1024;
 const RECAP = /^\/api\/recaps\/([a-f0-9]{8})(\/.*)?$/;
 const CHANGE = /^\/changes\/([a-f0-9]{12})$/;
+
+function cannedTurn(body: unknown): { answer: string; change: boolean } | null {
+  const turn = (body as { turn?: unknown } | null)?.turn as { answer?: unknown; change?: unknown } | null | undefined;
+  if (!turn || typeof turn.answer !== "string" || turn.answer.trim() === "") return null;
+  return { answer: turn.answer, change: turn.change === true };
+}
 const POINTED = /^\/questions\/[a-f0-9]{12}\/pointed$/;
 const LIVE_ACTIONS = new Set(["/wake", "/keep", "/sleep", "/reset"]);
 const NO_NEW_RECAP = "This demo keeps change requests for the recapp team and carries none of them out, so there is no new recap to watch.";
@@ -153,8 +160,22 @@ export class StaticBackend {
     const reason = notReady(kept.recap);
     if (reason) throw new Refused(409, reason);
     const { text, at, spoken } = parseQuestion(body, kept.recap, ASK_TEXT_LIMIT);
+    const turn = cannedTurn(body);
+    if (turn) {
+      const speech = spoken === true ? await this.ownLine(kept, turn.answer) : null;
+      const question = kept.questions.answerNow(text, at, spoken === true, turn.answer, speech, turn.change);
+      return json(201, { id: question.id });
+    }
     const question = kept.questions.ask(text, at, spoken === true);
     return json(201, { id: question.id });
+  }
+
+  private async ownLine(kept: Kept, text: string): Promise<SpokenPart | null> {
+    const response = await this.options.fetch(demoDataUrl(this.options.base, kept.recap.id, LINES_FILE), { cache: "no-store" }).catch(() => null);
+    const body = response?.ok ? ((await response.json().catch(() => null)) as { guide?: unknown } | null) : null;
+    const lines = Array.isArray(body?.guide) ? (body.guide as Partial<SpokenPart>[]) : [];
+    const line = lines.find((candidate) => candidate.text === text);
+    return line && typeof line.file === "string" ? { file: line.file, durationMs: typeof line.durationMs === "number" ? line.durationMs : 0, text, ...(Array.isArray(line.words) ? { words: line.words } : {}) } : null;
   }
 
   private async voice(request: Request, kept: Kept, rest: string): Promise<Response> {

@@ -97,6 +97,29 @@ export class StaticQuestions {
     return question;
   }
 
+  answerNow(text: string, at: Moment, spoken: boolean, answer: string, speech: SpokenPart | null, change: boolean): Question {
+    let id = randomHex(6);
+    while (this.questions.some((question) => question.id === id)) id = randomHex(6);
+    const question: Question = { id, text, at, askedAt: (this.options.now?.() ?? new Date()).toISOString(), status: "answering", answer: "", actions: [], error: null };
+    if (spoken) {
+      question.speech = [];
+      for (const other of this.questions) if (other.status === "answering") this.silenced.add(other.id);
+    }
+    this.questions.push(question);
+    this.publishQuestion(question);
+    if (change) this.options.onChange(question, { kind: "record", request: text, understood: text });
+    question.answer = answer;
+    this.options.publish({ event: "answer", data: { id, delta: answer } });
+    if (spoken && speech && question.speech) {
+      question.speech.push(speech);
+      this.options.publish({ event: "speech", data: { id, index: 0, ...speech } });
+    }
+    question.status = "done";
+    if (spoken) question.goOn = true;
+    this.publishQuestion(question);
+    return question;
+  }
+
   private publishQuestion(question: Question): void {
     this.options.publish({ event: "question", data: question });
   }

@@ -6,6 +6,7 @@ import { clock } from "../format";
 import { keepFocus } from "./focus";
 import { Icon } from "../Icon";
 import { useShowControls } from "./ShowProvider";
+import { turnHub } from "./turnHub";
 
 export interface ReturnToShow {
   at: number | null;
@@ -50,7 +51,7 @@ export function ReturnProvider({ recapId, live = false, children }: { recapId: s
       setPoint(null);
       return;
     }
-    const created = new ReturnPoint(player, stored(recapId), (time) => (live ? resumeOnPage(show, time, resumeMoment(show, time)) : resumeMoment(show, time)));
+    const created = new ReturnPoint(player, stored(recapId), (time) => turnHub.resumeAt?.(time) ?? (live ? resumeOnPage(show, time, resumeMoment(show, time)) : resumeMoment(show, time)));
     const stop = created.subscribe(() => store(recapId, created.get()));
     setPoint(created);
     return () => {

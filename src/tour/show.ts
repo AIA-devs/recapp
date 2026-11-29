@@ -3,6 +3,8 @@ import type { UserRequest } from "../agents/types.js";
 import type { BriefAnswer } from "../pipeline/brief.js";
 import type { ActionName, Beat, FindBy, SceneVisual, ShowAnswer } from "../presentation.js";
 import type { Brief } from "../recap.js";
+import type { Hands } from "../presentation.js";
+import { handsFrom, handsProblem, turnFrom, turnProblem } from "../turns.js";
 
 export interface TourProduct {
   start: string;
@@ -26,6 +28,7 @@ export interface Tour {
   product: TourProduct;
   brief: TourBrief;
   points: TourPoint[];
+  hands?: Hands;
 }
 
 export class TourError extends Error {}
@@ -73,8 +76,14 @@ function flag<Name extends "muted" | "outro" | "mic">(beat: Raw, name: Name, whe
 export function beatOf(raw: unknown, where: string): Beat {
   const beat = record(raw, where);
   if ("say" in beat) {
-    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where) };
+    const said: Beat = { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where) };
+    if (beat.turn === undefined) return said;
+    const problem = turnProblem(beat.turn);
+    const turn = turnFrom(beat.turn);
+    if (problem !== null || !turn) throw new TourError(`${where}.turn ${problem ?? "is not a turn"}`);
+    return { ...said, turn };
   }
+  if (beat.turn !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can hand the viewer a turn`);
   if (beat.outro !== undefined && beat.outro !== false) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can be part of the outro`);
   if ("show" in beat) {
     const step = beat.show;
@@ -113,6 +122,9 @@ function pointOf(raw: unknown, index: number): TourPoint {
   const visual = visualOf(point.visual, `${where}.visual`);
   if (!visual && beats.some((beat) => beat.kind === "show")) throw new TourError(`${where} shows steps of a visual but has none`);
   const title = text(point.title, `${where}.title`);
+  beats.forEach((beat, at) => {
+    if (beat.turn && at + beat.turn.skip >= beats.length) throw new TourError(`${where}.beats[${at}].turn skips ${beat.turn.skip} beats, but only ${beats.length - at - 1} follow it in its point`);
+  });
   const muted = beats.findIndex((beat) => beat.muted);
   const outro = beats.findIndex((beat) => beat.outro);
   if (outro >= 0) {
@@ -168,7 +180,11 @@ export function parseTour(raw: unknown): Tour {
   if (early >= 0) throw new TourError(`points[${early}] has beats of the outro, but only the last point of the show may end with an outro`);
   const requests = texts(tour.requests, "requests");
   if (requests.length === 0) throw new TourError("requests must not be empty");
+  const handsWrong = handsProblem(tour.hands);
+  if (handsWrong !== null) throw new TourError(`hands ${handsWrong}`);
+  const hands = handsFrom(tour.hands);
   return {
+    ...(hands ? { hands } : {}),
     language: text(tour.language, "language"),
     requests,
     knowledge: texts(tour.knowledge ?? [], "knowledge"),
@@ -211,6 +227,7 @@ export function briefAnswer(tour: Tour): BriefAnswer {
 
 export function showAnswer(tour: Tour): ShowAnswer {
   return {
+    ...(tour.hands ? { hands: tour.hands } : {}),
     points: tour.points.map((point) => ({
       title: point.title,
       relatesTo: [],

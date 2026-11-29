@@ -36,6 +36,8 @@ import { useNarration } from "./useNarration";
 import type { Recordings } from "./useRecordings";
 import { useScheme } from "./useScheme";
 import { VisualBoundary, VisualView } from "./Visual";
+import { TurnLayer } from "./TurnLayer";
+import { turnAt, turnWindows } from "../../../src/player/turns.js";
 
 function noSubscription(): () => void {
   return () => {};
@@ -160,7 +162,10 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const spoken = caption && caption.kind === "answer" && said !== null && caption.text === said.text ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
-  const invite = !onLive && !ended && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true;
+  const hands = recap.presentation?.hands ?? null;
+  const turnNow = turnAt(turnWindows(controls.show.timeline, controls.show.points), state.time)?.turn ?? null;
+  const talkTurn = turnNow !== null && (turnNow.expect === "ask" || turnNow.expect === "change");
+  const invite = !ended && (talkTurn || (!onLive && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true));
   const current = chapters.find((chapter) => chapter.pointIndex === frame.pointIndex) ?? null;
   const project = projectName(recap.session.cwd);
   const use = { pageInUse: onLive, chosen, time: state.time, playing: state.status === "playing" };
@@ -194,6 +199,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               </span>
             </div>
             {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
+            {state.status !== "loading" && !ended && <TurnLayer hands={hands} onPage={layout === "browser"} />}
           </>
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
@@ -216,6 +222,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         <VoiceRow
           speaking={state.status === "playing"}
           invite={invite}
+          micLabel={hands?.signs ? (talkTurn ? "Press to talk" : "Ask me") : null}
           lead={
             <Transport
               player={player}
