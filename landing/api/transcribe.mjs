@@ -318,11 +318,12 @@ var _landing_function_default = transcribeHandler({
 	"recapId": "cd434c07",
 	"language": "en",
 	"keyTerms": [
-		".overdue-badge",
 		"Search subject, customer or conversation",
 		"Charged twice",
 		"November box",
 		"Assignee",
+		"Back to inbox",
+		"Overdue",
 		"What recapp is",
 		"Maya's report",
 		"See it live",

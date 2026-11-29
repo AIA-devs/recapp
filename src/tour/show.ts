@@ -16,6 +16,7 @@ export interface TourPoint {
   visual: SceneVisual | null;
   intro?: true;
   roles?: Role[];
+  links?: Record<string, number>;
 }
 
 export type TourBrief = Omit<Brief, "run" | "demo"> & { install: string; notes: string };
@@ -72,7 +73,17 @@ function flag<Name extends "muted" | "outro" | "mic">(beat: Raw, name: Name, whe
   return { [name]: true } as Partial<Record<Name, true>>;
 }
 
+function chipOf(beat: Raw, where: string): { chip?: string } {
+  if (beat.chip === undefined) return {};
+  if (typeof beat.chip !== "string" || beat.chip.length > 60) throw new TourError(`${where}.chip must be a short text of at most 60 characters, or "" to take the chip away`);
+  return { chip: beat.chip.trim() };
+}
+
 export function beatOf(raw: unknown, where: string): Beat {
+  return { ...plainBeatOf(raw, where), ...chipOf(record(raw, where), where) };
+}
+
+function plainBeatOf(raw: unknown, where: string): Beat {
   const beat = record(raw, where);
   if ("say" in beat) {
     return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where) };
@@ -119,6 +130,17 @@ function rolesOf(raw: unknown, where: string): Role[] {
   return roles;
 }
 
+function linksOf(raw: unknown, where: string): Record<string, number> {
+  const links = record(raw, where);
+  const entries = Object.entries(links);
+  if (entries.length === 0) throw new TourError(`${where} must link at least one part of the visual`);
+  for (const [id, target] of entries) {
+    if (id.trim() === "") throw new TourError(`${where} has a link without the id of a part of the visual`);
+    if (typeof target !== "number" || !Number.isInteger(target) || target < 0) throw new TourError(`${where}.${id} must be the number of a point of the show, counted from 0`);
+  }
+  return links as Record<string, number>;
+}
+
 function pointOf(raw: unknown, index: number): TourPoint {
   const where = `points[${index}]`;
   const point = record(raw, where);
@@ -135,9 +157,10 @@ function pointOf(raw: unknown, index: number): TourPoint {
     if (after >= 0) throw new TourError(`${where}.beats[${after}] follows the outro, but the outro must be the last beats of the show`);
   }
   if (point.roles !== undefined && point.intro !== true) throw new TourError(`${where}.roles can only be offered by the intro`);
+  if (point.links !== undefined && !visual) throw new TourError(`${where}.links needs a visual whose parts it links`);
   if (point.intro === undefined || point.intro === false) {
     if (muted >= 0) throw new TourError(`${where}.beats[${muted}] is muted, but only the lines of an intro can be`);
-    return { title, beats, visual };
+    return { title, beats, visual, ...(point.links === undefined ? {} : { links: linksOf(point.links, `${where}.links`) }) };
   }
   if (point.intro !== true) throw new TourError(`${where}.intro must be true or left out`);
   if (index !== 0) throw new TourError(`${where} is an intro, but only the first point of the show may be one`);
@@ -179,6 +202,11 @@ export function parseTour(raw: unknown): Tour {
   const points = list(tour.points, "points").map(pointOf);
   if (points.length === 0) throw new TourError("points must not be empty");
   if (points.length === 1 && points[0]?.intro) throw new TourError("points[0] is an intro, so the show needs at least one point after it");
+  points.forEach((point, index) => {
+    for (const [id, target] of Object.entries(point.links ?? {})) {
+      if (target >= points.length || target === index) throw new TourError(`points[${index}].links.${id} must name another point of the show, from 0 to ${points.length - 1}`);
+    }
+  });
   const early = points.findIndex((point, index) => index < points.length - 1 && point.beats.some((beat) => beat.outro));
   if (early >= 0) throw new TourError(`points[${early}] has beats of the outro, but only the last point of the show may end with an outro`);
   const requests = texts(tour.requests, "requests");
@@ -234,6 +262,7 @@ export function showAnswer(tour: Tour): ShowAnswer {
       template: point.visual?.template ?? "",
       ...(point.intro ? { intro: true as const } : {}),
       ...(point.roles ? { roles: point.roles.map((role) => ({ ...role })) } : {}),
+      ...(point.links ? { links: { ...point.links } } : {}),
     })),
     visuals: tour.points.flatMap((point, index) =>
       point.visual ? [{ point: index + 1, template: point.visual.template, data: point.visual.data, steps: point.visual.steps, beats: point.beats.map((beat) => ({ ...beat, step: beat.step ?? 0 })) }] : [],

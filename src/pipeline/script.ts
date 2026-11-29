@@ -80,6 +80,7 @@ export function writtenShow(answer: ShowAnswer): Presentation {
       template: (point.template ?? "").trim(),
       ...(point.intro === true ? { intro: true as const } : {}),
       ...(point.roles && point.roles.length > 0 ? { roles: point.roles.map((role) => ({ ...role })) } : {}),
+      ...(point.links && Object.keys(point.links).length > 0 ? { links: { ...point.links } } : {}),
     })),
   };
 }

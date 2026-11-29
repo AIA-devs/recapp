@@ -84,17 +84,13 @@
       "intro": true,
       "beats": [
         {
-          "say": "When an AI builds software for you, recapp shows you what it built: live, out loud, and you can talk back."
+          "say": "When AI builds software for you, recapp shows you what it built, live, and you can talk back."
         },
         {
-          "say": "Maya runs support at a coffee company. She doesn't code, but she asked Claude Code for three changes and got pages of text back."
+          "say": "Maya can't code. She asked an AI, Claude Code, for three changes."
         },
         {
-          "say": "/recapp",
-          "muted": true
-        },
-        {
-          "say": "Founders get a report, designers see the screens, developers go inside the code. This is Maya's report."
+          "say": "Founders get a report, designers the screens, developers the code."
         }
       ]
     },
@@ -194,16 +190,11 @@
             ],
             "focus": [
               "requests#late"
-            ]
-          },
-          {
-            "focus": [
-              "requests#late"
             ],
             "callout": [
               {
                 "at": "requests#late",
-                "text": "Not finished: red marks need a reload"
+                "text": "Gap: reload to refresh"
               }
             ]
           },
@@ -224,38 +215,28 @@
             ],
             "focus": [
               "requests#decide"
-            ],
-            "callout": [
-              {
-                "at": "requests#decide",
-                "text": "Back to this at the end"
-              }
             ]
           }
         ]
       },
       "beats": [
         {
-          "say": "Hi Maya, I'm recapp. I read everything the agent did, and I ran the app for you."
+          "say": "Hi Maya, I'm recapp. Here's your report on the three things you asked for."
         },
         {
           "show": 0,
-          "text": "You asked to find any ticket fast. Done."
+          "text": "Find any ticket fast. Done."
         },
         {
           "show": 1,
-          "text": "To know whose ticket is whose. Done."
+          "text": "Know whose ticket is whose. Done."
         },
         {
           "show": 2,
-          "text": "To catch broken promises. Done."
+          "text": "Catch broken promises. Done, with one gap: the red marks don't refresh by themselves."
         },
         {
           "show": 3,
-          "text": "Not finished: the red marks don't refresh by themselves."
-        },
-        {
-          "show": 4,
           "text": "And one thing needs your decision."
         }
       ]
@@ -265,47 +246,53 @@
       "beats": [
         {
           "goto": "/",
-          "text": "Can't run this on your laptop? You don't have to. I ran it. Here it is, live."
+          "text": "To check an AI's work, you'd have to run it. You don't: I ran it. This is the real inbox, live.",
+          "chip": "Live app · click anything"
         },
         {
-          "say": "It's not a video. Click anything. And interrupt me any time, out loud or by typing: ask why, ask me to show you, or ask for a change.",
+          "say": "Not a video: click anything. And stop me any time to ask, out loud or by typing.",
           "mic": true
-        },
-        {
-          "hover": {
-            "css": ".overdue-badge"
-          },
-          "text": "Look at the top row."
-        },
-        {
-          "say": "Nadia's refund has waited a day and a half. Yesterday she was nineteenth of twenty-four, where nobody scrolls. Now she's first."
         },
         {
           "fill": {
             "placeholder": "Search subject, customer or conversation"
           },
           "value": "Priya",
-          "text": "Any ticket in a second: I type Priya."
+          "text": "First, find any ticket: I type Priya."
         },
         {
           "click": {
             "role": "link",
             "name": "#1054 Charged twice for my November box"
           },
-          "text": "Here's her ticket."
-        },
-        {
-          "say": "She was charged thirty-two dollars twice, and nobody owns it."
+          "text": "Priya was charged thirty-two dollars twice, and nobody owns her ticket."
         },
         {
           "select": {
             "label": "Assignee"
           },
           "value": "lena",
-          "text": "Lena does billing. I give it to her."
+          "text": "Second, owners: I give it to Lena, who does billing."
         },
         {
-          "say": "Saved. Now the whole team sees it's Lena's."
+          "say": "Saved, for the whole team."
+        },
+        {
+          "click": {
+            "role": "link",
+            "name": "Back to inbox"
+          },
+          "text": "Third, broken promises."
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Overdue"
+          },
+          "text": "I show only the late ones."
+        },
+        {
+          "say": "Five customers waited past your promise. Nadia's refund is on top. In the old list, she was nineteenth."
         }
       ]
     },
@@ -381,16 +368,16 @@
               "kind": "generic",
               "label": "Lost in the list",
               "sublabel": "no owner, no clock",
-              "change": "removed",
-              "note": "Before the changes: no owner, sorted by latest activity, so newer tickets pushed it down. Nadia's refund sank to 19th of 24 this way."
+              "note": "How it went before the changes: no owner, sorted by latest activity, so newer tickets pushed it down. Nadia's refund sank to 19th of 24 this way.",
+              "hidden": true
             },
             {
               "id": "bank",
               "kind": "external",
               "label": "Bank dispute",
               "sublabel": "$32 lost, plus a fee",
-              "change": "removed",
-              "note": "A customer who hears nothing about a double charge disputes it with the bank: the money goes back by force, the shop pays a dispute fee, and the customer usually leaves."
+              "note": "A customer who hears nothing about a double charge disputes it with the bank: the money goes back by force, the shop pays a dispute fee, and the customer usually leaves.",
+              "hidden": true
             },
             {
               "id": "refund",
@@ -408,12 +395,12 @@
             {
               "from": "inbox",
               "to": "lost",
-              "change": "removed"
+              "hidden": true
             },
             {
               "from": "lost",
               "to": "bank",
-              "change": "removed"
+              "hidden": true
             },
             {
               "from": "inbox",
@@ -439,13 +426,18 @@
             ],
             "set": {
               "inbox": {
-                "badge": "+1 ticket"
+                "badge": "#1054"
               }
             }
           },
           {
+            "show": [
+              "lost",
+              "bank",
+              "inbox->lost",
+              "lost->bank"
+            ],
             "focus": [
-              "inbox",
               "lost",
               "bank"
             ],
@@ -461,6 +453,9 @@
               }
             ],
             "set": {
+              "lost": {
+                "status": "error"
+              },
               "bank": {
                 "status": "error"
               }
@@ -468,59 +463,44 @@
           },
           {
             "open": "inbox",
+            "camera": [
+              "owner",
+              "clock"
+            ],
+            "focus": [
+              "owner",
+              "clock"
+            ],
             "set": {
-              "bank": {
-                "status": null
+              "owner": {
+                "badge": "Lena",
+                "status": "ok"
+              },
+              "clock": {
+                "badge": "25 min left",
+                "status": "busy"
               }
             },
             "send": [
               {
                 "path": [
                   "owner",
-                  "clock",
-                  "top"
+                  "clock"
                 ],
                 "label": "#1054",
                 "tone": "request"
               }
-            ]
-          },
-          {
-            "camera": [
-              "owner"
             ],
-            "focus": [
-              "owner"
-            ],
-            "set": {
-              "owner": {
-                "badge": "Lena",
-                "status": "ok"
-              }
-            }
-          },
-          {
-            "camera": [
-              "clock"
-            ],
-            "focus": [
-              "clock"
-            ],
-            "set": {
-              "clock": {
-                "badge": "25 min left",
-                "status": "busy"
-              }
-            },
             "callout": [
               {
                 "at": "clock",
-                "text": "Urgent 1 hour · High 4 hours · Normal 1 day · Low 2 days"
+                "text": "Urgent 1 h · High 4 h · Normal 1 day · Low 2 days"
               }
             ]
           },
           {
             "camera": [
+              "clock",
               "top"
             ],
             "focus": [
@@ -531,11 +511,27 @@
                 "badge": "if missed",
                 "status": "error"
               }
-            }
+            },
+            "send": [
+              {
+                "path": [
+                  "clock",
+                  "top"
+                ],
+                "label": "late",
+                "tone": "error"
+              }
+            ]
           },
           {
             "open": null,
             "camera": "all",
+            "hide": [
+              "lost",
+              "bank",
+              "inbox->lost",
+              "lost->bank"
+            ],
             "focus": [
               "inbox",
               "refund"
@@ -560,60 +556,125 @@
       },
       "beats": [
         {
-          "say": "What does that mean for the business? Follow Priya's thirty-two dollars."
+          "say": "What does it mean for your money? Follow Priya's thirty-two dollars. You can click any box to ask about it.",
+          "chip": "Click any box to ask about it"
         },
         {
           "show": 0,
-          "text": "Her ticket lands with twenty-three others."
+          "text": "Her ticket arrives."
         },
         {
           "show": 1,
-          "text": "Before today, nobody owned it, and newer tickets buried it. Days later, she disputes the charge with her bank."
+          "text": "Before, nobody owned it, and newer tickets buried it. Days later, she disputes the charge with her bank."
         },
         {
           "show": 2,
-          "text": "Now, inside the inbox, three things catch it."
+          "text": "Now it has an owner, Lena, and a clock: urgent means one hour."
         },
         {
           "show": 3,
-          "text": "An owner: Lena."
+          "text": "Miss it, and it jumps to the top, in red."
         },
         {
           "show": 4,
-          "text": "A clock: urgent means one hour, so she has twenty-five minutes left."
-        },
-        {
-          "show": 5,
-          "text": "Miss it, and the ticket jumps to the top, in red."
-        },
-        {
-          "show": 6,
-          "text": "So Lena refunds her today, and Priya keeps her subscription."
-        },
-        {
-          "say": "This picture is live too. Click a box, or go inside it, and ask."
+          "text": "So Lena refunds her today, and Priya stays a customer."
         }
       ]
     },
     {
       "title": "Your decision",
+      "visual": {
+        "template": "table",
+        "data": {
+          "id": "promise-clock",
+          "title": "When is a ticket late?",
+          "summary": "The decision Maya has to make: whether the promise clock runs at night and on weekends, shown on a message that comes in on Friday at 11 pm.",
+          "tables": [
+            {
+              "id": "clock",
+              "label": "A message on Friday, 11 pm",
+              "columns": [
+                {
+                  "id": "msg",
+                  "label": "Urgency"
+                },
+                {
+                  "id": "now",
+                  "label": "Clock always on (now)"
+                },
+                {
+                  "id": "office",
+                  "label": "Office hours, 9 to 6"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "urgent",
+                  "cells": {
+                    "msg": "Urgent, 1 hour",
+                    "now": "Late at midnight"
+                  },
+                  "note": "Today the clock counts every hour, so an urgent message at 11 pm on Friday is late at midnight."
+                },
+                {
+                  "id": "high",
+                  "cells": {
+                    "msg": "High, 4 hours",
+                    "now": "Late Saturday, 3 am"
+                  },
+                  "note": "A high-urgency message at 11 pm on Friday is late at 3 am on Saturday."
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "focus": [
+              "clock.now"
+            ]
+          },
+          {
+            "apply": [
+              {
+                "table": "clock",
+                "update": "urgent",
+                "cells": {
+                  "office": "Late Monday, 10 am"
+                }
+              },
+              {
+                "table": "clock",
+                "update": "high",
+                "cells": {
+                  "office": "Late Monday, 1 pm"
+                }
+              }
+            ],
+            "focus": [
+              "clock.office"
+            ],
+            "callout": [
+              {
+                "at": "clock.office",
+                "text": "Your answer goes to the agent that built this"
+              }
+            ]
+          }
+        ]
+      },
       "beats": [
         {
-          "goto": "/?overdue=1",
-          "text": "Now, your decision."
+          "show": 0,
+          "text": "One decision is yours. The clock never sleeps: an urgent message at eleven on Friday night is late by midnight."
         },
         {
-          "say": "The clock never sleeps. An urgent message at eleven on Friday night is late by midnight."
+          "show": 1,
+          "text": "With office hours, it would be late on Monday at ten."
         },
         {
-          "say": "Is that your promise, or should nights and weekends pause the clock?"
-        },
-        {
-          "say": "Tell me, out loud or by typing, and I'll pass it to the agent that built this.",
+          "say": "Which do you want? Tell me, out loud or by typing, and I'll pass it to the agent that built this.",
           "mic": true
-        },
-        {
-          "say": "And if your developer wants the details, they can ask me how it works inside."
         },
         {
           "say": "That's recapp.",

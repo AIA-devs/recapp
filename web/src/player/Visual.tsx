@@ -1,5 +1,6 @@
 import { Component, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { SceneFrame } from "../../../src/player/frame.js";
+import { linkedPoint } from "../../../src/presentation.js";
 import { DiagramTouch, type TouchEffect } from "../../../src/player/diagramTouch.js";
 import { placeReportOf, pointWith, selectionReportOf, visualMove, type PointingResult } from "../../../src/player/visual.js";
 import { useVoice } from "../voice/VoiceProvider";
@@ -124,8 +125,15 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
           const act = (effects: () => TouchEffect[]) => {
             if (watched) runRef.current(effects());
           };
-          const onSelect = (selected: LibrarySelection) =>
+          const onSelect = (selected: LibrarySelection) => {
+            const target = linkedPoint(shared.show.points[pointIndex]?.links, selected.id);
+            if (target !== null) {
+              shared.selection.clear(pointIndex);
+              shared.player.playPoint(target);
+              return;
+            }
             act(() => watched?.onPicked({ id: selected.id, label: selected.label, type: selected.type, text: selected.text }, selectionReportOf(selected.payload)?.openPath ?? []) ?? []);
+          };
           const taken = takeAhead(visual, pointIndex, onSelect);
           if (taken) element.appendChild((host = taken.host));
           const created = taken?.mounted ?? library.mount(element, visual, { theme: schemeRef.current, fullLength: true, onSelect });

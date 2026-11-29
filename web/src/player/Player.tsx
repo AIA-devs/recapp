@@ -3,7 +3,7 @@ import type { PlayerController, PlayerState } from "../../../src/player/controll
 import type { RecapView } from "../../../src/recap.js";
 import { diagramOf, sceneOfPoint, shownLayout, stageSwitchTo, type StageChoice } from "../../../src/player/frame.js";
 import { introAt, introOf, NO_INTRO, rolesAt, type IntroView } from "../../../src/player/intro.js";
-import type { Role } from "../../../src/presentation.js";
+import { chipAt, type Role } from "../../../src/presentation.js";
 import { loadingView } from "../../../src/player/loading.js";
 import { NO_OUTRO, OUTRO_HOLD_MS, outroAt, outroOf } from "../../../src/player/outro.js";
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
@@ -178,6 +178,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
   const invite = !onLive && !ended && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true;
+  const chip = !onLive && !ended && !introView.shown ? chipAt(controls.show.points[frame.pointIndex]?.beats, frame.beatIndex) : null;
   const current = chapters.find((chapter) => chapter.pointIndex === frame.pointIndex) ?? null;
   const project = projectName(recap.session.cwd);
   const use = { pageInUse: onLive, chosen, time: state.time, playing: state.status === "playing" };
@@ -211,6 +212,12 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               </span>
             </div>
             {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
+            {chip && (
+              <div className="stage-chip" data-testid="stage-chip" key={chip}>
+                <span className="stage-chip-dot" aria-hidden="true" />
+                {chip}
+              </div>
+            )}
           </>
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}
@@ -233,6 +240,14 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
         <VoiceRow
           speaking={state.status === "playing"}
           invite={invite}
+          onType={
+            voice
+              ? () => {
+                  player.pause();
+                  voice.openPanel("ask");
+                }
+              : undefined
+          }
           lead={
             <Transport
               player={player}
