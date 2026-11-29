@@ -489,16 +489,12 @@ var handlers = new Map([
 		}
 	},
 	{
-		"recapId": "fa99e5ac",
+		"recapId": "f264b99c",
 		"language": "en",
 		"keyTerms": [
-			"Charged twice",
-			"November box",
-			"Assignee",
-			"Back to inbox",
 			"Your recap",
-			"Your inbox",
-			"Whose ticket is it",
+			"Maya's inbox",
+			"Ask for a change",
 			"What came back",
 			"How it works inside",
 			"Now you",

@@ -1,321 +1,306 @@
 {
   "agent": [
     {
-      "file": "278d59045fb5f7fb1a166b2b72c4bd240b966623e4f7b7d8b6da4786f3b3e6d4.wav",
-      "durationMs": 5160,
-      "text": "I search for refund. Three tickets, found by what the customer wrote, too.",
+      "file": "4a991ec698abda51d94cbe3ad483363bc2997c2525abda7227c996540794ce05.mp3",
+      "durationMs": 3390,
+      "text": "Three tickets. The tabs count them: two open, one solved.",
       "words": [
-        {
-          "text": "I",
-          "startMs": 0,
-          "endMs": 397
-        },
-        {
-          "text": "search",
-          "startMs": 397,
-          "endMs": 794
-        },
-        {
-          "text": "for",
-          "startMs": 794,
-          "endMs": 1191
-        },
-        {
-          "text": "refund.",
-          "startMs": 1191,
-          "endMs": 1588
-        },
         {
           "text": "Three",
-          "startMs": 1588,
-          "endMs": 1985
+          "startMs": 0,
+          "endMs": 244
         },
         {
-          "text": "tickets,",
-          "startMs": 1985,
-          "endMs": 2382
+          "text": "tickets.",
+          "startMs": 279,
+          "endMs": 778
         },
         {
-          "text": "found",
-          "startMs": 2382,
-          "endMs": 2778
+          "text": "The",
+          "startMs": 929,
+          "endMs": 1057
         },
         {
-          "text": "by",
-          "startMs": 2778,
-          "endMs": 3175
+          "text": "tabs",
+          "startMs": 1103,
+          "endMs": 1370
         },
         {
-          "text": "what",
-          "startMs": 3175,
-          "endMs": 3572
+          "text": "count",
+          "startMs": 1417,
+          "endMs": 1591
         },
         {
-          "text": "the",
-          "startMs": 3572,
-          "endMs": 3969
+          "text": "them:",
+          "startMs": 1637,
+          "endMs": 1846
         },
         {
-          "text": "customer",
-          "startMs": 3969,
-          "endMs": 4366
+          "text": "two",
+          "startMs": 1939,
+          "endMs": 2113
         },
         {
-          "text": "wrote,",
-          "startMs": 4366,
-          "endMs": 4763
+          "text": "open,",
+          "startMs": 2171,
+          "endMs": 2508
         },
         {
-          "text": "too.",
-          "startMs": 4763,
-          "endMs": 5160
+          "text": "one",
+          "startMs": 2554,
+          "endMs": 2752
+        },
+        {
+          "text": "solved.",
+          "startMs": 2787,
+          "endMs": 3390
         }
       ]
     },
     {
-      "file": "b821a0dfc272823c85313a42eaadd1a10cd3e56f067828faf0f876fea8f17e52.wav",
-      "durationMs": 2365,
-      "text": "Noted, on your list of changes.",
+      "file": "59303412fa1c60058f0f3f90feae737da597f64d8ee913e2b3dc4df5832fe425.mp3",
+      "durationMs": 1254,
+      "text": "Sure, I'll write that down.",
       "words": [
         {
-          "text": "Noted,",
+          "text": "Sure,",
           "startMs": 0,
-          "endMs": 394
+          "endMs": 209
         },
         {
-          "text": "on",
-          "startMs": 394,
-          "endMs": 788
+          "text": "I'll",
+          "startMs": 232,
+          "endMs": 337
         },
         {
-          "text": "your",
-          "startMs": 788,
-          "endMs": 1183
+          "text": "write",
+          "startMs": 372,
+          "endMs": 534
         },
         {
-          "text": "list",
-          "startMs": 1183,
-          "endMs": 1577
+          "text": "that",
+          "startMs": 557,
+          "endMs": 697
         },
         {
-          "text": "of",
-          "startMs": 1577,
-          "endMs": 1971
-        },
-        {
-          "text": "changes.",
-          "startMs": 1971,
-          "endMs": 2365
+          "text": "down.",
+          "startMs": 743,
+          "endMs": 1254
         }
       ]
     },
     {
-      "file": "913d40648ff4f004004d18ac0e3e26c45295f3070c46f03acb7e61104e28712b.wav",
-      "durationMs": 6525,
+      "file": "40fc40326f2d60d6e414342606a5310e0d4ac75f515bce314514ffd99e080b10.mp3",
+      "durationMs": 5248,
       "text": "It goes to Claude Code, the agent that built this, with the whole context. A few minutes later:",
       "words": [
         {
           "text": "It",
           "startMs": 0,
-          "endMs": 363
+          "endMs": 116
         },
         {
           "text": "goes",
-          "startMs": 363,
-          "endMs": 725
+          "startMs": 151,
+          "endMs": 325
         },
         {
           "text": "to",
-          "startMs": 725,
-          "endMs": 1088
+          "startMs": 360,
+          "endMs": 418
         },
         {
           "text": "Claude",
-          "startMs": 1088,
-          "endMs": 1450
+          "startMs": 476,
+          "endMs": 755
         },
         {
           "text": "Code,",
-          "startMs": 1450,
-          "endMs": 1813
+          "startMs": 801,
+          "endMs": 1208
         },
         {
           "text": "the",
-          "startMs": 1813,
-          "endMs": 2175
+          "startMs": 1243,
+          "endMs": 1359
         },
         {
           "text": "agent",
-          "startMs": 2175,
-          "endMs": 2538
+          "startMs": 1440,
+          "endMs": 1753
         },
         {
           "text": "that",
-          "startMs": 2538,
-          "endMs": 2900
+          "startMs": 1788,
+          "endMs": 1904
         },
         {
           "text": "built",
-          "startMs": 2900,
-          "endMs": 3263
+          "startMs": 1962,
+          "endMs": 2160
         },
         {
           "text": "this,",
-          "startMs": 3263,
-          "endMs": 3625
+          "startMs": 2195,
+          "endMs": 2462
         },
         {
           "text": "with",
-          "startMs": 3625,
-          "endMs": 3988
+          "startMs": 2496,
+          "endMs": 2659
         },
         {
           "text": "the",
-          "startMs": 3988,
-          "endMs": 4350
+          "startMs": 2694,
+          "endMs": 2775
         },
         {
           "text": "whole",
-          "startMs": 4350,
-          "endMs": 4713
+          "startMs": 2833,
+          "endMs": 3065
         },
         {
           "text": "context.",
-          "startMs": 4713,
-          "endMs": 5075
+          "startMs": 3100,
+          "endMs": 3832
         },
         {
           "text": "A",
-          "startMs": 5075,
-          "endMs": 5438
+          "startMs": 4157,
+          "endMs": 4238
         },
         {
           "text": "few",
-          "startMs": 5438,
-          "endMs": 5800
+          "startMs": 4308,
+          "endMs": 4435
         },
         {
           "text": "minutes",
-          "startMs": 5800,
-          "endMs": 6163
+          "startMs": 4459,
+          "endMs": 4679
         },
         {
           "text": "later:",
-          "startMs": 6163,
-          "endMs": 6525
+          "startMs": 4714,
+          "endMs": 5248
         }
       ]
     },
     {
-      "file": "fb62126bad1a6ed96690062e0c05029095a81dff87e5212b1c2d36b541266a76.wav",
-      "durationMs": 1520,
+      "file": "a9ea16a3dc591623d668074408fe3985549ffc8e1e2821ef5e535fd6e636508d.mp3",
+      "durationMs": 1440,
       "text": "Done. Look: amber.",
       "words": [
         {
           "text": "Done.",
           "startMs": 0,
-          "endMs": 507
+          "endMs": 383
         },
         {
           "text": "Look:",
-          "startMs": 507,
-          "endMs": 1013
+          "startMs": 499,
+          "endMs": 766
         },
         {
           "text": "amber.",
-          "startMs": 1013,
-          "endMs": 1520
+          "startMs": 813,
+          "endMs": 1440
         }
       ]
     }
   ],
   "viewer": [
     {
-      "file": "88624b9518adfb0decb193130e58d8f7c15612f333753955d1728ddc2e4f27a2.wav",
-      "durationMs": 2510,
+      "file": "4e06c0e93521b12606f1987396f67e6a7d6a894c55b2c6407ea56c2fe52a78a4.mp3",
+      "durationMs": 1997,
       "text": "What happens if I search for refund?",
       "words": [
         {
           "text": "What",
           "startMs": 0,
-          "endMs": 359
+          "endMs": 186
         },
         {
           "text": "happens",
-          "startMs": 359,
-          "endMs": 717
+          "startMs": 255,
+          "endMs": 592
         },
         {
           "text": "if",
-          "startMs": 717,
-          "endMs": 1076
+          "startMs": 627,
+          "endMs": 697
         },
         {
           "text": "I",
-          "startMs": 1076,
-          "endMs": 1434
+          "startMs": 766,
+          "endMs": 789
         },
         {
           "text": "search",
-          "startMs": 1434,
-          "endMs": 1793
+          "startMs": 859,
+          "endMs": 1091
         },
         {
           "text": "for",
-          "startMs": 1793,
-          "endMs": 2151
+          "startMs": 1126,
+          "endMs": 1230
         },
         {
           "text": "refund?",
-          "startMs": 2151,
-          "endMs": 2510
+          "startMs": 1300,
+          "endMs": 1997
         }
       ]
     },
     {
-      "file": "bcc91a1a6c72154f66a6f7a6d1bd97ade05d926b5e9b7d07b472418e6b02471a.wav",
-      "durationMs": 2990,
-      "text": "Red feels alarming. Can that label be amber?",
+      "file": "875bc5e106165a13928c3825d1710d50369a56a521082b8b6501d40af7c97b96.mp3",
+      "durationMs": 3762,
+      "text": "Hmm, red feels alarming. Can that label be amber?",
       "words": [
         {
-          "text": "Red",
+          "text": "Hmm,",
           "startMs": 0,
-          "endMs": 374
+          "endMs": 639
+        },
+        {
+          "text": "red",
+          "startMs": 1336,
+          "endMs": 1521
         },
         {
           "text": "feels",
-          "startMs": 374,
-          "endMs": 748
+          "startMs": 1568,
+          "endMs": 1823
         },
         {
           "text": "alarming.",
-          "startMs": 748,
-          "endMs": 1121
+          "startMs": 1870,
+          "endMs": 2369
         },
         {
           "text": "Can",
-          "startMs": 1121,
-          "endMs": 1495
+          "startMs": 2427,
+          "endMs": 2566
         },
         {
           "text": "that",
-          "startMs": 1495,
-          "endMs": 1869
+          "startMs": 2613,
+          "endMs": 2729
         },
         {
           "text": "label",
-          "startMs": 1869,
-          "endMs": 2243
+          "startMs": 2775,
+          "endMs": 3007
         },
         {
           "text": "be",
-          "startMs": 2243,
-          "endMs": 2616
+          "startMs": 3065,
+          "endMs": 3147
         },
         {
           "text": "amber?",
-          "startMs": 2616,
-          "endMs": 2990
+          "startMs": 3205,
+          "endMs": 3762
         }
       ]
     }

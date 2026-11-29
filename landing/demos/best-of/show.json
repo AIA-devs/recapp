@@ -293,7 +293,7 @@
               "text": "Search for refund"
             },
             {
-              "say": "I search for refund. Three tickets, found by what the customer wrote, too."
+              "say": "Three tickets. The tabs count them: two open, one solved."
             }
           ]
         },
@@ -313,13 +313,13 @@
           "mark": "a.ticket-row .overdue-badge"
         },
         {
-          "viewer": "Red feels alarming. Can that label be amber?",
+          "viewer": "Hmm, red feels alarming. Can that label be amber?",
           "who": "Maya",
           "after": 99999,
           "goOn": true,
           "answer": [
             {
-              "say": "Noted, on your list of changes."
+              "say": "Sure, I'll write that down."
             },
             {
               "change": "Make the overdue label amber instead of red.",
