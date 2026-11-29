@@ -6,6 +6,7 @@ import { askToggle } from "./toggle";
 const PLAY_MESSAGE = "recapp:play";
 const TOGGLE_MESSAGE = "recapp:toggle";
 const ENDED_MESSAGE = "recapp:ended";
+const PLAYING_MESSAGE = "recapp:playing";
 const SOUND_CHECK_MS = 400;
 
 export function embedMode(search: string = typeof window === "undefined" ? "" : window.location.search): "landing" | null {
@@ -145,4 +146,15 @@ export function useEndedNotice(embed: boolean, status: PlayerStatus, holdMs = 0)
     const timer = setTimeout(notify, holdMs);
     return () => clearTimeout(timer);
   }, [embed, status, holdMs]);
+}
+
+export function usePlayingNotice(embed: boolean, status: PlayerStatus): void {
+  const last = useRef(status);
+  useEffect(() => {
+    const before = last.current;
+    last.current = status;
+    if (!embed || status !== "playing" || before === "playing" || window.parent === window) return;
+    const viewer = typeof navigator !== "undefined" && navigator.userActivation ? navigator.userActivation.isActive : false;
+    window.parent.postMessage({ type: PLAYING_MESSAGE, from: before, viewer }, "*");
+  }, [embed, status]);
 }

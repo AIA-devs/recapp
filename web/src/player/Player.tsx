@@ -21,7 +21,7 @@ import { Chrome } from "./Chrome";
 import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { RolePicker, StageCues, TypeQuestion, useRolePick } from "./Cues";
-import { autoplayAsked, noticeEnded, useEmbedStart, useEndedNotice } from "./embed";
+import { autoplayAsked, noticeEnded, useEmbedStart, useEndedNotice, usePlayingNotice } from "./embed";
 import { AskChips, AskDock, useAnswers, useLeaveAnswer } from "./Answers";
 import { useShowNotes } from "./ShowNotes";
 import { PreparedStage } from "./Prepared";
@@ -124,6 +124,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const outro = useMemo(() => (show ? outroOf(show) : null), [show]);
   const stops = useMemo(() => show?.points.some((point) => point.ask === undefined && point.beats.some((beat) => beat.wait?.ask === true)) ?? false, [show]);
   useEndedNotice(embed && (answers.length === 0 || stops), state.status, outro ? OUTRO_HOLD_MS : 0);
+  usePlayingNotice(embed, state.status);
   const outroView = useMemo(() => outroAt(outro, state.time), [outro, state.time]);
   const [outroClosed, setOutroClosed] = useState(false);
   useEffect(() => {
