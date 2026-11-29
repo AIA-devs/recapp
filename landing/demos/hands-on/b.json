@@ -91,7 +91,8 @@
     "notes": "Node 20 or newer, no dependencies. The tickets are in data/inbox.json, created from seed.json with the times moved so the seed's moment is now; npm run reset puts it back, starting owners included."
   },
   "hands": {
-    "signs": true
+    "signs": true,
+    "offline": "That one needs the full agent, and this demo page doesn't run it. In your own project, I answer anything, from the whole thread. Try the suggested question."
   },
   "points": [
     {
@@ -172,6 +173,20 @@
             "skip": 1,
             "reacts": "Good question. Nadia's refund is overdue: it's urgent, we promise an answer within an hour, and she has waited a day. Broken promises go on top.",
             "question": "Why is this ticket on top?",
+            "match": [
+              "top",
+              "first",
+              "overdue",
+              "nadia",
+              "refund",
+              "sort",
+              "urgent",
+              "late",
+              "wait",
+              "1038",
+              "priority",
+              "above"
+            ],
             "quiet": true
           }
         },

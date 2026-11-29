@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Box, Hands, TurnExpect } from "../../../src/presentation.js";
 import { VIEWPORT } from "../../../src/presentation.js";
+import { questionMatches } from "../../../src/turns.js";
 import { EXPECT_LABELS, forgottenTurns, placeMatches, resumeAfterTurn, turnStillOpen, turnWindows, waitLeft, type TurnWindow } from "../../../src/player/turns.js";
 import { useConversation } from "../ask/ConversationProvider";
 import { useChangesState } from "../changes/ChangesProvider";
@@ -212,7 +213,7 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   const armedKey = open && (open.turn.expect === "ask" || open.turn.expect === "change" || open.turn.free) ? open.key : null;
   useEffect(() => {
     const window = armedKey ? windows.find((candidate) => candidate.key === armedKey) : null;
-    turnHub.armed = window ? { key: window.key, answer: window.turn.reacts, change: window.turn.expect === "change", question: window.turn.question ?? null } : null;
+    turnHub.armed = window ? { key: window.key, answer: window.turn.reacts, change: window.turn.expect === "change", question: window.turn.question ?? null, ...(window.turn.match ? { match: window.turn.match } : {}) } : null;
     return () => {
       turnHub.armed = null;
     };
@@ -295,11 +296,34 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
     setProblem(null);
     const armed = turnHub.armed;
     if (change && armed) turnHub.armed = { ...armed, change: true, answer: settings.tried?.change ?? armed.answer, question: text };
+    const canned = turnHub.armed !== null && (turnHub.armed.change || questionMatches(text, turnHub.armed.match));
     const asking = conversation.ask(text);
     turnHub.armed = armed;
     const outcome = await asking;
-    if (!outcome.ok) setProblem(outcome.error);
-    else setDraft("");
+    if (!outcome.ok) return setProblem(outcome.error);
+    setDraft("");
+    if (!canned) followAnswer(outcome.id, free);
+  };
+  const followAnswer = (id: string, staying: boolean) => {
+    if (!conversation) return;
+    const questions = conversation.conversation;
+    let stop: (() => void) | null = null;
+    let said = false;
+    const check = () => {
+      const question = questions.getQuestions().find((candidate) => candidate.id === id);
+      if (said || !question || (question.status !== "done" && question.status !== "failed")) return;
+      said = true;
+      stop?.();
+      const text = question.status === "done" ? question.answer : (question.error ?? "");
+      guideRef.current?.sayLine(text, () => {
+        if (staying) {
+          point?.forget();
+          controls.player.play();
+        } else point?.back();
+      });
+    };
+    stop = questions.subscribe(check);
+    check();
   };
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();

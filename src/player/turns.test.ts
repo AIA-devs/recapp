@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { beatLength, buildTimeline, type Beat, type Point, type Turn } from "../presentation.js";
 import { beatOf, TourError } from "../tour/show.js";
-import { handsFrom, turnFrom, turnTexts } from "../turns.js";
+import { handsFrom, questionMatches, turnFrom, turnTexts } from "../turns.js";
 import { forgottenTurns, placeMatches, resumeAfterTurn, turnAt, turnWindows, waitLeft } from "./turns.js";
 
 const TURN: Turn = { expect: "page", hint: "Click any ticket", wait: 8000, reacts: "You opened it yourself.", skip: 1, place: "/tickets/" };
@@ -62,4 +62,13 @@ test("show.json hands a turn only to a say beat, and checks it", () => {
   assert.equal(turnFrom({ expect: "ask", hint: "Ask", wait: -1, reacts: "Yes." }), null);
   assert.deepEqual(handsFrom({ signs: true, checklist: ["page", "ask", "page"] }), { signs: true, checklist: ["page", "ask"] });
   assert.deepEqual(turnTexts({ points, hands: { tried: { ask: "Good question." } } }), ["You opened it yourself.", "Good question."]);
+});
+
+test("a typed question gets the recorded answer only when it is about the suggested one", () => {
+  const words = ["top", "overdue", "wait"];
+  assert.equal(questionMatches("What does overdue mean here?", words), true);
+  assert.equal(questionMatches("Why is she waiting?", words), true);
+  assert.equal(questionMatches("How long did this take to build?", words), false);
+  assert.equal(questionMatches("Anything at all", undefined), true);
+  assert.deepEqual(turnTexts({ points: [], hands: { offline: "This page cannot answer that." } }), ["This page cannot answer that."]);
 });

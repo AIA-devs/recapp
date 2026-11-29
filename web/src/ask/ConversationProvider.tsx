@@ -11,6 +11,7 @@ import { visualOnScreen } from "../../../src/player/visual.js";
 import type { RecapView } from "../../../src/recap.js";
 import { eventsUrl, pointedUrl, questionsUrl } from "../api";
 import { turnHub } from "../player/turnHub";
+import { questionMatches } from "../../../src/turns.js";
 import { STATIC_BASE } from "../static/mode";
 import { useLive, type LiveControls } from "../live/LiveProvider";
 import { useReturnToShow, type ReturnToShow } from "../player/ReturnToShow";
@@ -393,7 +394,8 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
       if (!at) return { ok: false, status: null, error: "The show is loading." };
       if (!given) draft.current = at;
       controlsRef.current?.pointer.clear();
-      const armed = STATIC_BASE !== null ? turnHub.armed : null;
+      const ready = STATIC_BASE !== null ? turnHub.armed : null;
+      const armed = ready && (ready.change || questionMatches(text, ready.match)) ? ready : null;
       const turn = armed ? { turn: { answer: armed.answer, change: armed.change } } : {};
       let response: Response;
       try {

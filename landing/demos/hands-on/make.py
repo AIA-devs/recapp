@@ -25,6 +25,8 @@ DIAGRAM = [
     {"show": 0, "text": "Here's what happens behind the screen when you open the inbox."},
     {"show": 1, "text": "All the sorting happens in this one box."},
 ]
+OFFLINE = "That one needs the full agent, and this demo page doesn't run it. In your own project, I answer anything, from the whole thread. Try the suggested question."
+MATCH = ["top", "first", "overdue", "nadia", "refund", "sort", "urgent", "late", "wait", "1038", "priority", "above"]
 TRIED = {
     "page": "Yes, that's the real app. Click around as much as you like.",
     "open": "You went inside a diagram. Any box with a corner mark opens.",
@@ -53,7 +55,7 @@ def show(waits, quiet, hands):
         {"click": {"role": "link", "name": "Back to inbox"}, "text": "Back to the inbox,"},
         {"hover": {"css": ".overdue-badge"}, "text": "Look at the top row."},
         {"say": "Broken promises come first, with how long the customer has waited."},
-        {"say": "Now ask me something. Press the microphone, or type: why is this ticket on top?", "turn": turn("ask", "Ask me why this ticket is on top", waits[1], ASK, quiet, question="Why is this ticket on top?")},
+        {"say": "Now ask me something. Press the microphone, or type: why is this ticket on top?", "turn": turn("ask", "Ask me why this ticket is on top", waits[1], ASK, quiet, question="Why is this ticket on top?", match=MATCH)},
         {"say": ASK_SELF},
     ]
     points.append({"title": "Your turn: the real app", "beats": app})
@@ -69,7 +71,7 @@ def show(waits, quiet, hands):
     ]
     points.append({"title": "Your turn: a change", "beats": last + [{"say": "That's recapp.", "outro": True}]})
     out = dict(base)
-    out["hands"] = hands
+    out["hands"] = {**hands, "offline": OFFLINE}
     out["points"] = points
     return out
 
@@ -92,11 +94,11 @@ def short_show():
     ]})
     points.append({"title": "Your turn", "beats": [
         {"goto": "/", "text": "Back to your inbox."},
-        {"say": "Your turn. Everything here is live: click the app, ask me anything, or tell me what you'd change.", "turn": {"expect": "ask", "free": True, "hint": "Try any of these", "wait": 45000, "skip": 0, "reacts": ASK, "question": "Why is this ticket on top?", "change": "Make the overdue badge orange", "mark": "a.ticket-row"}},
+        {"say": "Your turn. Everything here is live: click the app, ask me anything, or tell me what you'd change.", "turn": {"expect": "ask", "free": True, "hint": "Try any of these", "wait": 45000, "skip": 0, "reacts": ASK, "question": "Why is this ticket on top?", "match": MATCH, "change": "Make the overdue badge orange", "mark": "a.ticket-row"}},
         {"say": "That's recapp.", "outro": True},
     ]})
     out = dict(base)
-    out["hands"] = {"signs": True, "checklist": ["page", "open", "ask", "change"], "tried": {**TRIED, "change": CHANGE}}
+    out["hands"] = {"signs": True, "checklist": ["page", "open", "ask", "change"], "tried": {**TRIED, "change": CHANGE}, "offline": OFFLINE}
     out["points"] = points
     return out
 

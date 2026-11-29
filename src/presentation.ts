@@ -16,6 +16,7 @@ export interface Turn {
   place?: string;
   node?: string;
   question?: string;
+  match?: string[];
   change?: string;
   mark?: string;
   free?: true;
@@ -26,6 +27,7 @@ export interface Hands {
   signs?: true;
   checklist?: TurnExpect[];
   tried?: Partial<Record<TurnExpect, string>>;
+  offline?: string;
 }
 
 export interface Beat {

@@ -103,7 +103,8 @@
       "open": "You went inside a diagram. Any box with a corner mark opens.",
       "ask": "Good question. I answer from the whole thread, and I show it on the app.",
       "change": "Noted. In your own project, that goes to the agent that built this."
-    }
+    },
+    "offline": "That one needs the full agent, and this demo page doesn't run it. In your own project, I answer anything, from the whole thread. Try the suggested question."
   },
   "points": [
     {
@@ -184,6 +185,20 @@
             "skip": 1,
             "reacts": "Good question. Nadia's refund is overdue: it's urgent, we promise an answer within an hour, and she has waited a day. Broken promises go on top.",
             "question": "Why is this ticket on top?",
+            "match": [
+              "top",
+              "first",
+              "overdue",
+              "nadia",
+              "refund",
+              "sort",
+              "urgent",
+              "late",
+              "wait",
+              "1038",
+              "priority",
+              "above"
+            ],
             "quiet": true
           }
         },

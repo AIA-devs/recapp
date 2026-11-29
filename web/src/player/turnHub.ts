@@ -5,6 +5,7 @@ export interface ArmedTurn {
   answer: string;
   change: boolean;
   question: string | null;
+  match?: string[];
 }
 
 export interface AskedInTurn {

@@ -87,7 +87,9 @@ export class StaticBackend {
     if (recap.id !== id) return null;
     const hub = new LocalHub();
     const changes = new StaticChanges({ publish: (sent) => hub.publish(sent), now: this.options.now });
+    const offline = recap.presentation?.hands?.offline;
     const questions = new StaticQuestions({
+      ...(offline ? { offline: { text: offline, line: () => this.ownLine(recap.id, offline) } } : {}),
       recap,
       fetch: this.options.fetch,
       objectUrl: this.options.objectUrl,
@@ -162,7 +164,7 @@ export class StaticBackend {
     const { text, at, spoken } = parseQuestion(body, kept.recap, ASK_TEXT_LIMIT);
     const turn = cannedTurn(body);
     if (turn) {
-      const speech = spoken === true ? await this.ownLine(kept, turn.answer) : null;
+      const speech = spoken === true ? await this.ownLine(kept.recap.id, turn.answer) : null;
       const question = kept.questions.answerNow(text, at, spoken === true, turn.answer, speech, turn.change);
       return json(201, { id: question.id });
     }
@@ -170,8 +172,8 @@ export class StaticBackend {
     return json(201, { id: question.id });
   }
 
-  private async ownLine(kept: Kept, text: string): Promise<SpokenPart | null> {
-    const response = await this.options.fetch(demoDataUrl(this.options.base, kept.recap.id, LINES_FILE), { cache: "no-store" }).catch(() => null);
+  private async ownLine(recapId: string, text: string): Promise<SpokenPart | null> {
+    const response = await this.options.fetch(demoDataUrl(this.options.base, recapId, LINES_FILE), { cache: "no-store" }).catch(() => null);
     const body = response?.ok ? ((await response.json().catch(() => null)) as { guide?: unknown } | null) : null;
     const lines = Array.isArray(body?.guide) ? (body.guide as Partial<SpokenPart>[]) : [];
     const line = lines.find((candidate) => candidate.text === text);

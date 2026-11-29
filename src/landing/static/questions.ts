@@ -44,6 +44,7 @@ export interface StaticQuestionsOptions {
   frame?(): LiveFrame | null;
   product?: string;
   now?(): Date;
+  offline?: { text: string; line(): Promise<SpokenPart | null> };
 }
 
 type Settled = { settled: true; error: string | null; page?: PageRequest };
@@ -140,6 +141,23 @@ export class StaticQuestions {
       error = short(failure instanceof Error ? failure.message : String(failure)) || CUT_SHORT;
     }
     if (error === null && question.answer.trim() === "") error = NO_ANSWER;
+    if (error !== null && this.options.offline && question.answer.trim() === "" && question.actions.length === 0) {
+      const { text } = this.options.offline;
+      const line = question.speech ? await this.options.offline.line().catch(() => null) : null;
+      this.silenced.delete(question.id);
+      question.answer = text;
+      this.options.publish({ event: "answer", data: { id: question.id, delta: text } });
+      if (line && question.speech) {
+        const index = question.speech.length;
+        question.speech.push(line);
+        this.options.publish({ event: "speech", data: { id: question.id, index, ...line } });
+      }
+      question.status = "done";
+      question.error = null;
+      if (question.speech) question.goOn = true;
+      this.publishQuestion(question);
+      return;
+    }
     this.silenced.delete(question.id);
     question.status = error === null ? "done" : "failed";
     question.error = error;
