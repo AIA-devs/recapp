@@ -1,0 +1,270 @@
+{
+  "updated": "2026-11-29 04:58 UTC",
+  "recommendation": "",
+  "directions": [
+    {
+      "slug": "chat-to-recap",
+      "name": "Chat to recap",
+      "port": 4871,
+      "branch": "demo/chat-to-recap",
+      "thesis": "Show where a recap comes from: a chat with Claude Code, a wall of text nobody reads, and /recapp as the next message.",
+      "variants": [
+        {
+          "letter": "A",
+          "id": "d2612931",
+          "tries": "The intro is a Claude Code terminal: the request, the agent at work, three pages of answer scrolling by, /recapp typed. Then one wait on the live app and a real stop at the end with three examples.",
+          "length": "1:44 + waits",
+          "voice": "real",
+          "score": "13/14",
+          "quote": "recapp replaces the long text report the AI writes at the end with a live, narrated tour of what was actually built.",
+          "status": "reviewed and fixed; builder done"
+        },
+        {
+          "letter": "B",
+          "id": "c2ffbd25",
+          "tries": "The same show with the chat drawn like the web interface (claude.ai/code): the request is a plain chat bubble.",
+          "length": "1:44 + waits",
+          "voice": "real",
+          "score": "",
+          "quote": "the request is a readable plain-English chat bubble",
+          "status": "builder done; its author's pick for the jury"
+        },
+        {
+          "letter": "C",
+          "id": "7b742bbb",
+          "tries": "The viewer starts it: the wall of text waits for a press on Run /recapp at about 6 s.",
+          "length": "2:00",
+          "voice": "draft",
+          "score": "",
+          "quote": "",
+          "status": "builder done; slowest to explain itself"
+        },
+        {
+          "letter": "D",
+          "id": "faa4b184",
+          "tries": "The shortest opening, about 10 s: three pages, or three minutes with me.",
+          "length": "1:58",
+          "voice": "draft",
+          "score": "",
+          "quote": "",
+          "status": "builder done; 'me' is never explained"
+        }
+      ]
+    },
+    {
+      "slug": "hands-on",
+      "name": "Hands on",
+      "port": 4872,
+      "branch": "demo/hands-on",
+      "thesis": "It is not a video: the show hands the viewer a turn, waits, and reacts to what they did.",
+      "variants": [
+        {
+          "letter": "A",
+          "id": "6861e210",
+          "tries": "Three turns: click a ticket, ask a question, open a box of the diagram, ask for a change. A Your turn card with a ring on the target; the show waits 8 s, then 6 s, reacts to what the viewer did, or does it itself and shows the same result.",
+          "length": "2:14",
+          "voice": "real",
+          "score": "13/14",
+          "quote": "When an AI that writes software finishes a job, recapp walks you through what it built, out loud, on the working app itself, instead of handing you a long text report.",
+          "status": "reviewed and fixed; builder done"
+        },
+        {
+          "letter": "B",
+          "id": "6abd0795",
+          "tries": "Invite and go on after 2 s: no card, no waiting, only the standing signs that the app is live.",
+          "length": "2:10",
+          "voice": "draft",
+          "score": "13/14 own test",
+          "quote": "I clicked a ticket at 29 seconds, that exact ticket opened, and the narrator said 'You opened that yourself.'",
+          "status": "builder done; a person would miss the 2 s window"
+        },
+        {
+          "letter": "C",
+          "id": "24378184",
+          "tries": "B plus a checklist Try it yourself: four things that tick off as the viewer does them.",
+          "length": "2:10",
+          "voice": "draft",
+          "score": "13/14 own test",
+          "quote": "",
+          "status": "builder done; the checklist covers the corner of the app"
+        },
+        {
+          "letter": "D",
+          "id": "3ca4a612",
+          "tries": "A show of about 90 s, then a free Your turn stage of 45 s with hints and a field.",
+          "length": "2:21",
+          "voice": "draft",
+          "score": "12/14 own test",
+          "quote": "",
+          "status": "builder done; a passive viewer watches an empty timer"
+        }
+      ]
+    },
+    {
+      "slug": "talk-to-it",
+      "name": "Talk to it",
+      "port": 4873,
+      "branch": "demo/talk-to-it",
+      "thesis": "Show the conversation itself: a staged viewer interrupts recapp with five kinds of requests, the way you talk to a senior developer.",
+      "variants": [
+        {
+          "letter": "A",
+          "id": "f264b99c",
+          "tries": "Maya, a second voice, cuts in five times: a question, a what-if done on the app, how it works inside, a change that turns the labels amber, a coffee. After her first question the microphone is handed to the viewer.",
+          "length": "2:05",
+          "voice": "real",
+          "score": "11/14 before the fixes, 13/14 own test after",
+          "quote": "recapp walks you through what an AI built for you by showing it running and letting you ask questions out loud, so you don't have to read the AI's long written report.",
+          "status": "reviewed and fixed; builder done"
+        },
+        {
+          "letter": "B",
+          "id": "6b7567d0",
+          "tries": "Maya types instead of speaking; her letters appear in the caption.",
+          "length": "about 2:19",
+          "voice": "draft",
+          "score": "",
+          "quote": "",
+          "status": "builder done"
+        },
+        {
+          "letter": "C",
+          "id": "9356e135",
+          "tries": "A short cut with three interruptions: the search, the change, the diagram.",
+          "length": "about 1:46",
+          "voice": "draft",
+          "score": "",
+          "quote": "",
+          "status": "builder done"
+        },
+        {
+          "letter": "D",
+          "id": "81912f42",
+          "tries": "No staged voice: the questions are chips the viewer presses; after 5 s a question asks itself.",
+          "length": "about 2:33",
+          "voice": "draft",
+          "score": "",
+          "quote": "",
+          "status": "builder done"
+        }
+      ]
+    },
+    {
+      "slug": "founder-report",
+      "name": "Founder's report",
+      "port": 4874,
+      "branch": "demo/founder-report",
+      "thesis": "For people who do not code: a report in outcomes, no server words, the audience said out loud.",
+      "variants": [
+        {
+          "letter": "A",
+          "id": "cd434c07",
+          "tries": "Maya cannot code. Her report in outcomes: asked, got, open; the live inbox by 0:24; the path of a double charge to its refund; a change card that goes to Claude Code; three prepared questions.",
+          "length": "2:04",
+          "voice": "real",
+          "score": "13/14",
+          "quote": "recapp shows you the finished thing working and walks you through it, and you can answer it back instead of reading the AI's long text report.",
+          "status": "reviewed and fixed (12/14 in its own test after the fixes); builder done"
+        },
+        {
+          "letter": "B",
+          "id": "103628e1",
+          "tries": "A plus a choice of role in the first 6 s: I build it, I design it, I run the business. Three cuts of one recap.",
+          "length": "2:04",
+          "voice": "real",
+          "score": "12/14 own test",
+          "quote": "",
+          "status": "builder done; one viewer did not know whether he had to choose"
+        },
+        {
+          "letter": "B2",
+          "id": "2163889b",
+          "tries": "The designer's cut behind the role choice: every new screen and state.",
+          "length": "2:07",
+          "voice": "draft",
+          "score": "",
+          "quote": "",
+          "status": "builder done"
+        },
+        {
+          "letter": "C",
+          "id": "5a3b8abf",
+          "tries": "The report is the first screen, and a click on a row opens its part of the show.",
+          "length": "2:28",
+          "voice": "draft",
+          "score": "11/14 own test",
+          "quote": "",
+          "status": "builder done"
+        }
+      ]
+    },
+    {
+      "slug": "ask-recapp",
+      "name": "Ask recapp",
+      "port": 4875,
+      "branch": "demo/ask-recapp",
+      "thesis": "recapp answers questions about itself: prepared answers as chips, shown on the app, and a stage for the pitch.",
+      "variants": [
+        {
+          "letter": "A",
+          "id": "668a5798",
+          "tries": "A show of 1:43, then eleven chips with prepared answers: Is this a video? How does it work? Who is it for? What does it cost? Each answer acts on the app or draws a real picture.",
+          "length": "1:43 + answers",
+          "voice": "real",
+          "score": "12/14",
+          "quote": "When an AI coding assistant finishes a job, you type /recapp and instead of a long written report it walks you through what it built, on the actual working app, talking out loud.",
+          "status": "reviewed blind (the hands-on part of the review was not finished); builder done"
+        },
+        {
+          "letter": "B",
+          "id": "7b3c1bc4",
+          "tries": "Pitch mode: no show, one stage that says Ask me anything about recapp, twelve large chips, the business questions included. Made for the projector.",
+          "length": "on demand",
+          "voice": "draft",
+          "score": "",
+          "quote": "",
+          "status": "builder done; goes into the final build with the real voice"
+        },
+        {
+          "letter": "C",
+          "id": "2450890d",
+          "tries": "The show is driven by a newcomer's questions, marked People ask: So what is this? Is it a video? Can I talk to it?",
+          "length": "2:04",
+          "voice": "draft",
+          "score": "12/14 own test",
+          "quote": "a command you type to your coding AI… shows you what it built on the actual app and talks you through it.",
+          "status": "builder done"
+        }
+      ]
+    },
+    {
+      "slug": "best-of",
+      "name": "Best of: the final candidate",
+      "port": 4876,
+      "branch": "demo/best-of",
+      "thesis": "All five branches merged into one player and one show: the chat with Claude Code, the report in outcomes, a turn on the live app, Maya's question and change, a diagram that opens, and a stop for questions with prepared answers.",
+      "variants": [
+        {
+          "letter": "★",
+          "id": "b3618249",
+          "tries": "The combined show: the chat with Claude Code and its wall of text, /recapp, a one-frame report, the live app at 0:26 with a turn (click any ticket), Maya asking aloud and the microphone handed to the viewer, a change that lands in the Changes list and turns the labels amber, a diagram with a turn to open a box, and a stop with six questions and prepared answers.",
+          "length": "2:42 untouched",
+          "voice": "real",
+          "score": "14/14 passive, 10/14 acting",
+          "quote": "When an AI coding assistant finishes a job and writes a long report nobody reads, you type one command and this turns the report into a short narrated show of what was actually built, live.",
+          "status": "reviewed; fixing the acting pass: the viewer's own typed question and change were refused where Maya's were accepted"
+        },
+        {
+          "letter": "P",
+          "id": "7b3c1bc4",
+          "tries": "Pitch stage for the projector: no show, Ask me anything about recapp, large chips with prepared answers, the business questions included.",
+          "length": "on demand",
+          "voice": "real",
+          "score": "",
+          "quote": "",
+          "status": "builder done; independent review running"
+        }
+      ]
+    }
+  ]
+}
