@@ -430,7 +430,7 @@ test("a viewer who cuts in rides on the beat it interrupts, chips ride on a say 
         { goto: "/a/", text: "Open a" },
         { say: "Here is a." },
         { viewer: "What happens if I search?", who: "Maya", after: 900, answer: [{ fill: { placeholder: "Search" }, value: "refund", text: "Search" }, { say: "Three tickets." }] },
-        { say: "Now you.", mic: true, chips: [{ viewer: "What was not tested?", answer: [{ say: "Two things." }] }] },
+        { say: "Now you.", mic: true, field: "Your turn", chips: [{ viewer: "What was not tested?", answer: [{ say: "Two things." }] }] },
       ],
     },
     { ...picture, beats: [{ show: 0, text: "A sends to B" }, { viewer: "How does it work?", goOn: true, answer: [{ point: ["a"], visual: 1 }, { say: "Like this." }] }] },
@@ -449,6 +449,8 @@ test("a viewer who cuts in rides on the beat it interrupts, chips ride on a say 
   assert.equal(tour.points[0]?.beats[2]?.offers?.[0]?.chip, true);
   assert.equal(tour.points[0]?.beats[2]?.offers?.[0]?.typed, true);
   assert.equal(tour.points[1]?.beats[0]?.viewer?.goOn, true);
+  assert.equal(tour.points[0]?.beats[2]?.field, "Your turn");
+  assert.throws(() => parseTour({ ...base, points: [{ ...page, beats: [{ say: "Hi.", field: "" }] }] }), /field must be/);
   assert.throws(() => parseTour({ ...base, points: [{ ...page, beats: [{ viewer: "Hi?", answer: [{ say: "Hi." }] }] }] }), /must follow the beat it interrupts/);
   assert.throws(() => parseTour({ ...base, points: [{ ...page, beats: [{ say: "Hi." }, { viewer: "Hi?", answer: [] }] }] }), /answer must list/);
   assert.throws(() => parseTour({ ...base, points: [{ ...page, beats: [{ say: "Hi." }, { viewer: "Hi?", answer: [{ panel: "elsewhere" }] }] }] }), /panel must be/);
@@ -457,5 +459,6 @@ test("a viewer who cuts in rides on the beat it interrupts, chips ride on a say 
   await runPipeline(recap, tourAdapter(tour, "copy"), tmpdir(), async () => {});
   assert.equal(recap.presentation?.points[0]?.beats[1]?.viewer?.text, "What happens if I search?");
   assert.equal(recap.presentation?.points[0]?.beats[2]?.offers?.length, 1);
+  assert.equal(recap.presentation?.points[0]?.beats[2]?.field, "Your turn");
   assert.equal(recap.presentation?.points[1]?.beats[0]?.viewer?.answer[0]?.kind, "point");
 });
