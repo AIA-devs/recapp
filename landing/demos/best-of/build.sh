@@ -28,7 +28,7 @@ tour() {
 [ -d "$shared" ] || { echo "The tour home with the voice cache is missing: $shared" >&2; exit 1; }
 
 tour best-of landing/demos/best-of/show.json "$voice"
-tour pitch landing/demos/best-of/pitch.json "$voice"
+RECAPP_NARRATION_MODEL=eleven_flash_v2_5 tour pitch landing/demos/best-of/pitch.json "$voice"
 
 also=()
 for name in pitch ask-b ask-a hands-on-a chat-a chat-b founder-a talk-a; do

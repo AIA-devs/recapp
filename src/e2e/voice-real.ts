@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { buildTimeline, type Presentation } from "../presentation.js";
 import type { Recap } from "../recap.js";
-import { elevenLabsKey } from "../voice/config.js";
+import { DEFAULT_NARRATION_MODEL, elevenLabsKey } from "../voice/config.js";
 import { DEFAULT_VOICE_ID } from "../voice/voices.js";
 import { CLI, ROOT } from "./paths.js";
 import { childEnv, freePort, runProcess, signalGroup, sleep, spawnOwned, untrackGroup } from "./processes.js";
@@ -83,7 +83,7 @@ export async function checkRealVoice(home: string, log: (line: string) => void):
     const recap = (await (await fetch(`${base}/api/recaps/${id}`)).json()) as Recap;
     const clip = recap.narration?.clips[0];
     if (recap.narration?.provider !== "elevenlabs") problems.push(`The narration was made by ${recap.narration?.provider ?? "nobody"} instead of ElevenLabs`);
-    if (recap.narration?.model !== "eleven_flash_v2_5") problems.push(`The narration used the model ${recap.narration?.model}`);
+    if (recap.narration?.model !== DEFAULT_NARRATION_MODEL) problems.push(`The narration used the model ${recap.narration?.model}`);
     if (recap.narration?.voiceId !== DEFAULT_VOICE_ID && !process.env.RECAPP_VOICE_ID) log(`voice: the narration is in ${recap.narration?.voiceId}, the voice chosen in this home`);
     if (!clip || !/\.mp3$/.test(clip.file) || clip.durationMs < 1000) problems.push(`The recording is ${JSON.stringify(clip ?? null)}`);
     if (clip) {

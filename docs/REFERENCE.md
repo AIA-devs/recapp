@@ -89,7 +89,8 @@ RECAPP speaks the narration with ElevenLabs and keeps every recording, so a sent
 | `ELEVENLABS_API_KEY` | the key file | The ElevenLabs key, read before `elevenlabs.key`. |
 | `RECAPP_VOICE` | not set | `off` turns the voice off, `fake` uses a tone of the right length instead of ElevenLabs, for tests. |
 | `RECAPP_VOICE_ID` | the chosen voice | An ElevenLabs voice id that wins over the choice in the page. |
-| `RECAPP_VOICE_MODEL` | `eleven_flash_v2_5` | The model that speaks. |
+| `RECAPP_VOICE_MODEL` | `eleven_flash_v2_5` | The model that speaks the answers and the short lines said around them: the fast one. |
+| `RECAPP_NARRATION_MODEL` | `eleven_v4` | The model that speaks the narration of the show, which is recorded while the recap is prepared: the strongest one, at twice the credits per character. |
 | `RECAPP_TRANSCRIBE_MODEL` | `scribe_v3` | The model that turns spoken questions into text. |
 | `RECAPP_VOICE_ANSWER_CHARS` | `1500` | How many characters of one answer are spoken at most. It can only be lowered. |
 | `RECAPP_VOICE_DEBUG` | not set | `1` keeps the last ten recordings of the viewer's speech, each with its transcript, the language and the expected words that were sent, in `voice/heard/` in the RECAPP home, so a wrong transcript can be examined. Off by default: nothing the viewer says is kept. |

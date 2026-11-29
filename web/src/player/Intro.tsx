@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { INTRO_FADE_MS, type IntroPiece, type IntroView } from "../../../src/player/intro.js";
 import type { LoadingView } from "../../../src/player/loading.js";
@@ -28,7 +28,7 @@ export function only(action: () => void) {
   };
 }
 
-export function IntroScreen({ view, loading, paused = false, onToggle, onSkip }: { view: IntroView; loading: LoadingView | null; paused?: boolean; onToggle: () => void; onSkip: () => void }) {
+export function IntroScreen({ view, loading, paused = false, side = null, onToggle, onSkip }: { view: IntroView; loading: LoadingView | null; paused?: boolean; side?: ReactNode; onToggle: () => void; onSkip: () => void }) {
   const last = useRef(view);
   if (view.shown) last.current = view;
   const [wasShown, setWasShown] = useState(view.shown);
@@ -46,7 +46,7 @@ export function IntroScreen({ view, loading, paused = false, onToggle, onSkip }:
   const shown = view.shown ? view : last.current;
 
   return createPortal(
-    <section className="intro" data-testid="intro" data-leaving={leaving || undefined} data-centre={shown.centre ?? undefined} aria-label="Intro" onClick={onToggle}>
+    <section className="intro" data-testid="intro" data-leaving={leaving || undefined} data-centre={shown.centre ?? undefined} data-side={(shown.side && shown.typing) || undefined} aria-label="Intro" onClick={onToggle}>
       {shown.centre === "loading" && (
         <div className="intro-centre" data-testid="intro-loading" role="status">
           <span className="spinner" aria-hidden="true" />
@@ -79,6 +79,7 @@ export function IntroScreen({ view, loading, paused = false, onToggle, onSkip }:
           ))}
         </p>
       )}
+      {shown.side && shown.typing && <div className="intro-side">{side}</div>}
       {paused && shown.typing && <PausedSign />}
       {shown.skipTo !== null && (
         <button type="button" className="intro-skip" data-testid="intro-skip" onMouseDown={keepFocus} onClick={only(onSkip)}>

@@ -181,7 +181,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
 
   const introScreen = (
     <>
-      <IntroScreen view={introView} loading={controls ? loadingView(controls.images, controls.recordings) : null} paused={begun && state.status === "paused"} onToggle={() => toggleShow.current()} onSkip={skipIntro} />
+      <IntroScreen view={introView} loading={controls ? loadingView(controls.images, controls.recordings) : null} paused={begun && state.status === "paused"} side={chatIntro && chatView.shown ? <ChatIntro scene={chatIntro.scene} view={chatView} onRun={() => jumpTo(chatView.runAt)} /> : null} onToggle={() => toggleShow.current()} onSkip={skipIntro} />
       {introView.shown && <RolePicker pick={roles.pick} onRole={roles.choose} />}
     </>
   );
@@ -276,7 +276,6 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             </div>
             {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
             {state.status !== "loading" && !ended && <TurnLayer hands={hands} onPage={layout === "browser"} />}
-            {chatIntro && chatView.shown && !onLive && <ChatIntro scene={chatIntro.scene} view={chatView} paused={begun && state.status === "paused"} onToggle={() => toggleShow.current()} onSkip={() => jumpTo(chatView.skipTo)} onRun={() => jumpTo(chatView.runAt)} />}
             {tag !== null && <StageTag text={tag} />}
             <ShowWait show={controls.show} player={player} state={state} away={onLive} onDiagram={frame.layout === "diagram"} lifted={answers.length > 0} />
             {beatNow?.asked && !onLive && state.status === "playing" && dock === "hidden" && <AskedBubble text={beatNow.text} share={frame.progress} />}

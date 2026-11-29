@@ -47,6 +47,7 @@ export interface IntroView {
   lines: IntroLine[];
   text: string;
   skipTo: number | null;
+  side?: true;
 }
 
 export const NO_INTRO: IntroView = { shown: false, centre: null, typing: false, lines: [], text: "", skipTo: null };
@@ -90,7 +91,7 @@ export function introOf(show: Show): Intro | null {
   show.timeline.segments.forEach((segment, segmentIndex) => {
     if (segment.pointIndex !== pointIndex || segment.kind !== "say") return;
     const cues = show.cues.filter((cue) => cue.segmentIndex === segmentIndex && !cue.acting);
-    const tokens = cues.flatMap(cueTokens);
+    const tokens = slashed(cues.flatMap(cueTokens));
     if (tokens.length > 0) lines.push({ muted: point.beats[segment.beatIndex]?.muted === true || point.beats[segment.beatIndex]?.asked === true, tokens });
   });
   return {
@@ -102,6 +103,20 @@ export function introOf(show: Show): Intro | null {
     lines,
     ...(point.chat ? { chat: true as const } : {}),
   };
+}
+
+function slashed(tokens: TimedToken[]): TimedToken[] {
+  const merged: TimedToken[] = [];
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index];
+    const next = tokens[index + 1];
+    if (!token) continue;
+    if (next && token.text.toLowerCase() === "slash" && /^\p{L}/u.test(next.text)) {
+      merged.push({ ...token, text: `/${next.text}` });
+      index++;
+    } else merged.push(token);
+  }
+  return merged;
 }
 
 export function introPieces(text: string): IntroPiece[] {
@@ -116,8 +131,9 @@ export function introAt(intro: Intro | null, time: number, start: IntroStart): I
   const centre: IntroCentre = start.loading ? "loading" : start.started ? null : "play";
   const skipTo = start.loading ? null : intro.next;
   if (centre !== null) return { shown: true, centre, typing: false, lines: [], text: "", skipTo };
-  if (intro.chat) return NO_INTRO;
-  return { shown: true, centre, typing: true, ...typedLines(intro.lines, time), skipTo };
+  const typed = typedLines(intro.lines, time);
+  if (!intro.chat) return { shown: true, centre, typing: true, ...typed, skipTo };
+  return { shown: true, centre, typing: true, lines: typed.lines.filter((line) => line.caret), text: typed.text, skipTo, side: true };
 }
 
 export function typedLines(sources: IntroSource[], time: number): { lines: IntroLine[]; text: string } {

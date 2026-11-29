@@ -16,7 +16,7 @@ import { keptOwnLines, guideTexts } from "../voice/own.js";
 import { turnTexts } from "../turns.js";
 import { STAGED_FILE, stagedQuestions, stagedTexts } from "../staged.js";
 import { spoken } from "../voice/cache.js";
-import { DEFAULT_TRANSCRIBE_MODEL, elevenLabsKey, voiceProvider } from "../voice/config.js";
+import { DEFAULT_TRANSCRIBE_MODEL, elevenLabsKey, speechModel, voiceProvider } from "../voice/config.js";
 import { elevenLabs } from "../voice/elevenlabs.js";
 import { fakeVoice } from "../voice/fake.js";
 import type { VoiceProvider } from "../voice/types.js";
@@ -67,8 +67,8 @@ async function stagedSpeakers(recap: Recap, home: string, env: NodeJS.ProcessEnv
   const narration = speakerOf(recap);
   if (!narration || (recap.narration?.clips.length ?? 0) === 0) return null;
   const agent = await voiceProvider(narration.name === "fake" ? { ...env, RECAPP_VOICE: "fake" } : env, home);
-  if (!agent || agent.name !== narration.name || agent.model !== narration.model || agent.voiceId !== narration.voiceId) {
-    throw new SiteError(`The staged conversation must be spoken by the voice of the show (${narration.name}, ${narration.model}, ${narration.voiceId}), but the voice set up now is ${agent ? `${agent.name}, ${agent.model}, ${agent.voiceId}` : "none"}. Set RECAPP_VOICE${narration.name === "fake" ? "=fake" : ""} to match the narration.`);
+  if (!agent || agent.name !== narration.name || agent.voiceId !== narration.voiceId) {
+    throw new SiteError(`The staged conversation must be spoken by the voice of the show (${narration.name}, ${narration.voiceId}), but the voice set up now is ${agent ? `${agent.name}, ${agent.voiceId}` : "none"}. Set RECAPP_VOICE${narration.name === "fake" ? "=fake" : ""} to match the narration.`);
   }
   if (agent.name === "fake") return { agent, viewer: fakeVoice(env, VIEWER_VOICE_ID) };
   const key = await elevenLabsKey(env, home);
@@ -241,10 +241,15 @@ function speakerOf(recap: Recap): Speaker | null {
   return narration ? { name: narration.provider, model: narration.model, voiceId: narration.voiceId } : null;
 }
 
+function ownSpeakerOf(recap: Recap): Speaker | null {
+  const speaker = speakerOf(recap);
+  return speaker && speaker.name !== "fake" ? { ...speaker, model: speechModel() } : speaker;
+}
+
 async function bridgeLines(home: string, recap: Recap): Promise<SpokenPart[]> {
   const kept = bridgeKept(recap);
   if (kept) return kept.lines;
-  const provider = speakerOf(recap);
+  const provider = ownSpeakerOf(recap);
   if (!provider || !bridgeSpoken(recap)) return [];
   const lines: SpokenPart[] = [];
   for (const text of BRIDGE_LINES) {
@@ -261,7 +266,7 @@ export interface OwnLines {
 }
 
 export async function ownLines(home: string, recap: Recap): Promise<OwnLines> {
-  const provider = speakerOf(recap);
+  const provider = ownSpeakerOf(recap);
   const found: OwnLines = { guide: [], missing: [] };
   if (!provider || (recap.narration?.clips.length ?? 0) === 0) return found;
   const take = async (texts: readonly string[], into: SpokenPart[]) => {

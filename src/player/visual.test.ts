@@ -416,6 +416,12 @@ test("an element that cannot be entered is pointed at, and one inside a closed n
   assert.deepEqual(many.calls, ['point api,mail {"zoom":true}']);
 });
 
+test("a part the viewer opened is closed when asked, back to the whole picture", () => {
+  const library = openingViz(["api", "mail"], ["api"], { api: ["limit"] });
+  assert.deepEqual(pointWith(library.viz, { serial: 1, pointIndex: 1, ids: ["api"], text: "", close: true }, false), { drawn: true, applied: ["api"], skipped: [] });
+  assert.deepEqual(library.calls, ["clearPoint", "open null"]);
+});
+
 test("a library without open points as before", () => {
   const old = fakeViz(["api"]);
   assert.deepEqual(pointWith(old.viz, { serial: 1, pointIndex: 1, ids: ["limit"], text: "", within: "api" }, false), { drawn: true, applied: [], skipped: [{ id: "limit", reason: "hidden" }] });

@@ -1,13 +1,13 @@
 import { buildTimeline, type Presentation } from "../presentation.js";
 import type { Narration, NarrationClip, Recap } from "../recap.js";
 import { spoken } from "../voice/cache.js";
-import { voiceProvider } from "../voice/config.js";
+import { voiceProvider, narrationProvider } from "../voice/config.js";
 import { recordAllOwnLines } from "../voice/own.js";
 import type { VoiceProvider } from "../voice/types.js";
 import type { Stage } from "./index.js";
 
 export const MAX_NARRATION_CHARACTERS = 12_000;
-const AT_ONCE = 4;
+const AT_ONCE = 2;
 
 const LANGUAGES: Record<string, string> = {
   english: "en",
@@ -165,7 +165,7 @@ export interface VoiceOptions {
 export async function addNarration(recap: Recap, options: VoiceOptions = {}): Promise<string> {
   const presentation = recap.presentation;
   if (!presentation || !recap.timeline) throw new Error("There is no show to narrate");
-  const provider = options.provider === undefined ? await voiceProvider() : options.provider;
+  const provider = options.provider === undefined ? await narrationProvider() : options.provider;
   if (!provider) {
     recap.narration ??= null;
     return "No voice is set up, so the show plays with captions only. Put an ElevenLabs key into elevenlabs.key in the RECAPP home or into ELEVENLABS_API_KEY";
@@ -178,7 +178,8 @@ export async function addNarration(recap: Recap, options: VoiceOptions = {}): Pr
     });
     recap.narration = result.narration;
     recap.timeline = buildTimeline(presentation, recap.snapshots, recap.failures, result.narration.clips);
-    const own = await recordAllOwnLines(recap, provider, { home: options.home, signal: options.signal }).catch((error: unknown) => {
+    const light = options.provider === undefined ? ((await voiceProvider()) ?? provider) : provider;
+    const own = await recordAllOwnLines(recap, light, { home: options.home, signal: options.signal }).catch((error: unknown) => {
       if (options.signal?.aborted) throw error;
       return message(error);
     });

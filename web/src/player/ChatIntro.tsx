@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "rea
 import type { ChatView } from "../../../src/player/chat.js";
 import type { ChatScene } from "../../../src/presentation.js";
 import { keepFocus } from "./focus";
-import { only, PausedSign } from "./Intro";
+import { only } from "./Intro";
 import "./chat.css";
 
 const ANSWER_LEAD = 0.42;
@@ -74,7 +74,7 @@ function toolParts(line: string): { name: string; rest: string } {
   return found ? { name: found[1] ?? line, rest: found[2] ?? "" } : { name: line, rest: "" };
 }
 
-export function ChatIntro({ scene, view, paused = false, onToggle, onSkip, onRun }: { scene: ChatScene; view: ChatView; paused?: boolean; onToggle?: () => void; onSkip: () => void; onRun: () => void }) {
+export function ChatIntro({ scene, view, onRun }: { scene: ChatScene; view: ChatView; onRun: () => void }) {
   const log = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const answer = useRef<HTMLDivElement>(null);
@@ -109,7 +109,7 @@ export function ChatIntro({ scene, view, paused = false, onToggle, onSkip, onRun
   const tools = scene.work.slice(0, view.tools);
 
   return (
-    <div className="chat" data-testid="chat-intro" data-look={scene.look} data-leaving={view.leave > 0 || undefined} style={style} onClick={onToggle}>
+    <div className="chat" data-testid="chat-intro" data-look={scene.look} data-leaving={view.leave > 0 || undefined} style={style}>
       <div className="chat-window">
         <header className="chat-head">
           {terminal && <span className="chat-dots" aria-hidden="true"><i /><i /><i /></span>}
@@ -206,12 +206,6 @@ export function ChatIntro({ scene, view, paused = false, onToggle, onSkip, onRun
           </div>
         </div>
       </div>
-      {paused && <PausedSign />}
-      {view.skipTo !== null && (
-        <button type="button" className="chat-skip" data-testid="chat-skip" onMouseDown={keepFocus} onClick={only(onSkip)}>
-          Skip intro
-        </button>
-      )}
     </div>
   );
 }

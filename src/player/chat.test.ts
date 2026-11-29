@@ -52,11 +52,15 @@ test("the worked time is read from the scene and shown as a running clock", () =
   assert.equal(clockText(3900), "1h 5m");
 });
 
-test("the chat intro replaces the typed intro once the show has started, but keeps Play before it", () => {
+test("the chat intro types one sentence at a time beside the chat once the show has started, and keeps Play before it", () => {
   const show = chatShow(FULL);
   const intro = introOf(show);
-  assert.equal(introAt(intro, 100, { loading: false, started: true }), NO_INTRO);
+  const typed = introAt(intro, 100, { loading: false, started: true });
+  assert.equal(typed.side, true);
+  assert.equal(typed.typing, true);
+  assert.equal(typed.lines.length, 1);
   assert.equal(introAt(intro, 0, { loading: false, started: false }).centre, "play");
+  assert.equal(introAt(intro, 0, { loading: false, started: false }).side, undefined);
 });
 
 test("the request is typed, then sent, then the work lines come one by one under a running clock", () => {
