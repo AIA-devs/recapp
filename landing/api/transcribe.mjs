@@ -331,6 +331,7 @@ var handlers = new Map([
 			"Ask for a change",
 			"A picture you can open",
 			"Your turn",
+			"What was never tested?",
 			"Is this a video?",
 			"How does it work?",
 			"Who is it for?",

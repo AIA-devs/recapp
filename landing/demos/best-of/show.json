@@ -645,22 +645,22 @@
       ]
     },
     {
-      "title": "Why is one request only partly done?",
-      "ask": "Why is one request only partly done?",
+      "title": "What was never tested?",
+      "ask": "What was never tested?",
       "also": [
+        "why is one request only partly done",
         "why partly done",
-        "why is it partly done",
         "what is still open",
         "what was not tested",
-        "what was never tested",
         "what did it not test",
-        "why only partly done",
-        "what is the gap"
+        "what is the gap",
+        "which case was never tested",
+        "what is not done"
       ],
       "beats": [
         {
           "goto": "/",
-          "text": "Because of one case. Catching late replies works: look at the red marks."
+          "text": "One case. Catching late replies works: look at the red marks."
         },
         {
           "click": {
