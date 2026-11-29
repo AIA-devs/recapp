@@ -19,6 +19,11 @@ export interface Beat {
   mic?: true;
 }
 
+export interface Role {
+  label: string;
+  demo: string | null;
+}
+
 export interface Visual {
   kind: "none" | "mermaid";
   source: string;
@@ -44,6 +49,7 @@ export interface Point {
   template?: string;
   scene?: PointScene | null;
   intro?: true;
+  roles?: Role[];
 }
 
 export interface Presentation {

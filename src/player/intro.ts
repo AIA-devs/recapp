@@ -1,8 +1,10 @@
+import type { Role } from "../presentation.js";
 import { frameAt, type Show, type ShowCue } from "./frame.js";
 import { swapTime } from "./timeline.js";
 import { spokenCount, tokensOf, type TimedToken } from "./words.js";
 
 export const INTRO_FADE_MS = 600;
+export const ROLE_PICK_MS = 6000;
 
 const MARKED = /\b(recapp)\b/i;
 
@@ -18,6 +20,12 @@ export interface Intro {
   reveal: number;
   next: number | null;
   lines: IntroSource[];
+  roles?: Role[];
+}
+
+export interface RolePick {
+  roles: Role[];
+  share: number;
 }
 
 export type IntroCentre = "loading" | "play" | null;
@@ -99,7 +107,15 @@ export function introOf(show: Show): Intro | null {
     reveal: following ? revealOf(show, following.start, following.end) : range.end,
     next: following ? following.start : null,
     lines,
+    ...(point.roles && point.roles.length > 1 ? { roles: point.roles } : {}),
   };
+}
+
+export function rolesAt(intro: Intro | null, time: number, start: IntroStart): RolePick | null {
+  if (!intro?.roles || start.loading || time < intro.start) return null;
+  const share = (time - intro.start) / ROLE_PICK_MS;
+  if (share >= 1) return null;
+  return { roles: intro.roles, share: start.started ? share : 0 };
 }
 
 export function introPieces(text: string): IntroPiece[] {

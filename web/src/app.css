@@ -862,6 +862,65 @@ pre {
   color: var(--color-ink);
 }
 
+.intro-roles {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--space-intro-skip) + var(--space-10));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-intro));
+  transform: translateX(-50%);
+}
+
+.intro-roles-ask {
+  color: var(--color-intro-muted);
+  font-size: var(--text-intro-skip);
+  font-weight: var(--weight-medium);
+}
+
+.intro-roles-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-5);
+}
+
+.intro-role {
+  --pick: 0;
+  position: relative;
+  overflow: hidden;
+  padding: 14px 24px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-intro);
+  color: var(--color-ink);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  transition: border-color var(--motion-fast);
+}
+
+.intro-role:hover {
+  border-color: var(--color-mark);
+}
+
+.intro-role span {
+  position: relative;
+}
+
+.intro-role[data-default] {
+  border-color: var(--color-mark);
+  background: linear-gradient(to right, var(--color-mark) calc(var(--pick) * 100%), transparent calc(var(--pick) * 100%));
+}
+
+.intro-role[data-default] span {
+  mix-blend-mode: difference;
+  color: var(--color-mark);
+}
+
 @media (max-width: 720px) {
   .intro-text {
     padding: 0 var(--space-intro-narrow);
@@ -870,6 +929,16 @@ pre {
   .intro-skip {
     right: var(--space-intro-narrow);
     bottom: var(--space-7);
+  }
+
+  .intro-roles {
+    bottom: var(--space-10);
+    max-width: calc(100% - 2 * var(--space-intro-narrow));
+  }
+
+  .intro-role {
+    padding: 10px 16px;
+    font-size: var(--text-base);
   }
 }
 

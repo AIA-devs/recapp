@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { UserRequest } from "../agents/types.js";
 import type { BriefAnswer } from "../pipeline/brief.js";
-import type { ActionName, Beat, FindBy, SceneVisual, ShowAnswer } from "../presentation.js";
+import type { ActionName, Beat, FindBy, Role, SceneVisual, ShowAnswer } from "../presentation.js";
 import type { Brief } from "../recap.js";
 
 export interface TourProduct {
@@ -15,6 +15,7 @@ export interface TourPoint {
   beats: Beat[];
   visual: SceneVisual | null;
   intro?: true;
+  roles?: Role[];
 }
 
 export type TourBrief = Omit<Brief, "run" | "demo"> & { install: string; notes: string };
@@ -32,6 +33,7 @@ export class TourError extends Error {}
 
 const ACTIONS: readonly ActionName[] = ["goto", "click", "fill", "press", "select", "hover"];
 const TARGETS: readonly Exclude<FindBy, "">[] = ["role", "label", "text", "placeholder", "css"];
+const RECAP_ID = /^[a-f0-9]{8}$/;
 const STATUSES = new Set(["done", "done_differently", "partly_done", "not_done", "not_verified"]);
 
 type Raw = Record<string, unknown>;
@@ -105,6 +107,18 @@ function visualOf(raw: unknown, where: string): SceneVisual | null {
   };
 }
 
+function rolesOf(raw: unknown, where: string): Role[] {
+  const roles = list(raw, where).map((value, index) => {
+    const role = record(value, `${where}[${index}]`);
+    const demo = role.demo ?? null;
+    if (demo !== null && (typeof demo !== "string" || !RECAP_ID.test(demo))) throw new TourError(`${where}[${index}].demo must be the 8-character id of another recap, or null for this show`);
+    return { label: text(role.label, `${where}[${index}].label`), demo: demo as string | null };
+  });
+  if (roles.length < 2) throw new TourError(`${where} must offer at least two roles`);
+  if (roles.filter((role) => role.demo === null).length !== 1) throw new TourError(`${where} must have exactly one role with "demo": null, the one this show plays`);
+  return roles;
+}
+
 function pointOf(raw: unknown, index: number): TourPoint {
   const where = `points[${index}]`;
   const point = record(raw, where);
@@ -120,6 +134,7 @@ function pointOf(raw: unknown, index: number): TourPoint {
     const after = beats.findIndex((beat, at) => at > outro && !beat.outro);
     if (after >= 0) throw new TourError(`${where}.beats[${after}] follows the outro, but the outro must be the last beats of the show`);
   }
+  if (point.roles !== undefined && point.intro !== true) throw new TourError(`${where}.roles can only be offered by the intro`);
   if (point.intro === undefined || point.intro === false) {
     if (muted >= 0) throw new TourError(`${where}.beats[${muted}] is muted, but only the lines of an intro can be`);
     return { title, beats, visual };
@@ -129,7 +144,7 @@ function pointOf(raw: unknown, index: number): TourPoint {
   if (visual) throw new TourError(`${where} is an intro, which is spoken over a black screen, so it cannot have a visual`);
   const other = beats.findIndex((beat) => beat.kind !== "say");
   if (other >= 0) throw new TourError(`${where}.beats[${other}] is not a "say" beat, but an intro only speaks: give it "say" beats alone`);
-  return { title, beats, visual, intro: true };
+  return { title, beats, visual, intro: true, ...(point.roles === undefined ? {} : { roles: rolesOf(point.roles, `${where}.roles`) }) };
 }
 
 function briefOf(raw: unknown): TourBrief {
@@ -218,6 +233,7 @@ export function showAnswer(tour: Tour): ShowAnswer {
       visual: { kind: "none", source: "", caption: "" },
       template: point.visual?.template ?? "",
       ...(point.intro ? { intro: true as const } : {}),
+      ...(point.roles ? { roles: point.roles.map((role) => ({ ...role })) } : {}),
     })),
     visuals: tour.points.flatMap((point, index) =>
       point.visual ? [{ point: index + 1, template: point.visual.template, data: point.visual.data, steps: point.visual.steps, beats: point.beats.map((beat) => ({ ...beat, step: beat.step ?? 0 })) }] : [],

@@ -57,11 +57,15 @@ export interface EmbedStart {
   play(): void;
 }
 
-export function useEmbedStart(embed: boolean, player: PlayerController | null, status: PlayerStatus): EmbedStart {
+export function autoplayAsked(search: string = typeof window === "undefined" ? "" : window.location.search): boolean {
+  return new URLSearchParams(search).get("autoplay") === "1";
+}
+
+export function useEmbedStart(embed: boolean, player: PlayerController | null, status: PlayerStatus, autoplay = false): EmbedStart {
   const [fresh, setFresh] = useState(embed);
   const freshRef = useRef(fresh);
   freshRef.current = fresh;
-  const wanted = useRef(false);
+  const wanted = useRef(embed && autoplay);
   const busy = useRef(false);
   const playerRef = useRef(player);
   playerRef.current = player;

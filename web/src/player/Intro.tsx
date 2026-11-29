@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import type { Role } from "../../../src/presentation.js";
 import { createPortal } from "react-dom";
-import { INTRO_FADE_MS, type IntroPiece, type IntroView } from "../../../src/player/intro.js";
+import { INTRO_FADE_MS, type IntroPiece, type IntroView, type RolePick } from "../../../src/player/intro.js";
 import type { LoadingView } from "../../../src/player/loading.js";
 import { percent } from "../format";
 import { keepFocus } from "./focus";
@@ -28,7 +29,31 @@ export function only(action: () => void) {
   };
 }
 
-export function IntroScreen({ view, loading, onToggle, onSkip }: { view: IntroView; loading: LoadingView | null; onToggle: () => void; onSkip: () => void }) {
+function RolePicker({ pick, onRole }: { pick: RolePick; onRole: (role: Role) => void }) {
+  return (
+    <div className="intro-roles" data-testid="intro-roles" role="group" aria-label="Who's watching?" onClick={(event) => event.stopPropagation()}>
+      <span className="intro-roles-ask">Who's watching?</span>
+      <div className="intro-roles-list">
+        {pick.roles.map((role) => (
+          <button
+            key={role.label}
+            type="button"
+            className="intro-role"
+            data-testid="intro-role"
+            data-default={role.demo === null || undefined}
+            style={role.demo === null ? ({ "--pick": pick.share } as CSSProperties) : undefined}
+            onMouseDown={keepFocus}
+            onClick={only(() => onRole(role))}
+          >
+            <span>{role.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function IntroScreen({ view, loading, onToggle, onSkip, pick = null, onRole }: { view: IntroView; loading: LoadingView | null; onToggle: () => void; onSkip: () => void; pick?: RolePick | null; onRole?: (role: Role) => void }) {
   const last = useRef(view);
   if (view.shown) last.current = view;
   const [wasShown, setWasShown] = useState(view.shown);
@@ -79,6 +104,7 @@ export function IntroScreen({ view, loading, onToggle, onSkip }: { view: IntroVi
           ))}
         </p>
       )}
+      {pick && onRole && view.shown && <RolePicker pick={pick} onRole={onRole} />}
       {shown.skipTo !== null && (
         <button type="button" className="intro-skip" data-testid="intro-skip" onMouseDown={keepFocus} onClick={only(onSkip)}>
           Skip intro

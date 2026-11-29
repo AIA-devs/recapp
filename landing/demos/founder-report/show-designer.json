@@ -1,0 +1,453 @@
+{
+  "language": "English",
+  "requests": [
+    "Hi! I run support at Hollow Oak Coffee, and I don't code, so please keep it simple for me. Our inbox has twenty-something tickets and it grows every week, and I scroll forever to find one. I want to find any ticket by typing anything I remember: the customer's name or email, the subject, or a word they wrote. Let me see open, waiting and solved tickets separately, with how many are in each, and only the urgent ones when I need to. If I send a teammate a link, they should see exactly what I'm looking at. If nothing matches, tell me and let me clear it. Please check it really works before you tell me it's done.",
+    "Thank you, that's much better. Next: nobody knows whose ticket is whose, so some get answered twice and some never. Let us give each ticket to someone on the team or leave it with nobody, show in the list who has each one, and give me quick views of my tickets and of tickets nobody has, with counts. Only people on the team can get a ticket. Tickets someone already answered should start with whoever answered last.",
+    "Last one. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. Right now nobody notices when we break that promise. Show me which tickets are late and how long the customer has been waiting, put them at the top, and let me see only the late ones with a count. Once we reply, the mark should go away by itself."
+  ],
+  "knowledge": [
+    "landing/demos/founder-report/knowledge.md"
+  ],
+  "product": {
+    "start": "cd landing/demos/support-inbox/app && node reset.js && HOST=127.0.0.1 node server.js",
+    "url": "http://127.0.0.1:4860/",
+    "portEnv": "PORT"
+  },
+  "brief": {
+    "title": "Designer's cut: the new screens and states of the Hollow Oak inbox",
+    "summary": "The inbox now finds any ticket by name, email, subject or anything written in it, with open, pending and solved tabs that count, an urgency filter and links that keep what you see. Every ticket can be given to someone on the team, with My tickets and Unassigned views. Tickets that broke the answer-time promise are marked with how long the customer has waited and go to the top. The agent checked everything through the app's API but never opened a page; recapp ran it in a real browser. Nothing is committed.",
+    "items": [
+      {
+        "request": "Find any ticket by name, email, subject or anything written in it; open, pending and solved tabs with counts; only urgent ones when needed; a link a teammate can open to see the same; a way out when nothing matches.",
+        "status": "done",
+        "result": "A search box and an urgency dropdown above the list, with All, Open, Pending and Solved tabs that count what they would show. The search and the filters are kept in the link, so a teammate sees exactly the same list, and reloading or going back keeps it. When nothing matches, the list says so and offers Clear filters.",
+        "evidence": "Checked by the agent through the app's API on the 24 sample tickets: 11 open, 6 pending, 7 solved; searching refund gave 3 tickets, 2 open and 1 solved; a name in any case, the urgency filter, an empty result and a bad value were checked too. No page was opened by the agent; recapp opened it."
+      },
+      {
+        "request": "Give each ticket to someone on the team or to nobody; show who has each one in the list; views of my tickets and of tickets nobody has, with counts; only people on the team; answered tickets start with whoever answered last.",
+        "status": "done",
+        "result": "The ticket page has an Assignee choice that saves at once and says Saved. The inbox has an Owner column with initials and All tickets, Mine and Unassigned views with counts. Anyone who is not on the team is refused. Tickets start with whoever on the team answered last; the rest start with nobody.",
+        "evidence": "Checked through the app's API: 3 tickets were Maya's and 10 had no owner at the start; giving a ticket to Maya worked, and names not on the team were refused. A test found a bug where taking a ticket away from someone was undone on the next load; it was fixed and checked again."
+      },
+      {
+        "request": "Show which tickets broke the promise (urgent 1 hour, high 4 hours, normal a day, low two days) and how long the customer has waited; put them at the top; a view of only the late ones with a count; the mark goes away once we reply.",
+        "status": "done",
+        "result": "A ticket is late when it is open, the customer wrote last, and they have waited longer than the promise for its urgency. Late tickets go to the top, longest wait first, with a red mark such as 'Overdue · waiting 6 h'. An Overdue button shows only them, with a count. A reply removes the mark by itself.",
+        "evidence": "Checked through the app's API on the sample tickets: exactly 5 were late, each checked by hand; a reply to one cleared it and the count went from 5 to 4. Not checked: a ticket exactly at its limit, and a low-urgency ticket going late. The marks do not refresh while the page stays open: reload to see new ones."
+      }
+    ],
+    "decisions": [
+      {
+        "decision": "The promise clock counts every hour, nights and weekends included.",
+        "reason": "Nothing was said about business hours. A message on Friday at 11 pm is late by midnight if it is urgent: this needs Maya's decision."
+      },
+      {
+        "decision": "Several search words must all appear in the ticket.",
+        "reason": "Typing more words narrows the list. It was not specified."
+      },
+      {
+        "decision": "Late tickets are sorted longest wait first; the rest by latest activity.",
+        "reason": "The worst case goes at the top."
+      },
+      {
+        "decision": "Exactly at the limit still counts as on time.",
+        "reason": "'Longer than the promise' was read literally."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Is anything committed?",
+        "answer": "No. All three changes are uncommitted."
+      },
+      {
+        "question": "Does 'Mine' mean Maya?",
+        "answer": "Yes. There is no login yet, and the app treats the person using it as Maya."
+      },
+      {
+        "question": "Do the late marks update by themselves while the page is open?",
+        "answer": "No. They are worked out each time the list is loaded, so reload or change a filter."
+      }
+    ],
+    "risks": [
+      "The agent never opened a page: it checked everything through the app's API. recapp ran the app in a real browser for this recap.",
+      "The promise clock runs at night and on weekends; Maya has not decided whether it should.",
+      "The late marks do not refresh while the page stays open.",
+      "A ticket exactly at its limit and a low-urgency ticket going late were not tested.",
+      "Nothing is committed."
+    ],
+    "install": "",
+    "notes": "Node 20 or newer, no dependencies. The tickets are in data/inbox.json, created from seed.json with the times moved so the seed's moment is now; npm run reset puts it back, starting owners included."
+  },
+  "points": [
+    {
+      "title": "Your cut",
+      "intro": true,
+      "beats": [
+        {
+          "say": "You design it. Claude Code changed three things in Maya's support inbox, and never once looked at a page."
+        },
+        {
+          "say": "recapp did. Here's every new screen and state, live. Click any of them, and stop me to ask."
+        }
+      ]
+    },
+    {
+      "title": "What's new on screen",
+      "visual": {
+        "template": "table",
+        "data": {
+          "id": "new-on-screen",
+          "title": "What's new on screen",
+          "summary": "Every new piece of interface the three changes added, where it sits and the states it has.",
+          "tables": [
+            {
+              "id": "pieces",
+              "label": "New on screen",
+              "columns": [
+                {
+                  "id": "piece",
+                  "label": "Piece"
+                },
+                {
+                  "id": "where",
+                  "label": "Where"
+                },
+                {
+                  "id": "states",
+                  "label": "States"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "search",
+                  "cells": {
+                    "piece": "Search and urgency",
+                    "where": "Above the list",
+                    "states": "Empty, typed, no results"
+                  },
+                  "note": "A search box and an urgency dropdown. With no results, the list says No tickets match these filters and offers Clear filters."
+                },
+                {
+                  "id": "tabs",
+                  "cells": {
+                    "piece": "Tabs with counts",
+                    "where": "Two rows above the list",
+                    "states": "Picked, zero"
+                  },
+                  "note": "All tickets, Mine, Unassigned and Overdue; then All, Open, Pending, Solved. Each tab shows how many tickets it would list."
+                },
+                {
+                  "id": "owner",
+                  "cells": {
+                    "piece": "Owner",
+                    "where": "List column, ticket page",
+                    "states": "Initials, nobody, Saved"
+                  },
+                  "note": "Initials in a coloured circle in the list, a dash for nobody; an Assignee dropdown on the ticket page that says Saved."
+                },
+                {
+                  "id": "late",
+                  "cells": {
+                    "piece": "Late mark",
+                    "where": "After the subject",
+                    "states": "Badge, red tint, on top"
+                  },
+                  "note": "A red badge such as Overdue · waiting 6 h after the subject, a faint red tint on the row, and late rows first."
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "focus": [
+              "pieces#search"
+            ]
+          },
+          {
+            "focus": [
+              "pieces#tabs"
+            ]
+          },
+          {
+            "focus": [
+              "pieces#owner"
+            ]
+          },
+          {
+            "focus": [
+              "pieces#late"
+            ],
+            "callout": [
+              {
+                "at": "pieces#late",
+                "text": "The only new colour"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "say": "Four new pieces."
+        },
+        {
+          "show": 0,
+          "text": "A search box with an urgency menu, and an empty state."
+        },
+        {
+          "show": 1,
+          "text": "Two rows of tabs, each with a count."
+        },
+        {
+          "show": 2,
+          "text": "An owner, as initials in the list and a menu on the ticket."
+        },
+        {
+          "show": 3,
+          "text": "And a late mark: a red badge, a red tint, and the row goes on top."
+        }
+      ]
+    },
+    {
+      "title": "See every state",
+      "beats": [
+        {
+          "goto": "/",
+          "text": "Here's the inbox, live. Not a video: click anything."
+        },
+        {
+          "say": "Stop me any time, out loud or by typing. Ask why, ask me to show a state, or ask for a change.",
+          "mic": true
+        },
+        {
+          "hover": {
+            "css": ".overdue-badge"
+          },
+          "text": "The late rows sit on top."
+        },
+        {
+          "say": "Look at the third row: the badge cuts the subject short. Nobody saw that, because the agent never opened the page."
+        },
+        {
+          "fill": {
+            "placeholder": "Search subject, customer or conversation"
+          },
+          "value": "espresso machine",
+          "text": "The empty state: I search for espresso machine."
+        },
+        {
+          "say": "One line, and a way out."
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Clear filters"
+          },
+          "text": "Clear filters."
+        },
+        {
+          "click": {
+            "role": "link",
+            "name": "#1054 Charged twice for my November box"
+          },
+          "text": "Now a ticket page."
+        },
+        {
+          "select": {
+            "label": "Assignee"
+          },
+          "value": "lena",
+          "text": "The owner menu. I pick Lena."
+        },
+        {
+          "say": "It saves at once and says Saved, in green, for a moment."
+        }
+      ]
+    },
+    {
+      "title": "Screens and states",
+      "visual": {
+        "template": "flow",
+        "data": {
+          "id": "screens",
+          "title": "Two screens, their states",
+          "summary": "The inbox and the ticket page after the changes, what is on each, and the states a designer should check.",
+          "direction": "right",
+          "nodes": [
+            {
+              "id": "inbox",
+              "kind": "client",
+              "label": "Inbox",
+              "sublabel": "24 tickets",
+              "change": "changed",
+              "note": "The list of tickets with the search, the urgency menu, two rows of tabs and the Owner column.",
+              "inside": {
+                "direction": "right",
+                "nodes": [
+                  {
+                    "id": "filters",
+                    "kind": "generic",
+                    "label": "Search and tabs",
+                    "sublabel": "counts follow the search",
+                    "note": "The search box, the urgency menu and the tabs. The counts follow the search, so a tab shows what it would list."
+                  },
+                  {
+                    "id": "rows",
+                    "kind": "generic",
+                    "label": "Rows",
+                    "sublabel": "normal, late, picked",
+                    "note": "A normal row; a late row with the red badge, the red tint and a red bar on the left; late rows first."
+                  },
+                  {
+                    "id": "empty",
+                    "kind": "generic",
+                    "label": "Empty state",
+                    "sublabel": "one line, Clear filters",
+                    "note": "No tickets match these filters, with a Clear filters button."
+                  }
+                ],
+                "edges": [
+                  {
+                    "from": "filters",
+                    "to": "rows"
+                  },
+                  {
+                    "from": "filters",
+                    "to": "empty"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "ticket",
+              "kind": "client",
+              "label": "Ticket page",
+              "sublabel": "conversation and details",
+              "change": "changed",
+              "note": "The conversation, the reply box and the details, now with an Assignee menu that saves at once."
+            },
+            {
+              "id": "narrow",
+              "kind": "generic",
+              "label": "Under 900 px",
+              "sublabel": "Owner column hidden",
+              "note": "On narrow screens the Owner, Customer and Updated columns are hidden. Nobody has looked at it."
+            }
+          ],
+          "edges": [
+            {
+              "from": "inbox",
+              "to": "ticket",
+              "label": "open a ticket"
+            },
+            {
+              "from": "ticket",
+              "to": "inbox",
+              "label": "back, Owner shows"
+            },
+            {
+              "from": "inbox",
+              "to": "narrow",
+              "style": "async"
+            }
+          ]
+        },
+        "steps": [
+          {
+            "focus": [
+              "inbox",
+              "ticket"
+            ],
+            "send": [
+              {
+                "path": [
+                  "inbox",
+                  "ticket"
+                ],
+                "label": "#1054",
+                "tone": "request"
+              }
+            ]
+          },
+          {
+            "open": "inbox",
+            "focus": [
+              "filters",
+              "rows",
+              "empty"
+            ]
+          },
+          {
+            "camera": [
+              "rows"
+            ],
+            "focus": [
+              "rows"
+            ],
+            "set": {
+              "rows": {
+                "badge": "5 late"
+              }
+            },
+            "callout": [
+              {
+                "at": "rows",
+                "text": "Badge cuts long subjects"
+              }
+            ]
+          },
+          {
+            "open": null,
+            "camera": "all",
+            "focus": [
+              "narrow"
+            ],
+            "set": {
+              "narrow": {
+                "status": "error",
+                "badge": "never seen"
+              }
+            }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "say": "When a picture says it better, I draw one."
+        },
+        {
+          "show": 0,
+          "text": "Two screens changed: the inbox, and the ticket page it opens."
+        },
+        {
+          "show": 1,
+          "text": "Inside the inbox: the search and tabs, the rows, and the empty state."
+        },
+        {
+          "show": 2,
+          "text": "The rows are where it needs you: the late badge cuts long subjects."
+        },
+        {
+          "show": 3,
+          "text": "And under nine hundred pixels the Owner column disappears. Nobody has looked at that."
+        },
+        {
+          "say": "This picture is live too. Click a box, or go inside it, and ask."
+        }
+      ]
+    },
+    {
+      "title": "Your call",
+      "beats": [
+        {
+          "say": "Want the badge under the subject, or the owner shown on phones? Say it, and I'll pass it to the agent that built this."
+        },
+        {
+          "say": "That's recapp.",
+          "outro": true
+        }
+      ]
+    }
+  ]
+}

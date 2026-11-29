@@ -79,6 +79,7 @@ export function writtenShow(answer: ShowAnswer): Presentation {
       visual: point.visual,
       template: (point.template ?? "").trim(),
       ...(point.intro === true ? { intro: true as const } : {}),
+      ...(point.roles && point.roles.length > 0 ? { roles: point.roles.map((role) => ({ ...role })) } : {}),
     })),
   };
 }
