@@ -1,0 +1,625 @@
+{
+  "language": "English",
+  "requests": [
+    "Hi! I run support at Hollow Oak Coffee, and I don't code, so please keep it simple for me. Our inbox has twenty-something tickets and it grows every week, and I scroll forever to find one. I want to find any ticket by typing anything I remember: the customer's name or email, the subject, or a word they wrote. Let me see open, waiting and solved tickets separately, with how many are in each, and only the urgent ones when I need to. If I send a teammate a link, they should see exactly what I'm looking at. If nothing matches, tell me and let me clear it. Please check it really works before you tell me it's done.",
+    "Thank you, that's much better. Next: nobody knows whose ticket is whose, so some get answered twice and some never. Let us give each ticket to someone on the team or leave it with nobody, show in the list who has each one, and give me quick views of my tickets and of tickets nobody has, with counts. Only people on the team can get a ticket. Tickets someone already answered should start with whoever answered last.",
+    "Last one. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. Right now nobody notices when we break that promise. Show me which tickets are late and how long the customer has been waiting, put them at the top, and let me see only the late ones with a count. Once we reply, the mark should go away by itself."
+  ],
+  "knowledge": [
+    "landing/demos/founder-report/knowledge.md"
+  ],
+  "product": {
+    "start": "cd landing/demos/support-inbox/app && node reset.js && HOST=127.0.0.1 node server.js",
+    "url": "http://127.0.0.1:4860/",
+    "portEnv": "PORT"
+  },
+  "brief": {
+    "title": "Maya's report: find any ticket, an owner for each, late tickets first",
+    "summary": "The inbox now finds any ticket by name, email, subject or anything written in it, with open, pending and solved tabs that count, an urgency filter and links that keep what you see. Every ticket can be given to someone on the team, with My tickets and Unassigned views. Tickets that broke the answer-time promise are marked with how long the customer has waited and go to the top. The agent checked everything through the app's API but never opened a page; recapp ran it in a real browser. Nothing is committed.",
+    "items": [
+      {
+        "request": "Find any ticket by name, email, subject or anything written in it; open, pending and solved tabs with counts; only urgent ones when needed; a link a teammate can open to see the same; a way out when nothing matches.",
+        "status": "done",
+        "result": "A search box and an urgency dropdown above the list, with All, Open, Pending and Solved tabs that count what they would show. The search and the filters are kept in the link, so a teammate sees exactly the same list, and reloading or going back keeps it. When nothing matches, the list says so and offers Clear filters.",
+        "evidence": "Checked by the agent through the app's API on the 24 sample tickets: 11 open, 6 pending, 7 solved; searching refund gave 3 tickets, 2 open and 1 solved; a name in any case, the urgency filter, an empty result and a bad value were checked too. No page was opened by the agent; recapp opened it."
+      },
+      {
+        "request": "Give each ticket to someone on the team or to nobody; show who has each one in the list; views of my tickets and of tickets nobody has, with counts; only people on the team; answered tickets start with whoever answered last.",
+        "status": "done",
+        "result": "The ticket page has an Assignee choice that saves at once and says Saved. The inbox has an Owner column with initials and All tickets, Mine and Unassigned views with counts. Anyone who is not on the team is refused. Tickets start with whoever on the team answered last; the rest start with nobody.",
+        "evidence": "Checked through the app's API: 3 tickets were Maya's and 10 had no owner at the start; giving a ticket to Maya worked, and names not on the team were refused. A test found a bug where taking a ticket away from someone was undone on the next load; it was fixed and checked again."
+      },
+      {
+        "request": "Show which tickets broke the promise (urgent 1 hour, high 4 hours, normal a day, low two days) and how long the customer has waited; put them at the top; a view of only the late ones with a count; the mark goes away once we reply.",
+        "status": "done",
+        "result": "A ticket is late when it is open, the customer wrote last, and they have waited longer than the promise for its urgency. Late tickets go to the top, longest wait first, with a red mark such as 'Overdue · waiting 6 h'. An Overdue button shows only them, with a count. A reply removes the mark by itself.",
+        "evidence": "Checked through the app's API on the sample tickets: exactly 5 were late, each checked by hand; a reply to one cleared it and the count went from 5 to 4. Not checked: a ticket exactly at its limit, and a low-urgency ticket going late. The marks do not refresh while the page stays open: reload to see new ones."
+      }
+    ],
+    "decisions": [
+      {
+        "decision": "The promise clock counts every hour, nights and weekends included.",
+        "reason": "Nothing was said about business hours. A message on Friday at 11 pm is late by midnight if it is urgent: this needs Maya's decision."
+      },
+      {
+        "decision": "Several search words must all appear in the ticket.",
+        "reason": "Typing more words narrows the list. It was not specified."
+      },
+      {
+        "decision": "Late tickets are sorted longest wait first; the rest by latest activity.",
+        "reason": "The worst case goes at the top."
+      },
+      {
+        "decision": "Exactly at the limit still counts as on time.",
+        "reason": "'Longer than the promise' was read literally."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Is anything committed?",
+        "answer": "No. All three changes are uncommitted."
+      },
+      {
+        "question": "Does 'Mine' mean Maya?",
+        "answer": "Yes. There is no login yet, and the app treats the person using it as Maya."
+      },
+      {
+        "question": "Do the late marks update by themselves while the page is open?",
+        "answer": "No. They are worked out each time the list is loaded, so reload or change a filter."
+      }
+    ],
+    "risks": [
+      "The agent never opened a page: it checked everything through the app's API. recapp ran the app in a real browser for this recap.",
+      "The promise clock runs at night and on weekends; Maya has not decided whether it should.",
+      "The late marks do not refresh while the page stays open.",
+      "A ticket exactly at its limit and a low-urgency ticket going late were not tested.",
+      "Nothing is committed."
+    ],
+    "install": "",
+    "notes": "Node 20 or newer, no dependencies. The tickets are in data/inbox.json, created from seed.json with the times moved so the seed's moment is now; npm run reset puts it back, starting owners included."
+  },
+  "points": [
+    {
+      "title": "What recapp is",
+      "intro": true,
+      "beats": [
+        {
+          "say": "When an AI builds software for you, recapp shows you what it built: live, out loud, and you can talk back."
+        },
+        {
+          "say": "Maya runs support at a coffee company. She doesn't code, but she asked Claude Code for three changes and got pages of text back."
+        },
+        {
+          "say": "/recapp",
+          "muted": true
+        },
+        {
+          "say": "Founders get a report, designers see the screens, developers go inside the code. This is Maya's report."
+        }
+      ]
+    },
+    {
+      "title": "Maya's report",
+      "visual": {
+        "template": "table",
+        "data": {
+          "id": "maya-requests",
+          "title": "Maya's report",
+          "summary": "What Maya asked Claude Code for, what she got, what is not finished and what needs her decision, in the words of her business.",
+          "tables": [
+            {
+              "id": "requests",
+              "label": "Your requests",
+              "columns": [
+                {
+                  "id": "asked",
+                  "label": "You asked"
+                },
+                {
+                  "id": "got",
+                  "label": "What came back"
+                },
+                {
+                  "id": "state",
+                  "label": "Status"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "find",
+                  "cells": {
+                    "asked": "Find any ticket fast",
+                    "got": "One search box, tabs that count"
+                  },
+                  "note": "Message 1. Search by name, email, subject or anything written; open, pending and solved tabs with counts; an urgency filter; the link keeps what you see. Done."
+                },
+                {
+                  "id": "owner",
+                  "cells": {
+                    "asked": "Know whose ticket is whose",
+                    "got": "An owner on every ticket"
+                  },
+                  "note": "Message 2. An Assignee choice on each ticket, an Owner column, Mine and Unassigned views. Done; a bug found in testing was fixed."
+                },
+                {
+                  "id": "late",
+                  "cells": {
+                    "asked": "Catch broken promises",
+                    "got": "Late tickets on top, in red"
+                  },
+                  "note": "Message 3. Late tickets are marked with how long the customer has waited, go to the top and have their own view. Done."
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "apply": [
+              {
+                "table": "requests",
+                "update": "find",
+                "cells": {
+                  "state": "Done"
+                }
+              }
+            ],
+            "focus": [
+              "requests#find"
+            ]
+          },
+          {
+            "apply": [
+              {
+                "table": "requests",
+                "update": "owner",
+                "cells": {
+                  "state": "Done"
+                }
+              }
+            ],
+            "focus": [
+              "requests#owner"
+            ]
+          },
+          {
+            "apply": [
+              {
+                "table": "requests",
+                "update": "late",
+                "cells": {
+                  "state": "Done, one gap"
+                }
+              }
+            ],
+            "focus": [
+              "requests#late"
+            ]
+          },
+          {
+            "focus": [
+              "requests#late"
+            ],
+            "callout": [
+              {
+                "at": "requests#late",
+                "text": "Not finished: red marks need a reload"
+              }
+            ]
+          },
+          {
+            "apply": [
+              {
+                "table": "requests",
+                "insert": {
+                  "id": "decide",
+                  "cells": {
+                    "asked": "Your decision",
+                    "got": "Do nights and weekends count?",
+                    "state": "Ask me"
+                  },
+                  "note": "The promise clock counts every hour, nights and weekends included. Nobody said whether it should."
+                }
+              }
+            ],
+            "focus": [
+              "requests#decide"
+            ],
+            "callout": [
+              {
+                "at": "requests#decide",
+                "text": "Back to this at the end"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "say": "Hi Maya, I'm recapp. I read everything the agent did, and I ran the app for you."
+        },
+        {
+          "show": 0,
+          "text": "You asked to find any ticket fast. Done."
+        },
+        {
+          "show": 1,
+          "text": "To know whose ticket is whose. Done."
+        },
+        {
+          "show": 2,
+          "text": "To catch broken promises. Done."
+        },
+        {
+          "show": 3,
+          "text": "Not finished: the red marks don't refresh by themselves."
+        },
+        {
+          "show": 4,
+          "text": "And one thing needs your decision."
+        }
+      ]
+    },
+    {
+      "title": "See it live",
+      "beats": [
+        {
+          "goto": "/",
+          "text": "Can't run this on your laptop? You don't have to. I ran it. Here it is, live."
+        },
+        {
+          "say": "It's not a video. Click anything. And interrupt me any time, out loud or by typing: ask why, ask me to show you, or ask for a change.",
+          "mic": true
+        },
+        {
+          "hover": {
+            "css": ".overdue-badge"
+          },
+          "text": "Look at the top row."
+        },
+        {
+          "say": "Nadia's refund has waited a day and a half. Yesterday she was nineteenth of twenty-four, where nobody scrolls. Now she's first."
+        },
+        {
+          "fill": {
+            "placeholder": "Search subject, customer or conversation"
+          },
+          "value": "Priya",
+          "text": "Any ticket in a second: I type Priya."
+        },
+        {
+          "click": {
+            "role": "link",
+            "name": "#1054 Charged twice for my November box"
+          },
+          "text": "Here's her ticket."
+        },
+        {
+          "say": "She was charged thirty-two dollars twice, and nobody owns it."
+        },
+        {
+          "select": {
+            "label": "Assignee"
+          },
+          "value": "lena",
+          "text": "Lena does billing. I give it to her."
+        },
+        {
+          "say": "Saved. Now the whole team sees it's Lena's."
+        }
+      ]
+    },
+    {
+      "title": "Follow the money",
+      "visual": {
+        "template": "flow",
+        "data": {
+          "id": "priya-refund",
+          "title": "Priya's $32",
+          "summary": "What happens to a customer who was charged twice, from her ticket arriving to her refund: where it used to get lost, and what catches it now.",
+          "direction": "right",
+          "nodes": [
+            {
+              "id": "priya",
+              "kind": "user",
+              "label": "Priya",
+              "sublabel": "charged $32 twice",
+              "note": "Priya Raman, a subscriber. Her card was charged $32 twice for the November box, order HO-88213. Ticket #1054, urgent, 35 minutes ago."
+            },
+            {
+              "id": "inbox",
+              "kind": "service",
+              "label": "Your inbox",
+              "sublabel": "24 tickets",
+              "change": "changed",
+              "note": "The Hollow Oak support inbox after the three changes: every ticket has an owner, a promise clock and a place in the list by how late it is.",
+              "inside": {
+                "direction": "right",
+                "nodes": [
+                  {
+                    "id": "owner",
+                    "kind": "generic",
+                    "label": "An owner",
+                    "sublabel": "Lena, billing",
+                    "note": "Each ticket can be given to someone on the team. Priya's goes to Lena Fischer, who does billing."
+                  },
+                  {
+                    "id": "clock",
+                    "kind": "generic",
+                    "label": "A clock",
+                    "sublabel": "urgent: 1 hour",
+                    "note": "The promise: urgent 1 hour, high 4 hours, normal a day, low two days, counted from the customer's last message.",
+                    "data": {
+                      "urgent": "1 hour",
+                      "high": "4 hours",
+                      "normal": "1 day",
+                      "low": "2 days"
+                    }
+                  },
+                  {
+                    "id": "top",
+                    "kind": "generic",
+                    "label": "Late goes on top",
+                    "sublabel": "red, with the wait",
+                    "note": "A ticket past its promise goes to the top of the inbox with a red mark that says how long the customer has waited, until someone replies."
+                  }
+                ],
+                "edges": [
+                  {
+                    "from": "owner",
+                    "to": "clock"
+                  },
+                  {
+                    "from": "clock",
+                    "to": "top"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "lost",
+              "kind": "generic",
+              "label": "Lost in the list",
+              "sublabel": "no owner, no clock",
+              "change": "removed",
+              "note": "Before the changes: no owner, sorted by latest activity, so newer tickets pushed it down. Nadia's refund sank to 19th of 24 this way."
+            },
+            {
+              "id": "bank",
+              "kind": "external",
+              "label": "Bank dispute",
+              "sublabel": "$32 lost, plus a fee",
+              "change": "removed",
+              "note": "A customer who hears nothing about a double charge disputes it with the bank: the money goes back by force, the shop pays a dispute fee, and the customer usually leaves."
+            },
+            {
+              "id": "refund",
+              "kind": "external",
+              "label": "Refund",
+              "sublabel": "$32 back, she stays",
+              "note": "Lena refunds the second charge the same day, and a subscriber answered on time keeps her $32-a-month subscription."
+            }
+          ],
+          "edges": [
+            {
+              "from": "priya",
+              "to": "inbox"
+            },
+            {
+              "from": "inbox",
+              "to": "lost",
+              "change": "removed"
+            },
+            {
+              "from": "lost",
+              "to": "bank",
+              "change": "removed"
+            },
+            {
+              "from": "inbox",
+              "to": "refund"
+            }
+          ]
+        },
+        "steps": [
+          {
+            "focus": [
+              "priya",
+              "inbox"
+            ],
+            "send": [
+              {
+                "path": [
+                  "priya",
+                  "inbox"
+                ],
+                "label": "$32 × 2",
+                "tone": "request"
+              }
+            ],
+            "set": {
+              "inbox": {
+                "badge": "+1 ticket"
+              }
+            }
+          },
+          {
+            "focus": [
+              "inbox",
+              "lost",
+              "bank"
+            ],
+            "send": [
+              {
+                "path": [
+                  "inbox",
+                  "lost",
+                  "bank"
+                ],
+                "label": "days later",
+                "tone": "error"
+              }
+            ],
+            "set": {
+              "bank": {
+                "status": "error"
+              }
+            }
+          },
+          {
+            "open": "inbox",
+            "set": {
+              "bank": {
+                "status": null
+              }
+            },
+            "send": [
+              {
+                "path": [
+                  "owner",
+                  "clock",
+                  "top"
+                ],
+                "label": "#1054",
+                "tone": "request"
+              }
+            ]
+          },
+          {
+            "camera": [
+              "owner"
+            ],
+            "focus": [
+              "owner"
+            ],
+            "set": {
+              "owner": {
+                "badge": "Lena",
+                "status": "ok"
+              }
+            }
+          },
+          {
+            "camera": [
+              "clock"
+            ],
+            "focus": [
+              "clock"
+            ],
+            "set": {
+              "clock": {
+                "badge": "25 min left",
+                "status": "busy"
+              }
+            },
+            "callout": [
+              {
+                "at": "clock",
+                "text": "Urgent 1 hour · High 4 hours · Normal 1 day · Low 2 days"
+              }
+            ]
+          },
+          {
+            "camera": [
+              "top"
+            ],
+            "focus": [
+              "top"
+            ],
+            "set": {
+              "top": {
+                "badge": "if missed",
+                "status": "error"
+              }
+            }
+          },
+          {
+            "open": null,
+            "camera": "all",
+            "focus": [
+              "inbox",
+              "refund"
+            ],
+            "send": [
+              {
+                "path": [
+                  "inbox",
+                  "refund"
+                ],
+                "label": "$32 back",
+                "tone": "response"
+              }
+            ],
+            "set": {
+              "refund": {
+                "status": "ok"
+              }
+            }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "say": "What does that mean for the business? Follow Priya's thirty-two dollars."
+        },
+        {
+          "show": 0,
+          "text": "Her ticket lands with twenty-three others."
+        },
+        {
+          "show": 1,
+          "text": "Before today, nobody owned it, and newer tickets buried it. Days later, she disputes the charge with her bank."
+        },
+        {
+          "show": 2,
+          "text": "Now, inside the inbox, three things catch it."
+        },
+        {
+          "show": 3,
+          "text": "An owner: Lena."
+        },
+        {
+          "show": 4,
+          "text": "A clock: urgent means one hour, so she has twenty-five minutes left."
+        },
+        {
+          "show": 5,
+          "text": "Miss it, and the ticket jumps to the top, in red."
+        },
+        {
+          "show": 6,
+          "text": "So Lena refunds her today, and Priya keeps her subscription."
+        },
+        {
+          "say": "This picture is live too. Click a box, or go inside it, and ask."
+        }
+      ]
+    },
+    {
+      "title": "Your decision",
+      "beats": [
+        {
+          "goto": "/?overdue=1",
+          "text": "Now, your decision."
+        },
+        {
+          "say": "The clock never sleeps. An urgent message at eleven on Friday night is late by midnight."
+        },
+        {
+          "say": "Is that your promise, or should nights and weekends pause the clock?"
+        },
+        {
+          "say": "Tell me, out loud or by typing, and I'll pass it to the agent that built this.",
+          "mic": true
+        },
+        {
+          "say": "And if your developer wants the details, they can ask me how it works inside."
+        },
+        {
+          "say": "That's recapp.",
+          "outro": true
+        }
+      ]
+    }
+  ]
+}

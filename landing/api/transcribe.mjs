@@ -315,31 +315,22 @@ function transcribeHandler(data, env = process.env) {
 }
 // \0landing-function
 var _landing_function_default = transcribeHandler({
-	"recapId": "a6326ef1",
+	"recapId": "cd434c07",
 	"language": "en",
 	"keyTerms": [
+		".overdue-badge",
 		"Search subject, customer or conversation",
-		"Priority",
-		"Open",
 		"Charged twice",
 		"November box",
 		"Assignee",
-		"Back to inbox",
-		"Mine",
-		"All tickets",
-		".overdue-badge",
-		"Overdue",
-		"Your recap",
-		"Three messages",
-		"Search and filters",
-		"Whose ticket is it",
-		"Overdue goes first",
-		"How the server does it",
-		"That's recapp",
-		"Hollow Oak support inbox",
-		"search",
-		"filters",
-		"assignment and overdue marks"
+		"What recapp is",
+		"Maya's report",
+		"See it live",
+		"Follow the money",
+		"Your decision",
+		"find any ticket",
+		"an owner for each",
+		"late tickets first"
 	],
 	"voice": {
 		"voiceId": "SAz9YHcvj6GT2YYXdXww",
