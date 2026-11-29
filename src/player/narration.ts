@@ -16,7 +16,7 @@ export interface ClipMoment {
 
 export function clipsOf(timeline: Timeline): ClipMark[] {
   return timeline.segments.flatMap((segment, segmentIndex) =>
-    segment.clip && segment.clip.durationMs > 0 ? [{ segmentIndex, file: segment.clip.file, start: segment.start, durationMs: segment.clip.durationMs }] : [],
+    segment.clip && segment.clip.durationMs > 0 ? [{ segmentIndex, file: segment.clip.file, start: segment.start + (segment.leadMs ?? 0), durationMs: segment.clip.durationMs }] : [],
   );
 }
 

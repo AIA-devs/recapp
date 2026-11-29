@@ -4,10 +4,10 @@ import type { Point } from "../presentation.js";
 import { answersOf, askedQuestion, dockMode, matchAnswer } from "./answers.js";
 import { FrameClock } from "./clock.js";
 import { PlayerController } from "./controller.js";
-import { outroAt, outroOf, signOf } from "./outro.js";
+import { leadIn, OUTRO_LEAD_IN_MS, OUTRO_NAME_LEAD_MS, outroAt, outroOf, signOf } from "./outro.js";
 import { showOf } from "./frame.js";
 import { say, TestFrames, timelineOf } from "./testing.js";
-import { marksOf, nextPointTime, playablePoints, timeFromQuery } from "./timeline.js";
+import { clipStart, marksOf, nextPointTime, playablePoints, timeFromQuery } from "./timeline.js";
 
 function point(title: string, beats: Point["beats"], extra: Partial<Point> = {}): Point {
   return { title, relatesTo: [], beats, visual: { kind: "none", source: "", caption: "" }, ...extra };
@@ -104,20 +104,51 @@ test("only an answer point can be answered", () => {
   assert.equal(player.getState().answering, undefined);
 });
 
-test("an outro that ends on the name shows its words first and the logo when the name is said", () => {
+test("an outro that ends on the name shows its words first and the logo just before the name is said", () => {
   const show = showOf({ presentation: { points }, timeline, snapshots: [], failures: [] });
   const outro = outroOf(show);
   assert.ok(outro);
   const [line] = outro.lines;
   const named = line?.tokens[1]?.at ?? 0;
-  assert.deepEqual(signOf(outro, outro.start), { lead: "That\u2019s", named: false });
-  assert.deepEqual(signOf(outro, named), { lead: "That\u2019s", named: true });
-  assert.deepEqual(outroAt(outro, outro.end).sign, { lead: "That\u2019s", named: true });
+  const word = { lead: "That\u2019s", named: false, caret: true };
+  const logo = { lead: "That\u2019s", named: true, caret: false };
+  assert.deepEqual(signOf(outro, outro.start), word);
+  assert.deepEqual(signOf(outro, named - OUTRO_NAME_LEAD_MS - 1), word);
+  assert.deepEqual(signOf(outro, named - OUTRO_NAME_LEAD_MS), logo);
+  assert.deepEqual(signOf(outro, named), logo);
+  assert.deepEqual(outroAt(outro, outro.end).sign, logo, "no caret is left after the logo");
   assert.equal(signOf({ ...outro, mic: true }, named), null, "an outro that invites questions keeps its sentence");
   assert.equal(signOf({ ...outro, lines: [...outro.lines, ...outro.lines] }, named), null);
   const [first] = outro.lines;
   assert.ok(first);
   assert.equal(signOf({ ...outro, lines: [{ ...first, tokens: [...first.tokens].reverse() }] }, outro.end), null, "a sentence that does not end on the name is typed as before");
+});
+
+test("the closing line waits on a black screen before it is said, and the rest of the show moves with it", () => {
+  const source = { presentation: { points }, timeline, snapshots: [], failures: [] };
+  const led = leadIn(source);
+  const at = timeline.segments.findIndex((segment) => segment.pointIndex === 1);
+  const before = timeline.segments[at];
+  const after = led.timeline.segments[at];
+  assert.ok(before && after);
+  assert.equal(after.start, before.start, "the outro comes up where it did");
+  assert.equal(after.leadMs, OUTRO_LEAD_IN_MS);
+  assert.equal(after.end, before.end + OUTRO_LEAD_IN_MS);
+  assert.equal(clipStart(after), before.start + OUTRO_LEAD_IN_MS);
+  assert.equal(led.timeline.main, (timeline.main ?? 0) + OUTRO_LEAD_IN_MS);
+  assert.equal(led.timeline.duration, timeline.duration + OUTRO_LEAD_IN_MS);
+  assert.deepEqual(led.timeline.points[0], timeline.points[0]);
+  assert.equal(led.timeline.points[2]?.start, (timeline.points[2]?.start ?? 0) + OUTRO_LEAD_IN_MS);
+  const show = showOf(led);
+  const outro = outroOf(show);
+  assert.ok(outro);
+  assert.equal(outro.start, before.start);
+  assert.deepEqual(signOf(outro, outro.start + OUTRO_LEAD_IN_MS - 1), { lead: "", named: false, caret: false }, "nothing is on the screen during the lead-in");
+  assert.equal(signOf(outro, outro.start + OUTRO_LEAD_IN_MS)?.lead, "That\u2019s");
+  assert.equal(leadIn(led), led, "a show already led is left alone");
+  const asking = points.map((point, index) => (index === 1 ? { ...point, beats: point.beats.map((beat) => ({ ...beat, mic: true as const })) } : point));
+  const kept = { ...source, presentation: { points: asking } };
+  assert.equal(leadIn(kept), kept, "an outro that invites questions starts at once");
 });
 
 test("the outro belongs to the show and is gone during an answer", () => {

@@ -219,6 +219,7 @@ export interface Segment {
   visualStep: number | null;
   clip?: SegmentClip | null;
   scrolls?: Scrolls | null;
+  leadMs?: number;
 }
 
 export interface ClipWord {

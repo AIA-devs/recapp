@@ -28,7 +28,10 @@ export function OutroScreen({ view, onToggle, onClose, onReplay, asks = null }: 
     <section className="intro outro" data-testid="outro" data-sign={shown.sign ? true : undefined} data-leaving={leaving || undefined} data-ended={shown.ended || undefined} data-asks={(shown.ended && asks !== null) || undefined} data-mic={shown.mic || undefined} aria-label="Outro" onClick={shown.ended ? (asks !== null ? undefined : onClose) : onToggle}>
       {shown.sign ? (
         <p className="outro-sign" data-testid="outro-text" data-text={shown.text} data-said={shown.sign.lead !== "" || undefined} data-named={shown.sign.named || undefined}>
-          <span className="outro-lead">{shown.sign.lead}</span>
+          <span className="outro-lead">
+            {shown.sign.lead}
+            {shown.sign.caret && <span className="intro-caret" aria-hidden="true" />}
+          </span>
           <Logo className="outro-logo" />
         </p>
       ) : (

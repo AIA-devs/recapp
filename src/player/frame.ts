@@ -3,7 +3,7 @@ import { estimateCues, splitSentences, type Cue, type CueSource } from "./senten
 import { spokenCount, timeTokens, tokensOf, type TimedToken } from "./words.js";
 import { aimShare, clickShare, resultShare, segmentPace, travelled, typedAt, type ActionPace } from "./pace.js";
 import { eased } from "./scroll.js";
-import { segmentIndexAt } from "./timeline.js";
+import { clipStart, segmentIndexAt } from "./timeline.js";
 
 export const RING_SCALE_FROM = 0.4;
 export const RING_SCALE_GROWTH = 0.9;
@@ -185,15 +185,16 @@ export function showOf(source: ShowSource, cueSource: CueSource = estimateCues):
   const firstCue: number[] = [];
   timeline.segments.forEach((segment, segmentIndex) => {
     const text = points[segment.pointIndex]?.beats[segment.beatIndex]?.text ?? "";
-    const end = segment.clip ? Math.min(segment.end, segment.start + segment.clip.durationMs) : segment.end;
+    const from = clipStart(segment);
+    const end = segment.clip ? Math.min(segment.end, from + segment.clip.durationMs) : segment.end;
     firstCue.push(cues.length);
-    const worded = segment.clip?.words && segment.clip.words.length > 0 ? wordCues(text, segment.start, end, segment.clip.words) : [];
+    const worded = segment.clip?.words && segment.clip.words.length > 0 ? wordCues(text, from, end, segment.clip.words) : [];
     if (worded.length > 0) {
       for (const cue of worded) cues.push({ ...cue, segmentIndex, acting: false });
       return;
     }
-    const found = cueSource(text, segment.start, end);
-    const list = found.length > 0 ? found : [{ text, start: segment.start, end }];
+    const found = cueSource(text, from, end);
+    const list = found.length > 0 ? found : [{ text, start: from, end }];
     for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" && !segment.clip });
   });
   const { layouts, mixed } = layoutsOf(timeline, points);

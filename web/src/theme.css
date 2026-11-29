@@ -172,8 +172,9 @@
   --motion-spin: 0.9s;
   --motion-intro-out: 600ms;
   --motion-caret: 1s;
-  --motion-outro-in: 180ms;
-  --motion-outro-pass: 700ms;
+  --motion-outro-pass-delay: 450ms;
+  --motion-outro-pass-in: 1000ms;
+  --motion-outro-pass-out: 1000ms;
   --motion-chat-glow: 1.4s;
 
   --color-bg: #090909;
