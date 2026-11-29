@@ -408,14 +408,18 @@ export async function runReset(command: string, cwd: string, logPath: string, ti
   let timer: NodeJS.Timeout | null = null;
   const ended = await new Promise<{ code: number | null; signal: NodeJS.Signals | null } | Error>((resolve) => {
     child.once("error", (error) => resolve(error));
-    child.once("spawn", () => {
-      const group = child.pid ?? 0;
-      track(group, false);
-      timer = setTimeout(() => {
-        timedOut = true;
-        if (stillOurs(group)) signalGroup(group, "SIGKILL");
-      }, timeoutMs);
-    });
+  child.once("spawn", () => {
+    const group = child.pid;
+    if (group === undefined) {
+      resolve(new Error("the system gave no process id"));
+      return;
+    }
+    track(group, false);
+    timer = setTimeout(() => {
+      timedOut = true;
+      if (stillOurs(group)) signalGroup(group, "SIGKILL");
+    }, timeoutMs);
+  });
     child.once("exit", (code, signal) => {
       if (child.pid !== undefined) leaderExited(child.pid);
       const done = () => resolve({ code, signal });
@@ -475,8 +479,34 @@ export async function startApp(plan: LaunchPlan, cwd: string, logPath: string): 
       resolve();
     });
   });
+  
+  /* "?? 0" was replaced by a check here and in runReset.
+  In "child.pid ?? 0" pid "undefined" turned into group "0",
+  which meant that process.kill(-0, sig) sent kill(0, sig),
+  which is a signal to the whole process group. You see, as a
+  common rule in POSIX:
+  if pid > 0: signal goes to a single process: the process
+  specified
+  if pid == 0: signal goes to all processes in the group of the
+  caller process
+  if pid == -1: signal goes to ALL processes (except pid 1, which
+  is the init process). By ALL i mean all that the caller process
+  can send signals to)
+  if pid < -1: signal goes to the group specified (with pid == -pid)
+  
+  -0 equals 0. there is no way to show "group 0" with a negative
+  number as it will always turn into "my group".
+  Another part of this change is in "runReset" function.
+  
+  For this change i had to read TS documentation and it's so ass
+  i think it was written by a 12-year-old. Thank God this didn't
+  require me to read a lot of it. */
+
   const spawned = await new Promise<number>((resolve, reject) => {
-    child.once("spawn", () => resolve(child.pid ?? 0));
+    child.once("spawn", () => {
+      if (child.pid === undefined) reject(new Error("Could not start the product: the system gave no process id"));
+      else resolve(child.pid);
+    });
     child.once("error", (error) => reject(new Error(`Could not start the product: ${error.message}`)));
   });
   const group = spawned;
