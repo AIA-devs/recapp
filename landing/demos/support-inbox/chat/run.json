@@ -122,21 +122,16 @@
       },
       "beats": [
         {
-          "say": "You asked me, Claude Code, your AI coder, for three features.",
-          "chat": "ask"
+          "say": "Claude Code, your AI coder, finished, and wrote you three pages.",
+          "chat": "answer"
         },
         {
-          "say": "I built them, and wrote you three pages.",
-          "chat": "answer",
-          "hold": 300
-        },
-        {
-          "say": "Nobody reads that. Instead, run slash recapp: press the glowing button.",
+          "say": "Nobody reads that. Press Run slash recapp, and I show you instead.",
           "chat": "invite",
-          "hold": 3500
+          "hold": 4000
         },
         {
-          "say": "Now I show you instead.",
+          "say": "Here's your recap.",
           "chat": "recapp"
         }
       ]
