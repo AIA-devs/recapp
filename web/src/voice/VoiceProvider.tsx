@@ -292,8 +292,8 @@ export function VoiceProvider({ recap, deferMic = false, children }: { recap: Re
   const activity = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getActivity ?? (() => null));
   const noted = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getNoted ?? (() => null));
   const hint = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getHint ?? (() => null));
-  const stagedWho = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getStagedWho ?? (() => null));
-  const typing = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.getTyping ?? (() => null));
+  const stagedWho = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.staged.getWho ?? (() => null));
+  const typing = useSyncExternalStore(engine?.subscribe ?? noSubscription, engine?.staged.getTyping ?? (() => null));
 
   const tap = conversation?.tap;
   const questions = conversation?.conversation;

@@ -111,7 +111,7 @@ export function StagedViewer() {
     used.current.add(question.text);
     setAsking(question);
     const spoken = !question.typed && who !== YOU;
-    engine.stage(question.text, who, spoken ? (clips.get(question.text) ?? null) : null, !spoken, question.typed && !question.chip ? TYPE_MS : 0);
+    engine.staged.start(question.text, who, spoken ? (clips.get(question.text) ?? null) : null, !spoken, question.typed && !question.chip ? TYPE_MS : 0);
   };
 
   const fire = useRef<(cue: Cue) => void>(() => {});
