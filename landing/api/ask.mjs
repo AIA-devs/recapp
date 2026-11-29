@@ -35177,7 +35177,7 @@ var _landing_function_default = askHandler({
 					},
 					{
 						"kind": "say",
-						"text": "Is this a video?",
+						"text": "What does it cost?",
 						"action": "",
 						"find": "",
 						"role": "",
@@ -35186,22 +35186,34 @@ var _landing_function_default = askHandler({
 						"asked": true
 					},
 					{
-						"kind": "do",
-						"text": "No. Watch: I search the real app for decaf.",
-						"action": "fill",
-						"find": "placeholder",
-						"role": "",
-						"query": "Search subject, customer or conversation",
-						"value": "decaf"
-					},
-					{
-						"kind": "say",
-						"text": "Your turn: click the app, pick a question, or just ask.",
+						"kind": "show",
+						"text": "recapp itself is free for now.",
 						"action": "",
 						"find": "",
 						"role": "",
 						"query": "",
-						"value": ""
+						"value": "",
+						"step": 0
+					},
+					{
+						"kind": "show",
+						"text": "The copy of the agent runs on your own Claude Code, and the voice on your own ElevenLabs key.",
+						"action": "",
+						"find": "",
+						"role": "",
+						"query": "",
+						"value": "",
+						"step": 1
+					},
+					{
+						"kind": "say",
+						"text": "Your turn: pick a question, or just ask.",
+						"action": "",
+						"find": "",
+						"role": "",
+						"query": "",
+						"value": "",
+						"outro": true
 					},
 					{
 						"kind": "say",
@@ -35219,7 +35231,62 @@ var _landing_function_default = askHandler({
 					"source": "",
 					"caption": ""
 				},
-				"template": ""
+				"template": "table",
+				"scene": {
+					"visual": {
+						"template": "table",
+						"data": {
+							"id": "what-you-pay",
+							"title": "What you pay for",
+							"summary": "What running recapp costs: recapp itself, the copy of the agent and the voice.",
+							"tables": [{
+								"id": "costs",
+								"label": "Costs",
+								"columns": [{
+									"id": "part",
+									"label": "Part"
+								}, {
+									"id": "paid",
+									"label": "Paid with"
+								}],
+								"rows": [
+									{
+										"id": "recapp",
+										"cells": {
+											"part": "recapp itself",
+											"paid": "Free for now"
+										},
+										"note": "recapp is free for now and has no paid plans."
+									},
+									{
+										"id": "copy",
+										"cells": {
+											"part": "The copy of the agent",
+											"paid": "Your own Claude Code"
+										},
+										"note": "The copy that prepares the recap and answers is Claude Code, on the same account your thread uses."
+									},
+									{
+										"id": "voice",
+										"cells": {
+											"part": "The voice",
+											"paid": "Your ElevenLabs key"
+										},
+										"note": "Optional. Without a key the show plays with subtitles and you type your questions."
+									}
+								]
+							}]
+						},
+						"steps": [{ "focus": ["costs#recapp"] }, {
+							"focus": ["costs#copy", "costs#voice"],
+							"callout": [{
+								"at": "costs#voice",
+								"text": "Optional: subtitles work without it"
+							}]
+						}]
+					},
+					"stepMs": [800, 800]
+				}
 			},
 			{
 				"title": "Is this a video?",
@@ -36265,7 +36332,7 @@ var _landing_function_default = askHandler({
 			}
 		] },
 		"timeline": {
-			"duration": 256439,
+			"duration": 258975,
 			"viewport": {
 				"width": 1280,
 				"height": 800
@@ -37569,7 +37636,7 @@ var _landing_function_default = askHandler({
 					"end": 89517,
 					"snapshotId": 3,
 					"failed": false,
-					"visualStep": null,
+					"visualStep": -1,
 					"clip": {
 						"file": "a452925611167eb61b220b839e6f24590083574134d9fda9ba5ef958a5df3d0c.mp3",
 						"durationMs": 2833,
@@ -37622,68 +37689,53 @@ var _landing_function_default = askHandler({
 					"beatIndex": 1,
 					"kind": "say",
 					"start": 89517,
-					"end": 91017,
+					"end": 91033,
 					"snapshotId": 3,
 					"failed": false,
-					"visualStep": null
+					"visualStep": -1
 				},
 				{
 					"pointIndex": 5,
 					"beatIndex": 2,
-					"kind": "do",
-					"start": 91017,
-					"end": 95347,
-					"snapshotId": 4,
+					"kind": "show",
+					"start": 91033,
+					"end": 93158,
+					"snapshotId": 3,
 					"failed": false,
-					"visualStep": null,
+					"visualStep": 0,
 					"clip": {
-						"file": "06aa4e1c5cd70067a7a2eedf15d4b57d8b646dc166a7a5ba6bec18fc4967ae3d.mp3",
-						"durationMs": 2601,
+						"file": "7a67dc69eea319a3b36821736dd9b8b28bf758b4e3987ea0c28b89cc95fae898.mp3",
+						"durationMs": 1625,
 						"words": [
 							{
-								"text": "No.",
+								"text": "recapp",
 								"startMs": 0,
-								"endMs": 348
+								"endMs": 360
 							},
 							{
-								"text": "Watch:",
-								"startMs": 592,
-								"endMs": 952
+								"text": "itself",
+								"startMs": 395,
+								"endMs": 650
 							},
 							{
-								"text": "I",
-								"startMs": 1010,
-								"endMs": 1045
+								"text": "is",
+								"startMs": 697,
+								"endMs": 766
 							},
 							{
-								"text": "search",
-								"startMs": 1138,
-								"endMs": 1335
-							},
-							{
-								"text": "the",
-								"startMs": 1370,
-								"endMs": 1440
-							},
-							{
-								"text": "real",
-								"startMs": 1474,
-								"endMs": 1637
-							},
-							{
-								"text": "app",
-								"startMs": 1683,
-								"endMs": 1776
+								"text": "free",
+								"startMs": 813,
+								"endMs": 975
 							},
 							{
 								"text": "for",
-								"startMs": 1811,
-								"endMs": 1916
+								"startMs": 1010,
+								"endMs": 1115
 							},
 							{
-								"text": "decaf.",
-								"startMs": 1962,
-								"endMs": 2601
+								"text": "now.",
+								"startMs": 1161,
+								"endMs": 1625
 							}
 						]
 					}
@@ -37691,70 +37743,110 @@ var _landing_function_default = askHandler({
 				{
 					"pointIndex": 5,
 					"beatIndex": 3,
-					"kind": "say",
-					"start": 95347,
-					"end": 99173,
-					"snapshotId": 4,
+					"kind": "show",
+					"start": 93158,
+					"end": 99091,
+					"snapshotId": 3,
 					"failed": false,
-					"visualStep": null,
+					"visualStep": 1,
 					"clip": {
-						"file": "458c32839d8ce6e4f21eaaab4f7b7997adb2a291dbcba4605c24a56f573cfd47.mp3",
-						"durationMs": 3576,
+						"file": "2a09626696c8a91514009e30068d8edac59c7b89fcd6caee6a74699f8cbd57f8.mp3",
+						"durationMs": 5433,
 						"words": [
 							{
-								"text": "Your",
+								"text": "The",
 								"startMs": 0,
-								"endMs": 209
+								"endMs": 116
 							},
 							{
-								"text": "turn:",
-								"startMs": 267,
-								"endMs": 580
+								"text": "copy",
+								"startMs": 174,
+								"endMs": 453
 							},
 							{
-								"text": "click",
-								"startMs": 731,
-								"endMs": 964
+								"text": "of",
+								"startMs": 488,
+								"endMs": 534
 							},
 							{
 								"text": "the",
-								"startMs": 1010,
-								"endMs": 1091
+								"startMs": 569,
+								"endMs": 639
 							},
 							{
-								"text": "app,",
-								"startMs": 1161,
-								"endMs": 1474
+								"text": "agent",
+								"startMs": 697,
+								"endMs": 1022
 							},
 							{
-								"text": "pick",
-								"startMs": 1590,
-								"endMs": 1776
+								"text": "runs",
+								"startMs": 1080,
+								"endMs": 1347
 							},
 							{
-								"text": "a",
-								"startMs": 1823,
-								"endMs": 1846
+								"text": "on",
+								"startMs": 1405,
+								"endMs": 1475
 							},
 							{
-								"text": "question,",
-								"startMs": 1904,
-								"endMs": 2403
+								"text": "your",
+								"startMs": 1510,
+								"endMs": 1626
 							},
 							{
-								"text": "or",
-								"startMs": 2450,
-								"endMs": 2566
+								"text": "own",
+								"startMs": 1684,
+								"endMs": 1858
 							},
 							{
-								"text": "just",
-								"startMs": 2647,
-								"endMs": 2902
+								"text": "Claude",
+								"startMs": 1939,
+								"endMs": 2299
 							},
 							{
-								"text": "ask.",
-								"startMs": 2960,
-								"endMs": 3576
+								"text": "Code,",
+								"startMs": 2346,
+								"endMs": 2740
+							},
+							{
+								"text": "and",
+								"startMs": 2891,
+								"endMs": 3031
+							},
+							{
+								"text": "the",
+								"startMs": 3077,
+								"endMs": 3147
+							},
+							{
+								"text": "voice",
+								"startMs": 3193,
+								"endMs": 3553
+							},
+							{
+								"text": "on",
+								"startMs": 3611,
+								"endMs": 3727
+							},
+							{
+								"text": "your",
+								"startMs": 3774,
+								"endMs": 3890
+							},
+							{
+								"text": "own",
+								"startMs": 3948,
+								"endMs": 4145
+							},
+							{
+								"text": "ElevenLabs",
+								"startMs": 4226,
+								"endMs": 4923
+							},
+							{
+								"text": "key.",
+								"startMs": 4981,
+								"endMs": 5434
 							}
 						]
 					}
@@ -37763,11 +37855,67 @@ var _landing_function_default = askHandler({
 					"pointIndex": 5,
 					"beatIndex": 4,
 					"kind": "say",
-					"start": 99173,
-					"end": 100398,
-					"snapshotId": 4,
+					"start": 99091,
+					"end": 101709,
+					"snapshotId": 3,
 					"failed": false,
-					"visualStep": null,
+					"visualStep": 1,
+					"clip": {
+						"file": "305e8a0ebe13188638cf073af751c2e04e7c58eef34b4f917a18333dcd098925.mp3",
+						"durationMs": 2368,
+						"words": [
+							{
+								"text": "Your",
+								"startMs": 0,
+								"endMs": 197
+							},
+							{
+								"text": "turn:",
+								"startMs": 255,
+								"endMs": 557
+							},
+							{
+								"text": "pick",
+								"startMs": 673,
+								"endMs": 871
+							},
+							{
+								"text": "a",
+								"startMs": 906,
+								"endMs": 929
+							},
+							{
+								"text": "question,",
+								"startMs": 987,
+								"endMs": 1405
+							},
+							{
+								"text": "or",
+								"startMs": 1428,
+								"endMs": 1486
+							},
+							{
+								"text": "just",
+								"startMs": 1544,
+								"endMs": 1719
+							},
+							{
+								"text": "ask.",
+								"startMs": 1777,
+								"endMs": 2369
+							}
+						]
+					}
+				},
+				{
+					"pointIndex": 5,
+					"beatIndex": 5,
+					"kind": "say",
+					"start": 101709,
+					"end": 102934,
+					"snapshotId": 3,
+					"failed": false,
+					"visualStep": 1,
 					"clip": {
 						"file": "ad154727a104df9a7e01ea6826a8d802c991bbcc0499eb650857a978e07b4b52.mp3",
 						"durationMs": 975,
@@ -37786,9 +37934,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 6,
 					"beatIndex": 0,
 					"kind": "do",
-					"start": 100398,
-					"end": 104149,
-					"snapshotId": 5,
+					"start": 102934,
+					"end": 106685,
+					"snapshotId": 4,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -37862,9 +38010,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 6,
 					"beatIndex": 1,
 					"kind": "do",
-					"start": 104149,
-					"end": 108479,
-					"snapshotId": 6,
+					"start": 106685,
+					"end": 111015,
+					"snapshotId": 5,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -37903,9 +38051,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 6,
 					"beatIndex": 2,
 					"kind": "say",
-					"start": 108479,
-					"end": 112166,
-					"snapshotId": 6,
+					"start": 111015,
+					"end": 114702,
+					"snapshotId": 5,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -37984,9 +38132,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 7,
 					"beatIndex": 0,
 					"kind": "show",
-					"start": 113066,
-					"end": 116677,
-					"snapshotId": 6,
+					"start": 115602,
+					"end": 119213,
+					"snapshotId": 5,
 					"failed": false,
 					"visualStep": 0,
 					"clip": {
@@ -38055,9 +38203,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 7,
 					"beatIndex": 1,
 					"kind": "show",
-					"start": 116677,
-					"end": 121124,
-					"snapshotId": 6,
+					"start": 119213,
+					"end": 123660,
+					"snapshotId": 5,
 					"failed": false,
 					"visualStep": 1,
 					"clip": {
@@ -38136,9 +38284,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 7,
 					"beatIndex": 2,
 					"kind": "show",
-					"start": 121124,
-					"end": 125061,
-					"snapshotId": 6,
+					"start": 123660,
+					"end": 127597,
+					"snapshotId": 5,
 					"failed": false,
 					"visualStep": 2,
 					"clip": {
@@ -38202,9 +38350,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 7,
 					"beatIndex": 3,
 					"kind": "show",
-					"start": 125061,
-					"end": 128812,
-					"snapshotId": 6,
+					"start": 127597,
+					"end": 131348,
+					"snapshotId": 5,
 					"failed": false,
 					"visualStep": 3,
 					"clip": {
@@ -38273,9 +38421,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 7,
 					"beatIndex": 4,
 					"kind": "show",
-					"start": 128812,
-					"end": 134412,
-					"snapshotId": 6,
+					"start": 131348,
+					"end": 136948,
+					"snapshotId": 5,
 					"failed": false,
 					"visualStep": 4,
 					"clip": {
@@ -38349,9 +38497,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 7,
 					"beatIndex": 5,
 					"kind": "show",
-					"start": 134412,
-					"end": 139212,
-					"snapshotId": 6,
+					"start": 136948,
+					"end": 141748,
+					"snapshotId": 5,
 					"failed": false,
 					"visualStep": 5,
 					"clip": {
@@ -38435,9 +38583,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 7,
 					"beatIndex": 6,
 					"kind": "say",
-					"start": 139212,
-					"end": 141180,
-					"snapshotId": 6,
+					"start": 141748,
+					"end": 143716,
+					"snapshotId": 5,
 					"failed": false,
 					"visualStep": 5,
 					"clip": {
@@ -38481,9 +38629,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 8,
 					"beatIndex": 0,
 					"kind": "say",
-					"start": 142080,
-					"end": 146417,
-					"snapshotId": 6,
+					"start": 144616,
+					"end": 148953,
+					"snapshotId": 5,
 					"failed": false,
 					"visualStep": -1,
 					"clip": {
@@ -38567,9 +38715,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 8,
 					"beatIndex": 1,
 					"kind": "show",
-					"start": 146417,
-					"end": 151561,
-					"snapshotId": 6,
+					"start": 148953,
+					"end": 154097,
+					"snapshotId": 5,
 					"failed": false,
 					"visualStep": 0,
 					"clip": {
@@ -38658,9 +38806,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 8,
 					"beatIndex": 2,
 					"kind": "show",
-					"start": 151561,
-					"end": 155358,
-					"snapshotId": 6,
+					"start": 154097,
+					"end": 157894,
+					"snapshotId": 5,
 					"failed": false,
 					"visualStep": 1,
 					"clip": {
@@ -38729,9 +38877,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 9,
 					"beatIndex": 0,
 					"kind": "do",
-					"start": 156258,
-					"end": 160705,
-					"snapshotId": 7,
+					"start": 158794,
+					"end": 163241,
+					"snapshotId": 6,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -38805,9 +38953,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 9,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 160705,
-					"end": 163974,
-					"snapshotId": 7,
+					"start": 163241,
+					"end": 166510,
+					"snapshotId": 6,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -38871,9 +39019,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 9,
 					"beatIndex": 2,
 					"kind": "do",
-					"start": 163974,
-					"end": 168690,
-					"snapshotId": 8,
+					"start": 166510,
+					"end": 171226,
+					"snapshotId": 7,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -38926,9 +39074,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 10,
 					"beatIndex": 0,
 					"kind": "say",
-					"start": 169590,
-					"end": 174345,
-					"snapshotId": 8,
+					"start": 172126,
+					"end": 176881,
+					"snapshotId": 7,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -39012,9 +39160,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 10,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 174345,
-					"end": 178775,
-					"snapshotId": 8,
+					"start": 176881,
+					"end": 181311,
+					"snapshotId": 7,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -39093,9 +39241,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 10,
 					"beatIndex": 2,
 					"kind": "say",
-					"start": 178775,
-					"end": 180372,
-					"snapshotId": 8,
+					"start": 181311,
+					"end": 182908,
+					"snapshotId": 7,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -39129,9 +39277,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 11,
 					"beatIndex": 0,
 					"kind": "say",
-					"start": 181272,
-					"end": 188349,
-					"snapshotId": 8,
+					"start": 183808,
+					"end": 190885,
+					"snapshotId": 7,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -39260,9 +39408,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 11,
 					"beatIndex": 1,
 					"kind": "do",
-					"start": 188349,
-					"end": 193400,
-					"snapshotId": 9,
+					"start": 190885,
+					"end": 195936,
+					"snapshotId": 8,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -39341,9 +39489,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 11,
 					"beatIndex": 2,
 					"kind": "do",
-					"start": 193400,
-					"end": 197840,
-					"snapshotId": 10,
+					"start": 195936,
+					"end": 200376,
+					"snapshotId": 9,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -39377,9 +39525,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 11,
 					"beatIndex": 3,
 					"kind": "say",
-					"start": 197840,
-					"end": 200551,
-					"snapshotId": 10,
+					"start": 200376,
+					"end": 203087,
+					"snapshotId": 9,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -39443,9 +39591,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 12,
 					"beatIndex": 0,
 					"kind": "do",
-					"start": 201451,
-					"end": 205573,
-					"snapshotId": 11,
+					"start": 203987,
+					"end": 208109,
+					"snapshotId": 10,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -39509,9 +39657,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 12,
 					"beatIndex": 1,
 					"kind": "do",
-					"start": 205573,
-					"end": 209523,
-					"snapshotId": 12,
+					"start": 208109,
+					"end": 212059,
+					"snapshotId": 11,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -39540,9 +39688,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 12,
 					"beatIndex": 2,
 					"kind": "say",
-					"start": 209523,
-					"end": 213163,
-					"snapshotId": 12,
+					"start": 212059,
+					"end": 215699,
+					"snapshotId": 11,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -39626,9 +39774,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 12,
 					"beatIndex": 3,
 					"kind": "say",
-					"start": 213163,
-					"end": 217360,
-					"snapshotId": 12,
+					"start": 215699,
+					"end": 219896,
+					"snapshotId": 11,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -39717,9 +39865,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 13,
 					"beatIndex": 0,
 					"kind": "show",
-					"start": 218260,
-					"end": 220385,
-					"snapshotId": 12,
+					"start": 220796,
+					"end": 222921,
+					"snapshotId": 11,
 					"failed": false,
 					"visualStep": 0,
 					"clip": {
@@ -39763,9 +39911,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 13,
 					"beatIndex": 1,
 					"kind": "show",
-					"start": 220385,
-					"end": 226318,
-					"snapshotId": 12,
+					"start": 222921,
+					"end": 228854,
+					"snapshotId": 11,
 					"failed": false,
 					"visualStep": 1,
 					"clip": {
@@ -39874,9 +40022,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 14,
 					"beatIndex": 0,
 					"kind": "say",
-					"start": 227218,
-					"end": 230858,
-					"snapshotId": 12,
+					"start": 229754,
+					"end": 233394,
+					"snapshotId": 11,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -39955,9 +40103,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 14,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 230858,
-					"end": 239003,
-					"snapshotId": 12,
+					"start": 233394,
+					"end": 241539,
+					"snapshotId": 11,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -40091,9 +40239,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 15,
 					"beatIndex": 0,
 					"kind": "show",
-					"start": 239903,
-					"end": 242818,
-					"snapshotId": 12,
+					"start": 242439,
+					"end": 245354,
+					"snapshotId": 11,
 					"failed": false,
 					"visualStep": 0,
 					"clip": {
@@ -40142,9 +40290,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 15,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 242818,
-					"end": 246087,
-					"snapshotId": 12,
+					"start": 245354,
+					"end": 248623,
+					"snapshotId": 11,
 					"failed": false,
 					"visualStep": 0,
 					"clip": {
@@ -40208,9 +40356,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 16,
 					"beatIndex": 0,
 					"kind": "do",
-					"start": 246987,
-					"end": 252085,
-					"snapshotId": 13,
+					"start": 249523,
+					"end": 254621,
+					"snapshotId": 12,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -40304,9 +40452,9 @@ var _landing_function_default = askHandler({
 					"pointIndex": 16,
 					"beatIndex": 1,
 					"kind": "say",
-					"start": 252085,
-					"end": 255539,
-					"snapshotId": 13,
+					"start": 254621,
+					"end": 258075,
+					"snapshotId": 12,
 					"failed": false,
 					"visualStep": null,
 					"clip": {
@@ -40410,54 +40558,54 @@ var _landing_function_default = askHandler({
 				},
 				{
 					"start": 86434,
-					"end": 100398
+					"end": 102934
 				},
 				{
-					"start": 100398,
-					"end": 113066
+					"start": 102934,
+					"end": 115602
 				},
 				{
-					"start": 113066,
-					"end": 142080
+					"start": 115602,
+					"end": 144616
 				},
 				{
-					"start": 142080,
-					"end": 156258
+					"start": 144616,
+					"end": 158794
 				},
 				{
-					"start": 156258,
-					"end": 169590
+					"start": 158794,
+					"end": 172126
 				},
 				{
-					"start": 169590,
-					"end": 181272
+					"start": 172126,
+					"end": 183808
 				},
 				{
-					"start": 181272,
-					"end": 201451
+					"start": 183808,
+					"end": 203987
 				},
 				{
-					"start": 201451,
-					"end": 218260
+					"start": 203987,
+					"end": 220796
 				},
 				{
-					"start": 218260,
-					"end": 227218
+					"start": 220796,
+					"end": 229754
 				},
 				{
-					"start": 227218,
-					"end": 239903
+					"start": 229754,
+					"end": 242439
 				},
 				{
-					"start": 239903,
-					"end": 246987
+					"start": 242439,
+					"end": 249523
 				},
 				{
-					"start": 246987,
-					"end": 256439
+					"start": 249523,
+					"end": 258975
 				}
 			],
-			"main": 100398
+			"main": 102934
 		},
 		"failures": [],
 		"snapshots": [
@@ -40466,7 +40614,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 2,
 				"beatIndex": 0,
 				"file": "0000.png",
-				"url": "http://127.0.0.1:33681/",
+				"url": "http://127.0.0.1:39697/",
 				"status": 200,
 				"box": null,
 				"before": null,
@@ -40477,7 +40625,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 2,
 				"beatIndex": 1,
 				"file": "0001.png",
-				"url": "http://127.0.0.1:33681/?q=refund",
+				"url": "http://127.0.0.1:39697/?q=refund",
 				"status": 200,
 				"box": {
 					"x": 68,
@@ -40487,7 +40635,7 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0001-before.png",
-					"url": "http://127.0.0.1:33681/"
+					"url": "http://127.0.0.1:39697/"
 				},
 				"scroll": null
 			},
@@ -40496,7 +40644,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 4,
 				"beatIndex": 0,
 				"file": "0002.png",
-				"url": "http://127.0.0.1:33681/",
+				"url": "http://127.0.0.1:39697/",
 				"status": 200,
 				"box": null,
 				"before": null,
@@ -40507,7 +40655,7 @@ var _landing_function_default = askHandler({
 				"pointIndex": 4,
 				"beatIndex": 1,
 				"file": "0003.png",
-				"url": "http://127.0.0.1:33681/",
+				"url": "http://127.0.0.1:39697/",
 				"status": 200,
 				"box": {
 					"x": 339.515625,
@@ -40517,46 +40665,27 @@ var _landing_function_default = askHandler({
 				},
 				"before": {
 					"file": "0003-before.png",
-					"url": "http://127.0.0.1:33681/"
+					"url": "http://127.0.0.1:39697/"
 				},
 				"scroll": null
 			},
 			{
 				"id": 4,
-				"pointIndex": 5,
-				"beatIndex": 2,
+				"pointIndex": 6,
+				"beatIndex": 0,
 				"file": "0004.png",
-				"url": "http://127.0.0.1:33681/?q=decaf",
+				"url": "http://127.0.0.1:39697/",
 				"status": 200,
-				"box": {
-					"x": 68,
-					"y": 164.6875,
-					"width": 1008,
-					"height": 42.5
-				},
-				"before": {
-					"file": "0004-before.png",
-					"url": "http://127.0.0.1:33681/"
-				},
+				"box": null,
+				"before": null,
 				"scroll": null
 			},
 			{
 				"id": 5,
 				"pointIndex": 6,
-				"beatIndex": 0,
-				"file": "0005.png",
-				"url": "http://127.0.0.1:33681/",
-				"status": 200,
-				"box": null,
-				"before": null,
-				"scroll": null
-			},
-			{
-				"id": 6,
-				"pointIndex": 6,
 				"beatIndex": 1,
-				"file": "0006.png",
-				"url": "http://127.0.0.1:33681/?q=decaf",
+				"file": "0005.png",
+				"url": "http://127.0.0.1:39697/?q=decaf",
 				"status": 200,
 				"box": {
 					"x": 68,
@@ -40565,28 +40694,28 @@ var _landing_function_default = askHandler({
 					"height": 42.5
 				},
 				"before": {
-					"file": "0006-before.png",
-					"url": "http://127.0.0.1:33681/"
+					"file": "0005-before.png",
+					"url": "http://127.0.0.1:39697/"
 				},
 				"scroll": null
 			},
 			{
-				"id": 7,
+				"id": 6,
 				"pointIndex": 9,
 				"beatIndex": 0,
-				"file": "0007.png",
-				"url": "http://127.0.0.1:33681/",
+				"file": "0006.png",
+				"url": "http://127.0.0.1:39697/",
 				"status": 200,
 				"box": null,
 				"before": null,
 				"scroll": null
 			},
 			{
-				"id": 8,
+				"id": 7,
 				"pointIndex": 9,
 				"beatIndex": 2,
-				"file": "0008.png",
-				"url": "http://127.0.0.1:33681/tickets/1054",
+				"file": "0007.png",
+				"url": "http://127.0.0.1:39697/tickets/1054",
 				"status": 200,
 				"box": {
 					"x": 69,
@@ -40595,8 +40724,8 @@ var _landing_function_default = askHandler({
 					"height": 72
 				},
 				"before": {
-					"file": "0008-before.png",
-					"url": "http://127.0.0.1:33681/"
+					"file": "0007-before.png",
+					"url": "http://127.0.0.1:39697/"
 				},
 				"scroll": {
 					"from": 0,
@@ -40604,29 +40733,29 @@ var _landing_function_default = askHandler({
 					"landed": 0,
 					"result": 0,
 					"before": {
-						"file": "0008-before-page.png",
+						"file": "0007-before-page.png",
 						"height": 2173
 					},
 					"after": null
 				}
 			},
 			{
-				"id": 9,
+				"id": 8,
 				"pointIndex": 11,
 				"beatIndex": 1,
-				"file": "0009.png",
-				"url": "http://127.0.0.1:33681/",
+				"file": "0008.png",
+				"url": "http://127.0.0.1:39697/",
 				"status": 200,
 				"box": null,
 				"before": null,
 				"scroll": null
 			},
 			{
-				"id": 10,
+				"id": 9,
 				"pointIndex": 11,
 				"beatIndex": 2,
-				"file": "0010.png",
-				"url": "http://127.0.0.1:33681/?q=refund",
+				"file": "0009.png",
+				"url": "http://127.0.0.1:39697/?q=refund",
 				"status": 200,
 				"box": {
 					"x": 68,
@@ -40635,28 +40764,28 @@ var _landing_function_default = askHandler({
 					"height": 42.5
 				},
 				"before": {
-					"file": "0010-before.png",
-					"url": "http://127.0.0.1:33681/"
+					"file": "0009-before.png",
+					"url": "http://127.0.0.1:39697/"
 				},
 				"scroll": null
 			},
 			{
-				"id": 11,
+				"id": 10,
 				"pointIndex": 12,
 				"beatIndex": 0,
-				"file": "0011.png",
-				"url": "http://127.0.0.1:33681/",
+				"file": "0010.png",
+				"url": "http://127.0.0.1:39697/",
 				"status": 200,
 				"box": null,
 				"before": null,
 				"scroll": null
 			},
 			{
-				"id": 12,
+				"id": 11,
 				"pointIndex": 12,
 				"beatIndex": 1,
-				"file": "0012.png",
-				"url": "http://127.0.0.1:33681/",
+				"file": "0011.png",
+				"url": "http://127.0.0.1:39697/",
 				"status": 200,
 				"box": {
 					"x": 339.515625,
@@ -40665,17 +40794,17 @@ var _landing_function_default = askHandler({
 					"height": 20
 				},
 				"before": {
-					"file": "0012-before.png",
-					"url": "http://127.0.0.1:33681/"
+					"file": "0011-before.png",
+					"url": "http://127.0.0.1:39697/"
 				},
 				"scroll": null
 			},
 			{
-				"id": 13,
+				"id": 12,
 				"pointIndex": 16,
 				"beatIndex": 0,
-				"file": "0013.png",
-				"url": "http://127.0.0.1:33681/",
+				"file": "0012.png",
+				"url": "http://127.0.0.1:39697/",
 				"status": 200,
 				"box": null,
 				"before": null,
@@ -40878,6 +41007,23 @@ var _landing_function_default = askHandler({
 					"dimmed": [0]
 				}
 			]
+		},
+		{
+			"pointIndex": 5,
+			"title": "Ask me",
+			"template": "table",
+			"elements": [{
+				"id": "costs",
+				"type": "table",
+				"kind": null,
+				"label": "Costs",
+				"steps": [
+					-1,
+					0,
+					1
+				],
+				"dimmed": []
+			}]
 		},
 		{
 			"pointIndex": 7,

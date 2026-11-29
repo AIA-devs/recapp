@@ -569,24 +569,95 @@
     },
     {
       "title": "Ask me",
+      "visual": {
+        "template": "table",
+        "data": {
+          "id": "what-you-pay",
+          "title": "What you pay for",
+          "summary": "What running recapp costs: recapp itself, the copy of the agent and the voice.",
+          "tables": [
+            {
+              "id": "costs",
+              "label": "Costs",
+              "columns": [
+                {
+                  "id": "part",
+                  "label": "Part"
+                },
+                {
+                  "id": "paid",
+                  "label": "Paid with"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "recapp",
+                  "cells": {
+                    "part": "recapp itself",
+                    "paid": "Free for now"
+                  },
+                  "note": "recapp is free for now and has no paid plans."
+                },
+                {
+                  "id": "copy",
+                  "cells": {
+                    "part": "The copy of the agent",
+                    "paid": "Your own Claude Code"
+                  },
+                  "note": "The copy that prepares the recap and answers is Claude Code, on the same account your thread uses."
+                },
+                {
+                  "id": "voice",
+                  "cells": {
+                    "part": "The voice",
+                    "paid": "Your ElevenLabs key"
+                  },
+                  "note": "Optional. Without a key the show plays with subtitles and you type your questions."
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "focus": [
+              "costs#recapp"
+            ]
+          },
+          {
+            "focus": [
+              "costs#copy",
+              "costs#voice"
+            ],
+            "callout": [
+              {
+                "at": "costs#voice",
+                "text": "Optional: subtitles work without it"
+              }
+            ]
+          }
+        ]
+      },
       "beats": [
         {
           "say": "Now ask me anything about recapp. For example:",
           "chips": true
         },
         {
-          "say": "Is this a video?",
+          "say": "What does it cost?",
           "asked": true
         },
         {
-          "fill": {
-            "placeholder": "Search subject, customer or conversation"
-          },
-          "value": "decaf",
-          "text": "No. Watch: I search the real app for decaf."
+          "show": 0,
+          "text": "recapp itself is free for now."
         },
         {
-          "say": "Your turn: click the app, pick a question, or just ask."
+          "show": 1,
+          "text": "The copy of the agent runs on your own Claude Code, and the voice on your own ElevenLabs key."
+        },
+        {
+          "say": "Your turn: pick a question, or just ask.",
+          "outro": true
         },
         {
           "say": "That's recapp.",
