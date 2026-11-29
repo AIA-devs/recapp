@@ -22,7 +22,8 @@ function percent(value: number): string {
 }
 
 export interface TurnRing {
-  box: Box;
+  box: Box | null;
+  mark: string | null;
 }
 
 class RingStore {
@@ -36,7 +37,7 @@ class RingStore {
     };
   };
   set(ring: TurnRing | null): void {
-    if (ring?.box === this.ring?.box) return;
+    if (ring?.box === this.ring?.box && ring?.mark === this.ring?.mark) return;
     this.ring = ring;
     for (const listener of [...this.listeners]) listener();
   }
@@ -44,10 +45,36 @@ class RingStore {
 
 export const turnRing = new RingStore();
 
+function marked(mark: string): Box | null {
+  const frame = document.querySelector<HTMLIFrameElement>('[data-testid="live-embed"]');
+  try {
+    const element = frame?.contentDocument?.querySelector(mark);
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= VIEWPORT.height) return null;
+    return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+  } catch {
+    return null;
+  }
+}
+
 export function TurnRingView() {
   const ring = useSyncExternalStore(turnRing.subscribe, turnRing.get);
-  if (!ring) return null;
-  const { box } = ring;
+  const [found, setFound] = useState<Box | null>(null);
+  const mark = ring?.mark ?? null;
+  useEffect(() => {
+    setFound(null);
+    if (!mark) return;
+    const look = () => setFound((before) => {
+      const now = marked(mark);
+      return now && before && now.x === before.x && now.y === before.y && now.width === before.width && now.height === before.height ? before : now;
+    });
+    look();
+    const timer = setInterval(look, 400);
+    return () => clearInterval(timer);
+  }, [mark]);
+  const box = mark ? found : (ring?.box ?? null);
+  if (!box) return null;
   const pad = 6;
   return (
     <div
@@ -178,10 +205,11 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   }, [open?.key]);
 
   const fallback = open && show ? show.timeline.segments.findIndex((segment) => segment.pointIndex === open.pointIndex && segment.beatIndex === open.beatIndex + 1) : -1;
-  const ringBox = open && open.turn.expect === "page" && fallback >= 0 && show ? (show.targets[fallback] ?? null) : null;
+  const ringBox = open && !open.turn.quiet && open.turn.expect === "page" && fallback >= 0 && show ? (show.targets[fallback] ?? null) : null;
+  const ringMark = open && !open.turn.quiet && open.turn.expect === "page" ? (open.turn.mark ?? null) : null;
   useEffect(() => {
-    turnRing.set(ringBox ? { box: ringBox } : null);
-  }, [ringBox]);
+    turnRing.set(ringBox || ringMark ? { box: ringBox, mark: ringMark } : null);
+  }, [ringBox, ringMark]);
   useEffect(() => () => turnRing.set(null), []);
 
   useEffect(() => {
@@ -234,8 +262,8 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   if (!controls || !show) return null;
 
   const scene = moment?.frame.scene ?? null;
-  const diagramOpens = settings.signs === true && scene !== null && openable(scene.scene.visual.data) && open?.turn.expect !== "open";
-  const liveSign = settings.signs === true && onPage && !open && reacting === null;
+  const diagramOpens = settings.signs === true && scene !== null && openable(scene.scene.visual.data) && (open?.turn.expect !== "open" || open.turn.quiet === true);
+  const liveSign = settings.signs === true && onPage && (!open || open.turn.quiet === true) && reacting === null;
 
   const send = async (text: string) => {
     if (!conversation || text.trim() === "") return;
@@ -260,7 +288,7 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
 
   return (
     <>
-      {open && (
+      {open && !open.turn.quiet && (
         <div className="turn-card" data-testid="turn-card" data-expect={open.turn.expect} data-waiting={time >= open.waitFrom || undefined} role="dialog" aria-label="Your turn">
           <div className="turn-head">
             <span className="turn-dot" aria-hidden="true" />
@@ -308,7 +336,7 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
           )}
         </div>
       )}
-      {reacting !== null && !open && (
+      {reacting !== null && !open && !windows.find((window) => window.key === reacting)?.turn.quiet && (
         <div className="turn-card" data-testid="turn-done" data-state="done" role="status">
           <div className="turn-head">
             <span className="turn-check" aria-hidden="true">

@@ -16,7 +16,9 @@ export interface Turn {
   place?: string;
   node?: string;
   question?: string;
+  mark?: string;
   free?: true;
+  quiet?: true;
 }
 
 export interface Hands {

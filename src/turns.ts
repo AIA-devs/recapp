@@ -23,8 +23,9 @@ export function turnProblem(raw: unknown): string | null {
   if (!filled(raw.reacts)) return ".reacts must be a string that is not empty";
   if (typeof raw.wait !== "number" || !Number.isInteger(raw.wait) || raw.wait < 0 || raw.wait > MAX_TURN_WAIT_MS) return `.wait must be a whole number of milliseconds from 0 to ${MAX_TURN_WAIT_MS}`;
   if (raw.skip !== undefined && (typeof raw.skip !== "number" || !Number.isInteger(raw.skip) || raw.skip < 0)) return ".skip must be a whole number of beats, 0 or more";
-  for (const name of ["place", "node", "question"] as const) if (raw[name] !== undefined && !filled(raw[name])) return `.${name} must be a string that is not empty or left out`;
+  for (const name of ["place", "node", "question", "mark"] as const) if (raw[name] !== undefined && !filled(raw[name])) return `.${name} must be a string that is not empty or left out`;
   if (raw.free !== undefined && raw.free !== true && raw.free !== false) return ".free must be true or left out";
+  if (raw.quiet !== undefined && raw.quiet !== true && raw.quiet !== false) return ".quiet must be true or left out";
   return null;
 }
 
@@ -34,7 +35,9 @@ export function turnFrom(raw: unknown): Turn | null {
   if (filled(raw.place)) turn.place = raw.place;
   if (filled(raw.node)) turn.node = raw.node;
   if (filled(raw.question)) turn.question = raw.question;
+  if (filled(raw.mark)) turn.mark = raw.mark;
   if (raw.free === true) turn.free = true;
+  if (raw.quiet === true) turn.quiet = true;
   return turn;
 }
 

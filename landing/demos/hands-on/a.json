@@ -99,13 +99,13 @@
       "intro": true,
       "beats": [
         {
-          "say": "You hand Claude Code a big job. An hour later, it answers with pages of text that nobody reads."
+          "say": "You gave Claude Code, an AI coding agent, a big job. An hour later it answered with pages of text that nobody reads."
         },
         {
-          "say": "recapp turns that into this: the agent that did the work walks you through it, on the real app. And you can talk back."
+          "say": "recapp turns that into this: the agent that did the work walks you through it, by voice, on the real app. And you can talk back."
         },
         {
-          "say": "Here, the job was three new features for a coffee company's support inbox."
+          "say": "Here, it built new features for a coffee company's support inbox."
         }
       ]
     },
@@ -212,24 +212,10 @@
                 "text": "Not tested: a ticket exactly at its limit"
               }
             ]
-          },
-          {
-            "focus": [
-              "requests.status"
-            ],
-            "callout": [
-              {
-                "at": "requests.status",
-                "text": "Checked with curl only"
-              }
-            ]
           }
         ]
       },
       "beats": [
-        {
-          "say": "Hi, I'm recapp. I read the whole thread, so you don't have to."
-        },
         {
           "say": "You sent three messages. Here's what came back."
         },
@@ -244,13 +230,6 @@
         {
           "show": 2,
           "text": "Overdue: partly done. A ticket exactly at its limit was never tested."
-        },
-        {
-          "show": 3,
-          "text": "And no page was opened in a browser."
-        },
-        {
-          "say": "So let's look."
         }
       ]
     },
@@ -266,10 +245,11 @@
           "turn": {
             "expect": "page",
             "hint": "Click any ticket in the inbox",
-            "place": "/tickets/",
-            "wait": 9000,
+            "wait": 8000,
             "skip": 1,
-            "reacts": "You opened that yourself. It's the real app, and it's yours to click any time. I'll take Priya's ticket from here."
+            "reacts": "You opened that yourself. It's the real app, and it's yours to click any time. I'll take Priya's ticket from here.",
+            "place": "/tickets/",
+            "mark": "a.ticket-row"
           }
         },
         {
@@ -310,10 +290,10 @@
           "turn": {
             "expect": "ask",
             "hint": "Ask me why this ticket is on top",
-            "question": "Why is this ticket on top?",
-            "wait": 10000,
+            "wait": 9000,
             "skip": 1,
-            "reacts": "Because it's overdue. Nadia's refund is urgent, and she has waited a day for a reply. The server sorts broken promises to the top."
+            "reacts": "Because it's overdue. Nadia's refund is urgent, and she has waited a day for a reply. The server sorts broken promises to the top.",
+            "question": "Why is this ticket on top?"
           }
         },
         {
@@ -531,7 +511,7 @@
             "callout": [
               {
                 "at": "list",
-                "text": "All the work happens here"
+                "text": "All the work happens here. Click to go inside"
               }
             ]
           },
@@ -612,11 +592,11 @@
           "say": "Diagrams open, too. Click the box to go inside.",
           "turn": {
             "expect": "open",
-            "hint": "Click the glowing box to go inside",
-            "node": "list",
-            "wait": 8000,
+            "hint": "Click the highlighted box to go inside",
+            "wait": 7000,
             "skip": 1,
-            "reacts": "That's it, you're inside. Four steps run here on every request."
+            "reacts": "That's it, you're inside. Four steps run here on every request.",
+            "node": "list"
           }
         },
         {
@@ -637,10 +617,10 @@
           "turn": {
             "expect": "change",
             "hint": "Tell me what you would change",
-            "question": "Make the overdue badge orange",
-            "wait": 10000,
+            "wait": 9000,
             "skip": 1,
-            "reacts": "Noted. It's in your list of changes. In your own project, it goes straight to the agent that built this, which still has the whole context."
+            "reacts": "Noted. It's in your list of changes. In your own project, it goes straight to the agent that built this, which still has the whole context.",
+            "question": "Make the overdue badge orange"
           }
         },
         {
