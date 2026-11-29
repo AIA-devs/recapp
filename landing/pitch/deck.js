@@ -89,7 +89,7 @@
     var backward = BACKWARD.indexOf(name) >= 0;
     if (!forward && !backward) return false;
     if (isDemo(index)) {
-      if (name === " ") return false;
+      if (name === " " || (name === "Enter" && pressable(event.target))) return false;
       if (event.repeat) return true;
       if (backward) go(index - 1);
       else if (index + 1 < steps.length) go(index + 1);

@@ -6,15 +6,10 @@
   var frame = document.getElementById("recapp-player");
   var player = document.getElementById("player");
   var deck = document.getElementById("deck");
-  var cta = document.getElementById("cta");
   var frameLoaded = false;
   var onFrameLoad = [];
   var active = false;
   var timers = [];
-  var watch = null;
-  var endTimer = null;
-  var finished = false;
-  var OUTRO_HOLD_MS = 2500;
 
   if (!recapId || !frame || !player) return;
 
@@ -85,54 +80,8 @@
     if (frame.contentWindow) frame.contentWindow.postMessage({ type: type }, origin);
   }
 
-  function showStatus() {
-    try {
-      var shown = frame.contentDocument.querySelector('[data-testid="player"]');
-      return shown ? shown.getAttribute("data-status") : null;
-    } catch (error) {
-      return null;
-    }
-  }
-
-  function stopWatching() {
-    clearInterval(watch);
-    clearTimeout(endTimer);
-    watch = null;
-    endTimer = null;
-  }
-
-  function watchForEnd() {
-    stopWatching();
-    finished = false;
-    var played = false;
-    watch = setInterval(function () {
-      var status = showStatus();
-      if (status === "playing") played = true;
-      if (!played || status !== "ended" || endTimer !== null) return;
-      endTimer = setTimeout(finish, OUTRO_HOLD_MS);
-    }, 250);
-  }
-
-  function atEnd() {
-    return window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-  }
-
-  function finish() {
-    if (!active || finished) return;
-    finished = true;
-    stopWatching();
-    stopTimers();
-    cta.scrollIntoView({ behavior: "smooth", block: "start" });
-    [1200, 2500, 4000].forEach(function (ms) {
-      timers.push(setTimeout(function () {
-        if (active && !atEnd()) cta.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, ms));
-    });
-  }
-
   function enter() {
     active = true;
-    watchForEnd();
     jumpToPlayer();
     holdPlayer();
     focusFrame();
@@ -147,7 +96,6 @@
   function leave() {
     active = false;
     stopTimers();
-    stopWatching();
     load();
   }
 
@@ -175,7 +123,6 @@
     if (event.source !== frame.contentWindow || event.origin !== origin) return;
     var data = event.data;
     if (!data || !active) return;
-    if (data.type === "recapp:ended") finish();
     if (data.type === "recapp:playing" && atPlayer()) focusFrame();
   });
 
