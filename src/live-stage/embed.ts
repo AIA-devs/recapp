@@ -155,6 +155,15 @@ export function liveLook(state: EmbedState): LiveLook {
   return state.frame === "ready" && state.inStep && !state.waiting ? "live" : "catching-up";
 }
 
+export type LiveCover = "picture" | "plain" | null;
+
+export function liveCover(state: EmbedState, picture: boolean): LiveCover {
+  if (state.control || state.waiting) return null;
+  const look = liveLook(state);
+  if (look !== "catching-up" && look !== "loading") return null;
+  return picture ? "picture" : "plain";
+}
+
 export function typedTail(typed: string): string {
   const characters = [...typed];
   return characters.length > TYPED_SHOWN ? `…${characters.slice(-TYPED_SHOWN).join("")}` : typed;

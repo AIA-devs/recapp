@@ -59,3 +59,14 @@ export function useSnapshots(recapId: string, snapshots: Snapshot[]): SnapshotIm
     [urls, progress],
   );
 }
+
+const NO_FAILURES: ReadonlySet<string> = new Set();
+
+export function useSnapshotAddresses(recapId: string, snapshots: Iterable<Snapshot>): SnapshotImages {
+  const signature = JSON.stringify([recapId, imageFiles([...snapshots])]);
+  return useMemo(() => {
+    const [id, files] = JSON.parse(signature) as [string, string[]];
+    const urls = new Map(files.map((file) => [file, snapshotUrl(id, file)]));
+    return { urls, total: urls.size, settled: 0, failed: NO_FAILURES, ready: false };
+  }, [signature]);
+}

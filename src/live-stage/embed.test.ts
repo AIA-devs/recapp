@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { actionPace, segmentPace } from "../player/pace.js";
-import { actingTarget, frameKeepsFocus, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, frameScale, liveLook, inStep, placeIn, planFrame, productAddress, productPath, productPlace, resumeOnPage, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
+import { actingTarget, frameKeepsFocus, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, frameScale, liveCover, liveLook, inStep, placeIn, planFrame, productAddress, productPath, productPlace, resumeOnPage, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -309,4 +309,15 @@ test("going back to the show on the live page never rewinds past a step the page
   assert.equal(resumeOnPage(show, 10_000, 2000), clicked, "a resume before the click starts just after the click");
   assert.equal(resumeOnPage(show, 20_000, 2000), selected, "the latest step done before leaving wins");
   assert.equal(resumeOnPage(show, 3000, 1000), 1000, "a resume before any step is left alone");
+});
+
+test("while the frame catches up or loads, the stage shows the recorded picture of the moment over it, or a plain cover without one, and never the replay", () => {
+  assert.equal(liveCover(READY, true), null);
+  assert.equal(liveCover({ ...READY, inStep: false }, true), "picture");
+  assert.equal(liveCover({ ...READY, inStep: false }, false), "plain");
+  assert.equal(liveCover({ ...READY, frame: "loading" }, true), "picture");
+  assert.equal(liveCover({ ...READY, place: null }, true), "picture");
+  assert.equal(liveCover({ ...READY, inStep: false, control: true }, true), null, "the viewer's own page is never covered");
+  assert.equal(liveCover({ ...READY, inStep: false, waiting: true }, true), null, "a page handed to the viewer is never covered");
+  assert.equal(liveCover({ ...READY, frame: "failed" }, true), null);
 });

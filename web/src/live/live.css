@@ -37,6 +37,18 @@
   pointer-events: auto;
 }
 
+.live-cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--color-stage);
+}
+
+.live-cover .screen {
+  background: transparent;
+}
+
 .live-surface .live-screen {
   background: transparent;
   pointer-events: none;

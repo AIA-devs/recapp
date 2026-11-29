@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
-import { COPY_RING_MS, copyCursorAt, drawnCursor, frameScale, listedAt, listPlace, liveLook, productAddress, shownLive, type CopyCursor, type DrawnCursor, type DrawnList, type EmbedState } from "../../../src/live-stage/embed.js";
+import { COPY_RING_MS, copyCursorAt, drawnCursor, frameScale, listedAt, listPlace, liveCover, liveLook, productAddress, shownLive, type CopyCursor, type DrawnCursor, type DrawnList, type EmbedState } from "../../../src/live-stage/embed.js";
 import type { Frame } from "../../../src/player/frame.js";
 import { VIEWPORT } from "../../../src/presentation.js";
 import { clock, percent } from "../format";
@@ -9,7 +9,7 @@ import { CursorIcon } from "../player/icons";
 import { useReturnToShow } from "../player/ReturnToShow";
 import { useShowControls } from "../player/ShowProvider";
 import { BrowserFrame, SnapshotScreen, type Viewport } from "../player/Stage";
-import type { SnapshotImages } from "../player/useSnapshots";
+import { useSnapshotAddresses, type SnapshotImages } from "../player/useSnapshots";
 import type { LiveEngine } from "./engine";
 import { useLiveEngine, useLiveStatus } from "./LiveProvider";
 import "./live.css";
@@ -36,14 +36,14 @@ export function LiveStage({ frame, viewport, images, shown = true, tag = null }:
       </BrowserFrame>
     );
   }
-  return <LiveBrowser engine={engine} frame={frame} shown={shown} wished={tag} />;
+  return <LiveBrowser engine={engine} frame={frame} viewport={viewport} images={images} shown={shown} wished={tag} />;
 }
 
 function fromControl(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(CONTROL) !== null;
 }
 
-function LiveBrowser({ engine, frame, shown, wished }: { engine: LiveEngine; frame: Frame; shown: boolean; wished: string | null }) {
+function LiveBrowser({ engine, frame, viewport, images, shown, wished }: { engine: LiveEngine; frame: Frame; viewport: Viewport; images: SnapshotImages; shown: boolean; wished: string | null }) {
   const status = useLiveStatus(engine);
   const controls = useShowControls();
   const returnToShow = useReturnToShow();
@@ -51,6 +51,8 @@ function LiveBrowser({ engine, frame, shown, wished }: { engine: LiveEngine; fra
   const [scale, setScale] = useState(1);
   const embed = engine.embed;
   const embedState: EmbedState = useSyncExternalStore(embed.subscribe, embed.getState);
+  const addresses = useSnapshotAddresses(controls?.recapId ?? "", controls?.show.snapshots.values() ?? []);
+  const pictures = images.urls.size > 0 ? images : addresses;
   const framed = embedState.control;
   const handed = framed || embedState.waiting;
   const realShown = shownLive(embedState);
@@ -58,6 +60,7 @@ function LiveBrowser({ engine, frame, shown, wished }: { engine: LiveEngine; fra
 
   const point = controls?.show.points[frame.pointIndex] ?? null;
   const titled = frame.picture === null && !(point?.beats.some((beat) => beat.kind === "do") ?? false);
+  const cover = titled ? null : liveCover(embedState, frame.picture !== null);
   const segment = controls?.show.timeline.segments[frame.segmentIndex] ?? null;
   const own = frame.acting ? (segment?.snapshotId ?? null) : null;
   const stepAction = point?.beats[frame.beatIndex]?.action ?? "";
@@ -132,9 +135,14 @@ function LiveBrowser({ engine, frame, shown, wished }: { engine: LiveEngine; fra
             />
           </div>
         )}
+        {cover !== null && (
+          <div className="live-cover" data-testid="live-cover" data-cover={cover}>
+            {cover === "picture" && <SnapshotScreen frame={frame} viewport={viewport} images={pictures} />}
+          </div>
+        )}
         <div className="screen live-screen" data-testid="screen">
           {titled && <div className="title-card">{frame.title}</div>}
-          {!titled && look === "loading" && (
+          {!titled && cover !== "picture" && look === "loading" && (
             <div className="live-loading" data-testid="live-loading" role="status" aria-label="Opening the product">
               <span className="spinner" aria-hidden="true" />
             </div>
@@ -157,7 +165,7 @@ function LiveBrowser({ engine, frame, shown, wished }: { engine: LiveEngine; fra
             )}
           </div>
         )}
-        {!titled && look === "catching-up" && (
+        {!titled && cover !== "picture" && look === "catching-up" && (
           <div className="live-sign" data-testid="live-catching-up" role="status">
             <span className="spinner" aria-hidden="true" />
             <span>Catching up</span>
