@@ -9,6 +9,7 @@ export interface CaptionLine {
 export interface SpokenLine {
   kind: "hearing" | "said" | "answer" | "note";
   text: string;
+  who?: string;
   words?: string[];
   spokenWords?: number | null;
 }
@@ -64,8 +65,8 @@ export const Captions = memo(function Captions({
   return (
     <div className="captions" ref={box} data-spoken={spoken?.kind}>
       {spoken !== null ? (
-        <p className="caption caption-spoken" data-current data-kind={spoken.kind} data-testid="voice-text" aria-live="polite">
-          {(spoken.kind === "said" || spoken.kind === "hearing") && <span className="caption-who">You</span>}
+        <p className="caption caption-spoken" data-current data-kind={spoken.kind} data-staged={spoken.who !== undefined || undefined} data-testid="voice-text" aria-live="polite">
+          {(spoken.kind === "said" || spoken.kind === "hearing") && <span className="caption-who">{spoken.who ?? "You"}</span>}
           <span className="caption-words">{spoken.kind === "hearing" ? "…" : <Words text={spoken.text} words={spoken.words} spoken={spoken.spokenWords} />}</span>
         </p>
       ) : (

@@ -57,7 +57,9 @@ export function VoiceRow({ speaking, invite = false, lead, after, children }: { 
 
   const ready = conversation?.readiness.ready ?? false;
   const state = voice?.state ?? null;
-  const badge = voice && conversation && state ? micBadge(state, ready, voice.activity, voice.hint) : null;
+  const real = voice && conversation && state ? micBadge(state, ready, voice.activity, voice.hint) : null;
+  const staged = voice?.stagedWho ?? null;
+  const badge = real && staged !== null && real.look === "hearing" ? { ...real, text: `Hearing ${staged}` } : real;
   const presence = presenceOf(state, badge, voice?.hint ?? null, speaking || (voice?.bridgeView.line ?? null) !== null);
 
   return (
@@ -75,6 +77,7 @@ export function VoiceRow({ speaking, invite = false, lead, after, children }: { 
       data-spoken={voice?.spoken.length}
       data-mood={presence.mood}
       data-invite={invite || undefined}
+      data-staged={staged !== null || undefined}
     >
       {lead}
       <div className="presence">
@@ -191,7 +194,7 @@ function MicButton({ badge }: { badge: MicBadge }) {
     }
     voice.setMuted(true);
   };
-  const off = state.muted || badge.look === "off";
+  const off = badge.look !== "hearing" && (state.muted || badge.look === "off");
 
   return (
     <span className="mic-ring" ref={ring}>

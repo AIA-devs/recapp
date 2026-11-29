@@ -1,5 +1,6 @@
 import { ACTION_REST_MS, actionLength } from "./player/pace.js";
 import type { Scrolls } from "./player/scroll.js";
+import type { StagedQuestion } from "./staged.js";
 
 export type BeatKind = "say" | "do" | "show";
 export type ActionName = "goto" | "click" | "fill" | "press" | "select" | "hover";
@@ -17,6 +18,8 @@ export interface Beat {
   muted?: true;
   outro?: true;
   mic?: true;
+  viewer?: StagedQuestion;
+  chips?: StagedQuestion[];
 }
 
 export interface Visual {

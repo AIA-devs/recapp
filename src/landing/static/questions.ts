@@ -23,6 +23,21 @@ import {
   type ToolResult,
 } from "./protocol.js";
 import type { Sent } from "./stream.js";
+import { ACT_ON_PAGE } from "../../ask/page.js";
+import type { StagedQuestion, StagedStep } from "../../staged.js";
+
+export interface StagedScript {
+  question: StagedQuestion;
+  lines: ReadonlyMap<string, SpokenPart>;
+}
+
+const STAGED_GAP_MS = 250;
+const STAGED_POINT_MS = 900;
+const STAGED_ACTIVITY_MS = 350;
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export const MAX_WAITING = 8;
 export const NO_ANSWER = "The copy of the thread gave no answer";
@@ -44,6 +59,8 @@ export interface StaticQuestionsOptions {
   frame?(): LiveFrame | null;
   product?: string;
   now?(): Date;
+  staged?(text: string): Promise<StagedScript | null>;
+  progress?(question: Question, status: "sent" | "working" | "done", result: string): void;
 }
 
 type Settled = { settled: true; error: string | null; page?: PageRequest };
@@ -66,6 +83,7 @@ export class StaticQuestions {
   private readonly questions: Question[] = [];
   private readonly queue = new SerialQueues((_key, error) => console.error("Answering a question failed:", error));
   private readonly silenced = new Set<string>();
+  private readonly stopped = new Set<string>();
 
   constructor(private readonly options: StaticQuestionsOptions) {}
 
@@ -75,6 +93,14 @@ export class StaticQuestions {
 
   initialEvents(): Sent[] {
     return this.questions.map((question) => ({ event: "question", data: question }));
+  }
+
+  silence(id: string): boolean {
+    const question = this.questions.find((candidate) => candidate.id === id);
+    if (!question || (question.status !== "answering" && question.status !== "waiting")) return false;
+    this.silenced.add(id);
+    this.stopped.add(id);
+    return true;
   }
 
   idle(): Promise<void> {
@@ -112,15 +138,79 @@ export class StaticQuestions {
     this.publishQuestion(question);
     let error: string | null;
     try {
-      error = await this.stream(question);
+      const script = (await this.options.staged?.(question.text).catch(() => null)) ?? null;
+      error = script ? await this.play(question, script) : await this.stream(question);
     } catch (failure) {
       error = short(failure instanceof Error ? failure.message : String(failure)) || CUT_SHORT;
     }
     if (error === null && question.answer.trim() === "") error = NO_ANSWER;
     this.silenced.delete(question.id);
+    this.stopped.delete(question.id);
     question.status = error === null ? "done" : "failed";
     question.error = error;
     this.publishQuestion(question);
+  }
+
+  private async play(question: Question, script: StagedScript): Promise<string | null> {
+    const { id } = question;
+    let calls = 0;
+    const activity = async (kind: "page" | "visual" | "change") => {
+      this.options.publish({ event: "activity", data: { id, kind } });
+      await pause(STAGED_ACTIVITY_MS);
+    };
+    const run = async (step: StagedStep): Promise<void> => {
+      switch (step.kind) {
+        case "say": {
+          const delta = `${question.answer === "" ? "" : " "}${step.text}`;
+          question.answer += delta;
+          this.options.publish({ event: "answer", data: { id, delta } });
+          const line = script.lines.get(step.text);
+          if (!line || !question.speech || this.silenced.has(id)) return pause(STAGED_GAP_MS + step.text.length * 55);
+          const index = question.speech.length;
+          question.speech.push(line);
+          this.options.publish({ event: "speech", data: { id, index, ...line } });
+          return pause(line.durationMs + STAGED_GAP_MS);
+        }
+        case "do": {
+          await activity("page");
+          const tools = new PageTools(this.options.frame?.() ?? null, this.options.product ?? "", (text) => {
+            question.actions.push({ text, snapshotFile: null });
+            this.publishQuestion(question);
+          });
+          calls++;
+          await tools.call({ id: `staged-${calls}`, name: ACT_ON_PAGE, input: { action: step.action, find: step.find, role: step.role, query: step.query, value: step.value, text: step.text } });
+          return pause(STAGED_GAP_MS);
+        }
+        case "point": {
+          await activity("visual");
+          const timeline = this.options.recap.timeline;
+          const first = timeline?.segments.find((segment) => segment.pointIndex === step.pointIndex);
+          const time = first ? Math.min(first.end - 1, first.start + 50) : null;
+          this.options.publish({ event: "visual", data: { id, call: calls++, pointIndex: step.pointIndex, ids: step.ids, text: step.text, time, ...(step.within ? { within: step.within } : {}) } });
+          return pause(STAGED_POINT_MS);
+        }
+        case "change":
+          await activity("change");
+          this.options.onChange(question, { kind: "record", request: step.request, understood: step.understood });
+          return pause(STAGED_GAP_MS);
+        case "panel":
+          this.options.publish({ event: "staged", data: { id, panel: step.tab } });
+          return pause(STAGED_GAP_MS);
+        case "apply":
+          this.options.publish({ event: "staged", data: { id, look: step.look } });
+          return pause(STAGED_GAP_MS);
+        case "progress":
+          this.options.progress?.(question, step.status, step.result);
+          return pause(STAGED_GAP_MS);
+        case "wait":
+          return pause(step.ms);
+      }
+    };
+    for (const step of script.question.answer) {
+      if (this.stopped.has(id)) break;
+      await run(step);
+    }
+    return null;
   }
 
   private async stream(question: Question): Promise<string | null> {
@@ -224,6 +314,7 @@ export class StaticQuestions {
   }
 
   private speak(question: Question, { text, durationMs, words, audio }: SpeechPart): void {
+    if (this.stopped.has(question.id)) return;
     if (!question.speech || this.silenced.has(question.id)) return;
     let bytes: Uint8Array;
     try {

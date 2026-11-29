@@ -133,6 +133,15 @@ export class StaticChanges {
     return `${stamp(this.now())}-${recap.id}-${randomHex(3)}`;
   }
 
+  progress(questionId: string, status: "sent" | "working" | "done", result: string): void {
+    const change = [...this.changes].reverse().find((candidate) => candidate.questionId === questionId);
+    if (!change) return;
+    change.status = status;
+    change.result = status === "done" && result !== "" ? result : null;
+    change.uncertain = false;
+    this.publish(change);
+  }
+
   private get(id: string): ChangeRequest | null {
     return this.changes.find((change) => change.id === id) ?? null;
   }

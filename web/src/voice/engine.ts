@@ -14,6 +14,7 @@ const NO_WORDS: readonly SpokenWord[] = [];
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 const SOUND_TAIL_MS = 350;
 const UNBLOCK_WAIT_MS = 400;
+const STAGED_TRANSCRIBE_MS = 650;
 const UNREACHABLE = "RECAPP could not be reached. Check that it is still running, then speak again.";
 
 export interface VoiceDeps {
@@ -87,6 +88,10 @@ export class VoiceEngine {
   private thinkingAudio: HTMLAudioElement | null = null;
   private thinkingTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly stops = new AnswerStops((id) => this.deps.dropAnswer(id));
+  private stagedTurn: { turn: number; text: string; who: string } | null = null;
+  private stagedAudio: HTMLAudioElement | null = null;
+  private stagedFrame = 0;
+  private stagedTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     public deps: VoiceDeps,
@@ -142,8 +147,83 @@ export class VoiceEngine {
     }
   }
 
+  readonly getStagedWho = (): string | null => {
+    const staged = this.stagedTurn;
+    return staged && staged.turn === this.state.turn ? staged.who : null;
+  };
+
+  private getStaged(): { who: string; hearing: boolean } | null {
+    const who = this.getStagedWho();
+    return who === null ? null : { who, hearing: this.state.phase === "hearing" || this.state.phase === "transcribing" };
+  }
+
+  stage(text: string, who: string, clip: SpokenPart | null, typed: boolean): void {
+    if (this.destroyed) return;
+    this.stopStaged();
+    if (typed) {
+      this.stagedTurn = { turn: this.state.turn + 1, text, who };
+      this.dispatch({ type: "typed", text });
+      return;
+    }
+    this.dispatch({ type: "speechStart" });
+    const turn = this.state.turn;
+    this.stagedTurn = { turn, text, who };
+    this.notify();
+    const finish = () => {
+      if (this.stagedAudio !== audio && audio !== null) return;
+      this.stopStaged();
+      if (this.state.turn === turn && this.state.phase === "hearing") this.dispatch({ type: "speechEnd" });
+    };
+    const audio = clip ? new Audio(recordingUrl(this.deps.recapId, clip.file)) : null;
+    const words = clip?.words ?? [];
+    const lengthMs = clip?.durationMs || Math.max(1200, text.length * 60);
+    const began = performance.now();
+    const elapsed = () => (audio ? audio.currentTime * 1000 : performance.now() - began);
+    const tick = () => {
+      const at = elapsed();
+      const inWord = words.length === 0 ? at < lengthMs : words.some((word) => at >= word.startMs - 30 && at <= word.endMs + 30);
+      const wobble = 0.5 + 0.5 * Math.abs(Math.sin(at / 47) * Math.cos(at / 113));
+      this.setLevel(inWord ? 0.03 + 0.09 * wobble : 0.004);
+      this.stagedFrame = requestAnimationFrame(tick);
+    };
+    this.stagedFrame = requestAnimationFrame(tick);
+    if (audio) {
+      audio.volume = loudness(getSound());
+      this.stagedAudio = audio;
+      this.setOutsideSound(true);
+      audio.addEventListener("ended", finish);
+      audio.addEventListener("error", () => {
+        if (this.stagedAudio !== audio) return;
+        this.stagedAudio = null;
+        this.stagedTimer = setTimeout(finish, lengthMs);
+      });
+      void audio.play().catch(() => {
+        if (this.stagedAudio !== audio) return;
+        this.stagedAudio = null;
+        this.stagedTimer = setTimeout(finish, lengthMs);
+      });
+    } else {
+      this.stagedTimer = setTimeout(finish, lengthMs);
+    }
+  }
+
+  private stopStaged(): void {
+    if (this.stagedFrame) cancelAnimationFrame(this.stagedFrame);
+    this.stagedFrame = 0;
+    if (this.stagedTimer) clearTimeout(this.stagedTimer);
+    this.stagedTimer = null;
+    const audio = this.stagedAudio;
+    this.stagedAudio = null;
+    if (audio) {
+      audio.pause();
+      this.setOutsideSound(false);
+    }
+    this.setLevel(0);
+  }
+
   destroy(): void {
     this.destroyed = true;
+    this.stopStaged();
     if (this.resumeTimer) clearTimeout(this.resumeTimer);
     if (this.notedTimer) clearTimeout(this.notedTimer);
     if (this.hintTimer) clearTimeout(this.hintTimer);
@@ -195,6 +275,11 @@ export class VoiceEngine {
     const started = playing && !this.wasPlaying;
     this.wasPlaying = playing;
     if (started) this.interrupted = false;
+    if (started && this.getStaged()?.hearing) {
+      this.stopStaged();
+      this.stagedTurn = null;
+      this.dispatch({ type: "stagedStopped" });
+    }
     if (started) this.dispatch({ type: "showPlaying" });
     else this.pump();
   }
@@ -352,6 +437,12 @@ export class VoiceEngine {
   }
 
   private async transcribe(turn: number): Promise<void> {
+    const staged = this.stagedTurn;
+    if (staged && staged.turn === turn) {
+      await wait(STAGED_TRANSCRIBE_MS);
+      if (this.stagedTurn !== staged || this.state.turn !== turn || this.state.phase !== "transcribing") return;
+      return this.dispatch({ type: "transcript", turn, text: staged.text });
+    }
     const recording = this.recordings.get(turn);
     this.recordings.delete(turn);
     if (!recording) return this.dispatch({ type: "transcribeFailed", turn, reason: "The recording was lost. Speak again." });
@@ -371,7 +462,7 @@ export class VoiceEngine {
     const at = this.moments.get(turn) ?? null;
     this.moments.delete(turn);
     const sending = this.deps.ask(text, at).catch(() => ({ ok: false as const, error: UNREACHABLE }));
-    if (this.state.turn === turn && this.state.phase === "thinking" && !this.deps.showPlaying()) {
+    if (this.state.turn === turn && this.state.phase === "thinking" && !this.deps.showPlaying() && this.stagedTurn?.turn !== turn) {
       this.think({ type: "asked", spoken: true, lines: this.thinkingLines.length, voiced: this.thinkingLines.length > 0 && loudness(getSound()) > 0, about: aboutOf(at), pick: Math.random() });
     }
     const outcome = await sending;

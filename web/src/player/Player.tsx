@@ -31,6 +31,7 @@ import { Stage, StageSwitch } from "./Stage";
 import { StageLoading } from "./StageLoading";
 import { TOGGLE_EVENT } from "./toggle";
 import { SoundControl } from "./SoundControl";
+import { StagedViewer } from "./Staged";
 import { Position, Timeline, type Chapter } from "./Timeline";
 import { useNarration } from "./useNarration";
 import type { Recordings } from "./useRecordings";
@@ -157,7 +158,8 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
   const ownLine = voice?.bridgeView.line ?? voice?.guideView.line ?? null;
   const caption = ownLine ? { kind: "answer" as const, text: ownLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
-  const spoken = caption && caption.kind === "answer" && said !== null && caption.text === said.text ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
+  const heard = caption && caption.kind === "answer" && said !== null && caption.text === said.text ? { ...caption, words: said.words, spokenWords: said.spoken } : caption;
+  const spoken = heard && voice?.stagedWho && (heard.kind === "said" || heard.kind === "hearing") ? { ...heard, who: voice.stagedWho } : heard;
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
   const invite = !onLive && !ended && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true;
@@ -206,10 +208,15 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             <DiagramView key={frame.diagram.pointIndex} diagram={frame.diagram} />
           ) : null
         }
-        over={ended ? <EndCard duration={player.timeline.duration} points={chapters.length} brief={recap.brief} onReplay={() => player.playFrom(0)} onAsk={() => {
+        over={
+          <>
+            {ended ? <EndCard duration={player.timeline.duration} points={chapters.length} brief={recap.brief} onReplay={() => player.playFrom(0)} onAsk={() => {
               voice?.openPanel("ask");
               live?.showLive();
             }} /> : null}
+            <StagedViewer />
+          </>
+        }
       />
       <div className="player-bar controls">
         <Timeline player={player} time={state.time} marks={marks} chapters={chapters} current={current} />

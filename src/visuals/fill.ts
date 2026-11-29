@@ -2,6 +2,7 @@ import { languageRule } from "../pipeline/language.js";
 import { MAX_NARRATION_CHARACTERS } from "../pipeline/narration.js";
 import type { Beat, Point, PointScene, Presentation, SceneVisual, ShowAnswer, VisualEntry } from "../presentation.js";
 import type { CatalogEntry, Issue, Library } from "./library.js";
+import { keptStaged } from "../staged.js";
 
 export const MAX_REPAIRS = 2;
 export const MAX_VISUALS = 3;
@@ -159,7 +160,7 @@ export function normalBeat(raw: unknown): Beat {
   const kind = beat.kind === "do" || beat.kind === "show" ? beat.kind : "say";
   if (kind === "show") {
     const step = typeof beat.step === "number" && Number.isFinite(beat.step) ? beat.step : -1;
-    return { kind, text: text(beat.text), action: "", find: "", role: "", query: "", value: "", step };
+    return { kind, text: text(beat.text), action: "", find: "", role: "", query: "", value: "", step, ...keptStaged(beat) };
   }
   return {
     kind,
@@ -172,6 +173,7 @@ export function normalBeat(raw: unknown): Beat {
     ...(kind === "say" && beat.muted === true ? { muted: true as const } : {}),
     ...(kind === "say" && beat.outro === true ? { outro: true as const } : {}),
     ...(kind === "say" && beat.mic === true ? { mic: true as const } : {}),
+    ...keptStaged(beat),
   };
 }
 
