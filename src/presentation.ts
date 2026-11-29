@@ -36,6 +36,8 @@ export interface Beat {
   mic?: true;
   chat?: ChatPhase;
   hold?: number;
+  asked?: true;
+  card?: string;
 }
 
 export interface Visual {

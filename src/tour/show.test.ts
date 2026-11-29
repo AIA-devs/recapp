@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { runPipeline } from "../pipeline/index.js";
+import { linesToSay } from "../pipeline/narration.js";
 import { BEATS_SCHEMA, buildTimeline } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { openLibrary } from "../visuals/library.js";
@@ -132,6 +133,31 @@ test("an intro can play a chat whose parts its say beats name in order, and the 
     ],
   );
   assert.equal(next && "chat" in next, false);
+});
+
+test("a question of the viewer is an unspoken say beat, a card goes on a say beat, and both reach the recap's show", async () => {
+  const base = JSON.parse(JSON.stringify(small())) as Record<string, unknown>;
+  const page = { title: "Page", tag: "Live app", beats: [{ goto: "/a/", text: "Open a" }, { ask: "What does this do?" }, { say: "It shows a.", card: "Make it blue" }] };
+  const tour = parseTour({ ...base, points: [page] });
+  const [, asked, carded] = tour.points[0]?.beats ?? [];
+  assert.equal(tour.points[0]?.tag, "Live app");
+  assert.equal(asked?.kind, "say");
+  assert.equal(asked?.asked, true);
+  assert.equal(asked?.text, "What does this do?");
+  assert.equal(carded?.card, "Make it blue");
+  assert.throws(() => beatOf({ ask: "Why?", say: "Because." }, "b"), /both asks and says/);
+  assert.throws(() => beatOf({ goto: "/", text: "Open", card: "x" }, "b"), /only a "say" beat can show a card/);
+
+  const recap = recapWith(["brief", "script", "visuals"]);
+  await runPipeline(recap, tourAdapter(tour, "copy"), tmpdir(), async () => {});
+  const beats = recap.presentation?.points[0]?.beats ?? [];
+  assert.equal(beats[1]?.asked, true);
+  assert.equal(beats[2]?.card, "Make it blue");
+  assert.equal(recap.presentation?.points[0]?.tag, "Live app");
+  assert.deepEqual(
+    linesToSay(recap.presentation ?? { points: [] }).lines.map((line) => line.text),
+    ["Open a", "It shows a."],
+  );
 });
 
 test("the outro is the closing say beats of the last point, and the flag reaches the recap's show", async () => {

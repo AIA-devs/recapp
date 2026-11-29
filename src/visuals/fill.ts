@@ -174,6 +174,8 @@ export function normalBeat(raw: unknown): Beat {
     ...(kind === "say" && beat.mic === true ? { mic: true as const } : {}),
     ...(kind === "say" && typeof beat.chat === "string" && (CHAT_PHASES as readonly string[]).includes(beat.chat) ? { chat: beat.chat as ChatPhase } : {}),
     ...(kind === "say" && typeof beat.hold === "number" && Number.isFinite(beat.hold) && beat.hold > 0 ? { hold: Math.round(beat.hold) } : {}),
+    ...(kind === "say" && beat.asked === true ? { asked: true as const } : {}),
+    ...(kind === "say" && typeof beat.card === "string" && beat.card.trim() !== "" ? { card: beat.card.trim() } : {}),
   };
 }
 

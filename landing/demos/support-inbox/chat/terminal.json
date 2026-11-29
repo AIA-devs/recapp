@@ -167,7 +167,7 @@
                   "id": "search",
                   "cells": {
                     "asked": "Search and filters",
-                    "got": "Server-side, kept in URL"
+                    "got": "Search box, tabs, counts"
                   },
                   "note": "Message 1. Search, status tabs with counts and a priority dropdown, filtered on the server and kept in the address. Done: checked with curl against the seed data."
                 },
@@ -263,11 +263,11 @@
         },
         {
           "show": 1,
-          "text": "Assignment: done. My test caught a bug, and I fixed it."
+          "text": "Assignment: done."
         },
         {
           "show": 2,
-          "text": "Overdue: partly done. One case was never tested."
+          "text": "Overdue alerts: partly done. One case was never tested."
         },
         {
           "show": 3,
@@ -283,15 +283,20 @@
           "text": "Here's your inbox: the real app, running live in this page, not a video."
         },
         {
-          "say": "Stop me any time and ask, by voice or by typing: why it works, show me something, or change it.",
-          "mic": true
+          "say": "Click any ticket, and the show waits for you. Or stop me and ask, by voice or by typing.",
+          "mic": true,
+          "hold": 1500
+        },
+        {
+          "ask": "What happens if I search for refund?",
+          "hold": 700
         },
         {
           "fill": {
             "placeholder": "Search subject, customer or conversation"
           },
           "value": "refund",
-          "text": "I search for refund."
+          "text": "Let me show you. I search for refund."
         },
         {
           "say": "Three tickets, by subject or by conversation. The tabs count them: two open, one solved."
@@ -320,40 +325,12 @@
           "text": "I assign it to Maya."
         },
         {
-          "click": {
-            "role": "link",
-            "name": "Back to inbox"
-          },
-          "text": "Back to the inbox,"
+          "ask": "Put Assignee above Status. It matters more to us.",
+          "hold": 700
         },
         {
-          "click": {
-            "role": "button",
-            "name": "Mine"
-          },
-          "text": "and Mine."
-        },
-        {
-          "say": "Mine has four now: Priya's on top, with your initials in the Owner column."
-        }
-      ],
-      "tag": "Live app · pause and click anything"
-    },
-    {
-      "title": "Overdue goes first",
-      "beats": [
-        {
-          "click": {
-            "role": "button",
-            "name": "All tickets"
-          },
-          "text": "Back to all tickets."
-        },
-        {
-          "hover": {
-            "css": ".overdue-badge"
-          },
-          "text": "Broken promises come first, with how long the customer has waited."
+          "say": "That's a change, so I hand it to the agent that built it, with this screen attached.",
+          "card": "Ticket page: put Assignee above Status."
         }
       ],
       "tag": "Live app · pause and click anything"
@@ -384,7 +361,7 @@
             {
               "id": "list",
               "kind": "service",
-              "label": "GET /api/tickets",
+              "label": "Ticket list",
               "sublabel": "filters, counts, overdue",
               "change": "changed",
               "note": "Returns the tickets that match, the counts for the status tabs, the view tabs and the Overdue filter, with overdue tickets first.",
@@ -482,7 +459,7 @@
             {
               "id": "assign",
               "kind": "service",
-              "label": "POST …/assignee",
+              "label": "Save the owner",
               "sublabel": "team members only",
               "change": "added",
               "note": "Saves the assignee chosen on the ticket page. Anyone who is not on the team is refused with a 400; an unknown ticket gets a 404.",
@@ -496,8 +473,8 @@
             {
               "id": "inbox",
               "kind": "file",
-              "label": "data/inbox.json",
-              "sublabel": "tickets and assignees",
+              "label": "Tickets file",
+              "sublabel": "tickets and owners",
               "note": "The tickets and the team, read from disk on every request. Created from seed.json; npm run reset puts it back.",
               "ref": [
                 {
@@ -539,7 +516,7 @@
                   "page",
                   "list"
                 ],
-                "label": "refund · open",
+                "label": "refund",
                 "tone": "request"
               }
             ],
@@ -648,7 +625,7 @@
         },
         {
           "show": 0,
-          "text": "Every click on the page asks the server for the list. Let's look inside."
+          "text": "Every click on the page asks the server for the ticket list. Let's look inside."
         },
         {
           "show": 1,
@@ -669,7 +646,14 @@
       "title": "That's recapp",
       "beats": [
         {
-          "say": "Want a change? Say it, and I hand it to the agent that built it, which knows the whole job.",
+          "ask": "Can you make me a coffee too?",
+          "hold": 500
+        },
+        {
+          "say": "I wish. I show the work and pass on changes, but the coffee is on you."
+        },
+        {
+          "say": "Your turn: click around, open a box, or ask me anything.",
           "mic": true
         },
         {

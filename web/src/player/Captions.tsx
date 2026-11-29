@@ -4,6 +4,7 @@ export interface CaptionLine {
   text: string;
   acting: boolean;
   words?: string[];
+  asked?: boolean;
 }
 
 export interface SpokenLine {
@@ -70,7 +71,8 @@ export const Captions = memo(function Captions({
         </p>
       ) : (
         line && (
-          <p className="caption" data-current data-acting={line.acting || undefined} data-testid="caption" data-words={spokenWords !== null && line.words ? spokenWords : undefined}>
+          <p className="caption" data-current data-acting={line.acting || undefined} data-asked={line.asked || undefined} data-testid="caption" data-words={spokenWords !== null && line.words ? spokenWords : undefined}>
+            {line.asked && <span className="caption-who">You</span>}
             <Words text={line.text} words={line.words} spoken={spokenWords} />
           </p>
         )

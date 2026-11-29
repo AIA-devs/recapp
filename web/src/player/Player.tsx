@@ -21,7 +21,7 @@ import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { useEmbedStart, useEndedNotice } from "./embed";
 import { EndCard } from "./EndCard";
-import { ChatIntro, StageTag } from "./ChatIntro";
+import { AskedBubble, ChangeCard, ChatIntro, StageTag } from "./ChatIntro";
 import { IntroScreen } from "./Intro";
 import { OutroScreen } from "./Outro";
 import { loadLibrary } from "./library";
@@ -74,7 +74,15 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     [show],
   );
   const marks = useMemo(() => (show ? marksOf(show.timeline, show.points) : null), [show]);
-  const lines = useMemo<CaptionLine[]>(() => show?.cues.map((cue) => ({ text: cue.text, acting: cue.acting, words: cue.words?.map((word) => word.text) })) ?? [], [show]);
+  const lines = useMemo<CaptionLine[]>(
+    () =>
+      show?.cues.map((cue) => {
+        const segment = show.timeline.segments[cue.segmentIndex];
+        const asked = segment ? show.points[segment.pointIndex]?.beats[segment.beatIndex]?.asked === true : false;
+        return { text: cue.text, acting: cue.acting, words: cue.words?.map((word) => word.text), ...(asked ? { asked } : {}) };
+      }) ?? [],
+    [show],
+  );
 
   useEffect(() => {
     show?.points.forEach((point, index) => {
@@ -169,6 +177,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const invite = !onLive && !ended && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true;
   const current = chapters.find((chapter) => chapter.pointIndex === frame.pointIndex) ?? null;
   const pointTag = controls.show.points[frame.pointIndex]?.tag ?? null;
+  const beatNow = controls.show.points[frame.pointIndex]?.beats[frame.beatIndex] ?? null;
   const tag = pointTag !== null && !onLive && !ended && !chatView.shown && state.status !== "loading" && (frame.layout === "diagram" ? frame.scene !== null || frame.diagram !== null : frame.picture !== null) ? pointTag : null;
   const project = projectName(recap.session.cwd);
   const use = { pageInUse: onLive, chosen, time: state.time, playing: state.status === "playing" };
@@ -204,6 +213,8 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
             {chatIntro && chatView.shown && !onLive && <ChatIntro scene={chatIntro.scene} view={chatView} onSkip={() => jumpTo(chatView.skipTo)} onRun={() => jumpTo(chatView.runAt)} />}
             {tag !== null && <StageTag text={tag} />}
+            {beatNow?.asked && !onLive && <AskedBubble text={beatNow.text} share={frame.progress} />}
+            {beatNow?.card && !onLive && <ChangeCard text={beatNow.card} agent={chatIntro?.scene.agent ?? "the agent"} />}
           </>
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}

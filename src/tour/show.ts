@@ -84,11 +84,21 @@ function hold(beat: Raw, where: string): { hold?: number } {
   return { hold: beat.hold };
 }
 
+function card(beat: Raw, where: string): { card?: string } {
+  if (beat.card === undefined) return {};
+  return { card: text(beat.card, `${where}.card`) };
+}
+
 export function beatOf(raw: unknown, where: string): Beat {
   const beat = record(raw, where);
-  if ("say" in beat) {
-    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...chatPhase(beat, where), ...hold(beat, where) };
+  if ("ask" in beat) {
+    if ("say" in beat) throw new TourError(`${where} both asks and says: a question of the viewer is its own beat`);
+    return { kind: "say", text: text(beat.ask, `${where}.ask`), ...blank(), asked: true, ...hold(beat, where) };
   }
+  if ("say" in beat) {
+    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...chatPhase(beat, where), ...hold(beat, where), ...card(beat, where) };
+  }
+  if (beat.card !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can show a card`);
   if (beat.chat !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can move the chat`);
   if (beat.hold !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can hold`);
   if (beat.outro !== undefined && beat.outro !== false) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can be part of the outro`);
