@@ -1,6 +1,6 @@
 # Demo variants: night of 2026-11-29
 
-Six branches that explore how the demo on the landing page should explain RECAPP to a person who knows nothing about coding agents. Nothing here is merged into `main`: this folder is the index, the branches hold the code.
+Six branches that explore how the demo on the landing page should explain RECAPP to a person who knows nothing about coding agents. On 2026-11-29 the final candidate, `demo/best-of`, was merged into `main` (commit eeb77be) and is what recapp.space shows; the other five branches are not merged. This folder is the index, the branches hold the code.
 
 ## Why
 
@@ -23,7 +23,7 @@ The score is from the blind test in `REVIEW.md`: seven questions, two points eac
 
 ## Recommendation
 
-Show the jury the combined show of `demo/best-of`. A viewer who only watches understood everything, and a viewer who acts has their own click, question field and change accepted. At the pitch itself, put the pitch stage on the projector (`/?demo=9ed82f19`): it opens straight on "Ask me anything about recapp." with prepared answers about what it is, who it is for, the money, why now and who else does this. Before either goes in front of the jury, test free questions with the Anthropic key and the microphone with a real voice (see Open).
+Show the jury the combined show of `demo/best-of`. A viewer who only watches understood everything, and a viewer who acts has their own click, question field and change accepted. At the pitch itself, put the pitch stage on the projector (`/?demo=9ed82f19`): it opens straight on "Ask me anything about recapp." with prepared answers about what it is, who it is for, the money, why now and who else does this. Before either goes in front of the jury, test the microphone with a real voice (see Open).
 
 The combined show, in order: the chat with Claude Code and its wall of text, `/recapp`; a one-frame report (asked, got, still open); the live app at 0:27 with a turn, "Click any ticket"; Maya, a recorded viewer, asks aloud and the microphone is handed to the viewer with a field and two example questions; a change turn that takes the viewer's own words into the Changes list, or plays Maya's change and turns the labels amber when nobody types; a diagram with a turn to open a box; a stop with seven questions, prepared answers and Finish. It runs 2:48 for a viewer who touches nothing.
 
@@ -70,9 +70,10 @@ All are kept working on `demo/best-of`.
 
 ## Open
 
-- Free questions on the deployed landing go through the `ask` function. Nobody could test that path in the night: the machine had no Anthropic key. Without the function a free question gets one spoken line that points at the prepared questions, and the show goes on.
+- Free questions on the deployed landing go through the `ask` function. After the merge both recaps of the build were tested on recapp.space with a typed question each: the model answered in about 2 s (45 and 41 words, a little over the forty the rules ask for). A typed change outside the change turn, and the spoken path through `transcribe`, were not tested.
 - The voice path was checked only with a fake microphone.
-- `demo/best-of` is not merged into `main`. Its player carries the new behaviour of all five branches; the tests pass (1186 before the last two commits of the fix round, the touched suites after), but the real product outside the landing was not walked with it.
+- The merge into `main` took Ivan's three commits of that morning (no thinking lines, short answers); all 1186 tests pass on the merged commit. The paths were not walked again after the merge, and the real product outside the landing was not walked with the new player.
+- The assistant's rule about prices differs from the earlier `main`: "say only what the documents say" instead of "say nothing about prices", which the prepared answer "What does it cost?" needs. To be confirmed by the team.
 - Key words can match a viewer's free question to a near prepared answer that is not what they asked; a paraphrase can also miss ("Which part did nobody test?" was not matched to "What was never tested?").
 - The app's frame is blank white for a second or two at the start of some prepared answers.
 - The independent acting pass was not repeated after the fix round; the 13/14 is the builder's own viewer, and the orchestrator walked the click, the typed change and Finish by hand.
