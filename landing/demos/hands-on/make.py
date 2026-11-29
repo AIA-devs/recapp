@@ -105,7 +105,7 @@ def short_show():
 
 
 variants = {
-    "a": show([9000, 10000, 8000, 10000], False, {"signs": True}),
+    "a": show([8000, 6000, 6000, 6000], False, {"signs": True}),
     "b": show([2000, 2000, 2000, 2000], True, {"signs": True}),
     "c": show([2000, 2000, 2000, 2000], True, {"signs": True, "checklist": ["page", "open", "ask", "change"], "tried": TRIED}),
     "d": short_show(),
