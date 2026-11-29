@@ -222,3 +222,12 @@ test("a narration that is redone and fails keeps the one that was there", async 
   await addNarration(recap, { provider: counting(true), home: join(dir, "elsewhere") });
   assert.deepEqual({ narration: recap.narration, timeline: recap.timeline }, kept);
 });
+
+test("a question asked for the viewer is shown, never spoken", () => {
+  const beat = (text: string, asked = false): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "", ...(asked ? { asked: true as const } : {}) });
+  const presentation: Presentation = { points: [{ title: "Q", relatesTo: [], beats: [beat("Is it a video?", true), beat("No, it is the real app.")], visual: { kind: "none", source: "", caption: "" } }] };
+  assert.deepEqual(
+    linesToSay(presentation).lines.map((line) => [line.beatIndex, line.text]),
+    [[1, "No, it is the real app."]],
+  );
+});

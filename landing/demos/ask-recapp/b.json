@@ -614,10 +614,14 @@
           "hover": {
             "css": ".overdue-badge"
           },
-          "text": "I note the change, with this moment and a picture."
+          "text": "Like this badge."
         },
         {
-          "say": "You send the list, and each change goes back to the agent that built it, with the whole thread."
+          "say": "I note it in your list of changes, with this moment and a picture.",
+          "note": "Make the overdue badge orange"
+        },
+        {
+          "say": "When you send the list, each change goes back to the agent that built it."
         }
       ]
     },
@@ -888,7 +892,7 @@
           "say": "recapp runs on your machine, and your recaps stay in a folder there."
         },
         {
-          "say": "Your thread goes to Anthropic, as it already does with Claude Code, and the narration to ElevenLabs. Nothing else goes anywhere."
+          "say": "Your thread goes to Anthropic, as it already does with Claude Code. With the voice on, what's spoken goes to ElevenLabs. Nothing else leaves."
         }
       ]
     }

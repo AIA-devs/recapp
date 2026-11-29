@@ -299,7 +299,7 @@
               "id": "page",
               "kind": "client",
               "label": "Inbox page",
-              "sublabel": "filters in the address",
+              "sublabel": "filters kept in the link",
               "change": "changed",
               "note": "Reads q, status, priority, view and overdue from the address, asks the server for the list, and draws the tabs, the rows and the badges. Typing waits 200 ms before it asks.",
               "ref": [
@@ -311,8 +311,8 @@
             {
               "id": "list",
               "kind": "service",
-              "label": "GET /api/tickets",
-              "sublabel": "filters, counts, overdue",
+              "label": "Ticket list",
+              "sublabel": "on the server",
               "change": "changed",
               "note": "Returns the tickets that match, the counts for the status tabs, the view tabs and the Overdue filter, with overdue tickets first.",
               "ref": [
@@ -331,7 +331,7 @@
                     "id": "filter",
                     "kind": "function",
                     "label": "Search and filter",
-                    "sublabel": "every word, then the tabs",
+                    "sublabel": "every word must match",
                     "note": "Keeps tickets of the chosen priority where every search word appears, then applies the status tab, the Mine or Unassigned view and the Overdue filter.",
                     "ref": [
                       {
@@ -348,7 +348,7 @@
                     "id": "count",
                     "kind": "function",
                     "label": "Count the tabs",
-                    "sublabel": "every filter but its own",
+                    "sublabel": "open, pending, solved",
                     "note": "Each group of tabs is counted with every filter except its own, so each tab shows how many tickets it would list.",
                     "ref": [
                       {
@@ -360,8 +360,8 @@
                   {
                     "id": "overdue",
                     "kind": "function",
-                    "label": "Work out overdue",
-                    "sublabel": "never stored",
+                    "label": "Find overdue",
+                    "sublabel": "worked out, never stored",
                     "note": "Overdue: open, the customer wrote last, and that message is older than the limit for the priority. The same check drives the Overdue filter and its count.",
                     "ref": [
                       {
@@ -409,7 +409,7 @@
             {
               "id": "assign",
               "kind": "service",
-              "label": "POST …/assignee",
+              "label": "Assigning",
               "sublabel": "team members only",
               "change": "added",
               "note": "Saves the assignee chosen on the ticket page. Anyone who is not on the team is refused with a 400; an unknown ticket gets a 404.",
@@ -423,8 +423,8 @@
             {
               "id": "inbox",
               "kind": "file",
-              "label": "data/inbox.json",
-              "sublabel": "tickets and assignees",
+              "label": "Tickets file",
+              "sublabel": "24 tickets and owners",
               "note": "The tickets and the team, read from disk on every request. Created from seed.json; npm run reset puts it back.",
               "ref": [
                 {
@@ -595,10 +595,14 @@
           "hover": {
             "css": ".overdue-badge"
           },
-          "text": "I note the change, with this moment and a picture."
+          "text": "Like this badge."
         },
         {
-          "say": "You send the list, and each change goes back to the agent that built it, with the whole thread."
+          "say": "I note it in your list of changes, with this moment and a picture.",
+          "note": "Make the overdue badge orange"
+        },
+        {
+          "say": "When you send the list, each change goes back to the agent that built it."
         }
       ]
     },
@@ -1157,7 +1161,7 @@
           "say": "recapp runs on your machine, and your recaps stay in a folder there."
         },
         {
-          "say": "Your thread goes to Anthropic, as it already does with Claude Code, and the narration to ElevenLabs. Nothing else goes anywhere."
+          "say": "Your thread goes to Anthropic, as it already does with Claude Code. With the voice on, what's spoken goes to ElevenLabs. Nothing else leaves."
         }
       ]
     },
@@ -1182,7 +1186,7 @@
               "id": "page",
               "kind": "client",
               "label": "Inbox page",
-              "sublabel": "filters in the address",
+              "sublabel": "filters kept in the link",
               "change": "changed",
               "note": "Reads q, status, priority, view and overdue from the address, asks the server for the list, and draws the tabs, the rows and the badges. Typing waits 200 ms before it asks.",
               "ref": [
@@ -1194,8 +1198,8 @@
             {
               "id": "list",
               "kind": "service",
-              "label": "GET /api/tickets",
-              "sublabel": "filters, counts, overdue",
+              "label": "Ticket list",
+              "sublabel": "on the server",
               "change": "changed",
               "note": "Returns the tickets that match, the counts for the status tabs, the view tabs and the Overdue filter, with overdue tickets first.",
               "ref": [
@@ -1214,7 +1218,7 @@
                     "id": "filter",
                     "kind": "function",
                     "label": "Search and filter",
-                    "sublabel": "every word, then the tabs",
+                    "sublabel": "every word must match",
                     "note": "Keeps tickets of the chosen priority where every search word appears, then applies the status tab, the Mine or Unassigned view and the Overdue filter.",
                     "ref": [
                       {
@@ -1231,7 +1235,7 @@
                     "id": "count",
                     "kind": "function",
                     "label": "Count the tabs",
-                    "sublabel": "every filter but its own",
+                    "sublabel": "open, pending, solved",
                     "note": "Each group of tabs is counted with every filter except its own, so each tab shows how many tickets it would list.",
                     "ref": [
                       {
@@ -1243,8 +1247,8 @@
                   {
                     "id": "overdue",
                     "kind": "function",
-                    "label": "Work out overdue",
-                    "sublabel": "never stored",
+                    "label": "Find overdue",
+                    "sublabel": "worked out, never stored",
                     "note": "Overdue: open, the customer wrote last, and that message is older than the limit for the priority. The same check drives the Overdue filter and its count.",
                     "ref": [
                       {
@@ -1292,7 +1296,7 @@
             {
               "id": "assign",
               "kind": "service",
-              "label": "POST …/assignee",
+              "label": "Assigning",
               "sublabel": "team members only",
               "change": "added",
               "note": "Saves the assignee chosen on the ticket page. Anyone who is not on the team is refused with a 400; an unknown ticket gets a 404.",
@@ -1306,8 +1310,8 @@
             {
               "id": "inbox",
               "kind": "file",
-              "label": "data/inbox.json",
-              "sublabel": "tickets and assignees",
+              "label": "Tickets file",
+              "sublabel": "24 tickets and owners",
               "note": "The tickets and the team, read from disk on every request. Created from seed.json; npm run reset puts it back.",
               "ref": [
                 {

@@ -1,6 +1,11 @@
-import { useCallback } from "react";
-import type { Answer, DockMode } from "../../../src/player/answers.js";
+import { useCallback, useEffect, useMemo } from "react";
+import "./answers.css";
+import { answersOf, matchAnswer, type Answer, type DockMode } from "../../../src/player/answers.js";
+import type { PlayerController } from "../../../src/player/controller.js";
+import type { Show } from "../../../src/player/frame.js";
+import { noticeEnded } from "./embed";
 import { Icon } from "../Icon";
+import { useLive } from "../live/LiveProvider";
 import { useVoice } from "../voice/VoiceProvider";
 import { keepFocus } from "./focus";
 import { useReturnPoint } from "./ReturnToShow";
@@ -39,6 +44,38 @@ export function useAnswer(): (answer: Answer) => void {
     },
     [controls, point, voice],
   );
+}
+
+export function useLeaveAnswer(): () => void {
+  const controls = useShowControls();
+  const point = useReturnPoint();
+  const live = useLive();
+  return useCallback(() => {
+    if (!controls) return;
+    point?.forget();
+    if (live?.view === "live") live.showSnapshots();
+    controls.player.leaveAnswer(true);
+  }, [controls, point, live]);
+}
+
+export function useAnswers(show: Show | null | undefined, player: PlayerController | null, embed: boolean): { answers: Answer[]; pick: (answer: Answer) => void } {
+  const answers = useMemo(() => (show ? answersOf(show.points) : []), [show]);
+  const pick = useAnswer();
+  useEffect(() => {
+    if (answers.length === 0) return;
+    return offerPrepared((text) => {
+      const found = matchAnswer(text, answers);
+      if (found) pick(found);
+      return found !== null;
+    });
+  }, [answers, pick]);
+  useEffect(() => {
+    if (!player) return;
+    return player.onAnswered((pointIndex) => {
+      if (answers.find((answer) => answer.pointIndex === pointIndex)?.then === "install") noticeEnded(embed);
+    });
+  }, [player, answers, embed]);
+  return { answers, pick };
 }
 
 export function AskChips({

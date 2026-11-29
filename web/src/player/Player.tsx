@@ -6,11 +6,10 @@ import { introAt, introOf, NO_INTRO, type IntroView } from "../../../src/player/
 import { loadingView } from "../../../src/player/loading.js";
 import { NO_OUTRO, OUTRO_HOLD_MS, outroAt, outroOf } from "../../../src/player/outro.js";
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
-import { answersOf, askedQuestion, dockMode, matchAnswer } from "../../../src/player/answers.js";
+import { answerView, dockMode } from "../../../src/player/answers.js";
 import { BRIDGE_TITLE } from "../../../src/voice/bridge.js";
 import { conversationCaption } from "../../../src/voice/view.js";
 import { useQuestions } from "../ask/ConversationProvider";
-import { useChanges, useChangesState } from "../changes/ChangesProvider";
 import { projectName } from "../format";
 import { useLive } from "../live/LiveProvider";
 import { LiveStage } from "../live/LiveStage";
@@ -21,7 +20,8 @@ import { Chrome } from "./Chrome";
 import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { noticeEnded, useEmbedStart, useEndedNotice } from "./embed";
-import { AskChips, AskDock, offerPrepared, useAnswer } from "./Answers";
+import { AskChips, AskDock, useAnswers, useLeaveAnswer } from "./Answers";
+import { useShowNotes } from "./ShowNotes";
 import { EndCard } from "./EndCard";
 import { IntroScreen } from "./Intro";
 import { OutroScreen } from "./Outro";
@@ -69,24 +69,15 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const questions = useQuestions();
   const said = useSaidWords();
   const show = controls?.show;
-  const changes = useChanges();
-  const changeList = useChangesState().changes;
 
   const chapters = useMemo<Chapter[]>(
     () => (show ? playablePoints(show.timeline).map((pointIndex, index) => ({ pointIndex, number: index + 1, title: show.points[pointIndex]?.title ?? "" })) : []),
     [show],
   );
   const marks = useMemo(() => (show ? marksOf(show.timeline, show.points) : null), [show]);
-  const answers = useMemo(() => (show ? answersOf(show.points) : []), [show]);
-  const pick = useAnswer();
-  useEffect(() => {
-    if (answers.length === 0) return;
-    return offerPrepared((text) => {
-      const found = matchAnswer(text, answers);
-      if (found) pick(found);
-      return found !== null;
-    });
-  }, [answers, pick]);
+  const { answers, pick } = useAnswers(show, controls?.player ?? null, embed);
+  const leaveAnswer = useLeaveAnswer();
+  useShowNotes(show, moment);
   const lines = useMemo<CaptionLine[]>(() => show?.cues.map((cue) => ({ text: cue.text, acting: cue.acting, words: cue.words?.map((word) => word.text) })) ?? [], [show]);
 
   useEffect(() => {
@@ -113,41 +104,11 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const start = useEmbedStart(embed, controls?.player ?? null, state.status);
   const outro = useMemo(() => (show ? outroOf(show) : null), [show]);
   useEndedNotice(embed && answers.length === 0, state.status, outro ? OUTRO_HOLD_MS : 0);
-  const playerNow = controls?.player ?? null;
-  useEffect(() => {
-    if (!playerNow) return;
-    return playerNow.onAnswered((pointIndex) => {
-      if (answers.find((answer) => answer.pointIndex === pointIndex)?.then === "install") noticeEnded(embed);
-    });
-  }, [playerNow, answers, embed]);
   const outroView = useMemo(() => outroAt(outro, state.time), [outro, state.time]);
   const [outroClosed, setOutroClosed] = useState(false);
   useEffect(() => {
     if (!outroView.shown && state.answering === undefined) setOutroClosed(false);
   }, [outroView.shown, state.answering]);
-
-  const noteAt = moment ? show?.points[moment.frame.pointIndex]?.beats[moment.frame.beatIndex]?.note ?? null : null;
-  const notePoint = moment?.frame.pointIndex ?? -1;
-  const noting = state.status === "playing" ? noteAt : null;
-  const opened = useRef<number | null>(null);
-  const noted = useRef(new Set<string>());
-  const changeListRef = useRef(changeList);
-  changeListRef.current = changeList;
-  useEffect(() => {
-    if (!noting || !changes) return;
-    if (opened.current === notePoint) return;
-    if (!noted.current.has(noting) && !changeListRef.current.some((change) => change.text === noting)) {
-      noted.current.add(noting);
-      void changes.add(noting, { quiet: true });
-    }
-    voice?.openPanel("changes");
-    opened.current = notePoint;
-  }, [noting, notePoint, changes, voice]);
-  useEffect(() => {
-    if (opened.current === null || opened.current === notePoint) return;
-    opened.current = null;
-    voice?.setPanelOpen(false);
-  }, [notePoint, voice]);
 
   const intro = useMemo(() => (show ? introOf(show) : null), [show]);
   const [played, setPlayed] = useState(false);
@@ -165,6 +126,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   toggleShow.current = () => {
     if (!controls) return;
     if (start.fresh) return start.play();
+    if (controls.player.getState().held) return leaveAnswer();
     if (controls.player.getState().status !== "playing" && back && back.at !== null) return back.back();
     controls.player.toggle();
   };
@@ -200,9 +162,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const viewport = controls.show.timeline.viewport;
   const onLive = live?.view === "live";
   const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
-  const answering = state.answering ?? null;
-  const question = answering === null ? null : (answers.find((answer) => answer.pointIndex === answering)?.ask ?? null);
-  const asking = askedQuestion(controls.show.points, frame.pointIndex, frame.beatIndex);
+  const { answering, question, asking, chips, ...shown } = answerView(answers, controls.show.points, player.timeline, state, frame, player.returnTime);
   const ownLine = voice?.bridgeView.line ?? voice?.guideView.line ?? null;
   const caption = ownLine ? { kind: "answer" as const, text: ownLine.text } : voice ? conversationCaption({ state: voice.state, saying: voice.saying, noted: voice.noted, question: asked }) : null;
   const told = answering !== null && caption !== null && caption.kind !== "answer" ? null : caption;
@@ -210,20 +170,11 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const spoken = voiced ?? (asking === null ? null : { kind: "said" as const, text: asking });
   const veil = voice?.bridgeView ?? null;
   const ended = state.status === "ended" && !onLive && !veil?.shown;
-  const chipsNow = controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.chips === true;
-  const dock = dockMode({ state, fresh: start.fresh, chips: chipsNow || asking !== null, away: onLive || veil?.shown === true || ended });
+  const dock = dockMode({ state, fresh: start.fresh, chips, away: onLive || veil?.shown === true || ended });
   const askOwn = () => {
     player.pause();
     voice?.openPanel("ask");
   };
-  const backFromAnswer = () => {
-    if (live?.view === "live") live.showSnapshots();
-    player.leaveAnswer(true);
-  };
-  const range = answering === null ? null : (player.timeline.points[answering] ?? null);
-  const shownTime = range ? Math.max(0, state.time - range.start) : state.time;
-  const shownLength = range ? range.end - range.start : player.end;
-  const barTime = answering === null ? state.time : (player.returnTime ?? player.end);
   const invite = !onLive && !ended && controls.show.points[frame.pointIndex]?.beats[frame.beatIndex]?.mic === true;
   const current = question !== null ? { pointIndex: answering ?? -1, number: 0, title: question } : (chapters.find((chapter) => chapter.pointIndex === frame.pointIndex) ?? null);
   const project = projectName(recap.session.cwd);
@@ -289,12 +240,12 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
                 {answers.length > 0 && <AskChips answers={answers} onPick={pick} />}
               </EndCard>
             )}
-            <AskDock mode={dock} answers={answers} question={question} asking={asking} onPick={pick} onOwn={askOwn} onBack={backFromAnswer} />
+            <AskDock mode={dock} answers={answers} question={question} asking={asking} onPick={pick} onOwn={askOwn} onBack={leaveAnswer} />
           </>
         }
       />
       <div className="player-bar controls">
-        <Timeline player={player} time={barTime} marks={marks} chapters={chapters} current={current} />
+        <Timeline player={player} time={shown.barTime} marks={marks} chapters={chapters} current={current} />
         <VoiceRow
           speaking={state.status === "playing"}
           invite={invite}
@@ -311,7 +262,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
           }
           after={
             <>
-              <Position time={shownTime} duration={shownLength} current={current} />
+              <Position time={shown.time} duration={shown.length} current={current} />
               <NarratedSound player={player} recordings={controls.recordings} state={state} away={away} />
             </>
           }

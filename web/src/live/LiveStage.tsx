@@ -13,6 +13,7 @@ import type { SnapshotImages } from "../player/useSnapshots";
 import type { LiveEngine } from "./engine";
 import { useLiveEngine, useLiveStatus } from "./LiveProvider";
 import "./live.css";
+import "./liveTag.css";
 
 const CONTROL = "[data-live-control]";
 

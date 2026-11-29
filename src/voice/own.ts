@@ -3,7 +3,10 @@ import type { SpokenPart } from "../ask/types.js";
 import type { Presentation } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { BRIDGE_LINES, bridgeKept, bridgeSpoken } from "./bridge.js";
-import { spoken } from "./cache.js";
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
+import { recappHome } from "../config.js";
+import { CACHE_FOLDER, speechHash, spoken } from "./cache.js";
 import { candidateIds, libraryDescribe, type Describe } from "../ask/visual.js";
 import type { SceneVisual } from "../presentation.js";
 import { guideTextOf, keptGuideLine, pickedLine, spokenLabel, withGuideLine } from "./guide.js";
@@ -161,8 +164,22 @@ export async function recordBridgeLines(recap: Recap, voice: VoiceProvider, opti
   return { lines, made: lines.length, characters };
 }
 
+async function onlyKept(voice: VoiceProvider, texts: string[], home: string): Promise<string[]> {
+  const kept: string[] = [];
+  for (const text of texts) {
+    const found = await stat(join(home, CACHE_FOLDER, `${speechHash(voice, text, OWN_LANGUAGE)}.json`)).then(
+      () => true,
+      () => false,
+    );
+    if (found) kept.push(text);
+  }
+  return kept;
+}
+
 export async function recordAllOwnLines(recap: Recap, voice: VoiceProvider, options: { home?: string; signal?: AbortSignal } = {}): Promise<{ made: number; characters: number }> {
   const bridge = await recordBridgeLines(recap, voice, options);
-  const own = await recordOwnLines(recap, voice, ownTexts(recap, await libraryDescribe()), options);
+  const texts = ownTexts(recap, await libraryDescribe());
+  const wanted = process.env.RECAPP_OWN_LINES === "cached" ? await onlyKept(voice, texts, options.home ?? recappHome()) : texts;
+  const own = await recordOwnLines(recap, voice, wanted, options);
   return { made: bridge.made + own.made, characters: bridge.characters + own.characters };
 }

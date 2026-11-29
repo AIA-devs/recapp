@@ -1,4 +1,4 @@
-import type { AnswerEnd, Point } from "../presentation.js";
+import type { AnswerEnd, Point, Timeline } from "../presentation.js";
 import type { PlayerState } from "./controller.js";
 
 export interface Answer {
@@ -53,4 +53,32 @@ export function dockMode(moment: DockMoment): DockMode {
 export function askedQuestion(points: readonly Point[], pointIndex: number, beatIndex: number): string | null {
   const beat = points[pointIndex]?.beats[beatIndex];
   return beat?.asked ? beat.text : null;
+}
+
+export interface AnswerView {
+  answering: number | null;
+  question: string | null;
+  asking: string | null;
+  chips: boolean;
+  time: number;
+  length: number;
+  barTime: number;
+}
+
+export function answerView(answers: readonly Answer[], points: readonly Point[], timeline: Timeline, state: PlayerState, at: { pointIndex: number; beatIndex: number }, back: number | null): AnswerView {
+  const answering = state.answering ?? null;
+  const question = answering === null ? null : (answers.find((answer) => answer.pointIndex === answering)?.ask ?? null);
+  const asking = askedQuestion(points, at.pointIndex, at.beatIndex);
+  const chips = points[at.pointIndex]?.beats[at.beatIndex]?.chips === true || asking !== null;
+  const range = answering === null ? null : (timeline.points[answering] ?? null);
+  const end = timeline.main ?? timeline.duration;
+  return {
+    answering,
+    question,
+    asking,
+    chips,
+    time: range ? Math.max(0, state.time - range.start) : state.time,
+    length: range ? range.end - range.start : end,
+    barTime: answering === null ? state.time : (back ?? end),
+  };
 }

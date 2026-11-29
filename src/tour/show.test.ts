@@ -255,3 +255,60 @@ test("the session that answers is given the documents as text, fenced, and nothi
   assert.deepEqual(args.slice(args.indexOf("--setting-sources"), args.indexOf("--setting-sources") + 2), ["--setting-sources", "project,local"]);
   assert.deepEqual(args.slice(-2), ["--model", "sonnet"]);
 });
+
+test("answers to questions follow the show, and their fields and the new beat flags reach the recap's show", async () => {
+  const base = JSON.parse(JSON.stringify(small())) as Record<string, unknown>;
+  const page = { title: "Page", beats: [{ goto: "/a/", text: "Open a" }, { say: "Ask me.", chips: true }, { say: "So, a video?", asked: true }, { say: "Noted.", note: "Make it orange" }] };
+  const closing = { title: "Bye", beats: [{ say: "That's recapp.", outro: true }] };
+  const video = { title: "Is this a video?", ask: "Is this a video?", also: ["is it real"], then: "wait", beats: [{ goto: "/a/", text: "No, it's real." }] };
+  const install = { title: "How do I get it?", ask: "How do I get it?", then: "install", beats: [{ say: "From GitHub." }] };
+  const tour = parseTour({ ...base, points: [page, closing, video, install] });
+  assert.deepEqual(
+    tour.points.map((point) => [point.ask ?? null, point.then ?? null, point.also ?? null]),
+    [
+      [null, null, null],
+      [null, null, null],
+      ["Is this a video?", "wait", ["is it real"]],
+      ["How do I get it?", "install", null],
+    ],
+  );
+  assert.deepEqual(
+    tour.points[0]?.beats.map((beat) => [beat.chips ?? false, beat.asked ?? false, beat.note ?? null]),
+    [
+      [false, false, null],
+      [true, false, null],
+      [false, true, null],
+      [false, false, "Make it orange"],
+    ],
+  );
+  assert.throws(() => parseTour({ ...base, points: [video, page, closing] }), /points\[0\] answers a question, but the show must come before the answers/);
+  assert.throws(() => parseTour({ ...base, points: [page, video, closing] }), /points\[2\] follows the answers to questions/);
+  assert.throws(() => parseTour({ ...base, points: [page, { ...video, then: "later" }] }), /points\[1\]\.then must be one of back, wait, install/);
+  assert.throws(() => parseTour({ ...base, points: [page, { ...video, ask: undefined }] }), /has "also" or "then", which only an answer/);
+  assert.throws(() => parseTour({ ...base, points: [{ title: "P", beats: [{ goto: "/a/", text: "Open", chips: true }] }] }), /chips belongs to a "say" beat only/);
+  assert.throws(() => parseTour({ ...base, points: [{ title: "P", beats: [{ say: "Q?", asked: true, mic: true }] }] }), /question asked for the viewer/);
+
+  const recap = recapWith(["brief", "script", "visuals"]);
+  await runPipeline(recap, tourAdapter(tour, "copy"), tmpdir(), async () => {});
+  const points = recap.presentation?.points ?? [];
+  assert.deepEqual(
+    points.map((point) => [point.ask ?? null, point.then ?? null]),
+    [
+      [null, null],
+      [null, null],
+      ["Is this a video?", "wait"],
+      ["How do I get it?", "install"],
+    ],
+  );
+  assert.deepEqual(
+    points[0]?.beats.map((beat) => [beat.chips ?? false, beat.asked ?? false, beat.note ?? null]),
+    [
+      [false, false, null],
+      [true, false, null],
+      [false, true, null],
+      [false, false, "Make it orange"],
+    ],
+  );
+  const timeline = buildTimeline({ points }, [], []);
+  assert.equal(timeline.main, timeline.points[2]?.start);
+});
