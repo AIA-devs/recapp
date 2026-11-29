@@ -2,13 +2,47 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-10) var(--space-8) var(--space-6);
+  padding: var(--space-7) var(--space-8) var(--space-6);
   border: var(--line-width) solid var(--color-line-strong);
   border-radius: var(--radius-lg);
   background: var(--color-raised);
   box-shadow: var(--shadow-raised);
   color: var(--color-ink);
   font-family: var(--font-sans);
+}
+
+.prompt-hint {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+}
+
+.prompt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.prompt-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-control-small);
+  padding: 0 var(--space-5);
+  border: var(--line-width) solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--leading-small);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-fast), border-color var(--motion-fast);
+}
+
+.prompt-chip:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
 }
 
 .prompt-field {
@@ -111,12 +145,18 @@
   gap: var(--space-5);
 }
 
-.prompt-problem {
+.prompt-problem,
+.prompt-note {
   flex: 1 1 auto;
   min-width: 0;
   color: var(--color-bad);
   font-size: var(--text-sm);
   line-height: var(--leading-small);
+}
+
+.prompt-note {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .prompt-next {
@@ -147,6 +187,6 @@
 
 @media (max-width: 720px) {
   .prompt-card {
-    padding: var(--space-7) var(--space-6) var(--space-5);
+    padding: var(--space-5) var(--space-6);
   }
 }

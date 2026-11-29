@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { SpokenPart } from "../../../src/ask/types.js";
 import { demoDataUrl } from "../../../src/landing/static/paths.js";
 import { SHOW_PACE } from "../../../src/presentation.js";
@@ -12,6 +12,7 @@ import { useVoice } from "../voice/VoiceProvider";
 import { answersOf } from "../../../src/player/answers.js";
 import { answerPrepared } from "./Answers";
 import { keepFocus } from "./focus";
+import { PromptCard, PromptField } from "./PromptCard";
 import { fieldOpen, turnHub } from "./turnHub";
 import { useReturnPoint, useReturnToShow } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
@@ -401,8 +402,7 @@ export function StagedViewer({ hidden = false }: { hidden?: boolean }) {
   }, [show]);
   const time = moment?.state.time ?? 0;
   const fieldShown = !offer && asking === null && fieldCue !== null && (beat?.field !== undefined || (time >= fieldCue.start && time < fieldCue.until && phase === "idle"));
-  const sendTyped = (event: FormEvent) => {
-    event.preventDefault();
+  const sendText = () => {
     const text = typed.trim();
     if (!text || !conversation) return;
     setTyped("");
@@ -410,13 +410,9 @@ export function StagedViewer({ hidden = false }: { hidden?: boolean }) {
     voice?.openPanel("ask");
     void conversation.ask(text);
   };
-  const field = (
-    <form className="staged-field" onSubmit={sendTyped} data-testid="staged-field">
-      <input className="staged-field-input" value={typed} onChange={(event) => setTyped(event.target.value)} placeholder="Type a question for recapp…" aria-label="Type a question" onFocus={() => conversation?.begin()} />
-      <span className="staged-field-or">or tap the mic</span>
-      <span className="staged-field-arrow" aria-hidden="true">↘</span>
-    </form>
-  );
+  const holdShow = (held: boolean) => {
+    if (held) conversation?.begin();
+  };
   const examples = show ? answersOf(show.points).filter((answer) => !answer.chapter).slice(0, FIELD_EXAMPLES) : [];
   const fieldOn = !offer && fieldShown && !hidden;
   useEffect(() => {
@@ -434,18 +430,18 @@ export function StagedViewer({ hidden = false }: { hidden?: boolean }) {
     }
     if (!fieldOn) return null;
     return (
-      <div className="staged-turn" data-testid="staged-turn">
-        <span className="staged-offer-lead">{fieldCue?.lead}</span>
-        {examples.length > 0 && (
-          <div className="staged-examples">
-            {examples.map((answer) => (
-              <button key={answer.pointIndex} type="button" className="staged-chip" data-testid="staged-example" onMouseDown={keepFocus} onClick={() => answerPrepared(answer.ask)}>
-                <span>{answer.ask}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {field}
+      <div className="staged-turn" data-testid="staged-turn" role="group" aria-label={fieldCue?.lead}>
+        <PromptCard testId="staged" label="Type a question" placeholder="Ask a question…" value={typed} onChange={setTyped} onSend={sendText} onHold={holdShow}>
+          {examples.length > 0 && (
+            <div className="prompt-chips">
+              {examples.map((answer) => (
+                <button key={answer.pointIndex} type="button" className="prompt-chip" data-testid="staged-example" onMouseDown={keepFocus} onClick={() => answerPrepared(answer.ask)}>
+                  {answer.ask}
+                </button>
+              ))}
+            </div>
+          )}
+        </PromptCard>
       </div>
     );
   }
@@ -461,7 +457,7 @@ export function StagedViewer({ hidden = false }: { hidden?: boolean }) {
           </button>
         ))}
       </div>
-      {!single && field}
+      {!single && <PromptField testId="staged-offer" label="Type a question" placeholder="Ask a question…" value={typed} onChange={setTyped} onSend={sendText} onHold={holdShow} />}
       <span className="staged-offer-clock" aria-hidden="true" style={{ animationDuration: `${offer.waitMs}ms` }} />
     </div>
   );

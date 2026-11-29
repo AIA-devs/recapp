@@ -8,7 +8,7 @@ import { useChangesState } from "../changes/ChangesProvider";
 import { useLive, useLiveEngine } from "../live/LiveProvider";
 import { useVoice } from "../voice/VoiceProvider";
 import { keepFocus } from "./focus";
-import { PromptCard } from "./PromptCard";
+import { PromptCard, PromptHint } from "./PromptCard";
 import { useReturnPoint } from "./ReturnToShow";
 import { useMoment, useShowControls } from "./ShowProvider";
 import { turnBusy, turnHub } from "./turnHub";
@@ -517,7 +517,8 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   };
 
   const free = open?.turn.free === true;
-  const prompted = open !== null && open.turn.expect === "change" && !free;
+  const prompted = open !== null && !free && (open.turn.expect === "change" || open.turn.expect === "ask");
+  const hinted = open !== null && !free && !prompted;
   const talking = open && (open.turn.expect === "ask" || open.turn.expect === "change" || free);
   const left = open ? waitLeft(open, time) : 0;
   const checklist = settings.checklist ?? [];
@@ -525,11 +526,27 @@ export function TurnLayer({ hands, onPage }: { hands: Hands | null | undefined; 
   return (
     <>
       {open && prompted && !open.turn.quiet && !late && (
-        <div className="turn-prompt" data-testid="turn-card" data-expect={open.turn.expect} data-waiting={time >= open.waitFrom || undefined} role="dialog" aria-label="Make a change">
-          <PromptCard key={open.key} testId="turn" label="What you would change" placeholder="Make a change…" value={draft} problem={problem} next={{ label: "Continue demo", onPress: doItForMe }} onChange={setDraft} onSend={() => void send(draft)} onHold={onHold} />
+        <div className="turn-prompt" data-testid="turn-card" data-expect={open.turn.expect} data-waiting={time >= open.waitFrom || undefined} role="dialog" aria-label={open.turn.expect === "ask" ? "Ask a question" : "Make a change"}>
+          <PromptCard
+            key={open.key}
+            testId="turn"
+            label={open.turn.expect === "ask" ? "Your question" : "What you would change"}
+            placeholder={open.turn.expect === "ask" ? "Ask a question…" : "Make a change…"}
+            value={draft}
+            problem={problem}
+            next={{ label: "Continue demo", onPress: doItForMe }}
+            onChange={setDraft}
+            onSend={() => void send(draft)}
+            onHold={onHold}
+          />
         </div>
       )}
-      {open && !prompted && !open.turn.quiet && !late && (
+      {open && hinted && !open.turn.quiet && !late && (
+        <div className="turn-prompt" data-testid="turn-card" data-expect={open.turn.expect} data-waiting={time >= open.waitFrom || undefined} role="dialog" aria-label="Your turn">
+          <PromptHint key={open.key} testId="turn" hint={open.turn.hint} next={{ label: "Continue demo", onPress: doItForMe }} />
+        </div>
+      )}
+      {open && !prompted && !hinted && !open.turn.quiet && !late && (
         <div className="turn-card" data-testid="turn-card" data-expect={open.turn.expect} data-waiting={time >= open.waitFrom || undefined} role="dialog" aria-label="Your turn">
           <div className="turn-head">
             <span className="turn-dot" aria-hidden="true" />

@@ -20,7 +20,6 @@
   --text-embed: 22px;
   --text-embed-narrow: var(--text-base);
   --text-intro: clamp(36px, 4.7vw, 64px);
-  --text-intro-play: 20px;
   --text-intro-skip: 15px;
 
   --leading-tight: 1.2;
@@ -144,7 +143,7 @@
   --size-mic-status-narrow: 120px;
   --size-end-card: 520px;
   --size-intro: 1240px;
-  --size-intro-play-icon: 22px;
+  --size-intro-play-icon: 64px;
   --size-chat: 980px;
   --size-chat-web: 760px;
   --size-chat-head: 40px;

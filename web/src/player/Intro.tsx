@@ -59,10 +59,9 @@ export function IntroScreen({ view, loading, paused = false, side = null, onTogg
       {shown.centre === "play" && (
         <div className="intro-centre">
           <button type="button" className="intro-play" data-testid="intro-play" aria-label="Play (Space or K)" onMouseDown={keepFocus} onClick={only(onToggle)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg viewBox="7 4.5 13 15" aria-hidden="true">
               <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
             </svg>
-            Play
           </button>
         </div>
       )}

@@ -828,16 +828,16 @@ pre {
 
 .intro-play {
   display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  padding: 18px 30px 18px 24px;
+  padding: var(--space-6);
   border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--color-mark);
-  color: var(--color-on-mark);
-  font-size: var(--text-intro-play);
-  font-weight: var(--weight-bold);
-  line-height: 1;
+  border-radius: var(--radius-round);
+  background: none;
+  color: var(--color-ink);
+  transition: color var(--motion-fast);
+}
+
+.intro-play:hover {
+  color: var(--color-muted);
 }
 
 .intro-play svg {

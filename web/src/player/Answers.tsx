@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import "./answers.css";
 import { answersOf, matchAnswer, type Answer, type DockMode } from "../../../src/player/answers.js";
 import type { PlayerController } from "../../../src/player/controller.js";
@@ -8,6 +8,7 @@ import { Icon } from "../Icon";
 import { useLive } from "../live/LiveProvider";
 import { useVoice } from "../voice/VoiceProvider";
 import { keepFocus } from "./focus";
+import { PromptField } from "./PromptCard";
 import { useReturnPoint } from "./ReturnToShow";
 import { useShowControls } from "./ShowProvider";
 import { waitAt, waitSpots } from "../../../src/player/wait.js";
@@ -117,9 +118,7 @@ export function AskChips({
     const timer = setTimeout(() => setPressed(null), PRESSED_MS);
     return () => clearTimeout(timer);
   }, [pressed]);
-  const send = (event: FormEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
+  const send = () => {
     const text = draft.trim();
     if (text === "") return;
     setDraft("");
@@ -164,12 +163,9 @@ export function AskChips({
           </button>
         )}
         {typed && (
-          <form className="about-type" data-testid="about-type" onSubmit={send} onClick={(event) => event.stopPropagation()}>
-            <input className="about-type-input" data-testid="about-type-input" value={draft} placeholder="Type a question" aria-label="Type a question" onChange={(event) => setDraft(event.target.value)} />
-            <button type="submit" className="about-chip" disabled={draft.trim() === ""}>
-              Ask
-            </button>
-          </form>
+          <div className="about-type" data-testid="about-type">
+            <PromptField testId="about-type" label="Type a question" placeholder="Ask a question…" value={draft} onChange={setDraft} onSend={send} />
+          </div>
         )}
         {onInstall && (
           <button

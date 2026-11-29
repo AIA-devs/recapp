@@ -6,7 +6,9 @@ import type { WaitExample } from "../../../src/presentation.js";
 import { useConversation } from "../ask/ConversationProvider";
 import { useChanges } from "../changes/ChangesProvider";
 import { useVoice } from "../voice/VoiceProvider";
+import { answerPrepared } from "./Answers";
 import { keepFocus } from "./focus";
+import { PromptCard, PromptHint } from "./PromptCard";
 import { useReturnPoint } from "./ReturnToShow";
 import { turnHub } from "./turnHub";
 import "./wait.css";
@@ -78,7 +80,7 @@ export function useGuideQuestion(player: PlayerController | null, onDiagram: boo
       if (at >= deadline) backRef.current();
     }, TICK_MS);
     const stop = (event: Event) => {
-      if (event.target instanceof Element && event.target.closest("[data-wait-go]")) return;
+      if (event.target instanceof Element && event.target.closest("[data-wait-go], [data-prompt-next]")) return;
       setDeadline(null);
     };
     window.addEventListener("pointerdown", stop, true);
@@ -111,6 +113,7 @@ export function ShowWait({ show, player, state, away, onDiagram, lifted = false 
   const [active, setActive] = useState<WaitSpot | null>(null);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [draft, setDraft] = useState("");
   const time = state.time;
   const playing = state.status === "playing";
   const spot = waitAt(spots, time);
@@ -124,10 +127,6 @@ export function ShowWait({ show, player, state, away, onDiagram, lifted = false 
     setActive(spot);
     setNow(Date.now());
     setDeadline(Date.now() + spot.wait.ms);
-    if (spot.wait.ask) {
-      voice?.openPanel("ask");
-      focusQuestionField();
-    }
   }, [spot, time, playing, away, player, voice]);
 
   useEffect(() => {
@@ -161,7 +160,7 @@ export function ShowWait({ show, player, state, away, onDiagram, lifted = false 
   useEffect(() => {
     if (deadline === null) return;
     const stop = (event: Event) => {
-      if (event.target instanceof Element && event.target.closest("[data-wait-go]")) return;
+      if (event.target instanceof Element && event.target.closest("[data-wait-go], [data-prompt-next]")) return;
       setDeadline(null);
     };
     window.addEventListener("pointerdown", stop, true);
@@ -183,40 +182,48 @@ export function ShowWait({ show, player, state, away, onDiagram, lifted = false 
     void conversation?.ask(example.text);
   };
 
+  const sendTyped = () => {
+    const text = draft.trim();
+    if (text === "") return;
+    setDraft("");
+    setDeadline(null);
+    if (turnHub.armed === null && answerPrepared(text)) return;
+    voice?.openPanel("ask");
+    void conversation?.ask(text);
+  };
+
   const wait = active?.wait;
   if (!active && guided.left !== null && !away) {
     return (
       <div className="wait-card" data-testid="guide-return" data-compact data-lifted={lifted || undefined} role="group" aria-label="Back to the show">
-        <p className="wait-hint">Ask about it, or go on.</p>
-        <div className="wait-foot">
-          <button type="button" className="wait-go" data-testid="guide-back" data-wait-go onMouseDown={keepFocus} onClick={guided.back}>
-            Back to the show
-          </button>
-          <span className="wait-left">Going on in {guided.left} s</span>
-        </div>
+        <PromptHint testId="guide" hint="Ask about it, or go on." note={`Going on in ${guided.left} s`} next={{ label: "Back to the show", onPress: guided.back }} />
       </div>
     );
   }
   if (!active || !wait || away || (wait.hint === "" && wait.examples.length === 0 && wait.button === "")) return null;
   const left = secondsLeft(deadline, now);
-  return (
-    <div className="wait-card" data-testid="wait-card" data-compact={wait.examples.length === 0 || undefined} data-lifted={lifted || undefined} role="group" aria-label="Your turn">
-      {wait.hint !== "" && <p className="wait-hint">{wait.hint}</p>}
-      {wait.examples.length > 0 && (
-        <div className="wait-examples">
-          {wait.examples.map((example) => (
-            <button key={example.text} type="button" className="wait-example" data-testid="wait-example" data-change={example.change || undefined} onMouseDown={keepFocus} onClick={() => tryExample(example)}>
-              {example.text}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="wait-foot">
-        <button type="button" className="wait-go" data-testid="wait-go" data-wait-go onMouseDown={keepFocus} onClick={go}>
-          {wait.button}
+  const note = left !== null ? <span data-testid="wait-left">Going on in {left} s</span> : null;
+  const next = wait.button !== "" ? { label: wait.button, onPress: go } : null;
+  const examples = wait.examples.length > 0 && (
+    <div className="prompt-chips">
+      {wait.examples.map((example) => (
+        <button key={example.text} type="button" className="prompt-chip" data-testid="wait-example" data-change={example.change || undefined} onMouseDown={keepFocus} onClick={() => tryExample(example)}>
+          {example.text}
         </button>
-        {left !== null && <span className="wait-left" data-testid="wait-left">Going on in {left} s</span>}
-      </div>
+      ))}
+    </div>
+  );
+  return (
+    <div className="wait-card" data-testid="wait-card" data-compact={wait.examples.length === 0 || undefined} data-lifted={lifted || undefined} role="group" aria-label={wait.hint !== "" ? wait.hint : "Your turn"}>
+      {wait.ask ? (
+        <PromptCard testId="wait" label="Type a question" placeholder="Ask a question…" value={draft} note={note} next={next} onChange={setDraft} onSend={sendTyped}>
+          {examples}
+        </PromptCard>
+      ) : (
+        <PromptHint testId="wait" hint={wait.hint} note={note} next={next}>
+          {examples}
+        </PromptHint>
+      )}
     </div>
   );
 }
