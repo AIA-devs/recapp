@@ -89,6 +89,7 @@ export function VoiceRow({ speaking, invite = false, micLabel = null, typing = t
           {presence.text}
         </span>
       </div>
+      {badge && <MicButton badge={badge} />}
       <div className="subtitle">{children}</div>
       {after}
       {badge && micLabel && (
@@ -101,7 +102,6 @@ export function VoiceRow({ speaking, invite = false, micLabel = null, typing = t
           Type a question
         </button>
       )}
-      {badge && <MicButton badge={badge} />}
     </div>
   );
 }

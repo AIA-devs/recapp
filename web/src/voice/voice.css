@@ -156,6 +156,16 @@
   transform: rotate(45deg);
 }
 
+.voice-row .mic-popover {
+  right: auto;
+  left: 0;
+}
+
+.voice-row .mic-popover::after {
+  right: auto;
+  left: calc(var(--size-mic) / 2 - var(--mic-popover-caret) / 2 - var(--line-width));
+}
+
 .mic-popover-reason {
   color: var(--color-ink);
   font-weight: var(--weight-medium);
