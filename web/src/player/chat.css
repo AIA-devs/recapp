@@ -370,13 +370,13 @@
 
 @keyframes chat-glow {
   50% {
-    box-shadow: 0 0 0 4px var(--color-mark-glow), 0 0 32px var(--color-mark-glow);
+    box-shadow: 0 0 0 var(--space-1) var(--color-accent-soft);
   }
 }
 
 .chat-input[data-invite] {
-  border-color: var(--color-mark);
-  box-shadow: 0 0 0 2px var(--color-mark-glow);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 var(--space-0) var(--color-accent-soft);
   animation: chat-glow var(--motion-chat-glow) ease-in-out infinite;
 }
 
