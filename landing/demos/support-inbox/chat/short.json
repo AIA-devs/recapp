@@ -177,7 +177,7 @@
                 {
                   "id": "overdue",
                   "cells": {
-                    "asked": "Flag broken promises",
+                    "asked": "Overdue alerts",
                     "got": "Overdue badge and filter"
                   },
                   "note": "Message 3. Overdue worked out on the server, a red badge with the wait, overdue first, an Overdue filter. Partly done: the exact limits and a low-priority ticket going overdue were not tested."
@@ -231,7 +231,7 @@
             "callout": [
               {
                 "at": "requests#overdue",
-                "text": "Not tested: a ticket exactly at its limit"
+                "text": "Not tested: the exact time limit"
               }
             ]
           },
@@ -294,7 +294,7 @@
           "text": "Let me show you. I search for refund."
         },
         {
-          "say": "Three tickets, by subject or by conversation. The tabs count them: two open, one solved."
+          "say": "Three tickets, found by subject or by what the customer wrote."
         }
       ],
       "tag": "Live app · pause and click anything"
@@ -310,7 +310,7 @@
           "text": "Here's Priya's ticket."
         },
         {
-          "say": "She was charged twice, and nobody has it. Give it to Maya: that's you."
+          "say": "She was charged twice, and nobody owns it yet."
         },
         {
           "select": {
