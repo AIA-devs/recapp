@@ -1,6 +1,6 @@
 {
   "id": "5a3b8abf",
-  "createdAt": "2026-11-29T03:08:44.868Z",
+  "createdAt": "2026-11-29T03:46:36.341Z",
   "session": {
     "agent": "claude-code",
     "sessionId": "",
@@ -17,48 +17,48 @@
       "status": "done",
       "note": "Read in 0 s: 3 messages from the person",
       "error": null,
-      "startedAt": "2026-11-29T03:08:44.872Z",
-      "finishedAt": "2026-11-29T03:08:44.897Z"
+      "startedAt": "2026-11-29T03:46:36.343Z",
+      "finishedAt": "2026-11-29T03:46:36.349Z"
     },
     {
       "name": "script",
       "status": "done",
       "note": "6 points, 15 beats, written in 0 s, 3 points ask for a visual",
       "error": null,
-      "startedAt": "2026-11-29T03:08:44.898Z",
-      "finishedAt": "2026-11-29T03:08:44.966Z"
+      "startedAt": "2026-11-29T03:46:36.350Z",
+      "finishedAt": "2026-11-29T03:46:36.366Z"
     },
     {
       "name": "visuals",
       "status": "done",
       "note": "3 visuals drawn in 0 s: point 1 (table, 3 steps), point 5 (flow, 6 steps), point 6 (table, 2 steps).",
       "error": null,
-      "startedAt": "2026-11-29T03:08:44.984Z",
-      "finishedAt": "2026-11-29T03:08:45.561Z"
+      "startedAt": "2026-11-29T03:46:36.368Z",
+      "finishedAt": "2026-11-29T03:46:36.403Z"
     },
     {
       "name": "app",
       "status": "done",
-      "note": "Started at http://127.0.0.1:40361/",
+      "note": "Started at http://127.0.0.1:33263/",
       "error": null,
-      "startedAt": "2026-11-29T03:08:45.576Z",
-      "finishedAt": "2026-11-29T03:08:46.866Z"
+      "startedAt": "2026-11-29T03:46:36.404Z",
+      "finishedAt": "2026-11-29T03:46:36.963Z"
     },
     {
       "name": "snapshots",
       "status": "done",
       "note": "6 snapshots",
       "error": null,
-      "startedAt": "2026-11-29T03:08:46.869Z",
-      "finishedAt": "2026-11-29T03:09:02.315Z"
+      "startedAt": "2026-11-29T03:46:36.964Z",
+      "finishedAt": "2026-11-29T03:46:44.081Z"
     },
     {
       "name": "narration",
       "status": "done",
-      "note": "26 recordings, 21 from the cache, 1776 characters spoken; 65 lines of the agent's own recorded, 95 characters spoken",
+      "note": "26 recordings, 26 from the cache, 1776 characters spoken; 65 lines of the agent's own recorded, 0 characters spoken",
       "error": null,
-      "startedAt": "2026-11-29T03:09:02.320Z",
-      "finishedAt": "2026-11-29T03:09:03.585Z"
+      "startedAt": "2026-11-29T03:46:44.083Z",
+      "finishedAt": "2026-11-29T03:46:44.340Z"
     }
   ],
   "requests": [
@@ -194,7 +194,7 @@
       }
     ]
   },
-  "copyId": "700aed1c-7c92-4aea-9885-eabdbd990857",
+  "copyId": "eb98dbf1-724c-4380-a393-8d7a39839a86",
   "presentation": {
     "points": [
       {
@@ -1025,9 +1025,9 @@
   },
   "product": {
     "command": "cd landing/demos/support-inbox/app && node reset.js && HOST=127.0.0.1 node server.js",
-    "url": "http://127.0.0.1:40361/",
+    "url": "http://127.0.0.1:33263/",
     "portEnv": "PORT",
-    "port": 40361,
+    "port": 33263,
     "ownerChecked": true
   },
   "snapshots": [
@@ -1036,7 +1036,7 @@
       "pointIndex": 1,
       "beatIndex": 0,
       "file": "0000.png",
-      "url": "http://127.0.0.1:40361/",
+      "url": "http://127.0.0.1:33263/",
       "status": 200,
       "box": null,
       "before": null,
@@ -1047,7 +1047,7 @@
       "pointIndex": 1,
       "beatIndex": 2,
       "file": "0001.png",
-      "url": "http://127.0.0.1:40361/?q=Priya",
+      "url": "http://127.0.0.1:33263/?q=Priya",
       "status": 200,
       "box": {
         "x": 68,
@@ -1057,7 +1057,7 @@
       },
       "before": {
         "file": "0001-before.png",
-        "url": "http://127.0.0.1:40361/"
+        "url": "http://127.0.0.1:33263/"
       },
       "scroll": null
     },
@@ -1066,7 +1066,7 @@
       "pointIndex": 2,
       "beatIndex": 0,
       "file": "0002.png",
-      "url": "http://127.0.0.1:40361/tickets/1054",
+      "url": "http://127.0.0.1:33263/tickets/1054",
       "status": 200,
       "box": {
         "x": 69,
@@ -1076,7 +1076,7 @@
       },
       "before": {
         "file": "0002-before.png",
-        "url": "http://127.0.0.1:40361/?q=Priya"
+        "url": "http://127.0.0.1:33263/?q=Priya"
       },
       "scroll": null
     },
@@ -1085,7 +1085,7 @@
       "pointIndex": 2,
       "beatIndex": 1,
       "file": "0003.png",
-      "url": "http://127.0.0.1:40361/tickets/1054",
+      "url": "http://127.0.0.1:33263/tickets/1054",
       "status": 200,
       "box": {
         "x": 1035,
@@ -1095,7 +1095,7 @@
       },
       "before": {
         "file": "0003-before.png",
-        "url": "http://127.0.0.1:40361/tickets/1054"
+        "url": "http://127.0.0.1:33263/tickets/1054"
       },
       "scroll": null
     },
@@ -1104,7 +1104,7 @@
       "pointIndex": 3,
       "beatIndex": 0,
       "file": "0004.png",
-      "url": "http://127.0.0.1:40361/",
+      "url": "http://127.0.0.1:33263/",
       "status": 200,
       "box": {
         "x": 68,
@@ -1114,7 +1114,7 @@
       },
       "before": {
         "file": "0004-before.png",
-        "url": "http://127.0.0.1:40361/tickets/1054"
+        "url": "http://127.0.0.1:33263/tickets/1054"
       },
       "scroll": null
     },
@@ -1123,7 +1123,7 @@
       "pointIndex": 3,
       "beatIndex": 1,
       "file": "0005.png",
-      "url": "http://127.0.0.1:40361/?overdue=1",
+      "url": "http://127.0.0.1:33263/?overdue=1",
       "status": 200,
       "box": {
         "x": 427.984375,
@@ -1133,7 +1133,7 @@
       },
       "before": {
         "file": "0005-before.png",
-        "url": "http://127.0.0.1:40361/"
+        "url": "http://127.0.0.1:33263/"
       },
       "scroll": null
     }
