@@ -315,12 +315,10 @@ function transcribeHandler(data, env = process.env) {
 }
 // \0landing-function
 var _landing_function_default = transcribeHandler({
-	"recapId": "a6326ef1",
+	"recapId": "d2612931",
 	"language": "en",
 	"keyTerms": [
 		"Search subject, customer or conversation",
-		"Priority",
-		"Open",
 		"Charged twice",
 		"November box",
 		"Assignee",
@@ -328,10 +326,9 @@ var _landing_function_default = transcribeHandler({
 		"Mine",
 		"All tickets",
 		".overdue-badge",
-		"Overdue",
+		"Your chat with Claude Code",
 		"Your recap",
-		"Three messages",
-		"Search and filters",
+		"The real app",
 		"Whose ticket is it",
 		"Overdue goes first",
 		"How the server does it",

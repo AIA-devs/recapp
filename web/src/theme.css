@@ -145,6 +145,12 @@
   --size-end-card: 520px;
   --size-intro: 1240px;
   --size-intro-play-icon: 22px;
+  --size-chat: 980px;
+  --size-chat-web: 760px;
+  --size-chat-head: 40px;
+  --size-chat-scrollbar: 4px;
+  --size-chat-progress: 160px;
+  --size-chat-dot: 10px;
   --size-dot-grid: 24px;
   --size-grid-dot: 2px;
   --voice-halo-reach: 0.45;
@@ -163,6 +169,7 @@
   --motion-spin: 0.9s;
   --motion-intro-out: 600ms;
   --motion-caret: 1s;
+  --motion-chat-glow: 1.4s;
 
   --color-bg: #090909;
   --color-surface: #111111;
@@ -195,6 +202,7 @@
   --color-intro: #0a0a0a;
   --color-intro-muted: #8f8f8f;
   --color-mark: #d4ff00;
+  --color-mark-glow: rgb(212 255 0 / 0.35);
   --color-on-mark: #0a0a0a;
 
   --shadow-card: none;

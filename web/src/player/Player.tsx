@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSPro
 import type { PlayerController, PlayerState } from "../../../src/player/controller.js";
 import type { RecapView } from "../../../src/recap.js";
 import { diagramOf, sceneOfPoint, shownLayout, stageSwitchTo, type StageChoice } from "../../../src/player/frame.js";
+import { chatAt, chatIntroOf, NO_CHAT } from "../../../src/player/chat.js";
 import { introAt, introOf, NO_INTRO, type IntroView } from "../../../src/player/intro.js";
 import { loadingView } from "../../../src/player/loading.js";
 import { NO_OUTRO, OUTRO_HOLD_MS, outroAt, outroOf } from "../../../src/player/outro.js";
@@ -20,6 +21,7 @@ import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
 import { useEmbedStart, useEndedNotice } from "./embed";
 import { EndCard } from "./EndCard";
+import { ChatIntro } from "./ChatIntro";
 import { IntroScreen } from "./Intro";
 import { OutroScreen } from "./Outro";
 import { loadLibrary } from "./library";
@@ -134,12 +136,16 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
     };
   }, [controls]);
 
-  const skipIntro = () => {
-    if (!controls || introView.skipTo === null) return;
-    controls.player.seek(introView.skipTo);
+  const chatIntro = useMemo(() => (show ? chatIntroOf(show) : null), [show]);
+  const chatView = useMemo(() => (begun ? chatAt(chatIntro, state.time) : NO_CHAT), [chatIntro, state.time, begun]);
+
+  const jumpTo = (time: number | null) => {
+    if (!controls || time === null) return;
+    controls.player.seek(time);
     if (start.fresh) start.play();
     else controls.player.play();
   };
+  const skipIntro = () => jumpTo(introView.skipTo);
 
   const introScreen = <IntroScreen view={introView} loading={controls ? loadingView(controls.images, controls.recordings) : null} onToggle={() => toggleShow.current()} onSkip={skipIntro} />;
   if (!controls || !moment || !marks) {
@@ -194,6 +200,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               </span>
             </div>
             {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
+            {chatIntro && chatView.shown && !onLive && <ChatIntro scene={chatIntro.scene} view={chatView} onSkip={() => jumpTo(chatView.skipTo)} onRun={() => jumpTo(chatView.runAt)} />}
           </>
         }
         screen={<LiveStage frame={frame} viewport={viewport} images={images} />}

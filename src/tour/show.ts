@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { UserRequest } from "../agents/types.js";
 import type { BriefAnswer } from "../pipeline/brief.js";
-import type { ActionName, Beat, FindBy, SceneVisual, ShowAnswer } from "../presentation.js";
+import { CHAT_LOOKS, CHAT_PHASES, type ActionName, type Beat, type ChatLook, type ChatPhase, type ChatScene, type FindBy, type SceneVisual, type ShowAnswer } from "../presentation.js";
 import type { Brief } from "../recap.js";
 
 export interface TourProduct {
@@ -15,6 +15,7 @@ export interface TourPoint {
   beats: Beat[];
   visual: SceneVisual | null;
   intro?: true;
+  chat?: ChatScene;
 }
 
 export type TourBrief = Omit<Brief, "run" | "demo"> & { install: string; notes: string };
@@ -70,11 +71,25 @@ function flag<Name extends "muted" | "outro" | "mic">(beat: Raw, name: Name, whe
   return { [name]: true } as Partial<Record<Name, true>>;
 }
 
+function chatPhase(beat: Raw, where: string): { chat?: ChatPhase } {
+  if (beat.chat === undefined) return {};
+  if (typeof beat.chat !== "string" || !(CHAT_PHASES as readonly string[]).includes(beat.chat)) throw new TourError(`${where}.chat must be one of ${CHAT_PHASES.join(", ")}`);
+  return { chat: beat.chat as ChatPhase };
+}
+
+function hold(beat: Raw, where: string): { hold?: number } {
+  if (beat.hold === undefined) return {};
+  if (typeof beat.hold !== "number" || !Number.isInteger(beat.hold) || beat.hold <= 0) throw new TourError(`${where}.hold must be a whole number of milliseconds above 0`);
+  return { hold: beat.hold };
+}
+
 export function beatOf(raw: unknown, where: string): Beat {
   const beat = record(raw, where);
   if ("say" in beat) {
-    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where) };
+    return { kind: "say", text: text(beat.say, `${where}.say`), ...blank(), ...flag(beat, "muted", where), ...flag(beat, "outro", where), ...flag(beat, "mic", where), ...chatPhase(beat, where), ...hold(beat, where) };
   }
+  if (beat.chat !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can move the chat`);
+  if (beat.hold !== undefined) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can hold`);
   if (beat.outro !== undefined && beat.outro !== false) throw new TourError(`${where} is not a "say" beat, but only a "say" beat can be part of the outro`);
   if ("show" in beat) {
     const step = beat.show;
@@ -105,6 +120,24 @@ function visualOf(raw: unknown, where: string): SceneVisual | null {
   };
 }
 
+function chatOf(raw: unknown, where: string): ChatScene {
+  const chat = record(raw, where);
+  const look = chat.look ?? "terminal";
+  if (typeof look !== "string" || !(CHAT_LOOKS as readonly string[]).includes(look)) throw new TourError(`${where}.look must be one of ${CHAT_LOOKS.join(", ")}`);
+  return {
+    look: look as ChatLook,
+    agent: text(chat.agent ?? "Claude Code", `${where}.agent`),
+    project: text(chat.project, `${where}.project`),
+    request: text(chat.request, `${where}.request`),
+    work: texts(chat.work ?? [], `${where}.work`),
+    worked: text(chat.worked ?? "", `${where}.worked`, true),
+    answer: text(chat.answer, `${where}.answer`),
+    command: text(chat.command ?? "/recapp", `${where}.command`),
+    hint: text(chat.hint ?? "", `${where}.hint`, true),
+    preparing: text(chat.preparing ?? "", `${where}.preparing`, true),
+  };
+}
+
 function pointOf(raw: unknown, index: number): TourPoint {
   const where = `points[${index}]`;
   const point = record(raw, where);
@@ -120,8 +153,11 @@ function pointOf(raw: unknown, index: number): TourPoint {
     const after = beats.findIndex((beat, at) => at > outro && !beat.outro);
     if (after >= 0) throw new TourError(`${where}.beats[${after}] follows the outro, but the outro must be the last beats of the show`);
   }
+  const phased = beats.findIndex((beat) => beat.chat !== undefined);
   if (point.intro === undefined || point.intro === false) {
     if (muted >= 0) throw new TourError(`${where}.beats[${muted}] is muted, but only the lines of an intro can be`);
+    if (point.chat !== undefined) throw new TourError(`${where} has a chat, but only an intro can`);
+    if (phased >= 0) throw new TourError(`${where}.beats[${phased}] moves the chat, but only an intro has one`);
     return { title, beats, visual };
   }
   if (point.intro !== true) throw new TourError(`${where}.intro must be true or left out`);
@@ -129,7 +165,16 @@ function pointOf(raw: unknown, index: number): TourPoint {
   if (visual) throw new TourError(`${where} is an intro, which is spoken over a black screen, so it cannot have a visual`);
   const other = beats.findIndex((beat) => beat.kind !== "say");
   if (other >= 0) throw new TourError(`${where}.beats[${other}] is not a "say" beat, but an intro only speaks: give it "say" beats alone`);
-  return { title, beats, visual, intro: true };
+  if (point.chat === undefined) {
+    if (phased >= 0) throw new TourError(`${where}.beats[${phased}] moves the chat, but the intro has none`);
+    return { title, beats, visual, intro: true };
+  }
+  const chat = chatOf(point.chat, `${where}.chat`);
+  if (phased < 0) throw new TourError(`${where} has a chat, so its beats must say which part of it they play with "chat"`);
+  const order = beats.map((beat) => CHAT_PHASES.indexOf(beat.chat ?? "ask"));
+  const back = order.findIndex((place, at) => at > 0 && place < (order[at - 1] ?? 0));
+  if (back >= 0) throw new TourError(`${where}.beats[${back}] goes back in the chat: its parts play in the order ${CHAT_PHASES.join(", ")}`);
+  return { title, beats, visual, intro: true, chat };
 }
 
 function briefOf(raw: unknown): TourBrief {
@@ -218,6 +263,7 @@ export function showAnswer(tour: Tour): ShowAnswer {
       visual: { kind: "none", source: "", caption: "" },
       template: point.visual?.template ?? "",
       ...(point.intro ? { intro: true as const } : {}),
+      ...(point.intro && point.chat ? { chat: point.chat } : {}),
     })),
     visuals: tour.points.flatMap((point, index) =>
       point.visual ? [{ point: index + 1, template: point.visual.template, data: point.visual.data, steps: point.visual.steps, beats: point.beats.map((beat) => ({ ...beat, step: beat.step ?? 0 })) }] : [],

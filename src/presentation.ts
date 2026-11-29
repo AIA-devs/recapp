@@ -4,6 +4,23 @@ import type { Scrolls } from "./player/scroll.js";
 export type BeatKind = "say" | "do" | "show";
 export type ActionName = "goto" | "click" | "fill" | "press" | "select" | "hover";
 export type FindBy = "role" | "label" | "text" | "placeholder" | "css";
+export type ChatLook = "terminal" | "web";
+export type ChatPhase = "ask" | "answer" | "invite" | "recapp";
+export const CHAT_LOOKS: readonly ChatLook[] = ["terminal", "web"];
+export const CHAT_PHASES: readonly ChatPhase[] = ["ask", "answer", "invite", "recapp"];
+
+export interface ChatScene {
+  look: ChatLook;
+  agent: string;
+  project: string;
+  request: string;
+  work: string[];
+  worked: string;
+  answer: string;
+  command: string;
+  hint: string;
+  preparing: string;
+}
 
 export interface Beat {
   kind: BeatKind;
@@ -17,6 +34,8 @@ export interface Beat {
   muted?: true;
   outro?: true;
   mic?: true;
+  chat?: ChatPhase;
+  hold?: number;
 }
 
 export interface Visual {
@@ -44,6 +63,7 @@ export interface Point {
   template?: string;
   scene?: PointScene | null;
   intro?: true;
+  chat?: ChatScene;
 }
 
 export interface Presentation {
@@ -252,8 +272,9 @@ export function showLength(point: Point, beat: Beat, clip: Pick<SegmentClip, "du
 export function beatLength(point: Point, beat: Beat, clip: SegmentClip | null = null, scrolls: Scrolls | null = null): number {
   if (beat.kind === "do") return actionLength(beat, clip, scrolls);
   if (beat.kind === "show") return showLength(point, beat, clip);
-  if (clip) return Math.ceil(clip.durationMs) + SPOKEN_PAD_MS;
-  return Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS);
+  const hold = beat.hold ?? 0;
+  if (clip) return Math.ceil(clip.durationMs) + SPOKEN_PAD_MS + hold;
+  return Math.max(SAY_MIN_MS, beat.text.length * SAY_MS_PER_CHAR + SAY_PAD_MS) + hold;
 }
 
 export function buildTimeline(presentation: Presentation, snapshots: Snapshot[], failures: Failure[], clips: readonly TimelineClip[] = []): Timeline {

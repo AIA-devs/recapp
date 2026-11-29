@@ -1,6 +1,6 @@
 import { languageRule } from "../pipeline/language.js";
 import { MAX_NARRATION_CHARACTERS } from "../pipeline/narration.js";
-import type { Beat, Point, PointScene, Presentation, SceneVisual, ShowAnswer, VisualEntry } from "../presentation.js";
+import { CHAT_PHASES, type Beat, type ChatPhase, type Point, type PointScene, type Presentation, type SceneVisual, type ShowAnswer, type VisualEntry } from "../presentation.js";
 import type { CatalogEntry, Issue, Library } from "./library.js";
 
 export const MAX_REPAIRS = 2;
@@ -172,6 +172,8 @@ export function normalBeat(raw: unknown): Beat {
     ...(kind === "say" && beat.muted === true ? { muted: true as const } : {}),
     ...(kind === "say" && beat.outro === true ? { outro: true as const } : {}),
     ...(kind === "say" && beat.mic === true ? { mic: true as const } : {}),
+    ...(kind === "say" && typeof beat.chat === "string" && (CHAT_PHASES as readonly string[]).includes(beat.chat) ? { chat: beat.chat as ChatPhase } : {}),
+    ...(kind === "say" && typeof beat.hold === "number" && Number.isFinite(beat.hold) && beat.hold > 0 ? { hold: Math.round(beat.hold) } : {}),
   };
 }
 
