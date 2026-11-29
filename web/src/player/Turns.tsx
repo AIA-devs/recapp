@@ -79,6 +79,7 @@ export function ShowWait({ show, player, state, away, onDiagram, lifted = false 
     handled.current = spot.segmentIndex;
     player.pause();
     setActive(spot);
+    setNow(Date.now());
     setDeadline(Date.now() + spot.wait.ms);
     if (spot.wait.ask) {
       voice?.openPanel("ask");
