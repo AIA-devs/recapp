@@ -29,6 +29,7 @@ export class StagedSpeech {
   private frame = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private typing: string | null = null;
+  private heard: string | null = null;
 
   constructor(private readonly host: StagedHost) {}
 
@@ -38,6 +39,8 @@ export class StagedSpeech {
   };
 
   readonly getTyping = (): string | null => this.typing;
+
+  readonly getHeard = (): string | null => this.heard;
 
   owns(turn: number): boolean {
     return this.turn?.turn === turn;
@@ -82,8 +85,9 @@ export class StagedSpeech {
   }
 
   stop(): void {
-    if (this.typing !== null) {
+    if (this.typing !== null || this.heard !== null) {
       this.typing = null;
+      this.heard = null;
       this.host.notify();
     }
     if (this.frame) cancelAnimationFrame(this.frame);
@@ -138,6 +142,11 @@ export class StagedSpeech {
     const tick = () => {
       const at = elapsed();
       const inWord = words.length === 0 ? at < lengthMs : words.some((word) => at >= word.startMs - 30 && at <= word.endMs + 30);
+      const said = words.length === 0 ? text : words.filter((word) => word.startMs <= at).map((word) => word.text).join(" ");
+      if (said !== "" && said !== this.heard) {
+        this.heard = said;
+        this.host.notify();
+      }
       const wobble = 0.5 + 0.5 * Math.abs(Math.sin(at / 47) * Math.cos(at / 113));
       this.host.setLevel(inWord ? 0.03 + 0.09 * wobble : 0.004);
       this.frame = requestAnimationFrame(tick);

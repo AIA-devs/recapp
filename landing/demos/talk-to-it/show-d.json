@@ -99,7 +99,7 @@
           "say": "You gave Claude Code, an AI coding agent, a big task. It came back with pages of text."
         },
         {
-          "say": "Type /recapp, and the agent that did the work shows you, on the real app, by voice."
+          "say": "Type /recapp in that chat, and the agent that did the work shows you the real app, by voice."
         },
         {
           "say": "Coder or not, you can cut in any time. Try it: tap the questions as they pop up."
@@ -309,12 +309,12 @@
           "text": "Back to the inbox."
         },
         {
-          "say": "Maya's initials are in the Owner column now."
+          "say": "See Maya's initials in the Owner column?"
         },
         {
           "viewer": "Hmm, I don't love initials. Can it show first names?",
           "who": "You",
-          "after": 1800,
+          "after": 99999,
           "answer": [
             {
               "say": "Sure, I'll write that down."
@@ -328,9 +328,6 @@
             },
             {
               "wait": 1200
-            },
-            {
-              "progress": "sent"
             },
             {
               "say": "It goes to the agent that built this. It has the whole context."
@@ -662,7 +659,7 @@
                   "say": "Two things: a ticket exactly at its limit, and a low priority ticket going overdue. And no page was opened in a browser."
                 }
               ],
-              "wait": 12000
+              "wait": 8000
             },
             {
               "viewer": "Show me only urgent tickets",
@@ -678,7 +675,7 @@
                   "say": "Here they are. The tabs count only urgent tickets now."
                 }
               ],
-              "wait": 12000
+              "wait": 8000
             },
             {
               "viewer": "Can you turn off the lights?",
@@ -687,7 +684,7 @@
                   "say": "Not from here, sorry. I can only work inside this app. Try asking me about a ticket."
                 }
               ],
-              "wait": 12000
+              "wait": 8000
             }
           ]
         },

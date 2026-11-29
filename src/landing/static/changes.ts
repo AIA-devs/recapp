@@ -11,6 +11,8 @@ import { randomHex, Refused } from "./http.js";
 import type { ChangeCall } from "./protocol.js";
 import type { Sent } from "./stream.js";
 
+const STAGED_AGENT = { id: "staged", name: "The agent that built this", kind: "running" as const };
+
 export const COLLECT_SETTINGS: WorkSettings = { mode: COLLECT_MODE, summary: COLLECT_SUMMARY, port: 0 };
 
 export interface StaticChangesOptions {
@@ -137,6 +139,7 @@ export class StaticChanges {
     const change = [...this.changes].reverse().find((candidate) => candidate.questionId === questionId);
     if (!change) return;
     change.status = status;
+    change.agent = STAGED_AGENT;
     change.result = status === "done" && result !== "" ? result : null;
     change.uncertain = false;
     this.publish(change);
