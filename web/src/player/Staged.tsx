@@ -17,6 +17,8 @@ const JUMP_MS = 1500;
 const CHIPS_WAIT_MS = 12_000;
 const AFTER_ANSWER_MS = RESUME_AFTER_MS + 300;
 const YOU = "You";
+const TYPE_MS = 45;
+const GO_ON_MS = 700;
 
 interface Cue {
   key: string;
@@ -109,7 +111,7 @@ export function StagedViewer() {
     used.current.add(question.text);
     setAsking(question);
     const spoken = !question.typed && who !== YOU;
-    engine.stage(question.text, who, spoken ? (clips.get(question.text) ?? null) : null, !spoken);
+    engine.stage(question.text, who, spoken ? (clips.get(question.text) ?? null) : null, !spoken, question.typed && !question.chip ? TYPE_MS : 0);
   };
 
   const fire = useRef<(cue: Cue) => void>(() => {});
@@ -186,11 +188,13 @@ export function StagedViewer() {
   useEffect(() => {
     if (finished === null || finished !== questionId || (phase !== "idle" && phase !== "answered")) return;
     if (asking?.goOn && point && point.get() !== null) {
-      setFinished(null);
-      setAsking(null);
-      voice?.engine?.dispatch({ type: "goingOn" });
-      point.back(true);
-      return;
+      const timer = setTimeout(() => {
+        setFinished(null);
+        setAsking(null);
+        voice?.engine?.dispatch({ type: "goingOn" });
+        if (point.get() !== null) point.back(true);
+      }, GO_ON_MS);
+      return () => clearTimeout(timer);
     }
     const timer = setTimeout(() => {
       setFinished(null);
@@ -237,7 +241,7 @@ export function StagedViewer() {
   const single = offer.askFor !== null;
   return (
     <div className="staged-offer" data-testid="staged-offer" data-single={single || undefined} key={offer.key + offer.since}>
-      <span className="staged-offer-lead">{single ? "Ask this, or I'll ask it for you" : "Now you. Tap the mic and ask, or try one of these"}</span>
+      <span className="staged-offer-lead">{single ? "Ask this, or it gets asked for you" : "Ask anything with the mic, or tap a question"}</span>
       <div className="staged-offer-chips">
         {offer.chips.map((chip) => (
           <button key={chip.text} type="button" className="staged-chip" data-testid="staged-chip" onMouseDown={keepFocus} onClick={() => ask.current(chip, YOU)}>

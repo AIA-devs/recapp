@@ -96,13 +96,13 @@
       "intro": true,
       "beats": [
         {
-          "say": "Claude Code worked for an hour on your task and sent back pages of text."
+          "say": "You gave Claude Code, an AI coding agent, a big task. It came back with pages of text."
         },
         {
           "say": "Type /recapp, and the agent that did the work shows you, on the real app, by voice."
         },
         {
-          "say": "Cut in any time, like on a call with the developer. Watch Maya."
+          "say": "Coder or not, you can cut in any time. Watch Maya, who runs a coffee shop, do it."
         }
       ]
     },
@@ -137,7 +137,7 @@
                   "id": "search",
                   "cells": {
                     "asked": "Search and filters",
-                    "got": "Server-side, kept in URL"
+                    "got": "Search box, tabs, priority"
                   },
                   "note": "Message 1. Search, status tabs with counts and a priority dropdown, filtered on the server and kept in the address. Done: checked with curl against the seed data."
                 },
@@ -235,7 +235,7 @@
       "beats": [
         {
           "goto": "/",
-          "text": "This is your inbox, running for real."
+          "text": "This is your inbox. It's the real app, not a video: you can click it too."
         },
         {
           "say": "Overdue tickets now go first, so nobody waits too long."
@@ -257,13 +257,13 @@
           ]
         },
         {
-          "say": "You can stop me any time, by voice or by typing.",
+          "say": "You can stop me any time, by voice or by typing, like on a call.",
           "mic": true
         },
         {
           "viewer": "What happens if I search for refund?",
           "who": "Maya",
-          "after": 1600,
+          "after": 2600,
           "answer": [
             {
               "fill": {
@@ -275,7 +275,8 @@
             {
               "say": "Three tickets. The tabs count them: two open, one solved."
             }
-          ]
+          ],
+          "goOn": true
         }
       ]
     },
@@ -309,8 +310,11 @@
         {
           "viewer": "Hmm, I don't love initials. Can it show first names?",
           "who": "Maya",
-          "after": 1500,
+          "after": 1800,
           "answer": [
+            {
+              "say": "Sure, I'll write that down."
+            },
             {
               "change": "Show the owner's first name next to the initials in the Owner column of the inbox.",
               "understood": "In the inbox, the Owner column shows each owner's first name next to the initials."
@@ -319,13 +323,13 @@
               "panel": "changes"
             },
             {
-              "say": "Noted. It's in your list of changes."
+              "wait": 1200
             },
             {
               "progress": "sent"
             },
             {
-              "say": "It goes to the agent that built this, which has the whole context."
+              "say": "It goes to the agent that built this. It has the whole context."
             },
             {
               "progress": "working"
@@ -344,12 +348,13 @@
               "say": "Done. Look: first names."
             },
             {
-              "wait": 600
+              "wait": 700
             },
             {
               "panel": null
             }
-          ]
+          ],
+          "goOn": true
         },
         {
           "say": "That's the app."
@@ -361,7 +366,14 @@
           "goOn": true,
           "answer": [
             {
-              "say": "Let me draw it."
+              "point": [
+                "list"
+              ],
+              "visual": 4,
+              "text": ""
+            },
+            {
+              "say": "That's the server, opened up. You can click any box to open it yourself."
             }
           ]
         }
@@ -393,8 +405,8 @@
             {
               "id": "list",
               "kind": "service",
-              "label": "GET /api/tickets",
-              "sublabel": "filters, counts, overdue",
+              "label": "The ticket list",
+              "sublabel": "GET /api/tickets",
               "change": "changed",
               "note": "Returns the tickets that match, the counts for the status tabs, the view tabs and the Overdue filter, with overdue tickets first.",
               "ref": [
@@ -491,7 +503,7 @@
             {
               "id": "assign",
               "kind": "service",
-              "label": "POST \u2026/assignee",
+              "label": "Assign a ticket",
               "sublabel": "team members only",
               "change": "added",
               "note": "Saves the assignee chosen on the ticket page. Anyone who is not on the team is refused with a 400; an unknown ticket gets a 404.",
@@ -505,8 +517,8 @@
             {
               "id": "inbox",
               "kind": "file",
-              "label": "data/inbox.json",
-              "sublabel": "tickets and assignees",
+              "label": "Tickets file",
+              "sublabel": "data/inbox.json",
               "note": "The tickets and the team, read from disk on every request. Created from seed.json; npm run reset puts it back.",
               "ref": [
                 {
@@ -538,40 +550,16 @@
         },
         "steps": [
           {
-            "focus": [
-              "page",
-              "list",
-              "inbox"
-            ],
-            "send": [
-              {
-                "path": [
-                  "page",
-                  "list"
-                ],
-                "label": "refund \u00b7 open",
-                "tone": "request"
-              },
-              {
-                "path": [
-                  "list",
-                  "inbox"
-                ],
-                "label": "read",
-                "tone": "data"
-              }
-            ],
-            "set": {
-              "inbox": {
-                "badge": "24 tickets"
-              }
-            }
-          },
-          {
             "open": "list",
+            "focus": [
+              "filter",
+              "count",
+              "overdue",
+              "sort"
+            ],
             "set": {
               "filter": {
-                "badge": "2 of 24"
+                "badge": "3 of 24"
               }
             },
             "send": [
@@ -588,7 +576,7 @@
                   "filter",
                   "overdue"
                 ],
-                "label": "2 tickets",
+                "label": "3 tickets",
                 "tone": "data",
                 "with": "previous"
               }
@@ -606,7 +594,7 @@
             "set": {
               "overdue": {
                 "status": "active",
-                "badge": "1 of 2"
+                "badge": "1 of 3"
               }
             },
             "send": [
@@ -631,14 +619,10 @@
       "beats": [
         {
           "show": 0,
-          "text": "Every click asks the server once, and it reads the tickets fresh."
+          "text": "Every search runs here: it filters, counts the tabs, and works out what's overdue."
         },
         {
           "show": 1,
-          "text": "Inside the list endpoint, it filters, counts the tabs, and works out what's overdue."
-        },
-        {
-          "show": 2,
           "text": "Overdue is never stored. It's worked out on every request, from these limits."
         },
         {

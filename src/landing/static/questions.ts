@@ -24,7 +24,7 @@ import {
 } from "./protocol.js";
 import type { Sent } from "./stream.js";
 import { ACT_ON_PAGE } from "../../ask/page.js";
-import type { StagedQuestion, StagedStep } from "../../staged.js";
+import { PART_ENDED, type StagedQuestion, type StagedStep } from "../../staged.js";
 
 export interface StagedScript {
   question: StagedQuestion;
@@ -32,8 +32,29 @@ export interface StagedScript {
 }
 
 const STAGED_GAP_MS = 250;
+const STAGED_THINK_MS = 1100;
 const STAGED_POINT_MS = 900;
 const STAGED_ACTIVITY_MS = 350;
+
+const STAGED_LAG_MS = 6000;
+
+function spokenOut(id: string, file: string, limitMs: number): Promise<void> {
+  const target = globalThis as unknown as { addEventListener?: (type: string, listener: (event: Event) => void) => void; removeEventListener?: (type: string, listener: (event: Event) => void) => void };
+  if (!target.addEventListener || !target.removeEventListener) return pause(limitMs);
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      target.removeEventListener?.(PART_ENDED, listen);
+      resolve();
+    };
+    const listen = (event: Event) => {
+      const detail = (event as CustomEvent<{ id?: string; file?: string }>).detail;
+      if (detail?.id === id && detail.file === file) finish();
+    };
+    const timer = setTimeout(finish, limitMs);
+    target.addEventListener?.(PART_ENDED, listen);
+  });
+}
 
 function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -168,8 +189,10 @@ export class StaticQuestions {
           if (!line || !question.speech || this.silenced.has(id)) return pause(STAGED_GAP_MS + step.text.length * 55);
           const index = question.speech.length;
           question.speech.push(line);
+          const heard = spokenOut(id, line.file, line.durationMs + STAGED_LAG_MS);
           this.options.publish({ event: "speech", data: { id, index, ...line } });
-          return pause(line.durationMs + STAGED_GAP_MS);
+          await heard;
+          return pause(STAGED_GAP_MS);
         }
         case "do": {
           await activity("page");
@@ -206,6 +229,7 @@ export class StaticQuestions {
           return pause(step.ms);
       }
     };
+    await pause(STAGED_THINK_MS);
     for (const step of script.question.answer) {
       if (this.stopped.has(id)) break;
       await run(step);

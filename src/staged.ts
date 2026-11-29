@@ -27,6 +27,7 @@ export const STAGED_FILE = "staged.json";
 export const STAGED_WHO = "Viewer";
 export const STAGED_CHIP_WAIT_MS = 6000;
 export const STAGED_LOOK_KEY = "recapp-staged-look";
+export const PART_ENDED = "recapp:part-ended";
 
 const ACTIONS: readonly ActionName[] = ["goto", "click", "fill", "press", "select", "hover"];
 const TARGETS: readonly Exclude<FindBy, "">[] = ["role", "label", "text", "placeholder", "css"];

@@ -1,0 +1,693 @@
+{
+  "language": "English",
+  "requests": [
+    "Hi! This is the support inbox we use at Hollow Oak Coffee. With twenty-something tickets it was fine, but we get more every week, and scrolling the whole list to find one is getting old. Could you add search and filters to the inbox? Search should find a ticket by its subject, the customer's name or email, or anything written in the conversation. Status as tabs above the list (All, Open, Pending, Solved) with how many tickets are in each, and priority as a dropdown next to the search. The counts should follow the search and the priority: if I search for \"refund\", the tabs should tell me how many refund tickets are open, pending and solved. Do the filtering on the server, not in the browser, the list will only get longer. And keep the search and the filters in the address, so I can send a teammate a link to exactly what I'm looking at, and reloading or going back doesn't lose it. If nothing matches, say so and offer a way to clear the filters. No new libraries, keep it as simple as the rest of the code, and please check that it actually works before you tell me it's done.",
+    "Great, that's already much better. Next thing: right now nobody knows whose ticket is whose. On the ticket page, let us assign the ticket to someone on the team, or leave it unassigned. In the inbox, show who has each ticket, initials are fine. And give me a quick way to see only my tickets: \"Mine\" and \"Unassigned\" views with counts, like the status tabs, that work together with the search and the other filters and are kept in the address too. Save the assignment on the server, and refuse anyone who isn't on the team. Tickets someone on the team has already answered should start assigned to whoever answered last, the rest unassigned, and npm run reset should put it back that way. Check it, and don't leave the server running.",
+    "Last one, and it's mostly on the server. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. I want the inbox to show when we've broken that promise. A ticket is overdue when it's open, the last message in it is from the customer, and they've been waiting longer than the limit for its priority, counted from that last message. Work it out on the server every time the list is asked for, don't store it, so it's always right. In the list, mark overdue tickets with how long the customer has been waiting, put them at the top, and add an \"Overdue\" filter with a count like the others. Once we reply, the mark should go away on its own. Check it with curl against the seed data, and don't leave the server running."
+  ],
+  "knowledge": [
+    "landing/demos/support-inbox/knowledge.md"
+  ],
+  "product": {
+    "start": "cd landing/demos/support-inbox/app && node reset.js && HOST=127.0.0.1 node server.js",
+    "url": "http://127.0.0.1:4860/",
+    "portEnv": "PORT"
+  },
+  "brief": {
+    "title": "Hollow Oak support inbox: search, filters, assignment and overdue marks",
+    "summary": "The inbox now has server-side search, status tabs with counts and a priority dropdown, all kept in the address. Tickets can be assigned to someone on the team, with an Owner column and Mine and Unassigned views. Overdue tickets are worked out on the server, marked with how long the customer has waited, sorted to the top and filterable. Everything was tested through the server with curl against the seed data; no page was opened in a browser during the thread. Nothing is committed.",
+    "items": [
+      {
+        "request": "Search by subject, customer name or email and conversation; status tabs (All, Open, Pending, Solved) with counts; a priority dropdown; counts that follow the search and the priority; filtering on the server; search and filters kept in the address; an empty state with a way to clear the filters; no new libraries.",
+        "status": "done",
+        "result": "GET /api/tickets filters on the server by q, status and priority and returns the tickets with the counts. The page has a search box, a priority dropdown and All, Open, Pending, Solved tabs with counts. The filters live in the address, are restored on load and on back and forward, and 'No tickets match these filters.' comes with a Clear filters button. No libraries were added.",
+        "evidence": "Checked with curl on the seed data: 24 tickets (11 open, 6 pending, 7 solved); q=refund gave 3 tickets with 2 open, 0 pending, 1 solved; a name search in any case, the priority filter, an empty result and a bad status (400) were checked too. Status combined with q or priority was not run with curl. No page was opened in a browser."
+      },
+      {
+        "request": "Assign a ticket to someone on the team or leave it unassigned on the ticket page; owner initials in the inbox; Mine and Unassigned views with counts that work with the other filters and are kept in the address; saved on the server; anyone not on the team refused; answered tickets start with whoever on the team answered last, the rest unassigned, and npm run reset restores that.",
+        "status": "done",
+        "result": "The ticket page has an Assignee dropdown that saves at once and shows 'Saved'. The inbox has an Owner column with initials and All tickets, Mine and Unassigned tabs with counts, kept in the address as view=. The server refuses anyone not on the team with a 400. The starting owners come from the last team reply, and npm run reset puts them back.",
+        "evidence": "Checked with curl after a reset: 3 mine, 10 unassigned. Assigning to maya worked; mallory, customer or a number gave 400, and an unknown ticket 404. The test found a bug where an unassign was undone on the next load; it was fixed, and unassigning and the reset were checked again. An old data file without assignees was not tested. No page was opened in a browser."
+      },
+      {
+        "request": "Overdue tickets, worked out on the server on every list request and never stored: open, the customer wrote last, and waiting longer than 1 hour (urgent), 4 hours (high), a day (normal) or two days (low) since that message. Marked with how long the customer has waited, sorted to the top, with an Overdue filter and count; the mark goes away once the team replies; checked with curl against the seed data.",
+        "status": "partly_done",
+        "result": "The server works out overdue and the waiting time for each ticket on every request and stores nothing. Overdue tickets come first, the longest wait at the top. The row gets a red badge such as 'Overdue \u00b7 waiting 6 h' and a faint tint. An Overdue toggle with a count is kept in the address as overdue=1, and the other counts follow it.",
+        "evidence": "Curl on the seed data gave exactly 5 overdue tickets (#1038, #1041, #1045, #1050, #1048), each checked by hand against the limits. Combined filters worked, and overdue=yes gave 400. A reply to #1048 cleared it, and the count went from 5 to 4. Exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue were not tested, and no page was opened in a browser."
+      }
+    ],
+    "decisions": [
+      {
+        "decision": "Search words are combined with AND: every word must appear somewhere in the ticket.",
+        "reason": "Typing more words narrows the results. It was not specified."
+      },
+      {
+        "decision": "Each group of tabs is counted with every filter except its own.",
+        "reason": "Each tab then shows how many tickets it would list, as asked for the status tabs."
+      },
+      {
+        "decision": "Overdue tickets are sorted longest wait first; the rest by latest activity.",
+        "reason": "The worst case goes at the top. The order inside the overdue group was not specified."
+      },
+      {
+        "decision": "Overdue is a toggle that a second press turns off, and exactly at the limit still counts as on time.",
+        "reason": "It is a flag rather than a choice between options, and 'longer than the limit' was read literally."
+      },
+      {
+        "decision": "A stored data file without assignees gets the starting owners on first read, and an empty assignee is kept as a deliberate unassign.",
+        "reason": "Old data behaves like a reset, and an unassign must not be undone."
+      },
+      {
+        "decision": "The old '\u2026 N open' summary line became 'N tickets' or 'N tickets found'.",
+        "reason": "The Open tab now shows that number."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Is anything committed?",
+        "answer": "No. All three changes are uncommitted in the working tree."
+      },
+      {
+        "question": "Does 'Mine' mean Maya?",
+        "answer": "Yes. The current user is Maya Ortiz in the seed data, and there is no login."
+      },
+      {
+        "question": "Do overdue marks update by themselves while the page is open?",
+        "answer": "No. They are worked out each time the list is asked for, so reload or change a filter."
+      },
+      {
+        "question": "Does replying change the assignee?",
+        "answer": "No. Only the starting owner comes from the last team reply."
+      }
+    ],
+    "risks": [
+      "No page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the address and back button behaviour were not seen.",
+      "Overdue exactly at the limit and a low-priority ticket going overdue were not tested.",
+      "Status combined with search or priority was not run with curl, although the code applies them together.",
+      "An old data file without the assignee field was not tested.",
+      "Nothing is committed, and the data file was put back to the seed at the end."
+    ],
+    "install": "",
+    "notes": "Node 20 or newer, no dependencies. The tickets are in data/inbox.json, created from seed.json with the times moved so the seed's moment is now; npm run reset puts it back, starting owners included."
+  },
+  "points": [
+    {
+      "title": "Your recap",
+      "intro": true,
+      "beats": [
+        {
+          "say": "You gave Claude Code, an AI coding agent, a big task. It came back with pages of text."
+        },
+        {
+          "say": "Type /recapp, and the agent that did the work shows you, on the real app, by voice."
+        },
+        {
+          "say": "Coder or not, you can cut in any time, by typing or by voice. Watch Maya, who runs a coffee shop."
+        }
+      ]
+    },
+    {
+      "title": "What came back",
+      "visual": {
+        "template": "table",
+        "data": {
+          "id": "three-messages",
+          "title": "You sent three messages",
+          "summary": "The three messages sent to Claude Code, what came back for each, and the status the brief gives it.",
+          "tables": [
+            {
+              "id": "requests",
+              "label": "Your requests",
+              "columns": [
+                {
+                  "id": "asked",
+                  "label": "You asked"
+                },
+                {
+                  "id": "got",
+                  "label": "What came back"
+                },
+                {
+                  "id": "status",
+                  "label": "Status"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "search",
+                  "cells": {
+                    "asked": "Search and filters",
+                    "got": "Search box, tabs, priority"
+                  },
+                  "note": "Message 1. Search, status tabs with counts and a priority dropdown, filtered on the server and kept in the address. Done: checked with curl against the seed data."
+                },
+                {
+                  "id": "assign",
+                  "cells": {
+                    "asked": "Whose ticket is whose",
+                    "got": "Owner column, Mine view"
+                  },
+                  "note": "Message 2. An Assignee dropdown, an Owner column with initials, Mine and Unassigned views with counts. Done: checked with curl; a bug that undid an unassign was found and fixed."
+                },
+                {
+                  "id": "overdue",
+                  "cells": {
+                    "asked": "Flag broken promises",
+                    "got": "Overdue badge and filter"
+                  },
+                  "note": "Message 3. Overdue worked out on the server, a red badge with the wait, overdue first, an Overdue filter. Partly done: the exact limits and a low-priority ticket going overdue were not tested."
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "apply": [
+              {
+                "table": "requests",
+                "update": "search",
+                "cells": {
+                  "status": "Done"
+                }
+              }
+            ],
+            "focus": [
+              "requests#search"
+            ]
+          },
+          {
+            "apply": [
+              {
+                "table": "requests",
+                "update": "assign",
+                "cells": {
+                  "status": "Done"
+                }
+              }
+            ],
+            "focus": [
+              "requests#assign"
+            ]
+          },
+          {
+            "apply": [
+              {
+                "table": "requests",
+                "update": "overdue",
+                "cells": {
+                  "status": "Partly done"
+                }
+              }
+            ],
+            "focus": [
+              "requests#overdue"
+            ],
+            "callout": [
+              {
+                "at": "requests#overdue",
+                "text": "Not tested: a ticket exactly at its limit"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "say": "Hi Maya. I read the whole thread. You asked for three things."
+        },
+        {
+          "show": 0,
+          "text": "Search and filters: done."
+        },
+        {
+          "show": 1,
+          "text": "Assigning tickets: done, after a bug was fixed."
+        },
+        {
+          "show": 2,
+          "text": "Overdue: partly done. One case was never tested."
+        }
+      ]
+    },
+    {
+      "title": "Your inbox",
+      "beats": [
+        {
+          "goto": "/",
+          "text": "This is your inbox. It's the real app, not a video: you can click it too."
+        },
+        {
+          "say": "Overdue tickets now go first, so nobody waits too long."
+        },
+        {
+          "viewer": "Sorry, what's that red label?",
+          "who": "Maya",
+          "after": 1900,
+          "answer": [
+            {
+              "hover": {
+                "css": ".overdue-badge"
+              },
+              "text": "Point at the overdue badge"
+            },
+            {
+              "say": "That's the overdue mark. This customer has waited longer than you promise."
+            }
+          ],
+          "typed": true
+        },
+        {
+          "say": "You can stop me any time, by voice or by typing, like on a call.",
+          "mic": true
+        },
+        {
+          "viewer": "What happens if I search for refund?",
+          "who": "Maya",
+          "after": 2600,
+          "answer": [
+            {
+              "fill": {
+                "placeholder": "Search subject, customer or conversation"
+              },
+              "value": "refund",
+              "text": "Search for refund"
+            },
+            {
+              "say": "Three tickets. The tabs count them: two open, one solved."
+            }
+          ],
+          "goOn": true,
+          "typed": true
+        }
+      ]
+    },
+    {
+      "title": "Whose ticket is it",
+      "beats": [
+        {
+          "click": {
+            "role": "link",
+            "name": "#1054 Charged twice for my November box"
+          },
+          "text": "Here's Priya's ticket. She was charged twice."
+        },
+        {
+          "select": {
+            "label": "Assignee"
+          },
+          "value": "maya",
+          "text": "I give it to you."
+        },
+        {
+          "click": {
+            "role": "link",
+            "name": "Back to inbox"
+          },
+          "text": "Back to the inbox."
+        },
+        {
+          "say": "Your initials are in the Owner column now."
+        },
+        {
+          "viewer": "Hmm, I don't love initials. Can it show first names?",
+          "who": "Maya",
+          "after": 1800,
+          "answer": [
+            {
+              "say": "Sure, I'll write that down."
+            },
+            {
+              "change": "Show the owner's first name next to the initials in the Owner column of the inbox.",
+              "understood": "In the inbox, the Owner column shows each owner's first name next to the initials."
+            },
+            {
+              "panel": "changes"
+            },
+            {
+              "wait": 1200
+            },
+            {
+              "progress": "sent"
+            },
+            {
+              "say": "It goes to the agent that built this. It has the whole context."
+            },
+            {
+              "progress": "working"
+            },
+            {
+              "wait": 1000
+            },
+            {
+              "apply": "names"
+            },
+            {
+              "progress": "done",
+              "result": "The Owner column shows first names next to the initials."
+            },
+            {
+              "say": "Done. Look: first names."
+            },
+            {
+              "wait": 700
+            },
+            {
+              "panel": null
+            }
+          ],
+          "goOn": true,
+          "typed": true
+        },
+        {
+          "say": "That's the app."
+        },
+        {
+          "viewer": "And how does it work inside?",
+          "who": "Maya",
+          "after": 99999,
+          "goOn": true,
+          "answer": [
+            {
+              "point": [
+                "list"
+              ],
+              "visual": 4,
+              "text": ""
+            },
+            {
+              "say": "That's the server, opened up. You can click any box to open it yourself."
+            }
+          ],
+          "typed": true
+        }
+      ]
+    },
+    {
+      "title": "How it works inside",
+      "visual": {
+        "template": "flow",
+        "data": {
+          "id": "one-request",
+          "title": "One request does the work",
+          "summary": "How the inbox page, the list endpoint and the data file work together after the thread.",
+          "direction": "right",
+          "nodes": [
+            {
+              "id": "page",
+              "kind": "client",
+              "label": "Inbox page",
+              "sublabel": "filters in the address",
+              "change": "changed",
+              "note": "Reads q, status, priority, view and overdue from the address, asks the server for the list, and draws the tabs, the rows and the badges. Typing waits 200 ms before it asks.",
+              "ref": [
+                {
+                  "file": "landing/demos/support-inbox/app/public/app.js"
+                }
+              ]
+            },
+            {
+              "id": "list",
+              "kind": "service",
+              "label": "The ticket list",
+              "sublabel": "GET /api/tickets",
+              "change": "changed",
+              "note": "Returns the tickets that match, the counts for the status tabs, the view tabs and the Overdue filter, with overdue tickets first.",
+              "ref": [
+                {
+                  "file": "landing/demos/support-inbox/app/server.js"
+                },
+                {
+                  "file": "landing/demos/support-inbox/app/store.js",
+                  "symbol": "filterTickets"
+                }
+              ],
+              "inside": {
+                "direction": "right",
+                "nodes": [
+                  {
+                    "id": "filter",
+                    "kind": "function",
+                    "label": "Search and filter",
+                    "sublabel": "every word, then the tabs",
+                    "note": "Keeps tickets of the chosen priority where every search word appears, then applies the status tab, the Mine or Unassigned view and the Overdue filter.",
+                    "ref": [
+                      {
+                        "file": "landing/demos/support-inbox/app/store.js",
+                        "symbol": "matchesSearch"
+                      },
+                      {
+                        "file": "landing/demos/support-inbox/app/store.js",
+                        "symbol": "filterTickets"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "count",
+                    "kind": "function",
+                    "label": "Count the tabs",
+                    "sublabel": "every filter but its own",
+                    "note": "Each group of tabs is counted with every filter except its own, so each tab shows how many tickets it would list.",
+                    "ref": [
+                      {
+                        "file": "landing/demos/support-inbox/app/store.js",
+                        "symbol": "filterTickets"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "overdue",
+                    "kind": "function",
+                    "label": "Work out overdue",
+                    "sublabel": "never stored",
+                    "note": "Overdue: open, the customer wrote last, and that message is older than the limit for the priority. The same check drives the Overdue filter and its count.",
+                    "ref": [
+                      {
+                        "file": "landing/demos/support-inbox/app/store.js",
+                        "symbol": "waitingMinutes"
+                      }
+                    ],
+                    "data": {
+                      "urgent": "60 min",
+                      "high": "4 h",
+                      "normal": "24 h",
+                      "low": "48 h"
+                    }
+                  },
+                  {
+                    "id": "sort",
+                    "kind": "function",
+                    "label": "Sort",
+                    "sublabel": "overdue first",
+                    "note": "Overdue tickets first, the longest wait at the top; the rest by latest activity.",
+                    "ref": [
+                      {
+                        "file": "landing/demos/support-inbox/app/store.js",
+                        "symbol": "overdueFirst"
+                      }
+                    ]
+                  }
+                ],
+                "edges": [
+                  {
+                    "from": "filter",
+                    "to": "count"
+                  },
+                  {
+                    "from": "filter",
+                    "to": "overdue"
+                  },
+                  {
+                    "from": "overdue",
+                    "to": "sort"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "assign",
+              "kind": "service",
+              "label": "Assign a ticket",
+              "sublabel": "team members only",
+              "change": "added",
+              "note": "Saves the assignee chosen on the ticket page. Anyone who is not on the team is refused with a 400; an unknown ticket gets a 404.",
+              "ref": [
+                {
+                  "file": "landing/demos/support-inbox/app/store.js",
+                  "symbol": "setAssignee"
+                }
+              ]
+            },
+            {
+              "id": "inbox",
+              "kind": "file",
+              "label": "Tickets file",
+              "sublabel": "data/inbox.json",
+              "note": "The tickets and the team, read from disk on every request. Created from seed.json; npm run reset puts it back.",
+              "ref": [
+                {
+                  "file": "landing/demos/support-inbox/app/seed.json"
+                }
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "from": "page",
+              "to": "list"
+            },
+            {
+              "from": "page",
+              "to": "assign"
+            },
+            {
+              "from": "list",
+              "to": "inbox",
+              "style": "data"
+            },
+            {
+              "from": "assign",
+              "to": "inbox",
+              "style": "data"
+            }
+          ]
+        },
+        "steps": [
+          {
+            "open": "list",
+            "focus": [
+              "filter",
+              "count",
+              "overdue",
+              "sort"
+            ],
+            "set": {
+              "filter": {
+                "badge": "3 of 24"
+              }
+            },
+            "send": [
+              {
+                "path": [
+                  "filter",
+                  "count"
+                ],
+                "label": "3 to count",
+                "tone": "data"
+              },
+              {
+                "path": [
+                  "filter",
+                  "overdue"
+                ],
+                "label": "3 tickets",
+                "tone": "data",
+                "with": "previous"
+              }
+            ]
+          },
+          {
+            "camera": [
+              "overdue",
+              "sort"
+            ],
+            "focus": [
+              "overdue",
+              "sort"
+            ],
+            "set": {
+              "overdue": {
+                "status": "active",
+                "badge": "1 of 3"
+              }
+            },
+            "send": [
+              {
+                "path": [
+                  "overdue",
+                  "sort"
+                ],
+                "label": "#1038 \u00b7 1 day",
+                "tone": "error"
+              }
+            ],
+            "callout": [
+              {
+                "at": "overdue",
+                "text": "Urgent 1 h \u00b7 High 4 h \u00b7 Normal 1 day \u00b7 Low 2 days"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "show": 0,
+          "text": "Every search runs here: it filters, counts the tabs, and works out what's overdue."
+        },
+        {
+          "show": 1,
+          "text": "Overdue is never stored. It's worked out on every request, from these limits."
+        },
+        {
+          "viewer": "Great. Can you make me a coffee?",
+          "who": "Maya",
+          "after": 99999,
+          "goOn": true,
+          "answer": [
+            {
+              "say": "I wish! I only have a browser and your app. But anything in the app, I can show you."
+            }
+          ],
+          "typed": true
+        }
+      ]
+    },
+    {
+      "title": "Now you",
+      "beats": [
+        {
+          "say": "Now you. Tap the microphone and ask, or try one of these.",
+          "mic": true,
+          "chips": [
+            {
+              "viewer": "What did it not test?",
+              "answer": [
+                {
+                  "say": "Two things: a ticket exactly at its limit, and a low priority ticket going overdue. And no page was opened in a browser."
+                }
+              ]
+            },
+            {
+              "viewer": "Show me only urgent tickets",
+              "answer": [
+                {
+                  "select": {
+                    "label": "Priority"
+                  },
+                  "value": "urgent",
+                  "text": "Pick Urgent"
+                },
+                {
+                  "say": "Here they are. The tabs count only urgent tickets now."
+                }
+              ]
+            },
+            {
+              "viewer": "Can you turn off the lights?",
+              "answer": [
+                {
+                  "say": "Not from here, sorry. I can only work inside this app. Try asking me about a ticket."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "say": "That's recapp.",
+          "outro": true
+        }
+      ]
+    }
+  ]
+}

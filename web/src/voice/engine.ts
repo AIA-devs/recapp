@@ -6,6 +6,7 @@ import type { ListenerEvent } from "../../../src/voice/listener.js";
 import { HINT_MS, hintFor, initialVoice, NOTED_MS, voiceStep, type ActivityKind, type ServiceState, type VoiceEffect, type VoiceEvent, type VoiceState } from "../../../src/voice/view.js";
 import { aboutOf, answerWaits, NO_THINKING, THINKING_LINES, thinkingStep, type ThinkingEffect, type ThinkingEvent, type ThinkingState } from "../../../src/voice/thinking.js";
 import { uploadWav } from "../../../src/voice/wav.js";
+import { PART_ENDED } from "../../../src/staged.js";
 import { recordingUrl, transcribeUrl, voiceUrl } from "../api";
 import { MicError, Microphone } from "./capture";
 import { getSound, loudness } from "./sound";
@@ -15,6 +16,7 @@ const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 const SOUND_TAIL_MS = 350;
 const UNBLOCK_WAIT_MS = 400;
 const STAGED_TRANSCRIBE_MS = 650;
+const STAGED_SEND_MS = 450;
 const UNREACHABLE = "RECAPP could not be reached. Check that it is still running, then speak again.";
 
 export interface VoiceDeps {
@@ -92,6 +94,7 @@ export class VoiceEngine {
   private stagedAudio: HTMLAudioElement | null = null;
   private stagedFrame = 0;
   private stagedTimer: ReturnType<typeof setTimeout> | null = null;
+  private typing: string | null = null;
 
   constructor(
     public deps: VoiceDeps,
@@ -149,7 +152,7 @@ export class VoiceEngine {
 
   readonly getStagedWho = (): string | null => {
     const staged = this.stagedTurn;
-    return staged && staged.turn === this.state.turn ? staged.who : null;
+    return staged && (staged.turn === this.state.turn || this.typing !== null) ? staged.who : null;
   };
 
   private getStaged(): { who: string; hearing: boolean } | null {
@@ -157,9 +160,35 @@ export class VoiceEngine {
     return who === null ? null : { who, hearing: this.state.phase === "hearing" || this.state.phase === "transcribing" };
   }
 
-  stage(text: string, who: string, clip: SpokenPart | null, typed: boolean): void {
+  readonly getTyping = (): string | null => this.typing;
+
+  stage(text: string, who: string, clip: SpokenPart | null, typed: boolean, typeMs = 0): void {
     if (this.destroyed) return;
     this.stopStaged();
+    if (typed && typeMs > 0) {
+      const wasPlaying = this.deps.showPlaying();
+      this.deps.stopBridge();
+      this.deps.leave(null);
+      this.stagedTurn = { turn: this.state.turn + 1, text, who };
+      let shown = 0;
+      const step = () => {
+        shown = Math.min(text.length, shown + 1);
+        this.typing = text.slice(0, shown);
+        this.notify();
+        if (shown < text.length) {
+          this.stagedTimer = setTimeout(step, typeMs);
+          return;
+        }
+        this.stagedTimer = setTimeout(() => {
+          this.stagedTimer = null;
+          this.typing = null;
+          this.dispatch({ type: "typed", text });
+          if (wasPlaying) this.interrupted = true;
+        }, STAGED_SEND_MS);
+      };
+      this.stagedTimer = setTimeout(step, typeMs);
+      return;
+    }
     if (typed) {
       this.stagedTurn = { turn: this.state.turn + 1, text, who };
       this.dispatch({ type: "typed", text });
@@ -208,6 +237,10 @@ export class VoiceEngine {
   }
 
   private stopStaged(): void {
+    if (this.typing !== null) {
+      this.typing = null;
+      this.notify();
+    }
     if (this.stagedFrame) cancelAnimationFrame(this.stagedFrame);
     this.stagedFrame = 0;
     if (this.stagedTimer) clearTimeout(this.stagedTimer);
@@ -275,6 +308,10 @@ export class VoiceEngine {
     const started = playing && !this.wasPlaying;
     this.wasPlaying = playing;
     if (started) this.interrupted = false;
+    if (started && this.typing !== null) {
+      this.stopStaged();
+      this.stagedTurn = null;
+    }
     if (started && this.getStaged()?.hearing) {
       this.stopStaged();
       this.stagedTurn = null;
@@ -505,6 +542,7 @@ export class VoiceEngine {
     const done = (event?: unknown) => {
       if (this.audio !== audio) return;
       this.audio = null;
+      window.dispatchEvent(new CustomEvent(PART_ENDED, { detail: { id, file: part.file } }));
       if (event instanceof Event && event.type === "ended") {
         this.spoken = [...this.spoken, part.file];
         for (const listener of [...this.listeners]) listener();
