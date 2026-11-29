@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HEARD_ENOUGH_MS, resumeMoment, timeOfBeat } from "./resume.js";
+import { POINT_GAP_MS } from "../presentation.js";
 import { sampleShow } from "./testing.js";
 
 test("a beat is found again in another timeline by its place, not by its time", () => {
@@ -40,5 +41,5 @@ test("a sentence heard for less than a second and a half resumes at the sentence
 
 test("the pause after a point resumes at its last sentence", () => {
   const done = cue("Done.");
-  assert.equal(resumeMoment(show, done.end + 1500), done.start);
+  assert.equal(resumeMoment(show, done.end + POINT_GAP_MS / 2), done.start);
 });

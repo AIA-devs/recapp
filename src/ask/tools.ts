@@ -261,6 +261,7 @@ export class AnswerTools {
     if (outcome === "unconfirmed") return { text: `Sent to the viewer's page: the pointer on ${names(found)} in ${where}. The page did not confirm that it is on the screen.`, isError: false };
     if (outcome.state === "playing") return { text: "The viewer's show is playing again, so nothing was pointed at.", isError: true };
     if (outcome.state === "failed") return { text: `The viewer's page could not draw ${where}, so nothing was pointed at.`, isError: true };
+    if (close && outcome.applied.length === 0) return { text: `The viewer's page could not close ${names(found)} in ${where}, so they are still inside it.`, isError: true };
     if (close) return { text: `The viewer is out of ${names(found)} and sees the whole picture of ${where} again.`, isError: false };
     const opened = outcome.opened === undefined ? undefined : chosen.elements.find((element) => element.id === outcome.opened);
     if (opened && ids.length === 1 && opened.id === ids[0]) return { text: `The viewer now sees the inside of ${names([opened])} in ${where}, opened on the picture they are looking at.`, isError: false };

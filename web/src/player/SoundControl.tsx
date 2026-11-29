@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { percent } from "../format";
-import { useSound } from "../voice/sound";
+import { nextRate, useSound } from "../voice/sound";
 import { keepFocus } from "./focus";
 import { SpeakerIcon } from "./icons";
 import type { NarrationSound } from "./useNarration";
@@ -16,6 +16,9 @@ export function SoundControl({ narration }: { narration: NarrationSound }) {
           <span>Sound is blocked. Turn it on</span>
         </button>
       )}
+      <button type="button" className="control speed" data-testid="speed" aria-label={`Speed ${sound.rate}×. Change it`} title="Speed of the show" onMouseDown={keepFocus} onClick={() => sound.setRate(nextRate(sound.rate))}>
+        {sound.rate}×
+      </button>
       {narration.present && (
         <>
           <button

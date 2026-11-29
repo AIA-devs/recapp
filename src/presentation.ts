@@ -344,8 +344,8 @@ const SAY_MIN_MS = 1500;
 const SAY_PAD_MS = 400;
 const SAY_MS_PER_CHAR = 62;
 export const SHOW_MIN_MS = 1200;
-export const SPOKEN_PAD_MS = 250;
-export const POINT_GAP_MS = 2000;
+export const SPOKEN_PAD_MS = 150;
+export const POINT_GAP_MS = 1200;
 export const ANSWER_TAIL_MS = 900;
 
 export function showLength(point: Point, beat: Beat, clip: Pick<SegmentClip, "durationMs"> | null = null): number {

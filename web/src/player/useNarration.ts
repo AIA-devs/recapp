@@ -87,8 +87,13 @@ export function useNarration(box: RefObject<HTMLDivElement | null>, player: Play
     for (const audio of elements.current.values()) {
       audio.volume = sound.volume;
       audio.muted = sound.muted;
+      audio.playbackRate = sound.rate;
     }
-  }, [sound.muted, sound.volume, recordings.urls]);
+  }, [sound.muted, sound.volume, sound.rate, recordings.urls]);
+
+  useEffect(() => {
+    player.setRate(sound.rate);
+  }, [player, sound.rate]);
 
   useEffect(() => {
     if (clips.length === 0) return;

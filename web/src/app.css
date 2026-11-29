@@ -1341,6 +1341,13 @@ pre {
   color: var(--color-muted);
 }
 
+.sound .speed {
+  min-width: var(--size-control);
+  padding: 0 var(--space-3);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .volume {
   --volume-fill: 100%;
   width: var(--size-volume);

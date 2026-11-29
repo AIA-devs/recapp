@@ -3,7 +3,7 @@ import type { PlayerController } from "../../../src/player/controller.js";
 import type { SpokenWord } from "../../../src/voice/types.js";
 import { bridgeStep, LINE_LIMIT_MS, NO_BRIDGE, type BridgeEffect, type BridgeEvent, type BridgeState } from "../../../src/voice/bridge.js";
 import { recordingUrl, voiceUrl } from "../api";
-import { getSound, loudness } from "./sound";
+import { getSound, loudness, paced } from "./sound";
 
 export interface BridgeDeps {
   recapId: string;
@@ -148,7 +148,7 @@ export class BridgeController {
         const line = this.lines[effect.line];
         const said: BridgeEvent = { type: "said", turn: effect.turn };
         if (!line) return this.dispatch(said);
-        const audio = new Audio(recordingUrl(this.deps.recapId, line.file));
+        const audio = paced(new Audio(recordingUrl(this.deps.recapId, line.file)));
         audio.volume = loudness(getSound());
         this.audio = audio;
         this.deps.sounding(true);

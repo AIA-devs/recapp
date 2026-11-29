@@ -3,22 +3,28 @@ import { useSyncExternalStore } from "react";
 export interface Sound {
   muted: boolean;
   volume: number;
+  rate: number;
 }
 
 export interface SoundControls extends Sound {
   setMuted(muted: boolean): void;
   setVolume(volume: number): void;
+  setRate(rate: number): void;
 }
 
+export const RATES: readonly number[] = [1, 1.1, 1.15, 1.25];
+export const DEFAULT_RATE = 1.1;
+
 const STORAGE_KEY = "recapp.sound";
-const DEFAULT: Sound = { muted: false, volume: 1 };
+const DEFAULT: Sound = { muted: false, volume: 1, rate: DEFAULT_RATE };
 
 export function soundFrom(raw: string | null): Sound {
   if (raw === null) return DEFAULT;
   try {
     const parsed = JSON.parse(raw) as Partial<Sound>;
     const volume = typeof parsed.volume === "number" && Number.isFinite(parsed.volume) ? Math.min(1, Math.max(0, parsed.volume)) : DEFAULT.volume;
-    return { muted: parsed.muted === true, volume };
+    const rate = typeof parsed.rate === "number" && RATES.includes(parsed.rate) ? parsed.rate : DEFAULT.rate;
+    return { muted: parsed.muted === true, volume, rate };
   } catch {
     return DEFAULT;
   }
@@ -65,11 +71,24 @@ export function setVolume(volume: number): void {
   write({ ...read(), volume: Math.min(1, Math.max(0, volume)) });
 }
 
+export function setRate(rate: number): void {
+  write({ ...read(), rate: RATES.includes(rate) ? rate : DEFAULT_RATE });
+}
+
+export function nextRate(rate: number): number {
+  return RATES[(RATES.indexOf(rate) + 1) % RATES.length] ?? DEFAULT_RATE;
+}
+
+export function paced(audio: HTMLAudioElement): HTMLAudioElement {
+  audio.playbackRate = read().rate;
+  return audio;
+}
+
 export function loudness(sound: Sound): number {
   return sound.muted ? 0 : sound.volume;
 }
 
 export function useSound(): SoundControls {
   const sound = useSyncExternalStore(subscribe, read);
-  return { ...sound, setMuted, setVolume };
+  return { ...sound, setMuted, setVolume, setRate };
 }

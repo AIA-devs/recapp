@@ -24,7 +24,7 @@ export interface StagedContext {
 }
 
 const STAGED_GAP_MS = 250;
-const STAGED_THINK_MS = 1600;
+const STAGED_THINK_MS = 900;
 const STAGED_POINT_MS = 900;
 const STAGED_ACTIVITY_MS = 350;
 

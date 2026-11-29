@@ -7,6 +7,7 @@ export interface Clock {
   tick(listener: (time: number) => void): () => void;
   stopped(listener: () => void): () => void;
   follow(leader: Leader | null): void;
+  speed(rate: number): void;
 }
 
 export interface Leader {
@@ -28,6 +29,7 @@ export class FrameClock implements Clock {
   private last = 0;
   private handle: number | null = null;
   private leader: Leader | null = null;
+  private rate = 1;
   private readonly ticks = new Set<(time: number) => void>();
   private readonly stops = new Set<() => void>();
 
@@ -84,10 +86,14 @@ export class FrameClock implements Clock {
     this.leader = leader;
   }
 
+  speed(rate: number): void {
+    this.rate = Number.isFinite(rate) && rate > 0 ? rate : 1;
+  }
+
   private readonly frame = (now: number): void => {
     this.handle = null;
     if (!this.running) return;
-    const step = Math.min(this.maxStepMs, Math.max(0, now - this.last));
+    const step = Math.min(this.maxStepMs, Math.max(0, now - this.last)) * this.rate;
     this.last = now;
     this.time = this.leader ? this.leader.next(this.time, step, now) : this.time + step;
     for (const listener of [...this.ticks]) listener(this.time);

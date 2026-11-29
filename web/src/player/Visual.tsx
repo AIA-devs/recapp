@@ -256,6 +256,10 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
     const watched = touch.current;
     const agent = [pointed.ids.length === 1 ? pointed.ids[0] : undefined, pointed.within ?? undefined].filter((id): id is string => id !== undefined);
     if (!guarded(() => (watched ? runRef.current(watched.agentShows(agent, act)) : act()))) return fail();
+    if (pointed.close && drawn.viz.step !== shown.current) {
+      shown.current = drawn.viz.step;
+      setStep(drawn.viz.step);
+    }
     if (result) pointer?.report(pointed.serial, result);
   }, [pointed, pointer, state]);
 

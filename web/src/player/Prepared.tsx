@@ -5,7 +5,7 @@ import { preparedOf } from "../../../src/player/cues.js";
 import type { Prepared } from "../../../src/presentation.js";
 import { recordingUrl, voiceUrl } from "../api";
 import { useChanges } from "../changes/ChangesProvider";
-import { getSound, loudness } from "../voice/sound";
+import { getSound, loudness, paced } from "../voice/sound";
 import { useVoice } from "../voice/VoiceProvider";
 import { answerPrepared } from "./Answers";
 import { keepFocus } from "./focus";
@@ -72,7 +72,7 @@ function answer(recapId: string, item: Prepared): void {
   void recorded(recapId).then((known) => {
     const line = known.get(item.answer);
     if (!line || answered?.answer !== item.answer || loudness(getSound()) <= 0) return;
-    const played = new Audio(recordingUrl(recapId, line.file));
+    const played = paced(new Audio(recordingUrl(recapId, line.file)));
     played.volume = loudness(getSound());
     audio = played;
     if (timer) clearTimeout(timer);

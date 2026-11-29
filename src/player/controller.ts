@@ -116,6 +116,10 @@ export class PlayerController {
     this.clock.follow(leader);
   }
 
+  setRate(rate: number): void {
+    this.clock.speed(rate);
+  }
+
   toggle(): void {
     if (this.clock.playing()) this.pause();
     else this.play();

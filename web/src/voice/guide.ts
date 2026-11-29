@@ -2,7 +2,7 @@ import type { SpokenPart } from "../../../src/ask/types.js";
 import type { SpokenWord } from "../../../src/voice/types.js";
 import { GUIDE_HOLD_MS, GUIDE_LIMIT_MS, GUIDE_TEXT_MS, GUIDE_WAIT_MS, guideQuery, spokenLabel, type GuideTarget } from "../../../src/voice/guide.js";
 import { recordingUrl, voiceUrl } from "../api";
-import { getSound, loudness } from "./sound";
+import { getSound, loudness, paced } from "./sound";
 
 export interface GuideDeps {
   recapId: string;
@@ -74,7 +74,7 @@ export class GuideController {
       this.timer = setTimeout(finish, Math.max(3500, text.length * 52));
       return;
     }
-    const audio = new Audio(recordingUrl(this.deps.recapId, ready.file));
+    const audio = paced(new Audio(recordingUrl(this.deps.recapId, ready.file)));
     audio.volume = loudness(getSound());
     this.audio = audio;
     this.deps.sounding(true);
@@ -140,7 +140,7 @@ export class GuideController {
   }
 
   private play(line: SpokenPart, turn: number): void {
-    const audio = new Audio(recordingUrl(this.deps.recapId, line.file));
+    const audio = paced(new Audio(recordingUrl(this.deps.recapId, line.file)));
     audio.volume = loudness(getSound());
     this.audio = audio;
     this.deps.sounding(true);

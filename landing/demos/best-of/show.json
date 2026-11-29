@@ -323,7 +323,7 @@
             "wait": 5000,
             "skip": 1,
             "reacts": "Noted, in your own words. It waits on your list of changes: when you send the list, it goes to Claude Code, the agent that built this.",
-            "question": "Make the overdue label amber",
+            "question": "Show full names in the Owner column",
             "mark": "a.ticket-row .overdue-badge"
           }
         },

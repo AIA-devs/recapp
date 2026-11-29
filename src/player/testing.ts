@@ -178,6 +178,8 @@ export class ManualClock implements Clock {
     this.leader = leader;
   }
 
+  speed(): void {}
+
   stopByItself(): void {
     this.pause();
   }

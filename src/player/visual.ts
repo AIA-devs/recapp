@@ -231,6 +231,7 @@ export interface PointedViz {
   point(ids: readonly string[], options: { text?: string; zoom?: boolean }): Resolved;
   clearPoint(): void;
   open?(id: string | null): Resolved;
+  getPlace?(): unknown;
 }
 
 export function pointWith(viz: PointedViz, pointing: Pointing, replaces: boolean): PointingResult {
@@ -238,6 +239,9 @@ export function pointWith(viz: PointedViz, pointing: Pointing, replaces: boolean
   if (pointing.close) {
     viz.clearPoint();
     viz.open?.(null);
+    const inside = () => placeReportOf(viz.getPlace?.() ?? null) !== null;
+    for (let step = viz.step - 1; inside() && step >= -1; step--) viz.setStep(step);
+    if (inside()) return { drawn: true, applied: [], skipped: pointing.ids.map((id) => ({ id, reason: "open" })) };
     return { drawn: true, applied: [...pointing.ids], skipped: [] };
   }
   const target = pointing.ids.length === 1 ? pointing.ids[0] : undefined;

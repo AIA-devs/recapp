@@ -416,6 +416,45 @@ test("an element that cannot be entered is pointed at, and one inside a closed n
   assert.deepEqual(many.calls, ['point api,mail {"zoom":true}']);
 });
 
+test("a part that the show itself opened is closed by going back to the step before it was opened", () => {
+  const calls: string[] = [];
+  let step = 3;
+  let own: string | null | undefined = undefined;
+  const opened = () => (own !== undefined ? own : step >= 2 ? "api" : null);
+  const viz = {
+    get step() {
+      return step;
+    },
+    setStep(next: number) {
+      calls.push(`setStep ${next}`);
+      step = next;
+      own = undefined;
+    },
+    point() {
+      return { applied: [], skipped: [] };
+    },
+    clearPoint() {
+      calls.push("clearPoint");
+    },
+    open(id: string | null) {
+      calls.push(`open ${id}`);
+      own = id === null ? undefined : id;
+      return { applied: id === null ? [] : [id], skipped: [] };
+    },
+    getPlace() {
+      const id = opened();
+      return id === null ? null : { openPath: [{ id, label: "Orders API" }] };
+    },
+  };
+  assert.deepEqual(pointWith(viz, { serial: 1, pointIndex: 1, ids: ["api"], text: "", close: true }, false), { drawn: true, applied: ["api"], skipped: [] });
+  assert.deepEqual(calls, ["clearPoint", "open null", "setStep 2", "setStep 1"]);
+  assert.equal(step, 1);
+  step = 3;
+  const stuck = { ...viz, setStep() {} };
+  Object.defineProperty(stuck, "step", { get: () => 0 });
+  assert.deepEqual(pointWith(stuck, { serial: 2, pointIndex: 1, ids: ["api"], text: "", close: true }, false), { drawn: true, applied: [], skipped: [{ id: "api", reason: "open" }] });
+});
+
 test("a part the viewer opened is closed when asked, back to the whole picture", () => {
   const library = openingViz(["api", "mail"], ["api"], { api: ["limit"] });
   assert.deepEqual(pointWith(library.viz, { serial: 1, pointIndex: 1, ids: ["api"], text: "", close: true }, false), { drawn: true, applied: ["api"], skipped: [] });

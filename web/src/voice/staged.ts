@@ -1,7 +1,7 @@
 import type { SpokenPart } from "../../../src/ask/types.js";
 import type { VoiceEvent, VoiceState } from "../../../src/voice/view.js";
 import { recordingUrl } from "../api";
-import { getSound, loudness } from "./sound";
+import { getSound, loudness, paced } from "./sound";
 
 const TRANSCRIBE_MS = 650;
 const SEND_MS = 450;
@@ -139,7 +139,7 @@ export class StagedSpeech {
   }
 
   private speak(turn: number, text: string, clip: SpokenPart | null): void {
-    const audio = clip ? new Audio(recordingUrl(this.host.recapId(), clip.file)) : null;
+    const audio = clip ? paced(new Audio(recordingUrl(this.host.recapId(), clip.file))) : null;
     const finish = () => {
       if (audio !== null && this.audio !== audio && this.timer === null) return;
       this.heard = text;

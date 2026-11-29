@@ -8,7 +8,7 @@ import { uploadWav } from "../../../src/voice/wav.js";
 import { recordingUrl, transcribeUrl, voiceUrl } from "../api";
 import { turnHub } from "../player/turnHub";
 import { MicError, Microphone } from "./capture";
-import { getSound, loudness } from "./sound";
+import { getSound, loudness, paced } from "./sound";
 import { StagedSpeech } from "./staged";
 import { PART_ENDED } from "../../../src/staged.js";
 
@@ -398,7 +398,7 @@ export class VoiceEngine {
   }
 
   private play(id: string, part: SpokenPart): void {
-    const audio = new Audio(recordingUrl(this.deps.recapId, part.file));
+    const audio = paced(new Audio(recordingUrl(this.deps.recapId, part.file)));
     audio.volume = loudness(getSound());
     this.audio = audio;
     this.say(part.text, part.words ?? NO_WORDS);
