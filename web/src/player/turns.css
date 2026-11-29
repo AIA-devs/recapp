@@ -356,3 +356,20 @@ button.turn-list-item:hover {
     animation: none;
   }
 }
+
+@container bar (max-width: 980px) {
+  .mic-label,
+  .position-point {
+    display: none;
+  }
+
+  .subtitle {
+    min-width: 16em;
+  }
+}
+
+@container bar (max-width: 860px) {
+  .transport .back-to-show .continue-text {
+    display: none;
+  }
+}
