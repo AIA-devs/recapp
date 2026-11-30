@@ -1,6 +1,6 @@
 # Template `timeline`
 
-Template file for `visuals/SPEC.md` version 0.19, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/timeline-parallel-requests.json`, `visuals/examples/timeline-nightly-jobs.json`.
+Template file for `visuals/SPEC.md` version 0.19, written under SPEC 3.10; its size estimate (section 7) and its section 15 follow version 0.33. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/timeline-parallel-requests.json`, `visuals/examples/timeline-nightly-jobs.json`.
 
 ## 1. What it is for
 
@@ -152,13 +152,14 @@ References follow 3.6 unchanged. `times` may name spans and events that are not 
 - **Text lines never overlap.** Every lane reserves, above its bars, as many text lines as its span texts and event labels need. They are assigned once for each length of the axis: take the texts in order of their leftmost position over all steps, ties in `spans` order and then `events` order; give each the first line where it overlaps no text already placed. The extent of a text runs from the leftmost to the rightmost place it takes over all steps, with the longest label, duration and badge it ever has, so it also covers the places a text passes while a `time` action moves it. Global event labels share lines above the axis by the same rule.
 - **Reserved from step −1.** Every span, event and group, hidden ones included, the text lines, and the now line's tab above the axis, as wide as the longest text it shows, at rest or while it moves.
 - **What never moves.** The axis, the lanes, the label column, the groups and the text lines. Bars and diamonds move only through `times`, and the now line only through `now`.
-- **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: a character 0.55; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the axis 60.
-  - The label column is 0.55 × the characters of the longest of every lane's label followed by a space and its longest badge, and every lane's sublabel, at their longest over all steps, + 2.4 wide.
-  - The width is 2.4 + the label column + 1.2 + 60.
-  - A lane has as many text lines as the rule of "Text lines never overlap" gives on an axis 60 long, with a time t at t / A × 60 and every text 0.55 × its characters + 1.2 wide: a span's text is its label, two spaces, its duration with its unit and, when it has a badge at some step, a space and its longest badge; an event's text is its label. Labels and badges count at their longest over all steps, and each text's extent covers all its places, as that rule says. A lane is 1.3 × its lines + 1.6 + 1.2 tall.
+- **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: text measured as SPEC 3.9 says ("Text in an estimate"), Text(s) in the UI font; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the axis 60.
+  - The label column is the widest Text of every lane's label followed by a space and its longest badge, and of every lane's sublabel, at their longest over all steps, + 2.4 wide.
+  - The width is 2.4 + the label column + 1.2 + 60 + 6.2.
+  - A lane has as many text lines as the rule of "Text lines never overlap" gives on an axis 60 long, with a time t at t / A × 60 and every text Text(it) + 1.2 wide: a span's text is its label, two spaces, its duration with its unit and, when it has a badge at some step, a space and its longest badge; an event's text is its label. Labels and badges count at their longest over all steps, and each text's extent covers all its places, as that rule says. A lane is 1.3 × its lines + 1.6 + 1.2 tall.
   - A group adds 2.5 for its header.
   - Above the axis there are 1.3 for the tick labels, 1.6 more when some step sets `now`, and 1.3 for each line that the same rule gives the labels of global events.
-  - The height is 2.4 + what lies above the axis + the lanes + the groups.
+  - The height is 2.4 + what lies above the axis + the lanes + the groups + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says.
+  - The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720. The estimate is compared with the size budget as SPEC 3.9 says: `timeline-parallel-requests.json` is about 82.7 × 33.2 and `timeline-nightly-jobs.json` about 80.1 × 45.1, each with 2.9 for its step titles.
 
   A scene within the recommended limits of section 11 stays readable because the axis takes a fixed share of the width and every lane takes a few text lines; it is the number of lanes and of spans in a lane, and the length of their labels, that the estimate counts.
 - **The camera's place of a span or an event** (SPEC 3.4) is one box for the whole scene: the smallest box that holds every place it and its text take at any step. A camera list therefore fits the same region at every step, `times` never changes it, and no bar or diamond it names is cut at any step.
@@ -414,7 +415,7 @@ Common cases:
 
 **Run.** Run n of lane x, for n = 1, 2, …, is a derived object with the id `"<x>#<n>"`, such as `"inc#16"`, that starts at t0 + (n − 1) × p, ends l later, and exists while its start is before t1; the times are computed on the decimal values. It has no fields of its own and no label. A run is a span for every rule of sections 5 to 10 that names spans, except where this section says otherwise: it has a progress under the now line, counts for M and the axis, and a `set`, `mark` or `pulse` on it waits for the now line as section 8.3 says.
 
-**Level**: `{ "time": number, "value": number | null, "added"?: number }`. Times are at least 0 and strictly increasing within one lane. From a level's `time` to the next level's `time`, or to the end of the axis A, the state has `value`, of which the top `added` are new at that level (default 0, with 0 ≤ `added` ≤ `value`). `null` means no state: the band is not drawn there. Before the first level there is no state.
+**Level**: `{ "time": number, "value": number | null, "added"?: number }`. Times are at least 0 and strictly increasing within one lane. From a level's `time` to the next level's `time`, or to the end of the axis A, the state has `value`, of which the top `added` are new at that level (default 0, with 0 ≤ `added` ≤ `value`). `null` means no state: the band is not drawn there. Before the first level there is no state. The `time` of every level, of the definition and of every step's `levels`, counts for M as the `time` of an event does (section 7), so no level lies beyond the end of the axis.
 
 **Scene fields** added to section 2:
 
@@ -482,9 +483,10 @@ Section 7 holds, with these additions.
 - **The camera's place** of a run or a carry is one box for the scene, as section 7 says for spans; of a counter, its body.
 - **Size at `"all"`**, added to section 7 with its constants and a track of 0.8:
   - a lane with `runs` is 1.3 × the lines of its event labels + 1.6 + 1.2 tall, with 0.8 for a carry strip and 1.3 for a carry label;
-  - a state lane is 1.3 × the lines of its level and event labels + 2.4 + 1.2 tall, a level label counting 0.55 × its characters + 1.2;
+  - a state lane is 1.3 × the lines of its level and event labels + 2.4 + 1.2 tall, a level label counting Text(it) + 1.2;
   - a lane with spans and a carry between two of its spans adds 0.8, and 1.3 for a carry label;
-  - a counter is 2.4 + the wider of 0.55 × the characters of its label and its longest badge, and 0.77 × the characters of its longest number with its unit, wide, and 1.3 + 1.8 + 1.2 tall; the counters row adds its height + 1.2 above the axis, and the picture is at least 2.4 + the counters + 1.2 between them + 2.4 wide.
+  - a counter is 2.4 + the wider of Text(its label and its longest badge) and 1.4 × Text(its longest number with its unit), the number being set at 1.4 times the label size, wide, and 1.3 + 1.8 + 1.2 tall; the counters row adds its height + 1.2 above the axis, and the picture is at least 2.4 + the counters + 1.2 between them + 2.4 + 6.2 wide;
+  - the 6.2, the 6.0 and T of section 7 hold as they are. `extensions/timeline-carried-failures.json` is about 81.2 × 32.0 and `extensions/timeline-import-backlog.json` about 84.2 × 29.2.
 
 ### 15.9 Time (SPEC 3.10 points 6 and 7)
 

@@ -1,6 +1,6 @@
 # Template `anatomy`
 
-Template file for `visuals/SPEC.md` version 0.32, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file; "formula section 2" is a section of `visuals/spec/formula.md`. Examples: `visuals/examples/anatomy-pool-uncertain-side.json`, `visuals/examples/anatomy-invoice-total.json`. Asked for by the figure request `anatomy` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.2).
+Template file for `visuals/SPEC.md` version 0.33, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file; "formula section 2" is a section of `visuals/spec/formula.md`. Examples: `visuals/examples/anatomy-pool-uncertain-side.json`, `visuals/examples/anatomy-invoice-total.json`. Asked for by the figure request `anatomy` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.2).
 
 ## 1. What it is for
 
@@ -86,7 +86,7 @@ The rule's `label` is a caption in words, drawn above it: `liquidity = Σ priced
 
 **Stored** and **total**: the common fields of 3.2 plus `value`, optional, a finite number or a string of 1 to 20 characters. Without a value they show `—`.
 
-**Threshold**: the common fields of 3.2 plus `value` (required, as for `total`) and `op`: `">="` (default), `">"`, `"<="` or `"<"`, drawn `≥`, `>`, `≤`, `<`. It reads "the total must be <op> <value>".
+**Threshold**: the common fields of 3.2 plus `value` (required: a finite number or a string of 1 to 20 characters) and `op`: `">="` (default), `">"`, `"<="` or `"<"`, drawn `≥`, `>`, `≤`, `<`. It reads "the total must be <op> <value>".
 
 **Decision**: the common fields of 3.2 plus `outcomes`, one to four `{ "id", "label", "sublabel"? }`. An outcome is not an object: it is a value the decision takes, like a result of `checklist`. Its `id` follows the pattern of 3.1 and is unique among the outcomes; its `label` is at most 28 characters, its `sublabel` at most 32.
 
@@ -164,18 +164,25 @@ References follow 3.6 otherwise. `figures`, `evaluate` and `decide` may name obj
 - **Regions** for `camera`, `fit`, `point` and the selection rectangle: the whole, its card; a part, its body; a figure, its line within its part; the rule, its caption and both rows; a term, its box; a readout or the decision, its body; a ghost, its outline.
 - **What never moves.** Everything keeps its place at every step.
 
-**Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: a character of the UI font 0.55, of the monospace font 0.6; a glyph 1.1; a text line 1.3; padding and gaps 1.2; a title bar 2.5; a callout margin 16.6; and, for the rows of the rule, the constants of formula section 8. Labels, sublabels, badges and texts count at their longest over all steps; a figure, stored, total or threshold counts, at a step where it changes, 0.6 × the characters of its old and new text + 1.2.
+**Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: text measured as SPEC 3.9 says ("Text in an estimate"), Text(s) in the UI font and Mono(s) in the monospace font; a glyph 1.1; a text line 1.3; padding and gaps 1.2; a title bar 2.5; a callout margin 16.6; and, for the rows of the rule, the constants of formula section 8. Labels, sublabels, badges and texts count at their longest over all steps. A figure, stored, total or threshold counts Mono(its text), and, at a step where it changes, Mono(its old text) + 1.2 + Mono(its new text), because the layout reserves the struck old text beside the new one (Reserved, above).
 
-- **F**, the figure column, is 0.6 × the characters of the longest figure text of any part. **C** is 0.55 × the characters of the longest caption whose line is drawn.
-- **A part** is 2.4 + the widest of: 1.1 + 0.55 × the characters of its label + (0.55 × the characters of its badge + 1.2 when it has one at some step); 0.55 × the characters of its sublabel; 1.1 + C + 1.2 + F. Every part takes the width of the widest. It is 1.2 + 1.3 + 1.3 when any part has a sublabel + 1.3 × the figure lines + 1.2 tall. The parts band is the parts' widths + 1.2 between neighbours.
-- **The rule** is as wide as the widest of 0.55 × the characters of its caption, and its two rows aligned as formula section 8 aligns lines; the evaluated row counts each `figure` term at its longest figure text, at 0.75 a character, and, with a total, the string `=` and the total's longest text, as a result term. It is 1.3 for the caption, when it has one, + the height of the symbolic row + 0.6 + the height of the evaluated row, when some step evaluates it, tall.
-- **A readout** is 2.4 + the wider of 0.55 × the characters of its label and 0.6 × the characters of its value, + 1.1 for the operator of a threshold, + 1.1 for the status glyph when it has a status at some step. The readouts band is their widths + 1.2 between neighbours + 2.4 for the arrow when stored and total both exist, and 5.0 tall.
-- **The decision** is 2.4 + 1.1 + the widest of 0.55 × the characters of its label with its badge, and of every outcome's label and sublabel; it is 1.2 + 1.3 + 1.3 + 1.3 when an outcome has a sublabel + 1.2 tall.
-- **The card** is 2.4 wider than the widest band, and at least as wide as its title bar, 1.1 + 0.55 × the characters of the label and the sublabel + 1.1 + 0.55 × those of the badge + 1.2 when it has one + 2.4. It is 2.5 + 1.2 + the bands + 1.2 between neighbours + 1.2 tall.
-- **The ghost column**, when there is a ghost, is 1.2 + the width of its widest ghost wide, and the heights of its ghosts + 1.2 between them tall, each ghost sized as SPEC 3.11 says.
+- **F**, the figure column, is the widest that any figure of any part counts at any step, as just said: at a step where a figure changes, its struck old text and its new text together. **C** is Text(the longest caption whose line is drawn).
+- **A part** is 2.4 + the widest of: 1.1 + Text(its label) + (Text(its badge) + 1.2 when it has one at some step); Text(its sublabel); 1.1 + C + 1.2 + F. Every part takes the width of the widest. It is 1.2 + 1.3 + 1.3 when any part has a sublabel + 1.3 × the figure lines + 1.2 tall. The parts band is the parts' widths + 1.2 between neighbours.
+- **The rule** is as wide as the wider of Text(its caption) and its two rows aligned as formula section 8 aligns lines, + 0.6 for the mark bar when the rule has a mark at some step; the evaluated row counts each `figure` term as a text term of formula section 8 holding its figure's longest text, and, with a total, the string `=` and the total's longest text, as a result term. It is 1.3 for the caption, when it has one, + the height of the symbolic row + 0.6 + the height of the evaluated row, when some step evaluates it, tall.
+- **A readout** is 2.4 + the wider of Text(its label) and what its value counts (above), + 1.1 for the operator of a threshold, + 1.1 for the status glyph when it has a status at some step. The readouts band is their widths + 1.2 between neighbours + 2.4 for the arrow when stored and total both exist, and 5.0 tall.
+- **The decision** is 2.4 + 1.1 + the widest of Text(its label with its badge) and Text of every outcome's label and sublabel; it is 1.2 + 1.3 + 1.3 + 1.3 when an outcome has a sublabel + 1.2 tall.
+- **The card** is 2.4 wider than the widest band, and at least as wide as its title bar, 1.1 + Text(the label and the sublabel) + 1.1 + Text(the badge) + 1.2 when it has one + 2.4. It is 2.5 + 1.2 + the bands + 1.2 between neighbours + 1.2 tall.
+- **The ghost column**, when there is a ghost, is 1.2 + the width of its widest ghost wide, and the heights of its ghosts + 1.2 between them tall, each ghost sized as SPEC 3.11 says, its texts measured with Text.
 - **The picture** is the card + the ghost column + 16.6 when a step has a callout + 6.2 wide, and the taller of the card and the ghost column + 6.0 + T tall, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720. In a composition or an inside, section 15 says what is left out.
 
-Within the recommended limits of section 12, three parts with figures of up to 12 characters and a rule of about ten terms give a card about 60 label sizes wide; four parts with long figures and a long rule are what the estimate catches.
+The estimate is compared with the size budget as SPEC 3.9 says. The two examples:
+
+| Example | Parts | Card | Ghost column | Callout margin | W | H |
+|---|---|---|---|---|---|---|
+| `anatomy-pool-uncertain-side.json` | two of 13.55 (F 3.0, `WBNB side` with the badge `priced`) | 30.7 × 33.8 | 14.6 | 16.6 | 68.1 | 42.7 (top band 2.9 for the example chip) |
+| `anatomy-invoice-total.json` | three of 24.6 (F 14.4: `$0.40 / call` struck beside `$0.40 / 1k`) | 78.6 × 33.8 | 15.7 | none | 100.5 | 39.8 |
+
+Within the recommended limits of section 12, three parts with figures of up to 12 characters and a rule of about ten terms give a card about 60 label sizes wide. A figure that changes counts its struck old text as well and widens every part, as in `anatomy-invoice-total.json`; there a callout margin would take the picture over 110, so the example says the price list's unit in `say` and in the part's `note`. Four parts, long figures that change, a long rule and a callout margin together are what the estimate catches.
 
 ## 9. Time (SPEC 3.10 points 6 and 7)
 

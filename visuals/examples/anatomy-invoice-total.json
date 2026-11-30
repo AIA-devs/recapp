@@ -19,7 +19,7 @@
       "price": "$0.40 / call",
       "value": "$480,000",
       "change": "changed",
-      "note": "The price list gives the price of a thousand calls.",
+      "note": "The price list gives the price per 1,000 calls; the old code applied it to every call.",
       "ref": [ { "file": "billing/src/meters.ts", "symbol": "apiCallsCost" } ]
     },
     { "id": "storage", "label": "Storage", "amount": "820 GB", "price": "$0.02 / GB", "value": "$16.40" },
@@ -64,10 +64,10 @@
     },
     {
       "part": "Before",
-      "say": "The price of API calls is forty cents per thousand calls, but the old code applied it to every single call: four hundred and eighty thousand dollars.",
+      "say": "The price list says forty cents per thousand API calls, but the old code applied it to every single call: four hundred and eighty thousand dollars.",
       "focus": ["calls"],
       "set": { "calls": { "status": "error" } },
-      "callout": [ { "at": "calls.price", "text": "the price list says per 1,000 calls" } ]
+      "pulse": ["calls.price"]
     },
     {
       "say": "Added up, the invoice came to over four hundred and eighty thousand dollars.",

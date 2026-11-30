@@ -19,7 +19,7 @@ A branch map is a set of lanes of commit dots. Its content is `branches`, `chips
 - **Brackets** group a run of commits on one branch with a label: `the five fixes`, `in production`.
 - **Links** join two commits: `kind` `landed` (the work of the first is in the second), `replaced` (the second probably makes the first unneeded) or `related`, and a `label` that says how it was checked (`file lists only`).
 - **Facts come from git and the context**: shas, branch names, counts, dates, whether a branch is pushed (`git branch -r`), dirty files. Never invent a sha, and never call a branch pushed, merged or replaced beyond what was checked; say how it was checked in an `unsure` chip or a link label.
-- Size: the validator estimates the picture at `"all"` and warns when it is over the size budget, the size at which its labels would be drawn too small to read. Width grows with labelled commits and long chips: label a few commits, fold the rest into runs.
+- Size: the validator estimates the picture at `"all"` and warns when it is over the size budget, the size at which its labels would be drawn too small to read. Width grows with labelled commits, long branch names and long chips: label a few commits, fold the rest into runs.
 
 ## Steps
 
@@ -51,7 +51,7 @@ How to cut a branch map into steps:
 
 ## Good and bad
 
-Good: the fixes are nine commits on a local branch that forks from the design merge, and main has eight commits since. Trunk with the design merge, a run of 7 and one named commit, hidden at first; the branch `fix/sync-failures` with nine commits, five of them labelled, hidden at first. Steps: the merge on main; the branch appears, `9 ahead · 0 behind`; main's eight commits appear, `9 ahead · 8 behind`; chips `not pushed` and `needs rebase`; a bracket over the five fixes; a callout that nothing was built or tested.
+Good: the fixes are nine commits on a local branch that forks from the design merge, and main has eight commits since. Trunk with the design merge, a run of 7 and one named commit, hidden at first; the branch `fix/sync-failures` with nine commits, five of them labelled and the last three as a run, hidden at first. Steps: the merge on main; the branch appears, `9 ahead · 0 behind`; main's eight commits appear, `9 ahead · 8 behind`; chips `not pushed` and `needs rebase`; a bracket over the five fixes; a callout that nothing was built or tested.
 
 Bad: the same story as a branch for each commit message, or with main's later commits as text in a chip `+8 since`: the counter and the picture disagree, and nobody sees which commits are where.
 

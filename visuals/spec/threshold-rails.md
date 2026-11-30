@@ -1,6 +1,6 @@
 # Template `threshold-rails`
 
-Template file for `visuals/SPEC.md` version 0.32, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file; "chart section 10" is a section of `visuals/spec/chart.md`. Examples: `visuals/examples/threshold-rails-price-source.json`, `visuals/examples/threshold-rails-canary-rollout.json`. Asked for by the figure request `threshold-rails` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.4).
+Template file for `visuals/SPEC.md` version 0.33, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file; "chart section 10" is a section of `visuals/spec/chart.md`. Examples: `visuals/examples/threshold-rails-price-source.json`, `visuals/examples/threshold-rails-canary-rollout.json`. Asked for by the figure request `threshold-rails` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.4).
 
 ## 1. What it is for
 
@@ -33,7 +33,7 @@ The parts that are the same are taken from `chart` by reference: the value axis 
 - **Lower is better.** For an error rate or a latency, set `"better": "lower"`: a value meets a rail when it is at or below it, and the stay rail lies above the enter rail.
 - **Before and after a fix of the rule.** A chapter "Before" that plots the iterations under one value of `carry`, then a chapter "After" that sets the other value, moves the cursor back with `"upto"` and plots them again. Only the difference changes.
 - **A consequence.** What happened because of a standing is a badge on the iteration (`unpriced`). What would have happened under the other rule is a ghost on that iteration, shown while the narration says it.
-- **Units.** Choose the unit in which the values are short numbers: `k$` for thousands of dollars, `%` for rates.
+- **Units.** Choose the unit in which the values are short numbers: `k$` for thousands of dollars, `%` for rates. A unit always follows its number, a currency included, so a rail reads `enter ≥ 100 k$` (section 11).
 
 ## 2. Scene content
 
@@ -98,7 +98,7 @@ The standing before the first iteration is `standing.start`; before any other, t
 
 `illustrative` is the scene field that SPEC section 4 gives every template: the runtime draws the chip, the selection says so, and the size budget counts it (SPEC 3.9, sections 10 and 13).
 
-This template takes the ghosts of SPEC 3.11. A ghost's `of` is an iteration; it stands above the plot area on its iteration's column (section 8), and is drawn only while its iteration is plotted (section 7).
+This template takes the ghosts of SPEC 3.11. A ghost's `of` is an iteration; it stands above the plot area on its iteration's column (section 8). A ghost may be shown only while its iteration is plotted: a ghost that is drawn at a step where its iteration is not plotted is a validation error (sections 7 and 14), so the step that moves the cursor back behind the iteration hides it at the latest.
 
 ## 4. Object types (SPEC 3.10 point 1)
 
@@ -158,17 +158,24 @@ References follow 3.6. `set` and `mark` may name an iteration that is not plotte
 - **Regions** for `camera`, `fit`, `point` and the selection rectangle: an iteration, its whole column from the badge row to its axis label; a rail, its line across the plot area and its label; a ghost, its outline.
 - **What never moves.** Columns, rails, labels and lines. Only the cursor moves.
 
-**Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: a character of the UI font 0.55, of the monospace font 0.6; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the plot area 24 tall and at least 40 wide; the standing band 2.4; a callout margin 16.6. Labels, badges and texts count at their longest over all steps.
+**Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: text measured as SPEC 3.9 says ("Text in an estimate"), Text(s) in the UI font and Mono(s) in the monospace font; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the plot area 24 tall and at least 40 wide; the standing band 2.4; a callout margin 16.6. Labels, badges and texts count at their longest over all steps.
 
-- **C**, the width of a column, is the widest of: 4; 0.6 × the characters of the longest value as section 11 writes it + 1.2; 0.55 × the characters of the longest iteration label + 1.2; 0.55 × the characters of the longest badge of an iteration + 1.2; 0.55 × the characters of the longer standing word + 1.2; and, when an iteration fails, 0.55 × 14 + 1.2 for `standing reset`. A `failed` text wraps within C.
+- **C**, the width of a column, is the widest of: 4; Mono(the longest value as section 11 writes it) + 1.2; Text(the longest iteration label) + 1.2; Text(the longest badge of an iteration) + 1.2; Text(the longer standing word) + 1.2; and, when an iteration fails, Text(`standing reset`) + 1.2, which is 8.9. A `failed` text wraps within C.
 - **The plot area** is the wider of n × C, n the number of iterations, and 40.
-- **The value tick column** is the widest of 0.6 × the characters of the longest tick label, with the unit after the last, + 1.2, and 0.55 × 8 + 1.2 for the word `standing`.
-- **The rail column** is 1.2 + 0.55 × the characters of the longest rail text, `<label> ≥ <value> <unit>`, + 1.2.
-- **Ghost lines** are those that the rule of timeline section 7 gives with every ghost as wide as SPEC 3.11 sizes it, centred on its column. Each line is 1.3 × 3 + 2.4 tall when a ghost has a sublabel, 1.3 × 2 + 2.4 otherwise, + 1.2.
+- **The value tick column** is the wider of Mono(the longest tick label, with the unit after the last) + 1.2 and Text(`standing`) + 1.2.
+- **The rail column** is 1.2 + Text(the longest rail text, `<label> ≥ <value> <unit>`) + 1.2.
+- **Ghost lines** are those that the rule of timeline section 7 gives with every ghost as wide as SPEC 3.11 sizes it, its texts measured with Text, centred on its column. Each line is 1.3 × 3 + 2.4 tall when a ghost has a sublabel, 1.3 × 2 + 2.4 otherwise, + 1.2.
 - **The width** is 1.2 + the value tick column + the plot area + the rail column + 1.2 + 16.6 when a step has a callout + 6.2.
 - **The height** is 1.2 + 1.3 for the y label + the ghost lines + 1.6 for the badge row when there is one + 24 + 1.2 + 2.4 + 1.3 for the axis labels + 1.1 for the cursor row + 1.3 when there is an x label + 1.2 + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says. A failed text that wraps into more lines than the plot area holds at 1.3 a line adds the difference. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720.
 
-Within the recommended limits of section 12, eight iterations with short labels keep the plot area near its 40 and the picture near 60 by 40; sixteen iterations with long labels or long errors are what the estimate catches.
+The estimate is compared with the size budget as SPEC 3.9 says. The two examples, each with a failed iteration, so that C is 8.9:
+
+| Example | Columns | Plot area | Rail column | W | H |
+|---|---|---|---|---|---|
+| `threshold-rails-price-source.json` | four | 40 | 10.55 (`enter ≥ 100 k$`) | 64.75 | 53.0 (one ghost line 7.5, the badge row, top band 2.9 for the example chip) |
+| `threshold-rails-canary-rollout.json` | five | 44.5 | 11.35 (`keep going ≤ 2 %`) | 70.05 | 48.5 (one ghost line 7.5) |
+
+Within the recommended limits of section 12, eight iterations with short labels keep the plot area at its 40 while no iteration fails; with a failed one every column is at least 8.9 wide, and eight columns take about 72. The picture then stays under about 100 wide and, with one line of ghosts, about 55 tall. Sixteen iterations, long labels or long errors, and ghosts on two lines are what the estimate catches.
 
 ## 9. Time (SPEC 3.10 points 6 and 7)
 
@@ -242,7 +249,7 @@ In the order of actions with the same start these kinds come between `token` and
 
 ## 11. Numbers as text (SPEC 3.10 point 8)
 
-A number the author gave, a value or a rail's value, is written in its shortest form, followed by a space and the unit where a unit is written. The ticks of the value axis follow chart section 10, every tick with the same number of decimals and the last followed by a space and the unit. The verdict compares the numbers as written in the scene, never their rounded text: a value equal to a rail meets it.
+A number the author gave, a value or a rail's value, is written in its shortest form, followed by a space and the unit where a unit is written. A unit always follows its number, a currency included: thousands of dollars are the unit `k$`, drawn `100 k$`; there is no unit before a number. The ticks of the value axis follow chart section 10, every tick with the same number of decimals and the last followed by a space and the unit. The verdict compares the numbers as written in the scene, never their rounded text: a value equal to a rail meets it.
 
 ## 12. Limits (SPEC 3.10 point 11)
 
