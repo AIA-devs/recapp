@@ -59,6 +59,17 @@ test("finds a pull request link anywhere in what the person wrote", () => {
   assert.equal(prLink("https://github.com/acme/shop/issues/12"), null);
 });
 
+test("more than one pull request is refused before anything is read, and the same one linked twice is one", async () => {
+  const { api: github, calls } = api();
+  await assert.rejects(
+    focusScope("compare https://github.com/acme/shop/pull/12 with https://github.com/acme/shop/pull/13/files", github),
+    /RECAPP recaps one pull request at a time, and the text holds 2: https:\/\/github\.com\/acme\/shop\/pull\/12, https:\/\/github\.com\/acme\/shop\/pull\/13\. Run \/recapp once for each of them\./,
+  );
+  assert.equal(calls.length, 0);
+  const scope = await focusScope("https://github.com/acme/shop/pull/12 and its files https://github.com/Acme/Shop/pull/12/files", github);
+  assert.equal(scope?.kind === "focus" ? scope.pr?.number : null, 12);
+});
+
 test("nothing after /recapp means the whole thread", async () => {
   assert.equal(await focusScope("", api().api), null);
   assert.equal(await focusScope("   \n ", api().api), null);

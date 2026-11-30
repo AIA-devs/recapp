@@ -7,7 +7,7 @@ export const MAX_FOCUS_CHARACTERS = 2000;
 export const MAX_DIFF_CHARACTERS = 60_000;
 const MAX_BODY_CHARACTERS = 8000;
 
-const PR_LINK = /https?:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)\S*/i;
+const PR_LINK = /https?:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)\S*/gi;
 
 export interface PrLink {
   url: string;
@@ -28,12 +28,18 @@ export const run: Run = (bin, args, cwd, timeoutMs = 60_000) =>
     });
   });
 
+export function prLinks(text: string): PrLink[] {
+  const links = new Map<string, PrLink>();
+  for (const [, owner = "", named = "", number = "0"] of text.matchAll(PR_LINK)) {
+    const repo = named.replace(/\.git$/, "");
+    const url = `https://github.com/${owner}/${repo}/pull/${number}`;
+    if (!links.has(url.toLowerCase())) links.set(url.toLowerCase(), { url, owner, repo, number: Number(number) });
+  }
+  return [...links.values()];
+}
+
 export function prLink(text: string): PrLink | null {
-  const match = PR_LINK.exec(text);
-  if (!match) return null;
-  const [, owner = "", named = "", number = "0"] = match;
-  const repo = named.replace(/\.git$/, "");
-  return { url: `https://github.com/${owner}/${repo}/pull/${number}`, owner, repo, number: Number(number) };
+  return prLinks(text)[0] ?? null;
 }
 
 export function remoteFor(remotes: string, owner: string, repo: string): string | null {
@@ -179,7 +185,11 @@ export async function readPullRequest(link: PrLink, api: Github): Promise<PullRe
 export async function focusScope(text: string, api: Github, ofProject: (link: PrLink) => Promise<unknown> = async () => undefined): Promise<RecapScope | null> {
   const focus = text.trim().slice(0, MAX_FOCUS_CHARACTERS);
   if (focus === "") return null;
-  const link = prLink(focus);
+  const links = prLinks(focus);
+  if (links.length > 1) {
+    throw new Error(`RECAPP recaps one pull request at a time, and the text holds ${links.length}: ${links.map((link) => link.url).join(", ")}. Run /recapp once for each of them.`);
+  }
+  const link = links[0];
   if (!link) return { kind: "focus", text: focus, pr: null };
   await ofProject(link);
   return { kind: "focus", text: focus, pr: await readPullRequest(link, api) };
