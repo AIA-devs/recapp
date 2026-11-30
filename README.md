@@ -64,6 +64,8 @@ Write something after `/recapp` to recap only part of the thread:
 
 The show is as long as the work: a one-line change takes well under a minute. `/recapp short` keeps any recap to about a minute, and `/recapp full` goes through every request, decision and check.
 
+When nothing after `/recapp` says what to cover (a length alone does not), the page lists what it found in the thread once it has read it: untick what to leave out and press Write the show. A second `/recapp` in the same thread starts with only what happened since the last recap ticked; Take the whole thread ticks the rest again. If you do not choose within a minute, or the page is not open, the recap goes on with what is ticked.
+
 Work with nothing to click, such as logic or an algorithm, is explained with diagrams, and nothing is started.
 
 | Key | Does |

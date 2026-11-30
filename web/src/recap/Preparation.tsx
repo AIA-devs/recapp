@@ -3,6 +3,7 @@ import { scopeLabel, type RecapView, type StageState } from "../../../src/recap.
 import { NOT_RUN, STAGE_STATUS, clock, runningFor, stageName, took } from "../format";
 import { Icon } from "../Icon";
 import { Sphere } from "../Sphere";
+import { ItemChoice, waitsForChoice } from "./ItemChoice";
 import "./preparation.css";
 
 function useNow(ticking: boolean): number {
@@ -91,6 +92,7 @@ export function Preparation({ recap, compact = false }: { recap: RecapView; comp
               </p>
             )}
           </div>
+          {waitsForChoice(recap) && <ItemChoice key={recap.choice?.until} recap={recap} now={now} />}
           {stages}
           {!failed && (
             <div className="prep-foot">

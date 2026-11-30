@@ -1,6 +1,7 @@
 import { fromPerson } from "../agents/automatic.js";
 import type { UserRequest } from "../agents/types.js";
 import { BRIEF_SCHEMA, runPullRequest, type Brief, type PullRequest, type RecapScope } from "../recap.js";
+import { firstAfter } from "./choice.js";
 import type { Stage } from "./index.js";
 import { languageRule } from "./language.js";
 
@@ -105,7 +106,11 @@ ${words}
 Cover only that part: the items, decisions, demo scenes, questions and risks are about it, and the title and summary name it. Leave the rest of the thread out, even what was done. Where their words could mean more than one thing, go by what in this thread they most likely point at. If nothing in the thread matches them, say so plainly in the summary. ${FOCUS_RUN}`;
 }
 
-export function prompt(requests: UserRequest[], language: string | null, scope: RecapScope | null = null): string {
+export function earlierPart(from: number): string {
+  return `An earlier recap of this thread was made before message [${from}]. Still write the items for the whole thread, one for each thing they asked before [${from}] too: they pick from your items what this recap covers, and only those from [${from}] on are picked unless they take the rest. So keep the two apart: no item joins a message from before [${from}] with one from [${from}] on.`;
+}
+
+export function prompt(requests: UserRequest[], language: string | null, scope: RecapScope | null = null, from: number | null = null): string {
   const focus = scope?.kind === "focus" ? scope : null;
   const changes = scope?.kind === "changes" ? scope : null;
   const opening = changes
@@ -120,7 +125,7 @@ ${opening}
 
 <user_messages>
 ${list}
-</user_messages>${changes ? "" : `\n\nMost of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", leave them out of "sourceMessages" and "shows", and write no item for them: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.`}${focus ? `\n\n${focusPart(focus)}` : ""}
+</user_messages>${changes ? "" : `\n\nMost of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", leave them out of "sourceMessages" and "shows", and write no item for them: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.`}${focus ? `\n\n${focusPart(focus)}` : ""}${from !== null ? `\n\n${earlierPart(from)}` : ""}
 
 Fill in the recap from what happened in this thread:
 
@@ -165,7 +170,8 @@ export const brief: Stage = {
     if (turns.length === 0) throw new Error("No requests from the user were found in this thread");
 
     await context.note(`Copying the thread and reading it: ${plural(turns.length, "message", "messages")} from the user. A long thread takes ten minutes or more.`);
-    const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language, scope), changes ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA, {
+    const from = !scope && recap.earlier ? firstAfter(turns, recap.earlier.createdAt) : null;
+    const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language, scope, from), changes ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA, {
       model: recap.options.model ?? undefined,
       signal: context.signal,
     });

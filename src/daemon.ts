@@ -15,6 +15,7 @@ import type { SessionRef } from "./agents/types.js";
 import { appendLog, LOG_FILE, logLines } from "./debug/narration-log.js";
 import { daemonHost, daemonPort, embedOrigins, pageFramers, publicBaseUrl, recappHome, VERSION } from "./config.js";
 import { closeAllLive, registerLiveRoutes } from "./live/index.js";
+import { ChoiceRefused, choose, earlierRecap, viewed } from "./pipeline/choice.js";
 import { runPipeline, stages } from "./pipeline/index.js";
 import { narrationRoutes } from "./pipeline/narration-route.js";
 import { RECAP_LENGTHS, recapLength, type Recap, type RecapLength, type RecapOptions, type RecapScope, type RecapStatus, type RecapSummary, type RecapView } from "./recap.js";
@@ -189,6 +190,7 @@ export async function serve(): Promise<void> {
       stages.map((stage) => stage.name),
     );
     if (scope) recap.scope = scope;
+    else recap.earlier = earlierRecap(store.list(), recap);
     await store.save(recap);
     preparing.add(recap.id);
     const controller = new AbortController();
@@ -260,10 +262,27 @@ export async function serve(): Promise<void> {
       return sendJson(res, 200, await appendLog(join(recappHome(), LOG_FILE), lines));
     }
 
+    const choiceMatch = /^\/api\/recaps\/([a-f0-9]{8})\/choice$/.exec(path);
+    if (method === "POST" && choiceMatch) {
+      const recap = store.get(choiceMatch[1] ?? "");
+      if (!recap) throw new HttpError(404, "No such recap");
+      const body = await readJson(req);
+      if (!preparing.has(recap.id)) throw new HttpError(409, "The recap is not waiting for a choice now");
+      try {
+        const choice = choose(recap, body);
+        await store.save(recap);
+        return sendJson(res, 200, choice);
+      } catch (error) {
+        if (error instanceof ChoiceRefused) throw new HttpError(error.status, error.message);
+        throw error;
+      }
+    }
+
     const recapMatch = /^\/api\/recaps\/([a-f0-9]{8})$/.exec(path);
     if (method === "GET" && recapMatch) {
       const recap = store.get(recapMatch[1] ?? "");
       if (!recap) throw new HttpError(404, "No such recap");
+      if (url.searchParams.has("watching")) viewed(recap.id);
       const view: RecapView = { ...recap, status: overallStatus(recap, preparing.has(recap.id)) };
       return sendJson(res, 200, view);
     }

@@ -75,7 +75,20 @@ export interface PullRequest {
 
 export type RecapScope =
   | { kind: "changes"; from: string; requests: string[] }
-  | { kind: "focus"; text: string; prs: PullRequest[]; run: string | null };
+  | { kind: "focus"; text: string; prs: PullRequest[]; run: string | null }
+  | { kind: "items"; kept: string[]; left: string[]; since: boolean };
+
+export interface EarlierRecap {
+  id: string;
+  createdAt: string;
+}
+
+export interface Choice {
+  ticked: number[];
+  earlier: number[];
+  until: string;
+  done: boolean;
+}
 
 export function runPullRequest(scope: RecapScope | null | undefined): PullRequest | null {
   if (!scope || scope.kind !== "focus" || scope.run === null) return null;
@@ -83,6 +96,10 @@ export function runPullRequest(scope: RecapScope | null | undefined): PullReques
 }
 
 export function scopeLabel(scope: RecapScope | null | undefined): string | null {
+  if (scope?.kind === "items") {
+    const count = `${scope.kept.length} of ${scope.kept.length + scope.left.length} items`;
+    return scope.since ? `Since the last recap: ${count}` : `Chosen: ${count}`;
+  }
   if (!scope || scope.kind !== "focus") return null;
   const [only] = scope.prs;
   if (only && scope.prs.length === 1) return `Pull request #${only.number}${only.title ? `: ${only.title}` : ""}`;
@@ -128,6 +145,8 @@ export interface Recap {
   failures: Failure[];
   timeline: Timeline | null;
   scope?: RecapScope | null;
+  earlier?: EarlierRecap | null;
+  choice?: Choice | null;
   workdir?: string | null;
   narration?: Narration | null;
   bridge?: RecapBridge | null;
