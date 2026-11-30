@@ -49,10 +49,33 @@ export interface Product {
   ownerChecked: boolean;
 }
 
-export interface RecapScope {
-  kind: "changes";
-  from: string;
-  requests: string[];
+export interface PullRequest {
+  url: string;
+  owner: string;
+  repo: string;
+  number: number;
+  title: string;
+  body: string;
+  base: string;
+  head: string;
+  headSha: string;
+  files: string[];
+  diff: string;
+  diffCut: boolean;
+}
+
+export type RecapScope =
+  | { kind: "changes"; from: string; requests: string[] }
+  | { kind: "focus"; text: string; pr: PullRequest | null };
+
+export function scopeLabel(scope: RecapScope | null | undefined): string | null {
+  if (!scope || scope.kind !== "focus") return null;
+  if (scope.pr) return `Pull request #${scope.pr.number}${scope.pr.title ? `: ${scope.pr.title}` : ""}`;
+  return `Focus: ${scope.text}`;
+}
+
+export function productDir(recap: Pick<Recap, "session" | "workdir">): string {
+  return recap.workdir ?? recap.session.cwd;
 }
 
 export interface NarrationClip {
@@ -86,6 +109,7 @@ export interface Recap {
   failures: Failure[];
   timeline: Timeline | null;
   scope?: RecapScope | null;
+  workdir?: string | null;
   narration?: Narration | null;
   bridge?: RecapBridge | null;
   guide?: RecapGuide | null;
@@ -101,6 +125,7 @@ export interface RecapSummary {
   agent: string;
   cwd: string;
   title: string | null;
+  focus: string | null;
   status: RecapStatus;
   durationMs: number | null;
   stage: { name: string; index: number; total: number } | null;

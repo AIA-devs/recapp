@@ -18,6 +18,7 @@ import { closeAllLive, registerLiveRoutes } from "./live/index.js";
 import { runPipeline, stages } from "./pipeline/index.js";
 import { narrationRoutes } from "./pipeline/narration-route.js";
 import type { Recap, RecapOptions, RecapScope, RecapStatus, RecapSummary, RecapView } from "./recap.js";
+import { focusScopeFrom, scopeLabel } from "./pr.js";
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
 import { LIBRARY_URL } from "./player/visual.js";
@@ -88,6 +89,14 @@ export function optionalFlag(value: unknown, name: string): boolean {
   return value;
 }
 
+export function scopeFrom(body: unknown): RecapScope | null {
+  try {
+    return focusScopeFrom((body as { scope?: unknown } | null)?.scope);
+  } catch (error) {
+    throw new HttpError(400, error instanceof Error ? error.message : String(error));
+  }
+}
+
 async function sessionFrom(body: unknown): Promise<SessionRef> {
   const raw = (body as { session?: Record<string, unknown> } | null)?.session;
   if (typeof raw !== "object" || raw === null) throw new HttpError(400, 'The request needs a "session"');
@@ -127,6 +136,7 @@ function summary(recap: Recap, running: boolean): RecapSummary {
     agent: recap.session.agent,
     cwd: recap.session.cwd,
     title: recap.brief?.title ?? null,
+    focus: scopeLabel(recap.scope),
     status: overallStatus(recap, running),
     durationMs: recap.timeline?.duration ?? null,
     stage: stage ? { name: stage.name, index: index + 1, total: recap.stages.length } : null,
@@ -201,7 +211,7 @@ export async function serve(): Promise<void> {
       const body = await readJson(req);
       const session = await sessionFrom(body);
       const options = optionsFrom(body);
-      const recap = await begin(session, options);
+      const recap = await begin(session, options, scopeFrom(body));
       return sendJson(res, 201, { id: recap.id, url: access.link(`${baseUrl}/r/${recap.id}`) });
     }
 

@@ -56,6 +56,13 @@ and open a new shell. `/recapp` works without it.
 3. The page shows the preparation as it goes. A normal thread takes a couple of minutes; a long night of work can take ten or more.
 4. Press play.
 
+Write something after `/recapp` to recap only part of the thread:
+
+- `/recapp https://github.com/you/app/pull/12 make a recap for this PR` covers only that pull request, with the thread as the context for why. RECAPP reads it from GitHub; for a private repository it needs `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth login`. When the show needs the product on screen, RECAPP checks the pull request's code out into a folder of its own and starts it from there, so your checkout is not touched.
+- `/recapp only the microphone popover` covers only that feature or part of the work.
+
+Work with nothing to click, such as logic or an algorithm, is explained with diagrams, and nothing is started.
+
 | Key | Does |
 | --- | --- |
 | Space | Play and pause |

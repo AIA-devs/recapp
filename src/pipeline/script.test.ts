@@ -75,7 +75,7 @@ test("asks for prose in the chosen language and keeps what must work as it is", 
 
 test("offers the catalog's templates for work with nothing to click, and keeps diagrams without it", () => {
   const templates = [{ name: "flow", summary: "Use for a system of services and what travels between them." }];
-  const offered = prompt(null, run("web_app"), false, templates);
+  const offered = prompt(null, run("web_app"), null, templates);
   assert.match(offered, /<templates>\n- flow: Use for a system of services and what travels between them\.\n<\/templates>/);
   assert.match(offered, /put the name of a template from this list in "template"/);
   assert.match(offered, /at most 3 in the show/);
@@ -85,7 +85,7 @@ test("offers the catalog's templates for work with nothing to click, and keeps d
   assert.doesNotMatch(plain, /<templates>/);
   assert.match(plain, /set "visual" to a mermaid diagram/);
   assert.match(plain, /Leave "template" as an empty string\./);
-  assert.match(prompt(null, run("library", ""), false, templates), /where it helps, a visual\./);
+  assert.match(prompt(null, run("library", ""), null, templates), /where it helps, a visual\./);
 });
 
 test("keeps the show as written, without show beats before there is a visual", () => {

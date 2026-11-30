@@ -9,7 +9,7 @@ import { limitForCopy } from "../embed/limits.js";
 import { manyPorts } from "../embed/ports.js";
 import { GUARDED_LAUNCH } from "../guard.js";
 import type { Beat } from "../presentation.js";
-import type { Recap } from "../recap.js";
+import { productDir, type Recap } from "../recap.js";
 import { PageHung, STEP_LIMIT_MS, within } from "../recorder.js";
 import { IdleTimer } from "./idle.js";
 import { placeOf, replaySteps } from "./replay.js";
@@ -313,7 +313,7 @@ export class LiveSession {
       const starter = this.embed;
       if (!starter) throw new Error(NO_PROXY);
       const plan = await this.launch(recap, recap.product?.port ?? null);
-      app = await startApp(plan, recap.session.cwd, join(this.dir, "live.log"));
+      app = await startApp(plan, productDir(recap), join(this.dir, "live.log"));
       embed = await starter(app.url, () => this.idle.touch()).catch((error: unknown) => {
         throw new Error(`The product could not be put in a frame: ${messageOf(error)}`);
       });
@@ -362,10 +362,10 @@ export class LiveSession {
     let note: string | null = null;
     try {
       await run.app.stop();
-      await runReset(command, recap.session.cwd, join(this.dir, "live.log")).catch((error: unknown) => {
+      await runReset(command, productDir(recap), join(this.dir, "live.log")).catch((error: unknown) => {
         note = `${unchanged}: ${messageOf(error).replace(/[.\s]+$/, "")}.`;
       });
-      const app = await startApp(await this.launch(recap, port), recap.session.cwd, join(this.dir, "live.log"));
+      const app = await startApp(await this.launch(recap, port), productDir(recap), join(this.dir, "live.log"));
       if (this.running !== run) {
         await app.stop();
         throw new Error("The live page was put to sleep");

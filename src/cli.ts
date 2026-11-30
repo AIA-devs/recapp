@@ -7,13 +7,17 @@ import { parseArgs } from "node:util";
 import { agentNames, detectSession } from "./agents/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonPort, recappHome, VERSION } from "./config.js";
+import { focusScope, github, scopeLabel } from "./pr.js";
 import { resetAllowed, withoutSessionVars } from "./env.js";
 
 const USAGE = `RECAPP ${VERSION}
 
 Usage:
-  recapp start [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset]
+  recapp start [--focus <text>] [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset]
       Prepare a recap of an agent thread. Run it from inside the thread, or pass --session.
+      --focus narrows the recap to part of the thread, in the person's words. When the text holds a GitHub pull request link,
+      the recap covers that pull request, read from GitHub (GH_TOKEN, GITHUB_TOKEN or gh auth login for a private one),
+      and the product is started from its code.
       --reset lets RECAPP run the project's own data reset command before it shows the product.
   recapp install [--project] [--cwd <dir>]
       Put the /recapp skill where Claude Code finds it: your skills folder, or with --project the project's .claude/skills.
@@ -77,6 +81,7 @@ async function start(args: string[]): Promise<void> {
   const { values } = parseArgs({
     args,
     options: {
+      focus: { type: "string" },
       session: { type: "string" },
       agent: { type: "string" },
       cwd: { type: "string" },
@@ -95,15 +100,17 @@ async function start(args: string[]): Promise<void> {
       `RECAPP could not tell which thread to recap. Run it from inside an agent thread, or pass --session <id>.\nSupported agents: ${agentNames().join(", ")}`,
     );
   }
+  const scope = await focusScope(values.focus ?? "", github(cwd)).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
   await ensureProcess();
   const response = await fetch(localUrl("/api/recaps"), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ session, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null, reset: resetAllowed(values.reset, process.env) }),
+    body: JSON.stringify({ session, scope, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null, reset: resetAllowed(values.reset, process.env) }),
   });
   const body = (await response.json()) as { url?: string; error?: string };
   if (!response.ok || !body.url) fail(`RECAPP could not start the recap: ${body.error ?? response.statusText}`);
-  console.log(`RECAPP is preparing a recap of this thread.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
+  const label = scopeLabel(scope);
+  console.log(`RECAPP is preparing a recap of ${label ? `this thread, narrowed to ${label}` : "this thread"}.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
 }
 
 async function skill(args: string[], remove: boolean): Promise<void> {
