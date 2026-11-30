@@ -1,3 +1,6 @@
+import type { FigureHint } from "../figures/figure-index.js";
+import { requestsOf } from "../figures/request.js";
+import { figureRequestRule } from "../figures/rule.js";
 import { languageRule } from "../pipeline/language.js";
 import { MAX_NARRATION_CHARACTERS } from "../pipeline/narration.js";
 import { CHAT_PHASES, type Beat, type ChatPhase, type Point, type PointScene, type Presentation, type SceneVisual, type ShowAnswer, type Turn, type VisualEntry } from "../presentation.js";
@@ -43,6 +46,7 @@ export interface FillResult {
   dropped: Dropped[];
   asks: number;
   error: string | null;
+  figureRequests: unknown[];
 }
 
 export interface FillOptions {
@@ -50,6 +54,7 @@ export interface FillOptions {
   library: Library;
   wanted: Wanted[];
   language: string | null;
+  figures?: FigureHint[];
   onRepair?(points: number[], round: number): Promise<void>;
 }
 
@@ -94,7 +99,7 @@ function pointBlock(wanted: Wanted): string {
   return `<point number="${wanted.pointIndex + 1}" template="${wanted.template}" title="${oneLine(wanted.point.title).replace(/"/g, "'")}">\n${beats}\n</point>`;
 }
 
-export function fillPrompt(wanted: Wanted[], files: Map<string, string>, language: string | null): string {
+export function fillPrompt(wanted: Wanted[], files: Map<string, string>, language: string | null, figures: FigureHint[] = []): string {
   const templates = [...files.entries()].map(([name, file]) => `<template name="${name}">\n${file.trim()}\n</template>`).join("\n\n");
   return `Now fill in the animated visuals you asked for. RECAPP plays one step of each at its "show" beats, on the whole stage: from a "show" beat until the next "do" beat the visual takes the place of the page.
 
@@ -129,7 +134,9 @@ The steps can also move the view and draw the eye. Use each only where it helps 
 - Never move the view in every step: one or two camera moves, or one opening and its closing, are enough for a visual.
 For example, { "camera": ["form", "api"], "focus": ["api"] } zooms to two nodes and { "camera": "all" } goes back; { "open": "api", "send": [{ "path": ["validate", "limit"], "label": "request" }] } goes inside the node "api", whose "inside" holds "validate" and "limit", and { "open": null } comes back out.
 
-${languageRule(language)} The labels, titles and notes in the pictures are prose too.`;
+${languageRule(language)} The labels, titles and notes in the pictures are prose too.
+
+${figureRequestRule(figures)}`;
 }
 
 function issueLine(issue: Issue): string {
@@ -294,7 +301,13 @@ function message(error: unknown): string {
 }
 
 export async function fillVisuals(options: FillOptions): Promise<FillResult> {
-  const { ask, library, language } = options;
+  const { library, language } = options;
+  const figureRequests: unknown[] = [];
+  const ask: AskCopy = async (prompt) => {
+    const answer = await options.ask(prompt);
+    figureRequests.push(...requestsOf(answer));
+    return answer;
+  };
   const files = new Map<string, string>();
   const dropped: Dropped[] = [];
   const attempts: Attempt[] = [];
@@ -311,7 +324,7 @@ export async function fillVisuals(options: FillOptions): Promise<FillResult> {
   if (attempts.length > 0) {
     try {
       asks++;
-      absorb(await ask(fillPrompt(attempts.map((attempt) => attempt.wanted), files, language)), attempts, library);
+      absorb(await ask(fillPrompt(attempts.map((attempt) => attempt.wanted), files, language, options.figures)), attempts, library);
       for (let round = 1; round <= MAX_REPAIRS; round++) {
         const failing = attempts.filter((attempt) => attempt.issues.length > 0);
         if (failing.length === 0) break;
@@ -348,7 +361,7 @@ export async function fillVisuals(options: FillOptions): Promise<FillResult> {
     filled.push({ pointIndex: wanted.pointIndex, template: entry.template, scene: { visual, stepMs }, beats: entry.beats, repairs: attempt.repairs, warnings: attempt.warnings });
   }
   dropped.sort((a, b) => a.pointIndex - b.pointIndex);
-  return { filled, dropped, asks, error };
+  return { filled, dropped, asks, error, figureRequests };
 }
 
 export function applyFill(presentation: Presentation, result: FillResult): void {

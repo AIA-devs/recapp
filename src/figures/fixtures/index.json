@@ -1,0 +1,119 @@
+{
+  "graph-walk": {
+    "name": "Graph walk with frontier, taint and edge drill-down",
+    "summary": "A graph of entities (nodes) and links (edges, possibly many per pair) walked step by step: current node, queue, visited set, values written at nodes, failed links and a status spreading from them.",
+    "count": 1,
+    "firstSeen": "2026-11-30",
+    "lastSeen": "2026-11-30",
+    "recaps": [
+      "5fb53d0b"
+    ],
+    "fallbacks": {
+      "flow": 1
+    }
+  },
+  "anatomy": {
+    "name": "Anatomy of one composite object with a computed total and a decision",
+    "summary": "Open one object and show its parts side by side, each with a value and a status, the formula that combines them into a total, and the decision taken from that total.",
+    "count": 1,
+    "firstSeen": "2026-11-30",
+    "lastSeen": "2026-11-30",
+    "recaps": [
+      "5fb53d0b"
+    ],
+    "fallbacks": {
+      "flow": 1
+    }
+  },
+  "range": {
+    "name": "Distribution over a range with a cursor and drains",
+    "summary": "Bars of a quantity over a continuous range (ticks, buckets, price bands) with a current-position cursor, what lies on each side of it, and animated removal from one side.",
+    "count": 1,
+    "firstSeen": "2026-11-30",
+    "lastSeen": "2026-11-30",
+    "recaps": [
+      "5fb53d0b"
+    ],
+    "fallbacks": {
+      "table": 1
+    }
+  },
+  "threshold-rails": {
+    "name": "A value over iterations against entry/stay thresholds (hysteresis)",
+    "summary": "One value plotted per iteration against two horizontal rails (enter and stay), with the object's standing as a band, failed iterations as gaps, and before/after replay.",
+    "count": 1,
+    "firstSeen": "2026-11-30",
+    "lastSeen": "2026-11-30",
+    "recaps": [
+      "5fb53d0b"
+    ],
+    "fallbacks": {
+      "table": 1
+    }
+  },
+  "pass-timeline": {
+    "name": "Recurring passes on a time axis with state carried between them",
+    "summary": "Periodic jobs on a time axis (a daily full pass, 15-minute passes) and a state set carried from one run to the next, drawn as a band whose size changes per run.",
+    "count": 1,
+    "firstSeen": "2026-11-30",
+    "lastSeen": "2026-11-30",
+    "recaps": [
+      "5fb53d0b"
+    ],
+    "fallbacks": {
+      "flow": 1
+    }
+  },
+  "ruler": {
+    "name": "Two aligned scales (unit conversion) with a window and a gap",
+    "summary": "Two parallel rulers in different units (time and blocks), how a window computed in one maps to the other, and the gap that results.",
+    "count": 1,
+    "firstSeen": "2026-11-30",
+    "lastSeen": "2026-11-30",
+    "recaps": [
+      "5fb53d0b"
+    ],
+    "fallbacks": {
+      "none": 1
+    }
+  },
+  "formula": {
+    "name": "Formula revealed term by term with substituted values and units",
+    "summary": "A short derivation: the formula, then each value substituted at the sentence that says it, then the result with units; optionally two variants (before/after) side by side.",
+    "count": 1,
+    "firstSeen": "2026-11-30",
+    "lastSeen": "2026-11-30",
+    "recaps": [
+      "5fb53d0b"
+    ],
+    "fallbacks": {
+      "none": 1
+    }
+  },
+  "branch-map": {
+    "name": "Branches and commits relative to main, with status chips",
+    "summary": "A git-style lane picture: main and a few branches, commit dots with short labels, ahead/behind counts, and chips such as not pushed, merged, superseded, abandoned.",
+    "count": 1,
+    "firstSeen": "2026-11-30",
+    "lastSeen": "2026-11-30",
+    "recaps": [
+      "5fb53d0b"
+    ],
+    "fallbacks": {
+      "none": 1
+    }
+  },
+  "status-board": {
+    "name": "Checklist / status board with confidence chips",
+    "summary": "Open items as a list with state (done, waiting for decision, unknown, abandoned), the evidence behind each and how sure the agent is.",
+    "count": 1,
+    "firstSeen": "2026-11-30",
+    "lastSeen": "2026-11-30",
+    "recaps": [
+      "5fb53d0b"
+    ],
+    "fallbacks": {
+      "none": 1
+    }
+  }
+}

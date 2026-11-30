@@ -53,6 +53,7 @@ What is being built next, and in what order, is in [docs/PLAN.md](PLAN.md).
 | `recapp start` | Prepare a recap of the thread it is run from. `--session <id>` picks another thread, `--model` and `--language` set how the brief is written. `--reset` lets RECAPP run the project's own data reset command before it shows the product. |
 | `recapp status` | List recaps and where they stand. |
 | `recapp narrate <id>` | Add or redo the spoken narration of a recap prepared earlier, in the voice chosen now, and rebuild its timeline. Nothing else in the recap changes. |
+| `recapp figures` | List the figure requests collected while recaps were prepared, most requested first, with the last time each was seen and the templates drawn instead. `--export <dir>` copies the folder (`<slug>.md`, `<slug>.json` and `index.json`) into `<dir>` to send to the visuals library. |
 | `recapp serve` | Run the RECAPP process in the foreground. |
 | `recapp stop` | Stop the RECAPP process. |
 
@@ -63,6 +64,7 @@ What is being built next, and in what order, is in [docs/PLAN.md](PLAN.md).
 | `RECAPP_PORT` | `4821` | Port of the local process. |
 | `RECAPP_HOST` | `127.0.0.1` | Address it listens on. Starting recaps and stopping the process are accepted from the same machine only. |
 | `RECAPP_HOME` | `~/.recapp` | Where recaps and the log are kept. |
+| `RECAPP_FIGURE_REQUESTS_DIR` | `$RECAPP_HOME/figure-requests` | Where figure requests are kept: when the best template loses something the narration relies on, the copy may describe the missing figure in the same call that writes the show or fills a visual (at most 5 a recap, no extra call), and RECAPP keeps one `<slug>.md` and `<slug>.json` for each figure, with a "Seen in" entry for every recap that asked, and an `index.json`. A request never changes how a visual is drawn, and one that cannot be saved only shows in the stage note. |
 | `RECAPP_MODEL` | the agent's default | Model the copy of the thread runs on. |
 | `RECAPP_ALLOW_RESET` | not set | Set to `1` where `recapp start` is run to allow the data reset for that recap, the same as `--reset`. The local process itself never reads it. |
 | `RECAPP_LIVE_IDLE_MS` | `600000` | How long the live page of a recap may go unused before its product, its proxy and any page RECAPP opened for the copy are stopped. |

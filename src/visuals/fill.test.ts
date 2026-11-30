@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { recordFigureRequests } from "../figures/collect.js";
+import { figureRequestRule } from "../figures/rule.js";
+import { rawRequest } from "../figures/testing.js";
 import type { Beat, Point, Presentation, ShowAnswer, VisualEntry } from "../presentation.js";
 import { applyFill, beatIssues, fillNote, keptBeats, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, normalBeat, repairPrompt, selectWanted, type Wanted } from "./fill.js";
 import { LIBRARY_ROOT, openLibrary, type Library } from "./library.js";
@@ -258,4 +262,63 @@ test("a visual that loses a do beat is sent back, and the original do beats are 
   const result = await fillVisuals({ ask: copy.ask, library: await library(), wanted: wantedOf(presentation, 0), language: null });
   assert.match(copy.prompts[1] ?? "", /The do beats changed: there are 0 instead of 1/);
   assert.deepEqual(result.filled[0]?.beats, [open, ...drawn]);
+});
+
+async function recorded(raws: unknown[], taken = new Set<string>()): Promise<{ note: string; slugs: string[] }> {
+  const dir = await mkdtemp(join(tmpdir(), "recapp-fill-figures-"));
+  try {
+    const note = await recordFigureRequests(raws, "0123abcd", taken, dir, "2026-11-30");
+    return { note, slugs: (await readdir(dir)).filter((name) => name.endsWith(".md")).map((name) => name.replace(/\.md$/, "")).sort() };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+test("figure requests in the answers of the copy are collected with the answer and its repairs, and change nothing about the visuals", async () => {
+  const presentation: Presentation = { points: [point("Limit", "flow"), point("Store", "flow")] };
+  const wanted = async () => ({ library: await library(), wanted: wantedOf(presentation, 0, 1), language: null });
+  const without = await fillVisuals({ ask: new FakeCopy([answer(entry(1), entry(2))]).ask, ...(await wanted()) });
+  assert.deepEqual(without.figureRequests, []);
+  assert.deepEqual(await recorded(without.figureRequests), { note: "", slugs: [] });
+  const request = (slug: string, change: Record<string, unknown> = {}) => rawRequest(slug, change);
+  const one = await fillVisuals({ ask: new FakeCopy([{ ...answer(entry(1), entry(2)), figureRequests: [request("range")] }]).ask, ...(await wanted()) });
+  assert.deepEqual(await recorded(one.figureRequests), { note: "1 figure request (range)", slugs: ["range"] });
+  const six = await fillVisuals({ ask: new FakeCopy([{ ...answer(entry(1), entry(2)), figureRequests: ["a", "b", "c", "d", "e", "f"].map((slug) => request(slug)) }]).ask, ...(await wanted()) });
+  assert.equal(six.figureRequests.length, 6);
+  assert.deepEqual(await recorded(six.figureRequests), { note: '5 figure requests (a, b, c, d, e); figure request "f" was dropped: a recap keeps at most 5', slugs: ["a", "b", "c", "d", "e"] });
+  const invalid = await fillVisuals({ ask: new FakeCopy([{ ...answer(entry(1), entry(2)), figureRequests: [request("range"), request("flow-map", { fallbackUsed: undefined }), request("Bad Slug"), request("tall", { summary: "x".repeat(201) })] }]).ask, ...(await wanted()) });
+  assert.deepEqual(await recorded(invalid.figureRequests), {
+    note: '1 figure request (range); figure request "flow-map" was dropped: "fallbackUsed" is missing; figure request "Bad Slug" was dropped: "slug" must be lowercase letters, digits and dashes, starting with a letter; figure request "tall" was dropped: "summary" has 201 characters, at most 200 are allowed',
+    slugs: ["range"],
+  });
+  for (const result of [one, six, invalid]) {
+    assert.deepEqual(result.filled.map((filled) => filled.pointIndex), [0, 1]);
+    assert.deepEqual([result.dropped, result.asks, result.error], [[], 1, null]);
+  }
+  const broken = entry(1, { steps: [{ focus: ["limt"] }, ...steps.slice(1)] });
+  const repaired = await fillVisuals({
+    ask: new FakeCopy([{ ...answer(broken), figureRequests: [request("range")] }, { ...answer(entry(1)), figureRequests: [request("range"), request("anatomy", { priority: 1 })] }]).ask,
+    library: await library(),
+    wanted: wantedOf(presentation, 0),
+    language: null,
+  });
+  assert.equal(repaired.asks, 2);
+  assert.equal(repaired.figureRequests.length, 3);
+  assert.deepEqual(await recorded(repaired.figureRequests), { note: "2 figure requests (range, anatomy)", slugs: ["anatomy", "range"] });
+  const failed = await fillVisuals({ ask: new FakeCopy([new Error("The copy is gone")]).ask, ...(await wanted()) });
+  assert.deepEqual([failed.figureRequests, failed.error], [[], "The copy is gone"]);
+});
+
+test("the fill prompt grows only by the figure request rule and the list of figures already asked for", async () => {
+  const file = await readFile(join(LIBRARY_ROOT, "catalog", "flow.json"), "utf8");
+  const presentation: Presentation = { points: [point("Limit", "flow", [say("First")])] };
+  const figures = Array.from({ length: 50 }, (_, number) => ({ slug: `figure-${number}`, summary: `Figure number ${number}, ${"drawn with many words ".repeat(12)}` }));
+  const plain = fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), "Russian");
+  const listed = fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), "Russian", figures);
+  assert.ok(plain.endsWith(` The labels, titles and notes in the pictures are prose too.\n\n${figureRequestRule([])}`));
+  assert.ok(listed.endsWith(`\n\n${figureRequestRule(figures)}`));
+  assert.equal(listed.length - plain.length, figureRequestRule(figures).length - figureRequestRule([]).length);
+  assert.ok(listed.length - plain.length <= 50 * 140);
+  assert.equal(listed.split("\n").filter((line) => line.startsWith("- figure-")).length, 50);
+  assert.match(listed, /\n- figure-0: Figure number 0, drawn with many words/);
 });

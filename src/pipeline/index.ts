@@ -1,5 +1,6 @@
 import type { AgentAdapter } from "../agents/types.js";
 import type { RunningApp } from "../app.js";
+import type { FigureKeys } from "../figures/collect.js";
 import type { Recap } from "../recap.js";
 import { app } from "./app.js";
 import { brief } from "./brief.js";
@@ -11,6 +12,7 @@ import { visuals } from "./visuals.js";
 export interface Runtime {
   dir: string;
   app: RunningApp | null;
+  figures?: FigureKeys;
 }
 
 export interface StageContext {

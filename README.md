@@ -94,6 +94,7 @@ The browser lets a page use the microphone only on `localhost` or https. If RECA
 | `recapp start` | Recap the thread it is run from; this is what `/recapp` runs |
 | `recapp status` | List your recaps |
 | `recapp narrate <id>` | Add or redo the voice of a recap |
+| `recapp figures` | List the figures the model asked the visuals library for (`--export <dir>` copies them) |
 | `recapp stop` | Stop the RECAPP process |
 
 ## Good to know

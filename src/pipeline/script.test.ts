@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Beat, Presentation } from "../presentation.js";
+import { figureRequestRule } from "../figures/rule.js";
 import type { Brief } from "../recap.js";
 import { languageRule } from "./language.js";
 import { prompt, showMode, withoutBrowserBeats, writtenShow } from "./script.js";
@@ -103,4 +104,22 @@ test("keeps the show as written, without show beats before there is a visual", (
   });
   assert.deepEqual(written.points[0]?.beats, [say("Posting is limited."), act]);
   assert.equal(written.points[0]?.template, "flow");
+});
+
+test("the show prompt grows only by the figure request rule and the list of figures already asked for", () => {
+  const templates = [{ name: "flow", summary: "Use for a system of services and what travels between them." }];
+  const figures = Array.from({ length: 50 }, (_, number) => ({ slug: `figure-${number}`, summary: `Figure number ${number}, ${"drawn with many words ".repeat(12)}` }));
+  for (const kind of ["web_app", "library"] as const) {
+    const plain = prompt(null, run(kind), false, templates);
+    const listed = prompt(null, run(kind), false, templates, figures);
+    assert.ok(plain.endsWith(`\n\n${figureRequestRule([])}`));
+    assert.ok(listed.endsWith(`\n\n${figureRequestRule(figures)}`));
+    assert.equal(listed.slice(0, plain.length - figureRequestRule([]).length), plain.slice(0, plain.length - figureRequestRule([]).length));
+    assert.equal(listed.length - plain.length, figureRequestRule(figures).length - figureRequestRule([]).length);
+    assert.ok(listed.length - plain.length <= 50 * 140);
+    assert.ok(figureRequestRule([]).length < 1200);
+  }
+  const last = prompt(null, run("web_app"), false, templates, figures).split("\n").at(-1) ?? "";
+  assert.match(last, /^- figure-49: Figure number 49, drawn with many words .*…$/);
+  assert.equal(last.length, "- figure-49: ".length + 120);
 });

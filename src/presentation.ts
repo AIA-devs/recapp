@@ -1,3 +1,4 @@
+import { FIGURE_REQUEST_SCHEMA } from "./figures/request.js";
 import { ACTION_REST_MS, actionLength } from "./player/pace.js";
 import type { Scrolls } from "./player/scroll.js";
 import type { StagedQuestion } from "./staged.js";
@@ -297,6 +298,7 @@ export interface ShowAnswer {
   points: Point[];
   visuals: VisualEntry[];
   hands?: Hands;
+  figureRequests?: unknown[];
 }
 
 export const SHOW_SCHEMA = {
@@ -339,6 +341,7 @@ export const SHOW_SCHEMA = {
         },
       },
     },
+    figureRequests: { type: "array", items: FIGURE_REQUEST_SCHEMA },
   },
 } as const;
 
