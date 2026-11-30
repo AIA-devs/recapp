@@ -1,0 +1,80 @@
+{
+  "template": "range",
+  "data": {
+    "title": "A pool with no liquidity at its price still holds tokens",
+    "summary": "The price sits in a gap between ranges, so the active liquidity is zero; the largest swap each way shows what the pool really holds.",
+    "illustrative": true,
+    "plot": {
+      "id": "ticks",
+      "label": "Liquidity by price range",
+      "note": "Liquidity of the positions of one pool, summed per range of price ticks.",
+      "axis": { "label": "price tick", "from": -120, "to": 120 },
+      "quantity": { "label": "liquidity" },
+      "bands": [
+        { "id": "b1", "from": -120, "to": -90, "value": 1.4 },
+        { "id": "b2", "from": -90, "to": -60, "value": 2.6 },
+        { "id": "b3", "from": -60, "to": -30, "value": 3.8 },
+        { "id": "b4", "from": -30, "to": -10, "value": 1.2 },
+        { "id": "b5", "from": 20, "to": 45, "value": 0.9 },
+        { "id": "b6", "from": 45, "to": 70, "value": 2.2 },
+        { "id": "b7", "from": 70, "to": 90, "value": 3.1 },
+        { "id": "b8", "from": 90, "to": 120, "value": 1.0 }
+      ],
+      "cursor": { "at": -20, "label": "current price" },
+      "sides": { "below": "holds token1", "above": "holds token0" },
+      "active": "active liquidity"
+    },
+    "tiles": [
+      { "id": "t0", "label": "token0 out", "value": 41.7, "unit": "token0", "hidden": true, "note": "What the largest swap that sells token1 into the pool takes out." },
+      { "id": "t1", "label": "token1 out", "value": 12.9, "unit": "token1", "hidden": true, "note": "What the largest swap that sells token0 into the pool takes out." },
+      { "id": "sum0", "label": "token0 by ticks", "value": 41.703, "unit": "token0", "hidden": true, "note": "Token0 summed over the ranges above the price, from the ticks." }
+    ],
+    "comparisons": [
+      { "id": "match0", "label": "matches the tick sum", "a": "t0", "b": "sum0", "within": 0.01, "hidden": true }
+    ],
+    "ghosts": [
+      { "id": "frozen", "of": "t0", "label": "row frozen", "sublabel": "value from August", "hidden": true }
+    ]
+  },
+  "steps": [
+    {
+      "say": "In this kind of pool, liquidity sits in price ranges. The price is inside one of them, and that range's liquidity is what a swap meets first."
+    },
+    {
+      "say": "When the price moves past the last range below it, it sits in a gap, and the liquidity active at the price is zero.",
+      "cursor": 5
+    },
+    {
+      "part": "Before",
+      "say": "The old reader saw zero liquidity at the price, treated the pool as a failed read, and left its row at its value from August.",
+      "set": { "ticks": { "badge": "frozen" } }
+    },
+    {
+      "part": "After",
+      "say": "Now the reader asks for the largest swap in each direction. One takes out all the token0 above the price: forty-one point seven.",
+      "set": { "ticks": { "badge": null } },
+      "show": ["t0"],
+      "drain": { "above": "t0" }
+    },
+    {
+      "say": "The other takes out the token1 below it: twelve point nine.",
+      "show": ["t1"],
+      "drain": { "below": "t1" }
+    },
+    {
+      "say": "The token0 it took out matches the sum over the ranges within a hundredth of a percent.",
+      "show": ["sum0", "match0"],
+      "focus": ["t0", "sum0", "match0"]
+    },
+    {
+      "say": "Without this, the row would still show its value from August.",
+      "show": ["frozen"],
+      "focus": ["t0", "frozen"]
+    },
+    {
+      "say": "These two amounts are the pool's reserves now, written on every pass.",
+      "hide": ["frozen"],
+      "focus": ["t0", "t1"]
+    }
+  ]
+}

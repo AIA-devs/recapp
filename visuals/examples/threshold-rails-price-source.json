@@ -1,0 +1,67 @@
+{
+  "template": "threshold-rails",
+  "data": {
+    "title": "One failed read no longer costs a price source its standing",
+    "summary": "A pool qualifies as a price source at $100k of known-side liquidity and stays one at $50k; a failed read used to reset that, so the next pass judged it as new.",
+    "illustrative": true,
+    "x": { "label": "pass" },
+    "y": { "label": "known-side liquidity", "unit": "k$" },
+    "better": "higher",
+    "rails": [
+      { "id": "enter", "role": "enter", "label": "enter", "value": 100, "note": "A pool that was not a source needs this much on its known side." },
+      { "id": "stay", "role": "stay", "label": "stay", "value": 50, "note": "A pool that qualified on the pass before needs this much." }
+    ],
+    "standing": { "in": "source", "out": "not a source", "start": "out" },
+    "carry": false,
+    "iterations": [
+      { "id": "n0", "label": "N", "value": 130 },
+      { "id": "n1", "label": "N+1", "failed": "read failed" },
+      { "id": "n2", "label": "N+2", "value": 72 },
+      { "id": "n3", "label": "N+3", "value": 81 }
+    ],
+    "ghosts": [
+      { "id": "lost", "of": "n2", "label": "token unpriced", "sublabel": "its pools written down", "hidden": true }
+    ]
+  },
+  "steps": [
+    {
+      "say": "A pool can price a token only while its known side is deep enough: a hundred thousand dollars to become a price source, fifty thousand to stay one.",
+      "focus": ["enter", "stay"]
+    },
+    {
+      "part": "Before",
+      "say": "On pass N its known side holds a hundred and thirty thousand, so it becomes a source.",
+      "upto": "n0"
+    },
+    {
+      "say": "On the next pass, reading the pool fails. The old code dropped its standing with the failed read.",
+      "upto": "n1"
+    },
+    {
+      "say": "So on pass N plus two it was judged as a new source: seventy-two thousand is under a hundred thousand, and the token lost its price.",
+      "upto": "n2",
+      "set": { "n2": { "badge": "unpriced" } }
+    },
+    {
+      "part": "After",
+      "say": "The fix keeps the standing through a failed read.",
+      "carry": true,
+      "upto": "n0",
+      "set": { "n2": { "badge": null } }
+    },
+    {
+      "say": "So pass N plus two is judged against fifty thousand, and seventy-two thousand keeps the token priced.",
+      "upto": "n2"
+    },
+    {
+      "say": "Before the fix, this is where the token lost its price and its pools were written down.",
+      "show": ["lost"],
+      "focus": ["n2", "lost"]
+    },
+    {
+      "say": "On the next pass it is still a source, at eighty-one thousand.",
+      "hide": ["lost"],
+      "upto": "end"
+    }
+  ]
+}
