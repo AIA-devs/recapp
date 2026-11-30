@@ -580,6 +580,7 @@ T0 = 0, T1 = 0. `rollback` already has the result `partly`; `check` makes it `do
 | 11 Limits | 15.12, the size estimate in 15.8 |
 | 12 Validation errors | 15.14 |
 | 13 Rows that open and close | None |
+| 14 A camera that follows objects that move | None |
 
 ### 15.17 Catalog summary
 

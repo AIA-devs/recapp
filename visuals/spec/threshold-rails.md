@@ -1,6 +1,6 @@
 # Template `threshold-rails`
 
-Template file for `visuals/SPEC.md` version 0.31, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file; "chart section 10" is a section of `visuals/spec/chart.md`. Examples: `visuals/examples/threshold-rails-price-source.json`, `visuals/examples/threshold-rails-canary-rollout.json`. Asked for by the figure request `threshold-rails` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.4).
+Template file for `visuals/SPEC.md` version 0.32, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file; "chart section 10" is a section of `visuals/spec/chart.md`. Examples: `visuals/examples/threshold-rails-price-source.json`, `visuals/examples/threshold-rails-canary-rollout.json`. Asked for by the figure request `threshold-rails` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.4).
 
 ## 1. What it is for
 
@@ -70,8 +70,7 @@ The parts that are the same are taken from `chart` by reference: the value axis 
 | `better` | no | `"higher"` (default): a value meets a rail when it is at or above it; `"lower"`: at or below it |
 | `standing` | no | `{ "in", "out", "start" }`: the words for qualified and not qualified, at most 16 characters each, defaults `in` and `out`; and the standing before the first iteration, `"in"` or `"out"` (default `"out"`) |
 | `carry` | no | What a failed iteration does to the standing at step −1: `false` (default), it resets it to out; `true`, the standing carries over unchanged |
-| `ghosts` | no | Section 3 |
-| `illustrative` | no | Section 3 |
+| `ghosts` | no | The ghosts of SPEC 3.11 (section 3). Default `[]` |
 
 **Iteration**: the common fields of 3.2 except `hidden`, plus exactly one of:
 
@@ -97,39 +96,15 @@ The standing before the first iteration is `standing.start`; before any other, t
 
 ## 3. Illustrative scenes and ghosts
 
-These rules are written in the same words in `visuals/spec/anatomy.md`, `range.md` and `threshold-rails.md`; `formula.md` takes the first of them only. A change to one is made to all of them (request R1, section 16).
+`illustrative` is the scene field that SPEC section 4 gives every template: the runtime draws the chip, the selection says so, and the size budget counts it (SPEC 3.9, sections 10 and 13).
 
-**`illustrative`** (scene field, boolean, default `false`). `true` says that the data of the scene were made up to show how something works, not taken from the work being explained: an example graph, example amounts, example iterations. Real names may still label real things. A scene with `illustrative: true`:
-
-- draws a chip with the word `example` at the top-right corner of the picture, in the band where the step title is drawn: a pill outlined in the middle tone, its text in the middle tone, at the size of a badge (SPEC section 13). The chip belongs to the frame of the picture, as the step title does: the camera neither moves nor scales it, focus never dims it, and it is drawn at every step, step −1 included, without an action. It is not an object: it cannot be selected or pointed at and is not a Tab stop. The step title ends at least one label size left of the chip, and wraps where it must, so neither covers the other;
-- adds the item field `illustrative: true` to every item of the selection payload; in a scene without it the field is absent;
-- adds one sentence to `text`, right after its first line: `This picture is marked as an example: its names and numbers show how it works and were not measured.`;
-- for the size budget, counts the step title term T as at least 2.9, and the picture as at least 0.55 × the characters of the longest step `title` + 6.25 + 6.2 wide: the chip is 0.55 × 7 + 1.2 = 5.05 wide and stands 1.2 from the title.
-
-`illustrative` is a field of the whole scene. Where this template is a panel of a composition or the inside of a node, the panel or the inside does not take it: the scene's own template draws the one chip for the whole picture (request R1).
-
-**Ghosts** (scene field `ghosts`, array, default `[]`). A ghost is what would have happened otherwise: the outcome without the rule, before the fix, or had a reading gone the other way. A step shows it next to the real outcome while the narration says it, and a later step clears it.
-
-A ghost has the common fields of 3.2 except `change` and `ref`, plus:
-
-| Field | Required | Meaning |
-|---|---|---|
-| `of` | yes | The id of the object the ghost stands beside: in this template an iteration |
-| `sublabel` | no | The consequence, one short line: `drops out of routing` |
-| `hidden` | yes, and `true` | A ghost is drawn only from the step that names it in `show` until a step names it in `hide` |
-
-- **Object type** `ghost`. `label` required. It may be named in `show` and `hide`. `set` accepts `label` and `sublabel`. `focus`, `pulse`, `callout` and `camera` accept it. `mark` does not: a ghost is not something the work did (3.10 point 9). Tab order: last, in `ghosts` order. Item type `ghost`, extra field `of`; relation `beside` its `of` object. Text: `Ghost "written as $0" (id zero), "drops out of routing", beside <type word> "<label>": what would have happened otherwise, not what happened.`
-- **Look.** A ghost is not a body of SPEC section 13 and has its own places: an outline of long dashes in the middle tone mixed 50 % into the paper, no fill, the word `otherwise` small in the middle tone above its label, then its label and sublabel in italics in the middle tone. It never takes the accent. It has no status, badge or mark, so its dashes are never read as a mark: a body marked removed has a dashed outline but an upright label struck through, and never the word `otherwise`. Selection, hover, keyboard focus and pointing are drawn outside its outline, as for a body; a pulse grows from its outline.
-- **Place.** Beside its `of` object, on the side section 8 gives, reserved from step −1 (3.7). One ghost per object: two ghosts with the same `of` are refused.
-- **Time.** A ghost comes and goes with the common `appear` and `disappear` of 3.8: a linear fade of 800 ms at T0.
-
-In this template a ghost is drawn only while its iteration is plotted (section 7).
+This template takes the ghosts of SPEC 3.11. A ghost's `of` is an iteration; it stands above the plot area on its iteration's column (section 8), and is drawn only while its iteration is plotted (section 7).
 
 ## 4. Object types (SPEC 3.10 point 1)
 
 | | iteration | rail | ghost |
 |---|---|---|---|
-| Fields | 3.2 except `hidden`, plus `value` or `failed` | 3.2 plus `role`, `value` | Section 3 |
+| Fields | 3.2 except `hidden`, plus `value` or `failed` | 3.2 plus `role`, `value` | SPEC 3.11 |
 | `label` | required | required | required |
 | `hidden`, and named in `show` and `hide` | no: the cursor plots it (section 6) | the stay rail only | yes, and must start hidden |
 | `set` patch keys | `badge`, `label`; no `status`: its verdict and standing are derived | `badge`, `label` | `label`, `sublabel` |
@@ -145,7 +120,7 @@ Extra item fields and relations are in section 10.
 
 - **Lines.** None. A rail is drawn across the plot but has no ends, like a threshold of `chart`, and is not a line in the sense of 3.10 point 2.
 - **Containers.** None. An iteration is drawn as one column: its point or gap, its value label, the segment of its applied rail, its cell of the standing band and its axis label are all part of it and dim with it.
-- **Never dimmed** (3.10 point 5): the axes, their ticks and labels, the cursor, the word `standing` before the band, and the `example` chip. The line between two neighbouring points is bright when both points are, as focus rule 4 says for an edge, and dimmed otherwise. A rail is dimmed with its own focus; the segment of it that an iteration highlights dims with that iteration.
+- **Never dimmed** (3.10 point 5): the axes, their ticks and labels, the cursor, and the word `standing` before the band. The line between two neighbouring points is bright when both points are, as focus rule 4 says for an edge, and dimmed otherwise. A rail is dimmed with its own focus; the segment of it that an iteration highlights dims with that iteration.
 
 ## 6. Step fields (SPEC 3.10 point 4)
 
@@ -189,9 +164,9 @@ References follow 3.6. `set` and `mark` may name an iteration that is not plotte
 - **The plot area** is the wider of n × C, n the number of iterations, and 40.
 - **The value tick column** is the widest of 0.6 × the characters of the longest tick label, with the unit after the last, + 1.2, and 0.55 × 8 + 1.2 for the word `standing`.
 - **The rail column** is 1.2 + 0.55 × the characters of the longest rail text, `<label> ≥ <value> <unit>`, + 1.2.
-- **Ghost lines** are those that the rule of timeline section 7 gives with every ghost 2.4 + 0.55 × the characters of the longest of its label, its sublabel and `otherwise` wide, centred on its column. Each line is 1.3 × 3 + 2.4 tall when a ghost has a sublabel, 1.3 × 2 + 2.4 otherwise, + 1.2.
+- **Ghost lines** are those that the rule of timeline section 7 gives with every ghost as wide as SPEC 3.11 sizes it, centred on its column. Each line is 1.3 × 3 + 2.4 tall when a ghost has a sublabel, 1.3 × 2 + 2.4 otherwise, + 1.2.
 - **The width** is 1.2 + the value tick column + the plot area + the rail column + 1.2 + 16.6 when a step has a callout + 6.2.
-- **The height** is 1.2 + 1.3 for the y label + the ghost lines + 1.6 for the badge row when there is one + 24 + 1.2 + 2.4 + 1.3 for the axis labels + 1.1 for the cursor row + 1.3 when there is an x label + 1.2 + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and at least 2.9 with `illustrative`. A failed text that wraps into more lines than the plot area holds at 1.3 a line adds the difference. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720.
+- **The height** is 1.2 + 1.3 for the y label + the ghost lines + 1.6 for the badge row when there is one + 24 + 1.2 + 2.4 + 1.3 for the axis labels + 1.1 for the cursor row + 1.3 when there is an x label + 1.2 + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says. A failed text that wraps into more lines than the plot area holds at 1.3 a line adds the difference. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720.
 
 Within the recommended limits of section 12, eight iterations with short labels keep the plot area near its 40 and the picture near 60 by 40; sixteen iterations with long labels or long errors are what the estimate catches.
 
@@ -295,7 +270,7 @@ A number the author gave, a value or a rail's value, is written in its shortest 
 | Iteration | A column. Like a category of `chart`, its mark is a bar along the outside edge of its axis label, away from the plot, in the mark's line style and colour, with the mark glyph in the bar; its badge sits in the badge row. Because columns touch, selection, hover, keyboard focus and pointing are drawn inset, inside the column; a pulse is an ink ring around its point or its error glyph |
 | Cursor | A small solid accent triangle pointing up |
 | Axes | Lines and tick labels in the middle tone, never dimmed; numbers in the monospace font |
-| Ghost, `example` chip | Section 3 |
+| Ghost, `example` chip | SPEC section 13 |
 
 ## 14. Validation (SPEC 3.10 point 12)
 
@@ -316,10 +291,7 @@ A number the author gave, a value or a rail's value, is written in its shortest 
 | `status` in a `set` of an iteration | `An iteration takes no "status".` | `Its verdict and standing come from the rule. Use a badge for a consequence, such as "unpriced".` |
 | `focus`, `pulse`, `callout` or `camera` on an iteration that is not plotted | `Iteration "n3" is not plotted at step 2.` | `It is plotted from step 3, where "upto" reaches it.` |
 | A ghost drawn while its iteration is not plotted | `Ghost "lost" is drawn at step 4, but "n2" is not plotted there.` | `Show the ghost at a step where "upto" has reached "n2", and hide it before the cursor goes back.` |
-| A ghost without `"hidden": true` | `Ghost "lost" is not hidden.` | `Add "hidden": true, "show" it at the step that says what would have happened, and "hide" it at the next.` |
-| A ghost whose `of` is not an iteration | `Ghost "lost" stands beside "enter".` | `In threshold-rails, a ghost stands beside an iteration.` |
-| Two ghosts of one iteration | `Ghosts "lost" and "down" both stand beside "n2".` | `Keep one; say the other in "say".` |
-| `mark` on a ghost | `A ghost takes no mark.` | `Mark the real object; the ghost is what did not happen.` |
+| A ghost whose `of` is not an iteration (SPEC 3.11) | `Ghost "lost" stands beside "enter".` | `In threshold-rails, a ghost stands beside an iteration.` |
 
 **Warnings:** no step moves `upto` (`No step sets "upto", so no iteration is ever plotted.`); a `callout` on an iteration that the step plots (`Step 3 pins a callout to "n2" at once, before its point is plotted. Pin it in the next step, or on a rail.`); a `carry` entry that changes nothing; a scene with no failed iteration that sets `carry` (`"carry" changes nothing: no iteration failed.`); an estimated size over the recommended limit (`At "all" the picture is about 118 label sizes wide: 16 columns of 7. Plot fewer iterations, or shorten their labels and values.`).
 
@@ -327,15 +299,11 @@ A number the author gave, a value or a rail's value, is written in its shortest 
 
 Not in this version. The cursor is a mover, and `visuals/spec/composition.md` section 19 leaves templates with a mover or a cursor out of panels and insides; `upto` and `carry` do not say by an id which instance they act on.
 
-## 16. Delivery and requests
+## 16. Delivery
 
 **Catalog summary** for `visuals/catalog.json`, once the template is built:
 
 > One value per iteration, such as a pass, a run or a rollout wave, judged against an enter rail and a looser stay rail, with the rail that applies at each iteration highlighted, the standing after each in a band, failed iterations as gaps that reset or keep the standing, a replay of the same iterations under the other rule, and the consequences that did not happen as ghosts. Not for measured numbers without a rule that judges them (chart), a quantity along a continuous range (range), or named statuses that change for other reasons (states).
-
-**Requests.**
-
-- **R1, to `visuals/SPEC.md`.** Take `illustrative` into section 4 as a common scene field, with its chip in section 13, its item field and sentence in section 10, and its size term in 3.9, worded as section 3 here; and the ghost of section 3 into section 13 as a named pattern beside "Dashes on a body always mean a mark", with the `of` side left to each template. Until then the four files state them in the same words.
 
 ## 17. What this file adds under SPEC 3.10
 
@@ -347,13 +315,14 @@ Not in this version. The cursor is a mover, and `visuals/spec/composition.md` se
 6. **Action kinds:** `judge`, `cursor`, `plot`, section 9.
 7. **Movers:** the cursor, section 9.1, made of segments. `plot` and the `set`, `mark` and `pulse` on an iteration where a segment ends wait for it.
 8. **Numbers as text:** section 11. The ticks follow the common rule for the ticks of an axis.
-9. **References:** only plotted iterations in `focus`, `pulse`, `callout` and `camera`, as for messages after a cursor; `mark` may not name a ghost.
+9. **References:** only plotted iterations in `focus`, `pulse`, `callout` and `camera`, as for messages after a cursor; SPEC 3.11 keeps `mark` off a ghost.
 10. **Selection text:** section 10, with the sentence of the rule and that of `illustrative`.
 11. **Limits and size:** sections 8 and 12.
 12. **Validation:** section 14.
 13. **Rows that open and close:** none.
+14. **A camera that follows objects that move:** none.
 
-Places of the facts (the last paragraph of 3.10): an iteration takes the mark bar of a chart category and the place of a badge in its own row; a point takes the places of chart's points; a rail those of chart's thresholds; the applied segment, the band, the cursor, the ghost and the chip have places of their own, sections 3 and 13.
+Places of the facts (the last paragraph of 3.10): an iteration takes the mark bar of a chart category and the place of a badge in its own row; a point takes the places of chart's points; a rail those of chart's thresholds; the applied segment, the band and the cursor have places of their own, section 13; the ghost and the chip have theirs in SPEC section 13.
 
 ## 18. Worked timing
 

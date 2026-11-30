@@ -1,28 +1,28 @@
 {
+  "version": 1,
+  "id": "price-source",
   "template": "threshold-rails",
-  "data": {
-    "title": "One failed read no longer costs a price source its standing",
-    "summary": "A pool qualifies as a price source at $100k of known-side liquidity and stays one at $50k; a failed read used to reset that, so the next pass judged it as new.",
-    "illustrative": true,
-    "x": { "label": "pass" },
-    "y": { "label": "known-side liquidity", "unit": "k$" },
-    "better": "higher",
-    "rails": [
-      { "id": "enter", "role": "enter", "label": "enter", "value": 100, "note": "A pool that was not a source needs this much on its known side." },
-      { "id": "stay", "role": "stay", "label": "stay", "value": 50, "note": "A pool that qualified on the pass before needs this much." }
-    ],
-    "standing": { "in": "source", "out": "not a source", "start": "out" },
-    "carry": false,
-    "iterations": [
-      { "id": "n0", "label": "N", "value": 130 },
-      { "id": "n1", "label": "N+1", "failed": "read failed" },
-      { "id": "n2", "label": "N+2", "value": 72 },
-      { "id": "n3", "label": "N+3", "value": 81 }
-    ],
-    "ghosts": [
-      { "id": "lost", "of": "n2", "label": "token unpriced", "sublabel": "its pools written down", "hidden": true }
-    ]
-  },
+  "title": "One failed read no longer costs a price source its standing",
+  "summary": "A pool qualifies as a price source at $100k of known-side liquidity and stays one at $50k; a failed read used to reset that, so the next pass judged it as new.",
+  "illustrative": true,
+  "x": { "label": "pass" },
+  "y": { "label": "known-side liquidity", "unit": "k$" },
+  "better": "higher",
+  "rails": [
+    { "id": "enter", "role": "enter", "label": "enter", "value": 100, "note": "A pool that was not a source needs this much on its known side." },
+    { "id": "stay", "role": "stay", "label": "stay", "value": 50, "note": "A pool that qualified on the pass before needs this much." }
+  ],
+  "standing": { "in": "source", "out": "not a source", "start": "out" },
+  "carry": false,
+  "iterations": [
+    { "id": "n0", "label": "N", "value": 130 },
+    { "id": "n1", "label": "N+1", "failed": "read failed" },
+    { "id": "n2", "label": "N+2", "value": 72 },
+    { "id": "n3", "label": "N+3", "value": 81 }
+  ],
+  "ghosts": [
+    { "id": "lost", "of": "n2", "label": "token unpriced", "sublabel": "its pools written down", "hidden": true }
+  ],
   "steps": [
     {
       "say": "A pool can price a token only while its known side is deep enough: a hundred thousand dollars to become a price source, fifty thousand to stay one.",

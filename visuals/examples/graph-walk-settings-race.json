@@ -1,30 +1,30 @@
 {
+  "version": 1,
+  "id": "settings-race",
   "template": "graph-walk",
-  "data": {
-    "title": "Which group's sign-in timeout a team gets",
-    "summary": "Settings are resolved by walking from the organisation down its groups. A team under two groups took the value of whichever group finished first; now a visit queues the groups it reaches by priority, so the team gets the same value on every run.",
-    "direction": "right",
-    "directed": true,
-    "queue": {
-      "id": "queue",
-      "label": "To resolve",
-      "visited": "Resolved",
-      "note": "Groups and teams whose own children are not resolved yet, next first.",
-      "ref": [{"file": "settings/src/resolve.ts", "line": 41, "symbol": "resolveTree"}]
-    },
-    "nodes": [
-      {"id": "org", "label": "Acme", "sublabel": "organisation", "seed": true, "value": "1 h", "note": "The root of the settings tree. Its sign-in timeout is the default for every group below it."},
-      {"id": "security", "label": "Security", "sublabel": "priority 1", "note": "A group with a strict sign-in timeout.", "data": {"priority": 1}},
-      {"id": "growth", "label": "Growth", "sublabel": "priority 3", "note": "A group with a long sign-in timeout.", "data": {"priority": 3}},
-      {"id": "checkout", "label": "Checkout", "sublabel": "team", "note": "A team that belongs to both groups, so it inherits from both.", "ref": [{"file": "settings/src/resolve.ts", "line": 77, "symbol": "inheritFrom"}]}
-    ],
-    "edges": [
-      {"from": "org", "to": "growth"},
-      {"from": "org", "to": "security"},
-      {"from": "growth", "to": "checkout"},
-      {"from": "security", "to": "checkout"}
-    ]
+  "title": "Which group's sign-in timeout a team gets",
+  "summary": "Settings are resolved by walking from the organisation down its groups. A team under two groups took the value of whichever group finished first; now a visit queues the groups it reaches by priority, so the team gets the same value on every run.",
+  "direction": "right",
+  "directed": true,
+  "queue": {
+    "id": "queue",
+    "label": "To resolve",
+    "visited": "Resolved",
+    "note": "Groups and teams whose own children are not resolved yet, next first.",
+    "ref": [{"file": "settings/src/resolve.ts", "line": 41, "symbol": "resolveTree"}]
   },
+  "nodes": [
+    {"id": "org", "label": "Acme", "sublabel": "organisation", "seed": true, "value": "1 h", "note": "The root of the settings tree. Its sign-in timeout is the default for every group below it."},
+    {"id": "security", "label": "Security", "sublabel": "priority 1", "note": "A group with a strict sign-in timeout.", "data": {"priority": 1}},
+    {"id": "growth", "label": "Growth", "sublabel": "priority 3", "note": "A group with a long sign-in timeout.", "data": {"priority": 3}},
+    {"id": "checkout", "label": "Checkout", "sublabel": "team", "note": "A team that belongs to both groups, so it inherits from both.", "ref": [{"file": "settings/src/resolve.ts", "line": 77, "symbol": "inheritFrom"}]}
+  ],
+  "edges": [
+    {"from": "org", "to": "growth"},
+    {"from": "org", "to": "security"},
+    {"from": "growth", "to": "checkout"},
+    {"from": "security", "to": "checkout"}
+  ],
   "steps": [
     {
       "part": "Before",

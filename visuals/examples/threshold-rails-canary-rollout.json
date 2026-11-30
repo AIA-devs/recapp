@@ -1,28 +1,28 @@
 {
+  "version": 1,
+  "id": "canary-rollout",
   "template": "threshold-rails",
-  "data": {
-    "title": "A wave without metrics now pauses the rollout",
-    "summary": "A rollout starts at an error rate of at most 1 % and keeps going at up to 2 %; a wave that sent no metrics used to keep it going, and now resets it.",
-    "x": { "label": "wave" },
-    "y": { "label": "error rate", "unit": "%" },
-    "better": "lower",
-    "rails": [
-      { "id": "promote", "role": "enter", "label": "promote", "value": 1, "ref": [ { "file": "deploy/rollout.yaml", "line": 12 } ] },
-      { "id": "keep", "role": "stay", "label": "keep going", "value": 2, "ref": [ { "file": "deploy/rollout.yaml", "line": 13 } ] }
-    ],
-    "standing": { "in": "rolling out", "out": "paused", "start": "out" },
-    "carry": true,
-    "iterations": [
-      { "id": "w1", "label": "1", "value": 0.4 },
-      { "id": "w2", "label": "2", "value": 0.8 },
-      { "id": "w3", "label": "3", "failed": "no metrics" },
-      { "id": "w4", "label": "4", "value": 1.8 },
-      { "id": "w5", "label": "5", "value": 2.6 }
-    ],
-    "ghosts": [
-      { "id": "reached", "of": "w4", "label": "kept rolling out", "sublabel": "reached wave 5", "hidden": true }
-    ]
-  },
+  "title": "A wave without metrics now pauses the rollout",
+  "summary": "A rollout starts at an error rate of at most 1 % and keeps going at up to 2 %; a wave that sent no metrics used to keep it going, and now resets it.",
+  "x": { "label": "wave" },
+  "y": { "label": "error rate", "unit": "%" },
+  "better": "lower",
+  "rails": [
+    { "id": "promote", "role": "enter", "label": "promote", "value": 1, "ref": [ { "file": "deploy/rollout.yaml", "line": 12 } ] },
+    { "id": "keep", "role": "stay", "label": "keep going", "value": 2, "ref": [ { "file": "deploy/rollout.yaml", "line": 13 } ] }
+  ],
+  "standing": { "in": "rolling out", "out": "paused", "start": "out" },
+  "carry": true,
+  "iterations": [
+    { "id": "w1", "label": "1", "value": 0.4 },
+    { "id": "w2", "label": "2", "value": 0.8 },
+    { "id": "w3", "label": "3", "failed": "no metrics" },
+    { "id": "w4", "label": "4", "value": 1.8 },
+    { "id": "w5", "label": "5", "value": 2.6 }
+  ],
+  "ghosts": [
+    { "id": "reached", "of": "w4", "label": "kept rolling out", "sublabel": "reached wave 5", "hidden": true }
+  ],
   "steps": [
     {
       "say": "A rollout goes on to the next wave only while the error rate stays low: at most one percent to start, at most two percent to keep going.",

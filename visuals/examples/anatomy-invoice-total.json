@@ -1,63 +1,63 @@
 {
+  "version": 1,
+  "id": "invoice-total",
   "template": "anatomy",
-  "data": {
-    "title": "The API calls meter is priced per thousand calls again",
-    "summary": "The invoice applied the price of a thousand API calls to every call, so a normal month was billed at over $480,000 and held for review.",
-    "whole": {
-      "id": "invoice",
-      "label": "Invoice, March",
-      "sublabel": "customer 4812",
-      "ref": [ { "file": "billing/src/invoice.ts", "symbol": "buildInvoice" } ]
+  "title": "The API calls meter is priced per thousand calls again",
+  "summary": "The invoice applied the price of a thousand API calls to every call, so a normal month was billed at over $480,000 and held for review.",
+  "whole": {
+    "id": "invoice",
+    "label": "Invoice, March",
+    "sublabel": "customer 4812",
+    "ref": [ { "file": "billing/src/invoice.ts", "symbol": "buildInvoice" } ]
+  },
+  "captions": { "amount": "usage", "price": "unit price", "value": "cost" },
+  "parts": [
+    {
+      "id": "calls",
+      "label": "API calls",
+      "amount": "1.2M calls",
+      "price": "$0.40 / call",
+      "value": "$480,000",
+      "change": "changed",
+      "note": "The price list gives the price of a thousand calls.",
+      "ref": [ { "file": "billing/src/meters.ts", "symbol": "apiCallsCost" } ]
     },
-    "captions": { "amount": "usage", "price": "unit price", "value": "cost" },
-    "parts": [
-      {
-        "id": "calls",
-        "label": "API calls",
-        "amount": "1.2M calls",
-        "price": "$0.40 / call",
-        "value": "$480,000",
-        "change": "changed",
-        "note": "The price list gives the price of a thousand calls.",
-        "ref": [ { "file": "billing/src/meters.ts", "symbol": "apiCallsCost" } ]
-      },
-      { "id": "storage", "label": "Storage", "amount": "820 GB", "price": "$0.02 / GB", "value": "$16.40" },
-      { "id": "seats", "label": "Seats", "amount": "12", "price": "$9", "value": "$108" }
-    ],
-    "rule": {
-      "id": "sum",
-      "label": "total = sum of the meters",
-      "terms": [
-        { "sym": "T" },
-        "=",
-        { "id": "v-calls", "sym": "V", "sub": "calls", "figure": "calls.value" },
-        "+",
-        { "id": "v-storage", "sym": "V", "sub": "storage", "figure": "storage.value" },
-        "+",
-        { "id": "v-seats", "sym": "V", "sub": "seats", "figure": "seats.value" }
-      ]
-    },
-    "stored": { "id": "last", "label": "last month", "value": "$571.40" },
-    "total": { "id": "total", "label": "this month", "value": "$480,124.40" },
-    "threshold": {
-      "id": "limit",
-      "label": "auto-charge limit",
-      "op": "<=",
-      "value": "$1,000",
-      "note": "Invoices above the limit wait for a person before the card is charged."
-    },
-    "decision": {
-      "id": "billing",
-      "label": "billing",
-      "outcomes": [
-        { "id": "charge", "label": "charge the card" },
-        { "id": "review", "label": "hold for review", "sublabel": "a person checks it" }
-      ]
-    },
-    "ghosts": [
-      { "id": "per-call", "of": "total", "label": "$480,124.40", "sublabel": "price applied per call", "hidden": true }
+    { "id": "storage", "label": "Storage", "amount": "820 GB", "price": "$0.02 / GB", "value": "$16.40" },
+    { "id": "seats", "label": "Seats", "amount": "12", "price": "$9", "value": "$108" }
+  ],
+  "rule": {
+    "id": "sum",
+    "label": "total = sum of the meters",
+    "terms": [
+      { "sym": "T" },
+      "=",
+      { "id": "v-calls", "sym": "V", "sub": "calls", "figure": "calls.value" },
+      "+",
+      { "id": "v-storage", "sym": "V", "sub": "storage", "figure": "storage.value" },
+      "+",
+      { "id": "v-seats", "sym": "V", "sub": "seats", "figure": "seats.value" }
     ]
   },
+  "stored": { "id": "last", "label": "last month", "value": "$571.40" },
+  "total": { "id": "total", "label": "this month", "value": "$480,124.40" },
+  "threshold": {
+    "id": "limit",
+    "label": "auto-charge limit",
+    "op": "<=",
+    "value": "$1,000",
+    "note": "Invoices above the limit wait for a person before the card is charged."
+  },
+  "decision": {
+    "id": "billing",
+    "label": "billing",
+    "outcomes": [
+      { "id": "charge", "label": "charge the card" },
+      { "id": "review", "label": "hold for review", "sublabel": "a person checks it" }
+    ]
+  },
+  "ghosts": [
+    { "id": "per-call", "of": "total", "label": "$480,124.40", "sublabel": "price applied per call", "hidden": true }
+  ],
   "steps": [
     {
       "say": "One customer's March invoice is made of three meters: API calls, storage and seats, each a usage times a unit price."

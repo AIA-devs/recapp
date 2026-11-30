@@ -1,6 +1,6 @@
 # Template `formula`
 
-Template file for `visuals/SPEC.md` version 0.31, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/formula-block-window.json`, `visuals/examples/formula-retry-budget.json`. Asked for by the figure request `formula` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.7).
+Template file for `visuals/SPEC.md` version 0.32, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/formula-block-window.json`, `visuals/examples/formula-retry-budget.json`. Asked for by the figure request `formula` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.7).
 
 ## 1. What it is for
 
@@ -58,7 +58,6 @@ The cost: a fraction or a group is a nested object, more verbose than `\frac{a}{
 |---|---|---|
 | `lines` | yes | One to four lines of math, drawn top to bottom in array order |
 | `align` | no | `"equals"` (default): every line that has a top-level `=` or `≈` puts its first one at the same place; `"left"`: every line starts at the left edge |
-| `illustrative` | no | Section 3 |
 
 **Line**: the common fields of 3.2, with `label` optional, plus:
 
@@ -99,18 +98,9 @@ A term has no `label`. A term without `id` is not an object: it is drawn with, a
 
 ## 3. Illustrative scenes and ghosts
 
-The rule for `illustrative` is written in the same words in `visuals/spec/anatomy.md`, `range.md`, `threshold-rails.md` and here. A change to one is made to all of them (request R1, section 16).
+`illustrative` is the scene field that SPEC section 4 gives every template: the runtime draws the chip, the selection says so, and the size budget counts it (SPEC 3.9, sections 10 and 13). Where a formula is a panel or the inside of an object, the scene carries the field, not the panel or the inside (section 15).
 
-**`illustrative`** (scene field, boolean, default `false`). `true` says that the data of the scene were made up to show how something works, not taken from the work being explained: an example graph, example amounts, example iterations. Real names may still label real things. A scene with `illustrative: true`:
-
-- draws a chip with the word `example` at the top-right corner of the picture, in the band where the step title is drawn: a pill outlined in the middle tone, its text in the middle tone, at the size of a badge (SPEC section 13). The chip belongs to the frame of the picture, as the step title does: the camera neither moves nor scales it, focus never dims it, and it is drawn at every step, step −1 included, without an action. It is not an object: it cannot be selected or pointed at and is not a Tab stop. The step title ends at least one label size left of the chip, and wraps where it must, so neither covers the other;
-- adds the item field `illustrative: true` to every item of the selection payload; in a scene without it the field is absent;
-- adds one sentence to `text`, right after its first line: `This picture is marked as an example: its names and numbers show how it works and were not measured.`;
-- for the size budget, counts the step title term T as at least 2.9, and the picture as at least 0.55 × the characters of the longest step `title` + 6.25 + 6.2 wide: the chip is 0.55 × 7 + 1.2 = 5.05 wide and stands 1.2 from the title.
-
-`illustrative` is a field of the whole scene. Where this template is a panel of a composition or the inside of a node, the panel or the inside does not take it: the scene's own template draws the one chip for the whole picture (request R1).
-
-**Ghosts.** This template has none. A wrong assumption is struck through (`strike`, section 6), and what the number would have been is a line of its own.
+This template takes no ghosts: a wrong assumption is struck through (`strike`, section 6), and what the number would have been is a line of its own.
 
 ## 4. Object types (SPEC 3.10 point 1)
 
@@ -132,7 +122,7 @@ Neither a line nor a term has a status. Extra item fields and relations are in s
 
 - **Lines.** None in the sense of 3.10 point 2: a line of math has no ends.
 - **Containers.** A line holds its terms; a fraction holds the terms of its `num` and `den`; a group holds its terms. A term without an id belongs, for visibility and focus, to the nearest object that holds it: its line, or a fraction or group with an id. By focus rule 2 (3.4, at any depth) a listed line keeps all its terms bright and a listed group or fraction keeps its inner terms bright. The terms of a line, fraction or group move with its `appear` or `disappear` and have none of their own (3.10 point 3). Which container holds a term never changes.
-- **Never dimmed** (3.10 point 5): the `example` chip.
+- **Never dimmed** (3.10 point 5): nothing beyond the common list of 3.4.
 
 ## 6. Step fields (SPEC 3.10 point 4)
 
@@ -189,7 +179,7 @@ References follow 3.6 unchanged. `put` and `strike` may name terms that are not 
 - The label column is 0.55 × the characters of the longest line label over all steps + 1.2, or 0 when no line has a label.
 - A line with a badge at some step adds 1.2 + 0.55 × the characters of its longest badge + 1.2.
 - The width is 2.4 + the label column + the math column + the widest badge part + 16.6 when a step has a callout + 6.2.
-- The height is 2.4 + the heights of the lines + 1.2 × (lines − 1) + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and at least 2.9 with `illustrative` (section 3).
+- The height is 2.4 + the heights of the lines + 1.2 × (lines − 1) + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says.
 - The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720. In a composition, section 15 says what is left out.
 
 Four lines of 24 terms each stay readable at 1280 by 720 only with short texts; the recommended limits of section 12, three lines of twelve terms, give a picture about 60 label sizes wide, and a side panel of two lines about 30.
@@ -303,7 +293,7 @@ A number given to `put` is written in its shortest form; a string is written as 
 | Result | The term on an accent-filled rounded box, its text in the paper tone and semibold, as the change pill of `chart` writes a change in the better direction. Not a mark: marks are outlines |
 | Struck term | A straight ink stroke 2 px wide from the lower-left to the upper-right corner of the term's box, with a 1.5 px paper halo, over the term. The term stays in ink. This is not the removed mark: that one is a dashed middle-tone outline, a horizontal strike and a middle-tone text |
 | Term with a mark | Not a body: like a table cell with a mark of its own, an outline around the term, 2 px out, in the mark's line style and colour, with the small mark glyph at its lower-left corner. Removed also strikes the text horizontally and draws it in the middle tone. Selection, hover, keyboard focus and pointing are rings outside that outline; a pulse grows from it |
-| `example` chip | Section 3 |
+| `example` chip | SPEC section 13 |
 
 A term that is struck, marked, the result and selected shows all four: the accent box, the outline, the stroke over both, the rings outside.
 
@@ -331,44 +321,39 @@ A term that is struck, marked, the result and selected shows all four: the accen
 
 ## 15. Held by another template
 
-A formula meets what `visuals/spec/composition.md` section 19 asks of a template that another one holds: it has no mover, no cursor and no rows that open and close, and its two step fields are maps keyed by the ids of its own terms, so the ids say which instance an entry acts on. Its field names, `put` and `strike`, are used by no other template of `visuals/SPEC.md` or `visuals/spec/`.
+A formula meets what `visuals/spec/composition.md` section 19 asks of a template that another one holds: it has no mover, no cursor and no rows that open and close, and its two step fields are maps keyed by the ids of its own terms, so the ids say which instance an entry acts on. Its field names, `put` and `strike`, are used by no other template: none is a step field of `graph-walk`, `table`, `anatomy` or a composition.
 
-- **As a side panel** of a composition: `{ "id": "math", "template": "formula", "align": …, "lines": [ … ] }`, beside a flow, a table, or another template the composition admits. Its step fields stay at the top level of the step, as composition section 6 says.
-- **As the inside of a node**: `"inside": { "template": "formula", "lines": [ … ] }`, so that opening a node shows the formula it computes.
-- `illustrative` is not written in the panel or the inside (section 3).
-- **Size.** For composition section 13.2 point 1, W_p and H_p are the estimate of section 8 without the 6.2 and the 6.0 of the runtime and without T.
-- **Tab order and text** follow composition section 12: the formula's own order inside its panel, its type words `line` and `term` with `template: "formula"` in the payload.
+- **As a side panel** of a composition: `{ "id": "math", "template": "formula", "align": …, "lines": [ … ] }`, beside a flow, code or a table (composition section 2). Its step fields stay at the top level of the step, as composition section 6 says, and a tie may end at a line or at a term with an id.
+- **As the inside** of a flow node (composition section 3), or of a node or an edge of `graph-walk` (composition section 22): `"inside": { "template": "formula", "lines": [ … ] }`, so that opening it shows the formula it computes.
+- **Objects by id.** Lines and terms with an id have author ids, unique in the whole scene, so steps and the selection name them as in a scene of this template.
+- `illustrative` is not written in the panel or the inside: it belongs to the scene (SPEC section 4).
+- **Size.** For composition section 13.2 point 1 and section 22.6, W_p and H_p are the estimate of section 8 without the 6.2 and the 6.0 of the runtime and without T.
+- **Tab order and text** follow composition section 12: the formula's own order inside its panel, node or edge, its type words `line` and `term`, with `template: "formula"` in the payload.
 
-Neither use is in force until the composition contract lists `formula` among the templates of a panel and of an inside (request R2).
-
-## 16. Delivery and requests
+## 16. Delivery
 
 **Catalog summary** for `visuals/catalog.json`, once the template is built:
 
 > A short derivation of one to four lines of math, revealed term by term: a formula with symbols, values put in at the sentence that says them, a result with its unit, and a wrong assumption struck through; also a narrow side panel beside another picture. Not for measured numbers before and after (chart), the parts of one object and the decision from their total (anatomy), or source lines (code).
-
-**Requests.**
-
-- **R1, to `visuals/SPEC.md`.** Take `illustrative` into section 4 as a common scene field, with its chip in section 13, its item field and sentence in section 10, and its size term in 3.9, worded as section 3 here; and the ghost of `anatomy.md`, `range.md` and `threshold-rails.md` section 3 into section 13 as a named pattern beside "Dashes on a body always mean a mark". Every later template, `graph-walk` first, then gets both without restating them. Until then the four files state them in the same words.
-- **R2, to `visuals/spec/composition.md`.** List `formula` among the templates of a panel (section 2) and of a node's inside (section 3), with the size of section 15 here; and let the scene of a composition, and a flow scene whose nodes hold other templates, carry `illustrative`.
 
 ## 17. What this file adds under SPEC 3.10
 
 1. **Object types:** lines and terms, sections 2, 4 and 10. A term without an id is not an object. Nothing is visible through an opened container.
 2. **Lines** (3.10 point 2): none.
 3. **Containers:** section 5. Which container holds a term never changes.
-4. **Step fields:** `put` and `strike`, section 6. Scene fields: `lines`, `align`, `illustrative`.
-5. **Never dimmed:** the `example` chip.
+4. **Step fields:** `put` and `strike`, section 6. Scene fields: `lines`, `align`.
+5. **Never dimmed:** nothing of its own.
 6. **Action kinds:** `put`, `strike`, section 9.
 7. **Movers:** none, so nothing waits for a move.
 8. **Numbers as text:** section 11. No number is computed, and there is no axis.
 9. **References:** no narrowing.
-10. **Selection text:** section 10, with the sentence of `illustrative`.
+10. **Selection text:** section 10; the sentence of `illustrative` is SPEC's (section 10).
 11. **Limits and size:** sections 8 and 12.
 12. **Validation:** section 14.
 13. **Rows that open and close:** none.
+14. **A camera that follows objects that move:** none.
 
-Places of the facts (the last paragraph of 3.10): a line is a row and takes the mark bar of a table row; a term takes the mark outline of a table cell; the result box, the stroke and the chip have places of their own, section 13.
+Places of the facts (the last paragraph of 3.10): a line is a row and takes the mark bar of a table row; a term takes the mark outline of a table cell; the result box and the stroke have places of their own, section 13; the chip has its place in SPEC section 13.
 
 ## 18. Worked timing
 

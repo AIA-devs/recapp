@@ -1,6 +1,6 @@
 # Template `ruler`
 
-Template file for `visuals/SPEC.md` version 0.31, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one (section 15). "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/ruler-replay-window.json`, `visuals/examples/ruler-log-buffer.json`. Asked for by figure request A.6 of `docs/tasks/figures.md` (branch `figures`).
+Template file for `visuals/SPEC.md` version 0.32, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one (section 15). "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/ruler-replay-window.json`, `visuals/examples/ruler-log-buffer.json`. Asked for by figure request A.6 of `docs/tasks/figures.md` (branch `figures`).
 
 ## 1. What it is for
 
@@ -17,7 +17,7 @@ Another template fits better when:
 - **Which scale is the reference.** The scale whose unit the story keeps fixed goes on top as `reference`, usually wall-clock time. The scale whose length depends on the rate is `derived`, below it.
 - **An assumed rate and a real one.** Two rates; the first is in effect from the start, a step puts the other in effect with `rate`, and the windows of the derived scale shrink or grow.
 - **The fix counts the window in the other unit.** A second window on the reference scale, hidden until the chapter "After", with `"change": "added"`; the old one marked `removed`.
-- **A pin that moves.** `place` moves a pin or a window on its own scale. A camera that names a moving object fits every place it takes while it is drawn (section 7); to zoom to one moment, show a new pin there instead of moving one.
+- **A pin that moves.** `place` moves a pin or a window on its own scale. A camera that names it follows it, step by step, and so does a camera on what a change of `rate` moves (section 7).
 - **The number the narration says.** Windows and gaps write their length in both units by themselves (section 10), so the narrator can say it while it is drawn. A pin writes its position on the other scale when it has `readout`.
 
 ## 2. Scene content
@@ -150,10 +150,10 @@ References follow 3.6 unchanged. `place` may name windows and pins that are not 
 - **A pin** is a stem across its own row and axis with a head, a small flag, on its row. Its guide line runs on across the middle zone to the other axis. Its label sits on the text lines of its own side, starting at the stem; its readout, when it has one, on the text lines of the other side, starting at the guide line.
 - **A gap** is a dimension line in its row of the middle zone, from the x of one pin to the x of the other, whichever is left, with a short end tick at each end on the pins' guide lines. Its text, `<label>  <measure on the scale of its from pin> · <measure on the other scale>`, sits above the line, centred on it; without `label`, the two measures alone.
 - **Text lines never overlap.** On each side, the texts take lines as span texts do in the `timeline` template: they are assigned once for each length of the ruler, in order of their leftmost place over all steps, ties in the order of the scene, each on the first line where it overlaps no text already placed. The extent of a text runs from the leftmost to the rightmost place it takes over all steps and during the actions between them, with the longest text it ever has, so a text never meets another while the rate or `place` moves it. A gap's text sits in its own row and needs no lines.
-- **Lines under text.** Guide lines and the end ticks of gaps are drawn below every text, glyph and badge, and a text they pass under keeps a halo of the paper tone, so no line covers a text (as SPEC section 13 says for ties).
+- **Lines under text.** Guide lines and the end ticks of gaps are lines under text (SPEC section 13): drawn below every text, glyph and badge, with a halo of the paper tone round a text they pass under.
 - **Reserved from step −1.** Every track, row, text line, gap row and the label column, for hidden objects too, and for the place of each text at every step.
 - **What never moves.** The reference axis, its ticks, the rows, the tracks, the text lines and the label column. Things placed in derived units move only through `rate` and `place`; things placed in reference units only through `place`.
-- **The camera's place** of a window, a pin or a gap (SPEC 3.4) is one box for the whole scene: the smallest box that holds every place it and its texts take, with its projection, guide line and readout, at the steps where it is drawn and during their actions. A camera list fits the same region at every step. The place of a scale is its rows from its text lines to its axis with the label column; of a rate, its pill.
+- **The camera follows what moves** (SPEC 3.10 point 14). The camera's place of a window, a pin or a gap at step N is where it is drawn at step N: its band, head or line and its texts, with its projection, guide line and readout, clipped to the ruler and its chevrons. A camera list fits these places at step N. When they differ from those of step N−1 only because the step's `rate` or `place` actions move them, the step has no `camera` action for it: those actions carry the camera, from the region of step N−1 at the start of the earliest of them to the region of step N at the end of the latest, along the curve of 3.8. A step with a `camera` action fits its new value with the places of step N−1, and the `rate` and `place` actions then carry it to the places of step N. `"all"` fits the whole picture, which never moves. The place of a scale is its rows from its text lines to its axis with the label column; of a rate, its pill.
 - **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: a character of the UI font 0.55, of the monospace font 0.6; a glyph 1.1; a text line 1.3; padding and gaps 1.2; a track 0.8; a pin head 1.1; an axis with its ticks 0.8; a gap row 2.1; the ruler L = 60.
   - Every text counts 0.55 × its characters + 1.2 wide, at its longest over all steps, a badge as a space and its characters: a window text and a gap text as section 10 writes them; a projected measure and a readout as their text; a pin text as its label. Places are taken with L = 60 at every step.
   - The label column is 2.4 + the widest of: 0.55 × the characters of a scale's label and its longest badge; 0.55 × those of a unit; 0.55 × those of each rate's label + 2.4 for the pill, + 0.55 × its longest badge + 1.2 when it has one.
@@ -179,7 +179,7 @@ In the order of actions with the same start these kinds come between `token` and
 | `rate` | `rate` | The rate in effect differs between step N−1 and step N | The rate of step N | As a mover: at T1 | 1200 ms |
 | `place` | `place:cursor` | Each entry of the step's `place`, in the order of the map | The window or pin | At T0 | 800 ms |
 
-T1 is the common value of 3.8: T0 + 800 when the step has `appear` actions, otherwise T0. So a window that appears is seen first and stretches after.
+T1 is the common value of 3.8: T0 + 800 when the step has `appear` actions, otherwise T0. So a window that appears is seen first and stretches after. Where a camera list names what they move, `rate` and `place` also carry the camera (section 7).
 
 **What each action draws.**
 
@@ -304,7 +304,7 @@ Fonts: labels in the system UI font; ticks, measures and readouts in the monospa
 | `show` or `hide` names a scale or a rate | `Rate "actual" cannot be shown.` | `A rate is drawn while it is in effect. Use "rate": "actual".` |
 | `status: "active"` on a window or a pin, or `"busy"` on a pin | `A pin cannot have the status "active".` | `Use "ok", "error" or "off", or a pulse to draw attention.` |
 
-**Warnings:** a `rate` equal to the rate already in effect (`Step 3 puts "actual" in effect, which already is.`); a `place` entry that changes nothing; a window that lies wholly beyond an end of the ruler at a step where it is drawn, so that only its chevron shows (`Window "buffer" lies wholly beyond the left end at step 4; only a chevron is drawn. Widen the reference scale, or say in a callout how far it reaches.`); a camera list that names a window, pin or gap whose place spans more than half the ruler because it moves (`The camera of step 2 names "start", which takes places from -24 to -2.4 h while it is drawn, so the camera fits most of the ruler. Name an object that stays in one place there.`); and an estimated size of the picture over the recommended limit (`At "all" the picture is about 64 label sizes tall, so its labels are drawn under 11 px in a picture of 1280 by 720. Shorten the labels of windows and pins, give fewer pins a readout, or use fewer windows.`).
+**Warnings:** a `rate` equal to the rate already in effect (`Step 3 puts "actual" in effect, which already is.`); a `place` entry that changes nothing; a window that lies wholly beyond an end of the ruler at a step where it is drawn, so that only its chevron shows (`Window "buffer" lies wholly beyond the left end at step 4; only a chevron is drawn. Widen the reference scale, or say in a callout how far it reaches.`); and an estimated size of the picture over the recommended limit (`At "all" the picture is about 64 label sizes tall, so its labels are drawn under 11 px in a picture of 1280 by 720. Shorten the labels of windows and pins, give fewer pins a readout, or use fewer windows.`).
 
 ## 14. Worked timing
 
@@ -336,7 +336,7 @@ The camera changes from `"all"` to a list: T0 = 800. Three objects appear: T1 = 
 | `appear:skipped` | skipped | 800 | 800 | 1600 |
 | `set:skipped` | skipped | 800 | 800 | 1600 |
 
-`minMs` = 1600. The gap's text is `skipped  3,186 blocks · ≈ 10.6 min`: 3186 is exact on the blocks scale, and 3186 / 18000 = 0.177 h, below one hour, is 10.62 min, written `≈ 10.6 min`. The readout of `cursor` is (62609346 − 62655732) / 18000 = −2.577 h, written `≈ −2.58 h`. The places of `cursor`, `start` and `skipped` never change while they are drawn, so the camera fits only the last three hours of the ruler.
+`minMs` = 1600. The gap's text is `skipped  3,186 blocks · ≈ 10.6 min`: 3186 is exact on the blocks scale, and 3186 / 18000 = 0.177 h, below one hour, is 10.62 min, written `≈ 10.6 min`. The readout of `cursor` is (62609346 − 62655732) / 18000 = −2.577 h, written `≈ −2.58 h`. The camera fits the places of `cursor`, `start` and `skipped` at step 2, the last three hours of the ruler.
 
 ### `ruler-log-buffer.json` steps[3] (a window and a pin are moved, a gap is hidden)
 
@@ -380,8 +380,9 @@ T0 = 0, T1 = 0.
 | 11 Limits | Section 11, the size estimate in section 7 |
 | 12 Validation errors | Section 13 |
 | 13 Rows that open and close | None |
+| 14 A camera that follows objects that move | A camera list fits the places of step N, carried by `rate` and `place`: section 7 |
 
-The look of every fact on every object type is in section 12. The camera's place of objects that move is one box for the scene (section 7), as in the `timeline` template, so a camera list fits the same region at every step.
+The look of every fact on every object type is in section 12. A camera list follows the objects that `rate` and `place` move (section 7).
 
 ## 16. Catalog summary
 

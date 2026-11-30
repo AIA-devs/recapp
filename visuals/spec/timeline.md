@@ -476,7 +476,7 @@ Section 7 holds, with these additions.
 - **A state lane** is a row with a band area 2.4 label sizes tall above its bottom rule, and text lines above it for its level labels and event labels. At a time τ with a value v the band rises from the bottom of the area to v / V × 2.4, where V is the largest value of any level of this lane at any step, the definition included; when V is 0 the band is a line along the bottom. The top `added` of the band is the **added part**. The band is a step shape: it changes height exactly at the times of its levels.
 - **Level labels.** At the time of each level whose `value` or `added` differs from the level before it, and at the first level, a text sits above the band, starting at that time: the value, and ` (+<added>)` when `added` is above 0, as `17 (+4)`. A level with `null` has no label. The texts of a state lane take lines by the rule of "Text lines never overlap" in section 7, with their places over all steps.
 - **Events** in a lane with runs sit on its centre line as section 7 says; in a state lane, on the bottom of the band area.
-- **A carry** in one lane is an arc below the bars, from the end of `from`'s bar to the start of `to`'s bar, with an arrowhead at `to`; a lane with such a carry reserves a carry strip 0.8 tall below its bars, and 1.3 more when one of them has a label, which sits beside the arc's lowest point. A carry between two lanes leaves the end of `from`'s bar, runs to the other lane's row in the gap between rows, and enters `to`'s bar at its start; its route is the builder's (SPEC 3.7). Carries are drawn below every text, glyph and badge, and a text they pass under keeps a halo of the paper tone, as SPEC section 13 says for ties.
+- **A carry** in one lane is an arc below the bars, from the end of `from`'s bar to the start of `to`'s bar, with an arrowhead at `to`; a lane with such a carry reserves a carry strip 0.8 tall below its bars, and 1.3 more when one of them has a label, which sits beside the arc's lowest point. A carry between two lanes leaves the end of `from`'s bar, runs to the other lane's row in the gap between rows, and enters `to`'s bar at its start; its route is the builder's (SPEC 3.7). Carries are lines under text (SPEC section 13): drawn below every text, glyph and badge, with a halo of the paper tone round a text they pass under.
 - **Counters** stand in one row above the tick labels and the now line's tab, right-aligned with the end of the axis, in `counters` order. A counter is a body: its label on the first line in the middle tone, its number and unit under it at 1.4 times the label size.
 - **Reserved from step −1.** Every run, the band area and the level-label lines of every state lane, every carry strip and every counter, hidden ones included.
 - **The camera's place** of a run or a carry is one box for the scene, as section 7 says for spans; of a counter, its body.
@@ -646,6 +646,7 @@ T0 = 0. `hand-2` disappears. `now` goes back from 510 to 273: 800 ms from T1 = 0
 | 11 Limits | 15.12, the size estimate in 15.8 |
 | 12 Validation errors | 15.14 |
 | 13 Rows that open and close | None |
+| 14 A camera that follows objects that move | None |
 
 ### 15.17 Catalog summary
 

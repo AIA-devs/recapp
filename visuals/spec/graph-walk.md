@@ -1,6 +1,6 @@
 # Template `graph-walk`
 
-Contract of one template under `visuals/SPEC.md` version 0.31, written under SPEC 3.10, with the standing of a section of SPEC. It adds to the common rules only in the ways 3.10 allows, states each addition (section 17), and changes nothing else; what it needs from the common contract beyond that is asked for in section 16. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; "composition section 22" is a section of `visuals/spec/composition.md`; a bare "section 7" is a section of this file. The need is `docs/tasks/figures.md` sections 2.2 and 2.3 and its seed request A.1. Examples: `visuals/examples/graph-walk-token-prices.json`, `visuals/examples/graph-walk-settings-race.json`, `visuals/examples/graph-walk-package-resolution.json`, each written as a `Visual` (SPEC section 12).
+Contract of one template under `visuals/SPEC.md` version 0.32, written under SPEC 3.10, with the standing of a section of SPEC. It adds to the common rules only in the ways 3.10 allows, states each addition (section 17), and changes nothing else; what it still needs from the common contract is asked for in section 16. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; "composition section 22" is a section of `visuals/spec/composition.md`; a bare "section 7" is a section of this file. The need is `docs/tasks/figures.md` sections 2.2 and 2.3 and its seed request A.1. Examples: `visuals/examples/graph-walk-token-prices.json`, `visuals/examples/graph-walk-settings-race.json`, `visuals/examples/graph-walk-package-resolution.json`, each written as a scene (SPEC section 4).
 
 ## 1. What it is for
 
@@ -25,8 +25,8 @@ Another template fits better when:
 - **Order-dependence.** `race` sends two values along two edges into one node; the winner's value is written and the loser's is refused. Play it twice with different winners, `restart` in between.
 - **Before and after.** Start each chapter with `part` and `"restart": true`: the walk goes back to where it was before the first step, on the same nodes and edges in the same places, and only what the fix changes moves.
 - **Drill-down.** Give the node or the edge an `inside` of another template, open it with `open` when the narration goes into it, and close it with `"open": null` when the narration comes back (composition section 22).
-- **A counterfactual.** Define a ghost with `"hidden": true`, show it at the sentence that says "without this…", and hide it at the next.
-- **Example data.** When the graph is an illustration and not data from the work, set `"illustrative": true`: the picture carries the chip "example".
+- **A counterfactual.** Define a ghost (SPEC 3.11) with `"hidden": true` beside a node or an edge, show it at the sentence that says "without this…", and hide it at the next.
+- **Example data.** When the graph is an illustration and not data from the work, set `"illustrative": true` (SPEC section 4): the picture carries the chip "example".
 
 ## 2. Scene content
 
@@ -47,7 +47,7 @@ Another template fits better when:
       "inside": { "template": "anatomy", "…": "…" } }
   ],
   "ghosts": [
-    { "id": "ghost-pool-x", "at": "wbnb-x", "label": "$0, out of routing", "hidden": true }
+    { "id": "ghost-pool-x", "of": "wbnb-x", "label": "$0, out of routing", "hidden": true }
   ]
 }
 ```
@@ -58,12 +58,11 @@ Another template fits better when:
 |---|---|---|
 | `direction` | no | `"right"` (default) or `"down"`: the direction in which the walk moves away from the seeds |
 | `directed` | no | `true`: an edge leads from `from` to `to`, is drawn with an arrowhead, and the walk travels it only that way. Default `false`: an edge is a link both ways |
-| `illustrative` | no | `true`: the graph is an example, not data from the work. The picture carries the chip "example" and the selection says so (section 9). Default `false` |
 | `taintLabel` | no | The word for the taint, drawn on every tainted node: `"uncertain"` (default), `"unresolved"`, `"blocked"`. 1 to 24 characters |
 | `queue` | no | The queue panel, below. Its defaults hold when it is left out |
 | `nodes` | yes | At least one node |
 | `edges` | no | Default `[]` |
-| `ghosts` | no | Default `[]` |
+| `ghosts` | no | The ghosts of SPEC 3.11, beside nodes and edges. Default `[]` |
 
 **Node**: the common fields of 3.2 plus:
 
@@ -72,7 +71,7 @@ Another template fits better when:
 | `sublabel` | no | Small second line |
 | `seed` | no | `true`: the walk starts here (section 5.3 and the layout read it). Default `false` |
 | `value` | no | String or number: the node's value before the first step, such as the price a seed already has |
-| `inside` | no | Another template, held by the node: `{ "template": "anatomy" \| "table" \| "code", …its content }` (composition section 22) |
+| `inside` | no | Another template, held by the node: `{ "template": "anatomy" \| "formula" \| "table" \| "code", …its content }` (composition section 22) |
 
 **Edge**: the common fields of 3.2, with `label` optional, plus:
 
@@ -83,14 +82,7 @@ Another template fits better when:
 | `weight` | no | String or number: one figure for the whole bundle, such as `"$4.1M"` or `"depth 3"` |
 | `inside` | no | As for a node |
 
-**Ghost**: an object of its own, the outcome that did not happen.
-
-| Field | Required | Meaning |
-|---|---|---|
-| `id` | yes | Pattern of 3.1 |
-| `at` | yes | The node or edge whose outcome it is |
-| `label` | yes | The outcome, such as `"$0, out of routing"` |
-| `note`, `ref`, `data`, `hidden` | no | As in 3.2. A ghost has no `change` |
+**Ghost**: the common ghost of SPEC 3.11, the outcome that did not happen. Its `of` is a node or an edge; its `label` is the outcome, such as `"$0, out of routing"`.
 
 **Queue**: the panel beside the graph (section 7). One per scene, an object.
 
@@ -114,12 +106,12 @@ The panel is drawn when at least one step of the scene has `visit` or `enqueue`.
 
 | | node | edge | ghost | queue |
 |---|---|---|---|---|
-| Fields | 3.2 plus `sublabel`, `seed`, `value`, `inside` | 3.2 plus `from`, `to`, `count`, `weight`, `inside` | `id`, `at`, `label`, `note`, `ref`, `data`, `hidden` | `id`, `label`, `order`, `visited`, `note`, `ref`, `data` |
+| Fields | 3.2 plus `sublabel`, `seed`, `value`, `inside` | 3.2 plus `from`, `to`, `count`, `weight`, `inside` | SPEC 3.11: `id`, `of`, `label`, `sublabel`, `note`, `data`, `hidden` | `id`, `label`, `order`, `visited`, `note`, `ref`, `data` |
 | `label` | required | optional; the selection label of an edge without one is `"<from label> – <to label>"`, with `→` in place of `–` when `directed` | required | optional, default `"Queue"` |
-| `hidden`, and named in `show` and `hide` | yes; a node that is current, queued or visited may not be hidden (section 5.1) | yes | yes | no |
-| `set` patch keys | `status` with every value except `active`; `badge`; `label`; `sublabel` | `status` with only `idle` and `off`; `label` | `label` | `badge`; `label` |
-| `mark` | yes | yes | yes | yes |
-| `focus`, `pulse`, `callout`, `camera` | yes; a callout sits beside the body | yes; a callout sits at the label plate | yes; a callout sits beside the plate | yes; `focus` on it changes nothing (section 4); a callout sits at the title |
+| `hidden`, and named in `show` and `hide` | yes; a node that is current, queued or visited may not be hidden (section 5.1) | yes | yes, and starts hidden (SPEC 3.11) | no |
+| `set` patch keys | `status` with every value except `active`; `badge`; `label`; `sublabel` | `status` with only `idle` and `off`; `label` | `label`; `sublabel` | `badge`; `label` |
+| `mark` | yes | yes | no (SPEC 3.11) | yes |
+| `focus`, `pulse`, `callout`, `camera` | yes; a callout sits beside the body | yes; a callout sits at the label plate | yes; a callout sits beside its outline | yes; `focus` on it changes nothing (section 4); a callout sits at the title |
 | Tab order | first, layer by layer, each layer in its order (section 7.1) | then, in `edges` order | then, in `ghosts` order | last |
 | Item `type` | `node` | `edge` | `ghost` | `queue` |
 
@@ -127,9 +119,9 @@ The panel is drawn when at least one step of the scene has `visit` or `enqueue`.
 
 ## 4. Lines, containers, never dimmed (SPEC 3.10 points 2, 3, 5)
 
-- **Line.** An edge is a line (3.10 point 2) whose ends are `from` and `to`. A ghost at an edge is not a line: its leader is part of its look.
+- **Line.** An edge is a line (3.10 point 2) whose ends are `from` and `to`. A ghost beside an edge is not a line.
 - **Containers.** A node or an edge with `inside` holds the objects of its inside, which are visible only while it is open (3.10 point 1, last sentence; section 5.6). A listed node or edge in `focus` therefore keeps its inside bright (3.4, rule 2). No other container: a ghost is not inside its node, and the chips are not objects.
-- **Never dimmed** (3.10 point 5): the queue panel with its chips, the hops, and the example chip. The queue is the walk's state and stays readable whatever a step focuses. A seed's entry arrow, a node's tab and value plate and an edge's failure text are dimmed exactly when their object is; a ghost is dimmed by the rules of 3.4 as every object is, and a listed node or edge does not brighten its ghosts.
+- **Never dimmed** (3.10 point 5): the queue panel with its chips, and the hops. The queue is the walk's state and stays readable whatever a step focuses. A seed's entry arrow, a node's tab and value plate and an edge's failure text are dimmed exactly when their object is; a ghost is dimmed by the rules of 3.4 as every object is, and a listed node or edge does not brighten its ghosts.
 
 ## 5. Step fields (SPEC 3.10 point 4)
 
@@ -211,7 +203,7 @@ The rule is computed at the step that writes `taint`, from that step's failures 
 
 ### 5.6 Open: drill-down into a node or an edge
 
-`open` names a node or an edge that has `inside`, or `null`. Initial value `null`. Inside a graph-walk nothing opens further, so at most one object is open. Every rule that SPEC section 5 and composition sections 3 to 5 give for a flow node with `inside` holds for a graph-walk node or edge with `inside`, with "node" read as "node or edge" (section 16, R1):
+`open` names a node or an edge that has `inside`, or `null`. Initial value `null`. Inside a graph-walk nothing opens further, so at most one object is open. Every rule that SPEC section 5 and composition sections 3 to 5 give for a flow node with `inside` holds for a graph-walk node or edge with `inside`, with "node" read as "node or edge" (SPEC section 5, "Objects with `inside`"):
 
 - While an object is open, only it is drawn: a frame that hugs the picture of its inside, titled with its label (for an edge without one, its selection label), and its stubs. The rest of the graph, the ghosts and the queue panel are not drawn and count as not visible (3.6). Lasting fields may still change them.
 - **Stubs of a node**: one for each of its edges, as for a flow node (composition section 10): a short line at the frame with the edge's label, or `×count` when it has no label and bundles more than one link, and the label of the node at its other end.
@@ -242,22 +234,21 @@ Where nodes stand and how edges are routed is the builder's choice, as SPEC 3.7 
 
 - **Layers.** The roots are the seeds in `nodes` order, or the first node when no node is a seed. The layer of a node is its distance from the roots in edges, counted over every edge of the scene, hidden ones included, **ignoring direction**. Nodes no root reaches form one extra layer after the last one. Within a layer, nodes keep the order in which a breadth-first walk from the roots first reaches them, taking the roots in `nodes` order and the edges of each node in `edges` order; the extra layer keeps `nodes` order. Because layers are distances that ignore direction, every edge joins two nodes of one layer or of two neighbouring layers.
 - **Which way the picture reads.** With `"right"` the layers are columns from left to right, each read from the top; with `"down"` they are rows from top to bottom, each read from the left. Layers never wrap. So the walk moves across the picture as it moves away from the seeds.
-- **A node's place** is a column of four parts, top to bottom: the place of its queue tab, its body, its value plate, and the plates of its ghosts, one under the other. A part is reserved from step −1 when the node has it at some step: the tab when the node is queued at some step; the value plate when it has a value or is tainted at some step; a ghost plate for each ghost at it.
+- **A node's place** is a column of four parts, top to bottom: the place of its queue tab, its body, its value plate, and its ghost (SPEC 3.11). A part is reserved from step −1 when the node has it at some step: the tab when the node is queued at some step; the value plate when it has a value or is tainted at some step; the ghost when one stands beside it.
 - **Seeds.** The entry arrow of a seed enters its body from the left, in both directions.
-- **Edges.** An edge between two neighbouring layers runs across the space between them. An edge within one layer runs on the forward side of that layer, right of it with `"right"` and under it with `"down"`, as a bend outside the layer. The label plate sits beside the line at the label point; the failure text, when the edge has one at some step, sits on the other side of the line at the same point; the plates of its ghosts sit beside the label plate, further from the line.
+- **Edges.** An edge between two neighbouring layers runs across the space between them. An edge within one layer runs on the forward side of that layer, right of it with `"right"` and under it with `"down"`, as a bend outside the layer. The label plate sits beside the line at the label point; the failure text, when the edge has one at some step, sits on the other side of the line at the same point; its ghost sits beside the label plate, further from the line.
 - **The queue panel** stands right of the graph in both directions, its top level with the top of the graph, 2.4 label sizes away. It is a frame with the queue's label in its title bar and, under it, the queue column, next on top, and the visited column under its header. Each column reserves as many slots as it holds at its fullest step, at least one.
 - **Chips** are all the same size, as wide as the longest node label at any step allows. At step N a chip stands in slot k of the queue column when its node is k-th in Q(N), else in slot k of the visited column when it is k-th in V(N).
-- **The example chip**, when `illustrative`, sits in a top corner of the picture that the step title does not use, fixed to the frame and not moved by the camera, on clear ground as the step title is (SPEC section 13).
-- **Reserved from step −1.** Every node with its column, every edge with its plates, every ghost plate, the panel with all its slots, and beside every object that a step pins a callout to, a place for its bubble.
+- **Reserved from step −1.** Every node with its column, every edge with its plates, every ghost, the panel with all its slots, and beside every object that a step pins a callout to, a place for its bubble.
 - **What never moves.** Nodes, edges, plates, the panel and its slots keep their places at every step. Only hops and chips move.
 
 ### 7.2 Requirements
 
 Each picture the builder draws meets all of these, for every scene the template allows, both directions included.
 
-1. **Nothing is run through.** No line runs through a body, a plate, a tab place, a ghost plate or the panel.
+1. **Nothing is run through.** No line runs through a body, a plate, a tab place, a ghost or the panel.
 2. **No line on another.** Two lines never lie on each other for any length; where two cross, they cross at an angle of at least 45°, at least 6 px from every plate.
-3. **Plates.** A label plate, a failure text and a ghost plate sit nearer to their own line or node than to any other, and cover no body, sign, tab place or other plate.
+3. **Plates.** A label plate, a failure text and a ghost sit nearer to their own line or node than to any other, and cover no body, sign, tab place or other plate.
 4. **Room for hops.** On every edge that carries a hop at some step, the part of the line between the two outlines is longer than its longest capsule by at least three label sizes, as SPEC section 13 asks for packets; a failure hop needs the same room from the outline of its start to the middle of the edge.
 5. **Chips move clear.** A chip that moves between two slots never covers a chip at rest; its path leaves the column and comes back to it where one is in its way, as items of `buckets` do. A moving chip is drawn above the panel and every chip at rest.
 6. **End stubs** sit on their sides of the frame, centred on the frame's middle line, and their lines meet the frame at right angles.
@@ -268,21 +259,21 @@ Each picture the builder draws meets all of these, for every scene the template 
 
 For the size budget of SPEC 3.9 the validator estimates the picture at `"all"` from the scene alone, in label sizes, with these constants: a character of the UI font 0.55, an uppercase letter or a digit 0.7; a character of the monospace font 0.6; any character whose East Asian width is Wide or Fullwidth (Unicode UAX #11) 1.1; a glyph 1.1; a text line 1.3; padding and gaps 1.2; a plate 1.6 tall. "Text(s)" is the width of s in the UI font, "mono(s)" in the monospace font. Every text counts at its longest over all steps (3.7).
 
-- **A node's column.** Body: the larger of 4.4 and Text(the longer of its label and sublabel) + 2.4 wide; 1.3 per text line (one, or two when it has a sublabel at some step) + 1.2 tall. Tab place: 1.1 tall. Value plate: mono(its longest value, the values races bring to it included) + 1.2 wide, + 0.55 + Text(`taintLabel`) when it is tainted at some step (without a value, Text(`taintLabel`) + 1.2); 1.6 tall. A ghost plate: 1.1 + Text(its label) + 1.2 wide, 1.6 tall. The column is as wide as the widest of these and as tall as the parts it has added up.
-- **An edge's plates.** The label plate: Text(label), then 0.55 + 0.7 × (the digits of `count` + 1) when `count` is more than 1, then 0.55 + Text(`weight`) when it has one, + 1.2; 0 when it has none of the three. The failure text: Text(its longest text) + 1.2. A ghost plate as for a node. The **room** of an edge is the widest of its plates, and, when it carries a hop at some step, mono(the longest value a hop carries along it) + 1.2, at least 1.4, + 3.0.
-- **With `"right"`.** A layer is as wide as its widest column, + 2.2 for the entry arrows when it holds a seed, and as tall as its columns + 1.2 between each two. The space after layer k is 2.4 + the larger of 2.4 and the largest room of the edges between layers k and k+1, when there is a layer k+1; + 2.4 + the widest plate of the edges within layer k, when it has any. The graph is the layers and spaces side by side; it is as tall as the larger of its tallest layer and 2.0 × the edges with a plate between any two neighbouring layers, + 2.4.
-- **With `"down"`.** A layer is as tall as its tallest column, and as wide as its columns + 1.2 between each two + 2.2 for each seed in it. The space after layer k is 2.4 + the larger of 2.4, 1.6 when an edge between layers k and k+1 has a plate, and 4.4 when one carries a hop; + 2.4 + 1.6 when layer k has edges within it. Each space also has a width: 1.2 + the sum over the edges between the two layers of (their widest plate + 1.2). The graph is the layers and spaces one under the other, as wide as the widest layer or space + 2.4.
+- **A node's column.** Body: the larger of 4.4 and Text(the longer of its label and sublabel) + 2.4 wide; 1.3 per text line (one, or two when it has a sublabel at some step) + 1.2 tall. Tab place: 1.1 tall. Value plate: mono(its longest value, the values races bring to it included) + 1.2 wide, + 0.55 + Text(`taintLabel`) when it is tainted at some step (without a value, Text(`taintLabel`) + 1.2); 1.6 tall. A ghost: as SPEC 3.11 sizes it, its texts measured with Text. The column is as wide as the widest of these and as tall as the parts it has added up.
+- **An edge's plates.** The label plate: Text(label), then 0.55 + 0.7 × (the digits of `count` + 1) when `count` is more than 1, then 0.55 + Text(`weight`) when it has one, + 1.2; 0 when it has none of the three. The failure text: Text(its longest text) + 1.2. Its ghost, as for a node, counts as one of its plates. The **room** of an edge is the widest of its plates, and, when it carries a hop at some step, mono(the longest value a hop carries along it) + 1.2, at least 1.4, + 3.0.
+- **With `"right"`.** A layer is as wide as its widest column, + 2.2 for the entry arrows when it holds a seed, and as tall as its columns + 1.2 between each two. The space after layer k is 2.4 + the larger of 2.4 and the largest room of the edges between layers k and k+1, when there is a layer k+1; + 2.4 + the widest plate of the edges within layer k, when it has any. The graph is the layers and spaces side by side; it is as tall as the larger of its tallest layer and, for any two neighbouring layers, 2.0 × the edges with a plate between them + the height of each ghost beside such an edge, + 2.4.
+- **With `"down"`.** A layer is as tall as its tallest column, and as wide as its columns + 1.2 between each two + 2.2 for each seed in it. The space after layer k is 2.4 + the larger of 2.4, 1.6 when an edge between layers k and k+1 has a plate, the height of the tallest ghost beside such an edge, and 4.4 when one carries a hop; + 2.4 + 1.6 when layer k has edges within it. Each space also has a width: 1.2 + the sum over the edges between the two layers of (their widest plate + 1.2). The graph is the layers and spaces one under the other, as wide as the widest layer or space + 2.4.
 - **The panel**, when it is drawn: 1.2 + c × (Text(the longest node label) + 2.4) + (c − 1) × 1.2 + 1.2 wide, c being 2 with a visited column and 1 without, and at least Text(the queue's label) + 1.1 + 2.4, + 1.2 + Text(its longest badge) when it has one; 2.5 for the title bar + 1.3 for the visited header when there is one + 1.8 × the most slots of a column + 1.2 tall.
-- **The picture.** W = 6.2 + the graph's width + 2.4 + the panel's width (without a panel, 6.2 + the graph's width). H = 6.0 + the top band + the larger of the graph's and the panel's height. The 6.2 and 6.0 are the 36 px the runtime leaves on each side of a picture of 1280 by 720. The top band is the step title's: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise; with `illustrative` it is at least 2.9, for the example chip.
+- **The picture.** W = 6.2 + the graph's width + 2.4 + the panel's width (without a panel, 6.2 + the graph's width). H = 6.0 + the top band + the larger of the graph's and the panel's height. The 6.2 and 6.0 are the 36 px the runtime leaves on each side of a picture of 1280 by 720. The top band is the step title's: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise. With `illustrative` the band and the width count the example chip as SPEC 3.9 says.
 - **A frame a step opens** is estimated by composition section 13.2, point 5 and its extension in composition section 22.
 
 The estimate is compared with the size budget unrounded; the warning writes it rounded to a whole number. The three examples:
 
 | Example | Graph | Panel | W | H |
 |---|---|---|---|---|
-| `graph-walk-token-prices.json` | three layers, widths 7.4, 6.15 and 6.15, spaces 24.35 (the plate of `wbnb-x`, 12.35, and the bend of `wbnb-usdt` within layer 0) and 22.8; 66.85 × 25.7 | 14.0 × 15.8 (six visited) | 89.45 | 34.6 (top band 2.9 for the example chip) |
+| `graph-walk-token-prices.json` | three layers, widths 7.4, 6.15 and 6.15, spaces 24.45 (the ghost beside `wbnb-x`, 12.45, and the bend of `wbnb-usdt` within layer 0) and 22.9; 67.05 × 25.7 | 14.0 × 15.8 (six visited) | 89.65 | 34.6 (top band 2.9 for the example chip) |
 | `graph-walk-settings-race.json` | three layers, widths 11.2, 8.05 and 6.95, spaces 10.2 each; 46.6 × 16.6 | 17.5 × 12.2 | 72.7 | 22.6 |
-| `graph-walk-package-resolution.json` | four layers, widths 14.95 (the ghost plate of `app`), 8.45, 7.9 and 6.8, spaces 9.6, 10.65 and 6.1; 64.45 × 20.4 | 20.5 × 15.8 | 93.55 | 26.4 |
+| `graph-walk-package-resolution.json` | four layers, widths 15.05 (the ghost beside `app`), 8.45, 7.9 and 6.8, spaces 9.6, 10.65 and 6.1; 64.55 × 20.4 | 20.5 × 15.8 | 93.65 | 26.4 |
 
 ## 8. Time (SPEC 3.10 points 6 and 7)
 
@@ -369,11 +360,11 @@ Declared under 3.10 point 7:
 | edge | `failure` | F(e, N), or `null` |
 | edge | `hop` | `{ "from", "to", "carries" }` when a hop runs along it at step N: its start node, the node it reaches or `null` for a failure, and what it carries, a list of `"tab"`, `"value"`, `"failure"`; `null` otherwise |
 | edge | `race` | `"winner"` or `"loser"` when the step's race runs along it, `null` otherwise |
-| ghost | `at` | Its node or edge |
+| ghost | `of` | Its node or edge (SPEC 3.11) |
 | queue | `order` | `"fifo"` or `"lifo"` |
 | queue | `queue`, `visited`, `current` | Q(N), V(N) and C(N), as node ids |
 
-`state.packets` is always `[]` in this template; hops are in `hop`. In a scene with `illustrative`, the payload has `"illustrative": true` beside `template`.
+`state.packets` is always `[]` in this template; hops are in `hop`.
 
 **Relations.** Only objects that are drawn are listed (SPEC section 10).
 
@@ -381,18 +372,18 @@ Declared under 3.10 point 7:
 |---|---|
 | node | without `directed`: `linked-to` every drawn neighbour; with `directed`: `leads-to` the `to` of every drawn edge leaving it and `reached-from` the `from` of every drawn edge entering it; each with `via` set to the edge id and `viaLabel` to its label. `queued-in` the queue while it is queued and the panel is drawn. `has-ghost` each drawn ghost at it |
 | edge | `from`, `to`; `has-ghost` each drawn ghost at it |
-| ghost | `ghost-of` its node or edge |
+| ghost | `beside` its node or edge (SPEC 3.11) |
 | queue | `holds` each node of Q(N), next first |
 | node or edge with `inside`, while open | as composition section 12 says |
 
-**Text patterns** (3.10 point 10). Type words: `Node`, `Edge`, `Ghost`, `Queue`. In a scene with `illustrative` the first sentence names the template as `(graph-walk, an example graph)`, as in `The viewer selected 1 object in the picture "How a pass prices tokens, and what one failed read does" (graph-walk, an example graph), at step 3 of 14.` After the first line of an item and its status, badge, mark and focus sentences (SPEC section 10), these sentences are added when they hold, in this order:
+**Text patterns** (3.10 point 10). Type words: `Node`, `Edge`, `Ghost`, `Queue`. A scene with `illustrative` adds the sentence of SPEC section 10. After the first line of an item and its status, badge, mark and focus sentences (SPEC section 10), these sentences are added when they hold, in this order:
 
 - node: `Seed: the walk starts here.`; `The current node of the walk.`, or `One of 2 current nodes of the walk.`; `In the queue, position 2 of 3.`; `Visited as number 3 of 6 so far.` (for a current node, `Visited as number 6.`); `Value: $2.41.`; at a step that changed it, `Value before this step: $2.00.` or `It had no value before this step.`; when tainted, `Marked uncertain: every path from a seed to it runs through a failed edge.` (by the rule) or `Marked uncertain.` (named by the author), with the scene's `taintLabel` in place of `uncertain`.
 - edge: the first line is `Edge "V3 0.05%" (id wbnb-x), between WBNB and X, 1 link, $1.48M.`, with `from WBNB to X` when `directed`, `412 links` for a bundle, and the weight left out when there is none. Then `Failed: "ring too short".`; `A hop runs along it at this step, from WBNB to CAKE, carrying its place in the queue and the value $2.41.`, or for a failure `A hop runs along it at this step from WBNB and fails.`; `Won the race to Checkout at this step.` or `Lost the race to Checkout at this step: its value 15 min came second and was not written.`
-- ghost: `Ghost "$0, out of routing" (id ghost-pool-x), at edge "V3 0.05%". It shows an outcome that did not happen.`
+- ghost: as SPEC 3.11 says, `Ghost "$0, out of routing" (id ghost-pool-x), beside edge "V3 0.05%": what would have happened otherwise, not what happened.`
 - queue: `Queue "Next to price" (id queue), first in, first out.` (`last in, first out` for `"lifo"`); then `Holds 2 nodes, next first: USDT, CAKE.` or `Empty.`; `Visited so far, in order: WBNB.`; `Current: WBNB.` when C(N) is not empty.
 
-Relations are written `Linked to: USDT, CAKE, X (V3 0.05%).`, `Leads to: router (^4.2).`, `Reached from: shop-app (^4.2).`, the label in parentheses only when the edge has one; `In the queue "Next to price".`; `Ghost: "$0, out of routing".`; `Ghost of: edge "V3 0.05%".`
+Relations are written `Linked to: USDT, CAKE, X (V3 0.05%).`, `Leads to: router (^4.2).`, `Reached from: shop-app (^4.2).`, the label in parentheses only when the edge has one; `In the queue "Next to price".`; `Ghost: "$0, out of routing".`; `Beside: edge "V3 0.05%".`
 
 ## 10. Numbers as text (SPEC 3.10 point 8)
 
@@ -405,7 +396,7 @@ A value, a weight and a race's values that the author gave as numbers are shown 
 | Nodes | up to 16 | 1 to 30 |
 | Edges | up to 30 | 60 |
 | Seeds | 1 to 4 | — |
-| Steps in a scene (replaces the recommendation of 3.9 for this template, section 16, R2) | up to 20 | 24 (3.9) |
+| Steps in a scene (raised for an algorithm, as SPEC 3.9 allows) | up to 20 | 24 (3.9) |
 | Layers with `"right"` | up to 6 | — |
 | Layers with `"down"` | up to 5 | — |
 | Nodes in one layer with `"right"` | up to 5 | — |
@@ -432,7 +423,7 @@ The limits for labels are lower than in 3.9 because each node carries a tab and 
 
 ## 12. Visual language (SPEC section 13)
 
-Three neutral tones and one accent; one place for each fact. A node reuses the body, an edge the line, the queue the frame with a title, and the ghost the plate.
+Three neutral tones and one accent; one place for each fact. A node reuses the body, an edge the line, the queue the frame with a title, and the ghost its look of SPEC section 13.
 
 | Thing | Look |
 |---|---|
@@ -443,11 +434,10 @@ Three neutral tones and one accent; one place for each fact. A node reuses the b
 | Seed | The entry arrow of `states`: a small filled ink dot outside the body with a short solid ink arrow into its left side |
 | Edge | A line by the rules of SPEC section 13 for lines, solid, with an arrowhead at `to` only when `directed`. A bundle, `count` more than 1, is drawn as two parallel strokes 3 px apart. The label plate holds the label, then `×count`, then the weight, separated by a space. The mark colours the line; the status glyph sits on the line at the label point: `off` a slash, and the failure the cross on an ink disc, with the failure text in ink italics on a plate on the other side of the line. An edge with `inside` shows the sign that it opens at the end of its label plate |
 | Hop | A capsule that follows the line: the filled accent capsule of a request packet with the value it carries in the paper tone, or a filled accent circle when it carries a tab alone; a failure travels as the error packet, an ink capsule with a cross. Never dimmed, plainly visible for its whole path as a packet is (SPEC section 13). A refused race value turns into an outlined accent capsule with its value struck through and fades |
-| Ghost | A plate without outline, with a small dotted circle before its label and the label in italics in the middle tone, joined to its node or edge by a dashed leader in the middle tone. The dashes are on the leader, never on a body, so a ghost is never read as a mark. A mark on a ghost is drawn as an outline round its plate in the mark's look, the only outline it has |
+| Ghost | The ghost of SPEC section 13: long dashes, the word `otherwise`, its label in italics. Under the value plate of its node, or beside the label plate of its edge, further from the line |
 | Queue panel | A frame with a title (SPEC section 13): the queue's label in the title bar, the mark glyph after it and the badge at the right end. Under it the queue column and, past a thin rule in the middle tone, the visited column under its header in the middle tone. Never dimmed |
 | Chip | A small capsule with its node's label, all chips the same width. It repeats its node's walk: queued, the paper fill with an accent outline; current, the accent fill with the label in the paper tone; visited, the visited tint with an ink outline; and the stipple when tainted. Never dimmed. A click on it selects its node |
 | End stub | A small body with its node's label, walk fill, stipple and signs, its value plate under it, and a short solid line from it to the frame |
-| Example chip | A small pill with the word `example` in the middle tone and an outline in the middle tone. Never dimmed |
 
 A current node that is tainted, has the status `error`, is marked changed and is selected still shows all five facts: the accent fill, the stipple, the cross with the hatch, the dashed accent outline and the selection ring.
 
@@ -457,12 +447,12 @@ Each issue has a path, a message and a hint. Besides the common checks:
 
 | Problem | Example message | Hint |
 |---|---|---|
-| An edge's `from` or `to`, a ghost's `at`, a node in a step field or an edge in `fail` or `race` names no such object | `No node with id "cak".` | `Did you mean "cake"? Nodes: wbnb, usdt, cake, x.` For a field that takes edges: `Edges: wbnb-usdt, wbnb-cake, wbnb-x.` |
+| An edge's `from` or `to`, a ghost's `of`, a node in a step field or an edge in `fail` or `race` names no such object | `No node with id "cak".` | `Did you mean "cake"? Nodes: wbnb, usdt, cake, x.` For a field that takes edges: `Edges: wbnb-usdt, wbnb-cake, wbnb-x.` |
 | A field that takes nodes names an edge, or the reverse | `"fail" names "x", a node.` | `"fail" takes edges. The edges of "x": wbnb-x, x-y.` |
 | An edge from a node to itself | `Edge "x->x" joins "x" to itself.` | `A walk link joins two nodes. Leave it out, or put what it says in the node's "note".` |
 | Two edges join the same two nodes | `"wbnb-x" and "x-wbnb" both join "wbnb" and "x".` | `Bundle them into one edge with "count": 2 and one "weight".` |
 | `count` that is not a whole number from 1 to 999 999 999 | `"count" of "wbnb-cake" must be a whole number of at least 1.` | `It counts the links the edge bundles, such as 96 pools.` |
-| `inside` without `template`, or of a template a graph-walk does not hold | `The inside of "wbnb-x" has no "template".` / `A graph-walk node cannot hold a "flow".` | `An inside holds "anatomy", "table" or "code", such as { "template": "anatomy", … }.` |
+| `inside` without `template`, or of a template a graph-walk does not hold | `The inside of "wbnb-x" has no "template".` / `A graph-walk node cannot hold a "flow".` | `An inside holds "anatomy", "formula", "table" or "code", such as { "template": "anatomy", … }.` |
 | `open` names an object without `inside`, or one that is not visible | `"cake" has no inside to open.` | `Objects that open: wbnb-x.` |
 | `restart` with any value but `true` | `"restart" is true or left out.` | `Leave it out for a step that continues the walk.` |
 | `visit` with an empty list, or a node twice | `"visit" at step 3 is empty.` | `Write "visit": null for no current node.` |
@@ -478,8 +468,8 @@ Each issue has a path, a message and a hint. Besides the common checks:
 | `"taint": "spread"`, or its object form, at a step with no visible seed | `Step 5 spreads the taint, but no seed is visible at step 5.` | `Mark the nodes where the walk starts with "seed": true, or name the tainted nodes in a list.` |
 | The object form of `taint` without `"spread": true`, or without `add` and `except` | `The object form of "taint" needs "spread": true and "add" or "except".` | `Write "taint": "spread" for the rule alone, or a list of nodes.` |
 | `set` with `status: "active"` on a node, or `"active"` or `"error"` on an edge | `An edge cannot have the status "error" from "set".` | `Use "fail": { "wbnb-x": "ring too short" }, which shows the error and lets the taint see it.` For `active`: `The current node and the hops show where the walk is. Use "visit".` |
-| `set` with a key the object does not take | `A ghost accepts only "label" in "set".` | `Show or hide the ghost with "show" and "hide".` |
-| `change` on a ghost, or `hidden`, `show` or `hide` on the queue | `A ghost has no "change".` | `A ghost is an outcome that did not happen; leave "change" out.` |
+| `set` with a key the object does not take | `A ghost accepts only "label" and "sublabel" in "set".` | `Show or hide the ghost with "show" and "hide".` |
+| `hidden`, `show` or `hide` on the queue | `The queue cannot be hidden.` | `The queue panel is drawn while a step visits or queues a node. Leave it out of "show" and "hide".` |
 | The queue's id taken by another object | `"queue" is a node and the id of the queue panel.` | `Give the panel another id with "queue": { "id": "frontier" }, or rename the node.` |
 | `focus`, `pulse`, `callout` or `camera` names an object outside the open one | `Step 10 names "x", but "wbnb-x" is open, so only "wbnb-x" is drawn.` | `Close it with "open": null in this step, or name objects inside "wbnb-x".` |
 | A step field of a template that no inside of the scene holds | `No template of this scene has the step field "apply".` | `This scene's own step fields are restart, visit, enqueue, write, race, fail, taint and open.` |
@@ -498,7 +488,6 @@ Each issue has a path, a message and a hint. Besides the common checks:
 | A step clears a failure while a taint found by the rule stays | `Step 8 clears the failure of "wbnb-x", but the nodes it tainted at step 3 stay tainted. Write "taint": "spread" again, or "taint": null.` |
 | `"taint": "spread"` that changes nothing | `"taint" at step 4 finds the nodes that are tainted already. Leave it out, or fail an edge first.` |
 | Hops at a step where an object is open | `Step 10 queues "y" while "wbnb-x" is open, so its hop is not drawn. Close the object first.` |
-| A ghost without `"hidden": true`, or one that no step shows | `Ghost "ghost-pool-x" is drawn from the start. A ghost usually appears with "show" at the sentence that says what would have happened, and leaves with "hide".` |
 | The queue holds more nodes than recommended | `The queue holds 11 nodes at step 6; more than 8 make the panel tall. Show a smaller graph, or a level at a time.` |
 | More nodes, edges, layers or nodes in one layer than recommended for the direction | `Layer 1 holds 7 nodes; with "right" more than 5 make the text small. Use "direction": "down", or show fewer nodes.` |
 | More steps than recommended | `The scene has 22 steps; more than 20 are hard to follow. Show a level at a time, or split the walk into two scenes.` |
@@ -604,23 +593,19 @@ W(3): Q = [http, json, colors]. `visit` takes `http`. `http` is the `from` of `h
 
 ## 16. Requests to the common contract
 
-This file already holds each of these for its own template; the requests ask SPEC to say so where it lists, so that no reader of SPEC alone is misled.
+SPEC 0.32 took in what this file asked for: objects that open, an edge included (SPEC section 5, "Objects with `inside`"; 3.10 point 3), a template's own recommendation of up to 20 steps for an algorithm (3.9), `illustrative` for every scene (SPEC sections 4, 10 and 13), the common ghost (3.11), and `anatomy` and `formula` as insides (SPEC section 14). One request is still open:
 
-- **R1. Objects that open.** SPEC section 5 (Drill-down), 3.4 (`camera` `"all"`), 3.5 (containers), 3.8 (the `open` action and its targets), section 10 (the double-click, Enter and Space, `openPath`, the relation `contains`) and section 12 (`describeElement`) speak of "a node with `inside`". Read there "an object that opens: a flow node, or a node or an edge of a `graph-walk`", with the stubs that section 5.6 gives an edge.
-- **R2. Steps of an algorithm.** 3.9 recommends 4 to 10 steps. Let a template give its own recommendation, as this one does: up to 20, because one step is one iteration of the algorithm (`docs/tasks/figures.md` 2.2).
-- **R3. Example data.** `docs/tasks/figures.md` 2.4 asks every template for `illustrative`: a visible chip "example", the flag in the data, and a selection that says so. Take the scene field, the chip, the top band of the size estimate, the payload field `illustrative` and the words "an example graph" in the first sentence of the selection text (sections 2, 7, 9 and 12) into SPEC sections 4, 10 and 13 for every template, with "an example" in place of "an example graph" where the picture is not a graph. The payload field and the first sentence are the two places where this file goes beyond 3.10 point 10; until SPEC takes them, a build may leave them out without changing anything else here.
-- **R4. Insides.** SPEC section 14 lists "templates other than flow, code and table inside a node" as not in this version; composition section 22 now lets a node or an edge of a graph-walk hold `anatomy`, `table` or `code`.
 - **R5. A mover whose life is one move.** 3.10 point 7 says a mover stays in the picture between its actions. Say that a mover may also come in at the start of its move and leave at its end, as the refused value of a race does (section 8.1).
 
 ## 17. What this file adds under SPEC 3.10
 
 | Point | Where |
 |---|---|
-| 1 Object types | Node, edge, ghost, queue: sections 2 and 3. Nodes and edges with `inside` make their inside visible only while open (section 5.6) |
+| 1 Object types | Node, edge, queue: sections 2 and 3; the ghost of SPEC 3.11, beside nodes and edges. Nodes and edges with `inside` make their inside visible only while open (section 5.6) |
 | 2 Lines | The edge, section 4 |
 | 3 Containers | A node or an edge with `inside`, section 4 |
 | 4 Step fields | `restart`, `visit`, `enqueue`, `write`, `race`, `fail`, `taint`, `open`, all lasting, section 5; no look of one step |
-| 5 Never dimmed | The queue panel and its chips, hops, the example chip; entry arrows dim with their seeds; section 4 |
+| 5 Never dimmed | The queue panel and its chips, hops; entry arrows dim with their seeds; section 4 |
 | 6 Action kinds | `visit`, `hop`, `chip`, `value`, `fail`, `taint`, section 8.2; how each draws, section 8.3 |
 | 7 Movers | The marks a hop carries, and chips, section 8.1; waiting changes, section 8.4 |
 | 8 Numbers as text | Section 10 |
@@ -629,6 +614,7 @@ This file already holds each of these for its own template; the requests ask SPE
 | 11 Limits | Section 11, the size estimate in section 7.3 |
 | 12 Validation errors | Section 13 |
 | 13 Rows that open and close | None |
+| 14 A camera that follows objects that move | None |
 
 ## 18. Not in this version
 

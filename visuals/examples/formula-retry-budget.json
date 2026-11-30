@@ -1,50 +1,50 @@
 {
+  "version": 1,
+  "id": "retry-budget",
   "template": "formula",
-  "data": {
-    "title": "Six retries do not fit in the timeout",
-    "summary": "The waits of an exponential backoff add up to more than the request timeout, so the last retry never ran; five retries fit.",
-    "illustrative": true,
-    "lines": [
-      {
-        "id": "wait",
-        "label": "total wait",
-        "note": "Each retry waits twice as long as the one before, so n retries wait d + 2d + … + 2^(n−1) d.",
-        "terms": [
-          { "sym": "T" },
-          "=",
-          { "id": "d", "sym": "d", "unit": "s", "note": "The first wait." },
-          "×",
-          { "terms": [ { "text": "2", "sup": "n" }, "−", "1" ], "paren": true }
-        ]
-      },
-      {
-        "id": "six",
-        "label": "n = 6",
-        "hidden": true,
-        "terms": [
-          "=",
-          { "text": "0.5", "unit": "s" },
-          "×",
-          { "text": "63" },
-          { "id": "six-result", "terms": [ "=", { "text": "31.5", "unit": "s" } ], "result": true, "hidden": true },
-          { "id": "over", "terms": [ ">", { "id": "timeout", "text": "30", "unit": "s", "note": "The request gives up after thirty seconds." } ], "hidden": true }
-        ]
-      },
-      {
-        "id": "fixed",
-        "label": "n = 5",
-        "hidden": true,
-        "change": "added",
-        "terms": [
-          "=",
-          { "text": "0.5", "unit": "s" },
-          "×",
-          { "text": "31" },
-          { "id": "fixed-result", "terms": [ "=", { "text": "15.5", "unit": "s" } ], "result": true }
-        ]
-      }
-    ]
-  },
+  "title": "Six retries do not fit in the timeout",
+  "summary": "The waits of an exponential backoff add up to more than the request timeout, so the last retry never ran; five retries fit.",
+  "illustrative": true,
+  "lines": [
+    {
+      "id": "wait",
+      "label": "total wait",
+      "note": "Each retry waits twice as long as the one before, so n retries wait d + 2d + … + 2^(n−1) d.",
+      "terms": [
+        { "sym": "T" },
+        "=",
+        { "id": "d", "sym": "d", "unit": "s", "note": "The first wait." },
+        "×",
+        { "terms": [ { "text": "2", "sup": "n" }, "−", "1" ], "paren": true }
+      ]
+    },
+    {
+      "id": "six",
+      "label": "n = 6",
+      "hidden": true,
+      "terms": [
+        "=",
+        { "text": "0.5", "unit": "s" },
+        "×",
+        { "text": "63" },
+        { "id": "six-result", "terms": [ "=", { "text": "31.5", "unit": "s" } ], "result": true, "hidden": true },
+        { "id": "over", "terms": [ ">", { "id": "timeout", "text": "30", "unit": "s", "note": "The request gives up after thirty seconds." } ], "hidden": true }
+      ]
+    },
+    {
+      "id": "fixed",
+      "label": "n = 5",
+      "hidden": true,
+      "change": "added",
+      "terms": [
+        "=",
+        { "text": "0.5", "unit": "s" },
+        "×",
+        { "text": "31" },
+        { "id": "fixed-result", "terms": [ "=", { "text": "15.5", "unit": "s" } ], "result": true }
+      ]
+    }
+  ],
   "steps": [
     {
       "say": "When an upload fails, the client tries again, and each wait is twice as long as the one before. The total wait is the first wait times two to the n, minus one.",

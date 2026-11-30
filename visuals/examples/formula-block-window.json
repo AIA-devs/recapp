@@ -1,52 +1,52 @@
 {
+  "version": 1,
+  "id": "block-window",
   "template": "formula",
-  "data": {
-    "title": "A day of replay, counted in blocks",
-    "summary": "The replay cap after a restart was a day of blocks at an assumed two seconds a block, which on Base covers only 2.4 hours.",
-    "align": "equals",
-    "lines": [
-      {
-        "id": "cap",
-        "label": "the cap",
-        "note": "How many blocks the indexer replays after a restart, at most.",
-        "terms": [
-          { "sym": "W" },
-          "=",
-          {
-            "num": [ { "text": "24", "unit": "h" }, "×", { "text": "3600", "unit": "s/h" } ],
-            "den": [ { "id": "tb", "sym": "t", "sub": "block", "unit": "s", "note": "The block time the cap assumed for every chain." } ]
-          },
-          { "id": "cap-result", "terms": [ "=", { "text": "43 200", "unit": "blocks" } ], "result": true, "hidden": true }
-        ]
-      },
-      {
-        "id": "base",
-        "label": "on Base",
-        "hidden": true,
-        "terms": [
-          { "text": "43 200", "unit": "blocks" },
-          "×",
-          { "id": "real", "text": "0.2", "unit": "s", "note": "Base makes a block about every fifth of a second." },
-          "=",
-          { "text": "8 640", "unit": "s" },
-          { "id": "base-result", "terms": [ "≈", { "text": "2.4", "unit": "h" } ], "result": true, "hidden": true }
-        ]
-      },
-      {
-        "id": "fix",
-        "label": "fixed, on Base",
-        "hidden": true,
-        "change": "added",
-        "note": "The window is now measured in block time, so its length in blocks follows the chain.",
-        "terms": [
-          { "sym": "W" },
-          "=",
-          { "text": "24", "unit": "h" },
-          { "id": "fix-result", "terms": [ "=", { "text": "432 000", "unit": "blocks" } ], "result": true }
-        ]
-      }
-    ]
-  },
+  "title": "A day of replay, counted in blocks",
+  "summary": "The replay cap after a restart was a day of blocks at an assumed two seconds a block, which on Base covers only 2.4 hours.",
+  "align": "equals",
+  "lines": [
+    {
+      "id": "cap",
+      "label": "the cap",
+      "note": "How many blocks the indexer replays after a restart, at most.",
+      "terms": [
+        { "sym": "W" },
+        "=",
+        {
+          "num": [ { "text": "24", "unit": "h" }, "×", { "text": "3600", "unit": "s/h" } ],
+          "den": [ { "id": "tb", "sym": "t", "sub": "block", "unit": "s", "note": "The block time the cap assumed for every chain." } ]
+        },
+        { "id": "cap-result", "terms": [ "=", { "text": "43 200", "unit": "blocks" } ], "result": true, "hidden": true }
+      ]
+    },
+    {
+      "id": "base",
+      "label": "on Base",
+      "hidden": true,
+      "terms": [
+        { "text": "43 200", "unit": "blocks" },
+        "×",
+        { "id": "real", "text": "0.2", "unit": "s", "note": "Base makes a block about every fifth of a second." },
+        "=",
+        { "text": "8 640", "unit": "s" },
+        { "id": "base-result", "terms": [ "≈", { "text": "2.4", "unit": "h" } ], "result": true, "hidden": true }
+      ]
+    },
+    {
+      "id": "fix",
+      "label": "fixed, on Base",
+      "hidden": true,
+      "change": "added",
+      "note": "The window is now measured in block time, so its length in blocks follows the chain.",
+      "terms": [
+        { "sym": "W" },
+        "=",
+        { "text": "24", "unit": "h" },
+        { "id": "fix-result", "terms": [ "=", { "text": "432 000", "unit": "blocks" } ], "result": true }
+      ]
+    }
+  ],
   "steps": [
     {
       "say": "After a restart, the indexer replays a window of recent blocks. The cap on that window is one day divided by the time one block takes.",

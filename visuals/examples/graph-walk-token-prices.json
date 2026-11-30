@@ -1,59 +1,66 @@
 {
+  "version": 1,
+  "id": "token-prices",
   "template": "graph-walk",
-  "data": {
-    "title": "How a pass prices tokens, and what one failed read does",
-    "summary": "An example graph of tokens and pools: the pass walks from the tokens it knows through their pools, one pool read fails, the tokens behind it are marked uncertain, and the failed pool opens to show why it keeps its stored liquidity.",
-    "illustrative": true,
-    "direction": "right",
-    "taintLabel": "uncertain",
-    "queue": {
-      "id": "queue",
-      "label": "Next to price",
-      "visited": "Priced",
-      "note": "The walk's queue: tokens that have a price and whose pools are not read yet, next first.",
-      "ref": [{"file": "indexer/internal/indexer/liquidity.go", "symbol": "discoverTokenPricesAt"}]
-    },
-    "nodes": [
-      {"id": "wbnb", "label": "WBNB", "seed": true, "value": "$612", "note": "A seed: its price comes from an exchange feed, so the walk starts here."},
-      {"id": "usdt", "label": "USDT", "seed": true, "value": "$1.00", "note": "A seed with an exchange price."},
-      {"id": "cake", "label": "CAKE"},
-      {"id": "x", "label": "X", "note": "An example token whose only pool to a priced token is the one that fails to read.", "ref": [{"file": "indexer/internal/indexer/liquidity_bulk_resolvers.go", "line": 452, "symbol": "uncertainCatalogPrices"}]},
-      {"id": "btcb", "label": "BTCB"},
-      {"id": "z", "label": "Z", "note": "Linked to USDT and to CAKE. It is queued once, when USDT reaches it first."},
-      {"id": "y", "label": "Y", "note": "Its only pools are with X."},
-      {"id": "w", "label": "W"}
-    ],
-    "edges": [
-      {"id": "wbnb-usdt", "from": "wbnb", "to": "usdt", "count": 412, "weight": "$38M"},
-      {"id": "wbnb-cake", "from": "wbnb", "to": "cake", "count": 96, "weight": "$5.2M"},
-      {
-        "id": "wbnb-x", "from": "wbnb", "to": "x", "label": "V3 0.05%", "weight": "$1.48M",
-        "note": "The one pool between WBNB and X. Its price read fails on this pass, so its value cannot be added up.",
-        "ref": [{"file": "indexer/internal/indexer/liquidity.go", "line": 1186, "symbol": "poolPriceVerdict"}],
-        "data": {"error": "ring too short", "stored liquidity": "$1.48M"},
-        "inside": {
-          "template": "anatomy",
-          "parts": [
-            {"id": "side-wbnb", "label": "WBNB side", "amount": "1,204", "price": "$612", "value": "$737k", "status": "priced"},
-            {"id": "side-x", "label": "X side", "amount": "3.1M", "price": "?", "status": "uncertain"}
-          ],
-          "rule": "liquidity = Σ priced sides",
-          "stored": "$1.48M",
-          "threshold": {"label": "floor", "value": "$50"},
-          "decision": {"label": "skip write, keep stored", "tone": "ok"}
-        }
-      },
-      {"id": "usdt-btcb", "from": "usdt", "to": "btcb", "count": 57, "weight": "$9.8M"},
-      {"id": "usdt-z", "from": "usdt", "to": "z", "count": 3, "weight": "$210k"},
-      {"id": "cake-z", "from": "cake", "to": "z", "count": 2, "weight": "$95k"},
-      {"id": "x-y", "from": "x", "to": "y", "count": 4, "weight": "$61k"},
-      {"id": "btcb-w", "from": "btcb", "to": "w", "weight": "$12k"}
-    ],
-    "ghosts": [
-      {"id": "ghost-pool-x", "at": "wbnb-x", "label": "$0, out of routing", "hidden": true, "note": "What the pass would write without the rule: the pool's liquidity as zero."},
-      {"id": "ghost-pools-y", "at": "x-y", "label": "$0, out of routing", "hidden": true, "note": "The same for the four pools between X and Y."}
-    ]
+  "title": "How a pass prices tokens, and what one failed read does",
+  "summary": "An example graph of tokens and pools: the pass walks from the tokens it knows through their pools, one pool read fails, the tokens behind it are marked uncertain, and the failed pool opens to show why it keeps its stored liquidity.",
+  "illustrative": true,
+  "direction": "right",
+  "taintLabel": "uncertain",
+  "queue": {
+    "id": "queue",
+    "label": "Next to price",
+    "visited": "Priced",
+    "note": "The walk's queue: tokens that have a price and whose pools are not read yet, next first.",
+    "ref": [{"file": "indexer/internal/indexer/liquidity.go", "symbol": "discoverTokenPricesAt"}]
   },
+  "nodes": [
+    {"id": "wbnb", "label": "WBNB", "seed": true, "value": "$612", "note": "A seed: its price comes from an exchange feed, so the walk starts here."},
+    {"id": "usdt", "label": "USDT", "seed": true, "value": "$1.00", "note": "A seed with an exchange price."},
+    {"id": "cake", "label": "CAKE"},
+    {"id": "x", "label": "X", "note": "An example token whose only pool to a priced token is the one that fails to read.", "ref": [{"file": "indexer/internal/indexer/liquidity_bulk_resolvers.go", "line": 452, "symbol": "uncertainCatalogPrices"}]},
+    {"id": "btcb", "label": "BTCB"},
+    {"id": "z", "label": "Z", "note": "Linked to USDT and to CAKE. It is queued once, when USDT reaches it first."},
+    {"id": "y", "label": "Y", "note": "Its only pools are with X."},
+    {"id": "w", "label": "W"}
+  ],
+  "edges": [
+    {"id": "wbnb-usdt", "from": "wbnb", "to": "usdt", "count": 412, "weight": "$38M"},
+    {"id": "wbnb-cake", "from": "wbnb", "to": "cake", "count": 96, "weight": "$5.2M"},
+    {
+      "id": "wbnb-x", "from": "wbnb", "to": "x", "label": "V3 0.05%", "weight": "$1.48M",
+      "note": "The one pool between WBNB and X. Its price read fails on this pass, so its value cannot be added up.",
+      "ref": [{"file": "indexer/internal/indexer/liquidity.go", "line": 1186, "symbol": "poolPriceVerdict"}],
+      "data": {"error": "ring too short", "stored liquidity": "$1.48M"},
+      "inside": {
+        "template": "anatomy",
+        "whole": {"id": "pool-x", "label": "Pool WBNB / X", "sublabel": "V3, 0.05 %"},
+        "captions": {"amount": "reserve", "price": "price", "value": "value"},
+        "parts": [
+          {"id": "side-wbnb", "label": "WBNB side", "amount": "1,204", "price": "$612", "value": "$737k"},
+          {"id": "side-x", "label": "X side", "amount": "3.1M", "price": "?", "value": "?", "note": "X has no trusted price on this pass: the only pool that priced it failed to read."}
+        ],
+        "rule": {"id": "rule-x", "label": "liquidity = Σ priced sides",
+                 "terms": [{"sym": "L"}, "=", {"id": "v-wbnb", "sym": "V", "sub": "WBNB", "figure": "side-wbnb.value"},
+                           "+", {"id": "v-x", "sym": "V", "sub": "X", "figure": "side-x.value"}]},
+        "stored": {"id": "stored-x", "label": "stored", "value": "$1.48M"},
+        "total": {"id": "total-x", "label": "new", "value": "?"},
+        "threshold": {"id": "floor-x", "label": "floor", "op": ">=", "value": "$50"},
+        "decision": {"id": "write-x", "label": "write",
+                     "outcomes": [{"id": "skip", "label": "skip write", "sublabel": "keep stored"},
+                                  {"id": "write", "label": "write new value"}]}
+      }
+    },
+    {"id": "usdt-btcb", "from": "usdt", "to": "btcb", "count": 57, "weight": "$9.8M"},
+    {"id": "usdt-z", "from": "usdt", "to": "z", "count": 3, "weight": "$210k"},
+    {"id": "cake-z", "from": "cake", "to": "z", "count": 2, "weight": "$95k"},
+    {"id": "x-y", "from": "x", "to": "y", "count": 4, "weight": "$61k"},
+    {"id": "btcb-w", "from": "btcb", "to": "w", "weight": "$12k"}
+  ],
+  "ghosts": [
+    {"id": "ghost-pool-x", "of": "wbnb-x", "label": "$0, out of routing", "hidden": true, "note": "What the pass would write without the rule: the pool's liquidity as zero."},
+    {"id": "ghost-pools-y", "of": "x-y", "label": "$0, out of routing", "hidden": true, "note": "The same for the four pools between X and Y."}
+  ],
   "steps": [
     {
       "say": "A pass prices tokens by walking from the ones it already knows through their pools to new ones. In this example it starts from WBNB and USDT, which have exchange prices, and queues them.",
@@ -99,16 +106,24 @@
     {
       "say": "The queue is empty. X and Y got no price on this pass, so they stay uncertain.",
       "visit": null,
-      "focus": ["x", "y"]
+      "focus": ["x", "y"],
+      "set": {"side-wbnb": {"status": "ok", "badge": "priced"}, "side-x": {"badge": "uncertain"}}
     },
     {
       "say": "Look inside the pool that failed. One side holds WBNB, which has a price. The other holds X, which is uncertain.",
       "open": "wbnb-x"
     },
     {
-      "say": "Without a price for X the pool's liquidity cannot be added up, so the pass skips the write and keeps the $1.48M it stored before.",
+      "say": "Without a price for X the pool's liquidity cannot be added up: one of its two terms is unknown.",
+      "evaluate": {"rule-x": true},
       "pulse": ["side-x"],
       "callout": [{"at": "side-x", "text": "no price on this pass"}]
+    },
+    {
+      "say": "So the pass skips the write and keeps the $1.48M it stored before.",
+      "decide": {"write-x": "skip"},
+      "set": {"floor-x": {"status": "off"}},
+      "focus": ["write-x", "stored-x"]
     },
     {
       "say": "The same rule holds for every pool that touches an uncertain token: the pool to X, and the pools between X and Y.",

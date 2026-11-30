@@ -1,6 +1,6 @@
 # Template `anatomy`
 
-Template file for `visuals/SPEC.md` version 0.31, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file; "formula section 2" is a section of `visuals/spec/formula.md`. Examples: `visuals/examples/anatomy-pool-uncertain-side.json`, `visuals/examples/anatomy-invoice-total.json`. Asked for by the figure request `anatomy` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.2).
+Template file for `visuals/SPEC.md` version 0.32, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file; "formula section 2" is a section of `visuals/spec/formula.md`. Examples: `visuals/examples/anatomy-pool-uncertain-side.json`, `visuals/examples/anatomy-invoice-total.json`. Asked for by the figure request `anatomy` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.2).
 
 ## 1. What it is for
 
@@ -62,8 +62,7 @@ Why not `table` or `flow`: a table row cannot show a rule evaluated over its cel
 | `total` | no | The new value the rule gives |
 | `threshold` | no | The bound the total is checked against. Needs `total` |
 | `decision` | no | What is done, chosen among its outcomes |
-| `ghosts` | no | Section 3 |
-| `illustrative` | no | Section 3 |
+| `ghosts` | no | The ghosts of SPEC 3.11 (section 3). Default `[]` |
 
 **Whole**: the common fields of 3.2 except `hidden`, plus `sublabel`.
 
@@ -97,37 +96,15 @@ The rule's `label` is a caption in words, drawn above it: `liquidity = Σ priced
 
 ## 3. Illustrative scenes and ghosts
 
-These rules are written in the same words in `visuals/spec/anatomy.md`, `range.md` and `threshold-rails.md`; `formula.md` takes the first of them only. A change to one is made to all of them (request R1, section 16).
+`illustrative` is the scene field that SPEC section 4 gives every template: the runtime draws the chip, the selection says so, and the size budget counts it (SPEC 3.9, sections 10 and 13). Where an anatomy is the inside of an object, the scene that holds it carries the field, not the inside (section 15).
 
-**`illustrative`** (scene field, boolean, default `false`). `true` says that the data of the scene were made up to show how something works, not taken from the work being explained: an example graph, example amounts, example iterations. Real names may still label real things. A scene with `illustrative: true`:
-
-- draws a chip with the word `example` at the top-right corner of the picture, in the band where the step title is drawn: a pill outlined in the middle tone, its text in the middle tone, at the size of a badge (SPEC section 13). The chip belongs to the frame of the picture, as the step title does: the camera neither moves nor scales it, focus never dims it, and it is drawn at every step, step −1 included, without an action. It is not an object: it cannot be selected or pointed at and is not a Tab stop. The step title ends at least one label size left of the chip, and wraps where it must, so neither covers the other;
-- adds the item field `illustrative: true` to every item of the selection payload; in a scene without it the field is absent;
-- adds one sentence to `text`, right after its first line: `This picture is marked as an example: its names and numbers show how it works and were not measured.`;
-- for the size budget, counts the step title term T as at least 2.9, and the picture as at least 0.55 × the characters of the longest step `title` + 6.25 + 6.2 wide: the chip is 0.55 × 7 + 1.2 = 5.05 wide and stands 1.2 from the title.
-
-`illustrative` is a field of the whole scene. Where this template is a panel of a composition or the inside of a node, the panel or the inside does not take it: the scene's own template draws the one chip for the whole picture (request R1).
-
-**Ghosts** (scene field `ghosts`, array, default `[]`). A ghost is what would have happened otherwise: the outcome without the rule, before the fix, or had a reading gone the other way. A step shows it next to the real outcome while the narration says it, and a later step clears it.
-
-A ghost has the common fields of 3.2 except `change` and `ref`, plus:
-
-| Field | Required | Meaning |
-|---|---|---|
-| `of` | yes | The id of the object the ghost stands beside: in this template a part, the total or the decision |
-| `sublabel` | no | The consequence, one short line: `drops out of routing` |
-| `hidden` | yes, and `true` | A ghost is drawn only from the step that names it in `show` until a step names it in `hide` |
-
-- **Object type** `ghost`. `label` required. It may be named in `show` and `hide`. `set` accepts `label` and `sublabel`. `focus`, `pulse`, `callout` and `camera` accept it. `mark` does not: a ghost is not something the work did (3.10 point 9). Tab order: last, in `ghosts` order. Item type `ghost`, extra field `of`; relation `beside` its `of` object. Text: `Ghost "written as $0" (id zero), "drops out of routing", beside <type word> "<label>": what would have happened otherwise, not what happened.`
-- **Look.** A ghost is not a body of SPEC section 13 and has its own places: an outline of long dashes in the middle tone mixed 50 % into the paper, no fill, the word `otherwise` small in the middle tone above its label, then its label and sublabel in italics in the middle tone. It never takes the accent. It has no status, badge or mark, so its dashes are never read as a mark: a body marked removed has a dashed outline but an upright label struck through, and never the word `otherwise`. Selection, hover, keyboard focus and pointing are drawn outside its outline, as for a body; a pulse grows from its outline.
-- **Place.** Beside its `of` object, on the side section 8 gives, reserved from step −1 (3.7). One ghost per object: two ghosts with the same `of` are refused.
-- **Time.** A ghost comes and goes with the common `appear` and `disappear` of 3.8: a linear fade of 800 ms at T0.
+This template takes the ghosts of SPEC 3.11. A ghost's `of` is a part, the total or the decision; ghosts stand in a column right of the card (section 8).
 
 ## 4. Object types (SPEC 3.10 point 1)
 
 | | whole | part | figure | rule | term | stored, total | threshold | decision | ghost |
 |---|---|---|---|---|---|---|---|---|---|
-| Fields | 3.2 except `hidden`, plus `sublabel` | 3.2 plus `sublabel`, `amount`, `price`, `value` | none of its own | 3.2 plus `terms` | formula section 2, plus `figure` | 3.2 plus `value` | 3.2 plus `value`, `op` | 3.2 plus `outcomes` | Section 3 |
+| Fields | 3.2 except `hidden`, plus `sublabel` | 3.2 plus `sublabel`, `amount`, `price`, `value` | none of its own | 3.2 plus `terms` | formula section 2, plus `figure` | 3.2 plus `value` | 3.2 plus `value`, `op` | 3.2 plus `outcomes` | SPEC 3.11 |
 | `id` | required | required | derived | required | optional; a term without one is not an object | required | required | required | required |
 | `label` | required | required | none; the selection label is `"<part label>, <caption>"` | optional; the selection label of a rule without one is `"rule"` | none; the selection label is its linear text (formula section 10) | required | required | required | required |
 | `hidden`, and named in `show` and `hide` | no | yes | no | yes | yes, with an `id` | yes | yes | yes | yes, and must start hidden |
@@ -146,7 +123,7 @@ Extra item fields and relations are in section 10.
 
 - **Lines.** None. The arrow from the stored value to the total and the arrow down to the decision belong to the picture and are not objects; each is dimmed unless both its ends are bright, as a pipeline's arrows are.
 - **Containers.** The whole holds the parts, the rule, stored, total, threshold and decision, not the ghosts. A part holds its three figures. The rule holds its terms, and a fraction or group with an id holds its inner terms (formula section 5). By focus rule 2 (3.4, at any depth), a listed whole keeps everything in the card bright, a listed part its figures, a listed rule its terms and its evaluated row. The parts of a container move with its `appear` or `disappear` and have none of their own (3.10 point 3). Which container holds an object never changes.
-- **Never dimmed** (3.10 point 5): the `example` chip, and the captions of the figure lines, which belong to no part.
+- **Never dimmed** (3.10 point 5): the captions of the figure lines, which belong to no part.
 
 ## 6. Step fields (SPEC 3.10 point 4)
 
@@ -169,7 +146,7 @@ All three fields are maps keyed by ids of this template's own objects, so in a s
 
 - The whole is always drawn. A part, the rule, stored, total, threshold and the decision are drawn when they are not hidden. A figure is drawn when its part is drawn. A term follows formula section 7 inside the rule. A ghost is drawn when it is not hidden.
 - The evaluated row is drawn while the rule is drawn and evaluated.
-- **Narrowing** (3.10 point 9): `mark` may not name a ghost.
+- **Narrowing** (3.10 point 9): none beyond SPEC 3.11, which keeps `mark` off a ghost.
 
 References follow 3.6 otherwise. `figures`, `evaluate` and `decide` may name objects that are not visible, like `set`. A `figure` field of a term may name a figure of a hidden part.
 
@@ -195,8 +172,8 @@ References follow 3.6 otherwise. `figures`, `evaluate` and `decide` may name obj
 - **A readout** is 2.4 + the wider of 0.55 × the characters of its label and 0.6 × the characters of its value, + 1.1 for the operator of a threshold, + 1.1 for the status glyph when it has a status at some step. The readouts band is their widths + 1.2 between neighbours + 2.4 for the arrow when stored and total both exist, and 5.0 tall.
 - **The decision** is 2.4 + 1.1 + the widest of 0.55 × the characters of its label with its badge, and of every outcome's label and sublabel; it is 1.2 + 1.3 + 1.3 + 1.3 when an outcome has a sublabel + 1.2 tall.
 - **The card** is 2.4 wider than the widest band, and at least as wide as its title bar, 1.1 + 0.55 × the characters of the label and the sublabel + 1.1 + 0.55 × those of the badge + 1.2 when it has one + 2.4. It is 2.5 + 1.2 + the bands + 1.2 between neighbours + 1.2 tall.
-- **The ghost column**, when there is a ghost, is 1.2 + 2.4 + 0.55 × the characters of the longest label or sublabel of a ghost, at least 9 for `otherwise`, wide; it is the sum of 1.3 × 2, or 3 with a sublabel, + 2.4 for every ghost, + 1.2 between them, tall.
-- **The picture** is the card + the ghost column + 16.6 when a step has a callout + 6.2 wide, and the taller of the card and the ghost column + 6.0 + T tall, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and at least 2.9 with `illustrative`. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720. In a composition or an inside, section 15 says what is left out.
+- **The ghost column**, when there is a ghost, is 1.2 + the width of its widest ghost wide, and the heights of its ghosts + 1.2 between them tall, each ghost sized as SPEC 3.11 says.
+- **The picture** is the card + the ghost column + 16.6 when a step has a callout + 6.2 wide, and the taller of the card and the ghost column + 6.0 + T tall, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720. In a composition or an inside, section 15 says what is left out.
 
 Within the recommended limits of section 12, three parts with figures of up to 12 characters and a rule of about ten terms give a card about 60 label sizes wide; four parts with long figures and a long rule are what the estimate catches.
 
@@ -312,7 +289,7 @@ A number the author gave is written in its shortest form; a string as written. T
 | Stored, total, threshold | Small bodies, with the places of facts of every body. The label is small, in the middle tone; the value in ink in the monospace font. The threshold's verdict is its status glyph |
 | Arrows | Ink, of the common line weight, with a small arrowhead; dimmed unless both ends are bright |
 | Decision | A body. Its label small in the middle tone at the top; the outcome's label in ink, semibold; its sublabel under it in the middle tone; `?` in the middle tone without an outcome |
-| Ghost, `example` chip | Section 3 |
+| Ghost, `example` chip | SPEC section 13 |
 
 Fonts: labels and captions in the system UI font; figures and readout values in the monospace font; the rule at the math size of formula section 8.
 
@@ -333,10 +310,7 @@ Fonts: labels and captions in the system UI font; figures and readout values in 
 | A threshold without a total | `"threshold" needs a "total" to check.` | `Add "total", or show the bound as a part's figure.` |
 | An unknown `op` | `Unknown "op" "=>".` | `Use ">=", ">", "<=" or "<".` |
 | `status` other than `idle`, `ok`, `error`, `off` on the threshold | `A threshold accepts only the statuses idle, ok, error and off.` | `ok: the total meets it; error: it does not; off: not checked.` |
-| A ghost without `"hidden": true` | `Ghost "zero" is not hidden.` | `Add "hidden": true, "show" it at the step that says what would have happened, and "hide" it at the next.` |
-| A ghost whose `of` names nothing it can stand beside | `Ghost "zero" stands beside "rule".` | `A ghost stands beside a part, the total or the decision.` |
-| Two ghosts of one object | `Ghosts "zero" and "lost" both stand beside "decision".` | `Keep one; say the other in "say".` |
-| `mark` on a ghost | `A ghost takes no mark.` | `Mark the real object; the ghost is what did not happen.` |
+| A ghost whose `of` is not a part, the total or the decision (SPEC 3.11) | `Ghost "zero" stands beside "rule".` | `A ghost stands beside a part, the total or the decision.` |
 | `illustrative` in a panel or an inside | `"illustrative" belongs to the whole scene, not to an inside.` | `Move it to the top level of the scene.` |
 
 The terms of the rule are checked as formula section 14 checks terms.
@@ -352,46 +326,40 @@ The terms of the rule are checked as formula section 14 checks terms.
 
 ## 15. Held by another template
 
-An anatomy is made to open from a graph: the camera goes into an edge or a node, its frame shows the anatomy, and the narration walks through it before the frame closes. It meets what `visuals/spec/composition.md` section 19 asks of a template that another one holds: it has no mover, no cursor and no rows that open and close, and each of its step fields is a map keyed by the ids of its own objects. Its field names, `figures`, `evaluate` and `decide`, are used by no other template of `visuals/SPEC.md` or `visuals/spec/`.
+An anatomy is made to open from a graph or a flow: the camera goes into an edge or a node, its frame shows the anatomy, and the narration walks through it before the frame closes. It meets what `visuals/spec/composition.md` section 19 asks of a template that another one holds: it has no mover, no cursor and no rows that open and close, and each of its step fields is a map keyed by the ids of its own objects. Its field names, `figures`, `evaluate` and `decide`, are used by no other template: none is a step field of `graph-walk` (`restart`, `visit`, `enqueue`, `write`, `race`, `fail`, `taint`, `open`), of `table` (`apply`), of `formula` (`put`, `strike`) or of a composition (`tie`).
 
-- **The hook.** `"inside": { "template": "anatomy", "whole": …, "parts": [ … ], … }`: the fields of section 2 except `illustrative`, which belongs to the scene (section 3). Its holder is a flow node (composition section 3), or a node or an edge of `graph-walk`, whose contract is written in parallel and says how a node and an edge hold an inside and open. This file asks of the holder only what composition sections 3 to 11 give a flow node: the inside laid out on its own at full size, a frame that hugs it with the path of labels as its title and the stubs, the `open` action that carries its objects in and out, and the size of the frame from the estimate of section 8 here.
-- **Several anatomies in one scene**, one per edge, each with its own ids: `{ "figures": { "p1-b.value": "?" }, "evaluate": { "p1-rule": true } }` acts on the instance whose ids it names. Nothing in an anatomy opens further.
-- **As a panel** of a composition, beside a graph or a flow, under the same conditions.
+- **The hook.** `"inside": { "template": "anatomy", "whole": …, "parts": [ … ], … }`: the fields of section 2, without `illustrative`, which belongs to the scene (SPEC section 4). Its holder is a flow node (composition section 3), or a node or an edge of `graph-walk` (composition section 22), opened and closed by the holder's `open`. The holder gives it what composition sections 3 to 11 give the inside of a flow node: the inside laid out on its own at full size, a frame that hugs it, the stubs, the `open` action that carries its objects in and out, and the size of the frame from the estimate below.
+- **Objects by id.** The whole, the parts, the rule and its terms with an id, stored, total, threshold, decision and ghosts have author ids, unique in the whole scene, and figures their derived ids, so steps and the selection name them as in a scene of this template.
+- **Several anatomies in one scene**, one per edge or node, each with its own ids: `{ "figures": { "p1-b.value": "?" }, "evaluate": { "p1-rule": true } }` acts on the instance whose ids it names. Nothing in an anatomy opens further.
+- **Not a panel** of a composition in this version (composition section 19).
 - **Ghosts** of an inside stand right of its card, inside the open frame.
-- **Size.** For composition section 13.2 point 1, W_p and H_p are the estimate of section 8 without the 6.2 and the 6.0 of the runtime and without T.
-- **Tab order and text** follow composition section 12: the anatomy's own order inside its node or panel, with `template: "anatomy"` in the payload.
+- **Size.** For composition section 13.2 point 1 and section 22.6, W_p and H_p are the estimate of section 8 without the 6.2 and the 6.0 of the runtime and without T.
+- **Tab order and text** follow composition section 12: the anatomy's own order inside its node or edge, with `template: "anatomy"` in the payload.
 
-None of these is in force until the holder's contract lists `anatomy` (requests R2 and R3).
-
-## 16. Delivery and requests
+## 16. Delivery
 
 **Catalog summary** for `visuals/catalog.json`, once the template is built:
 
 > One composite object opened to its parts, each with an amount, a unit price, a value and a status, then the rule that combines them, evaluated with the values put in, the total beside the stored value, a threshold and the decision taken, with what would have happened otherwise shown as a ghost; also what opens inside a node or an edge of a graph. Not for rows compared column by column (table), a derivation without parts (formula), or components that call each other (flow).
 
-**Requests.**
-
-- **R1, to `visuals/SPEC.md`.** Take `illustrative` into section 4 as a common scene field, with its chip in section 13, its item field and sentence in section 10, and its size term in 3.9, worded as section 3 here; and the ghost of section 3 into section 13 as a named pattern beside "Dashes on a body always mean a mark", with the `of` side left to each template. Every later template, `graph-walk` first, then gets both without restating them. Until then the four files state them in the same words.
-- **R2, to `visuals/spec/composition.md`.** List `anatomy` among the templates of a node's inside (section 3) and of a panel (section 2), with the size of section 15 here; and let the scene of a composition, and a flow scene whose nodes hold other templates, carry `illustrative`.
-- **R3, to the contract of `graph-walk`.** Let a node and an edge hold `{ "template": "anatomy", … }` as an inside, opened and closed by the rules composition gives a flow node; draw `illustrative` and ghosts as section 3 here; and take no step field named `figures`, `evaluate` or `decide`, nor `put` or `strike` of `formula`.
-
 ## 17. What this file adds under SPEC 3.10
 
-1. **Object types:** sections 2, 3, 4 and 10. Figures are derived. Outcomes are values, not objects. Nothing is visible through an opened container.
+1. **Object types:** sections 2, 4 and 10, and the ghosts of SPEC 3.11 (section 3). Figures are derived. Outcomes are values, not objects. Nothing is visible through an opened container.
 2. **Lines** (3.10 point 2): none; the two arrows are not objects.
 3. **Containers:** section 5. Which container holds an object never changes.
 4. **Step fields:** `figures`, `evaluate`, `decide`, section 6. The struck old text is a look of one step. Scene fields: section 2.
-5. **Never dimmed:** the `example` chip and the captions.
+5. **Never dimmed:** the captions.
 6. **Action kinds:** `figure`, `evaluate`, `decide`, section 9; ghosts use the common `appear` and `disappear`.
 7. **Movers:** none, so nothing waits for a move.
 8. **Numbers as text:** section 11. No number is computed, and there is no axis.
-9. **References:** `mark` may not name a ghost, section 7.
-10. **Selection text:** section 10, with the sentence of `illustrative`.
+9. **References:** no narrowing beyond SPEC 3.11.
+10. **Selection text:** section 10; the sentence of `illustrative` is SPEC's (section 10).
 11. **Limits and size:** sections 8 and 12.
 12. **Validation:** section 14.
 13. **Rows that open and close:** none.
+14. **A camera that follows objects that move:** none.
 
-Places of the facts (the last paragraph of 3.10): the whole is a frame with a title; parts, readouts and the decision are bodies; a figure takes the places of a table cell; the rule's rows take those of formula; the ghost and the chip have places of their own, section 3.
+Places of the facts (the last paragraph of 3.10): the whole is a frame with a title; parts, readouts and the decision are bodies; a figure takes the places of a table cell; the rule's rows take those of formula; the ghost and the chip have theirs in SPEC section 13.
 
 ## 18. Worked timing
 

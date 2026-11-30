@@ -1,6 +1,6 @@
 # Template `branch-map`
 
-Template file for `visuals/SPEC.md` version 0.31, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one (section 15). "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/branch-map-local-fixes.json`, `visuals/examples/branch-map-open-branches.json`. Asked for by figure request A.8 of `docs/tasks/figures.md` (branch `figures`).
+Template file for `visuals/SPEC.md` version 0.32, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one (section 15). "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/branch-map-local-fixes.json`, `visuals/examples/branch-map-open-branches.json`. Asked for by figure request A.8 of `docs/tasks/figures.md` (branch `figures`).
 
 ## 1. What it is for
 
@@ -139,7 +139,7 @@ References follow 3.6 unchanged.
 - **Gutters.** Every connector in a gutter has a track of its own, so no two connectors lie on each other; they are ordered so that they do not cross. A gutter holds at most three connectors (section 11).
 - **Links** run between their two dots, routed by the builder (SPEC 3.7), with an arrowhead at `to` and the label at the midpoint.
 - **The head column**, right of the last column, holds for each lane its counters on the dot line and its chips under them, one per line, in `chips` order. It is as wide as the widest counters text and chip of any lane at any step.
-- **Lines under text.** Connectors, links and bracket lines are drawn below every text, glyph, chip and badge, and a text they pass under keeps a halo of the paper tone, so no line covers a text (as SPEC section 13 says for ties). Lines cross no dot.
+- **Lines under text.** Connectors, links and bracket lines are lines under text (SPEC section 13): drawn below every text, glyph, chip and badge, with a halo of the paper tone round a text they pass under. Lines cross no dot.
 - **Reserved from step −1.** Every column, lane, text line, bracket line, chip place and head column, hidden objects included.
 - **What never moves.** Everything. Objects appear and disappear in their places.
 - **Regions**, used by `camera`, `fit`, `point` and the selection rectangle: a branch, its row from the label column to its head column; a commit, its dot with its label and sha; a chip, its pill; a bracket, its line with its label; a link, its line with its label.
@@ -346,6 +346,7 @@ T0 = 0. `show` names the chip `superseded` and the link `replaced`; both ends of
 | 11 Limits | Section 11, the size estimate in section 7 |
 | 12 Validation errors | Section 13 |
 | 13 Rows that open and close | None |
+| 14 A camera that follows objects that move | None |
 
 The look of every fact on every object type is in section 12.
 

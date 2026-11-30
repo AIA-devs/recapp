@@ -1,6 +1,6 @@
 # Template `range`
 
-Template file for `visuals/SPEC.md` version 0.31, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file; "chart section 10" is a section of `visuals/spec/chart.md`. Examples: `visuals/examples/range-pool-gap.json`, `visuals/examples/range-request-timeouts.json`. Asked for by the figure request `range` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.3).
+Template file for `visuals/SPEC.md` version 0.32, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file; "chart section 10" is a section of `visuals/spec/chart.md`. Examples: `visuals/examples/range-pool-gap.json`, `visuals/examples/range-request-timeouts.json`. Asked for by the figure request `range` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.3).
 
 ## 1. What it is for
 
@@ -64,8 +64,7 @@ What is shared is taken from `chart` by reference, so the two look and read as o
 | `plot` | yes | The bars over the range, with the cursor |
 | `tiles` | no | Result tiles. Default `[]` |
 | `comparisons` | no | Checks of one tile against another within a tolerance. Default `[]` |
-| `ghosts` | no | Section 3 |
-| `illustrative` | no | Section 3 |
+| `ghosts` | no | The ghosts of SPEC 3.11 (section 3). Default `[]` |
 
 **Plot**: the common fields of 3.2 except `hidden`, plus:
 
@@ -98,37 +97,15 @@ What is shared is taken from `chart` by reference, so the two look and read as o
 
 ## 3. Illustrative scenes and ghosts
 
-These rules are written in the same words in `visuals/spec/anatomy.md`, `range.md` and `threshold-rails.md`; `formula.md` takes the first of them only. A change to one is made to all of them (request R1, section 16).
+`illustrative` is the scene field that SPEC section 4 gives every template: the runtime draws the chip, the selection says so, and the size budget counts it (SPEC 3.9, sections 10 and 13).
 
-**`illustrative`** (scene field, boolean, default `false`). `true` says that the data of the scene were made up to show how something works, not taken from the work being explained: an example graph, example amounts, example iterations. Real names may still label real things. A scene with `illustrative: true`:
-
-- draws a chip with the word `example` at the top-right corner of the picture, in the band where the step title is drawn: a pill outlined in the middle tone, its text in the middle tone, at the size of a badge (SPEC section 13). The chip belongs to the frame of the picture, as the step title does: the camera neither moves nor scales it, focus never dims it, and it is drawn at every step, step −1 included, without an action. It is not an object: it cannot be selected or pointed at and is not a Tab stop. The step title ends at least one label size left of the chip, and wraps where it must, so neither covers the other;
-- adds the item field `illustrative: true` to every item of the selection payload; in a scene without it the field is absent;
-- adds one sentence to `text`, right after its first line: `This picture is marked as an example: its names and numbers show how it works and were not measured.`;
-- for the size budget, counts the step title term T as at least 2.9, and the picture as at least 0.55 × the characters of the longest step `title` + 6.25 + 6.2 wide: the chip is 0.55 × 7 + 1.2 = 5.05 wide and stands 1.2 from the title.
-
-`illustrative` is a field of the whole scene. Where this template is a panel of a composition or the inside of a node, the panel or the inside does not take it: the scene's own template draws the one chip for the whole picture (request R1).
-
-**Ghosts** (scene field `ghosts`, array, default `[]`). A ghost is what would have happened otherwise: the outcome without the rule, before the fix, or had a reading gone the other way. A step shows it next to the real outcome while the narration says it, and a later step clears it.
-
-A ghost has the common fields of 3.2 except `change` and `ref`, plus:
-
-| Field | Required | Meaning |
-|---|---|---|
-| `of` | yes | The id of the object the ghost stands beside: in this template a tile |
-| `sublabel` | no | The consequence, one short line: `drops out of routing` |
-| `hidden` | yes, and `true` | A ghost is drawn only from the step that names it in `show` until a step names it in `hide` |
-
-- **Object type** `ghost`. `label` required. It may be named in `show` and `hide`. `set` accepts `label` and `sublabel`. `focus`, `pulse`, `callout` and `camera` accept it. `mark` does not: a ghost is not something the work did (3.10 point 9). Tab order: last, in `ghosts` order. Item type `ghost`, extra field `of`; relation `beside` its `of` object. Text: `Ghost "written as $0" (id zero), "drops out of routing", beside <type word> "<label>": what would have happened otherwise, not what happened.`
-- **Look.** A ghost is not a body of SPEC section 13 and has its own places: an outline of long dashes in the middle tone mixed 50 % into the paper, no fill, the word `otherwise` small in the middle tone above its label, then its label and sublabel in italics in the middle tone. It never takes the accent. It has no status, badge or mark, so its dashes are never read as a mark: a body marked removed has a dashed outline but an upright label struck through, and never the word `otherwise`. Selection, hover, keyboard focus and pointing are drawn outside its outline, as for a body; a pulse grows from its outline.
-- **Place.** Beside its `of` object, on the side section 8 gives, reserved from step −1 (3.7). One ghost per object: two ghosts with the same `of` are refused.
-- **Time.** A ghost comes and goes with the common `appear` and `disappear` of 3.8: a linear fade of 800 ms at T0.
+This template takes the ghosts of SPEC 3.11. A ghost's `of` is a tile; it stands directly under its tile (section 8).
 
 ## 4. Object types (SPEC 3.10 point 1)
 
 | | plot | band | tile | comparison | ghost |
 |---|---|---|---|---|---|
-| Fields | 3.2 except `hidden`, plus `axis`, `quantity`, `bands`, `cursor`, `sides`, `active` | 3.2 plus `from`, `to`, `value` | 3.2 plus `value`, `unit`, `sublabel` | 3.2 plus `a`, `b`, `within`, `relative` | Section 3 |
+| Fields | 3.2 except `hidden`, plus `axis`, `quantity`, `bands`, `cursor`, `sides`, `active` | 3.2 plus `from`, `to`, `value` | 3.2 plus `value`, `unit`, `sublabel` | 3.2 plus `a`, `b`, `within`, `relative` | SPEC 3.11 |
 | `label` | required | optional; the selection label of a band without one is `"<from> to <to>"`, numbers as section 11 writes them | required | required | required |
 | `hidden`, and named in `show` and `hide` | no | yes | yes | yes | yes, and must start hidden |
 | `set` patch keys | `badge`, `label` | `status` with only `idle`, `ok`, `error`, `off`; `label` | `status`, `badge`, `label`, `sublabel` | `badge`, `label` | `label`, `sublabel` |
@@ -144,7 +121,7 @@ The cursor, the readout, the axes, the sides legend and the drain arrow are not 
 
 - **Lines.** None. A comparison joins two tiles in its text, not with a line.
 - **Containers.** The plot holds its bands. By focus rule 2 (3.4) a listed plot keeps every band bright. Bands appear and disappear on their own; the plot is never hidden. Which container holds an object never changes.
-- **Never dimmed** (3.10 point 5): the axes, their ticks and labels, the quantity's label, the cursor with its tab, the readout, the sides legend, the drain arrow and the `example` chip.
+- **Never dimmed** (3.10 point 5): the axes, their ticks and labels, the quantity's label, the cursor with its tab, the readout, the sides legend and the drain arrow.
 
 ## 6. Step fields (SPEC 3.10 point 4)
 
@@ -187,10 +164,10 @@ References follow 3.6 unchanged. `drain` may name a tile that is hidden at that 
 **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: a character of the UI font 0.55, of the monospace font 0.6; a glyph 1.1; a text line 1.3; padding and gaps 1.2; a title bar 2.5; the plot area 60 wide and 20 tall; a callout margin 16.6. Labels, sublabels and badges count at their longest over all steps.
 
 - **A tile** is 2.4 + the widest of 0.55 × the characters of its label, 0.55 × those of its sublabel, and 1.1 × the characters of its big text: its value as section 11 writes it, a space and its unit, or `—` for a drain target when that is longer. It is 1.3 + 1.3 when a tile has a sublabel + 2.6 + 2.4 tall. Every tile slot takes the size of the largest tile, and, when a ghost exists, is at least as wide as the widest ghost. The tile row is the slots + 1.2 between neighbours.
-- **A ghost** is 2.4 + 0.55 × the characters of the longest of its label, its sublabel and the word `otherwise` wide, and 1.3 × 2, or 3 with a sublabel, + 2.4 tall. The ghost row, when there is a ghost, is as tall as the tallest ghost.
+- **A ghost** is as SPEC 3.11 sizes it. The ghost row, when there is a ghost, is as tall as the tallest ghost.
 - **A comparison** is 2.4 + 0.55 × the characters of its row's text + 1.1 for the glyph wide, and 1.3 + 0.6 tall.
 - **The plot** is 2.4 + the value tick column, 0.6 × the characters of the longest tick label with the unit after the last + 1.2, + 60 + 2.4 wide, and at least as wide as its title bar, 1.1 + 0.55 × the characters of its label + 1.1 + 0.55 × those of its badge + 1.2 when it has one + 2.4, and as its sides legend, 0.55 × the characters of both sides' words + 4.4 for the arrows and swatches + 2.4 + 2.4. It is 2.5 for the title bar + 1.2 + 1.3 for the quantity + 1.6 with a cursor + 1.3 with `active` + 1.3 for every line of band labels + 20 + 1.3 for the ticks + 1.3 for the axis label + 1.3 with `sides` + 1.2 tall. The lines of band labels are those that the rule of timeline section 7 gives on an axis 60 long, each label 0.55 × its characters + 1.2 wide and centred on its band.
-- **The picture** is the widest of the tile row, the comparisons and the plot, + 16.6 when a step has a callout, + 6.2 wide. It is the tile row + 1.2 when there are tiles, + the ghost row + 1.2 when there is a ghost, + every comparison + 1.2 when there is one, + the plot, + 6.0 + T tall, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and at least 2.9 with `illustrative`. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720.
+- **The picture** is the widest of the tile row, the comparisons and the plot, + 16.6 when a step has a callout, + 6.2 wide. It is the tile row + 1.2 when there are tiles, + the ghost row + 1.2 when there is a ghost, + every comparison + 1.2 when there is one, + the plot, + 6.0 + T tall, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720.
 
 Within the recommended limits of section 12 the plot keeps its 60 by 20 and the picture stays near 70 by 45; long band labels that need many lines, four wide tiles and callouts are what the estimate catches.
 
@@ -318,7 +295,7 @@ Fills are those of chart section 12, mixed from the four colours: **dark**, ink 
 | Tile | As chart section 12, without the "from" line and the pill. `—` in the middle tone while unfilled |
 | Comparison | A row, not a body: its label in ink, the rest in the middle tone, then the verdict glyph: a tick when it holds, a cross on an ink disc when it does not, nothing without a verdict. Its mark is a bar on its left edge, as a table row's. Selection and the rings are drawn outside the row |
 | Axes | Lines and tick labels in the middle tone, numbers in the monospace font |
-| Ghost, `example` chip | Section 3 |
+| Ghost, `example` chip | SPEC section 13 |
 
 ## 14. Validation (SPEC 3.10 point 12)
 
@@ -341,10 +318,7 @@ Fills are those of chart section 12, mixed from the four colours: **dark**, ink 
 | A comparison drawn while a tile of it is hidden | `Comparison "match0" is drawn at step 2, but tile "sum0" is hidden there.` | `Show "sum0" in step 2 or before, or show the comparison later.` |
 | `status` other than `idle`, `ok`, `error`, `off` on a band | `A band accepts only the statuses idle, ok, error and off.` | `Use "error" for a band read wrongly, "off" for one that does not count.` |
 | `hidden` on the plot | `The plot cannot be hidden.` | `Hide its bands, or keep the camera on the tiles.` |
-| A ghost without `"hidden": true` | `Ghost "frozen" is not hidden.` | `Add "hidden": true, "show" it at the step that says what would have happened, and "hide" it at the next.` |
-| A ghost whose `of` is not a tile | `Ghost "frozen" stands beside "ticks".` | `In a range, a ghost stands beside a tile.` |
-| Two ghosts of one tile | `Ghosts "frozen" and "zero" both stand beside "t0".` | `Keep one; say the other in "say".` |
-| `mark` on a ghost | `A ghost takes no mark.` | `Mark the real object; the ghost is what did not happen.` |
+| A ghost whose `of` is not a tile (SPEC 3.11) | `Ghost "frozen" stands beside "ticks".` | `In a range, a ghost stands beside a tile.` |
 
 **Warnings:** a band narrower than a hundredth of the axis (`Band "b9" is narrower than a hundredth of the axis and will be hard to see.`); a drain target that no step shows (`Tile "t1" is filled by a drain but hidden at every step.`); a `cursor` entry that changes nothing; a step that drains and pins a callout or a pulse on the tile it fills (`Step 3 pulses "t0" at once, before the drain fills it. Pulse it in the next step.`); an estimated size over the recommended limit (`At "all" the picture is about 74 label sizes tall: band labels take 6 lines. Shorten them, label fewer bands, or put the detail into their notes.`).
 
@@ -352,19 +326,15 @@ Fills are those of chart section 12, mixed from the four colours: **dark**, ink 
 
 Not in this version. The cursor is a mover, and `visuals/spec/composition.md` section 19 leaves templates with a mover out of panels and insides. The step fields are keyed by side, not by an id, so a later version that admits a range would key them by the plot's id first.
 
-## 16. Delivery and requests
+## 16. Delivery
 
 **Catalog summary** for `visuals/catalog.json`, once the template is built:
 
 > How much sits along a continuous range, as bars over bands of a numeric axis such as price ticks, response times or sizes, with a cursor at the current position, the two sides of it in two fills, the band at the cursor or the gap there, and a drain that sweeps one side into a result tile checked against another number within a tolerance. Not for bars over named categories (chart), one value per iteration against thresholds (threshold-rails), or items moving between containers (buckets).
 
-**Requests.**
-
-- **R1, to `visuals/SPEC.md`.** Take `illustrative` into section 4 as a common scene field, with its chip in section 13, its item field and sentence in section 10, and its size term in 3.9, worded as section 3 here; and the ghost of section 3 into section 13 as a named pattern beside "Dashes on a body always mean a mark", with the `of` side left to each template. Until then the four files state them in the same words.
-
 ## 17. What this file adds under SPEC 3.10
 
-1. **Object types:** sections 2, 3, 4 and 10. Nothing is visible through an opened container.
+1. **Object types:** sections 2, 4 and 10, and the ghosts of SPEC 3.11 (section 3). Nothing is visible through an opened container.
 2. **Lines** (3.10 point 2): none.
 3. **Containers:** section 5. Which container holds an object never changes.
 4. **Step fields:** `cursor` and `drain`, section 6. Scene fields: section 2. A filled tile is derived from the steps up to N.
@@ -372,13 +342,14 @@ Not in this version. The cursor is a mover, and `visuals/spec/composition.md` se
 6. **Action kinds:** `cursor`, `drain`, `undrain`, section 9, and how a band that appears is drawn.
 7. **Movers:** the cursor, section 9.1. Nothing waits for it.
 8. **Numbers as text:** section 11. The ticks follow the common rule for the ticks of an axis.
-9. **References:** no narrowing beyond the ghost's `mark`.
-10. **Selection text:** section 10, with the sentence of `illustrative`.
+9. **References:** no narrowing beyond SPEC 3.11.
+10. **Selection text:** section 10; the sentence of `illustrative` is SPEC's (section 10).
 11. **Limits and size:** sections 8 and 12.
 12. **Validation:** section 14.
 13. **Rows that open and close:** none.
+14. **A camera that follows objects that move:** none.
 
-Places of the facts (the last paragraph of 3.10): the plot is a frame with a title; tiles are bodies; bars take the places of chart's bars; a comparison takes the mark bar of a table row; the cursor, the readout, the ghost and the chip have places of their own, sections 3 and 13.
+Places of the facts (the last paragraph of 3.10): the plot is a frame with a title; tiles are bodies; bars take the places of chart's bars; a comparison takes the mark bar of a table row; the cursor and the readout have places of their own, section 13; the ghost and the chip have theirs in SPEC section 13.
 
 ## 18. Worked timing
 
