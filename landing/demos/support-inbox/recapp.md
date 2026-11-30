@@ -47,7 +47,7 @@ You gave a coding agent, Claude Code, a big task. It worked for an hour and answ
 You need Node 20 or newer and Claude Code. recapp is not on npm yet, so it is installed from its repository on GitHub:
 
 ```sh
-git clone https://github.com/akireev13/recapp.git
+git clone https://github.com/AIA-devs/recapp.git
 cd recapp
 npm install
 npm run build
