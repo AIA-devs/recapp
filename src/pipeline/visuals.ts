@@ -3,6 +3,7 @@ import type { Recap } from "../recap.js";
 import { applyFill, fillNote, fillVisuals, maxVisuals, selectWanted, type FillResult, type Wanted } from "../visuals/fill.js";
 import { openLibrary, type Library } from "../visuals/library.js";
 import type { Stage } from "./index.js";
+import { languageOf } from "./language.js";
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -79,7 +80,7 @@ export const visuals: Stage = {
         const result = await fillVisuals({
           library: filling,
           wanted: [one],
-          language: recap.options.language,
+          language: languageOf(recap),
           length: recap.options.length ?? null,
           ask: async (prompt) => {
             const answer = await adapter.ask<ShowAnswer>(recap.session, prompt, SHOW_SCHEMA, {

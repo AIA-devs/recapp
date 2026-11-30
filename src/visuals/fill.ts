@@ -1,4 +1,4 @@
-import { languageRule } from "../pipeline/language.js";
+import { languageRule, wrongLanguage } from "../pipeline/language.js";
 import { MAX_NARRATION_CHARACTERS } from "../pipeline/narration.js";
 import { CHAT_PHASES, type Beat, type ChatPhase, type Point, type PointScene, type Presentation, type SceneVisual, type ShowAnswer, type Turn, type VisualEntry } from "../presentation.js";
 import { turnFrom } from "../turns.js";
@@ -262,12 +262,18 @@ export function visualOf(entry: VisualEntry): SceneVisual {
   return { template: entry.template, data: entry.data, steps: entry.steps };
 }
 
-export function entryIssues(entry: VisualEntry, library: Library, original: Beat[]): { issues: Issue[]; warnings: Issue[] } {
+export function languageIssues(beats: Beat[], language: string | null): Issue[] {
+  const wrote = wrongLanguage(language, beats.map((beat) => beat.text));
+  if (!language || !wrote) return [];
+  return [{ path: "beats", message: `The beats are written in ${wrote}, but this recap is in ${language}.`, hint: `Write all the prose in ${language}: the beats and the labels, titles and notes in the picture.` }];
+}
+
+export function entryIssues(entry: VisualEntry, library: Library, original: Beat[], language: string | null = null): { issues: Issue[]; warnings: Issue[] } {
   const checked = library.validate(visualOf(entry));
   const steps = Array.isArray(entry.steps) ? entry.steps.length : 0;
   const kept = keptBeats(entry.beats, original);
   entry.beats = kept.beats;
-  return { issues: [...checked.issues, ...beatIssues(entry.beats, steps), ...kept.issues], warnings: checked.warnings };
+  return { issues: [...checked.issues, ...beatIssues(entry.beats, steps), ...kept.issues, ...languageIssues(entry.beats, language)], warnings: checked.warnings };
 }
 
 function entryOf(raw: unknown): VisualEntry | null {
@@ -283,7 +289,7 @@ function entryOf(raw: unknown): VisualEntry | null {
   };
 }
 
-function absorb(answer: ShowAnswer, attempts: Attempt[], library: Library): void {
+function absorb(answer: ShowAnswer, attempts: Attempt[], library: Library, language: string | null): void {
   const entries = Array.isArray(answer.visuals) ? answer.visuals.map(entryOf).filter((entry): entry is VisualEntry => entry !== null) : [];
   for (const attempt of attempts) {
     const entry = entries.find((candidate) => candidate.point === attempt.wanted.pointIndex + 1);
@@ -294,7 +300,7 @@ function absorb(answer: ShowAnswer, attempts: Attempt[], library: Library): void
       continue;
     }
     attempt.entry = entry;
-    const checked = entryIssues(entry, library, attempt.wanted.point.beats);
+    const checked = entryIssues(entry, library, attempt.wanted.point.beats, language);
     attempt.issues = checked.issues;
     attempt.warnings = checked.warnings;
   }
@@ -323,7 +329,7 @@ export async function fillVisuals(options: FillOptions): Promise<FillResult> {
   if (attempts.length > 0) {
     try {
       asks++;
-      absorb(await ask(fillPrompt(attempts.map((attempt) => attempt.wanted), files, language, length)), attempts, library);
+      absorb(await ask(fillPrompt(attempts.map((attempt) => attempt.wanted), files, language, length)), attempts, library, language);
       for (let round = 1; round <= MAX_REPAIRS; round++) {
         const failing = attempts.filter((attempt) => attempt.issues.length > 0);
         if (failing.length === 0) break;
@@ -333,7 +339,7 @@ export async function fillVisuals(options: FillOptions): Promise<FillResult> {
           round,
         );
         asks++;
-        absorb(await ask(repairPrompt(failing)), failing, library);
+        absorb(await ask(repairPrompt(failing)), failing, library, language);
       }
     } catch (caught) {
       error = message(caught);

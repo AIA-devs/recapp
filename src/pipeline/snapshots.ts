@@ -5,10 +5,11 @@ import { signInKey, signInSessions } from "../signin-store.js";
 import { shownOrigin, signInWords, type ProductSession, type SignIn } from "../signin.js";
 import { beatIssues } from "../visuals/fill.js";
 import type { Stage, StageContext } from "./index.js";
+import { languageOf, languageRule } from "./language.js";
 
 const MAX_REPAIRS_PER_POINT = 2;
 
-function repairPrompt(pointNumber: number, title: string, beat: Beat, error: StepError): string {
+function repairPrompt(pointNumber: number, title: string, beat: Beat, error: StepError, language: string | null): string {
   return `A step of the show did not work in the real browser.
 
 Point ${pointNumber}, "${title}". The step: ${JSON.stringify(beat)}
@@ -17,7 +18,9 @@ The browser is at ${error.url}. This is what the page contains, as an accessibil
 
 ${error.aria || "(the page could not be read)"}
 
-Give the remaining beats of this point again, starting from the failed step, corrected so they work on this page. Keep the narration unless it no longer matches what happens.`;
+Give the remaining beats of this point again, starting from the failed step, corrected so they work on this page. Keep the narration unless it no longer matches what happens.
+
+${languageRule(language)}`;
 }
 
 async function repair(context: StageContext, pointNumber: number, title: string, beat: Beat, error: StepError): Promise<Beat[] | null> {
@@ -25,7 +28,7 @@ async function repair(context: StageContext, pointNumber: number, title: string,
   if (!recap.copyId) return null;
   await context.note(`Point ${pointNumber}: "${beat.text}" did not work, asking the copy to fix it`);
   const answer = await adapter
-    .ask<{ beats: Beat[] }>(recap.session, repairPrompt(pointNumber, title, beat, error), BEATS_SCHEMA, {
+    .ask<{ beats: Beat[] }>(recap.session, repairPrompt(pointNumber, title, beat, error, languageOf(recap)), BEATS_SCHEMA, {
       copyId: recap.copyId,
       fork: true,
       model: recap.options.model ?? undefined,

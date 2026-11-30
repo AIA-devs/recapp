@@ -116,7 +116,8 @@ async function start(args: string[]): Promise<void> {
   const body = (await response.json()) as { url?: string; error?: string };
   if (!response.ok || !body.url) fail(`RECAPP could not start the recap: ${body.error ?? response.statusText}`);
   const label = scopeLabel(scope);
-  const kind = length ? `a ${length} recap` : "a recap";
+  const language = values.language?.trim() ? ` in ${values.language.trim()}` : "";
+  const kind = `${length ? `a ${length} recap` : "a recap"}${language}`;
   console.log(`RECAPP is preparing ${kind} of ${label ? `this thread, narrowed to ${label}` : "this thread"}.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
 }
 

@@ -114,6 +114,7 @@ The browser lets a page use the microphone only on `localhost` or https. If RECA
 - The product in the show has to run in a browser, over http. Native and mobile apps are not supported.
 - A product behind a sign-in, with an identity provider or a login page of its own, is shown signed in: the recap page says when the product asks for one, you sign in once in a window of its own, and the show is recorded again, signed in. Anyone you give the recap's link with its key opens the live app signed in as you. See [the reference](docs/REFERENCE.md#products-behind-a-sign-in).
 - The live app is shown in its light colour scheme, the same as the recorded show, whatever your system uses.
+- A recap is in the language of the thread, the one most of your messages are written in, even when your `CLAUDE.md` asks the agent to answer in another; `recapp start --language <name>` picks another. See [the reference](docs/REFERENCE.md#how-it-works).
 - The voice is tuned for English.
 
 ## More
