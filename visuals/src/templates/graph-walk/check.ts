@@ -5,10 +5,15 @@ import { StepMachine } from "../../core/machine.js";
 import type { Patch } from "../../core/state.js";
 import type { CheckContext } from "../../core/template.js";
 import { didYouMean, quote, quoteList } from "../../core/words.js";
+import { reportZodIssues } from "../../core/zod-issues.js";
+import { checkFields, checkLines } from "../formula/check.js";
+import { ALIGNS } from "../formula/limits.js";
+import type { FormulaContent } from "../formula/types.js";
+import { FORMULA_LINES } from "./inside.js";
 import { GW_LIMITS, INSIDE_FIELDS, INSIDE_TEMPLATES, WALK_FIELDS, type InsideTemplate } from "./limits.js";
 import { GwModel, valueText } from "./model.js";
 import type { GraphWalkSceneInput } from "./schema.js";
-import { gwHooks, type GwState } from "./state.js";
+import { formulaFields, gwHooks, type GwState } from "./state.js";
 import type { GwInside, GwScene, GwStep, Value } from "./types.js";
 import { usable, visibilityOf, writtenValue, type Visibility } from "./walk.js";
 
@@ -53,12 +58,30 @@ function checkInside(sink: IssueSink, id: string, inside: GwInside | undefined, 
     if (inside[field] !== undefined) sink.error([...at, field], `An inside of ${quote(template)} has no field ${quote(field)}.`, `Write the content of a ${quote(template)} scene, without "title", "summary", "steps" and "illustrative".`);
   }
   const allowed = INSIDE_ALLOWED[template as InsideTemplate];
+  if (template === "formula" && inside["illustrative"] !== undefined) sink.error([...at, "illustrative"], "\"illustrative\" belongs to the whole scene, not to a panel.", "Move it to the top level of the scene.");
   if (allowed) {
     for (const field of Object.keys(inside)) {
-      if (field === "template" || allowed.includes(field)) continue;
+      if (field === "template" || allowed.includes(field) || (template === "formula" && field === "illustrative")) continue;
       sink.error([...at, field], `An inside of ${quote(template)} has no field ${quote(field)}.`, `A ${quote(template)} inside takes ${quoteList(allowed)}${allowed.length > 1 ? "" : " only"}.`);
     }
   }
+  if (template === "formula") checkFormulaInside(sink, id, inside, at);
+}
+
+function checkFormulaInside(sink: IssueSink, id: string, inside: GwInside, at: PathPart[]): void {
+  const align = inside["align"];
+  if (align !== undefined && !(typeof align === "string" && (ALIGNS as readonly string[]).includes(align))) sink.error([...at, "align"], `Unknown align ${quote(String(align))}.`, `Use ${ALIGNS.map(quote).join(" or ")}.`);
+  if (inside["lines"] === undefined) {
+    sink.error(at, `The inside of ${quote(id)} has no "lines".`, "A formula inside is { \"template\": \"formula\", \"lines\": [ … ] }: one to two short lines.");
+    return;
+  }
+  const lines = FORMULA_LINES.safeParse(inside["lines"]);
+  if (!lines.success) {
+    reportZodIssues(lines.error.issues, FORMULA_LINES, inside["lines"], sink.child([...at, "lines"]));
+    return;
+  }
+  const content: FormulaContent = { align: align === "left" ? "left" : "equals", lines: lines.data as FormulaContent["lines"] };
+  checkLines(sink, content, at, { recommended: 2, hard: 4 });
 }
 
 function checkStructure(input: GraphWalkSceneInput, scene: GwScene, model: GwModel, sink: IssueSink): void {
@@ -216,6 +239,7 @@ function checkWalkFields(model: GwModel, scene: GwScene, states: readonly GwStat
     const walk = cur.lasting.walk;
     const hiddenNow = (id: string) => cur.objects.get(id)?.hidden === true;
     const vis: Visibility = visibilityOf(model, hiddenNow);
+    if (model.formulas.size > 0) checkFields(sink, base, formulaFields(step), { symbols: model.formulaSymbols, terms: model.formulaTerms, describe: (id) => model.describePart(id) });
     for (const field of Object.keys(step)) {
       if (known.has(field)) continue;
       const owners = (Object.entries(INSIDE_FIELDS) as [InsideTemplate, readonly string[]][]).filter(([, fields]) => fields.includes(field)).map(([name]) => name);

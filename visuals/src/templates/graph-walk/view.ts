@@ -121,7 +121,7 @@ export class GwView implements SceneView<GwFrame> {
     const open = state.lasting.open;
     if (open !== null) {
       const geo = this.layout.opens.get(open);
-      if (geo && (id === open || model.get(id)?.holder === open)) return inflate(worldRect(geo, model.get(id)?.kind === "inner" ? geo.inside : geo.frame), 4);
+      if (geo && (id === open || model.get(id)?.holder === open)) return inflate(worldRect(geo, model.get(id)?.kind === "inner" ? (this.opens.get(open)?.part(id) ?? geo.inside) : geo.frame), 4);
       return undefined;
     }
     const node = this.layout.nodes.get(id);
@@ -163,7 +163,7 @@ export class GwView implements SceneView<GwFrame> {
       const geo = this.layout.opens.get(open);
       if (!geo) return undefined;
       if (id === open) return worldRect(geo, geo.title);
-      return model.get(id)?.holder === open ? worldRect(geo, geo.inside) : undefined;
+      return model.get(id)?.holder === open ? worldRect(geo, this.opens.get(open)?.part(id) ?? geo.inside) : undefined;
     }
     const node = this.layout.nodes.get(id);
     if (node) return node.body;
@@ -280,7 +280,8 @@ export class GwView implements SceneView<GwFrame> {
     }
     const walk = state.lasting.walk;
     this.hops.draw(open.to !== null ? [] : frame.hops, this.polys, (node) => walk.queue.indexOf(node) + 1 || null, open.graph);
-    for (const [id, view] of this.opens) view.draw(open.holders.get(id)?.inside ?? 0);
+    const paint = { objects: frame.objects, puts: frame.formula.puts, strikes: frame.formula.strikes, opacity: 1 };
+    for (const [id, view] of this.opens) view.draw(open.holders.get(id)?.inside ?? 0, paint);
   }
 
   covers(): readonly Cover[] {
@@ -288,6 +289,7 @@ export class GwView implements SceneView<GwFrame> {
     for (const view of this.edges.values()) out.push(...view.covers());
     for (const view of this.nodes.values()) out.push(...view.covers());
     if (this.panel) out.push(...this.panel.covers());
+    for (const view of this.opens.values()) out.push(...view.covers());
     return out;
   }
 

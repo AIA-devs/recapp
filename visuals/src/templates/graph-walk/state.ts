@@ -2,6 +2,8 @@ import type { StepState } from "../../core/fold.js";
 import type { TemplateHooks } from "../../core/machine.js";
 import { TIMING, type ActionSeed } from "../../core/timeline.js";
 import { quote } from "../../core/words.js";
+import { applyFields, emptyLasting, fieldSeeds, type FormulaLasting, type Names } from "../formula/state.js";
+import type { FormulaFields } from "../formula/types.js";
 import type { GwModel } from "./model.js";
 import type { GwStep } from "./types.js";
 import { applyWalk, deriveHops, initialWalk, visibilityOf, waves, type Hop, type HopConflict, type Walk } from "./walk.js";
@@ -9,6 +11,7 @@ import { applyWalk, deriveHops, initialWalk, visibilityOf, waves, type Hop, type
 export interface GwLasting {
   walk: Walk;
   open: string | null;
+  formula: FormulaLasting;
 }
 
 export interface GwMoment {
@@ -27,7 +30,15 @@ export interface Slot {
   index: number;
 }
 
-export const GW_KINDS = ["visit", "hop", "chip", "value", "fail", "taint"] as const;
+export const GW_KINDS = ["visit", "hop", "chip", "value", "fail", "taint", "put", "strike"] as const;
+
+export function formulaFields(step: GwStep): FormulaFields {
+  return step as unknown as FormulaFields;
+}
+
+export function formulaNames(model: GwModel): Names {
+  return { symbol: (id) => model.formulaSymbols.includes(id), term: (id) => model.formulaTerms.includes(id) };
+}
 
 export const LOSER_MS = 2100;
 export const HOP_MS = 1200;
@@ -74,9 +85,10 @@ function indexIn(list: readonly string[] | undefined, id: string): number {
 
 export function gwHooks(model: GwModel): TemplateHooks<GwStep, GwLasting, GwMoment> {
   const hasVisited = model.scene.queue.visited !== false;
+  const names = formulaNames(model);
   return {
     kinds: GW_KINDS,
-    initial: () => ({ walk: initialWalk(model), open: null }),
+    initial: () => ({ walk: initialWalk(model), open: null, formula: emptyLasting() }),
     lasting: (previous, step, objects) => {
       const hidden = (id: string): boolean => {
         if (step.show?.includes(id)) return false;
@@ -85,7 +97,8 @@ export function gwHooks(model: GwModel): TemplateHooks<GwStep, GwLasting, GwMome
       };
       const walk = applyWalk(model, previous.walk, step, visibilityOf(model, hidden));
       const open = step.open === undefined ? previous.open : step.open;
-      return walk === previous.walk && open === previous.open ? previous : { walk, open };
+      const formula = model.formulas.size > 0 ? applyFields(names, previous.formula, formulaFields(step)) : previous.formula;
+      return walk === previous.walk && open === previous.open && formula === previous.formula ? previous : { walk, open, formula };
     },
     moment: (step, context) => {
       const previous = context.previous?.lasting.walk ?? initialWalk(model);
@@ -184,6 +197,7 @@ export function gwHooks(model: GwModel): TemplateHooks<GwStep, GwLasting, GwMome
         if (before.failures.get(id) === after.failures.get(id) || carriedFailure.has(id)) continue;
         seeds.push({ id: failAction(id), kind: "fail", targets: [id], stepOrder: indexIn(failed, id), sceneOrder: model.index.order(id), timing: { at: "t1", duration: TIMING.main } });
       }
+      if (model.formulas.size > 0) seeds.push(...fieldSeeds(names, formulaFields(step), (id) => model.index.order(id)));
       if (!sameSet(before.taint, after.taint)) {
         const becoming = cur.moment.waves.flat();
         seeds.push({

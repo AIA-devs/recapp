@@ -83,7 +83,7 @@ export class GwViewer {
     const key = `${String(state.index)}|${open ?? ""}`;
     let known = this.cache.get(key);
     if (!known) {
-      known = restate(this.engine.model.index as ObjectIndex<SceneObject>, this.engine.machine.hooks, state, { walk: state.lasting.walk, open });
+      known = restate(this.engine.model.index as ObjectIndex<SceneObject>, this.engine.machine.hooks, state, { ...state.lasting, open });
       this.cache.set(key, known);
     }
     return known;

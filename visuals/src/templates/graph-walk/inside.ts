@@ -1,6 +1,17 @@
+import { z } from "zod";
 import { ID_PATTERN } from "../../core/schema.js";
 import type { PathPart } from "../../core/issues.js";
+import { lineSchema } from "../formula/schema.js";
+import type { FormulaContent } from "../formula/types.js";
 import type { GwInside } from "./types.js";
+
+export const FORMULA_LINES = z.array(lineSchema);
+
+export function formulaContentOf(inside: GwInside): FormulaContent | null {
+  const parsed = FORMULA_LINES.safeParse(inside["lines"]);
+  if (!parsed.success || parsed.data.length === 0) return null;
+  return { align: inside["align"] === "left" ? "left" : "equals", lines: parsed.data as FormulaContent["lines"] };
+}
 
 export interface InnerId {
   id: string;

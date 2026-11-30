@@ -1,10 +1,15 @@
 import { ObjectIndex, type ObjectType, type SceneObject } from "../../core/objects.js";
 import { STATUSES, LINE_STATUSES } from "../../core/schema.js";
 import { numberText } from "../../core/words.js";
-import { innerIds } from "./inside.js";
+import { formOf, isObject, visitLine, type Form } from "../formula/facts.js";
+import type { FormulaContent } from "../formula/types.js";
+import { innerIds, formulaContentOf } from "./inside.js";
 import type { GwEdge, GwGhost, GwNode, GwScene, GwStep, Value } from "./types.js";
 
 export type GwKind = "node" | "edge" | "ghost" | "queue" | "inner";
+
+export const FORMULA_LINE = "formula line";
+export const FORMULA_TERM = "formula term";
 
 export const GW_TYPES: readonly ObjectType[] = [
   { name: "node", line: false, hideable: true, noun: "node", patch: { status: STATUSES.filter((s) => s !== "active"), badge: true, label: true, sublabel: true } },
@@ -12,6 +17,8 @@ export const GW_TYPES: readonly ObjectType[] = [
   { name: "ghost", line: false, hideable: true, noun: "ghost", patch: { status: null, badge: false, label: true, sublabel: true } },
   { name: "queue", line: false, hideable: false, noun: "queue", patch: { status: null, badge: true, label: true, sublabel: false } },
   { name: "inner", line: false, hideable: false, noun: "object", patch: { status: STATUSES, badge: true, label: true, sublabel: true } },
+  { name: FORMULA_LINE, line: false, hideable: true, noun: "line", patch: { status: null, badge: true, label: true, sublabel: false } },
+  { name: FORMULA_TERM, line: false, hideable: true, noun: "term", patch: { status: null, badge: false, label: false, sublabel: false } },
 ];
 
 export interface GwObject extends SceneObject {
@@ -46,6 +53,10 @@ export class GwModel {
   private readonly edgeDefs = new Map<string, GwEdge>();
   private readonly ghostDefs = new Map<string, GwGhost>();
   private readonly innerOf = new Map<string, string[]>();
+  readonly formulas = new Map<string, FormulaContent>();
+  readonly formulaSymbols: string[] = [];
+  readonly formulaTerms: string[] = [];
+  private readonly partForms = new Map<string, Form | null>();
   private readonly adjacent = new Map<string, string[]>();
   private layering: Layout1 | null = null;
 
@@ -58,6 +69,11 @@ export class GwModel {
     const addInside = (holder: string, inside: GwNode["inside"], path: (string | number)[]): void => {
       if (!inside) return;
       this.holders.push(holder);
+      const formula = inside.template === "formula" ? formulaContentOf(inside) : null;
+      if (formula) {
+        this.addFormula(holder, formula, [...path, "inside"], () => order++);
+        return;
+      }
       for (const inner of innerIds(inside, [...path, "inside"])) {
         this.index.add({ id: inner.id, type: "inner", kind: "inner", holder, of: null, order: order++, path: inner.path, containers: [holder], ends: null, label: null, sublabel: null, hidden: false, change: null });
         if (this.index.get(inner.id)?.holder === holder && !(this.innerOf.get(holder) ?? []).includes(inner.id)) this.innerOf.set(holder, [...(this.innerOf.get(holder) ?? []), inner.id]);
@@ -91,6 +107,37 @@ export class GwModel {
     });
     this.index.add({ id: scene.queue.id, type: "queue", kind: "queue", holder: null, of: null, order: order++, path: ["queue"], containers: [], ends: null, label: scene.queue.label, sublabel: null, hidden: false, change: null });
     this.index.seal();
+  }
+
+  private addFormula(holder: string, content: FormulaContent, path: (string | number)[], next: () => number): void {
+    this.formulas.set(holder, content);
+    const add = (object: GwObject): void => {
+      this.index.add(object);
+      if (this.index.get(object.id) !== object) return;
+      this.innerOf.set(holder, [...(this.innerOf.get(holder) ?? []), object.id]);
+    };
+    content.lines.forEach((line, i) => {
+      add({ id: line.id, type: FORMULA_LINE, kind: "inner", holder, of: null, order: next(), path: [...path, "lines", i], containers: [holder], ends: null, label: line.label ?? null, sublabel: null, hidden: line.hidden === true, change: line.change ?? null });
+      this.partForms.set(line.id, null);
+      visitLine(line, i, ({ term, path: at, holder: inner }) => {
+        if (!isObject(term) || term.id === undefined) return;
+        const form = formOf(term);
+        add({ id: term.id, type: FORMULA_TERM, kind: "inner", holder, of: null, order: next(), path: [...path, ...at], containers: [inner], ends: null, label: null, sublabel: null, hidden: term.hidden === true, change: term.change ?? null });
+        if (this.partForms.has(term.id)) return;
+        this.partForms.set(term.id, form);
+        this.formulaTerms.push(term.id);
+        if (form === "symbol") this.formulaSymbols.push(term.id);
+      });
+    });
+  }
+
+  describePart(id: string): string | null {
+    const object = this.index.get(id);
+    if (!object) return null;
+    if (object.type === FORMULA_LINE) return "a line";
+    if (object.type !== FORMULA_TERM) return `a ${object.type}`;
+    const form = this.partForms.get(id);
+    return form === "fraction" ? "a fraction" : form === "group" ? "a group" : form === "text" ? "a text" : "a term";
   }
 
   get(id: string): GwObject | undefined {

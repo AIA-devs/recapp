@@ -4,6 +4,7 @@ import type { StepMachine } from "../../core/machine.js";
 import type { ObjectFrame } from "../../core/object-frames.js";
 import type { TemplateFrame } from "../../core/template.js";
 import { actionProgress, TIMING, type StepTimeline } from "../../core/timeline.js";
+import { fieldFrames, settledFields, type FieldFrames } from "../formula/progress.js";
 import type { GwModel, GwObject } from "./model.js";
 import { chipAction, failAction, fillOf, HOP_MS, LOSER_MS, sameSlot, slotOf, valueAction, WAVE_MS, type Fill, type GwLasting, type GwMoment, type GwState, type Slot } from "./state.js";
 import type { GwStep } from "./types.js";
@@ -59,6 +60,7 @@ export interface GwFrame extends TemplateFrame {
   chips: Map<string, ChipDraw[]>;
   hops: HopFrame[];
   open: OpenFrame;
+  formula: FieldFrames;
   viewState?: GwState;
 }
 
@@ -221,9 +223,10 @@ export function computeGwFrame(model: GwModel, machine: GwMachine, step: number,
     hops.push({ hop, fraction, opacity, refused, still: false });
   }
 
+  const formula = fieldFrames({ symbols: model.formulaSymbols, terms: model.formulaTerms, prev: prev.lasting.formula, cur: cur.lasting.formula, wasDrawn: (id) => prev.drawn.has(id), timeline, t, motion });
   let busy = false;
   for (const [id, object] of cur.objects) if (object.status === "busy" && cur.drawn.has(id)) busy = true;
-  return { common: machine.commonFrame(step, t, timeline, motion), loops: motion === "full" && (cur.pulse.length > 0 || busy), step, t, motion, objects, fills, taint, tabs, values, failures, chips, hops, open };
+  return { common: machine.commonFrame(step, t, timeline, motion), loops: motion === "full" && (cur.pulse.length > 0 || busy), step, t, motion, objects, fills, taint, tabs, values, failures, chips, hops, open, formula };
 }
 
 export function settledGwFrame(model: GwModel, machine: GwMachine, step: number, t: number, motion: Motion, momentary: boolean): GwFrame {
@@ -252,5 +255,5 @@ export function settledGwFrame(model: GwModel, machine: GwMachine, step: number,
     const text = walk.failures.get(id) ?? null;
     failures.set(id, tween(text, text, 1));
   }
-  return { common: settled.common, step, t: 0, motion, objects: settled.objects, fills, taint, tabs, values, failures, chips, hops: [], open: openFrame(model, state.lasting.open, state.lasting.open, 1, motion) };
+  return { common: settled.common, step, t: 0, motion, objects: settled.objects, fills, taint, tabs, values, failures, chips, hops: [], open: openFrame(model, state.lasting.open, state.lasting.open, 1, motion), formula: settledFields(model.formulaSymbols, model.formulaTerms, state.lasting.formula) };
 }

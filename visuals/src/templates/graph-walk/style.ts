@@ -36,6 +36,7 @@ export const GW_CSS = `
 .rv-root .rv-gw-hop-strike { stroke: var(--rv-accent-line); stroke-width: 1.5; }
 .rv-root .rv-gw-hop-cross { stroke: var(--rv-on-strong); stroke-width: 1.7; stroke-linecap: round; fill: none; }
 .rv-root .rv-gw-frame { fill: var(--rv-open-fill); stroke: var(--rv-frame-line); stroke-width: 1.2; }
+.rv-root .rv-gw-card { fill: var(--rv-surface); stroke: var(--rv-frame-line); stroke-width: 1.1; }
 .rv-root .rv-gw-stub-line { stroke: var(--rv-text); stroke-width: 1.5; }
 .rv-root .rv-gw-stub-text { fill: var(--rv-text-2); font-size: ${String(STYLE.sublabel.size)}px; }
 `;

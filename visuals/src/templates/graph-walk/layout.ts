@@ -6,8 +6,9 @@ import { planOf, type Plan } from "./plan.js";
 import { skeletonOf, U, type ColumnSize, type EdgeSize, type Skeleton, type TextKind, type TextMetrics } from "./sizes.js";
 import type { StepMachine } from "../../core/machine.js";
 import type { GwStep } from "./types.js";
-import type { GwLasting, GwMoment } from "./state.js";
+import { formulaFields, type GwLasting, type GwMoment } from "./state.js";
 import { countText } from "./sizes.js";
+import { layoutFormula, type FormulaGeo } from "../formula/layout.js";
 
 export const S = 13;
 
@@ -114,6 +115,7 @@ export interface OpenGeo {
   title: Rect;
   inside: Rect;
   template: string;
+  formula: FormulaGeo | null;
   stubs: StubGeo[];
   ends: { from: Rect; to: Rect; fromLine: { a: Point; b: Point }; toLine: { a: Point; b: Point } } | null;
   bounds: Rect;
@@ -498,7 +500,7 @@ export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never,
 
   const opens = new Map<string, OpenGeo>();
   for (const id of model.holders) {
-    const open = openGeometry(model, plan, nodes, edges, id, m, direction);
+    const open = openGeometry(model, plan, nodes, edges, id, m, direction, measure, machine.steps);
     if (open) opens.set(id, open);
   }
 
@@ -507,11 +509,18 @@ export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never,
   return { plan, skeleton: sk, nodes, edges, ghosts, panel, opens, graph, bounds, direction };
 }
 
-function openGeometry(model: GwModel, plan: Plan, nodes: Map<string, NodeGeo>, edges: Map<string, EdgeGeo>, id: string, m: TextMetrics, direction: "right" | "down"): OpenGeo | null {
+function formulaOf(model: GwModel, id: string, measure: Measure, steps: readonly GwStep[]): FormulaGeo | null {
+  const content = model.formulas.get(id);
+  if (!content) return null;
+  return layoutFormula(content, steps.map((step) => ({ ...formulaFields(step), mark: step.mark, set: step.set })), measure);
+}
+
+function openGeometry(model: GwModel, plan: Plan, nodes: Map<string, NodeGeo>, edges: Map<string, EdgeGeo>, id: string, m: TextMetrics, direction: "right" | "down", measure: Measure, steps: readonly GwStep[]): OpenGeo | null {
   const inside = model.insideOf(id);
   if (!inside) return null;
   const template = typeof inside.template === "string" ? inside.template : "table";
-  const card = PLACEHOLDER[template] ?? { w: 26, h: 13 };
+  const formula = formulaOf(model, id, measure, steps);
+  const card = formula ? { w: formula.width / S, h: formula.height / S } : (PLACEHOLDER[template] ?? { w: 26, h: 13 });
   const frameW = (card.w + 2 * U.pad) * S;
   const frameH = (U.title + card.h + U.pad) * S;
   const edge = edges.get(id);
@@ -594,6 +603,7 @@ function openGeometry(model: GwModel, plan: Plan, nodes: Map<string, NodeGeo>, e
     title: { x: frame.x, y: frame.y, width: frame.width, height: U.title * S },
     inside: { x: frame.x + U.pad * S, y: frame.y + U.title * S, width: card.w * S, height: card.h * S },
     template,
+    formula,
     stubs,
     ends,
     bounds,

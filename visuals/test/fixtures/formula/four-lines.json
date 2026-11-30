@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "four-lines",
+  "template": "formula",
+  "title": "Four lines of one derivation",
+  "illustrative": true,
+  "align": "equals",
+  "lines": [
+    {
+      "id": "rate",
+      "label": "request rate",
+      "terms": [
+        { "sym": "λ", "sub": "peak" },
+        "=",
+        { "num": [{ "id": "count", "sym": "N", "unit": "req" }], "den": [{ "id": "span", "sym": "T", "unit": "s" }] },
+        { "id": "rate-result", "terms": ["=", { "text": "250", "unit": "req/s" }], "result": true, "hidden": true }
+      ]
+    },
+    {
+      "id": "pool",
+      "label": "pool size",
+      "hidden": true,
+      "terms": [
+        { "sym": "c" },
+        "≈",
+        { "id": "lam", "terms": [{ "sym": "λ", "sub": "peak" }, "×", { "id": "dur", "sym": "d", "unit": "s" }], "paren": true },
+        "×",
+        { "num": ["1", "+", { "text": "0.2" }], "den": ["1"] }
+      ]
+    },
+    {
+      "id": "limit",
+      "label": "connection limit",
+      "hidden": true,
+      "terms": [
+        "=",
+        { "terms": [{ "text": "250" }, "×", { "text": "0.04", "unit": "s" }], "paren": true },
+        "×",
+        { "num": [{ "text": "1.2" }], "den": [{ "text": "1" }] },
+        { "id": "limit-result", "terms": ["=", { "text": "12", "unit": "conn" }], "result": true }
+      ]
+    },
+    {
+      "id": "wrong",
+      "label": "old setting",
+      "hidden": true,
+      "change": "removed",
+      "terms": [{ "id": "old", "text": "10", "unit": "conn" }, ">", { "text": "8", "unit": "free", "sup": "*" }]
+    }
+  ],
+  "steps": [
+    { "say": "The peak request rate is the requests in a window over the window.", "focus": ["rate"] },
+    { "say": "Twenty-five hundred requests in ten seconds.", "put": { "count": "2,500", "span": 10 }, "show": ["rate-result"], "pulse": ["rate-result"] },
+    { "say": "The pool size follows from that rate and how long one request holds a connection.", "show": ["pool", "limit"], "put": { "dur": 0.04 }, "focus": ["pool", "limit"] },
+    { "say": "Twelve connections are needed; ten were configured.", "show": ["wrong"], "strike": { "old": true }, "mark": { "old": "removed" }, "focus": ["limit", "wrong"], "pulse": ["old"], "callout": [{ "at": "old", "text": "Too few." }] }
+  ]
+}
