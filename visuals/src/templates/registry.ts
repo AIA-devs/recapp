@@ -11,3 +11,4 @@ export { graphWalk } from "./graph-walk/index.js";
 export { anatomy } from "./anatomy/index.js";
 export { formula } from "./formula/index.js";
 export { range } from "./range/index.js";
+export { thresholdRails } from "./threshold-rails/index.js";

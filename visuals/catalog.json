@@ -52,6 +52,10 @@
     {
       "name": "formula",
       "summary": "A short derivation of one to four lines of math, revealed term by term: a formula with symbols, values put in at the sentence that says them, a result with its unit, and a wrong assumption struck through; also a narrow side panel beside another picture. Not for measured numbers before and after (chart), the parts of one object and the decision from their total (anatomy), or source lines (code)."
+    },
+    {
+      "name": "threshold-rails",
+      "summary": "One value per iteration, such as a pass, a run or a rollout wave, judged against an enter rail and a looser stay rail, with the rail that applies at each iteration highlighted, the standing after each in a band, failed iterations as gaps that reset or keep the standing, a replay of the same iterations under the other rule, and the consequences that did not happen as ghosts. Not for measured numbers without a rule that judges them (chart), a quantity along a continuous range (range), or named statuses that change for other reasons (states)."
     }
   ]
 }
