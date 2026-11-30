@@ -1,6 +1,6 @@
 # Template `formula`
 
-Template file for `visuals/SPEC.md` version 0.32, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/formula-block-window.json`, `visuals/examples/formula-retry-budget.json`. Asked for by the figure request `formula` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.7).
+Template file for `visuals/SPEC.md` version 0.33, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/formula-block-window.json`, `visuals/examples/formula-retry-budget.json`. Asked for by the figure request `formula` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.7).
 
 ## 1. What it is for
 
@@ -44,9 +44,9 @@ The cost: a fraction or a group is a nested object, more verbose than `\frac{a}{
   "lines": [
     { "id": "cap", "label": "the cap", "terms": [
       { "sym": "W" }, "=",
-      { "num": [ { "text": "24", "unit": "h" }, "×", { "text": "3600", "unit": "s/h" } ],
+      { "num": [ { "text": "24", "unit": "h" }, "×", { "text": "3,600", "unit": "s/h" } ],
         "den": [ { "id": "tb", "sym": "t", "sub": "block", "unit": "s" } ] },
-      { "id": "cap-result", "terms": [ "=", { "text": "43 200", "unit": "blocks" } ], "result": true, "hidden": true }
+      { "id": "cap-result", "terms": [ "=", { "text": "43,200", "unit": "blocks" } ], "result": true, "hidden": true }
     ] }
   ]
 }
@@ -68,8 +68,8 @@ The cost: a fraction or a group is a nested object, more verbose than `\frac{a}{
 
 **Term.** An element of `terms`, `num`, `den` or a group's `terms` is either a **string** or an **object term** of exactly one of four forms.
 
-- **A string** is drawn upright exactly as written. Nothing in it is parsed. The strings `=`, `≈`, `≠`, `<`, `>`, `≤`, `≥`, `+`, `−`, `-`, `×`, `·`, `÷`, `/`, `→`, `⇒`, `(` and `)` are **operators**: they get the spacing of section 8, and `-` is drawn as `−` (U+2212). Any other string, such as `3600` or `of`, is drawn as a text term without an id. A string term has no id: it cannot be named by a step or selected, and it is drawn and dimmed with the object that holds it (section 5).
-- **Text** `{ "text": "3600" }`: upright text, a number or a word. May have `sub`, `sup` and `unit`.
+- **A string** is drawn upright exactly as written. Nothing in it is parsed. The strings `=`, `≈`, `≠`, `<`, `>`, `≤`, `≥`, `+`, `−`, `-`, `×`, `·`, `÷`, `/`, `→`, `⇒`, `(` and `)` are **operators**: they get the spacing of section 8, and `-` is drawn as `−` (U+2212). Any other string, such as `3,600` or `of`, is drawn as a text term without an id. A string term has no id: it cannot be named by a step or selected, and it is drawn and dimmed with the object that holds it (section 5).
+- **Text** `{ "text": "3,600" }`: upright text, a number or a word. May have `sub`, `sup` and `unit`.
 - **Symbol** `{ "sym": "t", "sub": "block", "unit": "s" }`: drawn in italics, with `sub` and `sup`. It can be given a value with the step field `put` (section 6): it is then drawn as the value, upright, followed by its `unit`. A symbol's `unit` is drawn only while it has a value.
 - **Fraction** `{ "num": [terms], "den": [terms] }`: the numerator over the denominator, with a bar between them. Both have at least one term.
 - **Group** `{ "terms": [terms], "paren": true }`: a run of terms that a step shows, hides, strikes or highlights as one. `paren: true` draws parentheses around it.
@@ -133,7 +133,7 @@ Neither a line nor a term has a status. Extra item fields and relations are in s
 
 The fields are applied first in the step, in this order: `put`, then `strike`; then the common `show`, `hide`, `set`, `mark`, `camera`.
 
-- **`put`.** A key is the id of a symbol term. A value is a finite number, drawn as 3.10 point 8 says, or a string of 1 to 24 characters, drawn as written. Write a string for a number with grouped digits: `"43 200"`. The value lasts until a later `put` changes it or returns the symbol with `null`.
+- **`put`.** A key is the id of a symbol term. A value is a finite number, drawn as 3.10 point 8 says, or a string of 1 to 24 characters, drawn as written. Write a string for a number with grouped digits: a comma between groups of three digits when its whole part has four digits or more, as `ruler` and `branch-map` write the numbers they compute, `"43,200"`; decimals are never grouped. The value lasts until a later `put` changes it or returns the symbol with `null`.
 - **`strike`.** A key is the id of any term. A struck term is drawn with the stroke of section 13 over whatever it shows at that step: its symbol, its value, its whole group. It stays struck until a later step writes `null`.
 - **A jump to step N** shows the values and strokes of step N.
 
@@ -150,7 +150,7 @@ References follow 3.6 unchanged. `put` and `strike` may name terms that are not 
 
 - **Lines** stand top to bottom in `lines` order, 1.2 label sizes apart.
 - **The label column** is left of the math when any line has a label at some step. Labels are in the system UI font at the label size, in the middle tone, left-aligned, level with the baseline of their line.
-- **Math** is set at 1.25 label sizes. The terms of a row stand on one baseline. A fraction is centred on the math axis of its row, its bar as wide as the wider of its numerator and denominator. A subscript and a superscript are set smaller, after their base. A group with `paren` has parentheses as tall as its content.
+- **Math** is set at 1.25 label sizes. The terms of a row stand on one baseline. A fraction is centred on the math axis of its row, its bar as wide as the wider of its numerator and denominator. A subscript and a superscript are set at 0.9 label sizes, after their base. A group with `paren` has parentheses as tall as its content.
 - **`align: "equals"`.** In every line that has a top-level string `=` or `≈`, the first one stands at the same x, the largest that any such line needs. A line without one starts at the left edge of the math column. With `"left"`, every line starts there.
 - **Every term reserves its widest look** over all steps (3.7): a symbol the wider of the symbol with its `sub` and `sup` and every value with its unit that `put` gives it. A hidden term keeps its place, so nothing moves when it appears. A struck term takes no extra room. A term with a mark at some step keeps room for the mark's outline on both sides.
 - **The badge** of a line sits after its math, at the right end of the line.
@@ -158,29 +158,38 @@ References follow 3.6 unchanged. `put` and `strike` may name terms that are not 
 - **Regions** for `camera`, `fit`, `point` and the selection rectangle: a line, its row from the label to the badge; a term, its box, the box of its widest look.
 - **What never moves.** Lines, terms and labels keep their places at every step.
 
-**Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants:
+**Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size. Text is measured as SPEC 3.9 says ("Text in an estimate"): Text(s) is the width of s at the label size, and math text, set at 1.25, counts 1.25 × Text(s), which is 0.6875 a character, 0.875 an uppercase letter or a digit and 1.375 a Wide or Fullwidth character. The other constants:
 
 | Thing | Width | Height |
 |---|---|---|
-| A character of a `text`, a `sym`, a value or a `unit` (math size 1.25) | 0.75; a character whose East Asian width is Wide or Fullwidth (UAX #11) 1.4 | — |
-| A character of a `sub` or a `sup` | 0.5 | — |
-| A string operator | 0.75 × its characters + 0.8 | — |
-| A string that is not an operator | 0.75 × its characters | — |
-| The thin space before a `unit` | 0.25 | — |
+| A `text`, a `sym`, a value or a `unit` (math size 1.25) | 1.25 × Text(it) | — |
+| A `sub` or a `sup` (0.9 label sizes) | 0.9 × Text(it) | — |
+| A string operator | 1.25 × Text(it) + 0.8 | — |
+| A string that is not an operator | 1.25 × Text(it) | — |
+| The thin space before a `unit` | 0.25, only where a unit is drawn | — |
 | Between two neighbouring terms of a row of which neither is an operator | 0.3 | — |
-| A text or a symbol | its base + the wider of its `sub` and `sup` + 0.25 + its unit; for a symbol, the widest of its symbol form and every value form | 1.8; 2.3 with a `sub` or a `sup`; 2.8 with both |
+| A text | its base + the wider of its `sub` and `sup`, + 0.25 + its unit when it has a unit | 1.8; 2.3 with a `sub` or a `sup`; 2.8 with both |
+| A symbol | the widest of its symbol form, its base + the wider of its `sub` and `sup`, and every value form, the value + 0.25 + its unit when it has a unit | as a text |
 | A fraction | the wider of its numerator row and denominator row + 0.6 | the height of its numerator row + that of its denominator row + 0.6 |
 | A group | its row; + 1.0 with `paren` | its row; + 0.4 with `paren` |
 | A result term | + 0.8 | + 0.4 |
 | A term with a mark at some step | + 0.8 | — |
 | A row (a line, a numerator, a denominator, a group) | the sum of its terms and the spaces between them | its tallest term |
+| The mark bar of a line with a mark at some step | 0.6, counted once for the picture, as for a table row (SPEC section 8) | — |
 
 - With `"equals"`, a line's left part is the width of its terms before its first top-level `=` or `≈`, and its right part the rest. The math column is the largest left part + the largest right part, or the widest line when no line has such a term. With `"left"` it is the widest line.
-- The label column is 0.55 × the characters of the longest line label over all steps + 1.2, or 0 when no line has a label.
-- A line with a badge at some step adds 1.2 + 0.55 × the characters of its longest badge + 1.2.
-- The width is 2.4 + the label column + the math column + the widest badge part + 16.6 when a step has a callout + 6.2.
+- The label column is Text(the longest line label over all steps) + 1.2, or 0 when no line has a label.
+- A line with a badge at some step adds 1.2 + Text(its longest badge) + 1.2.
+- The width is 2.4 + the label column + 0.6 when a line has a mark at some step + the math column + the widest badge part + 16.6 when a step has a callout + 6.2.
 - The height is 2.4 + the heights of the lines + 1.2 × (lines − 1) + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says.
 - The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720. In a composition, section 15 says what is left out.
+
+The estimate is compared with the size budget as SPEC 3.9 says. The two examples, each with a line marked `added`:
+
+| Example | Label column | Math column | W | H |
+|---|---|---|---|---|
+| `formula-block-window.json` | 9.05 (`fixed, on Base`) | 39.09: the left part of `base`, 14.3, + the right part of `cap`, 24.79 | 57.34 | 19.9 |
+| `formula-retry-budget.json` | 6.7 (`total wait`) | 20.29: the left part of `wait`, 0.88, + the right part of `six`, 19.41 | 36.19 | 20.8 (top band 2.9 for the example chip) |
 
 Four lines of 24 terms each stay readable at 1280 by 720 only with short texts; the recommended limits of section 12, three lines of twelve terms, give a picture about 60 label sizes wide, and a side panel of two lines about 30.
 
@@ -228,12 +237,12 @@ None.
 
 - a string as written, `-` as `−`; a text term as its text, then `_<sub>` and `^<sup>` when it has them, then a space and its unit;
 - a symbol without a value as its symbol with `_<sub>` and `^<sup>`; with a value, as the value, then a space and its unit;
-- a fraction as `<num> / <den>`, each side in parentheses unless it is one term without a space;
+- a fraction as `<num> / <den>`, each side in parentheses unless it is a single text or symbol term, struck or not, or a group with `paren`;
 - a group as its terms, in parentheses with `paren`;
 - a struck term as `[struck: <its text>]`;
 - neighbouring terms joined by one space; hidden terms left out.
 
-Example: `W = (24 h × 3600 s/h) / [struck: 2 s] = 43 200 blocks`.
+Example: `W = (24 h × 3,600 s/h) / [struck: 2 s] = 43,200 blocks`.
 
 **Extra item fields:**
 
@@ -257,7 +266,7 @@ Example: `W = (24 h × 3600 s/h) / [struck: 2 s] = 43 200 blocks`.
 
 **Text patterns** (3.10 point 10). Type words: `Line`, `Term`. After the type word, the label and the id (SPEC section 10), the first line goes on:
 
-- line: `: W = (24 h × 3600 s/h) / 2 s = 43 200 blocks.`
+- line: `: W = (24 h × 3,600 s/h) / 2 s = 43,200 blocks.`
 - term: `, in line "the cap".` Then, for a symbol: `Symbol t_block, with the value 2 s at this step.` or `Symbol t_block, without a value at this step.` Then `Struck through: an assumption shown to be wrong.` when it is struck, and `The result of its line.` when it is one.
 
 ## 11. Numbers as text (SPEC 3.10 point 8)

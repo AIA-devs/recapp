@@ -12,14 +12,14 @@ A formula is a few lines of math. Its content is `lines` and `align`.
 - **Lines**: one to three, at most four. Each has an `id`, `terms`, and a short `label` drawn before it: `assumed`, `on Base`, `after the fix`, at most 16 characters. A line that comes later starts with `"hidden": true`. A line that continues the one above starts with the string `"="`: with `"align": "equals"`, the default, it lines up under the first `=` of the line above.
 - **Terms** are drawn left to right. Each is one of:
   - a string, drawn exactly as written: an operator (`"="`, `"≈"`, `"×"`, `"/"`, `"−"`, `">"`, `"→"`) or a plain number or word;
-  - `{ "text": "3600", "unit": "s/h" }`: upright text, with an optional `unit`, `sub` and `sup` (`{ "text": "2", "sup": "n" }` is 2 to the n);
+  - `{ "text": "3,600", "unit": "s/h" }`: upright text, with an optional `unit`, `sub` and `sup` (`{ "text": "2", "sup": "n" }` is 2 to the n);
   - `{ "sym": "t", "sub": "block", "unit": "s" }`: a symbol in italics. A step can put a value in its place with `put`; the `unit` is drawn only with the value;
   - `{ "num": [terms], "den": [terms] }`: a fraction;
   - `{ "terms": [terms], "paren": true }`: a group, shown, hidden or struck as one; `paren` draws parentheses.
 - Nothing inside a string is parsed: no TeX, no `^` or `_`. Write superscripts and subscripts with `sup` and `sub`.
 - Give an `id` only to a term a step names (in `put`, `strike`, `show`, `hide`, `focus`, `pulse`, `callout`) or a viewer may ask about, with a `note` on what it is. A term without an id cannot be hidden.
-- **The result** of a line is a group `{ "id": "…", "terms": ["=", { "text": "43 200", "unit": "blocks" }], "result": true, "hidden": true }`: the `=` comes with the number, and the result is highlighted. One result per line.
-- **Units** on every quantity, written as the context does: `s`, `h`, `ms`, `blocks`, `GB`. Write grouped digits as text: `"43 200"`.
+- **The result** of a line is a group `{ "id": "…", "terms": ["=", { "text": "43,200", "unit": "blocks" }], "result": true, "hidden": true }`: the `=` comes with the number, and the result is highlighted. One result per line.
+- **Units** on every quantity, written as the context does: `s`, `h`, `ms`, `blocks`, `GB`. Write a number of four digits or more as text, with a comma between groups of three digits, as the other templates write the numbers they compute: `"43,200"`, `"3,600"`. Decimals are never grouped.
 - A line or a term the work added carries `"change": "added"`.
 - `illustrative: true` at the top level when the numbers are made up to show how it works; the picture then shows an `example` chip. Leave it out when every number comes from the context.
 - Keep it small: up to twelve terms in a line, texts of up to twelve characters. Beside another picture, one or two lines.
@@ -55,6 +55,6 @@ How to cut a formula into steps:
 
 ## Good and bad
 
-Good: the work raised a cache's entry limit, and the code gives the entry size. Line `size` labelled `memory`: `M = n × s` with symbols `n` (entries) and `s` (bytes per entry, unit `KB`); steps put `n = 50 000` and `s = 4`, then show the result group `= 200 000 KB ≈ 195 MB` at the sentence that says it; a chapter "After" shows the line `n = 200 000` with `≈ 781 MB` and a `pulse` on it.
+Good: the work raised a cache's entry limit, and the code gives the entry size. Line `size` labelled `memory`: `M = n × s` with symbols `n` (entries) and `s` (bytes per entry, unit `KB`); steps put `n = 50,000` and `s = 4`, then show the result group `= 200,000 KB ≈ 195 MB` at the sentence that says it; a chapter "After" shows the line `n = 200,000` with `≈ 781 MB` and a `pulse` on it.
 
 Bad: one line with every intermediate value of a long computation, no symbols, no units, a result rounded differently from the context, and all of it shown at step 0, so nothing is revealed with the narration.

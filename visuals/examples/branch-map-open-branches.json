@@ -19,7 +19,7 @@
     {"id": "hooks", "label": "fix/hook-reads", "base": "design-merge", "commits": [
       {"id": "hook-fix", "sha": "6f66b51", "label": "hook read paths"}
     ]},
-    {"id": "experiment", "label": "exp/re-evaluate", "base": "base", "commits": [
+    {"id": "experiment", "label": "exp/re-evaluate", "base": "design-merge", "commits": [
       {"id": "exp-runs", "count": 5},
       {"id": "exp-last", "sha": "a17c2d9", "label": "re-check all"}
     ]},

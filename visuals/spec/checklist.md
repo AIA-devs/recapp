@@ -1,6 +1,6 @@
 # Template `checklist`
 
-Template file for `visuals/SPEC.md` version 0.19, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/checklist-order-emails.json`, `visuals/examples/checklist-dark-mode.json`.
+Template file for `visuals/SPEC.md` version 0.19, written under SPEC 3.10; its size estimate (section 7) and its section 15 follow version 0.33. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/checklist-order-emails.json`, `visuals/examples/checklist-dark-mode.json`.
 
 ## 1. What it is for
 
@@ -133,13 +133,14 @@ References follow 3.6 unchanged. `check` may name asks that are not visible, lik
 - **Links** are curves from the right edge of an ask to the left edge of a work item, in the gap between the columns.
 - **Headers.** Each header's place is reserved from step −1. A header appears and disappears together with the first item under it that appears or the last that disappears, within that item's `appear` or `disappear`, and has no action of its own.
 - **Without work items** there is no right column and no links. **Without risks** there is no risk column or band.
-- **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: a character 0.55; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the space for the links 6; a callout margin 16.6. The estimate measures both arrangements and takes the one that is larger in a picture of 1280 by 720.
-  - An item is as wide as 0.55 × the characters of its longest line + 2.4, plus 1.1 on an ask or a risk for its glyph. Its lines are its label, with ` not asked` after it on a work item that answers no ask, each detail, and on an ask its outcome. Labels count at their longest over all steps (3.7).
+- **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: text measured as SPEC 3.9 says ("Text in an estimate"), Text(s) in the UI font; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the space for the links 6; a callout margin 16.6. The estimate measures both arrangements and takes the one that is larger in a picture of 1280 by 720.
+  - An item is as wide as Text(its widest line) + 2.4, plus 1.1 on an ask or a risk for its glyph. Its lines are its label, with ` not asked` after it on a work item that answers no ask, each detail, and on an ask its outcome. Labels count at their longest over all steps (3.7).
   - An item is 1.3 × its lines + 1.2 tall, where an ask counts one line for the outcome space whenever any ask has an outcome (section 7, Items).
   - A column is as wide as its widest item, and 1.3 for its header + its items + 1.2 between them tall.
   - Beside: the width is 2.4 + the ask column + 6 + the work column + 2.4 + the risk column, without the work column and the 6 of the links when there is no work item, and without the risk column and its 2.4 when there is no risk, + 16.6 when a step pins a callout to an ask, + 16.6 when a step pins one to a work item, and, with the risks beside, + 16.6 when a step pins one to a risk; with the risks below, a risk's callout shares the margin of the work items.
   - Beside: the height is 2.4 + 2.5 for the tally + the tallest column.
   - Below: the width is 2.4 + the ask column + 6 + the work column, + the callout margins; the height is 2.4 + 2.5 for the tally + the taller of the ask and the work column + 1.2 + 1.3 for the header `Open risks` + the risks, 1.2 apart, each 1.3 × its lines + 1.2 tall, a line wrapping at the width of both columns and the gap.
+  - Either way the picture is 6.2 wider and 6.0 + T taller, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720; the two arrangements are compared with them included. The estimate is compared with the size budget as SPEC 3.9 says: `checklist-order-emails.json` is about 89.2 × 49.1 with the risks beside, and `checklist-dark-mode.json` about 77.0 × 57.8 with the risks below, each with 2.9 for its step titles.
 
   A scene within the recommended limits of section 11 stays readable because the columns share the width of the picture and no column holds more items than its height allows; the estimate counts both.
 - **Reserved from step −1.** Every item, hidden ones included; the width of the longest tally over all steps; and, left of the ask column and right of the work column and of the risks, the width of the widest callout that any step pins there, so that the camera's fit never cuts one.
@@ -437,10 +438,11 @@ Section 7 holds, with these additions.
 - **Tag.** On an ask or a work item, the tag follows the label on its line, after a gap, in the monospace font in the middle tone; it wraps with the label as one word.
 - **Chip.** The confidence chip sits at the right end of the ask's outcome line. When no ask has an outcome but some ask has a confidence at some step, every ask reserves one outcome line for its chip, the same in every ask (section 7, Items). The chip fades in and out with the outcome.
 - **Groups.** A group is a frame around its asks, with a title bar of 2.5 at the top holding its label. Items outside groups keep the column's left edge; the frames widen the column by 0.6 on each side.
-- **Size at `"all"`**, added to section 7 with its constants and the monospace character 0.6:
-  - an ask's label line counts 0.55 × the characters of its label + 0.6 + 0.6 × the characters of its tag, when it has one; its outcome line 0.55 × the characters of its outcome + 0.6 + the widest chip it has at any step, a chip counting 0.55 × the characters of its text + 1.1 for its glyph + 1.2; a work item's label line counts its tag the same way;
+- **Size at `"all"`**, added to section 7 with its constants and Mono(s), the width of s in the monospace font as SPEC 3.9 says:
+  - an ask's label line counts Text(its label) + 0.6 + Mono(its tag), when it has one; its outcome line Text(its outcome) + 0.6 + the widest chip it has at any step, a chip counting Text(its text) + 1.1 for its glyph + 1.2; a work item's label line counts its tag the same way;
   - when some ask has a confidence at some step and no ask has an outcome, every ask counts one more line;
-  - with groups, the ask column is 1.2 wider, and each group adds 2.5 + 1.2 to its height.
+  - with groups, the ask column is 1.2 wider, and each group adds 2.5 + 1.2 to its height;
+  - the 6.2, the 6.0 and T of section 7 hold as they are. `extensions/checklist-open-items.json`, one column, is about 45.7 × 49.7, and `extensions/checklist-release-check.json`, with the risks beside, about 85.8 × 44.7.
 
 ### 15.9 Time (SPEC 3.10 points 6 and 7)
 

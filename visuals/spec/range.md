@@ -1,6 +1,6 @@
 # Template `range`
 
-Template file for `visuals/SPEC.md` version 0.32, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file; "chart section 10" is a section of `visuals/spec/chart.md`. Examples: `visuals/examples/range-pool-gap.json`, `visuals/examples/range-request-timeouts.json`. Asked for by the figure request `range` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.3).
+Template file for `visuals/SPEC.md` version 0.33, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file; "chart section 10" is a section of `visuals/spec/chart.md`. Examples: `visuals/examples/range-pool-gap.json`, `visuals/examples/range-request-timeouts.json`. Asked for by the figure request `range` (`docs/tasks/figures.md` on the branch `figures`, Appendix A.3).
 
 ## 1. What it is for
 
@@ -95,6 +95,8 @@ What is shared is taken from `chart` by reference, so the two look and read as o
 
 **Sides at a position x.** A band is **below** x when its `to` ≤ x, **above** x when its `from` ≥ x, and **at** x when `from` < x < `to`. At most one band is at x. The **active value** at x is the `value` of the band at x, or 0 when there is none: x is then in a gap.
 
+**Hidden bands count.** The sides, the band at the cursor, the active value and the drains read every band, hidden or not, at the place the layout reserves for it (3.7). Showing or hiding a band changes none of them: a hidden band at the cursor still gives the readout its value, and a hidden band on a drained side is drained and appears drained (section 9.2).
+
 ## 3. Illustrative scenes and ghosts
 
 `illustrative` is the scene field that SPEC section 4 gives every template: the runtime draws the chip, the selection says so, and the size budget counts it (SPEC 3.9, sections 10 and 13).
@@ -133,7 +135,7 @@ The cursor, the readout, the axes, the sides legend and the drain arrow are not 
 The fields are applied first in the step, in this order: `cursor`, then `drain`; then the common `show`, `hide`, `set`, `mark`, `camera`.
 
 - **`cursor`** takes a finite number from `axis.from` to `axis.to`. It needs `plot.cursor`.
-- **Drained.** At step N a side is drained when `drain` gives it a tile; the bands on that side of the cursor of step N are drawn drained (section 13). A drained side keeps its tile until a step returns it with `null`. A side that is drained may not be drained into another tile without being restored first, and the cursor may not stand at another place than at step N−1 at a step where a side is drained (section 14): which bands a drain takes never changes while it lasts.
+- **Drained.** At step N a side is drained when `drain` gives it a tile; the bands on that side of the cursor of step N, hidden ones included, are drained, and drawn drained (section 13) while they are drawn. A drained side keeps its tile until a step returns it with `null`. A side that is drained may not be drained into another tile without being restored first, and the cursor may not stand at another place than at step N−1 at a step where a side is drained (section 14): which bands a drain takes never changes while it lasts.
 - **Filled tiles.** A tile that some `drain` entry of the scene names is a *drain target*. It shows `—` at step N until the first step at which a drain into it is in effect, and its `value` from that step on, also after the side is restored. Any other tile shows its `value` at every step.
 - **The comparison's verdict** at step N is computed from the texts the tiles show at step N (section 11).
 - **A jump to step N** shows the cursor at its place of step N, the sides, the band at the cursor and the readout it gives, the drained bands, the filled tiles and the verdicts of step N.
@@ -149,7 +151,7 @@ References follow 3.6 unchanged. `drain` may name a tile that is hidden at that 
 
 - **Top to bottom:** the tiles, in a row along the top, at most four, all the same size, set by the largest content any of them has at any step, as chart section 7 places tiles; under them, when there is a ghost, the ghosts, each directly under its tile; then the comparisons, one row each, in array order; then the plot.
 - **The plot** is a frame with a title. Inside it, top to bottom: the quantity's label above the value axis; the cursor's tab, and under it the readout when there is `active`; the lines of band labels; the plot area; the tick labels of the axis; the axis label, centred; the sides legend, `◀ ` and the words of `below` at the left, the words of `above` and ` ▶` at the right, each after a swatch of its fill.
-- **The plot area** is at least 60 label sizes wide and 20 tall; larger only to fill the container (3.7). The value axis runs up its left side.
+- **The plot area** is at least 60 label sizes wide and 20 tall, or 16 tall when the scene has a ghost, so that the ghost row takes its room from the plot; larger only to fill the container (3.7). The value axis runs up its left side.
 - **The axis** runs from `from` to `to` exactly. Its tick step d is the smallest number m × 10^k, with m one of 1, 2, 5 and k an integer, such that d ≥ (`to` − `from`) / 8. A tick stands at every multiple of d from `from` to `to`, both included where they are multiples.
 - **The value axis** follows chart section 7, "Value range", with Lo = 0 and Hi the largest `value` of any band. Hi must be greater than 0.
 - **Bars** stand on the baseline, from their band's `from` to its `to`, as tall as its `value`. A bar narrower than 4 px is drawn 4 px wide, from `from`.
@@ -161,15 +163,22 @@ References follow 3.6 unchanged. `drain` may name a tile that is hidden at that 
 - **Regions** for `camera`, `fit`, `point` and the selection rectangle: the plot, its frame; a band, its bar to the top of the plot area, with its label; a tile, its body; a comparison, its row; a ghost, its outline.
 - **What never moves.** Tiles, rows, the frame, the axes, the bars' places. Only the cursor moves, and the fills and the readout follow it.
 
-**Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: a character of the UI font 0.55, of the monospace font 0.6; a glyph 1.1; a text line 1.3; padding and gaps 1.2; a title bar 2.5; the plot area 60 wide and 20 tall; a callout margin 16.6. Labels, sublabels and badges count at their longest over all steps.
+**Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: text measured as SPEC 3.9 says ("Text in an estimate"), Text(s) in the UI font and Mono(s) in the monospace font; a glyph 1.1; a text line 1.3; padding and gaps 1.2; a title bar 2.5; the plot area 60 wide and 20 tall, or 16 tall when the scene has a ghost; a callout margin 16.6. Labels, sublabels and badges count at their longest over all steps.
 
-- **A tile** is 2.4 + the widest of 0.55 × the characters of its label, 0.55 × those of its sublabel, and 1.1 × the characters of its big text: its value as section 11 writes it, a space and its unit, or `—` for a drain target when that is longer. It is 1.3 + 1.3 when a tile has a sublabel + 2.6 + 2.4 tall. Every tile slot takes the size of the largest tile, and, when a ghost exists, is at least as wide as the widest ghost. The tile row is the slots + 1.2 between neighbours.
-- **A ghost** is as SPEC 3.11 sizes it. The ghost row, when there is a ghost, is as tall as the tallest ghost.
-- **A comparison** is 2.4 + 0.55 × the characters of its row's text + 1.1 for the glyph wide, and 1.3 + 0.6 tall.
-- **The plot** is 2.4 + the value tick column, 0.6 × the characters of the longest tick label with the unit after the last + 1.2, + 60 + 2.4 wide, and at least as wide as its title bar, 1.1 + 0.55 × the characters of its label + 1.1 + 0.55 × those of its badge + 1.2 when it has one + 2.4, and as its sides legend, 0.55 × the characters of both sides' words + 4.4 for the arrows and swatches + 2.4 + 2.4. It is 2.5 for the title bar + 1.2 + 1.3 for the quantity + 1.6 with a cursor + 1.3 with `active` + 1.3 for every line of band labels + 20 + 1.3 for the ticks + 1.3 for the axis label + 1.3 with `sides` + 1.2 tall. The lines of band labels are those that the rule of timeline section 7 gives on an axis 60 long, each label 0.55 × its characters + 1.2 wide and centred on its band.
+- **A tile** is 2.4 + the widest of Text(its label), Text(its sublabel), and 2 × Text(its big text), the number being set at twice the label size: its value as section 11 writes it, a space and its unit, or `—` for a drain target when that is wider. It is 1.3 + 1.3 when a tile has a sublabel + 2.6 + 2.4 tall. Every tile slot takes the size of the largest tile, and, when a ghost exists, is at least as wide as the widest ghost. The tile row is the slots + 1.2 between neighbours.
+- **A ghost** is as SPEC 3.11 sizes it, its texts measured with Text. The ghost row, when there is a ghost, is as tall as the tallest ghost.
+- **A comparison** is 2.4 + Text(its row's text) + 1.1 for the glyph wide, and 1.3 + 0.6 tall.
+- **The plot** is 2.4 + the value tick column, Mono(the longest tick label, with the unit after the last) + 1.2, + 60 + 2.4 wide, and at least as wide as its title bar, 1.1 + Text(its label) + 1.1 + Text(its badge) + 1.2 when it has one + 2.4, and as its sides legend, Text(both sides' words) + 4.4 for the arrows and swatches + 2.4 + 2.4. It is 2.5 for the title bar + 1.2 + 1.3 for the quantity + 1.6 with a cursor + 1.3 with `active` + 1.3 for every line of band labels + the plot area, 20 or 16, + 1.3 for the ticks + 1.3 for the axis label + 1.3 with `sides` + 1.2 tall. The lines of band labels are those that the rule of timeline section 7 gives on an axis 60 long, each label Text(it) + 1.2 wide and centred on its band.
 - **The picture** is the widest of the tile row, the comparisons and the plot, + 16.6 when a step has a callout, + 6.2 wide. It is the tile row + 1.2 when there are tiles, + the ghost row + 1.2 when there is a ghost, + every comparison + 1.2 when there is one, + the plot, + 6.0 + T tall, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720.
 
-Within the recommended limits of section 12 the plot keeps its 60 by 20 and the picture stays near 70 by 45; long band labels that need many lines, four wide tiles and callouts are what the estimate catches.
+The estimate is compared with the size budget as SPEC 3.9 says. The two examples:
+
+| Example | Tiles, ghosts, comparisons | Plot | W | H |
+|---|---|---|---|---|
+| `range-pool-gap.json` | three slots of 18.5 (`41.703 token0`), 57.9 × 6.3; the ghost row 6.3; one comparison | 67.8 × 29.0, its plot area 16 tall because of the ghost | 74.0 | 56.0 (top band 2.9 for the example chip) |
+| `range-request-timeouts.json` | three slots of 12.85 with sublabels, 40.95 × 7.6; one comparison | 68.4 × 31.7 | 74.6 | 49.6 |
+
+Within the recommended limits of section 12 the plot is about 68 wide and 30 to 33 tall, and the picture is near 75 wide; with tiles and a comparison it is near 50 tall, and a ghost row, which takes 4 from the plot area, and the band of a step title bring it near 56. Long band labels that need many lines, four wide tiles and callouts are what the estimate catches.
 
 ## 9. Time (SPEC 3.10 points 6 and 7)
 
@@ -193,7 +202,7 @@ Within the kinds `drain` and `undrain`, actions are listed in the order of the e
 
 - `cursor`: the line, its tab and the split of the fills move from the old position to the new one along the curve e(u) of 3.8, over 1200 ms: at time t the cursor is at old + (new − old) × e(u). At every moment each band has the fill of its side at the cursor's place at that moment, and the band at that place has the look of the band at the cursor. The readout shows the active value at that place: its number changes at once at the moment the cursor crosses the edge of a band, and is never a number between two values. The tab's position is written as section 11 says.
 - `drain:s`: from 0 to 1200 ms the fills of the bands on side s sink to the baseline along e(u), leaving the drained outlines, while the drain arrow grows along e(u) from the side to the tile. From 1200 to 1500 ms the arrow fades out, linearly, and, when the tile is filled for the first time at this step, its number cross-fades in from `—`, linearly.
-- `undrain:s`: the fills of the bands on side s rise from the baseline along e(u). The tile keeps its number.
+- `undrain:s`: the fills of the bands that side s drained at step N−1 rise from the baseline along e(u). The cursor may move in the same step: each band rises in the fill it has at that moment by the cursor's place, as `cursor` says. The tile keeps its number.
 - A band that appears at a step is drawn, while it grows from the baseline as chart section 8.2 says for a bar, in the fill of its side and drained if its side is drained; the `drain` action does not act on it.
 
 ### 9.3 Waiting changes
@@ -253,7 +262,7 @@ None: the tile's number is part of the `drain` action. A `set`, `mark` or `pulse
 
 ## 11. Numbers as text (SPEC 3.10 point 8)
 
-A number the author gave is written in its shortest form; between a number and its unit there is one space. This template computes four kinds of number:
+A number the author gave is written in its shortest form; between a number and its unit there is one space. A unit always follows its number, a currency included: thousands of dollars are the unit `k$`, drawn `41.7 k$`. This template computes four kinds of number:
 
 - **Ticks** of the axis and of the value axis, as chart section 10 writes ticks: every tick of one axis with the same number of decimals, the last followed by a space and the unit.
 - **The cursor's position** in its tab: at rest, its number in its shortest form; while it moves, rounded half away from zero to the decimals of the more precise of the old and the new position, in shortest form. A number below 0 has the sign `−` (U+2212).

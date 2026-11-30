@@ -17,9 +17,7 @@
       {"id": "fx-drain", "sha": "d9b13f0", "label": "drain ranges"},
       {"id": "fx-standing", "sha": "e2c8846", "label": "keep standing"},
       {"id": "fx-order", "sha": "f61a0b3", "label": "sort by depth"},
-      {"id": "fx-replay", "sha": "0a7c5d2"},
-      {"id": "fx-startup", "sha": "1be44f9"},
-      {"id": "fx-count", "sha": "2d6e8a1"}
+      {"id": "fx-rest", "count": 3}
     ]}
   ],
   "chips": [

@@ -1,6 +1,6 @@
 # Template `branch-map`
 
-Template file for `visuals/SPEC.md` version 0.32, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one (section 15). "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/branch-map-local-fixes.json`, `visuals/examples/branch-map-open-branches.json`. Asked for by figure request A.8 of `docs/tasks/figures.md` (branch `figures`).
+Template file for `visuals/SPEC.md` version 0.33, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one (section 15). "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/branch-map-local-fixes.json`, `visuals/examples/branch-map-open-branches.json`. Asked for by figure request A.8 of `docs/tasks/figures.md` (branch `figures`).
 
 ## 1. What it is for
 
@@ -131,7 +131,7 @@ References follow 3.6 unchanged.
 
 ## 7. Layout (SPEC 3.7)
 
-- **Lanes** are rows, top to bottom in `branches` order. A label column left of the lanes holds each branch's status glyph, name, badge and sublabel, as wide as the longest over all steps.
+- **Lanes** are rows, top to bottom in `branches` order. A label column left of the lanes holds, for each branch, its badge on the lane's line of commit labels, its status glyph and name on the dot line, and its sublabel on the line of shas: each on its own line, so the column is as wide as the longest of the three over all steps.
 - **Columns** run left to right. A column is as wide as the widest of: 2.4 label sizes; the drawn sha, in the monospace font, of every commit in it that has one; and the longest label, over all steps, of every commit in it, a run without `label` counting `<count> commits`; plus a gutter of 1.2 on its right. The gutters are where connectors run.
 - **A lane**, top to bottom: a text line for the labels of its commits, each centred on its column; the dot line, with the lane line and the dots; a text line for the shas, each centred under its dot, a run having none; then its brackets, each a bracket line and a text line. Brackets of one lane whose columns overlap take different lines, each the first free one in `brackets` order.
 - **The lane line** of the trunk runs from its first drawn commit to its last drawn commit; of another branch, from its first drawn commit to its last drawn commit, with the fork connector before it.
@@ -143,15 +143,21 @@ References follow 3.6 unchanged.
 - **Reserved from step −1.** Every column, lane, text line, bracket line, chip place and head column, hidden objects included.
 - **What never moves.** Everything. Objects appear and disappear in their places.
 - **Regions**, used by `camera`, `fit`, `point` and the selection rectangle: a branch, its row from the label column to its head column; a commit, its dot with its label and sha; a chip, its pill; a bracket, its line with its label; a link, its line with its label.
-- **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: a character of the UI font 0.55, of the monospace font 0.6; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the least column 2.4; a bracket line 0.6. Labels and badges count at their longest over all steps.
-  - The label column is 1.1 + 0.55 × the characters of the longest of every branch's label followed by a space and its longest badge, and every sublabel, + 2.4 wide.
-  - A column is the widest of 2.4, 0.6 × 7 (or the characters of a shorter sha) for a commit with a sha, and 0.55 × the characters of a commit's label, + 1.2.
-  - The head column is 1.2 + the widest of: 0.55 × the characters of the longest counters text of any branch at any step; and, for every chip, 0.55 × its characters + 2.4, + 1.1 when its tone is `unsure`.
-  - The width is 2.4 + the label column + 1.2 + the columns + the head column + 2.4.
+- **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size. Text is measured as SPEC 3.9 "Text in an estimate" says: Text(s) in the UI font, Mono(s) in the monospace font. The other constants are: a glyph 1.1; a text line 1.3; padding and gaps 1.2; the least column 2.4; a bracket line 0.6. Labels, sublabels and badges count at their longest over all steps.
+  - The label column is 1.1 + the widest, over all branches, of Text(the name), Text(the badge) + 1.2 for its pill, and Text(the sublabel), + 2.4 wide.
+  - A column is the widest of 2.4; Mono(the drawn sha) of every commit in it that has one; Text(the label) of every commit in it that has one; and Text(`<count> commits`) of every run in it without a label; + 1.2.
+  - The head column is 1.2 + the widest of: Text(the longest counters text of any branch at any step); and, for every chip, Text(its label) + 2.4, + 1.1 when its tone is `unsure`.
+  - The width is 2.4 + the label column + 1.2 + the columns + the head column + 2.4 + 6.2.
   - A lane is 1.3 + 1.3 + the larger of 1.3 + 1.9 × its bracket lines and 1.3 × its chips, + 1.2 tall.
-  - The height is 2.4 + the lanes + 1.2 between neighbouring lanes + the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise.
+  - The height is 2.4 + the lanes + 1.2 between neighbouring lanes + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says.
+  - The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720. The estimate is compared with the budget as SPEC 3.9 "Comparing with the budget" says.
 
-  Within the recommended limits of section 11, four lanes of up to fourteen columns with labels of at most 16 characters on a few commits stay within 110 wide; labels on every commit, and long chips, are what the estimate catches.
+  A column of a sha alone is 5.4 wide, and one with a label of 16 characters about 10. Within the recommended limits of section 11, about ten columns, a few of them labelled, stay within 110 wide; fourteen columns, labels on every commit, long branch names and long chips are what the estimate catches. The two examples:
+
+  | Example | Label column | Columns | Head column | W | H |
+  |---|---|---|---|---|---|
+  | `branch-map-local-fixes.json` | 13.05, the sublabel `local, 26–27 Nov` | 8, 60.5 | 11.4, `9 ahead · 8 behind` | 97.15 | 23.6, two lanes of 7.0 |
+  | `branch-map-open-branches.json` | 12.85, `feat/event-design` | 7, 56.9 | 17.65, the chip `abandoned, 24 dirty files` | 99.6 | 38.7, five lanes of 5.1 |
 
 ## 8. Time (SPEC 3.10 points 6 and 7)
 
@@ -224,7 +230,7 @@ None.
 **Text patterns** (3.10 point 10). Type words: `Branch`, `Commit`, `Chip`, `Bracket`, `Link`; for a run, `Run`. After the focus sentence of an item's first line (SPEC section 10):
 
 - branch: `The trunk.`; or `Forks from 3fa91c2 "design merged" on "main".`, then `9 ahead and 8 behind "main".` when it shows counters, or `Merged by e41b2c0 "merge design".`;
-- commit: `Commit b27d9e1, 2 of 9 on "fix/sync-failures".`; run: `7 commits shown as one, 2 of 3 on "main".`; then `Merges "feat/event-design".` when it has `merge`;
+- commit: `Commit b27d9e1, 2 of 7 on "fix/sync-failures".`; run: `7 commits shown as one, 2 of 3 on "main".`; then `Merges "feat/event-design".` when it has `merge`;
 - chip: `On "fix/sync-failures".`, then `Needs action.` for `strong` or `Not certain.` for `unsure`;
 - bracket: `Groups 5 commits on "fix/sync-failures": b27d9e1 to f61a0b3.`;
 - link: `6f66b51 "hook read paths" is probably replaced by f3312f8 "reads vs reorgs".`, with `landed as` for `landed` and `is related to` for `related`.
@@ -256,7 +262,7 @@ The template computes the counters and the label of a run without `label`: whole
 
 | Thing | Look |
 |---|---|
-| Branch | Its label cell in the label column is drawn like a timeline lane's: the mark is a bar on its left edge with the mark glyph in it, the status glyph before the name, the badge after it, the sublabel under it in the middle tone; selection, hover, keyboard focus and pointing inset in the cell. Its lane line is solid ink, 2 px on the trunk and 1.5 px on other branches; with `off` the lane line and the name are in the middle tone. Connectors are drawn like its lane line |
+| Branch | Its label cell in the label column is drawn like a timeline lane's: the mark is a bar on its left edge with the mark glyph in it, the status glyph before the name, the badge on the line above it, the sublabel under it in the middle tone (section 7, "Lanes"); selection, hover, keyboard focus and pointing inset in the cell. Its lane line is solid ink, 2 px on the trunk and 1.5 px on other branches; with `off` the lane line and the name are in the middle tone. Connectors are drawn like its lane line |
 | Commit | A dot, a body 1.1 label sizes across, filled in ink. The mark is a ring just outside the dot in the mark's line style and colour, with the mark glyph on the bottom-left of its box. The status changes the dot itself: `active`, filled with the accent; `ok`, a paper dot with an ink ring and a tick inside; `error`, an ink disc with a cross in the paper tone; `off`, a paper dot with a middle-tone ring and a slash. Selection and the other rings outside the mark ring. The label above in ink, the sha below in the monospace font in the middle tone |
 | Run | A capsule as wide as two dots with three paper dots inside it, otherwise a commit |
 | Chip | A pill body. `plain`: an ink outline on the paper fill; `strong`: filled in ink with the text in the paper tone; `unsure`: an ink outline with a `?` glyph before the text. The mark is on its outline with the glyph on its bottom-left corner. Rings outside |
@@ -285,17 +291,17 @@ The template computes the counters and the label of a run without `label`: whole
 | `status` not allowed on the object, `busy` on a commit | `A commit cannot have the status "busy".` | `Use "active", "ok", "error" or "off".` |
 | `badge` on a commit | `A commit has no badge.` | `Put the text in a chip, a bracket or a callout.` |
 
-**Warnings:** a commit with `merge` whose branch also has a `landed` link to it (`"design-merge" merges "design" and a link says "d-docs" landed as it. Keep one.`); and an estimated size of the picture over the recommended limit (`At "all" the picture is about 124 label sizes wide, so its labels are drawn under 11 px in a picture of 1280 by 720. Label fewer commits, draw the commits nobody names as a run, or shorten the chips.`).
+**Warnings:** a commit with `merge` whose branch also has a `landed` link to it (`"design-merge" merges "design" and a link says "d-docs" landed as it. Keep one.`); three connectors in one gutter, over the recommended two (`Three branches fork from "base", so three connectors run in the gutter after it. Fork one of them from a later commit, or leave one out.`); and an estimated size of the picture over the recommended limit (`At "all" the picture is about 124 label sizes wide, so its labels are drawn under 11 px in a picture of 1280 by 720. Label fewer commits, draw the commits nobody names as a run, or shorten the chips.`).
 
 ## 14. Worked timing
 
 Computed by hand from section 8 and SPEC 3.8. Times in milliseconds.
 
-Columns of `branch-map-local-fixes.json` by section 2: `design` 0, `main-more` 1, `reorg-fix` 2; the nine commits of `fixes` 1 to 9. Of `branch-map-open-branches.json`: `base` 0; `design`'s commits 1 to 3; `design-merge` max(0 + 1, 3 + 1) = 4; `main-more` 5; `reads-fix` 6; `hook-fix` 5; `experiment`'s commits 1 and 2; `rewrite`'s 1 and 2. The gutter right of column 0 holds the fork connectors of `design`, `experiment` and `rewrite`, three, the hard limit.
+Columns of `branch-map-local-fixes.json` by section 2: `design` 0, `main-more` 1, `reorg-fix` 2; the seven dots of `fixes`, six commits and the run `fx-rest` of three, 1 to 7. Of `branch-map-open-branches.json`: `base` 0; `design`'s commits 1 to 3; `design-merge` max(0 + 1, 3 + 1) = 4; `main-more` 5; `reads-fix` 6; `hook-fix` 5; `experiment`'s commits 5 and 6; `rewrite`'s 1 and 2. No gutter holds more than two connectors: right of column 0 the fork connectors of `design` and `rewrite`, right of column 3 the merge connector of `design-merge`, right of column 4 the fork connectors of `hooks` and `experiment`. `branch-map-open-branches.json` has five branches, one over the recommended four, because its story is the four branches around main; it validates with that one warning.
 
 ### `branch-map-local-fixes.json` steps[1] (a branch appears with its counters)
 
-T0 = 0. `show` names `fixes`: one `appear`, which carries its nine commits, its fork connector, its lane line and its counters `9 ahead · 0 behind`; `main-more` and `reorg-fix` are still hidden, so nothing is behind. The counters come in with the branch, so there is no `count` action. Step 0 focused `design` and `in-prod`, step 1 focuses `fixes`.
+T0 = 0. `show` names `fixes`: one `appear`, which carries its seven dots, nine commits with the run, its fork connector, its lane line and its counters `9 ahead · 0 behind`; `main-more` and `reorg-fix` are still hidden, so nothing is behind. The counters come in with the branch, so there is no `count` action. Step 0 focused `design` and `in-prod`, step 1 focuses `fixes`.
 
 | Action | Targets | Start | Duration | End |
 |---|---|---|---|---|

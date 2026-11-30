@@ -20,7 +20,7 @@ An anatomy is one card. Its content is `whole`, `captions`, `parts`, `rule`, `st
 - **`ghosts`**: what would have happened otherwise, `{ "id", "of", "label", "sublabel", "hidden": true }`, beside a part, the total or the decision: `written as $0` with `drops out of routing`. Always `"hidden": true`; a step shows it while the narration says it and a later step hides it. A ghost takes no mark and no `change`.
 - `illustrative: true` at the top level when the figures are made up to show how it works; the picture then shows an `example` chip. Leave it out when every figure comes from the context.
 - Marks: a part, a rule or a threshold the work changed carries `"change": "changed"`.
-- Size: the card grows with the number of parts and the length of the figures and the rule. Keep figures to about twelve characters and the rule to about ten terms.
+- Size: the card grows with the number of parts and the length of the figures and the rule. Keep figures to about twelve characters and the rule to about ten terms. A figure that a step changes takes the room of its old and its new text side by side in every part, and a callout adds a margin at the right: with three parts and long figures, say the detail in `say` and the part's `note` rather than in a callout.
 
 ## Steps
 

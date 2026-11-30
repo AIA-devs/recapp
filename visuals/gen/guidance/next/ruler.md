@@ -31,9 +31,10 @@ How to cut a ruler into steps:
 
 - Step 0: the window under the rate it was computed with, and what it was meant to cover. Say the number; it is drawn.
 - The rate change gets a step of its own: the window shrinks or grows while the narrator says what it covers now.
-- Then the pins that matter, and the gap between them in the next step, saying the distance in the unit a person thinks in: "about eleven minutes".
+- Then the pins that matter, and the gap between them in the next step. Say the distance as it is drawn, in words: the gap reads `≈ 10.6 min`, so say "about ten and a half minutes", not "about eleven minutes".
 - The fix: a chapter "After" that shows the new window on the other scale, or moves the old one with `place`, and hides the gap that no longer exists.
-- A camera that names a window, a pin or a gap fits every place it takes while it is drawn. A window counted in the lower unit moves with every rate change, so a camera on it fits all of them. To zoom to one moment, name pins that appear after the last rate change and never move, or show a new pin instead of moving one.
+- A camera that names a window, a pin or a gap fits where it is drawn at that step, and follows it: when a later step changes the rate or moves it with `place`, the camera moves with it, without a `camera` of its own. So a camera on a window of the lower scale stays on it while a rate change shrinks or stretches it. A step that sets the camera and changes the rate zooms first, then follows.
+- When the arithmetic itself is the point, put a `formula` scene before the ruler in one deck; a ruler and a formula do not share a scene. When the arithmetic is one line, the window's measures and `say` are enough.
 - A window that reaches past an end of the picture is cut there with a sign; say how far it reaches, which its length on the other scale shows.
 
 ## Mistakes
@@ -44,7 +45,6 @@ How to cut a ruler into steps:
 - `from`, `to` or `tick` on the derived scale, or a derived scale without `align`.
 - `show` or `hide` on a rate: put it in effect with `rate`.
 - A gap that ends at a window: gaps join pins.
-- A camera on a window of the lower scale, expecting it to zoom in after the rate changed: it fits every place the window had.
 - Ends of the reference scale that leave out the positions the story is about, or reach so far that the gap the story is about is a speck: choose the ends so the window and the pins fill the picture.
 - Rates or positions guessed: a ruler is only as true as its numbers.
 
