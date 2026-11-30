@@ -19,6 +19,8 @@ const OWN_LINES = {
   guide: [
     { file: "pick.mp3", durationMs: 2100, text: pickedLine("Idea board") },
     { file: "inside.mp3", durationMs: 2300, text: insideLine("Votes API") },
+    { file: "cell.mp3", durationMs: 2600, text: pickedLine("Requests row 2, Status") },
+    { file: "column.mp3", durationMs: 1900, text: pickedLine("Status") },
   ],
 };
 const at: Moment = { time: 7300, pointIndex: 1, beatIndex: 1, snapshotId: 1, url: "http://localhost:4870/" };
@@ -445,6 +447,19 @@ test("the agent's own lines are answered from the files the build carries: every
   assert.equal((await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=nowhere")).status, 400);
   assert.equal((await call("GET", "/api/recaps/abcd1234/voice/guide?point=x")).status, 400);
   assert.equal((await call("GET", "/api/recaps/abcd1234/voice/thinking")).status, 404);
+});
+
+test("a picked cell, row, column or table of a table visual gets its own line, as any other element does", async () => {
+  const recap = sampleRecap("abcd1234");
+  const point = recap.presentation?.points[1];
+  assert.ok(point);
+  const data = { tables: [{ id: "requests", label: "Requests", columns: [{ id: "asked", label: "Asked" }, { id: "status", label: "Status" }], rows: [{ id: "first", asked: "Board", status: "Done" }] }] };
+  point.scene = { visual: { template: "table", data, steps: [{ apply: [{ table: "requests", insert: { id: "second", asked: "Limit", status: "Open" } }] }] }, stepMs: [800] };
+  const { call } = setup(() => jsonResponse(503, {}), recap);
+  assert.deepEqual(await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=requests%23second.status"), { status: 200, body: { line: OWN_LINES.guide[2] } });
+  assert.deepEqual(await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=requests.status"), { status: 200, body: { line: OWN_LINES.guide[3] } });
+  assert.deepEqual(await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=requests%23first"), { status: 200, body: { line: null } });
+  assert.equal((await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=requests%23third")).status, 400);
 });
 
 test("the rest of the player's calls are answered from the static files", async () => {
