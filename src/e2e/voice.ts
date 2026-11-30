@@ -646,7 +646,17 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
       expect(state !== null && state.sign === "No mic" && state.signLook === "unavailable", `(${where}) a microphone that cannot work is labelled "${state?.sign}" (${state?.signLook}) instead of No mic, apart from the muted look`);
       await shoot(page, `voice-07-no-microphone${where === "phone" ? "-phone" : ""}.png`);
       await page.locator('[data-testid="voice-mic"]').click();
-      expect(await page.locator(PANEL).isVisible(), `(${where}) clicking the microphone that cannot work does not open the panel that says why`);
+      const popover = page.locator('[data-testid="mic-popover"]');
+      const told = await popover
+        .waitFor({ state: "visible", timeout: 3000 })
+        .then(() => true)
+        .catch(() => false);
+      expect(told && (await popover.getAttribute("data-reason")) === "insecure" && /not secure/.test(await popover.innerText()), `(${where}) clicking the microphone that cannot work does not open its popover that says why`);
+      expect(!(await page.locator(PANEL).isVisible()), `(${where}) clicking the microphone that cannot work opens the panel instead of its popover`);
+      await shoot(page, `voice-07-no-microphone-popover${where === "phone" ? "-phone" : ""}.png`);
+      await page.keyboard.press("Escape");
+      expect(await popover.waitFor({ state: "hidden", timeout: 3000 }).then(() => true).catch(() => false), `(${where}) Escape does not close the microphone's popover`);
+      await openPanel(page, "ask");
       const note = await page
         .locator('[data-testid="voice-problem"]')
         .innerText()
@@ -676,7 +686,15 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     );
     expect(refused !== null && refused.badge === "No microphone", `a browser that gives no microphone leaves the button at "${(await viewState(page)).badge}"`);
     await page.locator('[data-testid="voice-mic"]').click();
-    expect(await page.locator('[data-testid="voice-retry"]').isVisible(), "a refused microphone offers no way to try again");
+    const reason = await page
+      .locator('[data-testid="mic-popover"]')
+      .waitFor({ state: "visible", timeout: 10_000 })
+      .then(() => page.locator('[data-testid="mic-popover"]').getAttribute("data-reason"))
+      .catch(() => null);
+    expect(reason === "denied" || reason === "missing" || reason === "failed", `a click on a refused microphone tried again without saying why it still cannot listen: ${reason}`);
+    await page.keyboard.press("Escape");
+    await openPanel(page, "ask");
+    expect(await page.locator('[data-testid="voice-retry"]').isVisible(), "a refused microphone offers no way to try again in the panel");
   };
 
   const nothingHeard = async (): Promise<void> => {
