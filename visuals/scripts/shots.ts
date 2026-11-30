@@ -35,6 +35,7 @@ const SOURCES: [string, string][] = [
   ["test/fixtures/sequence", "stress-sequence-"],
   ["test/fixtures/pipeline", "stress-pipeline-"],
   ["test/fixtures/table", "stress-"],
+  ["test/fixtures/graph-walk", "stress-graph-walk-"],
 ];
 
 async function targets(only: string | undefined): Promise<Target[]> {

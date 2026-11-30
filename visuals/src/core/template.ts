@@ -16,6 +16,7 @@ export interface SceneBase {
   template: string;
   title: string;
   summary?: string;
+  illustrative?: boolean;
   steps: StepBase[];
 }
 

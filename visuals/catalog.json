@@ -28,6 +28,10 @@
     {
       "name": "checklist",
       "summary": "What the person asked for set against what the agent did: each ask ticked with its result (done, partly, not done, done differently, dropped), the work linked to the asks it answers, work nobody asked for, and the risks still open, under a running tally; for the end of a piece of work whose request had several parts. Not for how the built thing works (flow, sequence, states), which files changed (tree) or what changed in them (code), or a number before and after (chart)."
+    },
+    {
+      "name": "graph-walk",
+      "summary": "A graph of entities and links walked step by step from seed nodes, with its queue beside it: the current node, the visited set, values written at nodes, failed links and a status that spreads to the nodes only they reach, two links racing to write one node, and drill-down into any node or link; for a breadth-first or depth-first walk, dependency resolution, or prices, permissions or settings that propagate through a graph. Not for services that send requests to each other (flow), one thing moving through its states (states), a tree without shared children or cycles (tree), or what piles up in a queue with no graph around it (buckets)."
     }
   ]
 }

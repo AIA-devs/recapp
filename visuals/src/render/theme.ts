@@ -129,6 +129,8 @@ export const CSS = `
 .rv-root .rv-frame-rule { stroke: var(--rv-frame-line); stroke-width: 1; }
 .rv-root .rv-title-text { fill: var(--rv-text); font-size: ${TEXT.title.size}px; font-weight: ${TEXT.title.weight}; }
 .rv-root .rv-title-rule { fill: var(--rv-frame-line); }
+.rv-root .rv-example-box { fill: none; stroke: var(--rv-mid); stroke-width: 1.1; }
+.rv-root .rv-example-text { fill: var(--rv-text-2); font-size: ${TEXT.badge.size}px; font-weight: ${TEXT.badge.weight}; }
 .rv-root .rv-note-box { fill: var(--rv-note-bg); }
 .rv-root .rv-note-text { fill: var(--rv-note-text); font-size: ${TEXT.callout.size}px; font-weight: ${TEXT.callout.weight}; }
 .rv-root .rv-note-leader { stroke: var(--rv-note-bg); stroke-width: 1.4; fill: none; }

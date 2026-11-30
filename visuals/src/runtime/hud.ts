@@ -65,6 +65,7 @@ export class Hud {
   private readonly notes = new Map<string, NoteView>();
   private readonly titleLayer: SVGGElement;
   private readonly noteLayer: SVGGElement;
+  private chip: SVGGElement | null = null;
 
   constructor(
     private readonly doc: Document,
@@ -97,6 +98,26 @@ export class Hud {
       view.root.remove();
       this.titles.delete(key);
     }
+  }
+
+  drawExample(show: boolean, viewportWidth: number): void {
+    if (!show) {
+      this.chip?.remove();
+      this.chip = null;
+      return;
+    }
+    const width = Math.ceil(this.measure.width("example", TEXT.badge)) + 16;
+    if (!this.chip) {
+      const root = make(this.doc, "g", { class: "rv-example-chip" }, this.root);
+      make(this.doc, "rect", { class: "rv-example-box", height: 19, y: 0, rx: 9.5 }, root);
+      const text = make(this.doc, "text", { class: "rv-example-text", "text-anchor": "middle", y: 9.5 + 0.31 * TEXT.badge.size }, root);
+      text.textContent = "example";
+      this.chip = root;
+    }
+    const box = this.chip.firstChild as SVGRectElement;
+    setAttr(box, "width", width);
+    setAttr(this.chip.lastChild as SVGTextElement, "x", width / 2);
+    setAttr(this.chip, "transform", `translate(${String(Math.round(viewportWidth - HUD.titleX - width))} ${String(HUD.titleY - 1)})`);
   }
 
   noteSize(text: string, wrapWidth: number = HUD.noteMax): { width: number; height: number; lines: string[] } {
