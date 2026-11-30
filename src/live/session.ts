@@ -1,7 +1,7 @@
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { chromium, type Browser } from "playwright";
-import { freePort, planLaunch, runReset, startApp, type LaunchPlan, type RunningApp } from "../app.js";
+import { freePort, groupListensOn, planLaunch, runReset, startApp, type LaunchPlan, type RunningApp } from "../app.js";
 import { daemonHost } from "../config.js";
 import { localEmbedOrigin, openHeadlessFrame, renderPage, type EmbedProxy, type EmbedStarter, type HeadlessFrame } from "../embed/index.js";
 import type { Acted, SerializedPage, Step } from "../embed/protocol.js";
@@ -313,7 +313,11 @@ export class LiveSession {
       const starter = this.embed;
       if (!starter) throw new Error(NO_PROXY);
       const plan = await this.launch(recap, recap.product?.port ?? null);
-      app = await startApp(plan, productDir(recap), join(this.dir, "live.log"));
+      const started = await startApp(plan, productDir(recap), join(this.dir, "live.log"));
+      app = started;
+      const own = Number(new URL(started.url).port);
+      const problem = manyPorts(recap.brief?.run, (port) => port !== own && groupListensOn(started.pid, port));
+      if (problem) throw new Error(problem);
       embed = await starter(app.url, () => this.idle.touch()).catch((error: unknown) => {
         throw new Error(`The product could not be put in a frame: ${messageOf(error)}`);
       });
