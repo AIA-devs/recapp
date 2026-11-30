@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "template": "graph-walk",
+  "title": "Edge scene",
+  "direction": "right",
+  "queue": {
+    "label": "Next",
+    "visited": "Done"
+  },
+  "nodes": [
+    {
+      "id": "n0a",
+      "label": "resolve-sett",
+      "seed": true,
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n0b",
+      "label": "merge-overri",
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n1a",
+      "label": "read-workspa",
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n1b",
+      "label": "load-default",
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n2a",
+      "label": "apply-polici",
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n2b",
+      "label": "check-member",
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n3a",
+      "label": "write-snapsh",
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n3b",
+      "label": "notify-owner",
+      "value": "vmmmmmmm"
+    }
+  ],
+  "edges": [
+    {
+      "from": "n0a",
+      "to": "n1a",
+      "label": "requir",
+      "weight": "weight-ten"
+    },
+    {
+      "from": "n0a",
+      "to": "n1b",
+      "label": "overri"
+    },
+    {
+      "from": "n1a",
+      "to": "n2a",
+      "label": "requir",
+      "weight": "weight-ten"
+    },
+    {
+      "from": "n1a",
+      "to": "n2b",
+      "label": "overri"
+    },
+    {
+      "from": "n1b",
+      "to": "n2b",
+      "label": "inheri"
+    },
+    {
+      "from": "n2a",
+      "to": "n3a",
+      "label": "requir",
+      "weight": "weight-ten"
+    },
+    {
+      "from": "n2a",
+      "to": "n3b",
+      "label": "overri"
+    },
+    {
+      "from": "n2b",
+      "to": "n3b",
+      "label": "inheri"
+    },
+    {
+      "from": "n0a",
+      "to": "n0b",
+      "label": "siblin"
+    }
+  ],
+  "steps": [
+    {
+      "enqueue": [
+        "n0a"
+      ]
+    },
+    {
+      "visit": "n0a",
+      "enqueue": [
+        "n1a",
+        "n1b",
+        "n0b"
+      ]
+    },
+    {
+      "visit": "n0b"
+    },
+    {
+      "visit": "n1a"
+    }
+  ]
+}
