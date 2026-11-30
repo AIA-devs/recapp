@@ -5,6 +5,7 @@ export interface Place {
   y: number;
   clip: number | null;
   fade: number;
+  ghost?: { y: number; fade: number };
 }
 
 export function staticPlaces(model: TreeModel, lasting: TreeLasting, height: number): Map<string, Place> {
@@ -38,7 +39,7 @@ export function rowsAt(model: TreeModel, prev: TreeLasting, cur: TreeLasting, p:
     const after = cur.rows.get(id);
     if (reduced) {
       if (before !== undefined && after !== undefined && before !== after) {
-        out.set(id, p < 0.5 ? { y: before * height, clip: null, fade: 1 - 2 * p } : { y: after * height, clip: null, fade: 2 * p - 1 });
+        out.set(id, { y: after * height, clip: null, fade: p, ghost: { y: before * height, fade: 1 - p } });
       } else out.set(id, { y: (after ?? before ?? rowOf(cur, id)) * height, clip: null, fade: 1 });
       continue;
     }

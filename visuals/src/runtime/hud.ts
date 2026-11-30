@@ -29,6 +29,8 @@ const PLACE = {
   bigShare: 0.25,
 } as const;
 
+const CLIP = 6000;
+
 export interface PlacedNote {
   bubble: Rect;
   leader: [number, number, number, number];
@@ -48,6 +50,7 @@ interface NoteView {
   text: TextBlock;
   size: { width: number; height: number } | null;
   value: string;
+  clip: { id: string; rect: SVGRectElement } | null;
 }
 
 export interface Placement {
@@ -66,11 +69,13 @@ export class Hud {
   private readonly titleLayer: SVGGElement;
   private readonly noteLayer: SVGGElement;
   private chip: SVGGElement | null = null;
+  private clips = 0;
 
   constructor(
     private readonly doc: Document,
     parent: Element,
     private readonly measure: Measure,
+    private readonly prefix: string = "rv",
   ) {
     this.root = make(doc, "g", { class: "rv-hud" }, parent);
     this.noteLayer = make(doc, "g", {}, this.root);
@@ -241,7 +246,7 @@ export class Hud {
     return [bx, by, ax, ay];
   }
 
-  drawNote(frame: CalloutFrame, anchor: Rect, placement: Placement): Rect {
+  drawNote(frame: CalloutFrame, anchor: Rect, placement: Placement, clipTop: number | null = null): Rect {
     let view = this.notes.get(frame.key);
     if (!view) {
       const root = make(this.doc, "g", { class: "rv-note" });
@@ -251,7 +256,7 @@ export class Hud {
       const leader = make(this.doc, "line", { class: "rv-note-leader" }, root);
       const dot = make(this.doc, "circle", { class: "rv-note-dot", r: HUD.noteDot }, root);
       const box = make(this.doc, "rect", { class: "rv-note-box", rx: 8 }, root);
-      view = { root, box, leader, dot, text: new TextBlock(this.doc, root, "rv-note-text", TEXT.callout, this.measure), size: null, value: "" };
+      view = { root, box, leader, dot, text: new TextBlock(this.doc, root, "rv-note-text", TEXT.callout, this.measure), size: null, value: "", clip: null };
       this.notes.set(frame.key, view);
     }
     const cx = anchor.x + anchor.width / 2;
@@ -274,7 +279,22 @@ export class Hud {
     setAttr(view.dot, "cx", ax);
     setAttr(view.dot, "cy", ay);
     setOpacity(view.root, frame.opacity);
+    this.clipNote(view, clipTop);
     return { x, y, width: placement.width, height: placement.height };
+  }
+
+  private clipNote(view: NoteView, top: number | null): void {
+    if (top === null) {
+      if (view.clip) setAttr(view.root, "clip-path", null);
+      return;
+    }
+    if (!view.clip) {
+      const id = `${this.prefix}-noteclip${String(this.clips++)}`;
+      const path = make(this.doc, "clipPath", { id }, view.root);
+      view.clip = { id, rect: make(this.doc, "rect", { x: -CLIP / 2, width: CLIP, height: CLIP }, path) };
+    }
+    setAttr(view.clip.rect, "y", top);
+    setAttr(view.root, "clip-path", `url(#${view.clip.id})`);
   }
 
   private keyOf(root: SVGGElement): string {

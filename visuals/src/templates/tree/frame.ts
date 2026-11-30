@@ -69,12 +69,6 @@ function twistsAt(model: TreeModel, prev: TreeLasting, cur: TreeLasting, timelin
   return out;
 }
 
-function clipShare(place: Place | undefined): number {
-  if (!place) return 1;
-  const visible = place.clip === null ? 1 : clamp01((place.y + ROW.height - place.clip) / ROW.height);
-  return visible * place.fade;
-}
-
 export function computeTreeFrame(model: TreeModel, machine: TreeMachine, step: number, rawT: number, timeline: StepTimeline, motion: Motion): TreeFrame {
   const t = Math.max(0, rawT);
   const prev = machine.state(step - 1);
@@ -93,7 +87,7 @@ export function computeTreeFrame(model: TreeModel, machine: TreeMachine, step: n
   const p = reduced ? u : motionCurve(u);
   const places = list ? (rows ? rowsAt(model, prev.lasting, cur.lasting, p, reduced, ROW.height) : staticPlaces(model, cur.lasting, ROW.height)) : null;
   if (reduced && rows && !timeline.byId.has("camera")) common.camera.fade = u;
-  if (places) common.callouts = common.callouts.map((callout) => ({ ...callout, opacity: callout.opacity * clipShare(places.get(callout.at)) }));
+  if (places) common.callouts = common.callouts.map((callout) => ({ ...callout, opacity: callout.opacity * (places.get(callout.at)?.fade ?? 1) }));
   return {
     common,
     loops: looping(model, cur, motion),

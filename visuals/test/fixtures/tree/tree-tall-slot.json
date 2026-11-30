@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "template": "tree",
+  "title": "Cart",
+  "look": "tree",
+  "nodes": [
+    {
+      "id": "root",
+      "kind": "component",
+      "label": "App",
+      "children": [
+        {
+          "id": "p",
+          "kind": "component",
+          "label": "Cart",
+          "sublabel": "the cart page",
+          "children": [
+            {
+              "id": "k0-2",
+              "kind": "component",
+              "label": "Row0.2",
+              "children": [
+                {
+                  "id": "k0-3",
+                  "kind": "component",
+                  "label": "Row0.3",
+                  "children": [
+                    {
+                      "id": "k0-4",
+                      "kind": "component",
+                      "label": "Row0.4",
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "k1-2",
+              "kind": "component",
+              "label": "Row1.2",
+              "children": [
+                {
+                  "id": "k1-3",
+                  "kind": "component",
+                  "label": "Row1.3",
+                  "children": [
+                    {
+                      "id": "k1-4",
+                      "kind": "component",
+                      "label": "Row1.4",
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "k2-2",
+              "kind": "component",
+              "label": "Row2.2",
+              "children": [
+                {
+                  "id": "k2-3",
+                  "kind": "component",
+                  "label": "Row2.3",
+                  "children": [
+                    {
+                      "id": "k2-4",
+                      "kind": "component",
+                      "label": "Row2.4",
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "k3-2",
+              "kind": "component",
+              "label": "Row3.2",
+              "children": [
+                {
+                  "id": "k3-3",
+                  "kind": "component",
+                  "label": "Row3.3",
+                  "children": [
+                    {
+                      "id": "k3-4",
+                      "kind": "component",
+                      "label": "Row3.4",
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "k4-2",
+              "kind": "component",
+              "label": "Row4.2",
+              "children": [
+                {
+                  "id": "k4-3",
+                  "kind": "component",
+                  "label": "Row4.3",
+                  "children": [
+                    {
+                      "id": "k4-4",
+                      "kind": "component",
+                      "label": "Row4.4",
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "say": "The cart page.",
+      "title": "Where the cart page gets its totals"
+    },
+    {
+      "say": "Three facts.",
+      "callout": [
+        {
+          "at": "p",
+          "text": "Reads the totals from the cart store, not from the server."
+        },
+        {
+          "at": "p",
+          "text": "Renders once per request."
+        },
+        {
+          "at": "p",
+          "text": "Shows a spinner while the prices load from the pricing service."
+        }
+      ]
+    },
+    {
+      "say": "Three."
+    },
+    {
+      "say": "Four."
+    }
+  ]
+}

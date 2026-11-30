@@ -1,4 +1,5 @@
 import type { TreeModel } from "./model.js";
+import { blocks } from "./spans.js";
 import type { TreeState } from "./state.js";
 
 export const EST = {
@@ -15,8 +16,10 @@ export const EST = {
   badgeRight: 1.5,
   body: 2.4,
   slotChars: 20,
+  clear: 0.3,
   margin: 28,
   between: 2.4,
+  widen: 3.7,
   pictureX: 6.2,
   pictureY: 6.0,
   titleShort: 2.9,
@@ -95,19 +98,17 @@ export function treeGap(model: TreeModel): number {
 
 function treeSize(model: TreeModel): Size {
   const gap = treeGap(model);
-  const span = (id: string): number => {
-    const own = bodySize(model, id).width + slotWidth(model, id);
-    const children = model.childrenOf(id);
-    if (children.length === 0) return own;
-    return Math.max(own, children.reduce((sum, child) => sum + span(child), 0) + gap * (children.length - 1));
-  };
-  const width = model.roots.reduce((sum, root) => sum + span(root), 0) + gap * Math.max(0, model.roots.length - 1);
+  const spans = blocks(model, (id) => ({ body: bodySize(model, id).width, slot: slotWidth(model, id) }), gap, EST.clear, EST.pad);
+  const width = model.roots.reduce((sum, root) => sum + (spans.get(root)?.span ?? 0), 0) + gap * Math.max(0, model.roots.length - 1);
   const depths = new Map<number, number>();
+  const badged = new Set<number>();
   for (const id of model.ids) {
-    const tall = Math.max(bodySize(model, id).height, slotHeight(model, id));
-    depths.set(model.depthOf(id), Math.max(depths.get(model.depthOf(id)) ?? 0, tall));
+    const depth = model.depthOf(id);
+    depths.set(depth, Math.max(depths.get(depth) ?? 0, bodySize(model, id).height, slotHeight(model, id)));
+    if (model.badges(id).length > 0) badged.add(depth);
   }
-  const height = [...depths.values()].reduce((sum, tall) => sum + tall, 0) + EST.between * Math.max(0, depths.size - 1);
+  const gaps = [...depths.keys()].slice(1).reduce((sum, depth) => sum + EST.between + (badged.has(depth) ? EST.widen : 0), 0);
+  const height = [...depths.values()].reduce((sum, tall) => sum + tall, 0) + gaps;
   return { width, height };
 }
 

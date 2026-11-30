@@ -1,6 +1,6 @@
 import type { CameraRegion } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
-import type { CalloutSide, CameraState, Cover, Framing, Obstacles, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
+import type { CalloutPin, CalloutSide, CameraState, Cover, Framing, Obstacles, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, union, type Point } from "../../layout/geometry.js";
 import { badgeWidthFor, BADGE, BadgeSlot, dimOpacity, glyphCover, GLYPH_HALF, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
 import { markGlyph, statusGlyph } from "../../render/glyphs.js";
@@ -41,6 +41,7 @@ class RowView {
   private readonly badge: BadgeSlot;
   private shown = 0;
   private y = 0;
+  private ghost: SVGGElement | null = null;
 
   constructor(
     doc: Document,
@@ -89,8 +90,22 @@ class RowView {
     return out.filter((cover): cover is Cover => cover !== null);
   }
 
+  private showGhost(place: Place, base: number): void {
+    this.ghost?.remove();
+    this.ghost = null;
+    const ghost = place.ghost;
+    if (!ghost || base * ghost.fade <= 0) return;
+    const copy = this.outer.cloneNode(true) as SVGGElement;
+    copy.removeAttribute("clip-path");
+    setOpacity(copy, base * ghost.fade);
+    setAttr(copy.firstChild as SVGGElement, "transform", translate(0, ghost.y));
+    this.outer.parentNode?.insertBefore(copy, this.outer.nextSibling);
+    this.ghost = copy;
+  }
+
   draw(f: ObjectFrame, place: Place, via: number, twist: number, phase: number, reduced: boolean): void {
-    const opacity = f.visible * dimOpacity(f) * place.fade;
+    const base = f.visible * dimOpacity(f);
+    const opacity = base * place.fade;
     this.shown = opacity;
     setOpacity(this.outer, opacity);
     if (place.clip !== null) {
@@ -98,7 +113,10 @@ class RowView {
       setAttr(this.clip, "y", place.clip);
     } else setAttr(this.outer, "clip-path", null);
     this.y = place.y;
-    if (opacity <= 0) return;
+    if (opacity <= 0 && !(place.ghost && base * place.ghost.fade > 0)) {
+      this.showGhost(place, 0);
+      return;
+    }
     const h = ROW.height;
     const node = this.node;
     setAttr(this.inner, "transform", translate(0, place.y));
@@ -152,6 +170,7 @@ class RowView {
     this.badge.draw(f.badge, { x: this.layout.badgeRight - BADGE.overhang, y: h / 2, scale: 1, align: "end" });
     const w = this.layout.rowWidth;
     this.rings.draw(f.pulses, (grow) => ({ d: rectPath(-grow, -grow, w + 2 * grow, h + 2 * grow, 3 + grow) }));
+    this.showGhost(place, base);
   }
 }
 
@@ -370,8 +389,7 @@ export class TreeView implements SceneView<TreeFrame> {
     if (!this.model.get(id)) return undefined;
     const { prev, cur, p } = this.motion(at);
     const y = regionRow(prev, cur, id, p) * ROW.height;
-    const last = rowOf(cur, id) === cur.rowCount - 1;
-    return inflate({ x: 0, y, width: layout.width, height: ROW.height + (last ? layout.reach : 0) }, CAMERA_ROOM);
+    return inflate({ x: 0, y, width: layout.width, height: ROW.height }, CAMERA_ROOM);
   }
 
   bounds(region: CameraRegion, at: ViewAt<TreeFrame>): Framing {
@@ -386,7 +404,7 @@ export class TreeView implements SceneView<TreeFrame> {
     }
     if (layout.look === "tree") return { rect: layout.bounds, scale: 1 };
     const { prev, cur, p } = this.motion(at);
-    return { rect: inflate({ x: 0, y: 0, width: layout.width, height: regionRows(prev, cur, p) * ROW.height + layout.reach }, CAMERA_ROOM), scale: 1 };
+    return { rect: inflate({ x: 0, y: 0, width: layout.width, height: regionRows(prev, cur, p) * ROW.height }, CAMERA_ROOM), scale: 1 };
   }
 
   anchor(id: string, at: ViewAt<TreeFrame>): Rect | undefined {
@@ -457,6 +475,22 @@ export class TreeView implements SceneView<TreeFrame> {
 
   calloutSide(id: string): CalloutSide | null {
     return this.model.get(id) ? "right" : null;
+  }
+
+  calloutPin(id: string, at: ViewAt<TreeFrame>): CalloutPin | null {
+    const layout = this.layout;
+    if (layout.look === "tree") {
+      const box = layout.boxes.get(id);
+      return box?.slot ? { x: box.slot.x, y: box.body.y, width: box.slot.width, stack: id, rows: 0 } : null;
+    }
+    if (!this.model.get(id) || layout.marginWidth <= 0) return null;
+    return { x: layout.marginX, y: this.rowRect(id, at).y, width: layout.marginWidth, stack: "margin", rows: ROW.height, within: { top: 0, bottom: this.state(at.step).lasting.rowCount * ROW.height } };
+  }
+
+  calloutClip(id: string, at: ViewAt<TreeFrame>): number | null {
+    const frame = at.frame;
+    const place = frame && frame.step === at.step ? frame.places?.get(id) : undefined;
+    return place?.clip ?? null;
   }
 
   destroy(): void {
