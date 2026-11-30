@@ -1185,7 +1185,8 @@ test("a new agent starts in the project with its own session and name, is asked 
   assert.deepEqual(done?.agent, { id: call.options.copyId, name: "recapp: Add a search box above the ideas", kind: "new" });
   assert.equal((await json("/changes/recap", "POST", {})).status, 201);
   assert.equal(started[0]?.session.sessionId, call.options.copyId, "the recap of the changes is of the new agent's session");
-  assert.deepEqual(started[0]?.scope.requests, [change.text]);
+  const scope = started[0]?.scope;
+  assert.deepEqual(scope?.kind === "changes" ? scope.requests : null, [change.text]);
   stream.close();
 });
 

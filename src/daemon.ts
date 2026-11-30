@@ -17,6 +17,7 @@ import { daemonHost, daemonPort, embedOrigins, pageFramers, publicBaseUrl, recap
 import { closeAllLive, registerLiveRoutes } from "./live/index.js";
 import { runPipeline, stages } from "./pipeline/index.js";
 import { narrationRoutes } from "./pipeline/narration-route.js";
+import { type PullRequestScope, validScope } from "./pull-request.js";
 import type { Recap, RecapOptions, RecapScope, RecapStatus, RecapSummary, RecapView } from "./recap.js";
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
@@ -26,6 +27,7 @@ import { bundlePath } from "./visuals/library.js";
 import { libraryFile, WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
+const MAX_RECAP_BODY_BYTES = 1024 * 1024;
 const SHUTDOWN_LIMIT_MS = 15_000;
 const SESSION_ID = /^[A-Za-z0-9_-]{8,80}$/;
 
@@ -48,7 +50,7 @@ function requireLocal(req: IncomingMessage, access: Access): void {
   if (!verdict.allowed) throw new HttpError(verdict.status, verdict.message);
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
+async function readJson(req: IncomingMessage, limit = MAX_BODY_BYTES): Promise<unknown> {
   if (!(req.headers["content-type"] ?? "").startsWith("application/json")) {
     throw new HttpError(415, "Send the request as application/json");
   }
@@ -57,7 +59,7 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) {
     const buffer = chunk as Buffer;
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, "The request is too large");
+    if (size > limit) throw new HttpError(413, "The request is too large");
     chunks.push(buffer);
   }
   try {
@@ -80,6 +82,14 @@ export function optionsFrom(body: unknown): RecapOptions {
     language: optionalString(asked.language, "language"),
     reset: optionalFlag(asked.reset, "reset"),
   };
+}
+
+export function scopeFrom(body: unknown): PullRequestScope | null {
+  const asked = (body as { pullRequest?: unknown } | null)?.pullRequest;
+  if (asked === undefined || asked === null) return null;
+  const scope = validScope(asked);
+  if (!scope) throw new HttpError(400, '"pullRequest" is not a pull request RECAPP can use');
+  return scope;
 }
 
 export function optionalFlag(value: unknown, name: string): boolean {
@@ -198,10 +208,10 @@ export async function serve(): Promise<void> {
 
     if (method === "POST" && path === "/api/recaps") {
       requireLocal(req, access);
-      const body = await readJson(req);
+      const body = await readJson(req, MAX_RECAP_BODY_BYTES);
       const session = await sessionFrom(body);
       const options = optionsFrom(body);
-      const recap = await begin(session, options);
+      const recap = await begin(session, options, scopeFrom(body));
       return sendJson(res, 201, { id: recap.id, url: access.link(`${baseUrl}/r/${recap.id}`) });
     }
 

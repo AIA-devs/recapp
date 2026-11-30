@@ -2,6 +2,7 @@ import type { RecapBridge } from "./voice/bridge.js";
 import type { RecapGuide } from "./voice/guide.js";
 import type { SessionRef, UserRequest } from "./agents/types.js";
 import type { ClipWord, Failure, Presentation, Snapshot, Timeline } from "./presentation.js";
+import type { PullRequestScope } from "./pull-request.js";
 
 export type StageStatus = "pending" | "running" | "done" | "failed";
 
@@ -49,11 +50,13 @@ export interface Product {
   ownerChecked: boolean;
 }
 
-export interface RecapScope {
+export interface ChangesScope {
   kind: "changes";
   from: string;
   requests: string[];
 }
+
+export type RecapScope = ChangesScope | PullRequestScope;
 
 export interface NarrationClip {
   pointIndex: number;

@@ -1,5 +1,6 @@
 import { fromPerson } from "../agents/automatic.js";
 import type { UserRequest } from "../agents/types.js";
+import { checkoutNote, describe } from "../pull-request.js";
 import { BRIEF_SCHEMA, type Brief, type RecapScope } from "../recap.js";
 import type { Stage } from "./index.js";
 import { languageRule } from "./language.js";
@@ -51,20 +52,25 @@ export function messageList(requests: UserRequest[], limit = SHOWN_CHARACTERS, b
 export const CHANGES_SCOPE =
   "This recap covers only the changes they asked for while watching an earlier recap of this thread, which you carried out at the end of this thread after they confirmed the list. The rest of the thread was recapped before, so leave it out: the items are these change requests, and the demo shows only what they changed.";
 
+export const PULL_REQUEST_SCOPE =
+  "This recap covers only the work in one pull request, which the person named when they started it. Below are their messages, then the pull request as GitHub has it: its description, commits and the files it changes. Use the pull request to tell which parts of this thread it holds, and leave the rest of the thread out: the items are only the requests this pull request answers, the demo shows only what it changed, and the decisions, questions and risks are about it alone. Where the pull request holds work this thread does not explain, say what it contains from its commits and files, and say that it was not done here. You can read the changed files in the project.";
+
 export function prompt(requests: UserRequest[], language: string | null, scope: RecapScope | null = null): string {
-  const opening = scope
+  const changes = scope?.kind === "changes";
+  const pullRequest = scope?.kind === "pull-request" ? `\n\n${PULL_REQUEST_SCOPE}\n\n${describe(scope)}\n\n${checkoutNote(scope)}` : "";
+  const opening = changes
     ? `${CHANGES_SCOPE}
 
 Below are the change requests they confirmed, numbered. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`
     : `Below are the user turns of this thread, numbered. A turn whose whole text is in this conversation above is shown only by its beginning, enough to recognise it. A turn from before this thread was last compacted is known to you only through the summary, so it is given whole, up to 4000 characters, from the newest backwards as far as 70000 characters in all allow; older turns beyond that are shown by their beginning too. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`;
-  const list = scope ? requests.map((request) => `[${request.index}] ${fenced(request.text)}`).join("\n\n") : messageList(requests);
+  const list = changes ? requests.map((request) => `[${request.index}] ${fenced(request.text)}`).join("\n\n") : messageList(requests);
   return `RECAPP is preparing a recap of this thread for the person you worked with. They started it themselves from this thread. They will go through the recap instead of reading the whole conversation, so it has to let them see what they asked for, what they got, and where the two differ.
 
 ${opening}
 
 <user_messages>
 ${list}
-</user_messages>${scope ? "" : `\n\nMost of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", leave them out of "sourceMessages" and "shows", and write no item for them: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.`}
+</user_messages>${changes ? "" : `\n\nMost of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", leave them out of "sourceMessages" and "shows", and write no item for them: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.`}${pullRequest}
 
 Fill in the recap from what happened in this thread:
 
@@ -104,16 +110,17 @@ export const brief: Stage = {
     if (!idle) throw new Error("The thread is still working. Start RECAPP again when it has finished.");
 
     const scope = recap.scope ?? null;
-    const turns = scope ? scope.requests.map((text, index) => ({ index: index + 1, text, timestamp: null })) : await adapter.userRequests(recap.session);
+    const changes = scope?.kind === "changes" ? scope : null;
+    const turns = changes ? changes.requests.map((text, index) => ({ index: index + 1, text, timestamp: null })) : await adapter.userRequests(recap.session);
     if (turns.length === 0) throw new Error("No requests from the user were found in this thread");
 
     await context.note(`Copying the thread and reading it: ${plural(turns.length, "message", "messages")} from the user. A long thread takes ten minutes or more.`);
-    const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language, scope), scope ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA, {
+    const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language, scope), changes ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA, {
       model: recap.options.model ?? undefined,
       signal: context.signal,
     });
     const { notWrittenByPerson, ...written } = answer.data;
-    const person = fromPerson(turns, !scope && Array.isArray(notWrittenByPerson) ? notWrittenByPerson : []);
+    const person = fromPerson(turns, !changes && Array.isArray(notWrittenByPerson) ? notWrittenByPerson : []);
     recap.requests = person.kept;
     recap.brief = onlyPerson(written, person.dropped);
     recap.copyId = answer.copyId;

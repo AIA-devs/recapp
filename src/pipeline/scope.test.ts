@@ -35,6 +35,6 @@ test("a recap of changes takes the confirmed requests as what the person asked, 
   assert.match(prompts[0] ?? "", /\[1\] Make the Post idea button green\n\n\[2\] Bigger title/);
   assert.doesNotMatch(briefPrompt(recap.requests, null), /earlier recap/);
   const run = sampleRecap().brief?.run;
-  assert.ok(showPrompt(null, run, true).includes(CHANGES_SHOW));
+  assert.ok(showPrompt(null, run, "changes").includes(CHANGES_SHOW));
   assert.ok(!showPrompt(null, run).includes(CHANGES_SHOW));
 });

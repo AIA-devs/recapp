@@ -91,7 +91,7 @@ The browser lets a page use the microphone only on `localhost` or https. If RECA
 | --- | --- |
 | `recapp install` | Add the `/recapp` skill to Claude Code (`--project` for the current project only) |
 | `recapp uninstall` | Remove it |
-| `recapp start` | Recap the thread it is run from; this is what `/recapp` runs |
+| `recapp start` | Recap the thread it is run from; this is what `/recapp` runs. `/recapp <pull request link>` runs it with `--pr <link>`, and the recap covers only the work in that pull request |
 | `recapp status` | List your recaps |
 | `recapp narrate <id>` | Add or redo the voice of a recap |
 | `recapp stop` | Stop the RECAPP process |

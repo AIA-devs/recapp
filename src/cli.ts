@@ -8,12 +8,14 @@ import { agentNames, detectSession } from "./agents/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonPort, recappHome, VERSION } from "./config.js";
 import { resetAllowed, withoutSessionVars } from "./env.js";
+import { fetchPullRequest, githubToken, localHead, parseLink, PullRequestError, type PullRequestLink, type PullRequestScope } from "./pull-request.js";
 
 const USAGE = `RECAPP ${VERSION}
 
 Usage:
-  recapp start [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset]
+  recapp start [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset] [--pr <link>]
       Prepare a recap of an agent thread. Run it from inside the thread, or pass --session.
+      --pr <link> recaps only the work in that GitHub pull request, read with GH_TOKEN, GITHUB_TOKEN or gh when it is private.
       --reset lets RECAPP run the project's own data reset command before it shows the product.
   recapp install [--project] [--cwd <dir>]
       Put the /recapp skill where Claude Code finds it: your skills folder, or with --project the project's .claude/skills.
@@ -83,9 +85,12 @@ async function start(args: string[]): Promise<void> {
       model: { type: "string" },
       language: { type: "string" },
       reset: { type: "boolean", default: false },
+      pr: { type: "string" },
     },
   });
   const cwd = resolve(values.cwd ?? process.cwd());
+  const link = values.pr === undefined ? null : parseLink(values.pr);
+  if (values.pr !== undefined && !link) fail(`"${values.pr}" is not a GitHub pull request link. Give one such as https://github.com/owner/repo/pull/12`);
   const detected = detectSession(process.env, cwd);
   const session: SessionRef | null = values.session
     ? { agent: values.agent ?? detected?.agent ?? "claude-code", sessionId: values.session, cwd, agentBin: detected?.agentBin }
@@ -95,15 +100,27 @@ async function start(args: string[]): Promise<void> {
       `RECAPP could not tell which thread to recap. Run it from inside an agent thread, or pass --session <id>.\nSupported agents: ${agentNames().join(", ")}`,
     );
   }
+  const pullRequest = link ? await pullRequestOf(link, cwd) : null;
   await ensureProcess();
   const response = await fetch(localUrl("/api/recaps"), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ session, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null, reset: resetAllowed(values.reset, process.env) }),
+    body: JSON.stringify({ session, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null, reset: resetAllowed(values.reset, process.env), pullRequest }),
   });
   const body = (await response.json()) as { url?: string; error?: string };
   if (!response.ok || !body.url) fail(`RECAPP could not start the recap: ${body.error ?? response.statusText}`);
-  console.log(`RECAPP is preparing a recap of this thread.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
+  const what = pullRequest ? `pull request #${pullRequest.number} (${pullRequest.title})` : "this thread";
+  const checkout = pullRequest && pullRequest.localHead !== pullRequest.headSha ? `\nNote: this folder does not have the pull request's head commit ${pullRequest.headSha.slice(0, 8)} checked out, so the product in the show is this folder's code.` : "";
+  console.log(`RECAPP is preparing a recap of ${what}.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.${checkout}`);
+}
+
+async function pullRequestOf(link: PullRequestLink, cwd: string): Promise<PullRequestScope> {
+  try {
+    return await fetchPullRequest(link, await githubToken(process.env, cwd), await localHead(cwd));
+  } catch (error) {
+    if (error instanceof PullRequestError) fail(`RECAPP could not read the pull request: ${error.message}`);
+    throw error;
+  }
 }
 
 async function skill(args: string[], remove: boolean): Promise<void> {

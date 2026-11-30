@@ -50,11 +50,20 @@ What is being built next, and in what order, is in [docs/PLAN.md](PLAN.md).
 | --- | --- |
 | `recapp install` | Put the `/recapp` skill where Claude Code finds it. `--project` puts it in the current project only. |
 | `recapp uninstall` | Remove the skill again. |
-| `recapp start` | Prepare a recap of the thread it is run from. `--session <id>` picks another thread, `--model` and `--language` set how the brief is written. `--reset` lets RECAPP run the project's own data reset command before it shows the product. |
+| `recapp start` | Prepare a recap of the thread it is run from. `--session <id>` picks another thread, `--model` and `--language` set how the brief is written. `--reset` lets RECAPP run the project's own data reset command before it shows the product. `--pr <link>` recaps only the work in that GitHub pull request (see [A recap of a pull request](#a-recap-of-a-pull-request)). |
 | `recapp status` | List recaps and where they stand. |
 | `recapp narrate <id>` | Add or redo the spoken narration of a recap prepared earlier, in the voice chosen now, and rebuild its timeline. Nothing else in the recap changes. |
 | `recapp serve` | Run the RECAPP process in the foreground. |
 | `recapp stop` | Stop the RECAPP process. |
+
+
+## A recap of a pull request
+
+Type `/recapp` followed by a GitHub pull request link, such as `/recapp https://github.com/owner/repo/pull/12`, in the thread that did the work. The skill runs `recapp start --pr <link>`. RECAPP reads the pull request from GitHub (title, description, state, branches, commits and the list of changed files with their line counts; up to 250 commits and 300 files, with the true totals) and gives it to the copy of the thread together with the thread's own messages. The copy keeps only the requests the pull request answers: the items, the demo, the decisions, the questions and the risks are about the pull request alone, and work in it that the thread does not explain is described from its commits and files and said not to have been done there. The show covers only what the pull request changed.
+
+A public repository needs nothing. For a private one, RECAPP uses `GH_TOKEN` or `GITHUB_TOKEN` from the shell where `recapp start` runs, and otherwise asks `gh auth token`. A link RECAPP cannot read stops the command with the reason before anything starts.
+
+The product in the show is the project folder as it is. When the folder does not have the pull request's head commit checked out, `recapp start` says so, and the copy names it among the risks.
 
 ## Configuration
 
