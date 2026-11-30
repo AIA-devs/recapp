@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "id": "many-labelled",
+  "template": "range",
+  "title": "Sixteen labelled bands, three tiles and a check",
+  "plot": {
+    "id": "sizes",
+    "label": "Uploads by file size",
+    "axis": {
+      "label": "file size",
+      "unit": "KB",
+      "from": 0,
+      "to": 1600
+    },
+    "quantity": {
+      "label": "uploads",
+      "unit": "k"
+    },
+    "bands": [
+      {
+        "id": "b1",
+        "from": 0.0,
+        "to": 100.0,
+        "value": 3.2,
+        "label": "0"
+      },
+      {
+        "id": "b2",
+        "from": 100.0,
+        "to": 200.0,
+        "value": 9.8,
+        "label": "100"
+      },
+      {
+        "id": "b3",
+        "from": 200.0,
+        "to": 300.0,
+        "value": 2.5,
+        "label": "200"
+      },
+      {
+        "id": "b4",
+        "from": 300.0,
+        "to": 400.0,
+        "value": 5.1,
+        "label": "300"
+      },
+      {
+        "id": "b5",
+        "from": 400.0,
+        "to": 500.0,
+        "value": 6.6,
+        "label": "400"
+      },
+      {
+        "id": "b6",
+        "from": 500.0,
+        "to": 600.0,
+        "value": 1.4,
+        "label": "500"
+      },
+      {
+        "id": "b7",
+        "from": 600.0,
+        "to": 700.0,
+        "value": 7.4,
+        "label": "600"
+      },
+      {
+        "id": "b8",
+        "from": 700.0,
+        "to": 800.0,
+        "value": 4.0,
+        "label": "700"
+      },
+      {
+        "id": "b9",
+        "from": 800.0,
+        "to": 900.0,
+        "value": 3.2,
+        "label": "800"
+      },
+      {
+        "id": "b10",
+        "from": 900.0,
+        "to": 1000.0,
+        "value": 9.8,
+        "label": "900"
+      },
+      {
+        "id": "b11",
+        "from": 1000.0,
+        "to": 1100.0,
+        "value": 2.5,
+        "label": "1000"
+      },
+      {
+        "id": "b12",
+        "from": 1100.0,
+        "to": 1200.0,
+        "value": 5.1,
+        "label": "1100"
+      },
+      {
+        "id": "b13",
+        "from": 1200.0,
+        "to": 1300.0,
+        "value": 6.6,
+        "label": "1200"
+      },
+      {
+        "id": "b14",
+        "from": 1300.0,
+        "to": 1400.0,
+        "value": 1.4,
+        "label": "1300"
+      },
+      {
+        "id": "b15",
+        "from": 1400.0,
+        "to": 1500.0,
+        "value": 7.4,
+        "label": "1400"
+      },
+      {
+        "id": "b16",
+        "from": 1500.0,
+        "to": 1600.0,
+        "value": 4.0,
+        "label": "1500"
+      }
+    ],
+    "cursor": {
+      "at": 725,
+      "label": "upload limit"
+    },
+    "sides": {
+      "below": "accepted",
+      "above": "rejected"
+    },
+    "active": "uploads in this size"
+  },
+  "tiles": [
+    {
+      "id": "cut",
+      "label": "rejected",
+      "value": 38.6,
+      "unit": "k",
+      "hidden": true,
+      "sublabel": "a day"
+    },
+    {
+      "id": "kept",
+      "label": "accepted",
+      "value": 112.4,
+      "unit": "k",
+      "hidden": true,
+      "sublabel": "a day"
+    },
+    {
+      "id": "log",
+      "label": "413s in the log",
+      "value": 38.4,
+      "unit": "k",
+      "hidden": true,
+      "sublabel": "a day"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "match",
+      "label": "matches the log",
+      "a": "cut",
+      "b": "log",
+      "within": 2,
+      "hidden": true
+    }
+  ],
+  "steps": [
+    {
+      "say": "One day of uploads by size."
+    },
+    {
+      "say": "The limit moves.",
+      "cursor": 1150,
+      "title": "The limit goes up"
+    },
+    {
+      "say": "Everything above is rejected.",
+      "show": [
+        "cut"
+      ],
+      "drain": {
+        "above": "cut"
+      }
+    },
+    {
+      "say": "Checked against the log.",
+      "show": [
+        "log",
+        "match"
+      ],
+      "focus": [
+        "cut",
+        "log",
+        "match"
+      ]
+    },
+    {
+      "say": "Restored and moved back.",
+      "drain": {
+        "above": null
+      },
+      "cursor": null,
+      "camera": [
+        "b9",
+        "b10"
+      ]
+    },
+    {
+      "say": "Below.",
+      "show": [
+        "kept"
+      ],
+      "drain": {
+        "below": "kept"
+      },
+      "camera": "all"
+    }
+  ]
+}

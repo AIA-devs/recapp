@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "id": "negative-axis",
+  "template": "range",
+  "title": "Narrow bands over an axis that crosses zero",
+  "illustrative": true,
+  "plot": {
+    "id": "drift",
+    "label": "Clock drift per host",
+    "axis": {
+      "label": "drift",
+      "unit": "ms",
+      "from": -50,
+      "to": 50
+    },
+    "quantity": {
+      "label": "hosts"
+    },
+    "bands": [
+      {
+        "id": "n1",
+        "from": -50,
+        "to": -30,
+        "value": 0.25
+      },
+      {
+        "id": "n2",
+        "from": -30,
+        "to": -10,
+        "value": 0.75
+      },
+      {
+        "id": "n3",
+        "from": -10,
+        "to": -9.6,
+        "value": 2.5
+      },
+      {
+        "id": "n4",
+        "from": -9.6,
+        "to": 0,
+        "value": 1.5
+      },
+      {
+        "id": "n5",
+        "from": 0,
+        "to": 0.3,
+        "value": 4.25
+      },
+      {
+        "id": "n6",
+        "from": 3,
+        "to": 15,
+        "value": 1.25
+      },
+      {
+        "id": "n7",
+        "from": 15,
+        "to": 50,
+        "value": 0.5
+      }
+    ],
+    "cursor": {
+      "at": -0.5,
+      "label": "now"
+    },
+    "sides": {
+      "below": "behind",
+      "above": "ahead"
+    },
+    "active": "hosts at this drift"
+  },
+  "tiles": [
+    {
+      "id": "behind",
+      "label": "hosts behind",
+      "value": 5.25,
+      "hidden": true
+    },
+    {
+      "id": "ahead",
+      "label": "hosts ahead",
+      "value": 6.05,
+      "hidden": true
+    }
+  ],
+  "steps": [
+    {
+      "say": "Hosts by clock drift."
+    },
+    {
+      "say": "Half a millisecond ahead.",
+      "cursor": 3.5
+    },
+    {
+      "say": "Behind.",
+      "show": [
+        "behind"
+      ],
+      "drain": {
+        "below": "behind"
+      }
+    },
+    {
+      "say": "Restore and move.",
+      "drain": {
+        "below": null
+      },
+      "cursor": -12.25
+    },
+    {
+      "say": "Ahead.",
+      "show": [
+        "ahead"
+      ],
+      "drain": {
+        "above": "ahead"
+      }
+    }
+  ]
+}
