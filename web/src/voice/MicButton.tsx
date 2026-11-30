@@ -25,8 +25,8 @@ export function presenceOf(state: VoiceState | null, badge: MicBadge | null, hin
   if (state.phase === "answering") return { text: badge.text, mood: badge.text === "Answering" ? "speaking" : "thinking", accent: true };
   const hinted = hint !== null && badge.text === hint;
   if (speaking && !badge.problem && !hinted) return { text: "Speaking", mood: "speaking", accent: false };
-  if (badge.look === "listening") return { text: badge.text, mood: "listening", accent: false };
-  if (badge.look === "muted") return { text: "Muted", mood: "muted", accent: false };
+  if (badge.look === "listening") return { text: hinted ? badge.text : "Idle", mood: "listening", accent: false };
+  if (badge.look === "muted") return { text: "Idle", mood: "muted", accent: false };
   return { text: badge.text, mood: badge.problem ? "muted" : "idle", accent: false };
 }
 

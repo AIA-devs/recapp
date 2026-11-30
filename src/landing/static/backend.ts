@@ -5,7 +5,8 @@ import type { Recap } from "../../recap.js";
 import type { SpokenPart } from "../../ask/types.js";
 import { COLLECT_SETTINGS, StaticChanges } from "./changes.js";
 import { empty, json, readJson, readObject, Refused, refusal } from "./http.js";
-import { guideTargetOf, guideTextOf } from "../../voice/guide.js";
+import { visualElement } from "../../ask/element.js";
+import { guideTargetOf, guideTextOf, pickedLine, spokenLabel } from "../../voice/guide.js";
 import { StaticFrame } from "./page.js";
 import { ASK_PATH, BRIDGE_FILE, demoDataUrl, LINES_FILE, RECAP_FILE, TRANSCRIBE_PATH, transcribeUrl } from "./paths.js";
 import { ASK_TEXT_LIMIT } from "./protocol.js";
@@ -233,7 +234,9 @@ export class StaticBackend {
       if (!query.has("point")) return json(200, { lines: list(body?.guide) });
       const asked = guideTargetOf(query);
       if (!asked) throw new Refused(400, 'Name a "point" and either the "open" nodes or the "pick"ed element');
-      const text = guideTextOf(kept.recap.presentation?.points[asked.pointIndex]?.scene?.visual.data, asked.target);
+      const visual = kept.recap.presentation?.points[asked.pointIndex]?.scene?.visual;
+      const picked = asked.target.kind === "picked" ? visualElement(visual, asked.target.id) : null;
+      const text = asked.target.kind === "picked" ? (picked ? pickedLine(spokenLabel(picked.label)) : null) : guideTextOf(visual?.data, asked.target);
       if (text === null) throw new Refused(400, "That is not in the visual of that point");
       return json(200, { line: list(body?.guide).find((line) => line.text === text) ?? null });
     }

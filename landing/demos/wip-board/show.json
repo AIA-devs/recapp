@@ -10,7 +10,7 @@
     "landing/demos/wip-board/knowledge.md"
   ],
   "product": {
-    "start": "node /home/orchestrator/.t3/worktrees/talkable/design-player-landing/landing/demos/wip-board/serve.js",
+    "start": "node landing/demos/wip-board/serve.js",
     "url": "http://127.0.0.1:4000/",
     "portEnv": "PORT"
   },
