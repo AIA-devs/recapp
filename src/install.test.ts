@@ -35,12 +35,14 @@ test("the skill tells the agent to run recapp start, with this RECAPP as the fal
   assert.ok(isOurs(text));
   assert.match(text, /^---\nname: recapp\n/);
   assert.match(text, /Run `recapp start` in the project directory/);
-  assert.ok(text.includes(`\`${process.execPath} ${CLI} start\`, and if that is not found either, \`npx recapp start\``));
+  assert.ok(text.includes(`If the command is not found, run \`${process.execPath} ${CLI} start\`, and if that is not found either, tell the user`));
+  assert.ok(!text.includes("npx"));
+  const fallback = "tell the user that RECAPP is not set up and that `node dist/cli.js install` in the RECAPP folder sets it up";
   assert.equal(
-    renderSkill("run `npx recapp start`.", "/opt/my node/bin/node", "/r/cli.js"),
-    "run `'/opt/my node/bin/node' /r/cli.js start`, and if that is not found either, `npx recapp start`.",
+    renderSkill(`If not found, ${fallback}.`, "/opt/my node/bin/node", "/r/cli.js"),
+    `If not found, run \`'/opt/my node/bin/node' /r/cli.js start\`, and if that is not found either, ${fallback}.`,
   );
-  assert.equal(renderSkill("run `npx recapp start`.", "/opt/n`ode/bin/node", "/r/cli.js"), "run `npx recapp start`.");
+  assert.equal(renderSkill(`If not found, ${fallback}.`, "/opt/n`ode/bin/node", "/r/cli.js"), `If not found, ${fallback}.`);
 });
 
 test("puts the skill in the user's folder or the project's", () => {
@@ -95,7 +97,7 @@ test("recapp install and uninstall work in a project and in the user's folder", 
 async function fakeRepository(root: string): Promise<{ template: string; text: string }> {
   const template = join(root, "repo", "skills", "recapp");
   await mkdir(template, { recursive: true });
-  const text = "---\nname: recapp\ndescription: d\n---\nRun `recapp start`. If the command is not found, run `npx recapp start`.\n";
+  const text = "---\nname: recapp\ndescription: d\n---\nRun `recapp start`. If the command is not found, tell the user.\n";
   await writeFile(join(template, "SKILL.md"), text);
   return { template, text };
 }

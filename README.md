@@ -34,12 +34,20 @@ You need Node 20 or newer and Claude Code. RECAPP is not on npm yet, so it is in
 git clone https://github.com/akireev13/recapp.git
 cd recapp
 npm install
+npx playwright install --with-deps chromium
 npm run build
-npm link
-recapp install
+node dist/cli.js install
 ```
 
-`recapp install` adds the `/recapp` skill to Claude Code. If a thread that was already open does not see it, start a new one.
+The Playwright line downloads the browser RECAPP records the show in; on Linux `--with-deps` also installs the system libraries it needs, and asks for sudo. `node dist/cli.js install` adds the `/recapp` skill to Claude Code and checks that the browser starts. If a thread that was already open does not see the skill, start a new one.
+
+For the `recapp` command itself (`recapp status`, `recapp stop` and the rest), run `npm link`. If the shell then says `recapp: command not found`, npm's folder for commands is not on your PATH:
+
+```sh
+echo 'export PATH="$(npm prefix -g)/bin:$PATH"' >> ~/.bashrc
+```
+
+and open a new shell. `/recapp` works without it.
 
 ## Use
 

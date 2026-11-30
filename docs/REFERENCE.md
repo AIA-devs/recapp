@@ -10,12 +10,14 @@ You need Node 20 or newer and Claude Code. RECAPP is not on npm yet, so it is in
 git clone https://github.com/akireev13/recapp.git
 cd recapp
 npm install
+npx playwright install --with-deps chromium
 npm run build
-npm link
-recapp install
+node dist/cli.js install
 ```
 
-`npm link` puts the `recapp` command on your PATH. `recapp install` puts the `/recapp` skill into your Claude Code skills folder (`~/.claude/skills/recapp`, or under `CLAUDE_CONFIG_DIR` when that is set) and says where it went. `recapp install --project` puts it into the current project's `.claude/skills` instead, for that project only. Running it again changes nothing, or updates the skill after you pull a new RECAPP. `recapp uninstall` (with `--project` for the project's copy) removes it again. If the skill does not show up in a thread that was already open, start a new thread.
+`npx playwright install --with-deps chromium` downloads the browser the show is recorded in; on Linux `--with-deps` also installs the system libraries it needs and asks for sudo. `node dist/cli.js install` (the same as `recapp install`) puts the `/recapp` skill into your Claude Code skills folder (`~/.claude/skills/recapp`, or under `CLAUDE_CONFIG_DIR` when that is set) and says where it went. `recapp install --project` puts it into the current project's `.claude/skills` instead, for that project only. Running it again changes nothing, or updates the skill after you pull a new RECAPP. `recapp uninstall` (with `--project` for the project's copy) removes it again. If the skill does not show up in a thread that was already open, start a new thread. After installing, it checks two things and says what to do about each: whether the `recapp` command is on your PATH, and whether Playwright's Chromium starts.
+
+The installed skill runs `recapp start` and, when that is not found, this copy of RECAPP by its full path, so `/recapp` works without `npm link`. `npm link` puts the `recapp` command itself on your PATH. If the shell still says `recapp: command not found` after it, npm's folder for commands is not on your PATH: add `export PATH="$(npm prefix -g)/bin:$PATH"` to `~/.bashrc` and open a new shell.
 
 To recap a thread:
 

@@ -64,7 +64,7 @@ try {
     "--tools",
     "Bash,Skill,Read",
     "--allowedTools",
-    ["recapp start", `${process.execPath} ${CLI} start`, "npx recapp start"].flatMap((command) => [`Bash(${command})`, `Bash(${command} *)`]).join(","),
+    ["recapp start", `${process.execPath} ${CLI} start`].flatMap((command) => [`Bash(${command})`, `Bash(${command} *)`]).join(","),
     "--permission-mode",
     "dontAsk",
     "--strict-mcp-config",

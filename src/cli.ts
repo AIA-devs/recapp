@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { mkdirSync, openSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { accessSync, constants, mkdirSync, openSync } from "node:fs";
+import { delimiter, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { agentNames, detectSession } from "./agents/index.js";
@@ -123,9 +123,51 @@ async function skill(args: string[], remove: boolean): Promise<void> {
     const done = { installed: "Installed", updated: "Updated", unchanged: "Already installed:" }[result];
     console.log(`${done} the RECAPP skill in ${dir}.
 Type /recapp in a Claude Code thread${values.project ? " of this project" : ""} to recap it. A thread that was already open may need a restart to see the skill.`);
+    await setupHints();
   } catch (error) {
     if (error instanceof Refused) fail(error.message);
     throw error;
+  }
+}
+
+function onPath(command: string): boolean {
+  return (process.env.PATH ?? "").split(delimiter).some((dir) => {
+    if (!dir) return false;
+    try {
+      accessSync(join(dir, command), constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+async function browserProblem(): Promise<string | null> {
+  try {
+    const { chromium } = await import("playwright");
+    const browser = await chromium.launch({ headless: true, timeout: 30_000 });
+    await browser.close();
+    return null;
+  } catch (error) {
+    return (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "unknown error";
+  }
+}
+
+async function setupHints(): Promise<void> {
+  const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+  if (!onPath("recapp")) {
+    console.log(`
+The recapp command is not on your PATH. /recapp still works: the skill runs this copy of RECAPP directly.
+For recapp status, recapp stop and the rest, run npm link in ${root}. If the command is still not found after that, add npm's folder for commands to your PATH:
+  echo 'export PATH="$(npm prefix -g)/bin:$PATH"' >> ~/.bashrc
+then open a new shell.`);
+  }
+  const problem = await browserProblem();
+  if (problem) {
+    console.log(`
+Chromium for Playwright does not start, so RECAPP cannot record the show (${problem}).
+Run this in ${root}:
+  npx playwright install --with-deps chromium`);
   }
 }
 

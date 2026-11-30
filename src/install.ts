@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SKILL_NAME = "recapp";
-const FALLBACK = "`npx recapp start`";
+const FALLBACK = "tell the user that RECAPP is not set up and that `node dist/cli.js install` in the RECAPP folder sets it up";
 const TEMPLATE = fileURLToPath(new URL("../skills/recapp/SKILL.md", import.meta.url));
 export const TEMPLATE_DIR = dirname(TEMPLATE);
 const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
@@ -20,7 +20,7 @@ function quoted(value: string): string {
 
 export function renderSkill(template: string, node = process.execPath, cli = CLI): string {
   if (node.includes("`") || cli.includes("`")) return template;
-  return template.replace(FALLBACK, `\`${quoted(node)} ${quoted(cli)} start\`, and if that is not found either, ${FALLBACK}`);
+  return template.replace(FALLBACK, `run \`${quoted(node)} ${quoted(cli)} start\`, and if that is not found either, ${FALLBACK}`);
 }
 
 export async function skillText(): Promise<string> {
