@@ -25,10 +25,14 @@ export function placeOf(show: Show, pointIndex: number): MomentPlace {
   return { number: position === -1 ? null : position + 1, title: show.points[pointIndex]?.title ?? "" };
 }
 
-export function aboutOf(selected: SelectedElement | null, place: DiagramPlace | null): string | null {
+export function insideOf(place: DiagramPlace | null): string | null {
   const open = place?.openPath ?? [];
-  const inner = open[open.length - 1];
-  const where = open.length > 0 ? `inside ${open.map((node) => node.label).join(" › ")}` : null;
-  if (selected && selected.id !== inner?.id) return where ? `${selected.label}, ${where}` : selected.label;
-  return where;
+  return open.length > 0 ? `inside ${open.map((node) => node.label).join(" › ")}` : null;
+}
+
+export function withChoices(at: Moment, now: Moment | null): Moment {
+  const { time, pointIndex, beatIndex, snapshotId, url } = at;
+  const kept = { time, pointIndex, beatIndex, snapshotId, url };
+  if (!now || now.pointIndex !== pointIndex) return { ...kept, ...(at.onPage ? { onPage: true as const } : {}) };
+  return { ...kept, ...(now.openPath ? { openPath: now.openPath } : {}), ...(now.selected ? { selected: now.selected } : {}), ...(now.onPage ? { onPage: true as const } : {}) };
 }
