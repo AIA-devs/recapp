@@ -1,6 +1,6 @@
 import { fromPerson } from "../agents/automatic.js";
 import type { UserRequest } from "../agents/types.js";
-import { BRIEF_SCHEMA, type Brief, type PullRequest, type RecapScope } from "../recap.js";
+import { BRIEF_SCHEMA, runPullRequest, type Brief, type PullRequest, type RecapScope } from "../recap.js";
 import type { Stage } from "./index.js";
 import { languageRule } from "./language.js";
 
@@ -74,19 +74,29 @@ ${fenced(diff)}${cut}
 </pull_request>`;
 }
 
+export const RUN_FROM_PROJECT =
+  'RECAPP starts the product from the project folder as it is now, not from a pull request\'s own code, so a pull request\'s change can be seen there only if that folder already holds it. Show in the product only what can be seen there, and explain the rest with diagrams.';
+
+export function runFromPullRequest(pr: PullRequest): string {
+  return `To show the product, RECAPP starts it from a separate folder that holds the code of pull request #${pr.number}, with the project's installed dependencies linked in, so "start" and "url" are the same as for the project.`;
+}
+
 export function focusPart(scope: Extract<RecapScope, { kind: "focus" }>): string {
   const words = `<focus>\n${fenced(scope.text)}\n</focus>`;
-  if (scope.pr) {
-    const pr = scope.pr;
-    return `They asked for a recap of one pull request, not of the whole thread. When they started RECAPP they wrote:
+  const [only] = scope.prs;
+  if (only) {
+    const several = scope.prs.length > 1;
+    const which = several ? `pull requests ${scope.prs.map((pr) => `#${pr.number}`).join(", ")}` : `pull request #${only.number}`;
+    const run = runPullRequest(scope);
+    return `They asked for a recap of ${several ? "these pull requests" : "one pull request"}, not of the whole thread. When they started RECAPP they wrote:
 
 ${words}
 
-The pull request is #${pr.number}. Cover only what it changes: the items are the requests from this thread that it carries out, the decisions and risks are those inside it, and the demo shows only what it changed. The rest of the thread is context, for why things are the way they are: leave out work that is not in this pull request, even when it was done. If the pull request holds something this thread never mentions, recap it too and say that it did not come from this thread. Where their words above narrow it further, follow them. The title names the pull request.
+It covers ${which}. Cover only what ${several ? "they change" : "it changes"}: the items are the requests from this thread that ${several ? "they carry" : "it carries"} out, the decisions and risks are those inside ${several ? "them" : "it"}, and the demo shows only what ${several ? "they" : "it"} changed. The rest of the thread is context, for why things are the way they are: leave out work that is not in ${several ? "these pull requests" : "this pull request"}, even when it was done. If ${several ? "a pull request" : "the pull request"} holds something this thread never mentions, recap it too and say that it did not come from this thread. Where their words above narrow it further, follow them. The title names ${several ? "the pull requests" : "the pull request"}.
 
-${pullRequestBlock(pr)}
+${scope.prs.map(pullRequestBlock).join("\n\n")}
 
-To show the product, RECAPP starts it from a separate folder that holds the pull request's code, with the project's installed dependencies linked in, so "start" and "url" are the same as for the project. ${FOCUS_RUN}`;
+${run ? runFromPullRequest(run) : RUN_FROM_PROJECT} ${FOCUS_RUN}`;
   }
   return `They asked for a recap of only part of this thread, not of all of it. When they started RECAPP they wrote:
 

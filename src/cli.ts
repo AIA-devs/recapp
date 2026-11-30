@@ -15,9 +15,9 @@ const USAGE = `RECAPP ${VERSION}
 Usage:
   recapp start [--focus <text>] [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset]
       Prepare a recap of an agent thread. Run it from inside the thread, or pass --session.
-      --focus narrows the recap to part of the thread, in the person's words. When the text holds a GitHub pull request link,
-      the recap covers that pull request, read from GitHub (GH_TOKEN, GITHUB_TOKEN or gh auth login for a private one),
-      and the product is started from its code.
+      --focus narrows the recap to part of the thread, in the person's words. When the text holds GitHub pull request links
+      (up to 5), the recap covers what they change, read from GitHub (GH_TOKEN, GITHUB_TOKEN or gh auth login for a private one),
+      and the product starts from the project folder. "run <link>" starts it from that pull request's code instead.
       --reset lets RECAPP run the project's own data reset command before it shows the product.
   recapp install [--project] [--cwd <dir>]
       Put the /recapp skill where Claude Code finds it: your skills folder, or with --project the project's .claude/skills.

@@ -58,7 +58,8 @@ and open a new shell. `/recapp` works without it.
 
 Write something after `/recapp` to recap only part of the thread:
 
-- `/recapp https://github.com/you/app/pull/12 make a recap for this PR` covers only that pull request, with the thread as the context for why. RECAPP reads it from GitHub; for a private repository it needs `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth login`. When the show needs the product on screen, RECAPP checks the pull request's code out into a folder of its own and starts it from there, so your checkout is not touched.
+- `/recapp https://github.com/you/app/pull/12 make a recap for this PR` covers only what that pull request changes, with the thread as the context for why, and words after the link narrow it further. RECAPP reads it from GitHub; for a private repository it needs `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth login`. The product starts from your project folder as it is. Up to five links can go in one recap.
+- `/recapp run https://github.com/you/app/pull/12 the new popover` does the same, but starts the product from that pull request's code: RECAPP checks it out into a folder of its own, so your checkout is not touched. Only one link can have `run` in front of it.
 - `/recapp only the microphone popover` covers only that feature or part of the work.
 
 Work with nothing to click, such as logic or an algorithm, is explained with diagrams, and nothing is started.

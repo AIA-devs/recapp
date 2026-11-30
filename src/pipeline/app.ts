@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { freePort, planLaunch, runReset, startApp } from "../app.js";
-import { productDir } from "../recap.js";
+import { productDir, runPullRequest } from "../recap.js";
 import { checkoutPullRequest, type Checkout } from "../worktree.js";
 import type { Stage } from "./index.js";
 
@@ -28,7 +28,7 @@ export const app: Stage = {
     }
     const run = recap.brief?.run;
     if (!run || run.url === "") throw new Error("The recap does not say where the product runs, so the browser steps cannot be shown");
-    const pr = recap.scope?.kind === "focus" ? recap.scope.pr : null;
+    const pr = runPullRequest(recap.scope);
     if (pr) {
       await context.note(`Putting pull request #${pr.number} into a folder of its own, to start the product from its code`);
       const checkout = await (context.checkout ?? checkoutPullRequest)(pr, recap.session.cwd, join(runtime.dir, `pr-${pr.number}`));

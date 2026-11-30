@@ -98,12 +98,12 @@ export const FOCUS_SHOW =
   "This show covers only what the brief covers: the part of the thread they asked to see, not the whole of it. Show that and nothing else, and do not go through the rest of the thread.";
 
 export const PR_SHOW =
-  "This show covers only the pull request in the brief. Show what it changes, as it behaves with the pull request's code, and do not go through the rest of the thread.";
+  "This show covers only the pull requests in the brief. Show what they change, as it behaves with the code the product runs from, and do not go through the rest of the thread.";
 
 export function scopeShow(scope: RecapScope | null | undefined): string {
   if (!scope) return "";
   if (scope.kind === "changes") return CHANGES_SHOW;
-  return scope.pr ? PR_SHOW : FOCUS_SHOW;
+  return scope.prs.length > 0 ? PR_SHOW : FOCUS_SHOW;
 }
 
 export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = []): string {

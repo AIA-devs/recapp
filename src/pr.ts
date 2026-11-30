@@ -5,7 +5,23 @@ export { scopeLabel } from "./recap.js";
 
 export const MAX_FOCUS_CHARACTERS = 2000;
 export const MAX_DIFF_CHARACTERS = 60_000;
+export const MAX_PULL_REQUESTS = 5;
+export const MAX_FILES = 300;
 const MAX_BODY_CHARACTERS = 8000;
+const MAX_TITLE_CHARACTERS = 300;
+
+export interface Limits {
+  diff: number;
+  body: number;
+  files: number;
+}
+
+export function limitsFor(count: number): Limits {
+  const share = Math.max(1, count);
+  return { diff: Math.floor(MAX_DIFF_CHARACTERS / share), body: Math.floor(MAX_BODY_CHARACTERS / share), files: Math.floor(MAX_FILES / share) };
+}
+
+const RUN_WORD = /(?:^|[^\w-])run:?\s+$/i;
 
 const PR_LINK = /https?:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)\S*/gi;
 
@@ -14,6 +30,7 @@ export interface PrLink {
   owner: string;
   repo: string;
   number: number;
+  run: boolean;
 }
 
 export type Run = (bin: string, args: string[], cwd: string, timeoutMs?: number) => Promise<string>;
@@ -30,10 +47,14 @@ export const run: Run = (bin, args, cwd, timeoutMs = 60_000) =>
 
 export function prLinks(text: string): PrLink[] {
   const links = new Map<string, PrLink>();
-  for (const [, owner = "", named = "", number = "0"] of text.matchAll(PR_LINK)) {
+  for (const match of text.matchAll(PR_LINK)) {
+    const [, owner = "", named = "", number = "0"] = match;
     const repo = named.replace(/\.git$/, "");
     const url = `https://github.com/${owner}/${repo}/pull/${number}`;
-    if (!links.has(url.toLowerCase())) links.set(url.toLowerCase(), { url, owner, repo, number: Number(number) });
+    const run = RUN_WORD.test(text.slice(0, match.index));
+    const known = links.get(url.toLowerCase());
+    if (known) known.run ||= run;
+    else links.set(url.toLowerCase(), { url, owner, repo, number: Number(number), run });
   }
   return [...links.values()];
 }
@@ -69,7 +90,6 @@ function cut(text: string, limit: number): { text: string; cut: boolean } {
   return text.length <= limit ? { text, cut: false } : { text: text.slice(0, limit), cut: true };
 }
 
-export const MAX_FILES = 300;
 const PAGE = 100;
 
 export interface GithubResponse {
@@ -135,7 +155,7 @@ function json(text: string): unknown {
   }
 }
 
-export async function readPullRequest(link: PrLink, api: Github): Promise<PullRequest> {
+export async function readPullRequest(link: PrLink, api: Github, limits: Limits = limitsFor(1)): Promise<PullRequest> {
   try {
     let token = await api.token();
     const first = await get(link, "", "application/vnd.github+json", api, token).catch((error: unknown) => {
@@ -149,12 +169,12 @@ export async function readPullRequest(link: PrLink, api: Github): Promise<PullRe
     const headSha = str(head.sha);
     if (!/^[0-9a-f]{40}$/.test(headSha)) throw new GithubError("GitHub did not say which commit the pull request is at");
     const files: string[] = [];
-    for (let page = 1; files.length < MAX_FILES; page += 1) {
+    for (let page = 1; files.length < limits.files; page += 1) {
       const batch = json(await get(link, `/files?per_page=${PAGE}&page=${page}`, "application/vnd.github+json", api, token));
       if (!Array.isArray(batch)) break;
       for (const file of batch) {
         const name = str((file as { filename?: unknown })?.filename);
-        if (name !== "" && files.length < MAX_FILES) files.push(name);
+        if (name !== "" && files.length < limits.files) files.push(name);
       }
       if (batch.length < PAGE) break;
     }
@@ -162,14 +182,14 @@ export async function readPullRequest(link: PrLink, api: Github): Promise<PullRe
       if (error instanceof GithubError && /answered (406|422)/.test(error.message)) return null;
       throw error;
     });
-    const diff = raw === null ? { text: "", cut: true } : cut(raw, MAX_DIFF_CHARACTERS);
+    const diff = raw === null ? { text: "", cut: true } : cut(raw, limits.diff);
     return {
       url: link.url,
       owner: link.owner,
       repo: link.repo,
       number: link.number,
-      title: str(pull.title),
-      body: cut(str(pull.body), MAX_BODY_CHARACTERS).text,
+      title: str(pull.title).slice(0, MAX_TITLE_CHARACTERS),
+      body: cut(str(pull.body), limits.body).text,
       base: str(base.ref),
       head: str(head.ref),
       headSha,
@@ -186,46 +206,55 @@ export async function focusScope(text: string, api: Github, ofProject: (link: Pr
   const focus = text.trim().slice(0, MAX_FOCUS_CHARACTERS);
   if (focus === "") return null;
   const links = prLinks(focus);
-  if (links.length > 1) {
-    throw new Error(`RECAPP recaps one pull request at a time, and the text holds ${links.length}: ${links.map((link) => link.url).join(", ")}. Run /recapp once for each of them.`);
+  if (links.length > MAX_PULL_REQUESTS) {
+    throw new Error(`RECAPP reads at most ${MAX_PULL_REQUESTS} pull requests for one recap, and the text holds ${links.length}. Leave out the ones the recap does not need.`);
   }
-  const link = links[0];
-  if (!link) return { kind: "focus", text: focus, pr: null };
-  await ofProject(link);
-  return { kind: "focus", text: focus, pr: await readPullRequest(link, api) };
+  const runs = links.filter((link) => link.run);
+  if (runs.length > 1) {
+    throw new Error(`RECAPP starts the product from the code of one pull request, and the text says "run" before ${runs.length}: ${runs.map((link) => link.url).join(", ")}. Keep "run" in front of one of them only.`);
+  }
+  const [run] = runs;
+  if (run) await ofProject(run);
+  const prs: PullRequest[] = [];
+  for (const link of links) prs.push(await readPullRequest(link, api, limitsFor(links.length)));
+  return { kind: "focus", text: focus, prs, run: run?.url ?? null };
 }
 
 const isString = (value: unknown): value is string => typeof value === "string";
 
+function pullRequestFrom(value: unknown, limits: Limits): PullRequest {
+  const pr = (value ?? {}) as Record<string, unknown>;
+  const fields = ["url", "owner", "repo", "title", "body", "base", "head", "headSha", "diff"] as const;
+  if (!fields.every((field) => isString(pr[field]))) throw new Error("A pull request in the scope is missing a field");
+  if (typeof pr.number !== "number" || !Number.isInteger(pr.number) || pr.number <= 0) throw new Error("A pull request in the scope has no number");
+  if (!Array.isArray(pr.files) || !pr.files.every(isString)) throw new Error("A pull request in the scope has no list of files");
+  if (!/^[0-9a-f]{40}$/.test(pr.headSha as string)) throw new Error("A pull request in the scope has no commit");
+  if (!/^[\w.-]+$/.test(pr.owner as string) || !/^[\w.-]+$/.test(pr.repo as string)) throw new Error("A pull request in the scope names no repository");
+  return {
+    url: pr.url as string,
+    owner: pr.owner as string,
+    repo: pr.repo as string,
+    number: pr.number,
+    title: (pr.title as string).slice(0, MAX_TITLE_CHARACTERS),
+    body: (pr.body as string).slice(0, limits.body),
+    base: pr.base as string,
+    head: pr.head as string,
+    headSha: pr.headSha as string,
+    files: (pr.files as string[]).slice(0, limits.files),
+    diff: (pr.diff as string).slice(0, limits.diff),
+    diffCut: pr.diffCut === true || (pr.diff as string).length > limits.diff,
+  };
+}
+
 export function focusScopeFrom(value: unknown): RecapScope | null {
   if (value === undefined || value === null) return null;
-  const scope = value as { kind?: unknown; text?: unknown; pr?: unknown };
+  const scope = value as { kind?: unknown; text?: unknown; prs?: unknown; run?: unknown };
   if (scope.kind !== "focus" || !isString(scope.text) || scope.text.trim() === "") throw new Error("The scope must be a focus with its text");
   const text = scope.text.slice(0, MAX_FOCUS_CHARACTERS);
-  if (scope.pr === null || scope.pr === undefined) return { kind: "focus", text, pr: null };
-  const pr = scope.pr as Record<string, unknown>;
-  const fields = ["url", "owner", "repo", "title", "body", "base", "head", "headSha", "diff"] as const;
-  if (!fields.every((field) => isString(pr[field]))) throw new Error("The pull request in the scope is missing a field");
-  if (typeof pr.number !== "number" || !Number.isInteger(pr.number) || pr.number <= 0) throw new Error("The pull request in the scope has no number");
-  if (!Array.isArray(pr.files) || !pr.files.every(isString)) throw new Error("The pull request in the scope has no list of files");
-  if (!/^[0-9a-f]{40}$/.test(pr.headSha as string)) throw new Error("The pull request in the scope has no commit");
-  if (!/^[\w.-]+$/.test(pr.owner as string) || !/^[\w.-]+$/.test(pr.repo as string)) throw new Error("The pull request in the scope names no repository");
-  return {
-    kind: "focus",
-    text,
-    pr: {
-      url: pr.url as string,
-      owner: pr.owner as string,
-      repo: pr.repo as string,
-      number: pr.number,
-      title: pr.title as string,
-      body: (pr.body as string).slice(0, MAX_BODY_CHARACTERS),
-      base: pr.base as string,
-      head: pr.head as string,
-      headSha: pr.headSha as string,
-      files: pr.files as string[],
-      diff: (pr.diff as string).slice(0, MAX_DIFF_CHARACTERS),
-      diffCut: pr.diffCut === true || (pr.diff as string).length > MAX_DIFF_CHARACTERS,
-    },
-  };
+  const listed = scope.prs ?? [];
+  if (!Array.isArray(listed) || listed.length > MAX_PULL_REQUESTS) throw new Error(`The scope must list at most ${MAX_PULL_REQUESTS} pull requests`);
+  const prs = listed.map((pr) => pullRequestFrom(pr, limitsFor(listed.length)));
+  const run = scope.run ?? null;
+  if (run !== null && !(isString(run) && prs.some((pr) => pr.url === run))) throw new Error("The pull request to run is not one of the scope's");
+  return { kind: "focus", text, prs, run };
 }

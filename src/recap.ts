@@ -66,11 +66,21 @@ export interface PullRequest {
 
 export type RecapScope =
   | { kind: "changes"; from: string; requests: string[] }
-  | { kind: "focus"; text: string; pr: PullRequest | null };
+  | { kind: "focus"; text: string; prs: PullRequest[]; run: string | null };
+
+export function runPullRequest(scope: RecapScope | null | undefined): PullRequest | null {
+  if (!scope || scope.kind !== "focus" || scope.run === null) return null;
+  return scope.prs.find((pr) => pr.url === scope.run) ?? null;
+}
 
 export function scopeLabel(scope: RecapScope | null | undefined): string | null {
   if (!scope || scope.kind !== "focus") return null;
-  if (scope.pr) return `Pull request #${scope.pr.number}${scope.pr.title ? `: ${scope.pr.title}` : ""}`;
+  const [only] = scope.prs;
+  if (only && scope.prs.length === 1) return `Pull request #${only.number}${only.title ? `: ${only.title}` : ""}`;
+  if (scope.prs.length > 1) {
+    const repos = new Set(scope.prs.map((pr) => `${pr.owner}/${pr.repo}`.toLowerCase()));
+    return `Pull requests ${scope.prs.map((pr) => (repos.size > 1 ? `${pr.owner}/${pr.repo}#${pr.number}` : `#${pr.number}`)).join(", ")}`;
+  }
   return `Focus: ${scope.text}`;
 }
 
