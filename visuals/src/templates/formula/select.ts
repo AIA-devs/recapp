@@ -1,29 +1,36 @@
 import type { AnyState, ItemFacts, Relation, SelectionAt, SelectionSource } from "../../core/selection.js";
-import type { Shape, ViewAt } from "../../core/template.js";
+import type { ObjectState } from "../../core/state.js";
+import type { Rect, Shape, ViewAt } from "../../core/template.js";
 import type { FormulaEngine } from "./engine.js";
 import type { FormulaFrame } from "./frame.js";
 import type { FormulaGeo } from "./layout.js";
 import { rowText, symbolText, termText, valueOf, type Reading } from "./linear.js";
 import type { FormulaModel } from "./model.js";
-import type { FormulaState } from "./state.js";
+import type { FormulaLasting, FormulaState } from "./state.js";
 
-export function readingOf(state: FormulaState): Reading {
+export interface HeldState {
+  objects: ReadonlyMap<string, ObjectState>;
+  lasting: FormulaLasting;
+  visible: ReadonlySet<string>;
+}
+
+export function readingOf(state: HeldState): Reading {
   return { puts: state.lasting.puts, strikes: state.lasting.strikes, shown: (id) => state.visible.has(id) };
 }
 
-export function lineMath(model: FormulaModel, id: string, state: FormulaState): string {
+export function lineMath(model: FormulaModel, id: string, state: HeldState): string {
   return rowText(model.line(id)?.terms ?? [], readingOf(state));
 }
 
-export function termMath(model: FormulaModel, id: string, state: FormulaState): string {
+export function termMath(model: FormulaModel, id: string, state: HeldState): string {
   const term = model.term(id);
   return term === undefined ? "" : (termText(term, { ...readingOf(state), shown: (other) => other === id || state.visible.has(other) }) ?? "");
 }
 
-export function formulaLabel(model: FormulaModel, id: string, state: AnyState): string {
+export function formulaLabel(model: FormulaModel, id: string, state: HeldState): string {
   const own = state.objects.get(id);
   if (model.kindOf(id) === "line") return own?.label ?? `line ${String(model.lineNumber(id))}`;
-  return termMath(model, id, state as FormulaState);
+  return termMath(model, id, state);
 }
 
 function definitionOf(model: FormulaModel, id: string): Pick<ItemFacts, "note" | "ref" | "data"> {
@@ -35,7 +42,7 @@ function definitionOf(model: FormulaModel, id: string): Pick<ItemFacts, "note" |
   return out;
 }
 
-function lineFacts(model: FormulaModel, id: string, at: SelectionAt, state: FormulaState): ItemFacts {
+function lineFacts(model: FormulaModel, id: string, at: SelectionAt, state: HeldState): ItemFacts {
   const math = lineMath(model, id, state);
   const relations: Relation[] = model
     .topTerms(id)
@@ -44,7 +51,7 @@ function lineFacts(model: FormulaModel, id: string, at: SelectionAt, state: Form
   return { type: "line", noun: "Line", ...definitionOf(model, id), extra: { math }, lead: [math], relations };
 }
 
-function termFacts(model: FormulaModel, id: string, at: SelectionAt, state: FormulaState): ItemFacts | undefined {
+function termFacts(model: FormulaModel, id: string, at: SelectionAt, state: HeldState): ItemFacts | undefined {
   const object = model.get(id);
   const term = model.term(id);
   if (!object || !term) return undefined;
@@ -73,6 +80,10 @@ function termFacts(model: FormulaModel, id: string, at: SelectionAt, state: Form
   return { type: "term", noun: "Term", ...definitionOf(model, id), where: [`in line ${JSON.stringify(lineLabel)}`], extra, lead, relations };
 }
 
+export function formulaItemFacts(model: FormulaModel, id: string, at: SelectionAt, state: HeldState): ItemFacts | undefined {
+  return model.kindOf(id) === "line" ? lineFacts(model, id, at, state) : termFacts(model, id, at, state);
+}
+
 export function formulaOrder(model: FormulaModel, drawn: ReadonlySet<string>): string[] {
   return [...model.index.ids()].filter((id) => drawn.has(id));
 }
@@ -82,18 +93,23 @@ export function formulaSelection(engine: FormulaEngine): SelectionSource<Formula
   return {
     state: (step) => engine.state(step) as AnyState,
     order: (drawn) => formulaOrder(model, drawn),
-    label: (id, state) => formulaLabel(model, id, state),
-    facts: (id, at) => {
-      const state = at.state as FormulaState;
-      return model.kindOf(id) === "line" ? lineFacts(model, id, at, state) : termFacts(model, id, at, state);
-    },
+    label: (id, state) => formulaLabel(model, id, state as FormulaState),
+    facts: (id, at) => formulaItemFacts(model, id, at, at.state as FormulaState),
   };
+}
+
+export function formulaRegion(geo: FormulaGeo, id: string): Rect | undefined {
+  return geo.terms.get(id)?.rect ?? geo.lines.get(id)?.rect;
+}
+
+export function formulaShapeList(geo: FormulaGeo, drawn: ReadonlySet<string>, place: (rect: Rect) => Rect = (rect) => rect, k = 1): Shape[] {
+  const out: Shape[] = [];
+  for (const [id, line] of geo.lines) if (drawn.has(id)) out.push({ id, form: "body", rect: place(line.rect), radius: 6 * k });
+  for (const [id, term] of geo.terms) if (drawn.has(id)) out.push({ id, form: "body", rect: place(term.rect), radius: 4 * k });
+  return out;
 }
 
 export function formulaShapes(engine: FormulaEngine, geo: FormulaGeo, at: ViewAt<FormulaFrame>): Shape[] {
   const state = engine.state(Math.max(-1, Math.min(engine.stepCount - 1, at.step)));
-  const out: Shape[] = [];
-  for (const [id, line] of geo.lines) if (state.drawn.has(id)) out.push({ id, form: "body", rect: line.rect, radius: 6 });
-  for (const [id, term] of geo.terms) if (state.drawn.has(id)) out.push({ id, form: "body", rect: term.rect, radius: 4 });
-  return out;
+  return formulaShapeList(geo, state.drawn);
 }

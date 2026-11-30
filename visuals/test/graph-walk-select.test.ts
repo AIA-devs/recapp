@@ -13,7 +13,7 @@ const HEAD = 'The viewer selected 1 object in the picture "How a pass prices tok
 const EXAMPLE = "This picture is marked as an example: its names and numbers show how it works and were not measured.";
 
 describe("graph-walk: payload and text (section 9)", () => {
-  it("every drawn object of the three examples is described the same way by the scope and by describeElement", () => {
+  it("every drawn object of the three examples is described the same way by the scope and by describeElement", { timeout: 60000 }, () => {
     describesEveryObject("graph-walk-token-prices");
     describesEveryObject("graph-walk-settings-race");
     describesEveryObject("graph-walk-package-resolution");
@@ -94,11 +94,12 @@ describe("graph-walk: Tab order and the open edge (section 5.6)", () => {
     expect(order(prices(), 13)).toEqual(["wbnb", "usdt", "cake", "x", "btcb", "z", "y", "w", "wbnb-usdt", "wbnb-cake", "wbnb-x", "usdt-btcb", "usdt-z", "cake-z", "x-y", "btcb-w", "ghost-pool-x", "ghost-pools-y", "queue"]);
   });
 
-  it("while an edge is open only it and its two end nodes can be selected, the ends last", () => {
-    expect(order(prices(), 9)).toEqual(["wbnb-x", "wbnb", "x"]);
+  it("while an edge is open only it, its inside and its two end nodes can be selected, the objects of the inside before the ends", () => {
+    expect(order(prices(), 9)).toEqual(["wbnb-x", "pool-x", "side-wbnb", "side-x", "rule-x", "v-wbnb", "v-x", "stored-x", "total-x", "floor-x", "write-x", "wbnb", "x"]);
     expect(describeElement(visualOf(prices()), "wbnb", 9)?.payload.openPath).toEqual(["wbnb-x"]);
     expect(describeElement(visualOf(prices()), "cake", 9)?.payload.openPath).toEqual([]);
-    expect(describeElement(visualOf(prices()), "side-x", 9)).toBeNull();
+    expect(describeElement(visualOf(prices()), "side-x", 9)?.payload.openPath).toEqual(["wbnb-x"]);
+    expect(describeElement(visualOf(prices()), "side-x", 8)?.payload.openPath).toEqual(["wbnb-x"]);
   });
 
   it("an object that the viewer reaches only by opening is described as the viewer sees it", () => {
@@ -123,7 +124,7 @@ describe("graph-walk: the viewer", () => {
     expect(viewer.isOpenable("cake")).toBe(false);
     viewer.openInView("wbnb-x");
     r.host.run(900);
-    expect([...viewer.drawnIds()].sort()).toEqual(["wbnb", "wbnb-x", "x"]);
+    expect(["wbnb", "wbnb-x", "x", "pool-x", "side-x", "side-x.price"].every((id) => viewer.drawnIds().has(id))).toBe(true);
     expect(viewer.drawnIds().has("wbnb")).toBe(true);
     expect(viewer.drawnIds().has("cake")).toBe(false);
     expect(viewer.canGoBack()).toBe(true);

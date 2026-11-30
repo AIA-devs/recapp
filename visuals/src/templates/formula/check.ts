@@ -129,7 +129,7 @@ function suggestion(id: string, candidates: readonly string[]): string {
   return match === undefined ? "" : `${match} `;
 }
 
-function kindWord(model: FormulaModel, id: string): string {
+export function kindWord(model: FormulaModel, id: string): string {
   if (model.kindOf(id) === "line") return "a line";
   const form = model.get(id)?.form;
   return form === "fraction" ? "a fraction" : form === "group" ? "a group" : form === "text" ? "a text" : "a term";

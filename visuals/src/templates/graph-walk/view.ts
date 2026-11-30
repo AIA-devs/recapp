@@ -12,7 +12,7 @@ import { computeGwLayout, S, STYLE, type GwLayout } from "./layout.js";
 import { NodeView, type NodePaint } from "./nodes.js";
 import { OpenView } from "./opens.js";
 import { ChipView, PanelView, chipCentre, slotRect } from "./panel.js";
-import { gwBack, gwShapes, labelOf, worldRect } from "./select.js";
+import { gwBack, gwShapes, innerRect, labelOf, worldRect } from "./select.js";
 import type { GwState } from "./state.js";
 import type { Fill } from "./state.js";
 
@@ -46,6 +46,7 @@ export class GwView implements SceneView<GwFrame> {
   private readonly hops: HopLayer;
   private readonly polys = new Map<string, Polyline>();
   private readonly obstacleCache = new Map<string, Obstacles>();
+  private readonly insideShown = new Map<string, number>();
 
   constructor(
     readonly engine: GwEngine,
@@ -101,7 +102,9 @@ export class GwView implements SceneView<GwFrame> {
       }
     }
     this.hops = new HopLayer(doc, hopLayer, env);
-    for (const [id, geo] of this.layout.opens) this.opens.set(id, new OpenView(doc, openLayer, geo, model.edge(id) ? labelOf(model, id, state) : model.label(id), env));
+    for (const [id, geo] of this.layout.opens) {
+      this.opens.set(id, new OpenView(doc, openLayer, geo, model.edge(id) ? labelOf(model, id, state) : model.label(id), env, model.insides.get(id) ?? null, patterns.hatch));
+    }
   }
 
   fits(): boolean {
@@ -121,7 +124,7 @@ export class GwView implements SceneView<GwFrame> {
     const open = state.lasting.open;
     if (open !== null) {
       const geo = this.layout.opens.get(open);
-      if (geo && (id === open || model.get(id)?.holder === open)) return inflate(worldRect(geo, model.get(id)?.kind === "inner" ? (this.opens.get(open)?.part(id) ?? geo.inside) : geo.frame), 4);
+      if (geo && (id === open || model.get(id)?.holder === open)) return inflate(model.get(id)?.kind === "inner" ? (innerRect(model, geo, id) ?? worldRect(geo, geo.inside)) : worldRect(geo, geo.frame), 4);
       return undefined;
     }
     const node = this.layout.nodes.get(id);
@@ -163,7 +166,7 @@ export class GwView implements SceneView<GwFrame> {
       const geo = this.layout.opens.get(open);
       if (!geo) return undefined;
       if (id === open) return worldRect(geo, geo.title);
-      return model.get(id)?.holder === open ? worldRect(geo, this.opens.get(open)?.part(id) ?? geo.inside) : undefined;
+      return model.get(id)?.holder === open ? (innerRect(model, geo, id) ?? worldRect(geo, geo.inside)) : undefined;
     }
     const node = this.layout.nodes.get(id);
     if (node) return node.body;
@@ -188,6 +191,14 @@ export class GwView implements SceneView<GwFrame> {
       if (geo) {
         rects.push(worldRect(geo, geo.title));
         for (const stub of geo.stubs) rects.push(worldRect(geo, stub.at));
+        const inside = this.engine.model.insides.get(open);
+        if (inside) {
+          for (const id of state.drawn) {
+            if (!inside.obstructs(id)) continue;
+            const rect = innerRect(this.engine.model, geo, id);
+            if (rect) rects.push(inflate(rect, 3));
+          }
+        }
       }
     } else {
       for (const [id, node] of this.layout.nodes) {
@@ -280,8 +291,11 @@ export class GwView implements SceneView<GwFrame> {
     }
     const walk = state.lasting.walk;
     this.hops.draw(open.to !== null ? [] : frame.hops, this.polys, (node) => walk.queue.indexOf(node) + 1 || null, open.graph);
-    const paint = { objects: frame.objects, puts: frame.formula.puts, strikes: frame.formula.strikes, opacity: 1 };
-    for (const [id, view] of this.opens) view.draw(open.holders.get(id)?.inside ?? 0, paint);
+    for (const [id, view] of this.opens) {
+      const inside = open.holders.get(id)?.inside ?? 0;
+      this.insideShown.set(id, inside);
+      view.draw(inside, frame);
+    }
   }
 
   covers(): readonly Cover[] {
@@ -289,7 +303,7 @@ export class GwView implements SceneView<GwFrame> {
     for (const view of this.edges.values()) out.push(...view.covers());
     for (const view of this.nodes.values()) out.push(...view.covers());
     if (this.panel) out.push(...this.panel.covers());
-    for (const view of this.opens.values()) out.push(...view.covers());
+    for (const [id, view] of this.opens) out.push(...view.covers(this.insideShown.get(id) ?? 0));
     return out;
   }
 

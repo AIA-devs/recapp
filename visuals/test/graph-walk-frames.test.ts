@@ -99,6 +99,27 @@ describe("graph-walk frames: what is drawn", () => {
     expect(opacityOf(r.root.querySelector(".rv-gw-open"))).toBe(1);
   });
 
+  it("an opened edge with an anatomy inside draws the anatomy in its frame, and no placeholder", () => {
+    const r = at(example("graph-walk-token-prices"), 9, 1600);
+    const open = r.root.querySelector(".rv-gw-open");
+    expect(opacityOf(open)).toBe(1);
+    expect(open?.querySelector(".rv-an")).not.toBeNull();
+    expect(open?.querySelector(".rv-placeholder-box")).toBeNull();
+    expect([...(open?.querySelectorAll(".rv-an-part") ?? [])].map((el) => el.getAttribute("data-id"))).toEqual(["side-wbnb", "side-x"]);
+    const texts = [...(open?.querySelectorAll("text") ?? [])].filter((el) => opacityOf(el) > 0.5).map((el) => el.textContent);
+    expect(texts).toEqual(expect.arrayContaining(["Pool WBNB / X", "WBNB side", "X side", "$737k", "$1.48M", "?"]));
+    expect(opacityOf(at(example("graph-walk-token-prices"), 8, 1000).root.querySelector(".rv-gw-open"))).toBe(0);
+  });
+
+  it("the anatomy inside an opened edge is evaluated and decides with the steps that name its objects", () => {
+    const evaluated = (step: number) => [...at(example("graph-walk-token-prices"), step, 1000).root.querySelectorAll(".rv-an-evaluated text")].filter((el) => opacityOf(el) > 0.5).map((el) => el.textContent);
+    expect(evaluated(9)).toEqual([]);
+    expect(evaluated(10)).toEqual(["L", "=", "$737k", "+", "?", "=", "?"]);
+    const outcome = (step: number) => [...at(example("graph-walk-token-prices"), step, 1000).root.querySelectorAll(".rv-an-decision text")].filter((el) => opacityOf(el) > 0.5).map((el) => el.textContent);
+    expect(outcome(10)).toContain("?");
+    expect(outcome(11)).toEqual(expect.arrayContaining(["skip write", "keep stored"]));
+  });
+
   it("the example chip is drawn in an illustrative scene, at every step, and not in another", () => {
     const chip = (scene: Json, step: number) => rig(scene, step).root.querySelectorAll(".rv-example-chip").length;
     expect(chip(example("graph-walk-token-prices"), -1)).toBe(1);

@@ -1,16 +1,90 @@
-import { z } from "zod";
+import type { Motion } from "../../core/frame.js";
+import type { IssueSink, PathPart } from "../../core/issues.js";
+import type { ObjectType, SceneObject } from "../../core/objects.js";
 import { ID_PATTERN } from "../../core/schema.js";
-import type { PathPart } from "../../core/issues.js";
-import { lineSchema } from "../formula/schema.js";
-import type { FormulaContent } from "../formula/types.js";
-import type { GwInside } from "./types.js";
+import type { AnyState, ItemFacts, SelectionAt } from "../../core/selection.js";
+import type { Cover, Measure, Rect, Shape, ViewEnv } from "../../core/template.js";
+import type { ActionSeed, StepTimeline } from "../../core/timeline.js";
+import type { AnLayout } from "../anatomy/layout.js";
+import type { AnPaint } from "../anatomy/state.js";
+import type { FormulaGeo } from "../formula/layout.js";
+import type { FieldFrames } from "../formula/progress.js";
+import type { GwFrame } from "./frame.js";
+import type { OpenGeo } from "./layout.js";
+import type { GwLasting, GwState } from "./state.js";
+import type { GwInside, GwStep } from "./types.js";
 
-export const FORMULA_LINES = z.array(lineSchema);
+export type InsideName = "anatomy" | "formula";
 
-export function formulaContentOf(inside: GwInside): FormulaContent | null {
-  const parsed = FORMULA_LINES.safeParse(inside["lines"]);
-  if (!parsed.success || parsed.data.length === 0) return null;
-  return { align: inside["align"] === "left" ? "left" : "equals", lines: parsed.data as FormulaContent["lines"] };
+export interface InsidePictures {
+  anatomy: AnLayout | null;
+  formula: FormulaGeo | null;
+}
+
+export interface InsideLayout extends InsidePictures {
+  width: number;
+  height: number;
+}
+
+export type InsidePaint = { template: "anatomy"; paint: AnPaint } | { template: "formula"; paint: FieldFrames };
+
+export interface PaintAt {
+  step: number;
+  prev: GwState;
+  cur: GwState;
+  timeline: StepTimeline;
+  t: number;
+  motion: Motion;
+}
+
+export interface SettledAt {
+  step: number;
+  previous: GwState | null;
+  state: GwState;
+  t: number;
+  motion: Motion;
+  momentary: boolean;
+}
+
+export interface Placing {
+  x: number;
+  y: number;
+  k: number;
+}
+
+export interface InsideDraw {
+  draw(frame: GwFrame): void;
+  covers(at: Placing): Cover[];
+}
+
+export interface Inside {
+  readonly template: InsideName;
+  readonly holder: string;
+  readonly kinds: readonly string[];
+  readonly outer: readonly string[];
+  objects(): SceneObject[];
+  fold(lasting: GwLasting, step: GwStep): GwLasting;
+  seeds(step: GwStep, order: (id: string) => number): ActionSeed[];
+  layout(measure: Measure, steps: readonly GwStep[]): InsideLayout;
+  estimate(steps: readonly GwStep[]): { w: number; h: number };
+  paint(at: PaintAt): InsidePaint;
+  settled(at: SettledAt): InsidePaint;
+  draw(doc: Document, parent: Element, geo: OpenGeo, env: ViewEnv, hatch: string): InsideDraw | null;
+  label(id: string, state: AnyState): string;
+  facts(id: string, at: SelectionAt, prevDrawn: ReadonlySet<string> | null): ItemFacts | undefined;
+  order(drawn: ReadonlySet<string>): string[];
+  region(geo: OpenGeo, id: string): Rect | undefined;
+  shapes(geo: OpenGeo, drawn: ReadonlySet<string>, place: (rect: Rect) => Rect, k: number): Shape[];
+  obstructs(id: string): boolean;
+}
+
+export interface InsideKit {
+  readonly name: InsideName;
+  readonly types: readonly ObjectType[];
+  open(inside: GwInside, holder: string, base: PathPart[], steps: readonly GwStep[]): Inside | null;
+  checkContent(inside: GwInside, sink: IssueSink, at: PathPart[], id: string): void;
+  checkEntries(insides: readonly Inside[], steps: readonly GwStep[], sink: IssueSink, describe: (id: string) => string | null): void;
+  checkWarnings(insides: readonly Inside[], steps: readonly GwStep[], states: readonly GwState[], sink: IssueSink): void;
 }
 
 export interface InnerId {

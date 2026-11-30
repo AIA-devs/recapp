@@ -6,9 +6,9 @@ import { planOf, type Plan } from "./plan.js";
 import { skeletonOf, U, type ColumnSize, type EdgeSize, type Skeleton, type TextKind, type TextMetrics } from "./sizes.js";
 import type { StepMachine } from "../../core/machine.js";
 import type { GwStep } from "./types.js";
-import { formulaFields, type GwLasting, type GwMoment } from "./state.js";
+import type { GwLasting, GwMoment } from "./state.js";
 import { countText } from "./sizes.js";
-import { layoutFormula, type FormulaGeo } from "../formula/layout.js";
+import type { InsidePictures } from "./inside.js";
 
 export const S = 13;
 
@@ -104,7 +104,7 @@ export interface StubGeo {
   at: Rect;
 }
 
-export interface OpenGeo {
+export interface OpenGeo extends InsidePictures {
   id: string;
   kind: "node" | "edge";
   place: Rect;
@@ -115,7 +115,6 @@ export interface OpenGeo {
   title: Rect;
   inside: Rect;
   template: string;
-  formula: FormulaGeo | null;
   stubs: StubGeo[];
   ends: { from: Rect; to: Rect; fromLine: { a: Point; b: Point }; toLine: { a: Point; b: Point } } | null;
   bounds: Rect;
@@ -500,7 +499,7 @@ export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never,
 
   const opens = new Map<string, OpenGeo>();
   for (const id of model.holders) {
-    const open = openGeometry(model, plan, nodes, edges, id, m, direction, measure, machine.steps);
+    const open = openGeometry(model, plan, nodes, edges, id, m, direction, measure);
     if (open) opens.set(id, open);
   }
 
@@ -509,20 +508,15 @@ export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never,
   return { plan, skeleton: sk, nodes, edges, ghosts, panel, opens, graph, bounds, direction };
 }
 
-function formulaOf(model: GwModel, id: string, measure: Measure, steps: readonly GwStep[]): FormulaGeo | null {
-  const content = model.formulas.get(id);
-  if (!content) return null;
-  return layoutFormula(content, steps.map((step) => ({ ...formulaFields(step), mark: step.mark, set: step.set })), measure);
-}
-
-function openGeometry(model: GwModel, plan: Plan, nodes: Map<string, NodeGeo>, edges: Map<string, EdgeGeo>, id: string, m: TextMetrics, direction: "right" | "down", measure: Measure, steps: readonly GwStep[]): OpenGeo | null {
+function openGeometry(model: GwModel, plan: Plan, nodes: Map<string, NodeGeo>, edges: Map<string, EdgeGeo>, id: string, m: TextMetrics, direction: "right" | "down", measure: Measure): OpenGeo | null {
   const inside = model.insideOf(id);
   if (!inside) return null;
   const template = typeof inside.template === "string" ? inside.template : "table";
-  const formula = formulaOf(model, id, measure, steps);
-  const card = formula ? { w: formula.width / S, h: formula.height / S } : (PLACEHOLDER[template] ?? { w: 26, h: 13 });
-  const frameW = (card.w + 2 * U.pad) * S;
-  const frameH = (U.title + card.h + U.pad) * S;
+  const picture = model.insides.get(id)?.layout(measure, model.scene.steps) ?? null;
+  const placeholder = PLACEHOLDER[template] ?? { w: 26, h: 13 };
+  const card = picture ? { w: picture.width, h: picture.height } : { w: placeholder.w * S, h: placeholder.h * S };
+  const frameW = card.w + 2 * U.pad * S;
+  const frameH = (U.title + U.pad) * S + card.h;
   const edge = edges.get(id);
   const node = nodes.get(id);
   const stubs: StubGeo[] = [];
@@ -601,9 +595,10 @@ function openGeometry(model: GwModel, plan: Plan, nodes: Map<string, NodeGeo>, e
     full,
     frame,
     title: { x: frame.x, y: frame.y, width: frame.width, height: U.title * S },
-    inside: { x: frame.x + U.pad * S, y: frame.y + U.title * S, width: card.w * S, height: card.h * S },
+    inside: { x: frame.x + U.pad * S, y: frame.y + (U.title + (picture ? U.pad / 2 : 0)) * S, width: card.w, height: card.h },
     template,
-    formula,
+    anatomy: picture?.anatomy ?? null,
+    formula: picture?.formula ?? null,
     stubs,
     ends,
     bounds,

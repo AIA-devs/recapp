@@ -8,4 +8,5 @@ export { checklist } from "./checklist/index.js";
 export { timeline } from "./timeline/index.js";
 export { tree } from "./tree/index.js";
 export { graphWalk } from "./graph-walk/index.js";
+export { anatomy } from "./anatomy/index.js";
 export { formula } from "./formula/index.js";

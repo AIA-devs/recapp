@@ -42,6 +42,10 @@
       "summary": "A graph of entities and links walked step by step from seed nodes, with its queue beside it: the current node, the visited set, values written at nodes, failed links and a status that spreads to the nodes only they reach, two links racing to write one node, and drill-down into any node or link; for a breadth-first or depth-first walk, dependency resolution, or prices, permissions or settings that propagate through a graph. Not for services that send requests to each other (flow), one thing moving through its states (states), a tree without shared children or cycles (tree), or what piles up in a queue with no graph around it (buckets)."
     },
     {
+      "name": "anatomy",
+      "summary": "One composite object opened to its parts, each with an amount, a unit price, a value and a status, then the rule that combines them, evaluated with the values put in, the total beside the stored value, a threshold and the decision taken, with what would have happened otherwise shown as a ghost; also what opens inside a node or an edge of a graph. Not for rows compared column by column (table), a derivation without parts (formula), or components that call each other (flow)."
+    },
+    {
       "name": "formula",
       "summary": "A short derivation of one to four lines of math, revealed term by term: a formula with symbols, values put in at the sentence that says them, a result with its unit, and a wrong assumption struck through; also a narrow side panel beside another picture. Not for measured numbers before and after (chart), the parts of one object and the decision from their total (anatomy), or source lines (code)."
     }
