@@ -1,6 +1,8 @@
 import type { SelectedElement } from "../player/visual.js";
+import type { SceneVisual } from "../presentation.js";
 import type { Recap } from "../recap.js";
-import { MAX_OPEN_LEVELS, openedPart, sceneElement, shownIn, type Entry, type OpenedPart } from "./scene.js";
+import { visualElement } from "./element.js";
+import { MAX_OPEN_LEVELS, openedPart, shownIn, type Entry, type OpenedPart } from "./scene.js";
 import type { Moment } from "./types.js";
 
 export const MAX_QUESTION_CHARS = 4000;
@@ -21,14 +23,20 @@ export function isIndex(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
-function selectedOf(raw: unknown, data: Entry | null): SelectedElement {
+const MAX_NAMED_CHARS = 200;
+
+function notInPicture(label: unknown): string {
+  const named = typeof label === "string" ? label.replace(/\s+/g, " ").trim().slice(0, MAX_NAMED_CHARS) : "";
+  return `${named === "" ? "The part you picked" : `"${named}"`} is not in the picture at this moment of the show. Pick it again in the picture, or ask without it.`;
+}
+
+function selectedOf(raw: unknown, visual: SceneVisual | null): SelectedElement {
   const value = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   if (typeof value.id !== "string" || value.id === "" || (value.text !== undefined && typeof value.text !== "string")) {
     throw new RequestError(400, '"at.selected" must be an element of the visual of that point, with its "id" and "text"');
   }
-  if (!data) throw new RequestError(400, '"at.selected" was sent, but that point has no visual');
-  const found = sceneElement(data, value.id);
-  if (!found) throw new RequestError(400, '"at.selected" is not an element of the visual of that point');
+  const found = visualElement(visual, value.id);
+  if (!found) throw new RequestError(400, notInPicture(value.label));
   const text = typeof value.text === "string" ? value.text.slice(0, MAX_DESCRIPTION_CHARS) : "";
   return { id: value.id, label: found.label, type: found.type, text };
 }
@@ -62,10 +70,10 @@ export function parseQuestion(body: unknown, recap: QuestionRecap, maxChars: num
     throw new RequestError(400, '"at.snapshotId" must be a snapshot of the recap or null');
   }
   const url = at.snapshotId === null ? null : (recap.snapshots.find((snapshot) => snapshot.id === at.snapshotId)?.url ?? null);
-  const data = points[at.pointIndex]?.scene?.visual.data ?? null;
-  const opened = at.openPath === undefined || at.openPath === null ? null : openedOf(at.openPath, data);
-  const selected = at.selected === undefined || at.selected === null ? null : selectedOf(at.selected, data);
-  if (opened && selected && !shownIn(opened, selected.id)) throw new RequestError(400, '"at.selected" is not inside the innermost node of "at.openPath"');
+  const visual = points[at.pointIndex]?.scene?.visual ?? null;
+  const opened = at.openPath === undefined || at.openPath === null ? null : openedOf(at.openPath, visual?.data ?? null);
+  const selected = at.selected === undefined || at.selected === null ? null : selectedOf(at.selected, visual);
+  if (opened && selected && !shownIn(opened, selected.id)) throw new RequestError(400, notInPicture(selected.label));
   const place = opened ? { openPath: opened.path.map((node) => node.id) } : {};
   return {
     text,
