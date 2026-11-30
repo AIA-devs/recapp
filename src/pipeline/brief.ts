@@ -3,7 +3,7 @@ import type { UserRequest } from "../agents/types.js";
 import { BRIEF_SCHEMA, runPullRequest, type Brief, type PullRequest, type RecapScope } from "../recap.js";
 import { firstAfter } from "./choice.js";
 import type { Stage } from "./index.js";
-import { languageRule } from "./language.js";
+import { askedLanguage, languageNote, languageRule, rewritePrompt, threadLanguage, wrongLanguage } from "./language.js";
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 export const SHOWN_CHARACTERS = 300;
@@ -140,6 +140,18 @@ Fill in the recap from what happened in this thread:
 ${languageRule(language)} Be exact about what was not done or not checked: a recap that hides it is useless to them. You can read files in the project to confirm details. Do not change anything.`;
 }
 
+export function briefProse(brief: Partial<Brief>): string[] {
+  return [
+    brief.title ?? "",
+    brief.summary ?? "",
+    ...(brief.items ?? []).flatMap((item) => [item.request, item.result, item.evidence]),
+    ...(brief.decisions ?? []).flatMap((decision) => [decision.decision, decision.reason]),
+    ...(brief.demo ?? []).flatMap((scene) => [scene.title, ...scene.steps]),
+    ...(brief.questions ?? []).flatMap((question) => [question.question, question.answer]),
+    ...(brief.risks ?? []),
+  ];
+}
+
 export function onlyPerson(brief: Brief, dropped: readonly number[]): Brief {
   const gone = new Set(dropped);
   return {
@@ -169,12 +181,20 @@ export const brief: Stage = {
     const turns = changes ? changes.requests.map((text, index) => ({ index: index + 1, text, timestamp: null })) : await adapter.userRequests(recap.session);
     if (turns.length === 0) throw new Error("No requests from the user were found in this thread");
 
-    await context.note(`Copying the thread and reading it: ${plural(turns.length, "message", "messages")} from the user. A long thread takes ten minutes or more.`);
+    recap.language = askedLanguage(recap) ?? threadLanguage(turns.map((turn) => turn.text)) ?? changes?.language ?? null;
+    const language = recap.language;
+    await context.note(`Copying the thread and reading it: ${plural(turns.length, "message", "messages")} from the user, ${languageNote(recap)}. A long thread takes ten minutes or more.`);
     const from = !scope && recap.earlier ? firstAfter(turns, recap.earlier.createdAt) : null;
-    const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language, scope, from), changes ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA, {
-      model: recap.options.model ?? undefined,
-      signal: context.signal,
-    });
+    const schema = changes ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA;
+    const model = recap.options.model ?? undefined;
+    let answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, language, scope, from), schema, { model, signal: context.signal });
+    let took = answer.durationMs;
+    const wrote = wrongLanguage(language, briefProse(answer.data));
+    if (language && wrote) {
+      await context.note(`The copy wrote the brief in ${wrote}, so it is asked to write it again in ${language}`);
+      answer = await adapter.ask<BriefAnswer>(recap.session, rewritePrompt(language, wrote), schema, { copyId: answer.copyId, model, signal: context.signal });
+      took += answer.durationMs;
+    }
     const { notWrittenByPerson, ...written } = answer.data;
     const person = fromPerson(turns, !changes && Array.isArray(notWrittenByPerson) ? notWrittenByPerson : []);
     recap.requests = person.kept;
@@ -182,6 +202,6 @@ export const brief: Stage = {
     recap.copyId = answer.copyId;
     const left = person.dropped.length > 0 ? `, ${plural(person.dropped.length, "message", "messages")} that the person did not write left out` : "";
     const ignored = person.ignored ? ", the copy said no message was the person's, so all are kept" : "";
-    await context.note(`Read in ${Math.round(answer.durationMs / 1000)} s: ${plural(person.kept.length, "message", "messages")} from the person${left}${ignored}`);
+    await context.note(`Read in ${Math.round(took / 1000)} s: ${plural(person.kept.length, "message", "messages")} from the person${left}${ignored}; ${languageNote(recap)}`);
   },
 };

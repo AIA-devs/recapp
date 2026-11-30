@@ -5,39 +5,22 @@ import { voiceProvider, narrationProvider } from "../voice/config.js";
 import { recordAllOwnLines } from "../voice/own.js";
 import type { VoiceProvider } from "../voice/types.js";
 import type { Stage } from "./index.js";
+import { LANGUAGE_CODES, languageOf } from "./language.js";
 import type { Voice } from "./progress.js";
 
 export const MAX_NARRATION_CHARACTERS = 12_000;
 const AT_ONCE = 2;
 
 const LANGUAGES: Record<string, string> = {
-  english: "en",
-  russian: "ru",
+  ...LANGUAGE_CODES,
   "русский": "ru",
-  ukrainian: "uk",
   "українська": "uk",
-  german: "de",
   deutsch: "de",
-  french: "fr",
   "français": "fr",
-  spanish: "es",
   "español": "es",
-  italian: "it",
   italiano: "it",
-  portuguese: "pt",
   "português": "pt",
-  polish: "pl",
   polski: "pl",
-  dutch: "nl",
-  turkish: "tr",
-  georgian: "ka",
-  japanese: "ja",
-  chinese: "zh",
-  korean: "ko",
-  hindi: "hi",
-  arabic: "ar",
-  czech: "cs",
-  swedish: "sv",
 };
 
 export function languageCode(language: string | null): string | null {
@@ -174,7 +157,7 @@ export async function addNarration(recap: Recap, options: VoiceOptions = {}): Pr
     return NO_VOICE;
   }
   try {
-    const result = await narrate(presentation, recap.options.language, provider, {
+    const result = await narrate(presentation, languageOf(recap), provider, {
       home: options.home,
       signal: options.signal,
       onProgress: (done, total) => (done === total || done % 5 === 0 ? options.note?.(`Spoken ${done} of ${total}`) : undefined),
@@ -292,7 +275,7 @@ export const narration: Stage = {
       await context.note(NO_VOICE);
       return;
     }
-    const speaker = new Speaker(provider, recap.options.language, { home, signal: context.signal });
+    const speaker = new Speaker(provider, languageOf(recap), { home, signal: context.signal });
     progress.speakWith(speaker);
     for (;;) {
       context.signal?.throwIfAborted();

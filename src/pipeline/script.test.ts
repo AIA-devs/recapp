@@ -89,7 +89,7 @@ test("leaves out browser steps when there is nothing to open", () => {
 
 test("asks for prose in the chosen language and keeps what must work as it is", () => {
   const rule = languageRule("Russian");
-  assert.match(rule, /^Write the prose in Russian: titles, summaries, narration, captions, questions and answers\./);
+  assert.match(rule, /^Write the prose in Russian, from the first word to the last: titles, summaries, narration, captions, questions and answers\./);
   assert.match(rule, /commands, addresses, paths, code, diagram syntax, and the names of elements on screen/);
   assert.match(languageRule(null), /in the language the person's messages in this thread are written in/);
   assert.doesNotMatch(rule, /not a reply to you/);

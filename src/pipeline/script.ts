@@ -1,10 +1,10 @@
-import { SHOW_SCHEMA, type Beat, type Presentation, type ShowAnswer } from "../presentation.js";
+import { SHOW_SCHEMA, type Beat, type Point, type Presentation, type ShowAnswer } from "../presentation.js";
 import type { Brief, RecapLength, RecapScope } from "../recap.js";
 import { handsFrom } from "../turns.js";
 import { maxVisuals, normalBeat, templateList } from "../visuals/fill.js";
 import { openLibrary, type CatalogEntry } from "../visuals/library.js";
 import type { Stage } from "./index.js";
-import { languageRule } from "./language.js";
+import { languageOf, languageRule, rewritePrompt, wrongLanguage } from "./language.js";
 import { MAX_NARRATION_CHARACTERS } from "./narration.js";
 
 type Run = Brief["run"];
@@ -93,6 +93,10 @@ export function writtenShow(answer: ShowAnswer): Presentation {
   };
 }
 
+export function showProse(points: readonly Pick<Point, "title" | "beats" | "visual">[]): string[] {
+  return points.flatMap((point) => [point.title, ...point.beats.map((beat) => beat.text), point.visual?.caption ?? ""]);
+}
+
 export const CHANGES_SHOW = "This show covers only the changes in the brief, which they asked for while watching an earlier recap. Open the product where each change can be seen and show it as it is now. Do not go through the rest of the thread again.";
 
 export const FOCUS_SHOW =
@@ -174,11 +178,17 @@ export const script: Stage = {
     await context.note("The copy is writing the show");
     const library = await openLibrary().catch(() => null);
     const templates = library?.templates ?? [];
-    const answer = await adapter.ask<ShowAnswer>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope ?? null, templates, recap.options.length ?? null), SHOW_SCHEMA, {
-      copyId: recap.copyId,
-      model: recap.options.model ?? undefined,
-      signal: context.signal,
-    });
+    const language = languageOf(recap);
+    const copyId = recap.copyId;
+    const write = (text: string) => adapter.ask<ShowAnswer>(recap.session, text, SHOW_SCHEMA, { copyId, model: recap.options.model ?? undefined, signal: context.signal });
+    let answer = await write(prompt(language, recap.brief?.run, recap.scope ?? null, templates, recap.options.length ?? null));
+    let took = answer.durationMs;
+    const wrote = wrongLanguage(language, showProse(answer.data.points));
+    if (language && wrote) {
+      await context.note(`The copy wrote the show in ${wrote}, so it is asked to write it again in ${language}`);
+      answer = await write(rewritePrompt(language, wrote));
+      took += answer.durationMs;
+    }
     const show = writtenShow(answer.data);
     const dropped = showMode(recap.brief?.run) === "diagrams" ? withoutBrowserBeats(show) : 0;
     if (show.points.length === 0) throw new Error("The copy returned a show with no points");
@@ -188,6 +198,6 @@ export const script: Stage = {
     const removed = dropped > 0 ? `, ${dropped} browser steps left out because there is nothing to open` : "";
     const asked = show.points.filter((point) => point.template !== "").length;
     const visuals = asked > 0 ? `, ${asked === 1 ? "1 point asks" : `${asked} points ask`} for a visual` : "";
-    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(answer.durationMs / 1000)} s${removed}${visuals}`);
+    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(took / 1000)} s${removed}${visuals}`);
   },
 };

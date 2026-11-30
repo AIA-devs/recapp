@@ -75,7 +75,7 @@ export interface PullRequest {
 }
 
 export type RecapScope =
-  | { kind: "changes"; from: string; requests: string[] }
+  | { kind: "changes"; from: string; requests: string[]; language?: string | null }
   | { kind: "focus"; text: string; prs: PullRequest[]; run: string | null }
   | { kind: "items"; kept: string[]; left: string[]; since: boolean };
 
@@ -136,6 +136,7 @@ export interface Recap {
   createdAt: string;
   session: SessionRef;
   options: RecapOptions;
+  language?: string | null;
   stages: StageState[];
   requests: UserRequest[];
   brief: Brief | null;

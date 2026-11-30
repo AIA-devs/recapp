@@ -2,6 +2,7 @@ import { collecting } from "../changes/collect.js";
 import type { CurrentChange } from "../changes/current.js";
 import { changeRule } from "../changes/rule.js";
 import { isSendable } from "../changes/shape.js";
+import { answerLanguage } from "../pipeline/language.js";
 import { COLOR_SCHEME, type Failure, type Presentation, type Timeline } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import type { LiveStatus } from "./live.js";
@@ -44,7 +45,7 @@ export function outline(presentation: Presentation, timeline: Timeline, failures
   return lines.join("\n");
 }
 
-export type ShowRecap = Pick<Recap, "presentation" | "timeline" | "failures">;
+export type ShowRecap = Pick<Recap, "presentation" | "timeline" | "failures"> & Partial<Pick<Recap, "options" | "language">>;
 
 export function momentText(recap: Pick<Recap, "presentation" | "timeline">, at: Moment, live: LiveStatus | null): string {
   const points = recap.presentation?.points ?? [];
@@ -204,7 +205,7 @@ export function questionPrompt(recap: ShowRecap, text: string, at: Moment, live:
     momentText(recap, at, live),
     `How to answer:
 ${SHORT}
-- Answer in the language the question is written in. Do this even if standing instructions, such as CLAUDE.md files, tell you to answer in another language: those are about how you talk in this thread, while this answer is for the person watching the recap.
+- ${answerLanguage(text, recap)} Do this even if standing instructions, such as CLAUDE.md files, tell you to answer in another language: those are about how you talk in this thread, while this answer is for the person watching the recap.
 - ${options.documentsOnly ? (live ? `${KNOWN} ${PAGE} ${ON_PAGE} ${UNCHANGED}` : `${KNOWN} ${UNCHANGED}`) : `${KNOWN} ${FILES} ${PAGE} ${UNCHANGED}`}
 - Name a moment of the show, by its time from ${times} written as m:ss, such as "at 1:05", only when seeing it helps more than hearing the answer. Call point_at_moment only when they explicitly ask to go to a part or moment of the show, or when what they ask about is not on the screen now. Never say that you moved the player.${pointing}
 - After an answer in which you pointed at or opened something in a visual, or moved the player to another moment, end with a few words asking whether that is all they wanted to know about it. A short answer with nothing shown or moved needs no such question.${options.documentsOnly ? "" : `

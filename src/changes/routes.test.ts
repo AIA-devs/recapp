@@ -800,6 +800,7 @@ test("a job that cannot start marks its requests failed and lets them be sent ag
 test("starts the recap of the changes once, scoped to the confirmed requests, and again only after it failed", async () => {
   const { json, confirm, events, started, recap, recaps, port } = await setup();
   recap.copyId = "copy-now";
+  recap.language = "English";
   assert.equal((await json("/changes/recap", "POST", {})).status, 409);
   const stream = await events();
   const change = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
@@ -812,7 +813,7 @@ test("starts the recap of the changes once, scoped to the confirmed requests, an
   );
   assert.deepEqual(made.body, { id: "ffff0001", url: `http://localhost:${port}/r/ffff0001` });
   assert.deepEqual(twice.body, made.body);
-  assert.deepEqual(started, [{ session: { agent: "claude-code", sessionId: ORIGIN, cwd: recap.session.cwd }, options: { ...recap.options }, scope: { kind: "changes", from: "abcd1234", requests: ["Green"] } }], "the new recap is of the session that did the work, the thread itself");
+  assert.deepEqual(started, [{ session: { agent: "claude-code", sessionId: ORIGIN, cwd: recap.session.cwd }, options: { ...recap.options }, scope: { kind: "changes", from: "abcd1234", requests: ["Green"], language: "English" } }], "the new recap is of the session that did the work, the thread itself, in the language of the recap it came from");
   assert.equal((await json("/changes/recap", "POST", {})).status, 200);
   const first = recaps.get("ffff0001") as Recap;
   first.stages = [{ name: "brief", status: "failed", note: null, error: "RECAPP was restarted before this step finished", startedAt: null, finishedAt: null }];

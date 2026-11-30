@@ -105,6 +105,21 @@ test("a valid visual is taken at the first answer, with its beats and the time o
   assert.match(fillNote(result, [], 12), /^1 visual drawn in 12 s: point 2 \(flow, 3 steps\)\.$/);
 });
 
+test("a visual whose beats are in another language than the recap's goes back to the copy to be written in the recap's", async () => {
+  const presentation: Presentation = { points: [point("Limit", "flow")] };
+  const russian = entry(1, { beats: [say("Теперь публикация идей ограничена."), show(0, "Идея уходит на сервер."), say("Первые идеи проходят."), show(1, "Счётчик растёт."), show(2, "Четвёртая отклоняется."), say("Четвёртая идея за минуту отклоняется.")] });
+  const copy = new FakeCopy([answer(russian), answer(entry(1))]);
+  const result = await fillVisuals({ ask: copy.ask, library: await library(), wanted: wantedOf(presentation, 0), language: "English" });
+  assert.equal(result.asks, 2);
+  assert.match(copy.prompts[1] ?? "", /The beats are written in Russian, but this recap is in English\./);
+  assert.match(copy.prompts[1] ?? "", /Write all the prose in English: the beats and the labels, titles and notes in the picture\./);
+  assert.deepEqual(result.filled[0]?.beats, drawn);
+  const kept = new FakeCopy([answer(russian)]);
+  const asIs = await fillVisuals({ ask: kept.ask, library: await library(), wanted: wantedOf({ points: [point("Limit", "flow")] }, 0), language: "Russian" });
+  assert.equal(asIs.asks, 1);
+  assert.equal(asIs.filled.length, 1);
+});
+
 test("problems go back to the copy with the issue list, and a repaired visual is kept", async () => {
   const presentation: Presentation = { points: [point("Limit", "flow"), point("Store", "flow")] };
   const misspelled = entry(1, { steps: [{ focus: ["limt"] }, ...steps.slice(1)] });

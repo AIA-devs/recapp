@@ -1,11 +1,13 @@
 import { clock } from "../ask/context.js";
 import type { Moment } from "../ask/types.js";
 import type { Presentation } from "../presentation.js";
+import { threadLanguage } from "../pipeline/language.js";
 import { cleanText } from "./text.js";
 
 export interface PromptRecap {
   presentation: Presentation | null;
   options?: { language: string | null };
+  language?: string | null;
   brief?: { run: { portEnv: string } } | null;
 }
 
@@ -39,9 +41,6 @@ export interface Outcomes {
 }
 
 const MAX_RESULT_CHARS = 600;
-const ENGLISH_WORDS = new Set(
-  "a an the and or but if so to of in on at by for with from into as is are was be been it its this that these those there here not no do does make made keep leave please could would should can will instead than then also only all any each other more less same like".split(" "),
-);
 const MAX_SUMMARY_CHARS = 1200;
 
 function oneLine(text: string): string {
@@ -67,19 +66,13 @@ export function earlier(change: Pick<PromptChange, "attempts" | "uncertain">): s
     : ". It was attempted before and not finished, so look at the project first and do only what is still missing";
 }
 
-export function looksEnglish(texts: string[]): boolean {
-  const text = texts.join(" ");
-  const letters = text.match(/\p{L}/gu) ?? [];
-  if (letters.length < 12) return false;
-  if (letters.filter((letter) => /[A-Za-z]/.test(letter)).length / letters.length < 0.97) return false;
-  const words = text.toLowerCase().match(/[a-z']+/g) ?? [];
-  return words.length > 0 && words.filter((word) => ENGLISH_WORDS.has(word)).length / words.length >= 0.08;
-}
-
-export function writtenIn(recap: PromptRecap, changes: PromptChange[]): string {
-  const language = recap.options?.language ?? null;
-  if (language) return `in ${language}`;
-  return looksEnglish(changes.map((change) => change.text)) ? "in English, the language of the requests" : "in the language the requests are written in";
+export function writtenIn(recap: PromptRecap, changes: readonly Pick<PromptChange, "text">[]): string {
+  const asked = recap.options?.language?.trim();
+  if (asked) return `in ${asked}`;
+  const requests = threadLanguage(changes.map((change) => change.text));
+  if (requests) return `in ${requests}, the language of the requests`;
+  if (recap.language) return `in ${recap.language}, the language of the recap`;
+  return "in the language the requests are written in";
 }
 
 export interface WorkShape {
@@ -162,8 +155,8 @@ export const OUTCOME_SCHEMA = {
   },
 } as const;
 
-export function outcomePrompt(count: number): string {
-  return `RECAPP shows the person the outcome of each change request you just worked on, next to the request in their list. Give one entry for each request, by its number from 1 to ${count}. "done" is true when you made the change and, as far as you checked, it works as they asked. It is false when you did not make it, made only part of it, or it does not work. "result" says in one plain sentence what you changed and how you checked it, or what is missing and why. "summary" is one or two sentences on the whole run. Write in the language the requests are written in, even if standing instructions ask for another language. Do not change anything now.`;
+export function outcomePrompt(count: number, which = "in the language the requests are written in"): string {
+  return `RECAPP shows the person the outcome of each change request you just worked on, next to the request in their list. Give one entry for each request, by its number from 1 to ${count}. "done" is true when you made the change and, as far as you checked, it works as they asked. It is false when you did not make it, made only part of it, or it does not work. "result" says in one plain sentence what you changed and how you checked it, or what is missing and why. "summary" is one or two sentences on the whole run. Write it ${which}, even if standing instructions ask for another language. Do not change anything now.`;
 }
 
 function clip(text: string, limit: number): string {
