@@ -4,7 +4,7 @@ import type { Moment as AskedMoment, PointingReport, Question, VisualPointing } 
 import { ActingFollower } from "../../../src/conversation/acting.js";
 import { answering, Conversation, followsPointer, parseStreamMessage } from "../../../src/conversation/conversation.js";
 import { questionProblem } from "../../../src/conversation/field.js";
-import { momentOf } from "../../../src/conversation/moment.js";
+import { momentOf, withChoices } from "../../../src/conversation/moment.js";
 import { shownLayout } from "../../../src/player/frame.js";
 import { crossSite, readinessOf, refusalOf, type Readiness } from "../../../src/conversation/readiness.js";
 import { visualOnScreen } from "../../../src/player/visual.js";
@@ -390,7 +390,7 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
       if (problem) return { ok: false, status: null, error: problem };
       if (!stableReadiness.ready) return { ok: false, status: null, error: stableReadiness.reason };
       const given = options.at ?? null;
-      const at = given ?? draft.current ?? leaveShow();
+      const at = given ?? (draft.current ? withChoices(draft.current, momentNow(controlsRef.current, momentRef.current, liveRef.current)) : leaveShow());
       if (!at) return { ok: false, status: null, error: "The show is loading." };
       if (!given) draft.current = at;
       controlsRef.current?.pointer.clear();
@@ -410,6 +410,8 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
       const body = (await response.json().catch(() => ({}))) as { id?: unknown; error?: unknown };
       if (response.status === 201 && typeof body.id === "string") {
         if (!given) draft.current = null;
+        const selection = controlsRef.current?.selection;
+        if (at.selected && selection?.at(at.pointIndex)?.id === at.selected.id) selection.clear(at.pointIndex);
         asked.current.add(body.id);
         storeAsked(recapId, asked.current);
         turnHub.tried("ask");
