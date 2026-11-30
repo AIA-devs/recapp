@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 import { overlapArea, segmentHitsRect, type Rect } from "../src/layout/geometry.js";
 import { estimateMeasure } from "../src/render/measure.js";
 import { estimateTreeSize } from "../src/templates/tree/budget.js";
-import { estimateTree } from "../src/templates/tree/estimate.js";
-import { computeListLayout, computeTreeShape, ROW, type ListLayout, type TreeShape } from "../src/templates/tree/layout.js";
+import { BODY, CAMERA_ROOM, computeListLayout, computeTreeShape, L, ROW, type ListLayout, type TreeShape } from "../src/templates/tree/layout.js";
 import { example, type Json } from "./helpers.js";
-import { callTreeScene, filesScene, onlyStep, treeEngine, validTree } from "./tree-fixtures.js";
+import { callTreeScene, onlyStep, treeEngine, validTree } from "./tree-fixtures.js";
 
 function round(value: number): number {
   return Math.round(value * 1000) / 1000;
@@ -99,12 +98,54 @@ describe("tree: the size estimate of section 8.3, in label sizes, with the runti
 
   it("the examples are inside the budget", () => {
     expect(sizeOf(example("tree-refund-files"))).toEqual([61.35, 32.9]);
-    expect(sizeOf(example("tree-orders-call-tree"))).toEqual([87.9, 28.7]);
+    expect(sizeOf(example("tree-orders-call-tree"))).toEqual([87.9, 36.1]);
   });
 
-  it("the list is at most 60 tall within the recommended 30 nodes", () => {
-    const engine = treeEngine(filesScene());
-    expect(estimateTree(engine.model, engine.states).height).toBeLessThanOrEqual(60);
+  it("a list of 27 rows passes the height budget with no step title, and one of 25 with a step title; one row more does not", () => {
+    const rows = (count: number, title: boolean): Json => ({
+      version: 1,
+      template: "tree",
+      title: "Rows",
+      look: "list",
+      nodes: [{ id: "r", label: "root", children: [0, 1, 2].map((k) => ({ id: `d${String(k)}`, label: "dir", children: Array.from({ length: Math.floor((count - 4 + 2 - k) / 3) }, (_, i) => ({ id: `f${String(k)}-${String(i)}`, label: "file" })) })) }],
+      steps: [title ? { title: "A title" } : {}, {}, {}, {}],
+    });
+    expect(sizeOf(rows(27, false))[1]).toBe(60);
+    expect(sizeOf(rows(28, false))[1]).toBeGreaterThan(60);
+    expect(sizeOf(rows(25, true))[1]).toBe(58.9);
+    expect(sizeOf(rows(26, true))[1]).toBeGreaterThan(60);
+  });
+
+  it("a callout below the last row of the list adds nothing to the height: the margin is as tall as the list", () => {
+    const scene = single("list");
+    (scene["steps"] as Json[])[1] = { callout: [{ at: "a", text: "x".repeat(90) }] };
+    expect(sizeOf(scene)[1]).toBe(8);
+  });
+
+  it("the tree look: a depth with a badge adds 3.7 to the gap above it", () => {
+    const scene: Json = { version: 1, template: "tree", title: "Two", look: "tree", nodes: [{ id: "r", label: "ab", children: [{ id: "a", label: "ab" }] }], steps: [{}, {}, {}, {}] };
+    expect(sizeOf(scene)[1]).toEqual(round(3.7 + 2.4 + 3.7 + 6));
+    expect(sizeOf({ ...scene, steps: [{}, { set: { r: { badge: "1" } } }, {}, {}] })[1]).toEqual(round(3.7 + 2.4 + 3.7 + 6));
+    expect(sizeOf({ ...scene, steps: [{}, { set: { a: { badge: "1" } } }, {}, {}] })[1]).toEqual(round(3.7 + 2.4 + 3.7 + 3.7 + 6));
+  });
+
+  it("the tree look: a node with a slot stands with its slot right of the centre of its last child", () => {
+    const scene: Json = {
+      version: 1,
+      template: "tree",
+      title: "Slot",
+      look: "tree",
+      nodes: [{ id: "r", label: "ab", children: [{ id: "a", label: "ab" }, { id: "b", label: "ab" }, { id: "c", label: "ab" }] }],
+      steps: [{}, { callout: [{ at: "r", text: "x" }] }, {}, {}],
+    };
+    const body = 1.1 + 0.5 + 0.55 * 2 + 2.4;
+    const slot = 1.2 + 11;
+    const kids = 3 * body + 2 * 1.2;
+    const lastCentre = kids - body / 2;
+    const left = lastCentre + 0.3 - body - 1.2;
+    expect(sizeOf(scene)[0]).toEqual(round(left + body + slot + 6.2));
+    const bare: Json = { ...scene, steps: [{}, {}, {}, {}] };
+    expect(sizeOf(bare)[0]).toEqual(round(kids + 6.2));
   });
 });
 
@@ -132,15 +173,14 @@ describe("tree: the list layout of section 8.1", () => {
     expect(layout.nodes.get("src")?.subX).toBeNull();
   });
 
-  it("the callout margin is reserved only when some step has a callout, and the reach under the last row from the first step", () => {
+  it("the callout margin is reserved only when some step has a callout, and is as tall as the list", () => {
     expect(listOf(example("tree-refund-files")).marginWidth).toBeGreaterThan(0);
     expect(listOf(single("list")).marginWidth).toBe(0);
     const layout = listOf(example("tree-refund-files"));
     expect(layout.width).toBe(layout.marginX + layout.marginWidth);
     expect(layout.marginX).toBeGreaterThan(layout.rowWidth);
     const tall = listOf(onlyStep({ callout: [{ at: "rest", text: "A long callout that wraps over several lines of the margin and so reaches below the last row of the list, again and again" }] }));
-    expect(tall.reach).toBeGreaterThan(0);
-    expect(tall.bounds.height).toBeGreaterThan(tall.reach);
+    expect(tall.bounds.height).toBe(listOf(onlyStep({})).bounds.height);
   });
 
   it("the badge column is as wide as the longest badge of any node at any step", () => {
@@ -260,7 +300,8 @@ describe("tree: the tree layout of section 8.2", () => {
         const rects: Rect[] = [];
         if (other.id !== id && other.id !== parent) rects.push(other.body);
         if (other.slot) rects.push(other.slot);
-        if (other.pill > 0 && other.id !== id) rects.push({ x: other.body.x + other.body.width + 8 - other.pill, y: other.body.y - 9.5, width: other.pill, height: 19 });
+        const wide = other.id === id && other.body.x + BODY.radius > other.body.x + other.body.width + 8 - other.pill;
+        if (other.pill > 0 && !wide) rects.push({ x: other.body.x + other.body.width + 8 - other.pill, y: other.body.y - 9.5, width: other.pill, height: 19 });
         for (const rect of rects) expect(segmentHitsRect(from.x, from.y + 1.5, to.x, to.y - 1.5, rect), `${id} against ${other.id}`).toBe(false);
       }
     }
@@ -274,7 +315,7 @@ describe("tree: the tree layout of section 8.2", () => {
     expect(shape.boxes.get("root")?.slot).toBeNull();
   });
 
-  it("a connector that would cross a tall slot makes the gap between the depths grow", () => {
+  it("a node with a tall slot and children keeps its connectors out of its slot, without widening the gap", () => {
     const scene: Json = {
       version: 1,
       template: "tree",
@@ -296,8 +337,31 @@ describe("tree: the tree layout of section 8.2", () => {
     const shape = shapeOf(scene);
     const root = shape.boxes.get("r");
     const a = shape.boxes.get("a");
-    expect((a?.body.y ?? 0) - ((root?.body.y ?? 0) + (root?.slot?.height ?? 0))).toBeGreaterThan(0);
-    const [from, to] = a?.connector ?? [];
-    expect(from && to && root?.slot && segmentHitsRect(from.x, from.y, to.x, to.y, root.slot)).toBe(false);
+    expect(root?.slot).not.toBeNull();
+    expect((a?.body.y ?? 0) - ((root?.body.y ?? 0) + (root?.slot?.height ?? 0))).toBeCloseTo(BODY.between, 6);
+    for (const child of ["a", "b", "c"]) {
+      const [from, to] = shape.boxes.get(child)?.connector ?? [];
+      expect(from && to && root?.slot && Math.max(from.x, to.x) + BODY.clear <= root.slot.x + 1e-6).toBe(true);
+    }
+  });
+
+  it("five chains under a node with three callouts: the gap stays 2.4 and the estimate counts the width the slot adds", () => {
+    const chain = (i: number, d: number): Json => ({ id: `k${String(i)}-${String(d)}`, label: `Row${String(i)}.${String(d)}`, children: d < 4 ? [chain(i, d + 1)] : [] });
+    const texts = ["Reads the totals from the cart store, not from the server.", "Renders once per request.", "Shows a spinner while the prices load from the pricing service."];
+    const scene: Json = {
+      version: 1,
+      template: "tree",
+      title: "Cart",
+      look: "tree",
+      nodes: [{ id: "root", label: "App", children: [{ id: "p", label: "Cart", sublabel: "the cart page", children: Array.from({ length: 5 }, (_, i) => chain(i, 2)) }] }],
+      steps: [{}, { callout: texts.map((text) => ({ at: "p", text })) }, {}, {}],
+    };
+    const shape = shapeOf(scene);
+    const cart = shape.boxes.get("p");
+    const child = shape.boxes.get("k0-2");
+    expect(((child?.body.y ?? 0) - Math.max((cart?.body.y ?? 0) + (cart?.body.height ?? 0), (cart?.slot?.y ?? 0) + (cart?.slot?.height ?? 0))) / L).toBeCloseTo(2.4, 6);
+    const bare: Json = { ...scene, steps: [{}, {}, {}, {}] };
+    const widthOf = (input: Json): number => shapeOf(input).bounds.width - 2 * CAMERA_ROOM;
+    expect((widthOf(scene) - widthOf(bare)) / L).toBeLessThanOrEqual(sizeOf(scene)[0] - sizeOf(bare)[0] + 0.1);
   });
 });

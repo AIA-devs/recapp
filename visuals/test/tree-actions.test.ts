@@ -3,6 +3,9 @@ import { mountWithHost } from "../src/delivery.js";
 import { listSteps } from "../src/scenes.js";
 import { kindOrder, schedule, type Action } from "../src/core/timeline.js";
 import { example, type Json } from "./helpers.js";
+import { estimateMeasure } from "../src/render/measure.js";
+import { createVizWithHost } from "../src/runtime/viz.js";
+import type { TreeView } from "../src/templates/tree/view.js";
 import { FakeHost } from "./host.js";
 import { visualOf } from "./selection-fixtures.js";
 import { callTreeScene, filesScene, frameAt, node, onlyStep, treeEngine, withSteps } from "./tree-fixtures.js";
@@ -193,12 +196,17 @@ describe("tree: what the frame draws (section 9.1)", () => {
     expect(frameAt(engine, 5, 800).places?.get("api")?.y).toBeCloseTo(2 * 26, 6);
   });
 
-  it("a callout follows the row of its node, and is clipped with it", () => {
+  it("a callout follows the row of its node and is clipped with it, at the same edge", () => {
     const engine = treeEngine(example("tree-refund-files"));
+    const view = engine.createView({ document: new FakeHost().document, measure: estimateMeasure, idPrefix: "t", aspect: 16 / 9 }) as TreeView;
     const frame = frameAt(engine, 3, 400);
-    const callout = frame.common.callouts.find((entry) => entry.at === "migration-sql");
-    expect(callout?.opacity).toBeCloseTo(0.5 * 1, 6);
-    expect(frameAt(engine, 3, 800).common.callouts.find((entry) => entry.at === "migration-sql")?.opacity).toBe(1);
+    expect(frame.common.callouts.find((entry) => entry.at === "migration-sql")?.opacity).toBe(1);
+    const edge = frame.places?.get("migration-sql")?.clip;
+    expect(edge).not.toBeNull();
+    expect(view.calloutClip("migration-sql", { step: 3, frame })).toBe(edge);
+    expect(view.calloutClip("api", { step: 3, frame })).toBeNull();
+    const settled = frameAt(engine, 3, 800);
+    expect(view.calloutClip("migration-sql", { step: 3, frame: settled })).toBeLessThanOrEqual(settled.places?.get("migration-sql")?.y ?? 0);
   });
 
   it("the nodes that fold or unfold are clipped at the bottom edge of the row that holds them, nothing else is", () => {
@@ -214,13 +222,17 @@ describe("tree: what the frame draws (section 9.1)", () => {
     const early = frameAt(engine, 1, 50, "reduced");
     expect(early.twists.get("b")).toBeCloseTo(0.25, 6);
     expect(early.motion).toBe("reduced");
-    const before = frameAt(engine, 1, 40, "reduced").places?.get("rest");
-    const after = frameAt(engine, 1, 160, "reduced").places?.get("rest");
-    expect(before?.y).toBe(5 * 26);
-    expect(after?.y).toBe(6 * 26);
-    expect(before?.fade).toBeCloseTo(0.6, 6);
-    expect(after?.fade).toBeCloseTo(0.6, 6);
-    expect(frameAt(engine, 1, 200, "reduced").places?.get("rest")?.fade).toBe(1);
+    const start = frameAt(engine, 1, 40, "reduced").places?.get("rest");
+    const end = frameAt(engine, 1, 160, "reduced").places?.get("rest");
+    expect([start?.y, start?.ghost?.y]).toEqual([6 * 26, 5 * 26]);
+    expect([end?.y, end?.ghost?.y]).toEqual([6 * 26, 5 * 26]);
+    expect(start?.fade).toBeCloseTo(0.2, 6);
+    expect(start?.ghost?.fade).toBeCloseTo(0.8, 6);
+    expect(end?.fade).toBeCloseTo(0.8, 6);
+    expect(end?.ghost?.fade).toBeCloseTo(0.2, 6);
+    const done = frameAt(engine, 1, 200, "reduced").places?.get("rest");
+    expect(done?.fade).toBe(1);
+    expect(done?.ghost?.fade).toBe(0);
   });
 });
 
@@ -255,6 +267,36 @@ describe("tree: the camera follows the rows it frames (SPEC 3.10 point 13)", () 
     }
     for (const mark of marks) expect(mark).toBeCloseTo(marks[0] ?? 0, 0);
     mounted.viz.destroy();
+    host.window.close();
+  });
+});
+
+describe("tree: rows with reduced motion cross-fade (section 9.2)", () => {
+  function opacities(container: Element, id: string): number[] {
+    return [...(container.querySelector(".rv-world") as Element).querySelectorAll(`.rv-tr-row[data-id="${id}"]`)].map((row) => Number(row.getAttribute("opacity") ?? 1));
+  }
+
+  it("a row that moves is drawn twice while the fade runs, at its old place fading out and at its new place fading in", () => {
+    const host = new FakeHost(1280, 720);
+    const container = host.container();
+    const viz = createVizWithHost(host, container, example("tree-refund-files"), { step: -1, motion: "reduced" });
+    host.frame();
+    viz.seek(3, 100);
+    host.frame();
+    const live = container.querySelector(".rv-world") as Element;
+    const copies = [...live.querySelectorAll('.rv-tr-row[data-id="src-other"]')];
+    expect(copies).toHaveLength(2);
+    const ys = copies.map((row) => (row.firstChild as Element).getAttribute("transform"));
+    expect(new Set(ys).size).toBe(2);
+    const [now, before] = opacities(container, "src-other");
+    expect(Math.abs((now ?? 0) - (before ?? 0))).toBeLessThan(0.02);
+    expect(now).toBeGreaterThan(0);
+    expect(before).toBeGreaterThan(0);
+    expect(opacities(container, "src")).toHaveLength(1);
+    viz.seek(3, 400);
+    host.frame();
+    expect(live.querySelectorAll('.rv-tr-row[data-id="src-other"]')).toHaveLength(1);
+    viz.destroy();
     host.window.close();
   });
 });

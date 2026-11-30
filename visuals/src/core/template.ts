@@ -101,6 +101,15 @@ export type Shape =
 
 export type CalloutSide = "left" | "right";
 
+export interface CalloutPin {
+  x: number;
+  y: number;
+  width: number;
+  stack: string;
+  rows: number;
+  within?: { top: number; bottom: number };
+}
+
 export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   readonly element: SVGGElement;
   readonly world: SVGGElement;
@@ -114,6 +123,8 @@ export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   back?(at: ViewAt<F>): Spot | null;
   covers?(): readonly Cover[];
   calloutSide?(id: string): CalloutSide | null;
+  calloutPin?(id: string, at: ViewAt<F>): CalloutPin | null;
+  calloutClip?(id: string, at: ViewAt<F>): number | null;
   destroy(): void;
 }
 

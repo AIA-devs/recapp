@@ -2,11 +2,11 @@ import type { Measure } from "../../core/template.js";
 import { inflate, segmentHitsRect, union, type Point, type Rect } from "../../layout/geometry.js";
 import { TEXT } from "../../render/fonts.js";
 import { badgeWidthFor, BADGE } from "../../render/facts.js";
-import { HUD } from "../../render/hud-layout.js";
-import { prefetch, wrap } from "../../render/measure.js";
+import { prefetch } from "../../render/measure.js";
 import { EST, chars } from "./estimate.js";
 import type { TreeModel } from "./model.js";
-import { rowOf, type TreeState } from "./state.js";
+import { blocks, type Block } from "./spans.js";
+import type { TreeState } from "./state.js";
 
 export const L = 13;
 
@@ -41,9 +41,10 @@ export const BODY = {
   line: EST.line * L,
   between: EST.between * L,
   slotGap: 16,
+  clear: EST.clear * L,
   slotChars: EST.slotChars,
   retry: 8,
-  tries: 80,
+  tries: 6,
 } as const;
 
 export const CHAR = EST.char * L;
@@ -72,7 +73,6 @@ export interface ListLayout {
   badgeRight: number;
   badgeWidth: number;
   width: number;
-  reach: number;
   bounds: Rect;
 }
 
@@ -118,33 +118,6 @@ function layoutTexts(model: TreeModel): [string, typeof STYLE.label | typeof STY
   return out;
 }
 
-export function calloutLines(text: string, width: number, measure: Measure): number {
-  return wrap(text, TEXT.callout, Math.max(40, width - 2 * HUD.notePadX), measure).length;
-}
-
-export function calloutRows(text: string, width: number, measure: Measure): number {
-  return Math.ceil((calloutLines(text, width, measure) * TEXT.callout.line + 2 * HUD.notePadY) / ROW.height);
-}
-
-function calloutReach(model: TreeModel, states: readonly TreeState[], marginWidth: number, measure: Measure): number {
-  let deepest = 0;
-  model.scene.steps.forEach((step, i) => {
-    const state = states[i + 1];
-    if (!state) return;
-    const placed: { top: number; bottom: number }[] = [];
-    for (const callout of step.callout ?? []) {
-      if (!model.get(callout.at)) continue;
-      const height = calloutRows(callout.text, marginWidth, measure) * ROW.height;
-      let top = rowOf(state.lasting, callout.at) * ROW.height;
-      while (placed.some((other) => top < other.bottom && top + height > other.top)) top += ROW.height;
-      placed.push({ top, bottom: top + height });
-    }
-    const bottom = Math.max(0, ...placed.map((p) => p.bottom));
-    deepest = Math.max(deepest, bottom - state.lasting.rowCount * ROW.height);
-  });
-  return Math.max(0, deepest);
-}
-
 export function computeListLayout(model: TreeModel, states: readonly TreeState[], measure: Measure): ListLayout {
   prefetch(measure, layoutTexts(model));
   const pills = pillWidths(model, measure);
@@ -170,11 +143,10 @@ export function computeListLayout(model: TreeModel, states: readonly TreeState[]
   const callouts = model.hasCallouts();
   const marginWidth = callouts ? Math.ceil(ROW.marginChars * CHAR) : 0;
   const marginX = rowWidth + (callouts ? ROW.marginGap : 0);
-  const reach = callouts ? calloutReach(model, states, marginWidth, measure) : 0;
   const width = marginX + marginWidth;
   const rows = Math.max(1, ...states.map((state) => state.lasting.rowCount));
-  const bounds = inflate({ x: 0, y: 0, width, height: Math.max(rows * ROW.height, rows * ROW.height + reach) }, CAMERA_ROOM);
-  return { look: "list", nodes, rowWidth, marginX, marginWidth, statusX, statusWidth, badgeRight, badgeWidth, width, reach, bounds };
+  const bounds = inflate({ x: 0, y: 0, width, height: rows * ROW.height }, CAMERA_ROOM);
+  return { look: "list", nodes, rowWidth, marginX, marginWidth, statusX, statusWidth, badgeRight, badgeWidth, width, bounds };
 }
 
 export function slotSize(model: TreeModel, id: string): { width: number; height: number } {
@@ -194,18 +166,21 @@ interface Plan {
   slotH: number;
   pill: number;
   x: number;
-  span: number;
-  children: Plan[];
 }
 
-function attachX(plan: Plan): number {
-  const w = plan.bodyW;
-  const centre = plan.x + w / 2;
-  if (plan.pill <= 0) return centre;
-  const covered = { from: plan.x + w + BADGE.overhang - plan.pill - 4, to: plan.x + w + BADGE.overhang + 4 };
-  if (centre < covered.from || centre > covered.to) return centre;
-  const free = covered.from - (plan.x + BODY.radius);
-  return free >= BODY.radius ? plan.x + BODY.radius + free / 2 : centre;
+function coversTop(plan: Plan): boolean {
+  return plan.pill > 0 && plan.x + BODY.radius > plan.x + plan.bodyW + BADGE.overhang - plan.pill;
+}
+
+function attachX(plan: Plan, from: Point, y: number): number {
+  const centre = plan.x + plan.bodyW / 2;
+  const pill = pillRect(plan, y);
+  if (!pill) return centre;
+  const covered = inflate(pill, 1.5);
+  const left = plan.x + BODY.radius;
+  const free = (x: number): boolean => !segmentHitsRect(from.x, from.y, x, y, covered);
+  for (const x of [centre, (left + pill.x) / 2, left]) if (x <= pill.x && free(x)) return x;
+  return left <= pill.x ? left : centre;
 }
 
 function pillRect(plan: Plan, top: number): Rect | null {
@@ -220,51 +195,34 @@ export function computeTreeShape(model: TreeModel, measure: Measure): TreeShape 
   const maxPill = Math.max(0, ...pills.values());
   const gap = Math.max(ROW.pad, (ROW.badgeRight + maxPill) / 2);
   const plans = new Map<string, Plan>();
-  const build = (id: string): Plan => {
+  for (const id of model.ids) {
     const text = Math.max(widestOf(model.labels(id), STYLE.label, measure), widestOf(model.sublabels(id), STYLE.sublabel, measure));
     const slot = slotSize(model, id);
-    const sub = model.sublabels(id).length > 0;
-    const children = model.childrenOf(id).map(build);
-    const bodyW = BODY.glyph + BODY.gap + text + 2 * BODY.padX;
-    const own = bodyW + slot.width;
-    const kids = children.reduce((sum, child) => sum + child.span, 0) + gap * Math.max(0, children.length - 1);
-    const plan: Plan = {
+    plans.set(id, {
       id,
       depth: model.depthOf(id),
-      bodyW,
-      bodyH: (sub ? 2 : 1) * BODY.line + 2 * BODY.padY,
+      bodyW: BODY.glyph + BODY.gap + text + 2 * BODY.padX,
+      bodyH: (model.sublabels(id).length > 0 ? 2 : 1) * BODY.line + 2 * BODY.padY,
       slotW: slot.width,
       slotH: slot.height,
       pill: pills.get(id) ?? 0,
       x: 0,
-      span: Math.max(own, kids),
-      children,
-    };
-    plans.set(id, plan);
-    return plan;
-  };
-  const roots = model.roots.map(build);
-  const placeAt = (plan: Plan, start: number): void => {
-    const own = plan.bodyW + plan.slotW;
-    if (plan.children.length === 0) {
-      plan.x = start;
-      return;
-    }
-    const kids = plan.children.reduce((sum, child) => sum + child.span, 0) + gap * (plan.children.length - 1);
-    let at = start + (plan.span - kids) / 2;
-    for (const child of plan.children) {
+    });
+  }
+  const spans = blocks(model, (id) => ({ body: (plans.get(id) as Plan).bodyW, slot: (plans.get(id) as Plan).slotW }), gap, BODY.clear, BODY.slotGap);
+  const placeAt = (id: string, start: number): void => {
+    const block = spans.get(id) as Block;
+    (plans.get(id) as Plan).x = start + block.bodyRel;
+    let at = start + block.kidsRel;
+    for (const child of model.childrenOf(id)) {
       placeAt(child, at);
-      at += child.span + gap;
+      at += (spans.get(child) as Block).span + gap;
     }
-    const first = plan.children[0] as Plan;
-    const last = plan.children[plan.children.length - 1] as Plan;
-    const centre = (first.x + first.bodyW / 2 + last.x + last.bodyW / 2) / 2;
-    plan.x = Math.max(start, Math.min(start + plan.span - own, centre - plan.bodyW / 2));
   };
   let cursor = 0;
-  for (const root of roots) {
+  for (const root of model.roots) {
     placeAt(root, cursor);
-    cursor += root.span + gap;
+    cursor += (spans.get(root) as Block).span + gap;
   }
   const depths = model.depth() + 1;
   const rowHeight = Array.from({ length: depths }, () => 0);
@@ -290,10 +248,8 @@ export function computeTreeShape(model: TreeModel, measure: Measure): TreeShape 
       let connector: [Point, Point] | null = null;
       if (parent !== null) {
         const above = plans.get(parent) as Plan;
-        connector = [
-          { x: above.x + above.bodyW / 2, y: (top[above.depth] ?? 0) + above.bodyH },
-          { x: attachX(plan), y },
-        ];
+        const start = { x: above.x + above.bodyW / 2, y: (top[above.depth] ?? 0) + above.bodyH };
+        connector = [start, { x: attachX(plan, start, y), y }];
       }
       out.set(id, { id, depth: plan.depth, body, slot, pill: plan.pill, connector });
     }
@@ -318,7 +274,7 @@ export function computeTreeShape(model: TreeModel, measure: Measure): TreeShape 
       const x1 = b.x - ((b.x - a.x) / length) * 1.5;
       const y1 = b.y - ((b.y - a.y) / length) * 1.5;
       for (const solid of solids) {
-        if (solid.id === box.id || solid.id === parent || solid.id === `${box.id}:pill`) continue;
+        if (solid.id === box.id || solid.id === parent || (solid.id === `${box.id}:pill` && coversTop(plans.get(box.id) as Plan))) continue;
         if (segmentHitsRect(x0, y0, x1, y1, solid.rect)) return (plans.get(parent) as Plan).depth;
       }
     }
