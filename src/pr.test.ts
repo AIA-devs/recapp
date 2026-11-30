@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { focusScope, focusScopeFrom, githubToken, MAX_DIFF_CHARACTERS, MAX_FILES, prLink, readPullRequest, type Fetcher, type Github, type GithubResponse } from "./pr.js";
+import { MAX_START_BODY_BYTES } from "./daemon.js";
+import { focusScope, focusScopeFrom, githubToken, MAX_DIFF_CHARACTERS, MAX_FILES, MAX_FOCUS_CHARACTERS, prLink, projectRemote, readPullRequest, remoteFor, type Fetcher, type Github, type GithubResponse } from "./pr.js";
 import { scopeLabel, type PullRequest } from "./recap.js";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
@@ -10,11 +11,12 @@ interface Call {
   headers: Record<string, string>;
 }
 
-function api(options: { diff?: string; diffStatus?: number; status?: number; token?: string | null; files?: number } = {}): { api: Github; calls: Call[] } {
+function api(options: { diff?: string; diffStatus?: number; status?: number; token?: string | null; files?: number; rejectsToken?: boolean } = {}): { api: Github; calls: Call[] } {
   const calls: Call[] = [];
   const answer = (status: number, body: string): GithubResponse => ({ ok: status < 300, status, text: async () => body });
   const fetcher: Fetcher = async (url, init) => {
     calls.push({ url, headers: init.headers });
+    if (options.rejectsToken && init.headers.authorization) return answer(401, "{}");
     if (options.status) return answer(options.status, "{}");
     if (url.includes("/files")) {
       const page = Number(new URL(url).searchParams.get("page"));
@@ -145,4 +147,45 @@ test("the label names the pull request or the focus, and nothing for the whole t
   assert.equal(scopeLabel({ kind: "changes", from: "x", requests: [] }), null);
   assert.equal(scopeLabel({ kind: "focus", text: "the popover", pr: null }), "Focus: the popover");
   assert.equal(scopeLabel({ kind: "focus", text: "x", pr: samplePr() }), "Pull request #12: Green button");
+});
+
+test("a token GitHub refuses is dropped, so a public pull request still reads", async () => {
+  const { api: github, calls } = api({ token: "stale", rejectsToken: true });
+  const pr = await readPullRequest(prLink("https://github.com/acme/shop/pull/12")!, github);
+  assert.equal(pr.number, 12);
+  assert.equal(calls[0]?.headers.authorization, "Bearer stale");
+  assert.ok(calls.slice(1).every((call) => call.headers.authorization === undefined));
+});
+
+test("a link to a repository named with .git keeps the name without it", () => {
+  assert.equal(prLink("https://github.com/acme/shop.git/pull/3")?.url, "https://github.com/acme/shop/pull/3");
+});
+
+test("the project's remote for the pull request's repository is found by its address, in any form", () => {
+  const remotes = "fork\tgit@github.com:me/shop.git (fetch)\nfork\tgit@github.com:me/shop.git (push)\nupstream\thttps://github.com/Acme/Shop (fetch)\n";
+  assert.equal(remoteFor(remotes, "acme", "shop"), "upstream");
+  assert.equal(remoteFor(remotes, "me", "shop"), "fork");
+  assert.equal(remoteFor(remotes, "acme", "shopping"), null);
+  assert.equal(remoteFor("origin\tssh://git@github.com/acme/shop.git (fetch)", "acme", "shop"), "origin");
+});
+
+test("a pull request of another repository is refused before anything is read", async () => {
+  const { api: github, calls } = api();
+  const runner = async () => "origin\tgit@github.com:acme/other.git (fetch)\n";
+  await assert.rejects(
+    focusScope("https://github.com/acme/shop/pull/12", github, (link) => projectRemote(link, "/p", runner)),
+    /The pull request https:\/\/github\.com\/acme\/shop\/pull\/12 is not of this project: none of its git remotes is github\.com\/acme\/shop\. .*git remote add upstream/,
+  );
+  assert.equal(calls.length, 0);
+});
+
+test("the largest pull request scope fits in what RECAPP takes to start a recap, even in a script of three bytes a character", () => {
+  const wide = (count: number) => "ж".repeat(count);
+  const scope = {
+    kind: "focus",
+    text: wide(MAX_FOCUS_CHARACTERS),
+    pr: { ...samplePr(), title: wide(1000), body: wide(8000), files: Array.from({ length: MAX_FILES }, () => `src/${wide(200)}.ts`), diff: wide(MAX_DIFF_CHARACTERS).replace(/ж/g, "中") },
+  };
+  const size = Buffer.byteLength(JSON.stringify({ session: { agent: "claude-code", sessionId: "x".repeat(80), cwd: "/".repeat(4096) }, scope }));
+  assert.ok(size < MAX_START_BODY_BYTES, `${size} bytes`);
 });

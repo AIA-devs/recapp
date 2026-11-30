@@ -27,6 +27,7 @@ import { bundlePath } from "./visuals/library.js";
 import { libraryFile, WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
+export const MAX_START_BODY_BYTES = 1024 * 1024;
 const SHUTDOWN_LIMIT_MS = 15_000;
 const SESSION_ID = /^[A-Za-z0-9_-]{8,80}$/;
 
@@ -49,7 +50,7 @@ function requireLocal(req: IncomingMessage, access: Access): void {
   if (!verdict.allowed) throw new HttpError(verdict.status, verdict.message);
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
+async function readJson(req: IncomingMessage, limit = MAX_BODY_BYTES): Promise<unknown> {
   if (!(req.headers["content-type"] ?? "").startsWith("application/json")) {
     throw new HttpError(415, "Send the request as application/json");
   }
@@ -58,7 +59,7 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) {
     const buffer = chunk as Buffer;
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, "The request is too large");
+    if (size > limit) throw new HttpError(413, "The request is too large");
     chunks.push(buffer);
   }
   try {
@@ -208,7 +209,7 @@ export async function serve(): Promise<void> {
 
     if (method === "POST" && path === "/api/recaps") {
       requireLocal(req, access);
-      const body = await readJson(req);
+      const body = await readJson(req, MAX_START_BODY_BYTES);
       const session = await sessionFrom(body);
       const options = optionsFrom(body);
       const recap = await begin(session, options, scopeFrom(body));

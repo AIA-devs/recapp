@@ -16,11 +16,11 @@ export interface PrLink {
   number: number;
 }
 
-export type Run = (bin: string, args: string[], cwd: string) => Promise<string>;
+export type Run = (bin: string, args: string[], cwd: string, timeoutMs?: number) => Promise<string>;
 
-export const run: Run = (bin, args, cwd) =>
+export const run: Run = (bin, args, cwd, timeoutMs = 60_000) =>
   new Promise((done, failed) => {
-    execFile(bin, args, { cwd, maxBuffer: 64 * 1024 * 1024, timeout: 60_000 }, (error, stdout, stderr) => {
+    execFile(bin, args, { cwd, maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, killSignal: "SIGTERM" }, (error, stdout, stderr) => {
       if (error) {
         const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
         failed(new Error(missing ? `${bin} is not installed` : (stderr || error.message).trim()));
@@ -31,8 +31,32 @@ export const run: Run = (bin, args, cwd) =>
 export function prLink(text: string): PrLink | null {
   const match = PR_LINK.exec(text);
   if (!match) return null;
-  const [, owner = "", repo = "", number = "0"] = match;
-  return { url: `https://github.com/${owner}/${repo}/pull/${number}`, owner, repo: repo.replace(/\.git$/, ""), number: Number(number) };
+  const [, owner = "", named = "", number = "0"] = match;
+  const repo = named.replace(/\.git$/, "");
+  return { url: `https://github.com/${owner}/${repo}/pull/${number}`, owner, repo, number: Number(number) };
+}
+
+export function remoteFor(remotes: string, owner: string, repo: string): string | null {
+  const wanted = (url: string) => {
+    const match = /github\.com[:/]+([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(url);
+    return match !== null && match[1]?.toLowerCase() === owner.toLowerCase() && match[2]?.toLowerCase() === repo.toLowerCase();
+  };
+  for (const line of remotes.split("\n")) {
+    const [name, url, kind] = line.trim().split(/\s+/);
+    if (name && url && kind === "(fetch)" && wanted(url)) return name;
+  }
+  return null;
+}
+
+export async function projectRemote(link: Pick<PrLink, "owner" | "repo" | "url">, cwd: string, runner: Run = run): Promise<string> {
+  const remotes = await runner("git", ["remote", "-v"], cwd).catch(() => "");
+  const name = remoteFor(remotes, link.owner, link.repo);
+  if (name === null) {
+    throw new Error(
+      `The pull request ${link.url} is not of this project: none of its git remotes is github.com/${link.owner}/${link.repo}. Start the recap from that project's folder, or add the repository as a remote (git remote add upstream https://github.com/${link.owner}/${link.repo}.git).`,
+    );
+  }
+  return name;
 }
 
 function cut(text: string, limit: number): { text: string; cut: boolean } {
@@ -107,8 +131,13 @@ function json(text: string): unknown {
 
 export async function readPullRequest(link: PrLink, api: Github): Promise<PullRequest> {
   try {
-    const token = await api.token();
-    const pull = json(await get(link, "", "application/vnd.github+json", api, token)) as Record<string, unknown>;
+    let token = await api.token();
+    const first = await get(link, "", "application/vnd.github+json", api, token).catch((error: unknown) => {
+      if (token === null || !(error instanceof GithubError) || !/\(401\)/.test(error.message)) throw error;
+      token = null;
+      return get(link, "", "application/vnd.github+json", api, null);
+    });
+    const pull = json(first) as Record<string, unknown>;
     const base = (pull.base ?? {}) as Record<string, unknown>;
     const head = (pull.head ?? {}) as Record<string, unknown>;
     const headSha = str(head.sha);
@@ -147,11 +176,13 @@ export async function readPullRequest(link: PrLink, api: Github): Promise<PullRe
   }
 }
 
-export async function focusScope(text: string, api: Github): Promise<RecapScope | null> {
+export async function focusScope(text: string, api: Github, ofProject: (link: PrLink) => Promise<unknown> = async () => undefined): Promise<RecapScope | null> {
   const focus = text.trim().slice(0, MAX_FOCUS_CHARACTERS);
   if (focus === "") return null;
   const link = prLink(focus);
-  return { kind: "focus", text: focus, pr: link ? await readPullRequest(link, api) : null };
+  if (!link) return { kind: "focus", text: focus, pr: null };
+  await ofProject(link);
+  return { kind: "focus", text: focus, pr: await readPullRequest(link, api) };
 }
 
 const isString = (value: unknown): value is string => typeof value === "string";

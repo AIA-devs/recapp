@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 import { agentNames, detectSession } from "./agents/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonPort, recappHome, VERSION } from "./config.js";
-import { focusScope, github, scopeLabel } from "./pr.js";
+import { focusScope, github, projectRemote, scopeLabel } from "./pr.js";
 import { resetAllowed, withoutSessionVars } from "./env.js";
 
 const USAGE = `RECAPP ${VERSION}
@@ -100,7 +100,7 @@ async function start(args: string[]): Promise<void> {
       `RECAPP could not tell which thread to recap. Run it from inside an agent thread, or pass --session <id>.\nSupported agents: ${agentNames().join(", ")}`,
     );
   }
-  const scope = await focusScope(values.focus ?? "", github(cwd)).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
+  const scope = await focusScope(values.focus ?? "", github(cwd), (link) => projectRemote(link, cwd)).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
   await ensureProcess();
   const response = await fetch(localUrl("/api/recaps"), {
     method: "POST",
