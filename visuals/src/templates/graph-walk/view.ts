@@ -9,6 +9,7 @@ import { tween } from "../../core/frame.js";
 import type { ChipDraw, GwFrame, ObjectFrame } from "./frame.js";
 import { HopLayer } from "./hops.js";
 import { computeGwLayout, S, STYLE, type GwLayout } from "./layout.js";
+import { valueText } from "./model.js";
 import { NodeView, type NodePaint } from "./nodes.js";
 import { OpenView } from "./opens.js";
 import { ChipView, PanelView, chipCentre, slotRect } from "./panel.js";
@@ -85,7 +86,7 @@ export class GwView implements SceneView<GwFrame> {
       const def = model.edge(id);
       if (!geo || !def) continue;
       const labelWidth = Math.max(0, ...(plan.edges.get(id)?.labels ?? []).map((text) => env.measure.width(text, STYLE.edge)));
-      const weight = def.weight === undefined ? null : typeof def.weight === "number" ? String(def.weight) : def.weight;
+      const weight = def.weight === undefined ? null : valueText(def.weight);
       const view = new EdgeView(doc, edgeLayer, geo, model.directed, def.count, weight, labelWidth, model.isHolder(id), env);
       this.edges.set(id, view);
       this.polys.set(id, view.poly);

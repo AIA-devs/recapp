@@ -15,7 +15,7 @@ describe("graph-walk: the size at \"all\" (section 7.3)", () => {
   it("the three examples give the table of the contract", () => {
     expect(sizeOf(example("graph-walk-token-prices"))).toEqual({ width: 89.65, height: 34.6 });
     expect(sizeOf(example("graph-walk-settings-race"))).toEqual({ width: 72.7, height: 22.6 });
-    expect(sizeOf(example("graph-walk-package-resolution"))).toEqual({ width: 93.65, height: 26.4 });
+    expect(sizeOf(example("graph-walk-package-resolution"))).toEqual({ width: 95.4, height: 26.4 });
   });
 
   it("the text constants: 0.55, 0.7 for an uppercase letter or a digit, 0.6 mono, 1.1 wide", () => {

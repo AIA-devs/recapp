@@ -343,14 +343,15 @@ function checkWalkWarnings(model: GwModel, scene: GwScene, states: readonly GwSt
       visitedSinceRestart = new Set();
       queuedSinceRestart = new Set();
     }
-    const usesQueue = model.queueDrawn;
+    const usesQueue = scene.steps.some((entry) => entry.enqueue !== undefined);
     const startQueue = step.restart === true ? [] : before.queue;
     const visits = step.visit === undefined || step.visit === null ? [] : Array.isArray(step.visit) ? step.visit : [step.visit];
     visits.forEach((id, k) => {
       const path: PathPart[] = Array.isArray(step.visit) ? [...base, "visit", k] : [...base, "visit"];
-      const next = startQueue[0];
       const queued = startQueue.includes(id);
-      if (queued && next !== undefined && next !== id && visits.length === 1) {
+      const next = visits.length === 1 ? startQueue[0] : startQueue.find((entry) => !visits.includes(entry));
+      const skipped = visits.length === 1 ? next !== id : !startQueue.slice(0, visits.length).includes(id);
+      if (queued && next !== undefined && skipped) {
         sink.warn(path, `${word} visits ${quote(id)}, but ${quote(next)} is next in the queue.`, "If the walk takes nodes by another rule, say so in \"say\", or queue them in the order it takes them.");
       }
       if (!queued && usesQueue && !queuedSinceRestart.has(id) && !visitedSinceRestart.has(id) && !(model.node(id)?.seed === true)) sink.warn(path, `${word} visits ${quote(id)}, which was never queued.`);
@@ -362,9 +363,9 @@ function checkWalkWarnings(model: GwModel, scene: GwScene, states: readonly GwSt
       if (walk.current.length > 0 && !cur.moment.hops.some((hop) => hop.to === id) && id !== step.race?.to && model.kindOf(id) === "node") {
         const c = walk.current[0] ?? "";
         const back = model.directed ? model.edgesJoining(c, id).find((e) => model.edge(e)?.from === id) : undefined;
-        const failed = model.edgesJoining(c, id).some((e) => walk.failures.has(e));
-        const tail = back !== undefined ? ` ${quote(`${c}->${id}`)} is missing; ${quote(back)} points the other way.` : "";
-        if (!failed) sink.warn(path, `${word} queues ${quote(id)}, but no edge leads to it from ${quote(c)}, so no hop is drawn.${tail}`, back !== undefined ? "Turn the edge round, or queue the node where the walk reaches it." : `Add an edge between ${quote(c)} and ${quote(id)}, or queue the node where the walk reaches it.`);
+        const failed = model.edgesJoining(c, id).find((e) => walk.failures.has(e));
+        const tail = failed !== undefined ? ` ${quote(failed)} has failed.` : back !== undefined ? ` ${quote(`${c}->${id}`)} is missing; ${quote(back)} points the other way.` : "";
+        sink.warn(path, `${word} queues ${quote(id)}, but no edge leads to it from ${quote(c)}, so no hop is drawn.${tail}`, failed !== undefined ? `Clear the failure of ${quote(failed)}, or queue the node where the walk reaches it.` : back !== undefined ? "Turn the edge round, or queue the node where the walk reaches it." : `Add an edge between ${quote(c)} and ${quote(id)}, or queue the node where the walk reaches it.`);
       }
     });
     for (const id of visits) visitedSinceRestart.add(id);

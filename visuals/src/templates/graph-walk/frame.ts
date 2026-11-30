@@ -65,6 +65,7 @@ export interface GwFrame extends TemplateFrame {
 }
 
 export const REFUSE_MS = 300;
+const ARRIVE_MS = 100;
 
 export function openFrame(model: GwModel, from: string | null, to: string | null, u: number, motion: Motion): OpenFrame {
   const holders = new Map<string, HolderForm>();
@@ -106,11 +107,12 @@ export function computeGwFrame(model: GwModel, machine: GwMachine, step: number,
   const after = cur.lasting.walk;
   const at = (id: string) => actionProgress(timeline.byId.get(id), t);
   const reduced = motion === "reduced";
-  const hopEnd = (id: string): number | null => {
+  const hopSpan = (id: string): { start: number; end: number } | null => {
     const hop = cur.moment.hops.find((entry) => entry.to === id && entry.kind !== "loser" && timeline.byId.has(entry.id));
     const action = hop ? timeline.byId.get(hop.id) : undefined;
-    return action ? action.start + (reduced ? action.duration : HOP_MS) : null;
+    return action ? { start: action.start, end: action.start + (reduced ? action.duration : HOP_MS) } : null;
   };
+  const arrival = (span: { start: number; end: number }): number => (reduced ? clamp01((t - span.start) / Math.max(1, span.end - span.start)) : t >= span.end ? 1 : 0);
   const hopByKind = (kind: Hop["kind"], key: "to" | "edge", id: string) => cur.moment.hops.find((entry) => entry.kind === kind && entry[key] === id);
 
   const fills = new Map<string, Tween<Fill>>();
@@ -130,8 +132,8 @@ export function computeGwFrame(model: GwModel, machine: GwMachine, step: number,
       const own = timeline.byId.get(valueAction(id));
       if (own) valueP = at(valueAction(id));
       else {
-        const arrives = hopEnd(id);
-        valueP = arrives === null ? 1 : t >= arrives ? 1 : 0;
+        const span = hopSpan(id);
+        valueP = span === null ? 1 : arrival(span);
       }
     }
     values.set(id, tween(oldValue, newValue, valueP));
@@ -149,8 +151,8 @@ export function computeGwFrame(model: GwModel, machine: GwMachine, step: number,
       const ms = chip ? chip.duration * u : 0;
       entries.push({ position: was, opacity: reduced ? 1 - u : 1 - clamp01(ms / 400) });
     } else if (is !== null) {
-      const arrives = hopEnd(id);
-      if (arrives !== null) entries.push({ position: is, opacity: t >= arrives ? 1 : 0 });
+      const span = hopSpan(id);
+      if (span !== null) entries.push({ position: is, opacity: arrival(span) });
       else if (reduced) entries.push({ position: is, opacity: u });
       else entries.push({ position: is, opacity: clamp01((chip ? chip.duration * u - 400 : 400) / 400) });
     }
@@ -196,7 +198,7 @@ export function computeGwFrame(model: GwModel, machine: GwMachine, step: number,
     if (oldText !== newText) {
       const hop = hopByKind("fail", "edge", id);
       const action = hop ? timeline.byId.get(hop.id) : undefined;
-      if (action) p = t >= action.start + (reduced ? action.duration : HOP_MS) ? 1 : 0;
+      if (action) p = arrival({ start: action.start, end: action.start + (reduced ? action.duration : HOP_MS) });
       else p = at(failAction(id));
     }
     failures.set(id, tween(oldText, newText, p));
@@ -218,7 +220,7 @@ export function computeGwFrame(model: GwModel, machine: GwMachine, step: number,
     const span = loser ? LOSER_MS - REFUSE_MS : HOP_MS;
     if (elapsed >= action.duration) continue;
     const fraction = motionCurve(clamp01(elapsed / span));
-    const refused = loser ? clamp01((elapsed - (span - REFUSE_MS)) / REFUSE_MS) : 0;
+    const refused = loser ? clamp01((elapsed - span) / ARRIVE_MS) : 0;
     const opacity = loser ? 1 - clamp01((elapsed - span) / REFUSE_MS) : 1;
     hops.push({ hop, fraction, opacity, refused, still: false });
   }

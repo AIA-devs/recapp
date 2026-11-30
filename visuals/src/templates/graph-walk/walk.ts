@@ -212,7 +212,7 @@ export function deriveHops(model: GwModel, step: GwStep, previous: Walk, now: Wa
   for (const [edge, text] of Object.entries(step.fail ?? {})) {
     if (text === null || previous.failures.has(edge)) continue;
     const def = model.edge(edge);
-    if (!def) continue;
+    if (!def || !vis.edge(edge)) continue;
     const c = now.current.find((node) => (model.directed ? def.from === node : def.from === node || def.to === node));
     if (c === undefined) continue;
     push({ edge, kind: "fail", from: c, to: null, carries: ["failure"], value: null, failure: text });

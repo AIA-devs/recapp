@@ -1,9 +1,9 @@
-import { Polyline, sampleCubics, segmentHitsRect, type Cubic, type Point, type Rect } from "../../layout/geometry.js";
+import { Polyline, sampleCubics, segmentHitsRect, union, type Cubic, type Point, type Rect } from "../../layout/geometry.js";
 import { MONO, SANS, TEXT, type TextStyle } from "../../render/fonts.js";
 import type { Measure } from "../../core/template.js";
 import type { GwModel } from "./model.js";
-import { planOf, type Plan } from "./plan.js";
-import { skeletonOf, U, type ColumnSize, type EdgeSize, type Skeleton, type TextKind, type TextMetrics } from "./sizes.js";
+import { planOf, type EdgePlan, type Plan } from "./plan.js";
+import { NO_GROWTH, skeletonOf, U, type ColumnSize, type EdgeSize, type Skeleton, type TextKind, type Growth, type TextMetrics } from "./sizes.js";
 import type { StepMachine } from "../../core/machine.js";
 import type { GwStep } from "./types.js";
 import type { GwLasting, GwMoment } from "./state.js";
@@ -19,14 +19,16 @@ export const STYLE = {
   taint: { size: 12, weight: 400, family: "sans", line: 15, italic: true },
   edge: TEXT.edgeLabel,
   failure: { size: 12, weight: 400, family: "sans", line: 15, italic: true },
-  ghost: { size: 12, weight: 400, family: "sans", line: 15, italic: true },
+  ghost: { size: 13, weight: 400, family: "sans", line: 15, italic: true },
   ghostWord: { size: 11, weight: 400, family: "sans", line: 14 },
-  chip: { size: 12, weight: 600, family: "sans", line: 15 },
+  chip: { size: 13, weight: 600, family: "sans", line: 15 },
   panel: { size: 13, weight: 600, family: "sans", line: 17 },
   header: { size: 12, weight: 500, family: "sans", line: 15 },
-  hop: { size: 12, weight: 600, family: "mono", line: 15 },
+  hop: { size: 13, weight: 600, family: "mono", line: 15 },
   tab: { size: 12, weight: 700, family: "sans", line: 14 },
 } as const satisfies Record<string, TextStyle>;
+
+export const HOP_BOX = { height: 20, pad: 8, circle: 10, fail: 26, halo: 2.5 } as const;
 
 const KIND_STYLE: Readonly<Record<TextKind, TextStyle>> = {
   label: STYLE.label,
@@ -43,7 +45,7 @@ const KIND_STYLE: Readonly<Record<TextKind, TextStyle>> = {
 export function realMetrics(measure: Measure): TextMetrics {
   return {
     text: (value, kind = "label") => measure.width(value, KIND_STYLE[kind]) / S,
-    mono: (value) => measure.width(value, STYLE.plate) / S,
+    mono: (value, kind = "plate") => measure.width(value, kind === "hop" ? STYLE.hop : STYLE.plate) / S,
   };
 }
 
@@ -167,6 +169,64 @@ function rectHitsPoly(rect: Rect, poly: readonly Point[]): boolean {
   return false;
 }
 
+function pointSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+function pointPoly(p: Point, poly: readonly Point[]): number {
+  let best = Infinity;
+  for (let i = 1; i < poly.length; i++) best = Math.min(best, pointSegment(p, poly[i - 1] as Point, poly[i] as Point));
+  return best;
+}
+
+function rectPoly(r: Rect, poly: readonly Point[]): number {
+  const corners: Point[] = [{ x: r.x, y: r.y }, { x: r.x + r.width, y: r.y }, { x: r.x, y: r.y + r.height }, { x: r.x + r.width, y: r.y + r.height }];
+  const near = (p: Point): number => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.width), Math.max(r.y - p.y, 0, p.y - r.y - r.height));
+  let best = Infinity;
+  for (let i = 1; i < poly.length; i++) {
+    const a = poly[i - 1] as Point;
+    const b = poly[i] as Point;
+    if (segmentHitsRect(a.x, a.y, b.x, b.y, r)) return 0;
+    best = Math.min(best, near(a), near(b));
+    for (const corner of corners) best = Math.min(best, pointSegment(corner, a, b));
+  }
+  return best;
+}
+
+function centre(r: Rect): Point {
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+}
+
+function capsuleWidth(edge: EdgePlan, measure: Measure): number {
+  let w = edge.failHop ? HOP_BOX.fail : 0;
+  if (edge.hasHop) w = Math.max(w, 2 * HOP_BOX.circle);
+  for (const value of edge.hopValues) w = Math.max(w, Math.ceil(measure.width(value, STYLE.hop)) + 2 * HOP_BOX.pad);
+  return w;
+}
+
+function straightened(points: readonly Point[]): Point[] {
+  const out: Point[] = [];
+  points.forEach((p, i) => {
+    const a = out[out.length - 1];
+    const b = points[i + 1];
+    if (a === undefined || b === undefined) {
+      out.push(p);
+      return;
+    }
+    const cross = (p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x);
+    if (Math.abs(cross) > 0.4 * Math.hypot(b.x - a.x, b.y - a.y)) out.push(p);
+  });
+  return out;
+}
+
+function softLabel(spot: { f: number; side: number; index: number }): number {
+  return Math.abs(spot.f - 0.5) * 0.8 + (spot.side === 1 ? 0 : 0.8) + spot.index * 0.25;
+}
+
 function pickNormal(t: Point): Point {
   return { x: t.y, y: -t.x };
 }
@@ -179,12 +239,28 @@ function beside(poly: Polyline, s: number, w: number, h: number, side: number, o
   return { x: at.point.x + side * n.x * d - w / 2, y: at.point.y + side * n.y * d - h / 2, width: w, height: h };
 }
 
+const GROWTH: Growth[] = [NO_GROWTH, { gap: 0, space: 1.2 }, { gap: 0, space: 2.4 }, { gap: 0.8, space: 2.4 }, { gap: 1.6, space: 2.4 }, { gap: 2.4, space: 2.4 }, { gap: 3.6, space: 2.4 }, { gap: 4.8, space: 2.4 }, { gap: 6, space: 3.6 }];
+
 export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never, GwStep, GwLasting, GwMoment>, "states" | "steps">, measure: Measure): GwLayout {
   const plan = planOf(model, machine);
+  for (const grow of GROWTH) {
+    const pass = layoutPass(model, plan, measure, grow, true);
+    if (pass !== null && pass.bad === 0) return pass.layout;
+  }
+  let best: { layout: GwLayout; bad: number } | null = null;
+  for (const grow of GROWTH) {
+    const pass = layoutPass(model, plan, measure, grow, false) as { layout: GwLayout; bad: number };
+    if (best === null || pass.bad < best.bad) best = pass;
+  }
+  return (best as { layout: GwLayout }).layout;
+}
+
+function layoutPass(model: GwModel, plan: Plan, measure: Measure, grow: Growth, strict: boolean): { layout: GwLayout; bad: number } | null {
+  let bad = 0;
   const direction = model.scene.direction;
   const m = realMetrics(measure);
   const layers = model.layers().layers;
-  const sk = skeletonOf(plan, layers, direction, model.scene.queue.label, m);
+  const sk = skeletonOf(plan, layers, direction, model.scene.queue.label, m, grow);
   const down = direction === "down";
   const nodes = new Map<string, NodeGeo>();
   const gw = sk.graph.w * S;
@@ -210,12 +286,12 @@ export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never,
         const top = 1.2 * S + (contentH - layer.h * S) / 2;
         x = (layerStart[k] as number) + (hasSeed ? U.entry * S : 0) + (layer.w * S - (hasSeed ? U.entry * S : 0) - col.w * S) / 2;
         y = top + cursor;
-        cursor += (col.h + U.layerGap) * S;
+        cursor += (col.h + U.layerGap + grow.gap) * S;
       } else {
         const left = (gw - layer.w * S) / 2;
         x = left + cursor + (seed ? U.entry * S : 0);
         y = layerStart[k] as number;
-        cursor += (col.w + U.layerGap + (seed ? U.entry : 0)) * S;
+        cursor += (col.w + U.layerGap + grow.gap + (seed ? U.entry : 0)) * S;
       }
       const w = col.w * S;
       const bodyW = col.body.w * S;
@@ -260,16 +336,26 @@ export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never,
   }
 
   const ports = new Map<string, number>();
+  const slots = new Map<string, { k: number; m: number }>();
+  const endSide = new Map<string, string>();
   const sideOf = new Map<string, { edge: string; other: string }[]>();
   const addSide = (node: string, side: string, edge: string, other: string): void => {
     const key = `${node}|${side}`;
     sideOf.set(key, [...(sideOf.get(key) ?? []), { edge, other }]);
+    endSide.set(`${edge}|${node}`, side);
   };
   for (const edge of plan.edges.values()) {
     if (!nodes.has(edge.from) || !nodes.has(edge.to)) continue;
     if (edge.fromLayer === edge.toLayer) {
-      addSide(edge.from, down ? "bottom" : "right", edge.id, edge.to);
-      addSide(edge.to, down ? "bottom" : "right", edge.id, edge.from);
+      if (!down) {
+        addSide(edge.from, "right", edge.id, edge.to);
+        addSide(edge.to, "right", edge.id, edge.from);
+        continue;
+      }
+      const fromLeft = (nodes.get(edge.from) as NodeGeo).body.x < (nodes.get(edge.to) as NodeGeo).body.x;
+      const sideAt = (id: string, leftmost: boolean): string => (leftmost && plan.nodes.get(id)?.seed !== true ? "left" : "right");
+      addSide(edge.from, sideAt(edge.from, fromLeft), edge.id, edge.to);
+      addSide(edge.to, sideAt(edge.to, !fromLeft), edge.id, edge.from);
       continue;
     }
     const lowIsFrom = edge.fromLayer < edge.toLayer;
@@ -279,15 +365,20 @@ export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never,
     addSide(hi, down ? "top" : "left", edge.id, lo);
   }
   for (const [key, list] of sideOf) {
-    const node = nodes.get(key.split("|")[0] as string) as NodeGeo;
+    const [nodeId, side] = key.split("|") as [string, string];
+    const node = nodes.get(nodeId) as NodeGeo;
+    const sideways = side === "left" || side === "right";
     const along = (id: string): number => {
       const g = nodes.get(id) as NodeGeo;
-      return down ? g.body.x + g.body.width / 2 : g.body.y + g.body.height / 2;
+      return sideways ? g.body.y + g.body.height / 2 : g.body.x + g.body.width / 2;
     };
-    const sorted = [...list].sort((a, b) => along(a.other) - along(b.other));
-    const lo = down ? node.body.x + node.body.width * 0.15 : node.body.y + node.body.height * 0.18;
-    const span = down ? node.body.width * 0.7 : node.body.height * 0.64;
-    sorted.forEach((entry, i) => ports.set(`${key}|${entry.edge}`, sorted.length === 1 ? lo + span / 2 : lo + (span * i) / (sorted.length - 1)));
+    const sorted = [...list].sort((a, b) => (down && sideways ? (withinLanes.get(b.edge) ?? 0) - (withinLanes.get(a.edge) ?? 0) : along(a.other) - along(b.other)));
+    const lo = sideways ? node.body.y + node.body.height * 0.18 : node.body.x + node.body.width * 0.15;
+    const span = sideways ? node.body.height * 0.64 : node.body.width * 0.7;
+    sorted.forEach((entry, i) => {
+      ports.set(`${key}|${entry.edge}`, sorted.length === 1 ? lo + span / 2 : lo + (span * i) / (sorted.length - 1));
+      slots.set(`${key}|${entry.edge}`, { k: i, m: sorted.length });
+    });
   }
   const port = (node: string, side: string, edge: string): number => ports.get(`${node}|${side}|${edge}`) ?? 0;
 
@@ -309,13 +400,29 @@ export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never,
         const d = (apex - Math.max(x1, x2)) / 0.75;
         segments = [[{ x: x1, y: y1 }, { x: x1 + d + Math.max(0, x2 - x1), y: y1 }, { x: x2 + d + Math.max(0, x1 - x2), y: y2 }, { x: x2, y: y2 }]];
       } else {
-        const x1 = port(edge.from, "bottom", edge.id);
-        const x2 = port(edge.to, "bottom", edge.id);
-        const y1 = a.col.y + a.col.height;
-        const y2 = b.col.y + b.col.height;
+        const sa = endSide.get(`${edge.id}|${edge.from}`) as string;
+        const sb = endSide.get(`${edge.id}|${edge.to}`) as string;
+        const riser = (node: NodeGeo, side: string): number => {
+          const slot = slots.get(`${node.id}|${side}|${edge.id}`) ?? { k: 0, m: 1 };
+          const reach = U.layerGap * S * (0.3 + (0.18 * (slot.m - slot.k)) / slot.m);
+          return side === "left" ? node.col.x - reach : node.col.x + node.col.width + reach;
+        };
+        const p0 = { x: sa === "left" ? a.body.x : a.body.x + a.body.width, y: port(edge.from, sa, edge.id) };
+        const p3 = { x: sb === "left" ? b.body.x : b.body.x + b.body.width, y: port(edge.to, sb, edge.id) };
+        const xa = riser(a, sa);
+        const xb = riser(b, sb);
         const apex = (layerStart[edge.fromLayer] as number) + (sk.layers[edge.fromLayer]?.h ?? 0) * S + 0.8 * S + lane * 1.1 * S;
-        const d = (apex - Math.max(y1, y2)) / 0.75;
-        segments = [[{ x: x1, y: y1 }, { x: x1, y: y1 + d + Math.max(0, y2 - y1) }, { x: x2, y: y2 + d + Math.max(0, y1 - y2) }, { x: x2, y: y2 }]];
+        const turn = 0.6 * S;
+        const dir = xb >= xa ? 1 : -1;
+        segments = [
+          [p0, { x: p0.x + (xa - p0.x) / 2, y: p0.y }, { x: xa, y: p0.y + turn * 0.45 }, { x: xa, y: p0.y + turn }],
+          seg({ x: xa, y: p0.y + turn }, { x: xa, y: apex - turn }),
+          [{ x: xa, y: apex - turn }, { x: xa, y: apex - turn * 0.45 }, { x: xa + dir * turn * 0.45, y: apex }, { x: xa + dir * turn, y: apex }],
+          seg({ x: xa + dir * turn, y: apex }, { x: xb - dir * turn, y: apex }),
+          [{ x: xb - dir * turn, y: apex }, { x: xb - dir * turn * 0.45, y: apex }, { x: xb, y: apex - turn * 0.45 }, { x: xb, y: apex - turn }],
+          seg({ x: xb, y: apex - turn }, { x: xb, y: p3.y + turn }),
+          [{ x: xb, y: p3.y + turn }, { x: xb, y: p3.y + turn * 0.45 }, { x: xb + (p3.x - xb) / 2, y: p3.y }, p3],
+        ];
       }
       raw.set(edge.id, { segments, flip: false, within: true });
       continue;
@@ -351,14 +458,28 @@ export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never,
   const polys = new Map<string, Point[]>();
   for (const [id, entry] of raw) polys.set(id, sampleCubics(entry.segments, 14));
 
-  const distTo = (rect: Rect, poly: readonly Point[]): number => {
-    const cx = rect.x + rect.width / 2;
-    const cy = rect.y + rect.height / 2;
-    let best = Infinity;
-    for (const p of poly) best = Math.min(best, Math.hypot(p.x - cx, p.y - cy));
-    return best;
+  const OFFSETS = [5, 10, 15, 20, 27, 36, 48];
+  const GRID = Array.from({ length: 14 }, (_, i) => 0.1 + i * 0.062);
+  const area: Rect = { x: 0, y: 0, width: gw, height: gh };
+  interface Spot {
+    rect: Rect;
+    f: number;
+    side: number;
+    offset: number;
+    index: number;
+    bad: number;
+  }
+  const demand = (id: string): number => {
+    const size = sk.edges.get(id);
+    return size ? (size.ghost ? size.ghost.w * size.ghost.h : 0) + (size.failure > 0 ? 100 : 0) + size.label : 0;
   };
-  for (const edge of plan.edges.values()) {
+  const boxOf = (poly: readonly Point[]): Rect => union(poly.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 })));
+  const lines = new Map<string, Point[]>();
+  for (const [id, points] of polys) lines.set(id, straightened(points));
+  const boxes = new Map<string, Rect>();
+  for (const [id, points] of lines) boxes.set(id, boxOf(points));
+  const gap = (a: Rect, b: Rect): number => Math.hypot(Math.max(a.x - b.x - b.width, b.x - a.x - a.width, 0), Math.max(a.y - b.y - b.height, b.y - a.y - a.height, 0));
+  for (const edge of [...plan.edges.values()].sort((a, b) => demand(b.id) - demand(a.id))) {
     const entry = raw.get(edge.id);
     const size = sk.edges.get(edge.id);
     if (!entry || !size) continue;
@@ -369,71 +490,113 @@ export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never,
     const failH = U.plate * S;
     const ghostW = (size.ghost?.w ?? 0) * S;
     const ghostH = (size.ghost?.h ?? 0) * S;
-    const others = [...polys.entries()].filter(([id]) => id !== edge.id).map(([, p]) => p);
-    const mine: Rect[] = [];
-    const cost = (rect: Rect, bias: number): number => {
+    const others = [...lines.entries()].filter(([id]) => id !== edge.id).map(([id, p]) => ({ points: p, box: boxes.get(id) as Rect }));
+    const own = lines.get(edge.id) as Point[];
+    const cap = capsuleWidth(plan.edges.get(edge.id) as EdgePlan, measure);
+    const band: Point[] = [];
+    if (cap > 0) for (let at = 0; at <= poly.length * (plan.edges.get(edge.id)?.hasHop ? 1 : 0.5); at += 2) band.push(poly.at(at / Math.max(1, poly.length)).point);
+    const reachX = cap / 2 + HOP_BOX.halo + 2;
+    const reachY = HOP_BOX.height / 2 + HOP_BOX.halo + 2;
+    const fixed = (rect: Rect, banded: boolean, middle: boolean): number => {
       const grown = inflate(rect, 2);
-      let c = bias;
-      for (const block of blocks) if (overlaps(grown, block)) c += 8;
-      for (const other of placed) if (overlaps(grown, other)) c += 8;
-      for (const other of mine) if (overlaps(grown, other)) c += 8;
-      for (const line of others) if (rectHitsPoly(grown, line)) c += 3;
-      if (rectHitsPoly(inflate(rect, 1), poly.points)) c += 8;
-      const own = distTo(rect, poly.points);
-      for (const line of others) if (distTo(rect, line) < own) c += 1.5;
-      return c + own * 0.004;
+      let bad = 0;
+      if (rect.x < area.x || rect.y < area.y || rect.x + rect.width > area.x + area.width || rect.y + rect.height > area.y + area.height) bad++;
+      for (const block of blocks) if (overlaps(grown, block)) bad++;
+      for (const other of placed) if (overlaps(grown, other)) bad++;
+      for (const line of others) if (overlaps(grown, inflate(line.box, 1)) && rectHitsPoly(grown, line.points)) bad++;
+      if (rectHitsPoly(inflate(rect, 1), own)) bad++;
+      const c = centre(rect);
+      const near = middle ? pointPoly(c, own) : rectPoly(rect, own);
+      const margin = middle ? 2 : 1;
+      for (const line of others) {
+        if (gap(rect, line.box) >= near + margin) continue;
+        if ((middle ? pointPoly(c, line.points) : rectPoly(rect, line.points)) < near + margin) bad++;
+      }
+      if (banded && band.some((p) => Math.abs(p.x - c.x) < reachX + rect.width / 2 && Math.abs(p.y - c.y) < reachY + rect.height / 2)) bad++;
+      return bad;
     };
-    const fractions = entry.within ? [0.5, 0.42, 0.58, 0.34, 0.66] : [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82];
-    let label: Rect | null = null;
-    let labelSide = 1;
-    let labelAt = 0.5;
+    const together = (spot: Spot, taken: readonly Rect[]): number => {
+      const grown = inflate(spot.rect, 2);
+      let bad = spot.bad;
+      for (const other of taken) if (overlaps(grown, other)) bad++;
+      return bad;
+    };
+    const labelSpots: (Spot | null)[] = [];
     if (labelW > 0) {
-      let bestCost = Infinity;
-      for (const f of fractions) {
+      for (const f of entry.within ? [0.5, 0.42, 0.58, 0.34, 0.66] : [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82]) {
         for (const side of [1, -1]) {
-          const rect = beside(poly, poly.length * f, labelW, labelH, side, 5);
-          const c = cost(rect, (side === 1 ? 0 : 0.8) + Math.abs(f - 0.5) * 0.8);
-          if (c < bestCost) {
-            bestCost = c;
-            label = rect;
-            labelSide = side;
-            labelAt = f;
-          }
+          OFFSETS.forEach((offset, index) => {
+            const rect = beside(poly, poly.length * f, labelW, labelH, side, offset);
+            labelSpots.push({ rect, f, side, offset, index, bad: fixed(rect, true, false) });
+          });
         }
       }
-      if (label) mine.push(label);
-    }
-    let failure: Rect | null = null;
+      labelSpots.sort((a, b) => softLabel(a as Spot) - softLabel(b as Spot));
+    } else labelSpots.push(null);
+    const failureSpots: Spot[] = [];
     if (failW > 0) {
-      let bestCost = Infinity;
-      for (const f of [labelAt, labelAt - 0.06, labelAt + 0.06, labelAt - 0.12, labelAt + 0.12]) {
-        const rect = beside(poly, poly.length * Math.max(0.1, Math.min(0.9, f)), failW, failH, -labelSide, 5);
-        const c = cost(rect, Math.abs(f - labelAt) * 3);
-        if (c < bestCost) {
-          bestCost = c;
-          failure = rect;
+      for (const f of GRID) {
+        for (const side of [1, -1]) {
+          OFFSETS.forEach((offset, index) => {
+            const rect = beside(poly, poly.length * f, failW, failH, side, offset);
+            failureSpots.push({ rect, f, side, offset, index, bad: fixed(rect, false, false) });
+          });
         }
       }
-      if (failure) mine.push(failure);
     }
-    let ghost: Rect | null = null;
+    const ghostSpots: Spot[] = [];
     if (ghostW > 0) {
-      let bestCost = Infinity;
-      const base = (label ? labelH + 5 : 0) + 6;
-      for (const side of [labelSide, -labelSide]) {
-        for (const shift of [0, -0.12, 0.12, -0.24, 0.24, -0.36, 0.36]) {
-          for (let step = 0; step < 14; step++) {
-            const rect = beside(poly, poly.length * Math.max(0.1, Math.min(0.9, labelAt + shift)), ghostW, ghostH, side, base + step * 10);
-            const c = cost(rect, Math.abs(shift) * 2 + step * 0.1 + (side === labelSide ? 0 : 0.5));
-            if (c < bestCost) {
-              bestCost = c;
-              ghost = rect;
-            }
+      for (const f of GRID) {
+        for (const side of [1, -1]) {
+          for (let index = 0; index < 10; index++) {
+            const offset = 6 + index * 13;
+            const rect = beside(poly, poly.length * f, ghostW, ghostH, side, offset);
+            ghostSpots.push({ rect, f, side, offset, index, bad: fixed(rect, false, true) });
           }
         }
       }
-      if (ghost) mine.push(ghost);
     }
+    const best = (spots: readonly Spot[], taken: readonly Rect[], soft: (spot: Spot) => number): { spot: Spot | null; bad: number } => {
+      let found: Spot | null = null;
+      let foundBad = Infinity;
+      let foundSoft = Infinity;
+      for (const spot of spots) {
+        const bad = together(spot, taken);
+        if (bad > foundBad) continue;
+        const cost = soft(spot);
+        if (bad < foundBad || cost < foundSoft) {
+          found = spot;
+          foundBad = bad;
+          foundSoft = cost;
+        }
+      }
+      return { spot: found, bad: foundBad === Infinity ? 0 : foundBad };
+    };
+    let chosen: { label: Spot | null; failure: Spot | null; ghost: Spot | null } | null = null;
+    let least = Infinity;
+    for (const label of labelSpots) {
+      const own = label ? label.bad : 0;
+      if (own >= least) continue;
+      const side = label?.side ?? 1;
+      const at = label?.f ?? 0.5;
+      const taken: Rect[] = label ? [label.rect] : [];
+      const ghost = ghostW > 0 ? best(ghostSpots, taken, (spot) => Math.abs(spot.f - at) * 2 + spot.index * 0.1 + (label && spot.side !== side ? 6 : 0) + (!label && spot.side === -1 ? 0.5 : 0) + (label && spot.offset < label.offset + labelH + 6 ? 0.6 : 0)) : { spot: null, bad: 0 };
+      if (ghost.spot) taken.push(ghost.spot.rect);
+      const failure = failW > 0 ? best(failureSpots, taken, (spot) => (spot.side === -side ? 0 : 3) + Math.abs(spot.f - at) * 3 + spot.index * 0.25) : { spot: null, bad: 0 };
+      const total = own + failure.bad + ghost.bad;
+      if (total < least) {
+        least = total;
+        chosen = { label, failure: failure.spot, ghost: ghost.spot };
+        if (total === 0) break;
+      }
+    }
+    if (strict && least > 0) return null;
+    bad += least === Infinity ? 0 : least;
+    const label = chosen?.label?.rect ?? null;
+    const labelAt = chosen?.label?.f ?? 0.5;
+    const failure = chosen?.failure?.rect ?? null;
+    const ghost = chosen?.ghost?.rect ?? null;
+    const mine: Rect[] = [label, failure, ghost].filter((r): r is Rect => r !== null);
     const mid = poly.at(labelAt).point;
     const placeW = Math.max(size.room * S, labelW, 40);
     const placeH = U.insidePlace * S;
@@ -466,6 +629,13 @@ export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never,
     });
   }
 
+  const ordered = new Map<string, EdgeGeo>();
+  for (const id of plan.edges.keys()) {
+    const geo = edges.get(id);
+    if (geo) ordered.set(id, geo);
+  }
+  edges.clear();
+  for (const [id, geo] of ordered) edges.set(id, geo);
   const ghosts = new Map<string, Rect>();
   for (const node of nodes.values()) {
     const ghost = plan.nodes.get(node.id)?.ghost;
@@ -504,8 +674,10 @@ export function computeGwLayout(model: GwModel, machine: Pick<StepMachine<never,
   }
 
   const graph: Rect = { x: 0, y: 0, width: gw, height: gh };
-  const bounds = panel ? { x: 0, y: 0, width: panel.rect.x + panel.rect.width, height: Math.max(gh, panel.rect.height) } : graph;
-  return { plan, skeleton: sk, nodes, edges, ghosts, panel, opens, graph, bounds, direction };
+  const plated: Rect[] = [];
+  for (const edge of edges.values()) for (const rect of [edge.label, edge.failure, edge.ghost]) if (rect) plated.push(rect);
+  const bounds = union([panel ? { x: 0, y: 0, width: panel.rect.x + panel.rect.width, height: Math.max(gh, panel.rect.height) } : graph, ...plated]);
+  return { layout: { plan, skeleton: sk, nodes, edges, ghosts, panel, opens, graph, bounds, direction }, bad };
 }
 
 function openGeometry(model: GwModel, plan: Plan, nodes: Map<string, NodeGeo>, edges: Map<string, EdgeGeo>, id: string, m: TextMetrics, direction: "right" | "down", measure: Measure): OpenGeo | null {

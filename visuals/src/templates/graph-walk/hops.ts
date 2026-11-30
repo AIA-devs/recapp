@@ -3,11 +3,8 @@ import type { Point, Polyline } from "../../layout/geometry.js";
 import { make, setAttr, setOpacity, setText, translate } from "../../render/svg.js";
 import { baselineOffset } from "../../render/fonts.js";
 import type { HopFrame } from "./frame.js";
-import { STYLE } from "./layout.js";
+import { HOP_BOX, STYLE } from "./layout.js";
 
-const HEIGHT = 20;
-const PAD = 8;
-const CIRCLE = 10;
 const BEFORE = 4;
 
 interface HopShape {
@@ -27,9 +24,9 @@ export interface HopSize {
 
 export function hopSize(frame: HopFrame, measure: ViewEnv["measure"]): HopSize {
   const hop = frame.hop;
-  if (hop.kind === "fail") return { w: 26, h: HEIGHT };
-  if (hop.value !== null) return { w: Math.ceil(measure.width(hop.value, STYLE.hop)) + 2 * PAD, h: HEIGHT };
-  return { w: 2 * CIRCLE, h: 2 * CIRCLE };
+  if (hop.kind === "fail") return { w: HOP_BOX.fail, h: HOP_BOX.height };
+  if (hop.value !== null) return { w: Math.ceil(measure.width(hop.value, STYLE.hop)) + 2 * HOP_BOX.pad, h: HOP_BOX.height };
+  return { w: 2 * HOP_BOX.circle, h: 2 * HOP_BOX.circle };
 }
 
 export function hopAt(poly: Polyline, size: HopSize, frame: HopFrame): Point {
@@ -94,11 +91,12 @@ export class HopLayer {
       if (kind === "tab") setText(shape.text, String(tabOf(hop.to ?? "") ?? ""));
       const rx = size.h / 2;
       for (const el of [shape.halo, shape.body]) {
-        setAttr(el, "x", -size.w / 2 - (el === shape.halo ? 2.5 : 0));
-        setAttr(el, "y", -size.h / 2 - (el === shape.halo ? 2.5 : 0));
-        setAttr(el, "width", size.w + (el === shape.halo ? 5 : 0));
-        setAttr(el, "height", size.h + (el === shape.halo ? 5 : 0));
-        setAttr(el, "rx", rx + (el === shape.halo ? 2.5 : 0));
+        const grow = el === shape.halo ? HOP_BOX.halo : 0;
+        setAttr(el, "x", -size.w / 2 - grow);
+        setAttr(el, "y", -size.h / 2 - grow);
+        setAttr(el, "width", size.w + 2 * grow);
+        setAttr(el, "height", size.h + 2 * grow);
+        setAttr(el, "rx", rx + grow);
       }
       setAttr(shape.body, "class", `rv-gw-hop-body${kind === "fail" ? " rv-gw-hop-fail" : ""}${refused > 0.01 ? " rv-gw-hop-refused" : ""}`);
       setAttr(shape.text, "class", `rv-gw-hop-text${refused > 0.01 ? " rv-gw-hop-text-refused" : ""}`);

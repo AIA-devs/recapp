@@ -1,5 +1,5 @@
 import type { StepMachine } from "../../core/machine.js";
-import type { GwModel } from "./model.js";
+import { valueText, type GwModel } from "./model.js";
 import type { GwLasting, GwMoment } from "./state.js";
 import type { GwStep } from "./types.js";
 
@@ -32,6 +32,7 @@ export interface EdgePlan {
   failures: string[];
   hopValues: string[];
   hasHop: boolean;
+  failHop: boolean;
   inside: boolean;
   ghost: GhostPlan | null;
   fromLayer: number;
@@ -46,6 +47,7 @@ export interface QueuePlan {
   labels: string[];
   header: string | null;
   badges: string[];
+  titles: string[];
 }
 
 export interface Plan {
@@ -100,14 +102,15 @@ export function planOf(model: GwModel, machine: Pick<Machine, "states" | "steps"
     pushUnique(labels, def.label);
     for (const step of machine.steps) pushUnique(labels, step.set?.[id]?.label ?? undefined);
     const weights: string[] = [];
-    if (def.weight !== undefined) pushUnique(weights, typeof def.weight === "number" ? String(def.weight) : def.weight);
-    edges.set(id, { id, from: def.from, to: def.to, labels, count: def.count, weights, failures: [], hopValues: [], hasHop: false, inside: def.inside !== undefined, ghost: ghostFor(id), fromLayer: layerOf.get(def.from) ?? 0, toLayer: layerOf.get(def.to) ?? 0 });
+    if (def.weight !== undefined) pushUnique(weights, valueText(def.weight));
+    edges.set(id, { id, from: def.from, to: def.to, labels, count: def.count, weights, failures: [], hopValues: [], hasHop: false, failHop: false, inside: def.inside !== undefined, ghost: ghostFor(id), fromLayer: layerOf.get(def.from) ?? 0, toLayer: layerOf.get(def.to) ?? 0 });
   }
   const hasVisited = model.scene.queue.visited !== false;
-  const queue: QueuePlan = { drawn: model.queueDrawn, hasVisited, queueSlots: 1, visitedSlots: 1, labels: [], header: typeof model.scene.queue.visited === "string" ? model.scene.queue.visited : null, badges: [] };
+  const queue: QueuePlan = { drawn: model.queueDrawn, hasVisited, queueSlots: 1, visitedSlots: 1, labels: [], header: typeof model.scene.queue.visited === "string" ? model.scene.queue.visited : null, badges: [], titles: [] };
   for (const id of model.nodes) for (const label of nodes.get(id)?.labels ?? []) pushUnique(queue.labels, label);
   for (const step of machine.steps) {
     pushUnique(queue.badges, step.set?.[model.queueId]?.badge ?? undefined);
+    pushUnique(queue.titles, step.set?.[model.queueId]?.label ?? undefined);
   }
   for (const state of machine.states) {
     const walk = state.lasting.walk;
@@ -126,7 +129,8 @@ export function planOf(model: GwModel, machine: Pick<Machine, "states" | "steps"
     for (const hop of state.moment.hops) {
       const plan = edges.get(hop.edge);
       if (!plan) continue;
-      plan.hasHop = true;
+      if (hop.kind === "fail") plan.failHop = true;
+      else plan.hasHop = true;
       pushUnique(plan.hopValues, hop.value);
       if (hop.kind === "loser" && hop.to !== null) pushUnique(nodes.get(hop.to)?.values ?? [], hop.value);
     }
