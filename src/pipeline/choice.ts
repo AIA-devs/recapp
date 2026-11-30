@@ -115,6 +115,7 @@ const ENDINGS: Record<Ending, string> = {
 export function choiceStage(timing: ChoiceTiming = { waitMs: CHOICE_WAIT_MS, awayMs: AWAY_MS, checkMs: CHECK_MS }): Stage {
   return {
     name: "choice",
+    after: ["brief"],
 
     async run(context) {
       const { recap } = context;

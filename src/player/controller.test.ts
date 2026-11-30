@@ -279,3 +279,48 @@ test("an empty point in the middle is played through and skipped by next point a
   player.previousPoint();
   assert.equal(player.getState().time, one.start);
 });
+
+function preparing(prepared: number, options: PlayerOptions = {}) {
+  const frames = new TestFrames();
+  const player = new PlayerController({ ...timeline, prepared }, new FrameClock(frames), options);
+  return { frames, player };
+}
+
+test("plays what is prepared and waits at its end for the rest, without ending the show", () => {
+  const { player, frames } = preparing(second.start, { time: second.start - 400 });
+  assert.equal(player.limit, second.start - 1);
+  player.play();
+  frames.advance(1000);
+  assert.deepEqual(player.getState(), { time: second.start - 1, status: "loading", preparing: true });
+  assert.equal(player.goesOn, true, "it goes on by itself when the next point comes in");
+  frames.advance(5000);
+  assert.equal(player.getState().time, second.start - 1);
+});
+
+test("seeking past what is prepared stops at its end, and playing there waits", () => {
+  const { player } = preparing(second.start);
+  player.seek(third.start + 100);
+  assert.deepEqual(player.getState(), { time: second.start - 1, status: "paused" });
+  assert.equal(player.goesOn, false);
+  player.nextPoint();
+  assert.equal(player.getState().time, second.start - 1);
+  player.play();
+  assert.deepEqual(player.getState(), { time: second.start - 1, status: "loading", preparing: true });
+  player.toggle();
+  assert.deepEqual(player.getState(), { time: second.start - 1, status: "paused" });
+});
+
+test("going back while it waits plays on from there", () => {
+  const { player, frames } = preparing(second.start, { time: second.start - 200 });
+  player.play();
+  frames.advance(600);
+  assert.equal(player.getState().preparing, true);
+  player.seek(100);
+  frames.advance(160);
+  assert.deepEqual(player.getState(), { time: 260, status: "playing" });
+});
+
+test("a show that is prepared to its end has no place to wait", () => {
+  assert.equal(setup().player.limit, null);
+  assert.equal(preparing(timeline.duration).player.limit, null);
+});

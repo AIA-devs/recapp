@@ -246,6 +246,7 @@ export interface Timeline {
   points: { start: number; end: number }[];
   main?: number;
   pace?: number;
+  prepared?: number;
 }
 
 export const VIEWPORT = { width: 1280, height: 800 } as const;

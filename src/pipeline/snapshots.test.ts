@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Beat, Point } from "../presentation.js";
-import { repairBeats, shiftedIndex } from "./snapshots.js";
+import { doBeatAt, repairBeats, shiftedIndex } from "./snapshots.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
 const click = (text: string, query: string): Beat => ({ kind: "do", text, action: "click", find: "role", role: "button", query, value: "" });
@@ -54,4 +54,14 @@ test("repairs a point without a visual as before", () => {
   repairBeats(bare, 0, [click("Vote", "Vote for Dark mode")]);
   assert.equal("scene" in bare, false);
   assert.deepEqual(bare.beats, [click("Vote", "Vote for Dark mode")]);
+});
+
+test("finds a browser step by its order in the point, wherever the steps of a visual moved it", () => {
+  const point = pointWith([say("Votes count once."), click("Vote", "Vote"), say("Done."), click("Take it back", "Undo")], null);
+  assert.equal(doBeatAt(point, 0), 1);
+  assert.equal(doBeatAt(point, 1), 3);
+  assert.equal(doBeatAt(point, 2), -1);
+  point.beats.splice(1, 0, show("The vote arrives", 0));
+  assert.equal(doBeatAt(point, 0), 2);
+  assert.equal(doBeatAt(point, 1), 4);
 });

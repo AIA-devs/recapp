@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { BEATS_SCHEMA, buildTimeline, SHOW_PACE, type Beat, type Point } from "../presentation.js";
+import { BEATS_SCHEMA, type Beat, type Point } from "../presentation.js";
 import { Recorder, SignInNeeded, StepError } from "../recorder.js";
 import { signInKey, signInSessions } from "../signin-store.js";
 import { shownOrigin, signInWords, type ProductSession, type SignIn } from "../signin.js";
@@ -27,6 +27,7 @@ async function repair(context: StageContext, pointNumber: number, title: string,
   const answer = await adapter
     .ask<{ beats: Beat[] }>(recap.session, repairPrompt(pointNumber, title, beat, error), BEATS_SCHEMA, {
       copyId: recap.copyId,
+      fork: true,
       model: recap.options.model ?? undefined,
       signal: context.signal,
     })
@@ -53,8 +54,14 @@ export function signInNote(signIn: SignIn): string {
   return `${signInWords(signIn)}, so the steps behind it were not recorded. Sign in from the recap page, and RECAPP records the show again, signed in`;
 }
 
+export function doBeatAt(point: Point, ordinal: number): number {
+  let seen = 0;
+  return point.beats.findIndex((beat) => beat.kind === "do" && seen++ === ordinal);
+}
+
 export const snapshots: Stage = {
   name: "snapshots",
+  after: ["script", "app"],
 
   async run(context) {
     const { recap, runtime } = context;
@@ -71,6 +78,7 @@ export const snapshots: Stage = {
         point.beats.forEach((beat, beatIndex) => {
           if (beat.kind === "do") recap.failures.push({ pointIndex, beatIndex, message: "The product was not running" });
         });
+        runtime.progress.pointRecorded(pointIndex);
       });
     } else {
       const key = signInKey(recap);
@@ -82,44 +90,51 @@ export const snapshots: Stage = {
       try {
         for (const [pointIndex, point] of presentation.points.entries()) {
           let repairs = 0;
-          for (let beatIndex = 0; beatIndex < point.beats.length; beatIndex++) {
-            const beat = point.beats[beatIndex];
-            if (!beat || beat.kind !== "do") continue;
+          for (let ordinal = 0; doBeatAt(point, ordinal) !== -1; ordinal++) {
+            const beat = point.beats[doBeatAt(point, ordinal)];
+            if (!beat) break;
             if (recap.signIn) {
-              recap.failures.push({ pointIndex, beatIndex, message: `${signInWords(recap.signIn)} earlier in the show, so this step was not recorded` });
+              recap.failures.push({ pointIndex, beatIndex: doBeatAt(point, ordinal), message: `${signInWords(recap.signIn)} earlier in the show, so this step was not recorded` });
               continue;
             }
             await context.note(`Point ${pointIndex + 1} of ${presentation.points.length}: ${beat.text}`);
             try {
-              recap.snapshots.push(await recorder.run(pointIndex, beatIndex, beat, shown));
+              const taken = await recorder.run(pointIndex, doBeatAt(point, ordinal), beat, shown);
+              recap.snapshots.push({ ...taken, beatIndex: doBeatAt(point, ordinal) });
             } catch (error) {
               const login = error instanceof StepError && !(error instanceof SignInNeeded) ? await recorder.loginPage() : null;
               if (error instanceof SignInNeeded) recap.signIn = error.signIn;
               else if (login && !login.form) recap.signIn = { provider: null, page: login.page };
               else if (error instanceof StepError && repairs < MAX_REPAIRS_PER_POINT) {
                 repairs++;
+                if (runtime.progress.awaitsVisual(pointIndex)) {
+                  await context.note(`Point ${pointIndex + 1}: "${beat.text}" did not work. Waiting for the visual of this point before asking the copy to fix it`);
+                  await runtime.progress.whenDrawn(pointIndex);
+                }
                 const fixed = await repair(context, pointIndex + 1, point.title, beat, error);
                 if (fixed) {
-                  const removed = repairBeats(point, beatIndex, fixed);
+                  const removed = repairBeats(point, doBeatAt(point, ordinal), fixed);
                   for (const taken of [...recap.snapshots, ...recap.failures]) {
                     if (taken.pointIndex === pointIndex) taken.beatIndex = shiftedIndex(taken.beatIndex, removed);
                   }
-                  beatIndex = shiftedIndex(beatIndex, removed) - 1;
+                  await runtime.progress.publish();
+                  ordinal--;
                   continue;
                 }
               }
               if (!recap.signIn && login) recap.signIn = { provider: null, page: login.page };
               const message = error instanceof Error ? error.message : String(error);
-              recap.failures.push({ pointIndex, beatIndex, message: recap.signIn && !(error instanceof SignInNeeded) ? `${signInWords(recap.signIn)}, so this step could not be recorded` : message });
+              recap.failures.push({ pointIndex, beatIndex: doBeatAt(point, ordinal), message: recap.signIn && !(error instanceof SignInNeeded) ? `${signInWords(recap.signIn)}, so this step could not be recorded` : message });
             }
           }
+          runtime.progress.pointRecorded(pointIndex);
+          await runtime.progress.publish();
         }
       } finally {
         await recorder.close();
       }
     }
 
-    recap.timeline = buildTimeline(presentation, recap.snapshots, recap.failures, [], SHOW_PACE);
     const failed = recap.failures.length > 0 ? `, ${recap.failures.length} steps could not be shown` : "";
     await context.note(`${recap.snapshots.length} snapshots${failed}${recap.signIn ? `. ${signInNote(recap.signIn)}` : signedIn}`);
   },

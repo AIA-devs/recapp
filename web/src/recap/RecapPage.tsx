@@ -111,7 +111,7 @@ export function RecapPage({ id }: { id: string }) {
   const status = RECAP_STATUS[recap.status] ?? RECAP_STATUS.preparing;
 
   return (
-    <ShowProvider recap={playable?.recap ?? null}>
+    <ShowProvider recap={playable?.recap ?? null} preparing={recap.status === "preparing"}>
       <ReturnProvider recapId={recap.id} live={hasLivePage(playable?.recap ?? null)}>
         <LiveProvider recap={playable?.recap ?? null}>
           <ConversationProvider recap={recap}>

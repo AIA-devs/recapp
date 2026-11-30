@@ -166,6 +166,7 @@ ${languageRule(language)}`;
 
 export const script: Stage = {
   name: "script",
+  after: ["brief", "choice"],
 
   async run(context) {
     const { recap, adapter } = context;
@@ -182,6 +183,7 @@ export const script: Stage = {
     const dropped = showMode(recap.brief?.run) === "diagrams" ? withoutBrowserBeats(show) : 0;
     if (show.points.length === 0) throw new Error("The copy returned a show with no points");
     recap.presentation = show;
+    context.runtime.progress.showWritten();
     const beats = show.points.reduce((total, point) => total + point.beats.length, 0);
     const removed = dropped > 0 ? `, ${dropped} browser steps left out because there is nothing to open` : "";
     const asked = show.points.filter((point) => point.template !== "").length;

@@ -43,6 +43,12 @@ export function stageName(name: string): string {
   return STAGE_NAMES[name] ?? name.charAt(0).toUpperCase() + name.slice(1);
 }
 
+export function stagesLabel(numbers: number[]): string {
+  const [only] = numbers;
+  if (numbers.length <= 1) return `Stage ${only ?? 1}`;
+  return `Stages ${numbers.slice(0, -1).join(", ")} and ${numbers[numbers.length - 1]}`;
+}
+
 export function clock(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const seconds = total % 60;

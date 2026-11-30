@@ -6,7 +6,7 @@ import { scopeLabel, type BriefItem, type Recap } from "../recap.js";
 import { earlierPart, prompt as briefPrompt } from "./brief.js";
 import { choiceStage, ChoiceRefused, choose, defaultTicks, earlierItems, earlierRecap, firstAfter, viewed, type ChoiceTiming } from "./choice.js";
 import type { StageContext } from "./index.js";
-import { stages } from "./index.js";
+import { runtimeFor, stages } from "./index.js";
 import { prompt as showPrompt } from "./script.js";
 
 function item(request: string, sourceMessages: number[]): BriefItem {
@@ -30,7 +30,7 @@ function recapOf(items: BriefItem[]): Recap {
 const ITEMS = [item("Add voting", [1]), item("Top idea badge", [2]), item("Limit posting", [3])];
 
 function context(recap: Recap, notes: string[] = []): StageContext {
-  return { recap, adapter: {} as AgentAdapter, runtime: { dir: "/tmp", app: null }, note: async (text) => void notes.push(text) };
+  return { recap, adapter: {} as AgentAdapter, runtime: runtimeFor(recap, "/tmp"), note: async (text) => void notes.push(text) };
 }
 
 const QUICK: ChoiceTiming = { waitMs: 5_000, awayMs: 5_000, checkMs: 5 };

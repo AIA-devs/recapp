@@ -54,7 +54,7 @@ and open a new shell. `/recapp` works without it.
 1. In the Claude Code thread you want to look back on, type `/recapp`.
 2. Open the link the agent gives you, such as `http://localhost:4821/r/1a2b3c4d`.
 3. The page shows the preparation as it goes. A normal thread takes a couple of minutes; a long night of work can take ten or more.
-4. Press play.
+4. Press play. The show can be played as soon as its first point is ready, while the rest is still being prepared.
 
 Write something after `/recapp` to recap only part of the thread:
 
