@@ -5,7 +5,7 @@ This file is read by the model. The generation code puts each section into the p
 ## Choosing visuals
 
 - Start from the person's request. Each visual answers one question the person would ask about this work: "How does a login work now?", "Why were some orders charged twice, and what stops it now?", "What happens to the rows that already exist?".
-- Most work needs one or two visuals. Use three or four only when the work has separate parts that each need their own picture, such as a new background job and a data migration.
+- Every part of the story that has nothing to click gets a picture: a stretch of narration over a blank stage loses the viewer. Work with one mechanism needs one or two visuals; work that fixes several mechanisms gets one visual per mechanism, each showing that mechanism, and a summary at the end if it helps. One table that lists five mechanisms is not a picture of any of them.
 - The first visual answers the request directly. Supporting visuals come after it.
 - Show behaviour, not a file list: what runs, what calls what, what travels, what data changes.
 - Pick the template by the question, not by the kind of code:
@@ -42,7 +42,16 @@ This file is read by the model. The generation code puts each section into the p
   - A `checklist` is the exception at the end of a request with several parts. It is the last visual, after one that shows how the work behaves; the first only when the person asks what was done.
   - A `code` visual may show a test in a pane of its own when the context says the test ran.
 - Read the agent's report for caveats: what was not tested, a tradeoff, a limit, a second fix made on the way, a change of behaviour for existing users. Each one goes into the `mustShow` of a visual or is named in `skipped`. None is dropped silently.
-- Each visual tells a short story of four to eight beats. A beat is one idea the narrator says while the picture shows it.
+- Each visual tells a short story of four to eight beats. A beat is one idea the narrator says while the picture shows it. An algorithm may take up to twenty beats, one per iteration or meaningful group of iterations.
+- Algorithms and math get pictures of the algorithm and the math themselves, not boxes about them:
+  - Show the state the algorithm keeps, not the components that run it. For a walk over a graph that is the graph, the current node, the queue or frontier, the visited set and the value written at each node; for a cache the slots; for a retry the attempts on a time axis; for a threshold the value against the thresholds over iterations.
+  - One step is one iteration, or one meaningful group of iterations. Up to sixteen nodes and twenty steps, with the camera keeping it readable.
+  - When a fix changes an algorithm, play the old behaviour and then the new one on the same picture, with the same ids, so that only the difference moves: chapters "Before" and "After".
+  - Math is a derivation revealed term by term: the formula, then each value substituted at the beat that says it, then the result, with units. A conversion between two scales, such as seconds and blocks, is two aligned scales.
+  - A counterfactual, "without that rule, thousands of rows would drop to zero", is drawn as a faded or dashed version of the bad outcome beside the real one, and removed at the next step.
+  - Drill-down follows the narration: when it moves from the whole to one part, the camera goes into that part and opens it; when it comes back, the part closes.
+- Every number the narration says is on the picture at the beat that says it: a badge, a cell, a callout, a value on an axis.
+- Numbers, ids, addresses and file or symbol names come from the context: the thread, the code, the commits. Never invent a production number. When the picture needs example data the context does not have, such as a small graph to show how a walk works, the visual is marked illustrative, the made-up part is labelled as an example, and the narration does not present it as measured. What the agent did not verify keeps its caveat on the picture.
 
 ### Good and bad plans
 
