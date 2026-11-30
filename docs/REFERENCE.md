@@ -7,7 +7,7 @@ Everything about how RECAPP works, in detail: what the player does, voice, confi
 You need Node 20 or newer and Claude Code. RECAPP is not on npm yet, so it is installed from this repository:
 
 ```sh
-git clone https://github.com/akireev13/recapp.git
+git clone https://github.com/AIA-devs/recapp.git
 cd recapp
 npm install
 npx playwright install --with-deps chromium
