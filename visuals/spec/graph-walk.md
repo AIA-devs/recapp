@@ -595,7 +595,7 @@ W(3): Q = [http, json, colors]. `visit` takes `http`. `http` is the `from` of `h
 
 SPEC 0.32 took in what this file asked for: objects that open, an edge included (SPEC section 5, "Objects with `inside`"; 3.10 point 3), a template's own recommendation of up to 20 steps for an algorithm (3.9), `illustrative` for every scene (SPEC sections 4, 10 and 13), the common ghost (3.11), and `anatomy` and `formula` as insides (SPEC section 14). One request is still open:
 
-- **R5. A mover whose life is one move.** 3.10 point 7 says a mover stays in the picture between its actions. Say that a mover may also come in at the start of its move and leave at its end, as the refused value of a race does (section 8.1).
+- **R5. A mover whose life is one move.** Granted in SPEC 3.10 point 7.
 
 ## 17. What this file adds under SPEC 3.10
 
