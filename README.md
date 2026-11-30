@@ -62,6 +62,8 @@ Write something after `/recapp` to recap only part of the thread:
 - `/recapp run https://github.com/you/app/pull/12 the new popover` does the same, but starts the product from that pull request's code: RECAPP checks it out into a folder of its own, so your checkout is not touched. Only one link can have `run` in front of it.
 - `/recapp only the microphone popover` covers only that feature or part of the work.
 
+The show is as long as the work: a one-line change takes well under a minute. `/recapp short` keeps any recap to about a minute, and `/recapp full` goes through every request, decision and check.
+
 Work with nothing to click, such as logic or an algorithm, is explained with diagrams, and nothing is started.
 
 | Key | Does |

@@ -35,10 +35,19 @@ export interface Brief {
   risks: string[];
 }
 
+export type RecapLength = "short" | "full";
+
+export const RECAP_LENGTHS: readonly RecapLength[] = ["short", "full"];
+
+export function recapLength(value: unknown): RecapLength | null {
+  return RECAP_LENGTHS.find((length) => length === value) ?? null;
+}
+
 export interface RecapOptions {
   model: string | null;
   language: string | null;
   reset: boolean;
+  length?: RecapLength;
 }
 
 export interface Product {

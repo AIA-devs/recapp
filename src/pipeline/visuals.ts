@@ -1,5 +1,5 @@
 import { SHOW_SCHEMA, type ShowAnswer } from "../presentation.js";
-import { applyFill, fillNote, fillVisuals, selectWanted } from "../visuals/fill.js";
+import { applyFill, fillNote, fillVisuals, maxVisuals, selectWanted } from "../visuals/fill.js";
 import { openLibrary, type Library } from "../visuals/library.js";
 import type { Stage } from "./index.js";
 
@@ -33,7 +33,7 @@ export const visuals: Stage = {
     }
     const copyId = recap.copyId;
     if (!copyId) throw new Error("There is no copy of the thread to draw the visuals");
-    const { wanted, skipped } = selectWanted(presentation, library.templates);
+    const { wanted, skipped } = selectWanted(presentation, library.templates, maxVisuals(recap.options.length));
     if (wanted.length === 0) {
       await context.note(fillNote({ filled: [], dropped: [], asks: 0, error: null }, skipped, 0));
       return;
@@ -44,6 +44,7 @@ export const visuals: Stage = {
       library,
       wanted,
       language: recap.options.language,
+      length: recap.options.length ?? null,
       ask: async (prompt) =>
         (
           await adapter.ask<ShowAnswer>(recap.session, prompt, SHOW_SCHEMA, {

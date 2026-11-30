@@ -4,9 +4,19 @@ import { CHAT_PHASES, type Beat, type ChatPhase, type Point, type PointScene, ty
 import { turnFrom } from "../turns.js";
 import type { CatalogEntry, Issue, Library } from "./library.js";
 import { keptStaged } from "../staged.js";
+import type { RecapLength } from "../recap.js";
 
 export const MAX_REPAIRS = 2;
 export const MAX_VISUALS = 3;
+export const SHORT_VISUALS = 1;
+
+export function maxVisuals(length: RecapLength | null | undefined): number {
+  return length === "short" ? SHORT_VISUALS : MAX_VISUALS;
+}
+
+export function stepRule(length: RecapLength | null | undefined): string {
+  return length === "short" ? "two or three steps" : "as many steps as the change has parts worth seeing move, two or three for a small one and up to seven for a large one";
+}
 
 export type AskCopy = (prompt: string) => Promise<ShowAnswer>;
 
@@ -50,6 +60,7 @@ export interface FillOptions {
   library: Library;
   wanted: Wanted[];
   language: string | null;
+  length?: RecapLength | null;
   onRepair?(points: number[], round: number): Promise<void>;
 }
 
@@ -69,7 +80,7 @@ export function templateList(templates: CatalogEntry[]): string {
   return templates.map((entry) => `- ${entry.name}: ${oneLine(entry.summary)}`).join("\n");
 }
 
-export function selectWanted(presentation: Presentation, templates: CatalogEntry[]): { wanted: Wanted[]; skipped: Skipped[] } {
+export function selectWanted(presentation: Presentation, templates: CatalogEntry[], most = MAX_VISUALS): { wanted: Wanted[]; skipped: Skipped[] } {
   const known = new Set(templates.map((entry) => entry.name));
   const wanted: Wanted[] = [];
   const skipped: Skipped[] = [];
@@ -77,7 +88,7 @@ export function selectWanted(presentation: Presentation, templates: CatalogEntry
     const template = (point.template ?? "").trim();
     if (template === "") return;
     if (!known.has(template)) skipped.push({ pointIndex, template, reason: `there is no template "${template}"` });
-    else if (point.ask === undefined && wanted.filter((entry) => entry.point.ask === undefined).length >= MAX_VISUALS) skipped.push({ pointIndex, template, reason: `the show already has ${MAX_VISUALS} visuals` });
+    else if (point.ask === undefined && wanted.filter((entry) => entry.point.ask === undefined).length >= most) skipped.push({ pointIndex, template, reason: `the show already has ${most === 1 ? "1 visual" : `${most} visuals`}` });
     else wanted.push({ pointIndex, point, template });
   });
   return { wanted, skipped };
@@ -94,7 +105,7 @@ function pointBlock(wanted: Wanted): string {
   return `<point number="${wanted.pointIndex + 1}" template="${wanted.template}" title="${oneLine(wanted.point.title).replace(/"/g, "'")}">\n${beats}\n</point>`;
 }
 
-export function fillPrompt(wanted: Wanted[], files: Map<string, string>, language: string | null): string {
+export function fillPrompt(wanted: Wanted[], files: Map<string, string>, language: string | null, length: RecapLength | null = null): string {
   const templates = [...files.entries()].map(([name, file]) => `<template name="${name}">\n${file.trim()}\n</template>`).join("\n\n");
   return `Now fill in the animated visuals you asked for. RECAPP plays one step of each at its "show" beats, on the whole stage: from a "show" beat until the next "do" beat the visual takes the place of the page.
 
@@ -115,7 +126,7 @@ Answer with "points" as an empty list and one entry in "visuals" for each of the
 
 What makes a good visual:
 - It shows the real thing this work built or changed. Name the parts as they are in the code, such as the route, the function and the file where data is kept, and give "ref" with the file for the parts you can point to. Mark what this work added or changed with "change".
-- It is small enough to read at a glance: three to eight nodes, labels of at most 28 characters, packet labels of at most 18, three to seven steps.
+- It is small enough to read at a glance: three to eight nodes, labels of at most 28 characters, packet labels of at most 18, ${stepRule(length)}.
 - Each step shows one change worth seeing: a request that travels along the edges ("send", with "tone" "response" for an answer and "error" for a refusal), a status or a badge that changes ("set"), what to look at ("focus"), or a short note pinned to an object ("callout").
 - Steps carry no "say": what you say goes into the show beats and the say beats, which are spoken, together with the rest of the show, within ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters.
 - Every id a step names exists in "data". "focus", "pulse", "callout", "camera" and "send" name only objects that are visible at that step.
@@ -295,6 +306,7 @@ function message(error: unknown): string {
 
 export async function fillVisuals(options: FillOptions): Promise<FillResult> {
   const { ask, library, language } = options;
+  const length = options.length ?? null;
   const files = new Map<string, string>();
   const dropped: Dropped[] = [];
   const attempts: Attempt[] = [];
@@ -311,7 +323,7 @@ export async function fillVisuals(options: FillOptions): Promise<FillResult> {
   if (attempts.length > 0) {
     try {
       asks++;
-      absorb(await ask(fillPrompt(attempts.map((attempt) => attempt.wanted), files, language)), attempts, library);
+      absorb(await ask(fillPrompt(attempts.map((attempt) => attempt.wanted), files, language, length)), attempts, library);
       for (let round = 1; round <= MAX_REPAIRS; round++) {
         const failing = attempts.filter((attempt) => attempt.issues.length > 0);
         if (failing.length === 0) break;

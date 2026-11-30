@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Beat, Presentation } from "../presentation.js";
 import type { Brief } from "../recap.js";
 import { languageRule } from "./language.js";
-import { prompt, showMode, withoutBrowserBeats, writtenShow } from "./script.js";
+import { FULL, prompt, SHORT, showMode, SIZED, withoutBrowserBeats, writtenShow } from "./script.js";
 
 const run = (kind: Brief["run"]["kind"], url = "http://localhost:4870"): Brief["run"] => ({ kind, install: "", start: "npm start", url, portEnv: "PORT", reset: "", notes: "" });
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
@@ -44,10 +44,32 @@ test("asks for every action to be told in one short spoken sentence in the first
     assert.match(text, /Never a bare label such as "Type another phone"/);
     assert.match(text, /keep it under fifteen words/);
     assert.doesNotMatch(text, /a few words in "text" describing it for the caption/);
-    assert.match(text, /Keep it short: three to seven points/);
     assert.match(text, /Everything in say and do beats is spoken, at most 12,000 characters for the whole show/);
   }
   assert.doesNotMatch(prompt(null, run("library", "")), /Its "text" is said aloud while the action happens/);
+});
+
+test("sizes the show to the work, with no floor of points, unless a length was asked for", () => {
+  const templates = [{ name: "flow", summary: "Use for a system of services and what travels between them." }];
+  for (const kind of ["web_app", "api", "library"] as const) {
+    const sized = prompt(null, run(kind), null, templates);
+    assert.doesNotMatch(sized, /three to seven points|three to/);
+    assert.ok(sized.includes(SIZED));
+    assert.match(sized, /A small change, such as a word, a line, a label or one fix, is one point said in well under a minute, at most about 500 characters, with no visual/);
+    assert.match(sized, /never to a set number of points/);
+    assert.match(sized, /so that a small change has none and a larger piece of work one for each part worth drawing, at most 3 in the show/);
+    assert.doesNotMatch(sized, /They asked for a (short|full) recap/);
+    const short = prompt(null, run(kind), null, templates, "short");
+    assert.ok(short.includes(SHORT));
+    assert.ok(!short.includes(SIZED));
+    assert.match(short, /about a minute, at most about 1,000 characters, in one to three points, however large the work/);
+    assert.match(short, /at most 1 in the show/);
+    const full = prompt(null, run(kind), null, templates, "full");
+    assert.ok(full.includes(FULL));
+    assert.match(full, /every decision made without them and how each thing was checked, in up to seven points/);
+    assert.match(full, /at most 3 in the show/);
+  }
+  assert.match(prompt(null, run("library", "")), /For work that has nothing to click and takes more than a sentence or two to explain/);
 });
 
 test("leaves out browser steps when there is nothing to open", () => {

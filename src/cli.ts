@@ -9,12 +9,15 @@ import type { SessionRef } from "./agents/types.js";
 import { daemonPort, recappHome, VERSION } from "./config.js";
 import { focusScope, github, projectRemote, scopeLabel } from "./pr.js";
 import { resetAllowed, withoutSessionVars } from "./env.js";
+import { RECAP_LENGTHS, recapLength } from "./recap.js";
 
 const USAGE = `RECAPP ${VERSION}
 
 Usage:
-  recapp start [--focus <text>] [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset]
+  recapp start [--focus <text>] [--length short|full] [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset]
       Prepare a recap of an agent thread. Run it from inside the thread, or pass --session.
+      The show is as long as the work needs: a one-line change takes well under a minute. --length short keeps any recap to
+      about a minute, --length full goes through every request, decision and check.
       --focus narrows the recap to part of the thread, in the person's words. When the text holds GitHub pull request links
       (up to 5), the recap covers what they change, read from GitHub (GH_TOKEN, GITHUB_TOKEN or gh auth login for a private one),
       and the product starts from the project folder. "run <link>" starts it from that pull request's code instead.
@@ -87,9 +90,12 @@ async function start(args: string[]): Promise<void> {
       cwd: { type: "string" },
       model: { type: "string" },
       language: { type: "string" },
+      length: { type: "string" },
       reset: { type: "boolean", default: false },
     },
   });
+  const length = values.length === undefined ? null : recapLength(values.length);
+  if (values.length !== undefined && !length) fail(`--length takes ${RECAP_LENGTHS.join(" or ")}, not "${values.length}"`);
   const cwd = resolve(values.cwd ?? process.cwd());
   const detected = detectSession(process.env, cwd);
   const session: SessionRef | null = values.session
@@ -105,12 +111,13 @@ async function start(args: string[]): Promise<void> {
   const response = await fetch(localUrl("/api/recaps"), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ session, scope, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null, reset: resetAllowed(values.reset, process.env) }),
+    body: JSON.stringify({ session, scope, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null, length, reset: resetAllowed(values.reset, process.env) }),
   });
   const body = (await response.json()) as { url?: string; error?: string };
   if (!response.ok || !body.url) fail(`RECAPP could not start the recap: ${body.error ?? response.statusText}`);
   const label = scopeLabel(scope);
-  console.log(`RECAPP is preparing a recap of ${label ? `this thread, narrowed to ${label}` : "this thread"}.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
+  const kind = length ? `a ${length} recap` : "a recap";
+  console.log(`RECAPP is preparing ${kind} of ${label ? `this thread, narrowed to ${label}` : "this thread"}.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
 }
 
 async function skill(args: string[], remove: boolean): Promise<void> {

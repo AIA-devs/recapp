@@ -1,7 +1,7 @@
 import { SHOW_SCHEMA, type Beat, type Presentation, type ShowAnswer } from "../presentation.js";
-import type { Brief, RecapScope } from "../recap.js";
+import type { Brief, RecapLength, RecapScope } from "../recap.js";
 import { handsFrom } from "../turns.js";
-import { MAX_VISUALS, normalBeat, templateList } from "../visuals/fill.js";
+import { maxVisuals, normalBeat, templateList } from "../visuals/fill.js";
 import { openLibrary, type CatalogEntry } from "../visuals/library.js";
 import type { Stage } from "./index.js";
 import { languageRule } from "./language.js";
@@ -26,10 +26,11 @@ const DO = `- A "do" beat is one action in the browser. Its "text" is said aloud
   - action "press": "value" is the key, such as Enter.
   Leave the fields a beat does not use as empty strings.`;
 
-const DIAGRAMS = `For work that has nothing to click, such as server logic, data or infrastructure, set "visual" to a mermaid diagram of how it works with a one-line caption, and explain it with say beats. Otherwise set the visual kind to "none" with empty strings. Leave "template" as an empty string.`;
+const DIAGRAMS = `For work that has nothing to click and takes more than a sentence or two to explain, such as server logic, data or infrastructure, set "visual" to a mermaid diagram of how it works with a one-line caption, and explain it with say beats. Otherwise set the visual kind to "none" with empty strings. Leave "template" as an empty string.`;
 
-function animated(templates: CatalogEntry[]): string {
-  return `For work that has nothing to click, such as server logic, a limit or a check, stored data, or how a request travels through the system, RECAPP plays an animated visual. Give every point whose subject cannot be seen on a page a visual, and no other point, at most ${MAX_VISUALS} in the show: put the name of a template from this list in "template".
+function animated(templates: CatalogEntry[], length: RecapLength | null): string {
+  const most = maxVisuals(length);
+  return `For work that has nothing to click, such as server logic, a limit or a check, stored data, or how a request travels through the system, RECAPP plays an animated visual. Give a visual to a point whose subject cannot be seen on a page and takes more than a sentence or two to explain, and to no other point, so that a small change has none and a larger piece of work one for each part worth drawing, at most ${most} in the show: put the name of a template from this list in "template".
 
 <templates>
 ${templateList(templates)}
@@ -38,8 +39,8 @@ ${templateList(templates)}
 You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats, each with a short sentence said while it plays. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on every other point. For other work that has nothing to click and no template fits, also set "visual" to a mermaid diagram; otherwise set the visual kind to "none" with empty strings.`;
 }
 
-function screen(mode: ShowMode, run: Run | null | undefined, templates: CatalogEntry[]): string {
-  const visuals = templates.length > 0 ? animated(templates) : DIAGRAMS;
+function screen(mode: ShowMode, run: Run | null | undefined, templates: CatalogEntry[], length: RecapLength | null): string {
+  const visuals = templates.length > 0 ? animated(templates, length) : DIAGRAMS;
   const where = run ? `The brief says the product is of kind "${run.kind}"${run.url ? ` and runs at ${run.url}` : ""}.` : "There is no brief to say how the product runs.";
   if (mode === "browser") {
     return `${where} RECAPP starts it, and the "do" beats run in a real browser against it, so name the elements exactly as they are in the code, which you can read. Put the product on screen from the start: the first point opens it with a goto as its very first beat, or right after one short opening sentence. From then on the screen shows the product's latest state, so whenever a point talks about something that can be seen, show it instead of describing it over a still screen. Later points continue on the page the previous one left.
@@ -106,7 +107,22 @@ export function scopeShow(scope: RecapScope | null | undefined): string {
   return scope.prs.length > 0 ? PR_SHOW : FOCUS_SHOW;
 }
 
-export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = []): string {
+export const SIZED =
+  "Size the show to the work, never to a set number of points. It is spoken at about 1,000 characters a minute. A small change, such as a word, a line, a label or one fix, is one point said in well under a minute, at most about 500 characters, with no visual. A feature or a few related changes takes two to four points. Only a long piece of work with many requests takes more, up to seven. Within that, give each thing the time it is worth: what they can see on the screen needs a sentence, not an explanation, and a beat that does not earn its place goes.";
+
+export const SHORT =
+  "They asked for a short recap. Keep the whole show to about a minute, at most about 1,000 characters, in one to three points, however large the work, and shorter when the work is small. Say what they have now, what differs from what they asked and what is still open or unchecked, a sentence each, and leave out how it was built.";
+
+export const FULL =
+  "They asked for a full recap. Go through every thing they asked for, every decision made without them and how each thing was checked, in up to seven points, and take the time that needs. Do not stretch a small change to fill it: it stays a point or two.";
+
+export function sizeRule(length: RecapLength | null | undefined): string {
+  if (length === "short") return SHORT;
+  if (length === "full") return FULL;
+  return SIZED;
+}
+
+export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = [], length: RecapLength | null = null): string {
   const narrowed = scopeShow(scope);
   const mode = showMode(run);
   const intro =
@@ -116,11 +132,11 @@ export function prompt(language: string | null, run: Run | null | undefined, sco
   const opening = mode === "browser" ? "Open with where things stand, with the product already on screen: what works and what does not." : "Open with where things stand: what works and what does not.";
   return `Now prepare the show. ${intro} They can stop you at any point to ask a question.${narrowed ? `\n\n${narrowed}` : ""}
 
-Split it into points, the few places worth stopping at. Each point is a list of beats in the order they happen:
+Split it into points, the places worth stopping at, as few as the work needs. Each point is a list of beats in the order they happen:
 
 ${mode === "diagrams" ? `${SAY}\n  Every beat is a "say" beat: leave "action", "find", "role", "query" and "value" as empty strings.` : `${SAY}\n${DO}`}
 
-${screen(mode, run, templates)}
+${screen(mode, run, templates, length)}
 
 Set "step" to 0 on every beat and leave "visuals" as an empty list: both are for a later step.
 
@@ -128,8 +144,9 @@ How to tell it:
 - You did this work and you are showing it to them: speak as the one who built the product and knows it, never as if you were seeing it for the first time or only now finding out how it looks.
 - ${opening}
 - Then show each thing they asked for, as it behaves now. In "relatesTo", give the numbers of their messages that the point answers.
-- Show what was decided without them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".
-- Keep it short: three to seven points, and no beat that does not earn its place. Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
+- Show what was decided without them that matters to them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".
+- ${sizeRule(length)}
+- Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
 
 ${languageRule(language)}`;
 }
@@ -143,7 +160,7 @@ export const script: Stage = {
     await context.note("The copy is writing the show");
     const library = await openLibrary().catch(() => null);
     const templates = library?.templates ?? [];
-    const answer = await adapter.ask<ShowAnswer>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope ?? null, templates), SHOW_SCHEMA, {
+    const answer = await adapter.ask<ShowAnswer>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope ?? null, templates, recap.options.length ?? null), SHOW_SCHEMA, {
       copyId: recap.copyId,
       model: recap.options.model ?? undefined,
       signal: context.signal,
