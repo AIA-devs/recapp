@@ -137,9 +137,10 @@ test("a visual is repaired in the copy that drew it, while the other one is alre
     adapter.asked.filter((asked) => asked.fork).map((asked) => asked.copyId),
     ["copy", "copy"],
   );
+  const drewSecond = adapter.asked.findIndex((asked) => asked.fork && /<point number="2"/.test(asked.prompt));
   assert.deepEqual(
     adapter.asked.filter((asked) => !asked.fork).map((asked) => asked.copyId),
-    ["fork-1"],
+    [`fork-${drewSecond + 1}`],
     "the repair goes on in the copy that drew the visual",
   );
   assert.ok(recap.presentation?.points[1]?.scene);
