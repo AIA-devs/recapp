@@ -46,6 +46,10 @@
       "summary": "One composite object opened to its parts, each with an amount, a unit price, a value and a status, then the rule that combines them, evaluated with the values put in, the total beside the stored value, a threshold and the decision taken, with what would have happened otherwise shown as a ghost; also what opens inside a node or an edge of a graph. Not for rows compared column by column (table), a derivation without parts (formula), or components that call each other (flow)."
     },
     {
+      "name": "range",
+      "summary": "How much sits along a continuous range, as bars over bands of a numeric axis such as price ticks, response times or sizes, with a cursor at the current position, the two sides of it in two fills, the band at the cursor or the gap there, and a drain that sweeps one side into a result tile checked against another number within a tolerance. Not for bars over named categories (chart), one value per iteration against thresholds (threshold-rails), or items moving between containers (buckets)."
+    },
+    {
       "name": "formula",
       "summary": "A short derivation of one to four lines of math, revealed term by term: a formula with symbols, values put in at the sentence that says them, a result with its unit, and a wrong assumption struck through; also a narrow side panel beside another picture. Not for measured numbers before and after (chart), the parts of one object and the decision from their total (anatomy), or source lines (code)."
     }

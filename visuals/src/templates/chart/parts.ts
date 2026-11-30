@@ -266,7 +266,7 @@ export class TileView {
     return [this.status.cover((key) => (key === "idle" ? null : GLYPH_HALF.status(key)), x, y), this.mark.cover(GLYPH_HALF.mark, x, y), this.badge.cover(x, y)].filter((cover): cover is Cover => cover !== null);
   }
 
-  draw(f: ObjectFrame | undefined, tile: TileFrame | undefined, busyPhase: number): void {
+  draw(f: ObjectFrame | undefined, tile: TileFrame | undefined, busyPhase: number, quiet = 0): void {
     const opacity = f ? f.visible * dimOpacity(f) : 0;
     this.shown = opacity;
     setOpacity(this.root, opacity);
@@ -304,11 +304,12 @@ export class TileView {
     const bigMid = this.bigY + CHART_TEXT.big.line / 2;
     const offset = this.struck.width(tile.struck, BOX.bigGap);
     this.struck.draw(tile.struck, BOX.pad, bigMid, "start");
-    const width = this.number.draw(tile.number, BOX.pad + offset, bigMid, "start", 1, ink);
+    const numberInk = quiet > 0 ? midInk(Math.max(off, quiet)) : ink;
+    const width = this.number.draw(tile.number, BOX.pad + offset, bigMid, "start", 1, numberInk);
     if (this.unit) {
       setAttr(this.unit, "x", BOX.pad + offset + width + this.space);
       setAttr(this.unit, "y", bigMid + baselineOffset(CHART_TEXT.unit.size));
-      setAttr(this.unit, "style", ink === null ? null : `fill: ${ink}`);
+      setAttr(this.unit, "style", numberInk === null ? null : `fill: ${numberInk}`);
     }
     const fromMid = this.bigY + CHART_TEXT.big.line + 4 + BOX.pillHeight / 2;
     if (this.from) {
