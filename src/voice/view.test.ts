@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTIVITY_LABELS, conversationCaption, hintFor, NOT_CAUGHT, notedLine, initialVoice, listening, micBadge, micProblem, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, storedVoice, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
+import { ACTIVITY_LABELS, conversationCaption, hintFor, NOT_CAUGHT, notedLine, initialVoice, listening, micBadge, micProblem, micSign, NOTHING_HEARD, RESUME_AFTER_MS, serviceProblem, statusLine, storedVoice, voiceStep, type VoiceEffect, type VoiceEvent, type VoiceState } from "./view.js";
 
 function play(state: VoiceState, ...events: VoiceEvent[]): { state: VoiceState; effects: VoiceEffect[] } {
   const effects: VoiceEffect[] = [];
@@ -104,14 +104,74 @@ test("the show does not go on by itself when the copy moved the viewer or the an
   assert.equal(failed.state.phase, "idle");
 });
 
-test("words said while an earlier recording is still being written down are asked too", () => {
+test("words of a turn that later speech took over are not asked: only the latest turn becomes a question", () => {
   const { state } = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "speechStart" });
   assert.equal(state.turn, 2);
-  const stale = voiceStep(state, { type: "transcript", turn: 1, text: "The first question" });
-  assert.deepEqual(stale.effects, [{ type: "ask", turn: 1, text: "The first question" }]);
+  const stale = voiceStep(state, { type: "transcript", turn: 1, text: "Skywalker, have you lost your mind? He is the Sith Lord." });
+  assert.deepEqual(stale.effects, []);
   assert.equal(stale.state.phase, "hearing");
   assert.equal(stale.state.said, "");
-  assert.deepEqual(voiceStep(stale.state, { type: "asked", turn: 1, id: "q1" }).state.questionId, null);
+  const latest = play(stale.state, { type: "speechEnd" }, { type: "transcript", turn: 2, text: "I, I know what it's like." });
+  assert.deepEqual(latest.effects, [{ type: "transcribe", turn: 2 }, { type: "ask", turn: 2, text: "I, I know what it's like." }]);
+  assert.equal(latest.state.said, "I, I know what it's like.");
+  assert.equal(latest.state.held, "");
+});
+
+test("a film's lines one after another make one question, not a chain", () => {
+  const lines = ["Skywalker, have you lost your mind?", "He is the Sith Lord.", "I, I know what it's like."];
+  const events: VoiceEvent[] = [{ type: "speechStart" }, { type: "speechEnd" }];
+  for (let turn = 2; turn <= lines.length; turn++) events.push({ type: "speechStart" }, { type: "transcript", turn: turn - 1, text: lines[turn - 2] ?? "" }, { type: "speechEnd" });
+  events.push({ type: "transcript", turn: lines.length, text: lines[lines.length - 1] ?? "" });
+  const { effects } = play(ready(), ...events);
+  assert.deepEqual(
+    effects.filter((effect) => effect.type === "ask"),
+    [{ type: "ask", turn: 3, text: "I, I know what it's like." }],
+  );
+});
+
+test("when the speech that took over turns out to be nothing, the words before it are asked after all", () => {
+  const held = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "speechStart" }, { type: "transcript", turn: 1, text: "What does the reset clear?" }).state;
+  assert.equal(held.held, "What does the reset clear?");
+  for (const nothing of ["", "Hmm.", "(cough)"]) {
+    const step = play(held, { type: "speechEnd" }, { type: "transcript", turn: 2, text: nothing });
+    assert.deepEqual(step.effects, [{ type: "transcribe", turn: 2 }, { type: "ask", turn: 2, text: "What does the reset clear?" }]);
+    assert.equal(step.state.phase, "thinking");
+    assert.equal(step.state.said, "What does the reset clear?");
+    assert.equal(step.state.note, null);
+    assert.equal(step.state.held, "");
+  }
+  const short = voiceStep(held, { type: "speechDropped" });
+  assert.deepEqual(short.effects, [{ type: "ask", turn: 2, text: "What does the reset clear?" }]);
+  const command = play(held, { type: "speechEnd" }, { type: "transcript", turn: 2, text: "Go on" });
+  assert.deepEqual(command.effects, [{ type: "transcribe", turn: 2 }, { type: "goOn" }]);
+  assert.equal(command.state.held, "");
+  const failed = play(held, { type: "speechEnd" }, { type: "transcribeFailed", turn: 2, reason: "The voice service could not transcribe the recording" });
+  assert.equal(failed.state.held, "");
+  assert.deepEqual(failed.effects, [{ type: "transcribe", turn: 2 }]);
+});
+
+test("words of an older turn that arrive once the newer one was settled are dropped", () => {
+  const asked = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 2, text: "Why three votes?" }).state;
+  const late = voiceStep(asked, { type: "transcript", turn: 1, text: "What does the reset clear?" });
+  assert.deepEqual(late.effects, []);
+  assert.equal(late.state.held, "");
+  const settled = play(ready(), { type: "speechStart" }, { type: "speechEnd" }, { type: "speechStart" }, { type: "speechEnd" }, { type: "transcript", turn: 2, text: "" }).state;
+  assert.equal(settled.phase, "idle");
+  const after = voiceStep(settled, { type: "transcript", turn: 1, text: "What does the reset clear?" });
+  assert.deepEqual(after.effects, []);
+  assert.equal(after.state.phase, "idle");
+});
+
+test("a transcript of only filler sounds or sound tags asks nothing and lets the show go on", () => {
+  const transcribing = play(ready(), { type: "speechStart" }, { type: "speechEnd" }).state;
+  for (const text of ["Hmm.", "Uh-huh.", "(music)", "..."]) {
+    const step = voiceStep(transcribing, { type: "transcript", turn: 1, text });
+    assert.deepEqual(step.effects, [{ type: "backToShow", exact: true }], text);
+    assert.equal(step.state.note, NOTHING_HEARD);
+    assert.equal(step.state.said, "");
+    assert.equal(hintFor(transcribing, step.state), NOT_CAUGHT);
+  }
+  assert.deepEqual(voiceStep(transcribing, { type: "transcript", turn: 1, text: "Hmm, why three votes?" }).effects, [{ type: "ask", turn: 1, text: "Hmm, why three votes?" }]);
 });
 
 test("faults of transcribing and asking are shown and nothing is asked", () => {
@@ -288,6 +348,27 @@ test("the small microphone says in a word or two what is happening", () => {
   assert.deepEqual(micBadge(voiceStep(initialVoice(), { type: "service", service: "off" }).state), { text: "No voice", look: "off", problem: true });
   assert.equal(micBadge(initialVoice()).text, "Opening…");
   assert.equal(micBadge(idle, false).look, "off");
+});
+
+test("the microphone in the bar names its own state: listening, muted, or unavailable, each with its own look", () => {
+  const idle = ready();
+  assert.deepEqual(micSign(idle), { text: "Listening", look: "listening" });
+  const hearing = voiceStep(idle, { type: "speechStart" }).state;
+  assert.deepEqual(micSign(hearing), { text: "Listening", look: "listening" });
+  const thinking = play(hearing, { type: "speechEnd" }, { type: "transcript", turn: 1, text: "Why?" }).state;
+  assert.deepEqual(micSign(thinking), { text: "Listening", look: "listening" });
+  const muted = voiceStep(idle, { type: "mute", on: true }).state;
+  assert.deepEqual(micSign(muted), { text: "Muted", look: "muted" });
+  assert.deepEqual(micSign(voiceStep(muted, { type: "mic", mic: "starting" }).state), { text: "Muted", look: "muted" });
+  assert.deepEqual(micSign(initialVoice({ muted: true })), { text: "Muted", look: "muted" });
+  for (const mic of ["insecure", "unsupported", "denied", "missing", "failed"] as const) {
+    assert.deepEqual(micSign(voiceStep(idle, { type: "mic", mic }).state), { text: "No mic", look: "unavailable" }, mic);
+  }
+  assert.deepEqual(micSign(voiceStep(initialVoice(), { type: "service", service: "off" }).state), { text: "No voice", look: "unavailable" });
+  assert.deepEqual(micSign(voiceStep(initialVoice({ muted: true }), { type: "service", service: "unreachable" }).state), { text: "No voice", look: "unavailable" });
+  assert.deepEqual(micSign(initialVoice()), { text: "Opening…", look: "off" });
+  assert.deepEqual(micSign(voiceStep(idle, { type: "mic", mic: "blocked" }).state), { text: "Off", look: "off" });
+  assert.deepEqual(micSign(idle, false), { text: "Off", look: "off" });
 });
 
 test("while the copy uses a tool the label says what it is doing, from the start of the call", () => {

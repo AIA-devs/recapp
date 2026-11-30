@@ -82,7 +82,7 @@ echo "your-key" > ~/.recapp/elevenlabs.key
 chmod 600 ~/.recapp/elevenlabs.key
 ```
 
-Reload the page and talk. Every sentence is recorded once and kept, so playing a show again costs nothing. For a recap made before the key was there, `recapp narrate <id>` adds the voice.
+Reload the page and talk. The microphone in the player bar listens all the time and says so under it; click it to mute it. Every sentence is recorded once and kept, so playing a show again costs nothing. For a recap made before the key was there, `recapp narrate <id>` adds the voice.
 
 Without a key everything else still works: the show plays with subtitles and you type your questions.
 

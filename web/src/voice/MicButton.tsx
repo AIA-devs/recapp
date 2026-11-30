@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { waitingCount } from "../../../src/changes/list.js";
-import { micBadge, type MicBadge, type VoiceState } from "../../../src/voice/view.js";
+import { micBadge, micSign, type MicBadge, type MicSign, type VoiceState } from "../../../src/voice/view.js";
 import { useConversation } from "../ask/ConversationProvider";
 import { useChangesState } from "../changes/ChangesProvider";
 import { Icon } from "../Icon";
@@ -26,7 +26,7 @@ export function presenceOf(state: VoiceState | null, badge: MicBadge | null, hin
   const hinted = hint !== null && badge.text === hint;
   if (speaking && !badge.problem && !hinted) return { text: "Speaking", mood: "speaking", accent: false };
   if (badge.look === "listening") return { text: badge.text, mood: "listening", accent: false };
-  if (badge.look === "muted") return { text: "Idle", mood: "muted", accent: false };
+  if (badge.look === "muted") return { text: "Muted", mood: "muted", accent: false };
   return { text: badge.text, mood: badge.problem ? "muted" : "idle", accent: false };
 }
 
@@ -60,6 +60,7 @@ export function VoiceRow({ speaking, invite = false, micLabel = null, typing = t
   const real = voice && conversation && state ? micBadge(state, ready, voice.activity, voice.hint) : null;
   const staged = voice?.stagedWho ?? null;
   const badge = real && staged !== null && real.look === "hearing" ? { ...real, text: `Hearing ${staged}` } : real;
+  const sign = real && state ? micSign(state, ready) : null;
   const told = (voice?.bridgeView.line ?? null) !== null || (voice?.guideView.line ?? null) !== null;
   const shown = presenceOf(state, badge, voice?.hint ?? null, speaking || told);
   const guest = staged !== null && state !== null && state.phase !== "idle" && state.phase !== "answered" ? { text: state.phase === "answering" ? `Answering ${staged}` : `${staged} asks`, mood: state.phase === "answering" ? ("speaking" as const) : ("hearing" as const), accent: true } : null;
@@ -75,6 +76,7 @@ export function VoiceRow({ speaking, invite = false, micLabel = null, typing = t
       data-mic={state?.mic}
       data-service={state?.service}
       data-muted={state?.muted}
+      data-sign={sign?.look}
       data-turn={state?.turn}
       data-question={state?.questionId ?? ""}
       data-spoken={voice?.spoken.length}
@@ -89,7 +91,7 @@ export function VoiceRow({ speaking, invite = false, micLabel = null, typing = t
           {presence.text}
         </span>
       </div>
-      {badge && <MicButton badge={badge} />}
+      {badge && sign && <MicButton badge={badge} sign={sign} />}
       <div className="subtitle">{children}</div>
       {after}
       {badge && micLabel && (
@@ -186,7 +188,7 @@ export function useMicSwitch(): MicSwitch | null {
   };
 }
 
-function MicButton({ badge }: { badge: MicBadge }) {
+function MicButton({ badge, sign = null }: { badge: MicBadge; sign?: MicSign | null }) {
   const voice = useVoice();
   const conversation = useConversation();
   const ring = useRef<HTMLSpanElement>(null);
@@ -262,8 +264,8 @@ function MicButton({ badge }: { badge: MicBadge }) {
   };
   const off = badge.look !== "hearing" && (state.muted || badge.look === "off");
 
-  return (
-    <span className="mic-ring" ref={ring}>
+  const button = (
+    <span className="mic-ring" ref={sign ? undefined : ring}>
       <span className="mic-halo" aria-hidden="true" />
       <button
         type="button"
@@ -285,6 +287,15 @@ function MicButton({ badge }: { badge: MicBadge }) {
           <span className="mic-popover-advice">{trouble.advice}</span>
         </span>
       )}
+    </span>
+  );
+  if (!sign) return button;
+  return (
+    <span className="mic" data-sign={sign.look} ref={ring}>
+      {button}
+      <span className="mic-sign" data-testid="mic-sign" onMouseDown={keepFocus} onClick={onClick}>
+        {sign.text}
+      </span>
     </span>
   );
 }
