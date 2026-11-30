@@ -4,6 +4,7 @@ import type { Recap } from "../recap.js";
 import type { checkoutPullRequest } from "../worktree.js";
 import { app } from "./app.js";
 import { brief } from "./brief.js";
+import { choice } from "./choice.js";
 import { narration } from "./narration.js";
 import { script } from "./script.js";
 import { snapshots } from "./snapshots.js";
@@ -29,7 +30,7 @@ export interface Stage {
   run(context: StageContext): Promise<void>;
 }
 
-export const stages: Stage[] = [brief, script, visuals, app, snapshots, narration];
+export const stages: Stage[] = [brief, choice, script, visuals, app, snapshots, narration];
 
 export async function runPipeline(
   recap: Recap,

@@ -101,9 +101,22 @@ export const FOCUS_SHOW =
 export const PR_SHOW =
   "This show covers only the pull requests in the brief. Show what they change, as it behaves with the code the product runs from, and do not go through the rest of the thread.";
 
+export function itemsShow(scope: Extract<RecapScope, { kind: "items" }>): string {
+  const list = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
+  const before = scope.since ? ", which an earlier recap of this thread already showed" : "";
+  return `They chose what this show covers. Show only these items of the brief:
+${list(scope.kept)}
+
+Leave these out, even though they are in the brief${before}:
+${list(scope.left)}
+
+Do not show them or go through them: mention one only where what you show cannot be followed without it, and bring up decisions, questions and risks only where they belong to what you show.`;
+}
+
 export function scopeShow(scope: RecapScope | null | undefined): string {
   if (!scope) return "";
   if (scope.kind === "changes") return CHANGES_SHOW;
+  if (scope.kind === "items") return itemsShow(scope);
   return scope.prs.length > 0 ? PR_SHOW : FOCUS_SHOW;
 }
 
