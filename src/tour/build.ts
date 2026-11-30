@@ -97,6 +97,7 @@ async function build(): Promise<number> {
   const keep = before ? before.recapId : undefined;
   if (keep) await rm(store.dirFor(keep), { recursive: true, force: true });
   const recap = store.create(session, { model, language: tour.language, reset: false }, stages.map((stage) => stage.name), keep);
+  recap.workdir = ROOT;
   await store.save(recap);
   const seen = new Map<string, string>();
   await runPipeline(recap, tourAdapter(tour, copyId), store.dirFor(recap.id), async (updated) => {
