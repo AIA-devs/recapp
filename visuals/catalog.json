@@ -48,6 +48,10 @@
     {
       "name": "formula",
       "summary": "A short derivation of one to four lines of math, revealed term by term: a formula with symbols, values put in at the sentence that says them, a result with its unit, and a wrong assumption struck through; also a narrow side panel beside another picture. Not for measured numbers before and after (chart), the parts of one object and the decision from their total (anatomy), or source lines (code)."
+    },
+    {
+      "name": "ruler",
+      "summary": "Two parallel scales in different units, aligned by a rate, such as time and blocks, time and log lines, or seconds and frames: a window counted in one unit shown on the other, how it shrinks or grows when the rate changes, stored positions as pins, and the gap between two pins written in both units. Not for when things happen on one time axis and how long they take (timeline), or measured numbers compared before and after (chart)."
     }
   ]
 }

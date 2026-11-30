@@ -1,7 +1,5 @@
 # ruler
 
-Staged until the template is built (`visuals/spec/ruler.md`). Then it moves to `visuals/gen/guidance/ruler.md`, together with an entry for `ruler` in `visuals/gen/src/templates.ts`: the kit treats every `guidance/*.md` as a template it knows and names it in its prompts.
-
 ## Summary
 
 Two parallel scales in different units, aligned by a rate, such as time and blocks, time and log lines, or seconds and frames: a window counted in one unit shown on the other, how it shrinks or grows when the rate changes, stored positions as pins, and the gap between two pins written in both units. Not for when things happen on one time axis and how long they take (timeline), or measured numbers compared before and after (chart).

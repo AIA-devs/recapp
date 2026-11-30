@@ -3,7 +3,7 @@
   "id": "log-buffer",
   "template": "ruler",
   "title": "Thirty thousand log lines were one hour, not ten",
-  "summary": "The service keeps its last 30,000 log lines, ten hours at the usual rate. With verbose logging on, that is one hour, and the first error of an incident was gone. Keeping 360,000 lines covers twelve hours even at the verbose rate.",
+  "summary": "The service keeps its last 30,000 log lines, ten hours at the usual rate. With verbose logging that is one hour, and the first error of an incident was gone. Keeping 360,000 lines covers twelve hours.",
   "reference": {"id": "time", "label": "Time before the alert", "unit": "h", "subunit": {"unit": "min", "per": 60}, "from": -12, "to": 0},
   "derived": {"id": "lines", "label": "Log line number", "unit": "lines", "align": {"reference": 0, "derived": 1000000}},
   "rates": [

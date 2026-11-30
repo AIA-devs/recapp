@@ -3,7 +3,7 @@
   "id": "replay-window",
   "template": "ruler",
   "title": "A day counted in blocks is 2.4 hours on a fast chain",
-  "summary": "The replay window was set as 43,200 blocks, a day at two seconds per block. At 0.2 seconds per block it covers 2.4 hours, so a restart skipped the blocks between its saved cursor and the window. Counting the window in time closes the gap.",
+  "summary": "The replay window was 43,200 blocks, a day at 2 s per block. At 0.2 s per block it covers 2.4 hours, so a restart skipped the blocks between its saved cursor and the window. Counting in time fixes it.",
   "reference": {"id": "time", "label": "Time before the restart", "unit": "h", "subunit": {"unit": "min", "per": 60}, "from": -24, "to": 0, "tick": 6},
   "derived": {"id": "blocks", "label": "Block height", "unit": "blocks", "align": {"reference": 0, "derived": 62655732}, "note": "Block 62,655,732 was the head of the chain when the service restarted."},
   "rates": [
