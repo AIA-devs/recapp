@@ -15,7 +15,7 @@ const USAGE = `RECAPP ${VERSION}
 Usage:
   recapp start [--focus <text>] [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset]
       Prepare a recap of an agent thread. Run it from inside the thread, or pass --session.
-      --focus narrows the recap to part of the thread, in the person's words. When the text holds GitHub pull request links
+      --focus is the person's request for the recap, in their words: what to cover, how to show it, or both. When it holds GitHub pull request links
       (up to 5), the recap covers what they change, read from GitHub (GH_TOKEN, GITHUB_TOKEN or gh auth login for a private one),
       and the product starts from the project folder. "run <link>" starts it from that pull request's code instead.
       --reset lets RECAPP run the project's own data reset command before it shows the product.
@@ -110,7 +110,7 @@ async function start(args: string[]): Promise<void> {
   const body = (await response.json()) as { url?: string; error?: string };
   if (!response.ok || !body.url) fail(`RECAPP could not start the recap: ${body.error ?? response.statusText}`);
   const label = scopeLabel(scope);
-  console.log(`RECAPP is preparing a recap of ${label ? `this thread, narrowed to ${label}` : "this thread"}.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
+  console.log(`RECAPP is preparing a recap of ${label ? `this thread (${label})` : "this thread"}.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
 }
 
 async function skill(args: string[], remove: boolean): Promise<void> {

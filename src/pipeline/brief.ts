@@ -32,7 +32,7 @@ export function clipped(text: string, limit = SUMMARIZED_CHARACTERS): string {
 }
 
 export function fenced(text: string): string {
-  return text.replace(/<(\/?)(user_messages|focus|pull_request)/gi, "&lt;$1$2");
+  return text.replace(/<(\/?)(user_messages|focus|request|pull_request)/gi, "&lt;$1$2");
 }
 
 export function messageList(requests: UserRequest[], limit = SHOWN_CHARACTERS, budget = SUMMARIZED_BUDGET): string {
@@ -50,6 +50,18 @@ export function messageList(requests: UserRequest[], limit = SHOWN_CHARACTERS, b
 
 export const CHANGES_SCOPE =
   "This recap covers only the changes they asked for while watching an earlier recap of this thread, which you carried out at the end of this thread after they confirmed the list. The rest of the thread was recapped before, so leave it out: the items are these change requests, and the demo shows only what they changed.";
+
+export function requestPart(text: string): string {
+  return `When they started RECAPP they wrote what they want from this recap:
+
+<request>
+${fenced(text)}
+</request>
+
+Follow it in everything you make for this recap: what it covers, how it is told and shown, and how long it is. It may say what to cover, such as one feature, one part of the thread or a pull request, how to show it, such as without diagrams or pictures, without opening the product, shorter, in more detail or for someone new to the project, or both. What it asks wins over any default in these instructions. Where it says nothing about what to cover, cover the whole thread; where it says nothing about how to show it, show it the usual way. Where it could mean more than one thing, go by what it most likely means in this thread. Where something it asks cannot be done, do the nearest thing that can and say so in the summary.`;
+}
+
+export const NO_PRODUCT = 'If the request asks not to start, open or show the product, set run "kind" to "none" with empty "start" and "url".';
 
 export const FOCUS_RUN =
   'If nothing in what this recap covers can be seen in the product\'s pages, such as logic, a rule on the server, a data pipeline or an algorithm, set run "kind" to "none" with empty "start" and "url", even when the project has a web app: the show then explains it with diagrams and RECAPP does not start the product.';
@@ -82,27 +94,22 @@ export function runFromPullRequest(pr: PullRequest): string {
 }
 
 export function focusPart(scope: Extract<RecapScope, { kind: "focus" }>): string {
-  const words = `<focus>\n${fenced(scope.text)}\n</focus>`;
   const [only] = scope.prs;
   if (only) {
     const several = scope.prs.length > 1;
     const which = several ? `pull requests ${scope.prs.map((pr) => `#${pr.number}`).join(", ")}` : `pull request #${only.number}`;
     const run = runPullRequest(scope);
-    return `They asked for a recap of ${several ? "these pull requests" : "one pull request"}, not of the whole thread. When they started RECAPP they wrote:
+    return `${requestPart(scope.text)}
 
-${words}
-
-It covers ${which}. Cover only what ${several ? "they change" : "it changes"}: the items are the requests from this thread that ${several ? "they carry" : "it carries"} out, the decisions and risks are those inside ${several ? "them" : "it"}, and the demo shows only what ${several ? "they" : "it"} changed. The rest of the thread is context, for why things are the way they are: leave out work that is not in ${several ? "these pull requests" : "this pull request"}, even when it was done. If ${several ? "a pull request" : "the pull request"} holds something this thread never mentions, recap it too and say that it did not come from this thread. Where their words above narrow it further, follow them. The title names ${several ? "the pull requests" : "the pull request"}.
+The request links ${which}, so the recap is about ${several ? "them" : "it"}, not the whole thread. It covers ${which}. Cover only what ${several ? "they change" : "it changes"}: the items are the requests from this thread that ${several ? "they carry" : "it carries"} out, the decisions and risks are those inside ${several ? "them" : "it"}, and the demo shows only what ${several ? "they" : "it"} changed. The rest of the thread is context, for why things are the way they are: leave out work that is not in ${several ? "these pull requests" : "this pull request"}, even when it was done. If ${several ? "a pull request" : "the pull request"} holds something this thread never mentions, recap it too and say that it did not come from this thread. Where the request narrows it further, follow it. The title names ${several ? "the pull requests" : "the pull request"}.
 
 ${scope.prs.map(pullRequestBlock).join("\n\n")}
 
-${run ? runFromPullRequest(run) : RUN_FROM_PROJECT} ${FOCUS_RUN}`;
+${run ? runFromPullRequest(run) : RUN_FROM_PROJECT} ${NO_PRODUCT} ${FOCUS_RUN}`;
   }
-  return `They asked for a recap of only part of this thread, not of all of it. When they started RECAPP they wrote:
+  return `${requestPart(scope.text)}
 
-${words}
-
-Cover only that part: the items, decisions, demo scenes, questions and risks are about it, and the title and summary name it. Leave the rest of the thread out, even what was done. Where their words could mean more than one thing, go by what in this thread they most likely point at. If nothing in the thread matches them, say so plainly in the summary. ${FOCUS_RUN}`;
+Where it names a part of the thread to cover, cover only that part: the items, decisions, demo scenes, questions and risks are about it, and the title and summary name it. Leave the rest of the thread out, even what was done. If nothing in the thread matches the part it names, say so plainly in the summary. ${NO_PRODUCT} ${FOCUS_RUN}`;
 }
 
 export function prompt(requests: UserRequest[], language: string | null, scope: RecapScope | null = null): string {

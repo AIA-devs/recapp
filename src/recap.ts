@@ -81,7 +81,7 @@ export function scopeLabel(scope: RecapScope | null | undefined): string | null 
     const repos = new Set(scope.prs.map((pr) => `${pr.owner}/${pr.repo}`.toLowerCase()));
     return `Pull requests ${scope.prs.map((pr) => (repos.size > 1 ? `${pr.owner}/${pr.repo}#${pr.number}` : `#${pr.number}`)).join(", ")}`;
   }
-  return `Focus: ${scope.text}`;
+  return `Request: ${scope.text}`;
 }
 
 export function productDir(recap: Pick<Recap, "session" | "workdir">): string {

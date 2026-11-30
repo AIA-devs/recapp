@@ -3,6 +3,7 @@ import type { Brief, RecapScope } from "../recap.js";
 import { handsFrom } from "../turns.js";
 import { MAX_VISUALS, normalBeat, templateList } from "../visuals/fill.js";
 import { openLibrary, type CatalogEntry } from "../visuals/library.js";
+import { fenced } from "./brief.js";
 import type { Stage } from "./index.js";
 import { languageRule } from "./language.js";
 import { MAX_NARRATION_CHARACTERS } from "./narration.js";
@@ -94,8 +95,17 @@ export function writtenShow(answer: ShowAnswer): Presentation {
 
 export const CHANGES_SHOW = "This show covers only the changes in the brief, which they asked for while watching an earlier recap. Open the product where each change can be seen and show it as it is now. Do not go through the rest of the thread again.";
 
-export const FOCUS_SHOW =
-  "This show covers only what the brief covers: the part of the thread they asked to see, not the whole of it. Show that and nothing else, and do not go through the rest of the thread.";
+export const FOCUS_SHOW = "This show covers what the brief covers, and nothing of the thread that the brief leaves out.";
+
+export function requestShow(text: string): string {
+  return `They asked for this recap with these words, which the brief already followed:
+
+<request>
+${fenced(text)}
+</request>
+
+Follow them in the show too: what it covers, how it is told, whether it opens the product, whether it uses visuals or diagrams, and how long it is. What they ask wins over any default below, such as the number of points, putting the product on screen or adding a visual.`;
+}
 
 export const PR_SHOW =
   "This show covers only the pull requests in the brief. Show what they change, as it behaves with the code the product runs from, and do not go through the rest of the thread.";
@@ -103,7 +113,7 @@ export const PR_SHOW =
 export function scopeShow(scope: RecapScope | null | undefined): string {
   if (!scope) return "";
   if (scope.kind === "changes") return CHANGES_SHOW;
-  return scope.prs.length > 0 ? PR_SHOW : FOCUS_SHOW;
+  return `${scope.prs.length > 0 ? PR_SHOW : FOCUS_SHOW}\n\n${requestShow(scope.text)}`;
 }
 
 export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = []): string {

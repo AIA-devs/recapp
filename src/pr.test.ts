@@ -198,7 +198,7 @@ test("the RECAPP process takes a well-formed focus and refuses a malformed one",
 test("the label names the pull request or the focus, and nothing for the whole thread", () => {
   assert.equal(scopeLabel(null), null);
   assert.equal(scopeLabel({ kind: "changes", from: "x", requests: [] }), null);
-  assert.equal(scopeLabel({ kind: "focus", text: "the popover", prs: [], run: null }), "Focus: the popover");
+  assert.equal(scopeLabel({ kind: "focus", text: "the popover", prs: [], run: null }), "Request: the popover");
   assert.equal(scopeLabel({ kind: "focus", text: "x", prs: [samplePr()], run: null }), "Pull request #12: Green button");
   assert.equal(scopeLabel({ kind: "focus", text: "x", prs: [samplePr(), samplePr({ number: 13 })], run: null }), "Pull requests #12, #13");
   assert.equal(scopeLabel({ kind: "focus", text: "x", prs: [samplePr(), samplePr({ owner: "cli", repo: "cli", number: 12 })], run: null }), "Pull requests acme/shop#12, cli/cli#12");
