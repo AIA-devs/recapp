@@ -38,6 +38,7 @@ export type FrameEvent =
   | { kind: "ready"; page: FramePage }
   | { kind: "moved"; page: FramePage }
   | { kind: "leaving" }
+  | { kind: "outside"; url: string }
   | { kind: "typed"; key: string }
   | { kind: "viewer"; input: ViewerInput; press: ViewerPress | null }
   | { kind: "lost" };
@@ -303,6 +304,9 @@ export class FrameDriver {
       case "leaving":
         this.page = null;
         this.emit({ kind: "leaving" });
+        return;
+      case "outside":
+        this.emit({ kind: "outside", url: message.url });
         return;
       case "typed":
         this.emit({ kind: "typed", key: message.key });

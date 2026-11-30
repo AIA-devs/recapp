@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import { BEATS_SCHEMA, buildTimeline, SHOW_PACE, type Beat, type Point } from "../presentation.js";
-import { Recorder, StepError } from "../recorder.js";
+import { Recorder, SignInNeeded, StepError } from "../recorder.js";
+import { signInKey, signInSessions } from "../signin-store.js";
+import { shownOrigin, signInWords, type ProductSession, type SignIn } from "../signin.js";
 import { beatIssues } from "../visuals/fill.js";
 import type { Stage, StageContext } from "./index.js";
 
@@ -47,6 +49,10 @@ export function shiftedIndex(index: number, removed: number[]): number {
   return index - removed.filter((gone) => gone < index).length;
 }
 
+export function signInNote(signIn: SignIn): string {
+  return `${signInWords(signIn)}, so the steps behind it were not recorded. Sign in from the recap page, and RECAPP records the show again, signed in`;
+}
+
 export const snapshots: Stage = {
   name: "snapshots",
 
@@ -56,7 +62,9 @@ export const snapshots: Stage = {
     if (!presentation) throw new Error("There is no show to record");
     recap.snapshots = [];
     recap.failures = [];
+    recap.signIn = null;
     const app = runtime.app;
+    let signedIn = "";
 
     if (!app) {
       presentation.points.forEach((point, pointIndex) => {
@@ -65,18 +73,30 @@ export const snapshots: Stage = {
         });
       });
     } else {
-      const recorder = await Recorder.open(join(runtime.dir, "snapshots"), app.url, [recap.brief?.run.url ?? ""]);
+      const key = signInKey(recap);
+      const session: ProductSession | null = key === null ? null : await (context.sessions ?? signInSessions()).read(key);
+      const shown = session ? shownOrigin(session, app.url) : app.url;
+      const known = [recap.brief?.run.url ?? "", app.url];
+      if (session) signedIn = `, recorded with the sign-in kept on ${session.savedAt.slice(0, 16).replace("T", " ")} UTC`;
+      const recorder = await Recorder.open(join(runtime.dir, "snapshots"), shown, known, undefined, session ? { session, actualUrl: app.url } : null);
       try {
         for (const [pointIndex, point] of presentation.points.entries()) {
           let repairs = 0;
           for (let beatIndex = 0; beatIndex < point.beats.length; beatIndex++) {
             const beat = point.beats[beatIndex];
             if (!beat || beat.kind !== "do") continue;
+            if (recap.signIn) {
+              recap.failures.push({ pointIndex, beatIndex, message: `${signInWords(recap.signIn)} earlier in the show, so this step was not recorded` });
+              continue;
+            }
             await context.note(`Point ${pointIndex + 1} of ${presentation.points.length}: ${beat.text}`);
             try {
-              recap.snapshots.push(await recorder.run(pointIndex, beatIndex, beat, app.url));
+              recap.snapshots.push(await recorder.run(pointIndex, beatIndex, beat, shown));
             } catch (error) {
-              if (error instanceof StepError && repairs < MAX_REPAIRS_PER_POINT) {
+              const login = error instanceof StepError && !(error instanceof SignInNeeded) ? await recorder.loginPage() : null;
+              if (error instanceof SignInNeeded) recap.signIn = error.signIn;
+              else if (login && !login.form) recap.signIn = { provider: null, page: login.page };
+              else if (error instanceof StepError && repairs < MAX_REPAIRS_PER_POINT) {
                 repairs++;
                 const fixed = await repair(context, pointIndex + 1, point.title, beat, error);
                 if (fixed) {
@@ -88,7 +108,9 @@ export const snapshots: Stage = {
                   continue;
                 }
               }
-              recap.failures.push({ pointIndex, beatIndex, message: error instanceof Error ? error.message : String(error) });
+              if (!recap.signIn && login) recap.signIn = { provider: null, page: login.page };
+              const message = error instanceof Error ? error.message : String(error);
+              recap.failures.push({ pointIndex, beatIndex, message: recap.signIn && !(error instanceof SignInNeeded) ? `${signInWords(recap.signIn)}, so this step could not be recorded` : message });
             }
           }
         }
@@ -99,6 +121,6 @@ export const snapshots: Stage = {
 
     recap.timeline = buildTimeline(presentation, recap.snapshots, recap.failures, [], SHOW_PACE);
     const failed = recap.failures.length > 0 ? `, ${recap.failures.length} steps could not be shown` : "";
-    await context.note(`${recap.snapshots.length} snapshots${failed}`);
+    await context.note(`${recap.snapshots.length} snapshots${failed}${recap.signIn ? `. ${signInNote(recap.signIn)}` : signedIn}`);
   },
 };

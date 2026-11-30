@@ -2,6 +2,7 @@ import type { RecapBridge } from "./voice/bridge.js";
 import type { RecapGuide } from "./voice/guide.js";
 import type { SessionRef, UserRequest } from "./agents/types.js";
 import type { ClipWord, Failure, Presentation, Snapshot, Timeline } from "./presentation.js";
+import type { SignIn } from "./signin.js";
 
 export type StageStatus = "pending" | "running" | "done" | "failed";
 
@@ -148,6 +149,7 @@ export interface Recap {
   earlier?: EarlierRecap | null;
   choice?: Choice | null;
   workdir?: string | null;
+  signIn?: SignIn | null;
   narration?: Narration | null;
   bridge?: RecapBridge | null;
   guide?: RecapGuide | null;

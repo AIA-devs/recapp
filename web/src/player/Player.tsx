@@ -14,6 +14,7 @@ import { useQuestions } from "../ask/ConversationProvider";
 import { projectName } from "../format";
 import { useLive } from "../live/LiveProvider";
 import { LiveStage } from "../live/LiveStage";
+import { SignInBanner } from "../live/SignInBanner";
 import { VoiceRow } from "../voice/MicButton";
 import { useSaidWords, useVoice } from "../voice/VoiceProvider";
 import { Captions, type CaptionLine } from "./Captions";
@@ -277,6 +278,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
             {state.status !== "loading" && !ended && <TurnLayer hands={hands} onPage={layout === "browser"} />}
             {tag !== null && <StageTag text={tag} />}
+            <SignInBanner />
             <ShowWait show={controls.show} player={player} state={state} away={onLive} onDiagram={frame.layout === "diagram"} lifted={answers.length > 0} />
             {beatNow?.asked && !onLive && state.status === "playing" && dock === "hidden" && <AskedBubble text={beatNow.text} share={frame.progress} />}
             {beatNow?.card && !onLive && <ChangeCard text={beatNow.card} agent={chatIntro?.scene.agent ?? "the agent"} next={`Next: ${chatIntro?.scene.agent ?? "the agent"} makes it, and your next recap shows you the result.`} />}

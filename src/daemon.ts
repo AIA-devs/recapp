@@ -14,9 +14,9 @@ import { changeRoutes } from "./changes/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { appendLog, LOG_FILE, logLines } from "./debug/narration-log.js";
 import { daemonHost, daemonPort, embedOrigins, pageFramers, publicBaseUrl, recappHome, VERSION } from "./config.js";
-import { closeAllLive, registerLiveRoutes } from "./live/index.js";
+import { closeAllLive, registerLiveRoutes, sleepLive } from "./live/index.js";
 import { ChoiceRefused, choose, earlierRecap, viewed } from "./pipeline/choice.js";
-import { runPipeline, stages } from "./pipeline/index.js";
+import { RECORDING_STAGES, runPipeline, stages, startOver } from "./pipeline/index.js";
 import { narrationRoutes } from "./pipeline/narration-route.js";
 import { RECAP_LENGTHS, recapLength, type Recap, type RecapLength, type RecapOptions, type RecapScope, type RecapStatus, type RecapSummary, type RecapView } from "./recap.js";
 import { focusScopeFrom, scopeLabel } from "./pr.js";
@@ -285,6 +285,29 @@ export async function serve(): Promise<void> {
       if (url.searchParams.has("watching")) viewed(recap.id);
       const view: RecapView = { ...recap, status: overallStatus(recap, preparing.has(recap.id)) };
       return sendJson(res, 200, view);
+    }
+
+    const recordMatch = /^\/api\/recaps\/([a-f0-9]{8})\/record$/.exec(path);
+    if (method === "POST" && recordMatch) {
+      await readJson(req);
+      const recap = store.get(recordMatch[1] ?? "");
+      if (!recap) throw new HttpError(404, "No such recap");
+      const adapter = adapterFor(recap.session.agent);
+      if (!adapter) throw new HttpError(400, "Unknown agent");
+      if (preparing.has(recap.id)) throw new HttpError(409, "The recap is still being prepared");
+      if (!recap.presentation) throw new HttpError(409, "The recap has no show to record");
+      preparing.add(recap.id);
+      const controller = new AbortController();
+      pipelines.add(controller);
+      startOver(recap, RECORDING_STAGES);
+      await store.save(recap);
+      void sleepLive(recap.id)
+        .then(() => runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated), controller.signal, RECORDING_STAGES))
+        .finally(() => {
+          pipelines.delete(controller);
+          preparing.delete(recap.id);
+        });
+      return sendJson(res, 202, { id: recap.id });
     }
 
     if (await voice(req, res)) return;

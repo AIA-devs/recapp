@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright";
+import type { AgentAdapter } from "../agents/types.js";
+import type { Beat, Presentation } from "../presentation.js";
+import type { Recap } from "../recap.js";
+import { closeAllRecorders } from "../recorder.js";
+import { SessionStore, signInKey } from "../signin-store.js";
+import { RECORDING_STAGES, startOver } from "./index.js";
+import { signInNote, snapshots } from "./snapshots.js";
+
+const skip = (await chromium.launch({ headless: true }).then(
+  (found) => found.close().then(() => true),
+  () => false,
+))
+  ? false
+  : "the Playwright browser is not installed";
+
+const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
+const open = (value: string): Beat => ({ kind: "do", text: "I open the lockers", action: "goto", find: "", role: "", query: "", value });
+const press = (query: string): Beat => ({ kind: "do", text: `I press ${query}`, action: "click", find: "role", role: "button", query, value: "" });
+
+let product: Server;
+let origin = "";
+let dir = "";
+let asked = 0;
+
+const adapter = {
+  name: "test",
+  ask: async () => {
+    asked++;
+    throw new Error("The copy was asked to repair a step");
+  },
+} as unknown as AgentAdapter;
+
+function show(): Presentation {
+  const none = { kind: "none" as const, source: "", caption: "" };
+  return {
+    points: [
+      { title: "Assign", relatesTo: [], visual: none, beats: [say("The lockers."), open("/"), press("Assign"), press("Assign")] },
+      { title: "Again", relatesTo: [], visual: none, beats: [press("Assign"), say("Done.")] },
+    ],
+  };
+}
+
+function recapOf(): Recap {
+  return {
+    id: "0a1b2c3d",
+    createdAt: new Date().toISOString(),
+    session: { agent: "claude-code", sessionId: "test-session", cwd: dir },
+    options: { model: null, language: null, reset: false },
+    stages: ["brief", "script", "visuals", "app", "snapshots", "narration"].map((name) => ({ name, status: "done", note: "old", error: null, startedAt: "x", finishedAt: "y" })),
+    requests: [],
+    brief: { title: "Lockers", summary: "", items: [], decisions: [], run: { kind: "web_app", install: "", start: "node server.js", url: "http://localhost:3001", portEnv: "PORT", reset: "", notes: "" }, demo: [], questions: [], risks: [] },
+    copyId: "copy-1",
+    presentation: show(),
+    product: null,
+    snapshots: [],
+    failures: [],
+    timeline: null,
+  };
+}
+
+async function record(recap: Recap, sessions: SessionStore): Promise<string> {
+  let note = "";
+  await snapshots.run({
+    recap,
+    adapter,
+    sessions,
+    runtime: { dir: await mkdtemp(join(dir, "recap-")), app: { url: `${origin}/`, pid: 0, ownerChecked: true, exited: new Promise(() => {}), stop: async () => {} } },
+    note: async (text) => {
+      note = text;
+    },
+  });
+  return note;
+}
+
+before(async () => {
+  if (skip) return;
+  dir = await mkdtemp(join(tmpdir(), "recapp-signin-stage-"));
+  product = createServer((req, res) => {
+    res.setHeader("content-type", "text/html");
+    if (req.url === "/login") return void res.end(`<title>Sign in</title><h1>Sign in</h1><button onclick="location.assign('https://idp.invalid/auth?client_id=spa&redirect_uri=x')">Login</button>`);
+    res.end(`<title>Lockers</title><script>if (!sessionStorage.getItem("token")) location.replace("/login")</script><h1>Lockers</h1><p id="n">0</p><button onclick="n.textContent = Number(n.textContent) + 1">Assign</button>`);
+  });
+  await new Promise<void>((resolve) => product.listen(0, "127.0.0.1", resolve));
+  origin = `http://127.0.0.1:${(product.address() as AddressInfo).port}`;
+});
+
+after(async () => {
+  if (skip) return;
+  await closeAllRecorders();
+  product.closeAllConnections();
+  await new Promise((resolve) => product.close(resolve));
+  await rm(dir, { recursive: true, force: true });
+});
+
+test("a show that lands on the product's login page says so, records nothing behind it and does not ask for a repair", { skip }, async () => {
+  const recap = recapOf();
+  const note = await record(recap, new SessionStore(join(dir, "none")));
+  assert.deepEqual(recap.signIn, { provider: null, page: "/login" });
+  assert.equal(recap.snapshots.length, 1, "the page it opened is still recorded");
+  assert.deepEqual(
+    recap.failures.map((failure) => [failure.pointIndex, failure.beatIndex, failure.message]),
+    [
+      [0, 2, "The product asked for a sign-in on its page /login, so this step could not be recorded"],
+      [0, 3, "The product asked for a sign-in on its page /login earlier in the show, so this step was not recorded"],
+      [1, 0, "The product asked for a sign-in on its page /login earlier in the show, so this step was not recorded"],
+    ],
+  );
+  assert.equal(asked, 0);
+  assert.equal(note, `1 snapshots, 3 steps could not be shown. ${signInNote({ provider: null, page: "/login" })}`);
+  assert.match(note, /Sign in from the recap page, and RECAPP records the show again, signed in$/);
+});
+
+test("with a sign-in kept for the project the same show is recorded signed in, and the note says so", { skip }, async () => {
+  const recap = recapOf();
+  recap.signIn = { provider: null, page: "/login" };
+  const sessions = new SessionStore(join(dir, "kept"));
+  await sessions.write(signInKey(recap) ?? "", { origin: "http://localhost:3001", savedAt: "2026-11-30T10:00:00.000Z", cookies: {}, local: {}, session: { token: "t-1" } });
+  const note = await record(recap, sessions);
+  assert.equal(recap.signIn, null);
+  assert.deepEqual(recap.failures, []);
+  assert.deepEqual(
+    recap.snapshots.map((snapshot) => snapshot.url),
+    Array.from({ length: 4 }, () => "http://localhost:3001/"),
+  );
+  assert.equal(note, "4 snapshots, recorded with the sign-in kept on 2026-11-30 10:00 UTC");
+});
+
+test("recording again starts the product, the snapshots and the narration over and leaves the rest as it was", () => {
+  const recap = recapOf();
+  startOver(recap, RECORDING_STAGES);
+  assert.deepEqual(
+    recap.stages.map((stage) => [stage.name, stage.status, stage.note]),
+    [
+      ["brief", "done", "old"],
+      ["script", "done", "old"],
+      ["visuals", "done", "old"],
+      ["app", "pending", null],
+      ["snapshots", "pending", null],
+      ["narration", "pending", null],
+    ],
+  );
+});

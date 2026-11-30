@@ -1,6 +1,7 @@
 import type { Server } from "node:http";
 import type { EmbedStarter } from "../embed/index.js";
 import type { Beat } from "../presentation.js";
+import { signInSessions } from "../signin-store.js";
 import type { RecapStore } from "../store.js";
 import type { Gate } from "./access.js";
 import { attachLive } from "./routes.js";
@@ -33,14 +34,14 @@ class LiveSessions {
 
   hasPage(recapId: string): boolean {
     const recap = this.store.get(recapId);
-    return recap !== null && recap.snapshots.length > 0 && (recap.brief?.run.url ?? "") !== "";
+    return recap !== null && (recap.snapshots.length > 0 || Boolean(recap.signIn)) && (recap.brief?.run.url ?? "") !== "";
   }
 
   find(recapId: string): LiveSession | null {
     const known = this.sessions.get(recapId);
     if (known) return known;
     if (this.closed || !this.store.get(recapId)) return null;
-    const session = new LiveSession(this.store.dirFor(recapId), () => this.store.get(recapId), { idleMs: idleMs(), embed: this.embed });
+    const session = new LiveSession(this.store.dirFor(recapId), () => this.store.get(recapId), { idleMs: idleMs(), embed: this.embed, sessions: signInSessions() });
     this.sessions.set(recapId, session);
     return session;
   }
@@ -57,6 +58,10 @@ let detach: (() => void) | null = null;
 export function registerLiveRoutes(server: Server, store: RecapStore, gate: Gate, embed?: EmbedStarter): void {
   sessions = new LiveSessions(store, embed);
   detach = attachLive(server, sessions, gate);
+}
+
+export async function sleepLive(recapId: string): Promise<void> {
+  await sessions?.find(recapId)?.sleep();
 }
 
 export async function closeAllLive(): Promise<void> {

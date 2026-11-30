@@ -4,6 +4,8 @@ export const PROTOCOL = 1;
 export const DRIVER_PATH = "/__recapp/driver.js";
 export const ALIVE_PATH = "/__recapp/alive";
 export const STALLED_MARK = "data-recapp-stalled";
+export const OUTSIDE_MARK = "data-recapp-outside";
+export const AWAY_COOKIE = "recapp_away";
 export const DEFAULT_LIMIT_MS = 15_000;
 export const ACT_LIMIT_MS = 60_000;
 
@@ -162,6 +164,7 @@ export type DriverEvent =
   | ({ recapp: typeof PROTOCOL; event: "ready" } & Place)
   | ({ recapp: typeof PROTOCOL; event: "moved" } & Place)
   | { recapp: typeof PROTOCOL; event: "leaving" }
+  | { recapp: typeof PROTOCOL; event: "outside"; url: string }
   | { recapp: typeof PROTOCOL; event: "stalled"; url: string; reason: string }
   | { recapp: typeof PROTOCOL; event: "typed"; id: number; key: string }
   | { recapp: typeof PROTOCOL; event: "viewer"; input: ViewerInput; press?: ViewerPress };
@@ -204,6 +207,8 @@ export function isDriverEvent(value: unknown): value is DriverEvent {
       return text(value.url) && text(value.title);
     case "leaving":
       return true;
+    case "outside":
+      return text(value.url);
     case "stalled":
       return text(value.url) && text(value.reason);
     case "typed":

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import type { Beat } from "./presentation.js";
-import { ariaFileOf, closeAllRecorders, PageHung, Recorder, StepError } from "./recorder.js";
+import { ariaFileOf, closeAllRecorders, PageHung, Recorder, SignInNeeded, StepError } from "./recorder.js";
 
 test("what a snapshot's page contained is kept next to its picture", () => {
   assert.equal(ariaFileOf("0004.png"), "0004.aria.yml");
@@ -70,6 +70,13 @@ before(async () => {
       return res.end(
         `<title>Long</title><style>body{margin:0}.gap{height:1500px}button{display:block;height:40px}</style><div class="gap"></div><button onclick="const tiles = document.createElement('section'); tiles.id = 'tiles'; tiles.style.height = '120px'; tiles.textContent = 'Expired'; document.body.append(tiles)">Track</button><div style="height:20px"></div>`,
       );
+    }
+    if (req.url === "/login") {
+      return res.end(`<title>Sign in</title><h1>Sign in</h1><button onclick="location.assign('${elsewhere}/realms/acme/auth?client_id=spa&redirect_uri=http%3A%2F%2Fapp%2Fcallback&response_type=code')">Login</button>`);
+    }
+    if (req.url === "/account") return res.end(`<title>Account</title><label>Password <input type="password"></label>`);
+    if (req.url === "/whoami") {
+      return res.end(`<title>Who</title><p id="who"></p><script>document.getElementById("who").textContent = [sessionStorage.getItem("token"), localStorage.getItem("theme"), document.cookie, location.origin].join(" | ")</script>`);
     }
     res.end(`<title>Product</title><h1>Page ${req.url}</h1><a href="/second">Second</a> <a href="${elsewhere}/by-link">Leave</a> <a target="_blank" href="${elsewhere}/by-window">Elsewhere</a> <button onclick="for (;;) {}">Hang</button>`);
   });
@@ -207,4 +214,35 @@ test("when what changed does not fit in the view together, the change next to th
   await recorder.close();
   assert.ok(opened.scroll);
   assert.equal(opened.scroll.result, opened.scroll.landed, "the message under the button is in view, and the far panel does not pull the page up");
+});
+
+test("a step that sends the page to an identity provider says that the product asked for a sign-in there", { skip }, async () => {
+  const dir = await folder();
+  const recorder = await Recorder.open(dir, origin);
+  await recorder.run(0, 0, beat("Open the login page", "goto", { value: "/login" }), origin);
+  hits.length = 0;
+  await assert.rejects(recorder.run(0, 1, beat("Press Login", "click", { find: "role", role: "button", query: "Login" }), origin), (error: unknown) => {
+    assert.ok(error instanceof SignInNeeded);
+    assert.deepEqual(error.signIn, { provider: elsewhere, page: "/login" });
+    assert.equal(error.message, `The product asked for a sign-in at ${elsewhere}, so this step could not be recorded`);
+    return true;
+  });
+  assert.deepEqual(await recorder.loginPage(), { page: "/login", form: false });
+  await recorder.run(0, 1, beat("Open the account page", "goto", { value: "/account" }), origin);
+  assert.deepEqual(await recorder.loginPage(), { page: "/account", form: true });
+  await recorder.run(0, 2, beat("Open a page", "goto", { value: "/second" }), origin);
+  assert.equal(await recorder.loginPage(), null);
+  await recorder.close();
+  assert.deepEqual(hits, [], "nothing reached the identity provider");
+});
+
+test("with a kept sign-in the show is recorded signed in, at the address the person signed in at", { skip }, async () => {
+  const dir = await folder();
+  const signedInAt = "http://localhost:39991";
+  const session = { origin: signedInAt, savedAt: "2026-11-30T10:00:00.000Z", cookies: { sid: "abc" }, local: { theme: "dark" }, session: { token: "t-1" } };
+  const recorder = await Recorder.open(dir, signedInAt, [origin], undefined, { session, actualUrl: origin });
+  const opened = await recorder.run(0, 0, beat("Open the page that says who is signed in", "goto", { value: `${origin}/whoami` }), signedInAt);
+  await recorder.close();
+  assert.equal(opened.url, `${signedInAt}/whoami`);
+  assert.match(await readFile(join(dir, "0000.aria.yml"), "utf8"), /t-1 \| dark \| sid=abc \| http:\/\/localhost:39991/);
 });

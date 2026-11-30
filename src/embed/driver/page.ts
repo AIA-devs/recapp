@@ -1,5 +1,6 @@
 import type { Acted, Command, DriverEvent, FailureCode, Found, Limit, NativeList, Pace, ResultScroll, Seen, SerializedPage, Step, Target } from "../protocol.js";
 import type { aimScroll, changedSpan, eased, resultScroll, watchChanges } from "../../player/scroll.js";
+import type { PageSession, restoreSession } from "../../signin.js";
 
 export interface DriverConfig {
   protocol: number;
@@ -14,6 +15,14 @@ export interface DriverConfig {
   alivePath: string;
   aliveGapMs: number;
   leavingLimitMs: number;
+  session: PageSession | null;
+  sessionPath: string;
+  sessionMark: string;
+  sessionSyncMs: number;
+  signInMark: string;
+  signInSettleMs: number;
+  outsideMark: string;
+  awayCookie: string;
 }
 
 export interface DriverView {
@@ -22,6 +31,7 @@ export interface DriverView {
   watchChanges: typeof watchChanges;
   changedSpan: typeof changedSpan;
   eased: typeof eased;
+  restoreSession: typeof restoreSession;
 }
 
 export interface DriverHandle {
@@ -69,6 +79,41 @@ export function driver(config: DriverConfig, view: DriverView): void {
     opened.searchParams.delete(freshMark);
     history.replaceState(history.state, "", opened.pathname + opened.search + opened.hash);
   }
+
+  type SigningIn = "open" | "away" | "left" | "back" | "done";
+  let signingIn: SigningIn | null = null;
+  const signing = (state: SigningIn): void => {
+    signingIn = state;
+    try {
+      sessionStorage.setItem(config.signInMark, state);
+    } catch {}
+  };
+  if (!framed) {
+    try {
+      if (opened.searchParams.has(config.signInMark)) {
+        sessionStorage.setItem(config.signInMark, "open");
+        opened.searchParams.delete(config.signInMark);
+        history.replaceState(history.state, "", opened.pathname + opened.search + opened.hash);
+      }
+      signingIn = sessionStorage.getItem(config.signInMark) as SigningIn | null;
+    } catch {}
+  }
+  let redirected = false;
+  try {
+    redirected = document.cookie.split(";").some((part) => part.trim() === `${config.awayCookie}=1`);
+    if (redirected) document.cookie = `${config.awayCookie}=; Max-Age=0; Path=/`;
+  } catch {}
+  if (signingIn === "open" && redirected) signingIn = "away";
+  if (signingIn === "away") signing("back");
+  else if (signingIn === "left") {
+    const answered = opened.searchParams.has("state") || opened.searchParams.has("code") || opened.searchParams.has("SAMLResponse");
+    let elsewhere = false;
+    try {
+      elsewhere = document.referrer !== "" && new URL(document.referrer).origin !== location.origin;
+    } catch {}
+    signing(answered || elsewhere ? "back" : "open");
+  }
+  if (config.session !== null && signingIn === null) view.restoreSession(config.session, null, config.sessionMark);
 
   type Failure = { code: FailureCode; message: string };
   const fail = (code: FailureCode, message: string): Failure => ({ code, message });
@@ -119,10 +164,24 @@ export function driver(config: DriverConfig, view: DriverView): void {
   const navigation = (window as unknown as { navigation?: EventTarget }).navigation;
   if (navigation && typeof navigation.addEventListener === "function") {
     navigation.addEventListener("navigate", (event) => {
-      const about = event as Event & { destination?: { sameDocument?: boolean }; downloadRequest?: string | null; hashChange?: boolean };
-      if (about.destination?.sameDocument === false && !about.hashChange && (about.downloadRequest ?? null) === null) startsLeaving();
+      const about = event as Event & { destination?: { sameDocument?: boolean; url?: string }; downloadRequest?: string | null; hashChange?: boolean };
+      if (about.destination?.sameDocument !== false || about.hashChange || (about.downloadRequest ?? null) !== null) return;
+      const to = about.destination.url ?? "";
+      const leaves = /^https?:/i.test(to) && outside(to) !== null;
+      if (leaves && signingIn !== null) signing(signingIn === "done" ? "done" : "away");
+      if (leaves && framed) {
+        tell({ event: "outside", url: to.slice(0, 2000) });
+        if (event.cancelable) {
+          event.preventDefault();
+          return;
+        }
+      }
+      startsLeaving();
     });
   } else {
+    window.addEventListener("pagehide", () => {
+      if (signingIn === "open") signing("left");
+    });
     window.addEventListener("click", (event) => {
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (!(link instanceof HTMLAnchorElement) || link.target === "_blank" || link.hasAttribute("download")) return;
@@ -602,15 +661,29 @@ export function driver(config: DriverConfig, view: DriverView): void {
     return null;
   }
 
+  function toldOutside(address: string | null): void {
+    if (!framed || address === null) return;
+    try {
+      const to = new URL(address, document.baseURI);
+      if (/^https?:$/.test(to.protocol)) tell({ event: "outside", url: to.href.slice(0, 2000) });
+    } catch {}
+  }
+
   function staysInside(el: Element): void {
     const link = el.closest("a[href], area[href]");
     const where = link ? outside(link.getAttribute("href") ?? "") : null;
-    if (where) throw fail("outside-product", `The link leads to ${where}, which is outside the product, so it was not followed`);
+    if (where) {
+      toldOutside(link?.getAttribute("href") ?? null);
+      throw fail("outside-product", `The link leads to ${where}, which is outside the product, so it was not followed`);
+    }
     const button = el.closest("button, input[type=submit], input[type=image]");
     const submits = (button instanceof HTMLButtonElement && button.type === "submit") || (button instanceof HTMLInputElement && /^(submit|image)$/.test(button.type));
     const form = submits ? (button as HTMLButtonElement).form : null;
     const sentTo = form ? formLeads(form, button) : null;
-    if (sentTo) throw fail("outside-product", `The form sends what was typed to ${sentTo}, which is outside the product, so it was not sent`);
+    if (sentTo) {
+      toldOutside(button?.getAttribute("formaction") ?? form?.getAttribute("action") ?? null);
+      throw fail("outside-product", `The form sends what was typed to ${sentTo}, which is outside the product, so it was not sent`);
+    }
   }
 
   function click(el: Element): void {
@@ -1221,6 +1294,88 @@ export function driver(config: DriverConfig, view: DriverView): void {
   window.addEventListener("pagehide", () => tell({ event: "leaving" }));
   tell({ event: "leaving" });
 
+  const kept = (area: "localStorage" | "sessionStorage", only: string[] | null): Record<string, string> | null => {
+    const all: Record<string, string> = {};
+    try {
+      const storage = window[area];
+      const keys = only ?? Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? "");
+      for (const key of keys) {
+        const value = storage.getItem(key);
+        if (value === null) {
+          if (only !== null) return null;
+        } else if (key !== config.signInMark && key !== config.sessionMark) all[key] = value;
+      }
+    } catch {
+      return only === null ? all : null;
+    }
+    return all;
+  };
+  const sendSession = (body: object, last = false): Promise<boolean> => {
+    if (!nativeFetchForProbe) return Promise.resolve(false);
+    return nativeFetchForProbe(config.sessionPath, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", cache: "no-store", keepalive: last }).then(
+      (answer) => answer.ok,
+      () => false,
+    );
+  };
+
+  if (signingIn !== null) {
+    const say = (text: string): void => {
+      const bar = document.createElement("div");
+      bar.setAttribute("data-recapp-signin", "");
+      bar.setAttribute("role", "status");
+      bar.textContent = text;
+      bar.style.cssText =
+        "position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483647;padding:12px 16px;border:1px solid #2a2a2a;border-radius:8px;background:#111111;color:#ededed;font:500 14px/1.4 system-ui,sans-serif;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.4)";
+      (document.body ?? document.documentElement).append(bar);
+    };
+    const closed = "RECAPP has your sign-in. Close this window and go back to the recap.";
+    let finishing = false;
+    const finish = async (): Promise<void> => {
+      if (finishing || signingIn === "done") return;
+      finishing = true;
+      const sent = await sendSession({ local: kept("localStorage", null) ?? {}, session: kept("sessionStorage", null) ?? {}, cookie: document.cookie });
+      finishing = false;
+      if (!sent) return;
+      signing("done");
+      window.close();
+      setTimeout(() => say(closed), 600);
+    };
+    const settled = async (): Promise<void> => {
+      const began = performance.now();
+      while (/[?&](code|state|SAMLResponse)=/.test(location.search) && performance.now() - began < config.signInSettleMs) await sleep(100);
+      await sleep(300);
+      await quiet(config.signInSettleMs);
+      await sleep(400);
+      await quiet(config.signInSettleMs);
+      if (signingIn === "back") await finish();
+    };
+    if (signingIn === "done") window.addEventListener("load", () => say(closed));
+    else if (signingIn === "back" && !opened.searchParams.has("error")) {
+      if (document.readyState === "complete") void settled();
+      else window.addEventListener("load", () => void settled());
+    }
+    window.addEventListener("message", (event) => {
+      const asked = event.data as { recapp?: unknown; signIn?: unknown } | null;
+      if (event.origin === stageOrigin && asked !== null && typeof asked === "object" && asked.recapp === config.protocol && asked.signIn === "done") void finish();
+    });
+  } else if (config.session !== null) {
+    const names = { local: Object.keys(config.session.local), session: Object.keys(config.session.session) };
+    const read = (): string | null => {
+      const local = kept("localStorage", names.local);
+      const session = kept("sessionStorage", names.session);
+      return local && session ? JSON.stringify({ local, session }) : null;
+    };
+    let sent = read();
+    const renew = (last: boolean): void => {
+      const now = read();
+      if (now === null || now === sent) return;
+      sent = now;
+      void sendSession({ ...(JSON.parse(now) as object), cookie: document.cookie, update: true }, last);
+    };
+    setInterval(() => renew(false), config.sessionSyncMs);
+    window.addEventListener("pagehide", () => renew(true));
+  }
+
   let announced = false;
   const ready = (): void => {
     if (announced) return;
@@ -1240,6 +1395,8 @@ export function driver(config: DriverConfig, view: DriverView): void {
       setTimeout(probe, config.aliveGapMs);
       return;
     }
+    const went = document.documentElement.getAttribute(config.outsideMark);
+    if (went !== null) tell({ event: "outside", url: went });
     lastPlace = place().url;
     tell({ event: "ready", ...place() });
   };
