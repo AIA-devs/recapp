@@ -4,7 +4,7 @@ import { LIMITS } from "../../core/limits.js";
 import { StepMachine } from "../../core/machine.js";
 import type { CheckContext } from "../../core/template.js";
 import { article, didYouMean, quote } from "../../core/words.js";
-import { valueRange } from "./budget.js";
+import { foldNumbers, valueRange } from "./budget.js";
 import { ChartModel, valueId } from "./model.js";
 import { signedText } from "./numbers.js";
 import { CHART_LIMITS, type ChartSceneInput } from "./schema.js";
@@ -168,7 +168,9 @@ function checkStack(model: ChartModel, scene: ChartScene, states: readonly Chart
 
 function checkRange(model: ChartModel, scene: ChartScene, sink: IssueSink): void {
   if (!model.plot || valueRange(model, scene) !== null) return;
-  sink.error(["plot"], "All values and thresholds are 0, so the axis has no range.", "Give at least one value or threshold a number other than 0, or show the numbers as tiles.");
+  const numbered = model.thresholds.length > 0 || foldNumbers(model, scene).some((lasting) => model.values.some((value) => numberAt(lasting, value.id) !== null));
+  if (numbered) sink.error(["plot"], "All values and thresholds are 0, so the axis has no range.", "Give at least one value or threshold a number other than 0, or show the numbers as tiles.");
+  else sink.error(["plot"], "No value or threshold has a number, so the axis has no range.", 'Give the values numbers in "series", or show the numbers as tiles.');
 }
 
 const NAMING = ["focus", "pulse", "camera"] as const;

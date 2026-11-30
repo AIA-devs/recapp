@@ -34,6 +34,11 @@ export const SIGN_CSS = `
 .rv-root .rv-sign-inset.rv-sign-select, .rv-root .rv-sign-inset.rv-sign-hover { stroke-width: 1.4; }
 .rv-root .rv-sign-inset.rv-sign-bracket { stroke-width: 2.2; }
 .rv-root .rv-sign-inset.rv-sign-focus { stroke-width: 1.8; stroke-dasharray: 0.01 3.6; }
+.rv-root .rv-sign-halo.rv-sign-inset { stroke: var(--rv-paper); stroke-opacity: 1; }
+.rv-root .rv-sign-halo.rv-sign-inset.rv-sign-select, .rv-root .rv-sign-halo.rv-sign-inset.rv-sign-hover { stroke-width: 4.4; }
+.rv-root .rv-sign-halo.rv-sign-inset.rv-sign-bracket { stroke-width: 5.2; }
+.rv-root .rv-sign-halo.rv-sign-inset.rv-sign-focus { stroke-width: 4.8; }
+.rv-root .rv-sign-halo.rv-sign-inset.rv-sign-point { stroke-width: 8; }
 .rv-root .rv-sign-line.rv-sign-select { stroke-opacity: 0.45; stroke-width: 8; }
 .rv-root .rv-sign-line.rv-sign-hover { stroke-opacity: 0.5; stroke-width: 8; }
 .rv-root .rv-sign-line.rv-sign-focus { stroke-opacity: 0.2; stroke-width: 16; stroke-dasharray: none; }
@@ -191,6 +196,7 @@ interface ShapeView {
   select: SVGPathElement;
   bracket: SVGPathElement;
   pointer: SVGPathElement;
+  halos: Record<"point" | "focus" | "hover" | "select" | "bracket", SVGPathElement>;
   outline: SVGGElement;
   bands: Record<BandKind, Band>;
 }
@@ -242,9 +248,11 @@ export class SignLayer {
       const root = make(this.doc, "g", { class: "rv-sign" }, this.shapesRoot);
       const outline = make(this.doc, "g", { class: "rv-sign-outline" }, root);
       const band = (kind: BandKind) => new Band(this.doc, outline, this.defs, `${this.id}-${String(i)}-${kind}`, kind);
+      const halos = { point: make(this.doc, "path", {}, root), focus: make(this.doc, "path", {}, root), hover: make(this.doc, "path", {}, root), select: make(this.doc, "path", {}, root), bracket: make(this.doc, "path", {}, root) };
       view = {
         root,
         outline,
+        halos,
         bands: { point: band("point"), focus: band("focus"), hover: band("hover"), select: band("select") },
         point: make(this.doc, "path", {}, root),
         focus: make(this.doc, "path", {}, root),
@@ -301,6 +309,7 @@ export class SignLayer {
       setAttr(el, "d", d);
     };
     const hovered = entry.hovered && !entry.selected;
+    for (const halo of Object.values(view.halos)) setOpacity(halo, 0);
     if (shape.form === "line") {
       for (const band of Object.values(view.bands)) band.draw(false, "select", "", 1);
       const points = shape.points.map(toScreen);
@@ -344,11 +353,16 @@ export class SignLayer {
     const at = inset ? SIGN.inset : { select: SIGN.select, focus: SIGN.focus, point: SIGN.point };
     const sign = inset ? -scale : 1;
     const kind = inset ? "rv-sign-inset " : "";
-    show(view.point, entry.pointed, `${kind}rv-sign-point`, ring(sign * at.point));
-    show(view.focus, entry.focused, `${kind}rv-sign-focus`, ring(sign * at.focus));
-    show(view.hover, hovered, `${kind}rv-sign-hover`, ring(sign * at.select));
-    show(view.select, entry.selected, `${kind}rv-sign-select`, ring(sign * at.select));
-    show(view.bracket, entry.selected, `${kind}rv-sign-bracket`, brackets(grow(r, sign * at.select), inset ? SIGN.inset.bracket : SIGN.bracket));
+    const halo = shape.form === "inset" && shape.halo === true;
+    const draw = (name: keyof ShapeView["halos"], on: boolean, cls: string, d: string) => {
+      show(view[name], on, `${kind}rv-sign-${cls}`, d);
+      show(view.halos[name], on && halo, `rv-sign-halo ${kind}rv-sign-${cls}`, d);
+    };
+    draw("point", entry.pointed, "point", ring(sign * at.point));
+    draw("focus", entry.focused, "focus", ring(sign * at.focus));
+    draw("hover", hovered, "hover", ring(sign * at.select));
+    draw("select", entry.selected, "select", ring(sign * at.select));
+    draw("bracket", entry.selected, "bracket", brackets(grow(r, sign * at.select), inset ? SIGN.inset.bracket : SIGN.bracket));
     const out = inset ? SIGN.pointerGap : SIGN.point + SIGN.pointWidth / 2 + 1;
     const corner = { x: r.x - out * 0.72, y: r.y - out * 0.72 };
     this.pointer(view, entry.pointed && first, corner, 180);

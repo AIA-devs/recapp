@@ -96,7 +96,7 @@ export interface Cover {
 export type Shape =
   | { id: string; form: "body"; rect: Rect; radius: number; outline?: Outline }
   | { id: string; form: "line"; points: readonly Spot[]; areas: readonly Rect[] }
-  | { id: string; form: "inset"; rect: Rect };
+  | { id: string; form: "inset"; rect: Rect; halo?: boolean };
 
 export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   readonly element: SVGGElement;

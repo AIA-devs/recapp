@@ -16,6 +16,10 @@
     {
       "name": "table",
       "summary": "Rows and values before and after, changed step by step with inserts, updates, deletes and new columns: what a migration or a backfill does to existing rows, a fix that changes stored data, or a few options compared field by field. Not for how components talk to each other (flow), the columns, types and keys themselves (schema), or one measured number compared across options (chart)."
+    },
+    {
+      "name": "chart",
+      "summary": "Measured numbers before and after the work: up to four big-number tiles, each a headline measure with the number it is compared with, and one plot of bars or a line comparing one measure in one unit across endpoints, pages, builds, stages or the options a choice was made between; only when the context gives the numbers, such as a benchmark or a measurement in the agent's report. Not for rows with several columns or options compared field by field (table), when things run and how long each takes (timeline), or a count moving through stages (pipeline)."
     }
   ]
 }

@@ -6,9 +6,8 @@ import type { Mark } from "../../core/schema.js";
 import { visibilityCarrier, type CarrierContext } from "../../core/seeds.js";
 import type { TemplateFrame } from "../../core/template.js";
 import { actionProgress, leaveOpacity, TIMING, type StepTimeline } from "../../core/timeline.js";
-import { numberText } from "../../core/words.js";
 import type { ChartModel, ChartObject } from "./model.js";
-import { changeOf, sumOf, verdictOf, type Verdict } from "./numbers.js";
+import { signedText, changeOf, sumOf, verdictOf, type Verdict } from "./numbers.js";
 import { numberAt, valueAction, type ChartLasting, type ChartMoment, type ChartState } from "./state.js";
 import type { ChartStep } from "./types.js";
 
@@ -30,6 +29,7 @@ export interface Struck {
 export interface Ghost {
   at: number;
   opacity: number;
+  leaving: boolean;
   neighbours: { category: string; at: number }[];
 }
 
@@ -190,8 +190,8 @@ function onePiece(ctx: Context, id: string, moment: ChartMoment, opacity: number
   const change = moment.changed.get(id);
   if (!change || opacity <= 0) return { struck: [], ghosts: [] };
   return {
-    struck: [{ text: numberText(change.previous), opacity, leaving }],
-    ghosts: ctx.model.valueOf.has(id) ? [{ at: change.previous, opacity, neighbours: neighboursAt(ctx, state, id) }] : [],
+    struck: [{ text: signedText(change.previous), opacity, leaving }],
+    ghosts: ctx.model.valueOf.has(id) ? [{ at: change.previous, opacity, leaving, neighbours: neighboursAt(ctx, state, id) }] : [],
   };
 }
 
@@ -218,7 +218,7 @@ function spanOf(ctx: Context, id: string): Span {
 }
 
 function textTween(span: Span): Tween<string | null> {
-  return tween(span.from === null ? null : numberText(span.from), span.to === null ? null : numberText(span.to), span.p);
+  return tween(span.from === null ? null : signedText(span.from), span.to === null ? null : signedText(span.to), span.p);
 }
 
 function sideBySide(ctx: Context, id: string, objects: ReadonlyMap<string, ObjectFrame>): ValueFrame {
@@ -285,8 +285,8 @@ function stacked(ctx: Context, category: string, objects: ReadonlyMap<string, Ob
   });
   const before = spans.flatMap((span) => (span.from === null ? [] : [span.from]));
   const after = spans.flatMap((span) => (span.to === null ? [] : [span.to]));
-  const from = before.length > 0 ? numberText(sumOf(before)) : null;
-  const to = after.length > 0 ? numberText(sumOf(after)) : null;
+  const from = before.length > 0 ? signedText(sumOf(before)) : null;
+  const to = after.length > 0 ? signedText(sumOf(after)) : null;
   const opacity = from === null && to === null ? 0 : from === null ? p : to === null ? 1 - p : 1;
   const drawnIds = ids.filter((_id, i) => (spans[i] as Span).from !== null || (spans[i] as Span).to !== null);
   const dim = drawnIds.length > 0 ? Math.min(...drawnIds.map((id) => objects.get(id)?.dim ?? 0)) : 0;
@@ -303,15 +303,15 @@ function sumPieces(ctx: Context, category: string): { struck: Struck[]; ghosts: 
   const current = ctx.cur.moment.sums.get(category);
   const leaving = ctx.prev.moment.sums.get(category);
   if (leaving && ctx.leave > 0) {
-    struck.push({ text: numberText(leaving.previous), opacity: ctx.leave, leaving: true });
-    ghosts.push({ at: leaving.previous, opacity: ctx.leave, neighbours: [] });
+    struck.push({ text: signedText(leaving.previous), opacity: ctx.leave, leaving: true });
+    ghosts.push({ at: leaving.previous, opacity: ctx.leave, leaving: true, neighbours: [] });
   }
   if (current) {
     const changed = ctx.model.valuesOfCategory(category).filter((value) => ctx.cur.moment.changed.has(value.id));
     const fade = Math.min(...changed.map((value) => fadeIn(ctx, valueAction(value.id))));
     if (fade > 0) {
-      struck.push({ text: numberText(current.previous), opacity: fade, leaving: false });
-      ghosts.push({ at: current.previous, opacity: fade, neighbours: [] });
+      struck.push({ text: signedText(current.previous), opacity: fade, leaving: false });
+      ghosts.push({ at: current.previous, opacity: fade, leaving: false, neighbours: [] });
     }
   }
   return { struck, ghosts };
@@ -341,7 +341,7 @@ function tileFrame(ctx: Context, id: string): TileFrame {
   const p = from === to ? 1 : progressOf(ctx, ctx.timeline.byId.has(valueAction(id)) ? valueAction(id) : null);
   const pieces = lookPieces(ctx, id);
   const look = (value: number) => (tile?.before === undefined ? null : pillLook(tile.before, value, tile.unit ?? null, tile.better ?? null));
-  return { id, number: tween(numberText(from), numberText(to), p), struck: pieces.struck, pill: pillTween(look(from), look(to), p) };
+  return { id, number: tween(signedText(from), signedText(to), p), struck: pieces.struck, pill: pillTween(look(from), look(to), p) };
 }
 
 function looping(model: ChartModel, state: ChartState, motion: Motion): boolean {
@@ -407,7 +407,7 @@ export function settledChartFrame(model: ChartModel, machine: ChartMachine, step
   const pills = new Map<string, PillFrame>();
   const struckOf = (id: string): Struck[] => {
     const change = state.moment.changed.get(id);
-    return change && amount > 0 ? [{ text: numberText(change.previous), opacity: amount, leaving: true }] : [];
+    return change && amount > 0 ? [{ text: signedText(change.previous), opacity: amount, leaving: true }] : [];
   };
   const line = model.kind === "line";
   const before = step >= 0 ? machine.state(step - 1) : null;
@@ -427,7 +427,7 @@ export function settledChartFrame(model: ChartModel, machine: ChartMachine, step
           if (before.drawn.has(id) && at !== null) neighbours.push({ category: category.id, at });
         }
       }
-      ghosts.push({ at: change.previous, opacity: amount, neighbours });
+      ghosts.push({ at: change.previous, opacity: amount, leaving: true, neighbours });
     }
     const mark = drawnMark(model, state, value.id);
     values.set(value.id, {
@@ -436,7 +436,7 @@ export function settledChartFrame(model: ChartModel, machine: ChartMachine, step
       nowOpacity: 1,
       then: null,
       thenOpacity: 0,
-      text: tween(number === null ? null : numberText(number), number === null ? null : numberText(number), 1),
+      text: tween(number === null ? null : signedText(number), number === null ? null : signedText(number), 1),
       textOpacity: number === null ? 0 : line ? (change ? amount : 0) : 1,
       struck: model.stacked ? [] : struckOf(value.id),
       ghosts: model.stacked ? [] : ghosts,
@@ -458,7 +458,7 @@ export function settledChartFrame(model: ChartModel, machine: ChartMachine, step
         const number = numberAt(state.lasting, value.id);
         return state.drawn.has(value.id) && number !== null ? [number] : [];
       });
-      const text = addends.length > 0 ? numberText(sumOf(addends)) : null;
+      const text = addends.length > 0 ? signedText(sumOf(addends)) : null;
       const sum = state.moment.sums.get(category.id);
       const drawnIds = model.valuesOfCategory(category.id).filter((value) => state.drawn.has(value.id));
       const dim = drawnIds.length > 0 ? Math.min(...drawnIds.map((value) => settled.objects.get(value.id)?.dim ?? 0)) : 0;
@@ -468,8 +468,8 @@ export function settledChartFrame(model: ChartModel, machine: ChartMachine, step
         text: tween(text, text, 1),
         opacity: text === null ? 0 : 1,
         then: null,
-        struck: sum && amount > 0 ? [{ text: numberText(sum.previous), opacity: amount, leaving: true }] : [],
-        ghosts: sum && amount > 0 ? [{ at: sum.previous, opacity: amount, neighbours: [] }] : [],
+        struck: sum && amount > 0 ? [{ text: signedText(sum.previous), opacity: amount, leaving: true }] : [],
+        ghosts: sum && amount > 0 ? [{ at: sum.previous, opacity: amount, leaving: true, neighbours: [] }] : [],
         dim,
       });
     }
@@ -489,7 +489,7 @@ export function settledChartFrame(model: ChartModel, machine: ChartMachine, step
   for (const tile of model.tiles) {
     const number = numberAt(state.lasting, tile.id) ?? tile.value;
     const look = tile.before === undefined ? null : pillLook(tile.before, number, tile.unit ?? null, tile.better ?? null);
-    tiles.set(tile.id, { id: tile.id, number: tween(numberText(number), numberText(number), 1), struck: struckOf(tile.id), pill: { from: look, to: look, p: 1 } });
+    tiles.set(tile.id, { id: tile.id, number: tween(signedText(number), signedText(number), 1), struck: struckOf(tile.id), pill: { from: look, to: look, p: 1 } });
   }
   return { common: settled.common, step, t: 0, motion, objects: settled.objects, values, sums, pills, tiles, busyPhase: 0 };
 }

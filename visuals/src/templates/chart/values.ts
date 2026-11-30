@@ -72,6 +72,20 @@ function drawShape(target: Shape, d: string | null, opacity: number, mark: Tween
   });
 }
 
+function larger(old: number, end: number): boolean {
+  return Math.abs(old) > Math.abs(end) && Math.sign(old) * Math.sign(end) >= 0;
+}
+
+export function heldEnd(end: number, ghosts: readonly Ghost[]): number {
+  let held = end;
+  for (const ghost of ghosts) {
+    if (!larger(ghost.at, end)) continue;
+    const to = end + (ghost.at - end) * (ghost.leaving ? ghost.opacity : 1);
+    if (Math.abs(to) > Math.abs(held)) held = to;
+  }
+  return held;
+}
+
 class GhostView {
   private readonly fill: SVGPathElement;
   private readonly halo: SVGLineElement;
@@ -103,9 +117,9 @@ class GhostView {
       setOpacity(el, ghost.opacity);
     }
     const current = end ?? 0;
-    const larger = Math.abs(ghost.at) > Math.abs(current) && Math.sign(ghost.at) * Math.sign(current) >= 0;
-    if (larger) setAttr(this.fill, "d", rectPathOf(geometryRect(place, { start: current, end: ghost.at }, "bar")));
-    setOpacity(this.fill, larger ? ghost.opacity : 0);
+    const grown = larger(ghost.at, current);
+    if (grown) setAttr(this.fill, "d", rectPathOf(geometryRect(place, { start: current, end: ghost.at }, "bar")));
+    setOpacity(this.fill, grown ? ghost.opacity : 0);
     setOpacity(this.point, 0);
     for (const segment of this.segments) setOpacity(segment, 0);
   }
@@ -323,6 +337,10 @@ export class ValueView {
     return { statusX: start + BOX.glyph / 2, markX: start + statusWidth + BOX.glyph / 2, struckX: start + glyphWidth, textX, pillX: textX + textWidth + BOX.gap, y, rect: { x: start, y: y - height / 2, width: total, height } };
   }
 
+  private held(geometry: Geometry, v: ValueFrame): Geometry {
+    return this.mode === "bar" ? { ...geometry, end: heldEnd(geometry.end, v.ghosts) } : geometry;
+  }
+
   labelRect(v: ValueFrame, pill: ValueDraw["pill"]): Rect | null {
     const now = v.now;
     if (!now) return null;
@@ -335,12 +353,12 @@ export class ValueView {
       const width = Math.max(glyphs * BOX.glyph, v.textOpacity > 0 ? this.struck.width(v.struck, BOX.gap) + this.measureTween(v.text) : 0);
       return { x: p.x - width / 2, y: p.y - BOX.pointSize / 2 - 3 - above, width, height: above };
     }
-    return this.rowOf(now, v.text, v.struck, pill).rect;
+    return this.rowOf(this.held(now, v), v.text, v.struck, pill).rect;
   }
 
   private drawBarRow(v: ValueFrame, f: ObjectFrame, input: ValueDraw): void {
     const ink = midInk(weight(f.status, "off"));
-    const now = v.now;
+    const now = v.now ? this.held(v.now, v) : null;
     if (now) {
       const row = this.rowOf(now, v.text, v.struck, input.pill);
       if (this.places.status) this.status.draw(f.status, { x: row.statusX, y: row.y, scale: 1 }, input.busyPhase);
@@ -427,8 +445,9 @@ export class SumView {
     } else {
       const offset = this.struck.width(sum.struck, BOX.gap);
       const width = this.width(sum.text);
-      const at = this.spot(sum.end, offset + width);
-      const own = (text: string | null) => this.spot(sum.end as number, offset + this.width({ from: text, to: text, p: 1 })).x + offset;
+      const end = heldEnd(sum.end, sum.ghosts);
+      const at = this.spot(end, offset + width);
+      const own = (text: string | null) => this.spot(end, offset + this.width({ from: text, to: text, p: 1 })).x + offset;
       this.struck.draw(sum.struck, at.x, at.y, "start");
       this.text.draw(sum.text, [own(sum.text.from), own(sum.text.to)], at.y, "start", sum.opacity);
       this.rowRect = { x: at.x, y: at.y - CHART_TEXT.value.line / 2, width: offset + width, height: CHART_TEXT.value.line };

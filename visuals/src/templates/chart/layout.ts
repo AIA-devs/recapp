@@ -1,11 +1,10 @@
 import type { Measure, Rect } from "../../core/template.js";
-import { numberText } from "../../core/words.js";
 import { badgeWidthFor } from "../../render/facts.js";
 import { TEXT, type TextStyle } from "../../render/fonts.js";
 import { prefetch } from "../../render/measure.js";
 import { drawnMark, pillLook, type PillLook } from "./frame.js";
 import type { ChartModel } from "./model.js";
-import { sumOf, withUnit, type Axis } from "./numbers.js";
+import { signedText, sumOf, withUnit, type Axis } from "./numbers.js";
 import { numberAt, type ChartState } from "./state.js";
 
 export const CHART_TEXT = {
@@ -23,7 +22,8 @@ export const CHART_TEXT = {
   threshold: { size: 12, weight: 500, family: "sans", line: 16 },
 } as const satisfies Record<string, TextStyle>;
 
-const L = 13;
+export const LABEL_PX = 13;
+const L = LABEL_PX;
 
 export const BOX = {
   pad: 1.2 * L,
@@ -45,9 +45,8 @@ export const BOX = {
   bandGap: 1.2 * L,
   areaHeight: 30 * L,
   areaWidth: 50 * L,
+  areaNarrow: 24 * L,
   ticks: 4.5 * L,
-  callout: 16.6 * L,
-  calloutRow: 2.6 * L,
   point: 3 * L,
   rowHeight: 22,
   markBar: 5,
@@ -152,9 +151,9 @@ function collectTexts(model: ChartModel, states: readonly ChartState[]): Texts {
       const number = numberAt(state.lasting, value.id);
       const entry = values.get(value.id);
       if (!entry || number === null) continue;
-      entry.labels.add(numberText(number));
+      entry.labels.add(signedText(number));
       const change = state.moment.changed.get(value.id);
-      if (change) entry.struck.add(numberText(change.previous));
+      if (change) entry.struck.add(signedText(change.previous));
     }
     if (model.stacked) {
       for (const category of model.categories) {
@@ -162,10 +161,10 @@ function collectTexts(model: ChartModel, states: readonly ChartState[]): Texts {
           const number = numberAt(state.lasting, value.id);
           return number === null ? [] : [number];
         });
-        if (addends.length > 0) sums.labels.add(numberText(sumOf(addends)));
-        for (let i = 1; i <= addends.length; i++) sums.labels.add(numberText(sumOf(addends.slice(0, i))));
+        if (addends.length > 0) sums.labels.add(signedText(sumOf(addends)));
+        for (let i = 1; i <= addends.length; i++) sums.labels.add(signedText(sumOf(addends.slice(0, i))));
         const change = state.moment.sums.get(category.id);
-        if (change) sums.struck.add(numberText(change.previous));
+        if (change) sums.struck.add(signedText(change.previous));
       }
     }
     if (pair) {
@@ -218,7 +217,7 @@ function tileTexts(model: ChartModel, states: readonly ChartState[]): Generator<
     for (const tile of model.tiles) {
       for (const label of model.variants(tile.id, "label")) yield [label, CHART_TEXT.tileLabel] as const;
       for (const sub of model.variants(tile.id, "sublabel")) yield [sub, CHART_TEXT.tileSub] as const;
-      for (const state of states) yield [numberText(numberAt(state.lasting, tile.id) ?? tile.value), CHART_TEXT.big] as const;
+      for (const state of states) yield [signedText(numberAt(state.lasting, tile.id) ?? tile.value), CHART_TEXT.big] as const;
     }
   })();
 }
@@ -234,13 +233,13 @@ function tileSize(model: ChartModel, states: readonly ChartState[], measure: Mea
     const looks: PillLook[] = [];
     for (const state of states) {
       const number = numberAt(state.lasting, tile.id) ?? tile.value;
-      numbers.add(numberText(number));
+      numbers.add(signedText(number));
       const change = state.moment.changed.get(tile.id);
-      if (change) struck.add(numberText(change.previous));
+      if (change) struck.add(signedText(change.previous));
       if (tile.before !== undefined) looks.push(pillLook(tile.before, number, tile.unit ?? null, tile.better ?? null));
     }
     const big = maxWidth(numbers, CHART_TEXT.big, measure) + (struck.size > 0 ? maxWidth(struck, CHART_TEXT.big, measure) + BOX.bigGap : 0) + (tile.unit ? measure.width(`0 ${tile.unit}`, CHART_TEXT.unit) - measure.width("0", CHART_TEXT.unit) : 0);
-    const from = tile.before !== undefined ? measure.width(`from ${withUnit(numberText(tile.before), tile.unit)}`, CHART_TEXT.from) + BOX.fromGap + Math.max(0, ...looks.map((look) => pillWidth(look, measure))) : 0;
+    const from = tile.before !== undefined ? measure.width(`from ${withUnit(signedText(tile.before), tile.unit)}`, CHART_TEXT.from) + BOX.fromGap + Math.max(0, ...looks.map((look) => pillWidth(look, measure))) : 0;
     const label = maxWidth(model.variants(tile.id, "label"), CHART_TEXT.tileLabel, measure);
     const sublabel = maxWidth(model.variants(tile.id, "sublabel"), CHART_TEXT.tileSub, measure);
     inner = Math.max(inner, big, from, label, sublabel);
@@ -255,7 +254,6 @@ interface PlotNeeds {
   pointAbove: number;
   rowAbove: number;
   negative: boolean;
-  callouts: boolean;
   tickColumn: number;
   thresholdColumn: number;
   titleNeed: number;
@@ -285,7 +283,6 @@ function plotNeeds(model: ChartModel, states: readonly ChartState[], axis: Axis,
   const anyGlyph = model.values.some((value) => placesWidth(places.get(value.id)) > 0);
   const changedPoint = model.kind === "line" && model.values.some((value) => (texts.values.get(value.id)?.struck.size ?? 0) > 0);
   const pointAbove = (anyGlyph ? BOX.glyph : 0) + (changedPoint ? BOX.line : 0);
-  const callouts = model.scene.steps.some((step) => (step.callout ?? []).some((callout) => model.valueOf.has(callout.at)));
   const negative = states.some((state) => model.values.some((value) => (numberAt(state.lasting, value.id) ?? 0) < 0));
   const tickTexts = axis.ticks.map((tick, i) => (i === axis.ticks.length - 1 ? withUnit(tick.text, model.unit) : tick.text));
   const tickColumn = model.horizontal ? 0 : Math.max(BOX.ticks, maxWidth(tickTexts, CHART_TEXT.tick, measure) + 12);
@@ -298,7 +295,7 @@ function plotNeeds(model: ChartModel, states: readonly ChartState[], axis: Axis,
   const titleNeed = BOX.titlePadX + titles + (markedEver(model, plot.id) ? BOX.markGap + BOX.markSize : 0) + (badge > 0 ? BOX.badgeGap + badge : 0) + BOX.titleRight;
   const legendEntries = model.series.map((entry) => ({ id: entry.id, width: (markedLegend ? BOX.glyph : 0) + BOX.swatch + BOX.swatchGap + maxWidth(model.variants(entry.id, "label"), CHART_TEXT.legend, measure), marked: markedEver(model, entry.id) }));
   const legendWidth = legendEntries.reduce((sum, entry) => sum + entry.width, 0) + Math.max(0, legendEntries.length - 1) * BOX.entryGap + 2 * BOX.pad;
-  return { catLabel, beyond, pointAbove, rowAbove: BOX.rowHeight, negative, callouts, tickColumn, thresholdColumn, titleNeed, legendWidth, legendEntries, markedCategories, markedLegend };
+  return { catLabel, beyond, pointAbove, rowAbove: BOX.rowHeight, negative, tickColumn, thresholdColumn, titleNeed, legendWidth, legendEntries, markedCategories, markedLegend };
 }
 
 interface Growth {
@@ -310,7 +307,7 @@ function header(): number {
   return BOX.titleBar + BOX.legendGap + BOX.legendRow + BOX.areaGap;
 }
 
-function buildPlot(model: ChartModel, axis: Axis, needs: PlotNeeds, measure: Measure, y0: number, minWidth: number, grow: Growth): PlotBox {
+function buildPlot(model: ChartModel, axis: Axis, needs: PlotNeeds, measure: Measure, y0: number, minWidth: number, grow: Growth, narrow: boolean): PlotBox {
   const horizontal = model.horizontal;
   const n = model.categories.length;
   const slots = model.stacked ? 1 : model.series.length;
@@ -332,8 +329,8 @@ function buildPlot(model: ChartModel, axis: Axis, needs: PlotNeeds, measure: Mea
     const catColumn = needs.catLabel + markPlace + BOX.pad;
     const thresholdRow = model.thresholds.length > 0 ? BOX.line + 6 : 0;
     const negativeRoom = needs.negative ? needs.beyond + BOX.gap : 0;
-    const after = needs.beyond + BOX.gap + (needs.callouts ? BOX.callout : 0);
-    const naturalSpan = BOX.areaWidth;
+    const after = needs.beyond + BOX.gap;
+    const naturalSpan = narrow ? BOX.areaNarrow : BOX.areaWidth;
     let span = naturalSpan + grow.width;
     const natural = BOX.pad + catColumn + negativeRoom + span + after + BOX.pad;
     if (natural < minWidth) span += minWidth - natural;
@@ -353,7 +350,7 @@ function buildPlot(model: ChartModel, axis: Axis, needs: PlotNeeds, measure: Mea
     frameWidth = area.x + area.width + BOX.pad;
     frameHeight = header() + area.height + 4 + CHART_TEXT.tick.line + BOX.pad;
   } else {
-    const above = (line ? needs.pointAbove + BOX.gap : needs.rowAbove) + (needs.callouts ? BOX.calloutRow : 0);
+    const above = line ? needs.pointAbove + BOX.gap : needs.rowAbove;
     const below = needs.negative ? (line ? needs.pointAbove + BOX.gap : needs.rowAbove) : 0;
     const height = BOX.areaHeight * (1 + grow.height);
     const labelWidth = needs.catLabel + BOX.pad;
@@ -417,9 +414,10 @@ function buildPlot(model: ChartModel, axis: Axis, needs: PlotNeeds, measure: Mea
   return { frame: { x: 0, y: y0, width, height: frameHeight }, area, horizontal, axisFrom, axisTo, thick, slotWidth, legend, categories, thresholds, labelRow, markedCategories: needs.markedCategories };
 }
 
-export function computeChartLayout(model: ChartModel, states: readonly ChartState[], axis: Axis | null, measure: Measure, rawAspect: number): ChartLayout {
+export function computeChartLayout(model: ChartModel, states: readonly ChartState[], axis: Axis | null, measure: Measure, rawAspect: number, natural = false): ChartLayout {
   const aspect = layoutAspect(rawAspect);
-  const perRow = aspect > 1 ? 4 : 3;
+  const narrow = aspect < 1;
+  const perRow = aspect > 1 ? 4 : 2;
   const tiles = new Map<string, TileBox>();
   const size = model.tiles.length > 0 ? tileSize(model, states, measure) : { width: 0, height: 0, sub: false, before: false };
   model.tiles.forEach((tile, i) => {
@@ -439,13 +437,14 @@ export function computeChartLayout(model: ChartModel, states: readonly ChartStat
     prefetch(measure, [...[...texts.values.values()].flatMap((entry) => [...entry.labels, ...entry.struck]), ...texts.sums.labels].map((text) => [text, CHART_TEXT.value] as const));
     const needs = plotNeeds(model, states, axis, measure, texts, places);
     const y0 = tilesHeight > 0 ? tilesHeight + BOX.pad : 0;
-    const natural = buildPlot(model, axis, needs, measure, y0, tilesWidth, { width: 0, height: 0 });
-    const width = Math.max(tilesWidth, natural.frame.width);
-    const height = y0 + natural.frame.height;
+    const fitted = buildPlot(model, axis, needs, measure, y0, tilesWidth, { width: 0, height: 0 }, narrow);
+    const width = Math.max(tilesWidth, fitted.frame.width);
+    const height = y0 + fitted.frame.height;
     let grow: Growth = { width: 0, height: 0 };
-    if (aspect > width / height) grow = { width: Math.min(1.5, (height * aspect - width) / Math.max(1, natural.area.width)), height: 0 };
-    else if (aspect < width / height) grow = { width: 0, height: Math.min(model.horizontal ? 0.5 : 0.7, (width / aspect - height) / Math.max(1, natural.area.height)) };
-    plot = grow.width > 0 || grow.height > 0 ? buildPlot(model, axis, needs, measure, y0, tilesWidth, grow) : natural;
+    if (natural) grow = { width: 0, height: 0 };
+    else if (aspect > width / height) grow = { width: Math.min(1.5, (height * aspect - width) / Math.max(1, fitted.area.width)), height: 0 };
+    else if (aspect < width / height) grow = { width: 0, height: Math.min(model.horizontal ? 0.5 : 0.7, (width / aspect - height) / Math.max(1, fitted.area.height)) };
+    plot = grow.width > 0 || grow.height > 0 ? buildPlot(model, axis, needs, measure, y0, tilesWidth, grow, narrow) : fitted;
   }
   const width = Math.max(tilesWidth, plot?.frame.width ?? 0);
   const height = plot ? plot.frame.y + plot.frame.height : tilesHeight;

@@ -153,6 +153,12 @@ describe("chart: the errors of section 13, each with its hint", () => {
     expect(validateScene(withPlot(scene, { thresholds: [{ id: "slo", label: "slo", value: 5 }] })).ok).toBe(true);
   });
 
+  it("no value or threshold has a number", () => {
+    const scene = withSteps(withPlot(chartScene(), { delta: false, thresholds: [], series: [{ id: "old", label: "Before", values: { list: null, item: null } }] }), [{}]);
+    const issue = expectError(scene, "plot", /^No value or threshold has a number, so the axis has no range\.$/);
+    expect(issue.hint).toBe('Give the values numbers in "series", or show the numbers as tiles.');
+  });
+
   it("focus, pulse, callout or camera on a value without a number", () => {
     const scene = withSteps(lineScene(), [{ focus: ["total.c"] }, { pulse: ["total.c"], camera: ["total.c"], callout: [{ at: "total.c", text: "New" }] }, { values: { "total.c": 7 } }, { focus: ["total.c"] }]);
     const issue = expectError(scene, "steps[0].focus[0]", /^Value "total\.c" has no number at step 0\.$/);

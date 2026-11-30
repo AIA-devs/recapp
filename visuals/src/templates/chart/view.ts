@@ -5,15 +5,14 @@ import { HUD } from "../../render/hud-layout.js";
 import { badgeWidthFor } from "../../render/facts.js";
 import { baselineOffset } from "../../render/fonts.js";
 import { make, round, setAttr, setOpacity } from "../../render/svg.js";
-import { numberText } from "../../core/words.js";
 import type { ChartEngine } from "./engine.js";
 import { settledChartFrame, type ChartFrame, type ValueFrame } from "./frame.js";
 import { BOX, CHART_TEXT, computeChartLayout, layoutAspect, slotCentre, valuePos, type ChartLayout, type PlotBox } from "./layout.js";
 import type { ChartModel } from "./model.js";
-import { withUnit, type Axis } from "./numbers.js";
+import { signedText, withUnit, type Axis } from "./numbers.js";
 import { CategoryView, LegendView, PlotFrameView, ThresholdView, TileView } from "./parts.js";
 import type { ChartState } from "./state.js";
-import { geometryRect, SeriesLineView, SumView, ValueView, type Placement, type ValueDraw, type ValueMode } from "./values.js";
+import { geometryRect, heldEnd, SeriesLineView, SumView, ValueView, type Placement, type ValueDraw, type ValueMode } from "./values.js";
 
 const CAMERA_ROOM = 8;
 const ANCHOR_ROOM = HUD.textAnchorRoom;
@@ -38,6 +37,7 @@ export class ChartView implements SceneView<ChartFrame> {
   private readonly settledCache = new Map<number, ChartFrame>();
   private readonly obstacleCache = new Map<number, Obstacles>();
   private readonly tickRects: Rect[] = [];
+  private readonly titled: boolean;
   private zoom = NaN;
 
   constructor(
@@ -47,6 +47,7 @@ export class ChartView implements SceneView<ChartFrame> {
     const doc = env.document;
     const model = engine.model;
     this.model = model;
+    this.titled = model.scene.steps.some((step) => step.title !== undefined);
     this.layout = computeChartLayout(model, engine.states, engine.axis, env.measure, env.aspect);
     this.element = make(doc, "g", { class: "rv-scene rv-chart-scene" });
     const defs = make(doc, "defs", {}, this.element);
@@ -74,7 +75,7 @@ export class ChartView implements SceneView<ChartFrame> {
     for (const tile of model.tiles) {
       const box = this.layout.tiles.get(tile.id);
       if (!box) continue;
-      const from = tile.before !== undefined ? `from ${withUnit(numberText(tile.before), tile.unit)}` : null;
+      const from = tile.before !== undefined ? `from ${withUnit(signedText(tile.before), tile.unit)}` : null;
       this.tiles.set(tile.id, new TileView(doc, tileLayer, tile.id, box.rect, this.layout.tileRows, tile, from, env, `url(#${tileHatch})`));
     }
     const plot = this.layout.plot;
@@ -166,7 +167,7 @@ export class ChartView implements SceneView<ChartFrame> {
     const clamped = Math.min(this.engine.stepCount - 1, Math.max(-1, step));
     let frame = this.settledCache.get(clamped);
     if (!frame) {
-      frame = settledChartFrame(this.model, this.engine.machine, clamped, 0, "full", false);
+      frame = settledChartFrame(this.model, this.engine.machine, clamped, 0, "full", clamped >= 0);
       this.settledCache.set(clamped, frame);
     }
     return frame;
@@ -205,9 +206,51 @@ export class ChartView implements SceneView<ChartFrame> {
     const struck = sum.struck.map((piece) => this.env.measure.width(piece.text, CHART_TEXT.value) + BOX.gap);
     const width = this.env.measure.width(text, CHART_TEXT.value) + Math.max(0, ...struck);
     const centre = plot.categories.get(category)?.centre ?? 0;
-    const at = valuePos(plot, axis, sum.end);
+    const at = valuePos(plot, axis, heldEnd(sum.end, sum.ghosts));
     if (plot.horizontal) return { x: at + BOX.gap, y: centre - CHART_TEXT.value.line / 2, width, height: CHART_TEXT.value.line };
     return { x: centre - width / 2, y: at - 4 - BOX.rowHeight / 2 - CHART_TEXT.value.line / 2, width, height: CHART_TEXT.value.line };
+  }
+
+  private withAxis(rect: Rect | undefined): Rect | undefined {
+    const plot = this.layout.plot;
+    if (!rect || !plot || this.tickRects.length === 0) return rect;
+    const area = plot.area;
+    const touches = rect.x < area.x + area.width && rect.x + rect.width > area.x && rect.y < area.y + area.height && rect.y + rect.height > area.y;
+    return touches ? union([rect, ...this.tickRects]) : rect;
+  }
+
+  private titleRects(state: ChartState): Rect[] {
+    const plot = this.layout.plot;
+    const model = this.model;
+    if (!plot || !model.plot) return [];
+    const f = plot.frame;
+    const title = this.env.measure.width(state.objects.get(model.plot.id)?.label ?? "", CHART_TEXT.title);
+    const out: Rect[] = [{ x: f.x + BOX.titlePadX - 2, y: f.y + 6, width: title + 4 + BOX.markSize, height: BOX.titleBar - 12 }];
+    const badge = state.objects.get(model.plot.id)?.badge ?? null;
+    if (badge !== null) out.push({ x: f.x + f.width - BOX.badgeInset + 8 - badgeWidthFor(badge, this.env.measure), y: f.y + BOX.titleBar / 2 - 10, width: badgeWidthFor(badge, this.env.measure), height: 20 });
+    return out;
+  }
+
+  private headRects(state: ChartState): Rect[] {
+    const out: Rect[] = [];
+    for (const [id, box] of this.layout.tiles) {
+      if (!state.drawn.has(id)) continue;
+      out.push(box.rect);
+      const badge = state.objects.get(id)?.badge ?? null;
+      if (badge !== null) out.push({ x: box.rect.x + box.rect.width + 8 - badgeWidthFor(badge, this.env.measure), y: box.rect.y - 10, width: badgeWidthFor(badge, this.env.measure), height: 20 });
+    }
+    const plot = this.layout.plot;
+    if (plot && this.model.plot && state.drawn.has(this.model.plot.id)) {
+      out.push(...this.titleRects(state));
+      for (const [id, entry] of plot.legend) if (state.drawn.has(id)) out.push(entry.cell);
+    }
+    return out;
+  }
+
+  private lift(rect: Rect, state: ChartState): Rect {
+    if (!this.titled) return rect;
+    const above = this.headRects(state).filter((head) => head.y < rect.y);
+    return above.length === 0 ? rect : union([rect, ...above]);
   }
 
   private regionOf(id: string, frame: ChartFrame, state: ChartState): Rect | undefined {
@@ -261,11 +304,11 @@ export class ChartView implements SceneView<ChartFrame> {
     const frame = this.settled(at.step);
     const state = this.state(at.step);
     const rects = region.ids.flatMap((id) => {
-      const rect = this.regionOf(id, frame, state);
+      const rect = this.withAxis(this.regionOf(id, frame, state));
       return rect ? [rect] : [];
     });
     if (rects.length === 0) return this.bounds({ kind: "all" }, at);
-    return { rect: inflate(union(rects), CAMERA_ROOM), scale: 1 };
+    return { rect: this.lift(inflate(union(rects), CAMERA_ROOM), state), scale: 1 };
   }
 
   anchor(id: string, at: ViewAt<ChartFrame>): Rect | undefined {
@@ -288,7 +331,11 @@ export class ChartView implements SceneView<ChartFrame> {
       }
       case "value": {
         const view = this.values.get(id);
-        if (view?.mode === "segment") return this.valueRect(id, frame) ?? this.valueRect(id, this.settled(at.step));
+        if (view?.mode === "segment") {
+          const rect = this.valueRect(id, frame) ?? this.valueRect(id, this.settled(at.step));
+          if (!rect) return undefined;
+          return this.layout.plot?.horizontal ? { x: rect.x + rect.width / 2 - 2, y: rect.y + rect.height, width: 4, height: 2 } : { x: rect.x + rect.width, y: rect.y + rect.height / 2 - 2, width: 2, height: 4 };
+        }
         return this.valueRegion(id, frame) ?? this.valueRegion(id, this.settled(at.step));
       }
       case "threshold": {
@@ -318,10 +365,7 @@ export class ChartView implements SceneView<ChartFrame> {
     if (plot && model.plot && state.drawn.has(model.plot.id)) {
       const f = plot.frame;
       lines.push([{ x: f.x, y: f.y }, { x: f.x + f.width, y: f.y }, { x: f.x + f.width, y: f.y + f.height }, { x: f.x, y: f.y + f.height }, { x: f.x, y: f.y }]);
-      const title = this.env.measure.width(state.objects.get(model.plot.id)?.label ?? "", CHART_TEXT.title);
-      rects.push({ x: f.x + BOX.titlePadX - 2, y: f.y + 6, width: title + 4 + BOX.markSize, height: BOX.titleBar - 12 });
-      const badge = state.objects.get(model.plot.id)?.badge ?? null;
-      if (badge !== null) rects.push({ x: f.x + f.width - BOX.badgeInset + 8 - badgeWidthFor(badge, this.env.measure), y: f.y + BOX.titleBar / 2 - 10, width: badgeWidthFor(badge, this.env.measure), height: 20 });
+      rects.push(...this.titleRects(state));
       const area = plot.area;
       rects.push(...this.tickRects);
       if (plot.horizontal) lines.push([{ x: plot.axisFrom, y: area.y + area.height }, { x: plot.axisTo, y: area.y + area.height }]);
@@ -436,7 +480,7 @@ export class ChartView implements SceneView<ChartFrame> {
       const rect = this.valueRect(id, frame) ?? this.valueRect(id, this.settled(at.step));
       if (!rect) continue;
       if (view.mode === "point") out.push({ id, form: "body", rect: inflate(rect, 1), radius: rect.width / 2 + 1 });
-      else out.push({ id, form: "inset", rect: rect.width < 6 || rect.height < 6 ? inflate(rect, 2) : rect });
+      else out.push({ id, form: "inset", rect: rect.width < 6 || rect.height < 6 ? inflate(rect, 2) : rect, halo: true });
     }
     return out;
   }

@@ -23,7 +23,7 @@ export function withUnit(text: string, unit: string | null | undefined): string 
 }
 
 export function plainText(value: number): string {
-  return numberText(value);
+  return signedText(value);
 }
 
 export function sumOf(addends: readonly number[]): number {
@@ -38,7 +38,7 @@ export function sumOf(addends: readonly number[]): number {
 }
 
 export function sumText(addends: readonly number[]): string {
-  return numberText(sumOf(addends));
+  return signedText(sumOf(addends));
 }
 
 export interface Change {

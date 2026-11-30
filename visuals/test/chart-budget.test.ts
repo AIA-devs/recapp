@@ -1,113 +1,105 @@
 import { describe, expect, it } from "vitest";
 import { validateScene } from "../src/scenes.js";
+import { estimateMeasure } from "../src/render/measure.js";
 import { chartSizeInLabels } from "../src/templates/chart/budget.js";
+import { ChartEngine } from "../src/templates/chart/engine.js";
+import { computeChartLayout, LABEL_PX, REFERENCE_ASPECT } from "../src/templates/chart/layout.js";
 import type { ChartScene } from "../src/templates/chart/types.js";
 import { chartScene, lineScene, stackedScene, withPlot, withSteps } from "./chart-fixtures.js";
 import { clone, example, type Json } from "./helpers.js";
 
-function size(input: unknown): ReturnType<typeof chartSizeInLabels> {
+function parsed(input: unknown): ChartScene {
   const result = validateScene(input);
   if (!result.ok) throw new Error(JSON.stringify(result.issues));
-  return chartSizeInLabels(result.value as ChartScene);
+  return result.value as ChartScene;
 }
 
-describe("chart: the size estimate of section 7, by hand", () => {
-  it("chart-api-latency: three tiles over horizontal bars with delta and callouts", () => {
-    const s = size(example("chart-api-latency"));
-    expect(s.tiles.tile?.width).toBeCloseTo(13.5, 6);
-    expect(s.tiles.tile?.height).toBeCloseTo(8.9, 6);
-    expect(s.tiles.width).toBeCloseTo(3 * 13.5 + 2 * 1.2, 6);
-    expect(s.tiles.height).toBeCloseTo(10.1, 6);
-    expect(s.plot?.width).toBeCloseTo(9.9 + 1.2 + 50 + 0.55 * 9 + 1.1 + 4.5 + 16.6 + 2.4, 6);
-    expect(s.plot?.height).toBeCloseTo(4 * (2 * 1.6 + 1.2) + 1.3 + 1.3 + 6.3, 6);
-    expect(s.width).toBeCloseTo(93.05, 6);
-    expect(s.height).toBeCloseTo(39, 6);
+function size(input: unknown): ReturnType<typeof chartSizeInLabels> {
+  return chartSizeInLabels(parsed(input));
+}
+
+function layoutOf(input: unknown): ReturnType<typeof computeChartLayout> {
+  const engine = new ChartEngine(parsed(input));
+  return computeChartLayout(engine.model, engine.states, engine.axis, estimateMeasure, REFERENCE_ASPECT, true);
+}
+
+function natural(input: unknown): { width: number; height: number } {
+  const layout = layoutOf(input);
+  return { width: layout.bounds.width / LABEL_PX, height: layout.bounds.height / LABEL_PX };
+}
+
+function areaWidth(input: Json): number {
+  return layoutOf({ ...input, tiles: [] }).plot?.area.width ?? 0;
+}
+
+describe("chart: the size estimate of section 7 is the natural layout", () => {
+  it.each(["chart-api-latency", "chart-ci-duration", "chart-ci-stages"])("%s: the layout without growth, plus 6.2 and 6.0 and the room of the step title", (name) => {
+    const scene = example(name);
+    const s = size(scene);
+    const n = natural(scene);
+    const title = parsed(scene).steps.some((step) => step.title !== undefined) ? 2.9 : 0;
+    expect(s.width).toBeCloseTo(n.width + 6.2, 2);
+    expect(s.height).toBeCloseTo(n.height + 6 + title, 2);
   });
 
-  it("chart-ci-duration: two tiles over a line plot with a threshold and callouts", () => {
-    const s = size(example("chart-ci-duration"));
-    expect(s.tiles.tile?.width).toBeCloseTo(14.6, 6);
-    expect(s.plot?.width).toBeCloseTo(4.5 + 8 * 3.4 + 0.55 * 13 + 1.2 + 2.4, 6);
-    expect(s.plot?.height).toBeCloseTo(30 + 1.3 + 6.3 + 2.6, 6);
-    expect(s.width).toBeCloseTo(44.85, 6);
-    expect(s.height).toBeCloseTo(52.7, 6);
+  it("the step title counts 0 without one, 2.9 up to 60 characters and 4.5 beyond", () => {
+    const base = size(withSteps(chartScene(), [{}, { say: "Two." }]));
+    const short = size(withSteps(chartScene(), [{}, { title: "x".repeat(60) }]));
+    const long = size(withSteps(chartScene(), [{}, { title: "x".repeat(61) }]));
+    expect(short.height - base.height).toBeCloseTo(2.9, 6);
+    expect(long.height - base.height).toBeCloseTo(4.5, 6);
+    expect(short.width).toBe(base.width);
   });
 
-  it("chart-ci-stages: one tile over stacked vertical bars", () => {
-    const s = size(example("chart-ci-stages"));
-    expect(s.tiles.tile?.width).toBeCloseTo(0.55 * 0 + 1.1 * 12 + 2.4, 6);
-    expect(s.plot?.width).toBeCloseTo(4.5 + 2 * (0.55 * 21 + 1.2) + 1.2 + 2.4, 6);
-    expect(s.width).toBeCloseTo(36, 6);
-    expect(s.height).toBeCloseTo(52.7, 6);
-  });
-
-  it("a tile's big text counts twice when its number changes at some step", () => {
-    const base = size(withSteps(chartScene(), [{}]));
-    const changed = size(withSteps(chartScene(), [{ values: { p95: 2100 } }]));
-    expect(base.tiles.tile?.width).toBeCloseTo(Math.max(0.55 * 3, 1.1 * 6, 0.55 * 11 + 5.05) + 2.4, 6);
-    expect(changed.tiles.tile?.width).toBeCloseTo(1.1 * (2 * 4 + 3) + 2.4, 6);
-  });
-
-  it("vertical bars: the slots take the width of the numbers, glyph places, the pill", () => {
-    const vertical = size(withSteps(chartScene(), [{}]));
-    const v = 3;
-    const category = Math.max(0.55 * 4 + 1.2, 2 * Math.max(1.6, 0.55 * v + 4.5));
-    expect(vertical.plot?.width).toBeCloseTo(4.5 + 2 * category + 0.55 * 13 + 1.2 + 2.4, 6);
-    expect(vertical.plot?.height).toBeCloseTo(30 + 1.3 + 6.3, 6);
-    const statuses = size(withSteps(chartScene(), [{ set: { "old.list": { status: "error" } }, mark: { "old.item": "changed" } }]));
-    const withGlyphs = Math.max(0.55 * 4 + 1.2, 2 * Math.max(1.6, 0.55 * v + 2.2 + 4.5));
-    expect(statuses.plot?.width).toBeCloseTo(4.5 + 2 * withGlyphs + 0.55 * 13 + 1.2 + 2.4, 6);
-  });
-
-  it("a value drawn with the removed mark of its series counts the mark place", () => {
-    const removed = size(withSteps(chartScene(), [{ mark: { old: "removed" } }]));
-    const v = 3;
-    const category = Math.max(0.55 * 4 + 1.2, 2 * Math.max(1.6, 0.55 * v + 1.1 + 4.5));
-    expect(removed.plot?.width).toBeCloseTo(4.5 + 2 * category + 0.55 * 13 + 1.2 + 2.4, 6);
-    const added = size(withSteps(chartScene(), [{ mark: { old: "added" } }]));
-    expect(added.plot?.width).toBeCloseTo(size(withSteps(chartScene(), [{}])).plot?.width ?? 0, 6);
-  });
-
-  it("a callout on a value adds the callout margin, on vertical bars a row of 2.6", () => {
+  it("a callout, on a value or not, changes nothing in the size", () => {
     const plain = size(withSteps(chartScene(), [{}]));
-    const callout = size(withSteps(chartScene(), [{ callout: [{ at: "old.list", text: "Slow" }] }]));
-    expect((callout.plot?.height ?? 0) - (plain.plot?.height ?? 0)).toBeCloseTo(2.6, 6);
-    const onCategory = size(withSteps(chartScene(), [{ callout: [{ at: "list", text: "Slow" }] }]));
-    expect(onCategory.plot?.height).toBeCloseTo(plain.plot?.height ?? 0, 6);
+    expect(size(withSteps(chartScene(), [{ callout: [{ at: "old.list", text: "Slow" }] }]))).toEqual(plain);
     const horizontal = withPlot(chartScene(), { horizontal: true });
-    const h0 = size(withSteps(horizontal, [{}]));
-    const h1 = size(withSteps(horizontal, [{ callout: [{ at: "old.list", text: "Slow" }] }]));
-    expect((h1.plot?.width ?? 0) - (h0.plot?.width ?? 0)).toBeCloseTo(16.6, 6);
+    expect(size(withSteps(horizontal, [{ callout: [{ at: "old.list", text: "Slow" }] }]))).toEqual(size(withSteps(horizontal, [{}])));
   });
 
-  it("horizontal bars: one row per category of its slots, thresholds add a line", () => {
-    const horizontal = size(withSteps(withPlot(chartScene(), { horizontal: true }), [{}]));
-    expect(horizontal.plot?.height).toBeCloseTo(2 * (2 * 1.6 + 1.2) + 1.3 + 1.3 + 6.3, 6);
+  it("a number that changes at some step makes the slots of vertical bars wider", () => {
+    const plain = withPlot(chartScene(), { delta: false });
+    const base = areaWidth(withSteps(plain, [{}]));
+    const changed = areaWidth(withSteps(plain, [{ values: { "old.list": 1234 } }, { values: { "old.list": 99 } }]));
+    expect(changed).toBeGreaterThan(base);
+  });
+
+  it("the places of a status and of a mark widen the slots, and a mark of the series counts for its values", () => {
+    const plain = withPlot(chartScene(), { delta: false });
+    const base = areaWidth(withSteps(plain, [{}]));
+    const status = areaWidth(withSteps(plain, [{ set: { "old.list": { status: "error" } } }]));
+    const removed = areaWidth(withSteps(plain, [{ mark: { old: "removed" } }]));
+    expect(status).toBeGreaterThan(base);
+    expect(removed).toBeGreaterThan(base);
+    expect(areaWidth(withSteps(plain, [{ mark: { old: "added" } }]))).toBe(base);
+  });
+
+  it("horizontal bars grow in height with every category, side by side more than stacked", () => {
+    const side = size(withSteps(withPlot(chartScene(), { horizontal: true }), [{}]));
     const stacked = size(withSteps(withPlot(stackedScene(), { horizontal: true }), [{}]));
-    expect(stacked.plot?.height).toBeCloseTo(2 * (1.6 + 1.2) + 1.3 + 6.3, 6);
+    expect(side.height).toBeGreaterThan(stacked.height);
   });
 
-  it("lines: each category is at least 3 wide", () => {
-    const line = size(withSteps(lineScene(), [{}]));
-    expect(line.plot?.width).toBeCloseTo(4.5 + 3 * Math.max(0.55 * 2 + 1.2, 3) + 0.55 * 13 + 1.2 + 2.4, 6);
-  });
-
-  it("the plot is at least as wide as its header and its legend", () => {
+  it("the plot is at least as wide as its header, and its badge counts", () => {
     const scene = clone(lineScene());
     (scene["plot"] as Json)["label"] = "x".repeat(60);
     scene["steps"] = [{}];
-    expect(size(scene).plot?.width).toBeCloseTo(0.55 * 60 + 1.1, 6);
-    const badge = withSteps(scene, [{ set: { runs: { badge: "prod" } } }]);
-    expect(size(badge).plot?.width).toBeCloseTo(0.55 * 60 + 1.1 + 0.55 * 4 + 1.2, 6);
+    const plain = size(scene);
+    const badge = size(withSteps(scene, [{ set: { runs: { badge: "production" } } }]));
+    expect(plain.width).toBeGreaterThan(60 * 0.55);
+    expect(badge.width).toBeGreaterThan(plain.width);
   });
 
   it("tiles count four in a row and wrap", () => {
     const scene = chartScene();
     scene["tiles"] = Array.from({ length: 6 }, (_, i) => ({ id: `t${String(i)}`, label: "abc", value: 1 }));
     scene["steps"] = [{}];
-    const s = size(scene);
-    const w = Math.max(0.55 * 3, 1.1) + 2.4;
-    expect(s.tiles.width).toBeCloseTo(4 * w + 3 * 1.2, 6);
-    expect(s.tiles.height).toBeCloseTo(2 * (1.3 + 2.6 + 2.4 + 1.2), 6);
+    const four = clone(scene);
+    four["tiles"] = (scene["tiles"] as Json[]).slice(0, 4);
+    const wrapped = size(scene);
+    const row = size(four);
+    expect(wrapped.height).toBeGreaterThan(row.height);
+    expect(wrapped.width).toBeCloseTo(row.width, 6);
   });
 });
