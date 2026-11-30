@@ -1,7 +1,7 @@
 import type { TemplateDefinition } from "../core/template.js";
 import * as registry from "./registry.js";
 
-export const SPEC_TEMPLATES = ["flow", "sequence", "pipeline", "table", "states", "timeline", "schema", "chart", "code", "tree", "buckets", "layout", "checklist", "graph-walk", "anatomy", "range", "formula", "threshold-rails"] as const;
+export const SPEC_TEMPLATES = ["flow", "sequence", "pipeline", "table", "states", "timeline", "schema", "chart", "code", "tree", "buckets", "layout", "checklist", "graph-walk", "anatomy", "range", "formula", "threshold-rails", "ruler"] as const;
 
 function contractOrder(name: string): number {
   const index = (SPEC_TEMPLATES as readonly string[]).indexOf(name);

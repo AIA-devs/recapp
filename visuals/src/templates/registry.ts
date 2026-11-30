@@ -12,3 +12,4 @@ export { anatomy } from "./anatomy/index.js";
 export { formula } from "./formula/index.js";
 export { range } from "./range/index.js";
 export { thresholdRails } from "./threshold-rails/index.js";
+export { ruler } from "./ruler/index.js";
