@@ -53,3 +53,37 @@ Bad: the four commit messages of the branch as asks, every one `done`, and a res
 Good: an ask the agent could not finish is `not-done` with the outcome "Needs an API key the repo lacks", and no risk repeats it.
 
 Bad: the same ask marked `dropped`, which claims an agreement the person never gave.
+
+## Extension: status board
+
+Not offered to the model yet: the kit reads only the sections above. When the extension of `visuals/spec/checklist.md` section 15 is built, the builder moves each part below into the section of the same name above, and adds the sentence of section 15.17 of the contract to the summary.
+
+### Objects
+
+- **A board**: give the scene a `heading`, such as `Open items`, when its items are not asks of the person but open items of a piece of work: branches, questions, follow-ups. The tally and the selection then speak of items. Asks, results and outcomes work as above; work items and risks are optional.
+- **Three more results**: `waiting` for a decision or for something outside the work, with an `outcome` that says for what; `unknown` when the work could not establish it, with an `outcome` that says what would settle it; `abandoned` when it was left without a decision, which is not `dropped`: nobody agreed.
+- **`tag`**: a short reference drawn after the label in a monospace font: a commit (`9de44c7`), a branch (`fix/hook-reads`), a ticket. Copy it from the context. Also on work items.
+- **`confidence`**: how sure the agent is of the result, `{ "level": "verified" | "partial" | "unchecked", "text": "file lists compared only" }`. It is drawn with the result. Give it to every item whose result rests on a check that could be wrong, and say in `text` what was compared or why it was not.
+- **Groups** frame items that belong together, such as the questions that wait for the person: `{ "id": "yours", "label": "Your call" }`, and `"group": "yours"` on each item, listed one after another.
+- Up to eight items on a board, two groups.
+
+### Steps
+
+- `confidence` (lasting): map from an ask to a new confidence, or `null`. Use it when the story checks something better, together with `check` when the result changes too.
+- `set` gives a group a status: `active` at the step that hands its questions to the person.
+- On a board, a `done` item needs no work item that answers it.
+- How to cut it: step 0, the items without results; then one item per step, its result, its outcome and its chip, saying how sure the agent is in the words of the chip; the group of questions last, all ticked `waiting` in one step, with the group `active`.
+
+### Mistakes
+
+- `verified` on what was only compared by file names or by sha: that is `partial`, with the text saying so.
+- `abandoned` for something the person agreed to drop, which is `dropped`; `unknown` for an item the story ticks later, which has no result until then.
+- An outcome that already says the result of a check made later in the story: the outcome is drawn with the first result.
+- Items of one group not listed together; a `group` on a work item or a risk.
+- `tag` with a long description instead of a reference.
+
+### Good and bad
+
+Good: seven open items after a piece of work. `heading` `Open items`; the merged design `done` with `c3a424b` and `verified, found by sha`; a branch that looks replaced `unknown` with the outcome `Probably replaced by f3312f8` and `partial, file lists compared only`; an experiment `unknown` and `unchecked, not checked by content`; an old rewrite `abandoned`; three questions `waiting` in the group `Your call`.
+
+Bad: the same seven items all `done` or `not-done`, with the doubts only in the narration: the viewer cannot see which answers were checked and which were guessed.
