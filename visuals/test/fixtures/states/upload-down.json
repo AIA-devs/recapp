@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "upload-down",
+  "template": "states",
+  "title": "An upload of a report, part by part",
+  "direction": "down",
+  "item": "Upload of report",
+  "start": "selected",
+  "states": [
+    { "id": "selected", "label": "File selected" },
+    { "id": "scanning", "label": "Scanning", "sublabel": "virus check" },
+    { "id": "sending", "label": "Sending parts", "sublabel": "multipart upload" },
+    { "id": "paused", "label": "Paused", "sublabel": "no network" },
+    { "id": "blocked", "label": "Blocked", "final": true },
+    { "id": "verifying", "label": "Verifying", "sublabel": "checksum" },
+    { "id": "failed", "label": "Failed", "final": true },
+    { "id": "done", "label": "Uploaded", "final": true }
+  ],
+  "transitions": [
+    { "from": "selected", "to": "scanning", "label": "start" },
+    { "id": "rescan", "from": "scanning", "to": "scanning", "label": "next chunk" },
+    { "from": "scanning", "to": "sending", "label": "clean" },
+    { "from": "scanning", "to": "blocked", "label": "virus found" },
+    { "from": "scanning", "to": "paused", "label": "offline" },
+    { "id": "next-part", "from": "sending", "to": "sending", "label": "next part" },
+    { "id": "resume", "from": "paused", "to": "scanning", "label": "online again" },
+    { "from": "sending", "to": "verifying", "label": "last part" },
+    { "id": "back", "from": "verifying", "to": "sending", "label": "bad checksum" },
+    { "from": "verifying", "to": "done", "label": "checksum ok" },
+    { "from": "verifying", "to": "failed", "label": "third mismatch" },
+    { "id": "again", "from": "failed", "to": "selected", "label": "try again" }
+  ],
+  "steps": [
+    { "at": "selected" },
+    { "at": "scanning", "tag": "part 1 of 9" },
+    { "via": ["rescan", "scanning->sending"], "tag": "part 3 of 9" },
+    { "via": ["next-part", "next-part"], "tag": "part 9 of 9", "set": { "sending": { "badge": "9 parts" } } },
+    { "via": ["sending->verifying", "back"], "callout": [{ "at": "back", "text": "The checksum of part 4 did not match" }] },
+    { "at": "verifying", "set": { "sending": { "badge": null } } },
+    { "at": "done", "tag": null, "set": { "done": { "status": "ok" } } }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "bare-right",
+  "template": "states",
+  "title": "A screen mode without item, start or labels on every transition",
+  "states": [
+    { "id": "idle", "label": "Idle" },
+    { "id": "editing", "label": "Editing" },
+    { "id": "saving", "label": "Saving", "sublabel": "autosave" },
+    { "id": "conflict", "label": "Conflict" },
+    { "id": "imported", "label": "Imported" }
+  ],
+  "transitions": [
+    { "from": "idle", "to": "editing" },
+    { "from": "editing", "to": "saving", "label": "pause" },
+    { "from": "saving", "to": "editing" },
+    { "from": "saving", "to": "conflict", "label": "409" },
+    { "from": "conflict", "to": "editing", "label": "merge" },
+    { "from": "imported", "to": "editing", "label": "open" },
+    { "from": "saving", "to": "idle", "label": "done" }
+  ],
+  "steps": [
+    { "at": "idle" },
+    { "at": "editing" },
+    { "at": "saving", "set": { "saving": { "status": "busy" } } },
+    { "at": "conflict", "set": { "saving": { "status": null }, "saving->conflict": { "status": "error" } } },
+    { "at": "editing" },
+    { "at": "imported", "tag": "second file" },
+    { "at": "editing" }
+  ]
+}

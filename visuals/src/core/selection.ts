@@ -78,6 +78,7 @@ export interface ItemFacts {
   packets?: readonly PacketNote[];
   relations: readonly Relation[];
   mark?: Mark | null;
+  head?: readonly string[];
   sentences?: readonly string[];
   after?: readonly string[];
 }
@@ -320,7 +321,7 @@ function stateSentences(item: SelectionItem): string[] {
 }
 
 function itemLines(item: SelectionItem, facts: ItemFacts, number: number): string[] {
-  const lines = [[`${String(number)}. ${sentence(headline(item, facts))}`, ...stateSentences(item)].join(" ")];
+  const lines = [[`${String(number)}. ${sentence(headline(item, facts))}`, ...stateSentences(item), ...(facts.head ?? []).map(sentence)].join(" ")];
   const add = (text: string) => lines.push(`   ${text}`);
   if (item.note !== undefined) add(`Note: ${sentence(item.note)}`);
   if (item.ref) add(`Code: ${item.ref.map(refText).join("; ")}.`);
