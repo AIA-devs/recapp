@@ -79,6 +79,33 @@
   height: var(--size-mic-icon);
 }
 
+.mic {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: calc(var(--size-mic) + var(--space-5));
+}
+
+.mic-sign {
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-label);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mic[data-sign="listening"] .mic-button {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.mic[data-sign="listening"] .mic-sign {
+  color: var(--color-accent);
+}
+
 .voice-row[data-look="hearing"] .mic-button,
 .voice-row[data-look="hearing"] .mic-button:hover:not(:disabled) {
   border-color: var(--color-accent);
@@ -90,11 +117,24 @@
   color: var(--color-accent);
 }
 
-.voice-row[data-look="off"] .mic-button,
-.voice-row[data-muted="true"] .mic-button {
+.mic[data-sign="muted"] .mic-button,
+.mic[data-sign="off"] .mic-button {
   border-color: var(--color-line-strong);
   background: transparent;
   color: var(--color-faint);
+}
+
+.mic[data-sign="off"] .mic-sign {
+  color: var(--color-faint);
+}
+
+.mic[data-sign="unavailable"] .mic-button {
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+
+.mic[data-sign="unavailable"] .mic-sign {
+  color: var(--color-bad);
 }
 
 .voice-row[data-invite] .mic-button,

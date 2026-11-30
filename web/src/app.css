@@ -1639,7 +1639,7 @@ pre {
     order: 3;
   }
 
-  .voice-row .mic-ring {
+  .voice-row .mic {
     order: 6;
     align-self: flex-start;
   }

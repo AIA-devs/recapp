@@ -366,7 +366,7 @@ export class VoiceEngine {
 
   private async ask(turn: number, text: string): Promise<void> {
     const at = this.moments.get(turn) ?? null;
-    this.moments.delete(turn);
+    for (const kept of [...this.moments.keys()]) if (kept <= turn) this.moments.delete(kept);
     const sending = this.deps.ask(text, at).catch(() => ({ ok: false as const, error: UNREACHABLE }));
     const outcome = await sending;
     if (!outcome.ok) return this.dispatch({ type: "askFailed", turn, reason: outcome.error });
