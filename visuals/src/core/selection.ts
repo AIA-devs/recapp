@@ -74,6 +74,7 @@ export interface ItemFacts {
   data?: Readonly<Record<string, DataValue>>;
   extra?: Readonly<Record<string, unknown>>;
   where?: readonly string[];
+  lead?: readonly string[];
   told?: readonly string[];
   packets?: readonly PacketNote[];
   relations: readonly Relation[];
@@ -320,7 +321,7 @@ function stateSentences(item: SelectionItem): string[] {
 }
 
 function itemLines(item: SelectionItem, facts: ItemFacts, number: number): string[] {
-  const lines = [[`${String(number)}. ${sentence(headline(item, facts))}`, ...stateSentences(item)].join(" ")];
+  const lines = [[`${String(number)}. ${sentence(headline(item, facts))}`, ...(facts.lead ?? []).map(sentence), ...stateSentences(item)].join(" ")];
   const add = (text: string) => lines.push(`   ${text}`);
   if (item.note !== undefined) add(`Note: ${sentence(item.note)}`);
   if (item.ref) add(`Code: ${item.ref.map(refText).join("; ")}.`);
