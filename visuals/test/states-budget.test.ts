@@ -1,11 +1,17 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SIZE_BUDGET } from "../src/core/limits.js";
+import { PICTURE } from "../src/core/picture.js";
+import { TEXT } from "../src/render/fonts.js";
+import { titleInset } from "../src/render/hud-layout.js";
 import { validateScene } from "../src/scenes.js";
 import { estimateStatesSize, statesSizeInLabels } from "../src/templates/states/budget.js";
 import { computeStatesLayout } from "../src/templates/states/layout.js";
 import { StatesModel } from "../src/templates/states/model.js";
 import type { StatesScene } from "../src/templates/states/types.js";
 import { estimateMeasure } from "../src/render/measure.js";
-import { example, type Json } from "./helpers.js";
+import { example, examplesDir, type Json } from "./helpers.js";
 import { orderScene } from "./states-fixtures.js";
 
 function scene(input: unknown): StatesScene {
@@ -18,21 +24,41 @@ function layoutSize(value: StatesScene): { width: number; height: number } {
   return computeStatesLayout(new StatesModel(value), estimateMeasure).bounds;
 }
 
-describe("states: the size at \"all\" is the layout's, with the runtime's padding and the step title (SPEC 3.9)", () => {
-  it.each(["states-order-payment", "states-live-socket"])("%s: the layout's bounds in label sizes + 6.2 and 6.0 + the title band of 2.9", (name) => {
-    const value = scene(example(name));
+function fixture(name: string): StatesScene {
+  return scene(JSON.parse(readFileSync(join(examplesDir, "..", "test", "fixtures", "states", `${name}.json`), "utf8")) as unknown);
+}
+
+function drawnLabel(value: StatesScene): number {
+  const layout = layoutSize(value);
+  const titles = value.steps.flatMap((step) => (step.title !== undefined ? [step.title] : []));
+  const top = titleInset(titles, PICTURE.width, estimateMeasure);
+  const zoom = Math.min((PICTURE.width - 2 * PICTURE.pad) / layout.width, (PICTURE.height - top - 2 * PICTURE.pad) / layout.height, PICTURE.maxScale);
+  return TEXT.label.size * zoom;
+}
+
+const NAMES = ["states-order-payment", "states-live-socket", "bare-right", "deploy-right", "illustration-down", "illustration-right", "trial-export", "upload-down"];
+
+describe("states: the size at \"all\" is what the layout draws in 1280 by 720, in the units of the budget (SPEC 3.9)", () => {
+  it.each(NAMES)("%s: the estimate is over the budget exactly when the labels are drawn under 11 px", (name) => {
+    const value = name.startsWith("states-") ? scene(example(name)) : fixture(name);
     const size = statesSizeInLabels(value);
-    const bounds = layoutSize(value);
-    expect(size.title).toBe(2.9);
-    expect(size.width).toBeCloseTo(bounds.width / 13 + 6.2, 6);
-    expect(size.height).toBeCloseTo(bounds.height / 13 + 6 + 2.9, 6);
+    const over = size.width > SIZE_BUDGET.width || size.height > SIZE_BUDGET.height;
+    const label = drawnLabel(value);
+    if (over) expect(label, name).toBeLessThan(PICTURE.minText + 1e-6);
+    else expect(label, name).toBeGreaterThanOrEqual(PICTURE.minText - 1e-6);
+  });
+
+  it("a layout drawn at exactly 11 px is exactly at the budget: 1280 px of picture are 110 label sizes", () => {
+    const value = scene(example("states-order-payment"));
+    const width = layoutSize(value).width;
+    const picture = (width * (PICTURE.minText / TEXT.label.size) + 2 * PICTURE.pad) / PICTURE.width;
+    expect(statesSizeInLabels(value).width).toBeCloseTo(picture * SIZE_BUDGET.width, 6);
   });
 
   it("a callout reserves nothing: the picture is as wide with or without one", () => {
     const plain: Json = { ...orderScene(), steps: [{ at: "created", title: "x".repeat(61) }] };
     const estimate = statesSizeInLabels(scene(plain));
-    expect(estimate.title).toBe(4.5);
-    const callout = statesSizeInLabels(scene({ ...plain, steps: [{ at: "created", callout: [{ at: "created", text: "here" }] }] }));
+    const callout = statesSizeInLabels(scene({ ...plain, steps: [{ at: "created", title: "x".repeat(61), callout: [{ at: "created", text: "here" }] }] }));
     expect(callout.width).toBe(estimate.width);
   });
 
@@ -65,15 +91,5 @@ describe("states: the size at \"all\" is the layout's, with the runtime's paddin
     expect(right.narrower).toMatch(/use "direction": "down" for a long life/);
     const down = estimateStatesSize(scene(example("states-live-socket")));
     expect(down.lower).toMatch(/"direction": "right"/);
-  });
-
-  it("the picture this build draws for the examples is no larger than the estimate allows: labels stay at 11 px or more at \"all\" in 1280 by 720", () => {
-    for (const name of ["states-order-payment", "states-live-socket"]) {
-      const value = scene(example(name));
-      const layout = layoutSize(value);
-      const title = statesSizeInLabels(value).title * 13;
-      const zoom = Math.min((1280 - 72) / layout.width, (720 - 72 - title) / layout.height, 1.35);
-      expect(13 * zoom, name).toBeGreaterThanOrEqual(11);
-    }
   });
 });
