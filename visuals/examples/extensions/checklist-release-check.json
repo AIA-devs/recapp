@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "release-check",
+  "template": "checklist",
+  "title": "Before the release: what is checked and how",
+  "summary": "Six items stand between the branch and the release. The migrations and the flag default are verified, the load test was not run here, the rollback plan is rehearsed during the work, and two decisions wait for the person.",
+  "heading": "Before the release",
+  "groups": [
+    {"id": "yours", "label": "Your call"}
+  ],
+  "asks": [
+    {"id": "migrations", "label": "Migrations on staging", "tag": "run-41", "outcome": "Applied, no errors in the log", "confidence": {"level": "verified", "text": "log read"}},
+    {"id": "flag", "label": "New flow off by default", "tag": "orders.new-flow", "outcome": "Default is off in every env", "confidence": {"level": "verified", "text": "config files read"}},
+    {"id": "rollback", "label": "Rollback plan", "tag": "docs/rollback.md", "outcome": "Written, kept next to the code", "confidence": {"level": "partial", "text": "read, not tried"}},
+    {"id": "load", "label": "Load test", "outcome": "Needs the staging load rig", "confidence": {"level": "unchecked", "text": "not run here"}},
+    {"id": "friday", "label": "Ship on Friday?", "group": "yours", "outcome": "Half the team is away"},
+    {"id": "old-api", "label": "Remove the v1 endpoint", "tag": "GET /v1/orders", "group": "yours", "outcome": "Two clients still call it"}
+  ],
+  "work": [
+    {"id": "migration-run", "label": "Staging migration run", "tag": "run-41", "answers": ["migrations"], "hidden": true},
+    {"id": "flag-config", "label": "Flag default", "tag": "a91be20", "answers": ["flag"], "hidden": true, "ref": [{"file": "config/flags.yaml"}]}
+  ],
+  "risks": [
+    {"id": "untested-load", "label": "Peak load never tried", "level": "medium", "about": ["load"], "hidden": true}
+  ],
+  "steps": [
+    {"say": "Six items stand between this branch and the release."},
+    {"say": "The migrations ran on staging without errors; the log of that run was read.", "show": ["migration-run"], "check": {"migrations": "done"}, "focus": ["migrations", "migration-run"]},
+    {"say": "The new order flow is off by default in every environment, by the config files.", "show": ["flag-config"], "check": {"flag": "done"}, "focus": ["flag", "flag-config"]},
+    {"say": "The rollback plan is written, but so far it was only read.", "check": {"rollback": "partly"}, "focus": ["rollback"]},
+    {"say": "It was then rehearsed on staging, so it is done and verified.", "check": {"rollback": "done"}, "confidence": {"rollback": {"level": "verified", "text": "rehearsed on staging"}}, "focus": ["rollback"]},
+    {"say": "The load test was not run in this work: it needs the staging load rig.", "check": {"load": "unknown"}, "show": ["untested-load"], "focus": ["load", "untested-load"]},
+    {"say": "Two decisions are yours: whether to ship on a Friday, and whether the old endpoint can go while two clients still call it.", "check": {"friday": "waiting", "old-api": "waiting"}, "set": {"yours": {"status": "active"}}, "focus": ["yours"]}
+  ]
+}
