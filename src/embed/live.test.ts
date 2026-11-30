@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { stopAllApps } from "../app.js";
+import { freePort, processSource, stopAllApps } from "../app.js";
 import { LiveSession } from "../live/session.js";
 import type { Recap } from "../recap.js";
 import { embedProxies } from "./index.js";
@@ -16,12 +18,14 @@ http.createServer((req, res) => {
   res.setHeader("content-type", "text/html");
   res.end("<!doctype html><html><head><title>Counter</title></head><body><h1>Counter on " + process.env.PORT + "</h1><select aria-label='Kind of cleaning'><option value='standard'>Standard cleaning</option><option value='deep' selected>Deep cleaning</option></select></body></html>");
 }).listen(Number(process.env.PORT), "127.0.0.1");
+if (process.argv[2]) http.createServer((req, res) => res.end("{}")).listen(Number(process.argv[2]), "127.0.0.1");
 `;
 
 let project = "";
 let dir = "";
 let session: LiveSession;
 
+let start = "node server.js";
 let notes = "";
 
 function recap(): Recap {
@@ -32,7 +36,7 @@ function recap(): Recap {
     options: { model: null, language: null, reset: false },
     stages: [],
     requests: [],
-    brief: { title: "Counter", summary: "", items: [], decisions: [], run: { kind: "web_app", install: "", start: "node server.js", url: "http://localhost:4999", portEnv: "PORT", reset: "", notes }, demo: [], questions: [], risks: [] },
+    brief: { title: "Counter", summary: "", items: [], decisions: [], run: { kind: "web_app", install: "", start, url: "http://localhost:4999", portEnv: "PORT", reset: "", notes }, demo: [], questions: [], risks: [] },
     copyId: null,
     presentation: { points: [{ title: "Counting", relatesTo: [], visual: { kind: "none", source: "", caption: "" }, beats: [{ kind: "do", text: "Open the counter", action: "goto", find: "", role: "", query: "", value: "/" }] }] },
     product: null,
@@ -86,16 +90,47 @@ test("the product's frame address appears with the live page and goes away with 
   await assert.rejects(fetch(`http://127.0.0.1:${port}/`));
 });
 
-test("a product that uses more than one port is not started, and the live page says why", { skip: noBrowser }, async () => {
-  notes = "The page calls its API at http://localhost:3000/api.";
+async function settled(): Promise<ReturnType<LiveSession["status"]>> {
   session.wake();
   await until("the live page", () => session.status().state === "ready" || session.status().state === "failed");
-  const status = session.status();
-  notes = "";
-  assert.equal(status.state, "failed");
-  assert.equal(status.embed, undefined);
-  assert.match(status.error ?? "", /more than one port \(3000 and 4999\)/);
-  await session.sleep();
+  return session.status();
+}
+
+const seesListeners = processSource() === null && "nothing here tells which process listens on a port";
+
+test("a product that listens on a second port its notes name is stopped, and the live page says why", { skip: noBrowser || seesListeners }, async () => {
+  const second = await freePort();
+  start = `node server.js ${second}`;
+  notes = `The page calls its API at http://localhost:${second}/api.`;
+  try {
+    const status = await settled();
+    assert.equal(status.state, "failed");
+    assert.equal(status.embed, undefined);
+    const named = [4999, second].sort((a, b) => a - b);
+    assert.match(status.error ?? "", new RegExp(`more than one port \\(${named[0]} and ${named[1]}\\)`));
+    await assert.rejects(fetch(`http://127.0.0.1:${second}/`));
+  } finally {
+    start = "node server.js";
+    notes = "";
+    await session.sleep();
+  }
+});
+
+test("a port in the notes that another program holds, or that nothing holds any more, does not keep the product out of the frame", { skip: noBrowser }, async () => {
+  const storybook = createServer((req, res) => res.end("Storybook"));
+  await new Promise<void>((resolve) => storybook.listen(0, "127.0.0.1", resolve));
+  const side = (storybook.address() as AddressInfo).port;
+  const gone = await freePort();
+  notes = `Storybook ran at http://localhost:${side} for a side check, and the docs server on port ${gone} was stopped.`;
+  try {
+    const status = await settled();
+    assert.equal(status.state, "ready", status.error ?? "");
+    assert.ok((status.embed?.port ?? 0) > 0);
+  } finally {
+    notes = "";
+    storybook.close();
+    await session.sleep();
+  }
 });
 
 test("a proxy that cannot start fails the live page with the reason", { skip: noBrowser }, async () => {
