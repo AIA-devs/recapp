@@ -1,3 +1,6 @@
+import { figureRequestsDir } from "../config.js";
+import { recordFigureRequests, sentence } from "../figures/collect.js";
+import { indexSummary } from "../figures/figure-index.js";
 import { SHOW_SCHEMA, type ShowAnswer } from "../presentation.js";
 import { applyFill, bareLongPoints, fillNote, fillVisuals, selectWanted } from "../visuals/fill.js";
 import { openLibrary, type Library } from "../visuals/library.js";
@@ -36,7 +39,7 @@ export const visuals: Stage = {
     const { wanted, skipped, replaced } = selectWanted(presentation, library.templates);
     const bare = bareLongPoints(presentation);
     if (wanted.length === 0) {
-      await context.note(fillNote({ filled: [], dropped: [], asks: 0, error: null }, skipped, 0, replaced, bare));
+      await context.note(fillNote({ filled: [], dropped: [], asks: 0, error: null, figureRequests: [] }, skipped, 0, replaced, bare));
       return;
     }
     await context.note(`The copy is drawing ${wanted.length === 1 ? "1 visual" : `${wanted.length} visuals`}`);
@@ -45,6 +48,7 @@ export const visuals: Stage = {
       library,
       wanted,
       language: recap.options.language,
+      figures: await indexSummary(figureRequestsDir()),
       ask: async (prompt) =>
         (
           await adapter.ask<ShowAnswer>(recap.session, prompt, SHOW_SCHEMA, {
@@ -56,6 +60,7 @@ export const visuals: Stage = {
       onRepair: (points, round) => context.note(`Asking the copy to repair the visual of ${points.map((index) => `point ${index + 1}`).join(" and ")}, attempt ${round}`),
     });
     applyFill(presentation, result);
-    await context.note(fillNote(result, skipped, Math.round((Date.now() - started) / 1000), replaced, bare));
+    const requested = await recordFigureRequests(result.figureRequests, recap.id, (context.runtime.figures ??= new Set()));
+    await context.note(`${fillNote(result, skipped, Math.round((Date.now() - started) / 1000), replaced, bare)}${requested === "" ? "" : ` ${sentence(requested)}`}`);
   },
 };

@@ -1,0 +1,54 @@
+{
+  "slug": "status-board",
+  "name": "Checklist / status board with confidence chips",
+  "summary": "Open items as a list with state (done, waiting for decision, unknown, abandoned), the evidence behind each and how sure the agent is.",
+  "whatItShows": "One line per item: an icon for its state, a short label, a ref (sha/branch), and a confidence chip ('verified', 'file lists compared only', 'not checked by content'). Items light up one by one with the narration; questions waiting for the user are grouped and marked 'your call'.",
+  "dataSketch": {
+    "items": [
+      {
+        "id": "design",
+        "label": "event-driven design merged",
+        "state": "done",
+        "ref": "c3a424b",
+        "confidence": "verified"
+      },
+      {
+        "id": "verifyfp",
+        "label": "third verify cause",
+        "state": "waiting",
+        "ref": "9de44c7",
+        "owner": "user"
+      },
+      {
+        "id": "rewrite",
+        "label": "rewrite/mr53-indexer",
+        "state": "abandoned",
+        "note": "24 dirty files since 24 Nov"
+      }
+    ]
+  },
+  "steps": [
+    "reveal <item>",
+    "set state",
+    "chip <item> <confidence>",
+    "group <items> <label>"
+  ],
+  "whyNotExisting": [
+    {
+      "template": "checklist",
+      "missing": "an accepted contract exists (visuals/spec/checklist.md) but it is not built; check whether it covers confidence chips and 'your call' grouping, otherwise extend it"
+    }
+  ],
+  "fallbackUsed": "none",
+  "lostByFallback": "Six open items with different certainty were spoken over a black screen.",
+  "example": {
+    "recap": "5fb53d0b",
+    "narration": "One branch about reads and reorgs looks replaced by a fix main got forty minutes later. I only compared which files they touch, not the code.",
+    "point": 4,
+    "beats": [
+      0,
+      5
+    ]
+  },
+  "priority": 3
+}

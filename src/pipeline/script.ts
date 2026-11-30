@@ -1,3 +1,8 @@
+import { recordFigureRequests } from "../figures/collect.js";
+import { indexSummary, type FigureHint } from "../figures/figure-index.js";
+import { requestsOf } from "../figures/request.js";
+import { figureRequestRule } from "../figures/rule.js";
+import { figureRequestsDir } from "../config.js";
 import { SHOW_SCHEMA, type Beat, type Presentation, type ShowAnswer } from "../presentation.js";
 import type { Brief, RecapScope } from "../recap.js";
 import { handsFrom } from "../turns.js";
@@ -108,7 +113,7 @@ export function scopeShow(scope: RecapScope | null | undefined): string {
   return scope.pr ? PR_SHOW : FOCUS_SHOW;
 }
 
-export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = []): string {
+export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = [], figures: FigureHint[] = []): string {
   const narrowed = scopeShow(scope);
   const mode = showMode(run);
   const intro =
@@ -133,7 +138,9 @@ How to tell it:
 - Show what was decided without them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".
 - Keep it short: three to seven points, or up to ten when a part of the story is split into one point per mechanism, and no beat that does not earn its place. Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
 
-${languageRule(language)}`;
+${languageRule(language)}
+
+${figureRequestRule(figures)}`;
 }
 
 export const script: Stage = {
@@ -145,7 +152,8 @@ export const script: Stage = {
     await context.note("The copy is writing the show");
     const library = await openLibrary().catch(() => null);
     const templates = library?.templates ?? [];
-    const answer = await adapter.ask<ShowAnswer>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope ?? null, templates), SHOW_SCHEMA, {
+    const figures = await indexSummary(figureRequestsDir());
+    const answer = await adapter.ask<ShowAnswer>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope ?? null, templates, figures), SHOW_SCHEMA, {
       copyId: recap.copyId,
       model: recap.options.model ?? undefined,
       signal: context.signal,
@@ -158,6 +166,8 @@ export const script: Stage = {
     const removed = dropped > 0 ? `, ${dropped} browser steps left out because there is nothing to open` : "";
     const asked = show.points.filter((point) => point.template !== "").length;
     const visuals = asked > 0 ? `, ${asked === 1 ? "1 point asks" : `${asked} points ask`} for a visual` : "";
-    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(answer.durationMs / 1000)} s${removed}${visuals}`);
+    const requested = await recordFigureRequests(requestsOf(answer.data), recap.id, (context.runtime.figures ??= new Set()));
+    const figureNote = requested === "" ? "" : `, ${requested}`;
+    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(answer.durationMs / 1000)} s${removed}${visuals}${figureNote}`);
   },
 };
