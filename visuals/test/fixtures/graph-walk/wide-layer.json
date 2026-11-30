@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "wide-layer",
+  "template": "graph-walk",
+  "title": "Permissions that reach a page",
+  "direction": "right",
+  "queue": { "id": "pending-checks", "label": "Pending checks", "visited": false },
+  "nodes": [
+    { "id": "root", "label": "workspace-owner", "sublabel": "full access", "seed": true, "value": "admin" },
+    { "id": "a", "label": "engineering" },
+    { "id": "b", "label": "design-system" },
+    { "id": "c", "label": "customer-success" },
+    { "id": "d", "label": "finance-ops" },
+    { "id": "e", "label": "legal" },
+    { "id": "f", "label": "contractors" },
+    { "id": "g", "label": "billing-page", "value": "read only" }
+  ],
+  "edges": [
+    { "from": "root", "to": "a", "label": "member" },
+    { "from": "root", "to": "b", "label": "member" },
+    { "from": "root", "to": "c", "label": "member" },
+    { "from": "root", "to": "d", "label": "member" },
+    { "from": "root", "to": "e", "label": "member" },
+    { "from": "root", "to": "f", "label": "member" },
+    { "from": "d", "to": "g", "label": "grants", "weight": "view" },
+    { "from": "e", "to": "g", "label": "grants", "weight": "view" }
+  ],
+  "steps": [
+    { "say": "One owner, six groups below.", "enqueue": ["root"] },
+    { "say": "The owner is taken and every group is queued.", "visit": "root", "enqueue": ["a", "b", "c", "d", "e", "f"], "write": { "a": "write", "b": "write", "c": "read", "d": "read", "e": "read", "f": "none" } },
+    { "say": "Finance is next.", "visit": "d", "enqueue": ["g"], "write": { "g": { "value": "read only", "via": "d->g" } }, "set": { "pending-checks": { "badge": "5 waiting" } } },
+    { "say": "Done.", "visit": null }
+  ]
+}

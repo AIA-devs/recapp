@@ -54,6 +54,7 @@ export interface SelectionPayload {
   sceneId: string | null;
   sceneTitle: string;
   template: string;
+  illustrative?: true;
   index: number;
   step: number;
   stepCount: number;
@@ -250,6 +251,7 @@ export function buildPayload(scope: SelectionScope, ids: readonly string[]): Sel
     sceneId: scope.scene.id ?? null,
     sceneTitle: scope.scene.title,
     template: scope.scene.template,
+    ...(scope.scene.illustrative === true ? { illustrative: true as const } : {}),
     index: scope.index,
     step: scope.step,
     stepCount: scope.scene.steps.length,
@@ -344,6 +346,8 @@ function itemLines(item: SelectionItem, facts: ItemFacts, number: number): strin
   return lines;
 }
 
+export const EXAMPLE_SENTENCE = "This picture is marked as an example: its names and numbers show how it works and were not measured.";
+
 export function selectionText(payload: SelectionPayload, facts: readonly ItemFacts[], scope: Pick<SelectionScope, "sceneNumber" | "sceneCount" | "picture" | "source" | "step">): string {
   const label = (id: string) => scope.source.label(id, scope.source.state(scope.step, id));
   const where = [`in the picture ${quote(payload.sceneTitle)} (${scope.picture})`];
@@ -354,6 +358,7 @@ export function selectionText(payload: SelectionPayload, facts: readonly ItemFac
     if (payload.part !== null) where.push(`chapter ${quote(payload.part)}`);
   }
   const lines = [`The viewer selected ${plural(payload.items.length, "object")} ${where.join(", ")}.`];
+  if (payload.illustrative === true) lines.push(EXAMPLE_SENTENCE);
   const lead = scope.source.lead?.(scope.step) ?? null;
   if (lead !== null) lines.push(lead);
   if (payload.openPath.length > 0) lines.push(`The picture is opened to show what is inside ${payload.openPath.map((id) => quote(label(id))).join(" › ")}.`);

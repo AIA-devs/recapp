@@ -639,6 +639,7 @@ class VizImpl implements Viz {
     let top = this.titleInsets.get(scene.index);
     if (top === undefined) {
       top = titleInset(scene.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), this.width, this.measure);
+      if (scene.scene.illustrative === true) top = Math.max(top, HUD.titleY + 19 + HUD.titleGap - CAMERA.pad / 2);
       this.titleInsets.set(scene.index, Math.max(0, top));
     }
     return { width: this.width, height: this.height, top: this.titleInsets.get(scene.index) ?? 0, pad: CAMERA.pad };
@@ -707,6 +708,7 @@ class VizImpl implements Viz {
     placed.view.draw(frame, steering ? { zoom: shown.zoom, fromZoom: shown.zoom, toZoom: shown.zoom, p: 1 } : { zoom: drawn.zoom, fromZoom: camera.from.zoom, toZoom: camera.to.zoom, p });
     this.crossFade(placed, camera.from, fade, viewport);
     this.hud.drawTitles(titles, this.width);
+    this.hud.drawExample(scene.scene.illustrative === true, this.width);
     for (const note of frame.common.callouts) {
       const target = note.step === local ? camera.to : camera.from;
       notes.push({ frame: note, placed, at, camera: shown, target, viewport });

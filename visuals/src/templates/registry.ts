@@ -7,3 +7,4 @@ export { chart } from "./chart/index.js";
 export { checklist } from "./checklist/index.js";
 export { timeline } from "./timeline/index.js";
 export { tree } from "./tree/index.js";
+export { graphWalk } from "./graph-walk/index.js";
