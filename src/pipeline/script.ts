@@ -1,7 +1,7 @@
 import { SHOW_SCHEMA, type Beat, type Presentation, type ShowAnswer } from "../presentation.js";
 import type { Brief, RecapScope } from "../recap.js";
 import { handsFrom } from "../turns.js";
-import { MAX_VISUALS, normalBeat, templateList } from "../visuals/fill.js";
+import { maxVisuals, normalBeat, templateList } from "../visuals/fill.js";
 import { openLibrary, type CatalogEntry } from "../visuals/library.js";
 import type { Stage } from "./index.js";
 import { languageRule } from "./language.js";
@@ -29,13 +29,15 @@ const DO = `- A "do" beat is one action in the browser. Its "text" is said aloud
 const DIAGRAMS = `For work that has nothing to click, such as server logic, data or infrastructure, set "visual" to a mermaid diagram of how it works with a one-line caption, and explain it with say beats. Otherwise set the visual kind to "none" with empty strings. Leave "template" as an empty string.`;
 
 function animated(templates: CatalogEntry[]): string {
-  return `For work that has nothing to click, such as server logic, a limit or a check, stored data, or how a request travels through the system, RECAPP plays an animated visual. Give every point whose subject cannot be seen on a page a visual, and no other point, at most ${MAX_VISUALS} in the show: put the name of a template from this list in "template".
+  return `RECAPP plays an animated visual for what has nothing to click, such as server logic, an algorithm, a limit or a check, stored data, numbers before and after, or how a request travels through the system. A visual is the default: every point that has no "do" beats gets one, unless it is a pure transition of one short sentence. A point with "do" beats keeps the page, and gets a visual beside it only where the logic behind the page is what the point is about. At most ${maxVisuals()} in the show. Put the name of a template from this list in "template":
 
 <templates>
 ${templateList(templates)}
 </templates>
 
-You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats, each with a short sentence said while it plays. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on every other point. For other work that has nothing to click and no template fits, also set "visual" to a mermaid diagram; otherwise set the visual kind to "none" with empty strings.`;
+One point tells one mechanism, so that its picture can show that mechanism: when a part of the story has several, such as several fixes or several causes, make each its own point with its own visual, and end with a short summary point if it helps. Pick the template that can show the thing itself: for an algorithm the state it keeps as it runs, for numbers the numbers on an axis or in cells. When none of them can, pick the closest one: a picture that shows part of it is always better than none.
+
+You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats, each with a short sentence said while it plays. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on a point without a visual, and set its visual kind to "none" with empty strings.`;
 }
 
 function screen(mode: ShowMode, run: Run | null | undefined, templates: CatalogEntry[]): string {
@@ -129,7 +131,7 @@ How to tell it:
 - ${opening}
 - Then show each thing they asked for, as it behaves now. In "relatesTo", give the numbers of their messages that the point answers.
 - Show what was decided without them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".
-- Keep it short: three to seven points, and no beat that does not earn its place. Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
+- Keep it short: three to seven points, or up to ten when a part of the story is split into one point per mechanism, and no beat that does not earn its place. Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
 
 ${languageRule(language)}`;
 }

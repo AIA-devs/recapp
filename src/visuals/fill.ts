@@ -6,7 +6,40 @@ import type { CatalogEntry, Issue, Library } from "./library.js";
 import { keptStaged } from "../staged.js";
 
 export const MAX_REPAIRS = 2;
-export const MAX_VISUALS = 3;
+export const MAX_VISUALS = 12;
+export const QUIET_MS = 8000;
+const SPOKEN_MS_PER_CHAR = 62;
+
+export function maxVisuals(raw: string | undefined = process.env.RECAPP_MAX_VISUALS): number {
+  const parsed = Number(raw);
+  return raw !== undefined && raw.trim() !== "" && Number.isInteger(parsed) && parsed >= 0 ? parsed : MAX_VISUALS;
+}
+
+const STAND_INS: Record<string, string[]> = {
+  "graph-walk": ["flow"],
+  anatomy: ["table", "flow"],
+  range: ["chart", "table"],
+  "threshold-rails": ["chart", "table"],
+  ruler: ["timeline", "chart", "table"],
+  formula: ["table"],
+  "branch-map": ["timeline", "flow"],
+  "pass-timeline": ["timeline", "pipeline", "flow"],
+  "status-board": ["checklist", "table"],
+  chart: ["table"],
+  timeline: ["sequence", "pipeline"],
+  checklist: ["table"],
+  states: ["flow"],
+  tree: ["flow"],
+  buckets: ["flow"],
+  schema: ["table"],
+  code: ["table"],
+  layout: ["flow"],
+};
+
+export function standIn(template: string, known: Set<string>): string | null {
+  for (const candidate of [...(STAND_INS[template] ?? []), "flow", "table"]) if (known.has(candidate)) return candidate;
+  return known.values().next().value ?? null;
+}
 
 export type AskCopy = (prompt: string) => Promise<ShowAnswer>;
 
@@ -20,6 +53,12 @@ export interface Skipped {
   pointIndex: number;
   template: string;
   reason: string;
+}
+
+export interface Replaced {
+  pointIndex: number;
+  asked: string;
+  template: string;
 }
 
 export interface Filled {
@@ -69,18 +108,34 @@ export function templateList(templates: CatalogEntry[]): string {
   return templates.map((entry) => `- ${entry.name}: ${oneLine(entry.summary)}`).join("\n");
 }
 
-export function selectWanted(presentation: Presentation, templates: CatalogEntry[]): { wanted: Wanted[]; skipped: Skipped[] } {
+export function selectWanted(presentation: Presentation, templates: CatalogEntry[], limit = maxVisuals()): { wanted: Wanted[]; skipped: Skipped[]; replaced: Replaced[] } {
   const known = new Set(templates.map((entry) => entry.name));
   const wanted: Wanted[] = [];
   const skipped: Skipped[] = [];
+  const replaced: Replaced[] = [];
   presentation.points.forEach((point, pointIndex) => {
-    const template = (point.template ?? "").trim();
-    if (template === "") return;
-    if (!known.has(template)) skipped.push({ pointIndex, template, reason: `there is no template "${template}"` });
-    else if (point.ask === undefined && wanted.filter((entry) => entry.point.ask === undefined).length >= MAX_VISUALS) skipped.push({ pointIndex, template, reason: `the show already has ${MAX_VISUALS} visuals` });
-    else wanted.push({ pointIndex, point, template });
+    const asked = (point.template ?? "").trim();
+    if (asked === "") return;
+    const template = known.has(asked) ? asked : standIn(asked, known);
+    if (template === null) skipped.push({ pointIndex, template: asked, reason: `there is no template "${asked}"` });
+    else if (point.ask === undefined && wanted.filter((entry) => entry.point.ask === undefined).length >= limit) skipped.push({ pointIndex, template, reason: `the show already has ${limit} visuals` });
+    else {
+      if (template !== asked) replaced.push({ pointIndex, asked, template });
+      wanted.push({ pointIndex, point, template });
+    }
   });
-  return { wanted, skipped };
+  return { wanted, skipped, replaced };
+}
+
+export function bareLongPoints(presentation: Presentation): number[] {
+  const bare: number[] = [];
+  presentation.points.forEach((point, pointIndex) => {
+    if ((point.template ?? "").trim() !== "" || point.ask !== undefined || point.intro === true) return;
+    if (point.beats.some((beat) => beat.kind === "do")) return;
+    const spoken = point.beats.reduce((total, beat) => total + (beat.kind === "say" && beat.muted !== true ? beat.text.length : 0), 0);
+    if (spoken * SPOKEN_MS_PER_CHAR > 6000) bare.push(pointIndex);
+  });
+  return bare;
 }
 
 export function beatLine(beat: Beat, index: number): string {
@@ -111,11 +166,15 @@ Answer with "points" as an empty list and one entry in "visuals" for each of the
 - "template": the template's name.
 - "data": every field of the scene except "template" and "steps", as the schema and the example show, such as "title", "nodes" and "edges".
 - "steps": what changes, one step at a time. A step is a state: the picture at a step must make sense to someone who jumps straight to it.
+- "illustrative": true when the picture needs example data that the thread, the code and the commits do not have, such as a small made-up graph to show how a walk works; false otherwise. RECAPP then puts a visible "example" chip on the picture, and the narration must not present such a picture as measured.
 - "beats": all of the point's beats again, in order, with a "show" beat where each step plays. A show beat has kind "show", "step" the number of the step counted from 0, "text", and empty strings in the other fields. Its "text" is said aloud while the step plays and is its caption: one short sentence, in the voice of the one who built it, saying what happens in the step: what goes from where to where and why, or what changes and what it means, such as "The form posts the drop-off to my server, which takes one at a time". It starts with the step, so say it as the picture moves, not after. Keep it under fifteen words: the picture holds its last state until the sentence is said. Never leave a step in which something moves or changes without its sentence. Show every step once, in order. The say beats around the show beats carry the rest of the narration: one before a show beat can lead into it, one after it can say what it means, but none repeats what the step's sentence says. Keep the do beats exactly as they are and keep the say beats, rewording one only where it has to match the picture or to leave out what a step's sentence now says. Set "step" to 0 on say and do beats.
 
 What makes a good visual:
 - It shows the real thing this work built or changed. Name the parts as they are in the code, such as the route, the function and the file where data is kept, and give "ref" with the file for the parts you can point to. Mark what this work added or changed with "change".
-- It is small enough to read at a glance: three to eight nodes, labels of at most 28 characters, packet labels of at most 18, three to seven steps.
+- It is true. Numbers, ids, addresses, files and symbols come from the thread, the code or the commits; never invent a production number. Where the picture needs example data, mark the entry "illustrative" and label the made-up part as an example; real names may still be used for real things. What was not verified keeps its caveat on the picture, as a badge or a callout such as "not run here" or "compared file lists only".
+- It is small enough to read at a glance: three to eight nodes, labels of at most 28 characters, packet labels of at most 18, three to seven steps. An algorithm may use up to sixteen nodes and up to twenty steps, with camera moves to keep it readable.
+- Every number said aloud is on the picture at the step whose sentence says it: as a badge, a cell, a callout, a value on an axis or a tile.
+- The picture never stands still for long. No stretch of about eight seconds of narration, some two sentences, plays over an unchanged picture: put a show beat between them, even if its step only moves the eye with "focus", "pulse", "callout" or "camera". The first show beat comes within the first two beats of the point.
 - Each step shows one change worth seeing: a request that travels along the edges ("send", with "tone" "response" for an answer and "error" for a refusal), a status or a badge that changes ("set"), what to look at ("focus"), or a short note pinned to an object ("callout").
 - Steps carry no "say": what you say goes into the show beats and the say beats, which are spoken, together with the rest of the show, within ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters.
 - Every id a step names exists in "data". "focus", "pulse", "callout", "camera" and "send" name only objects that are visible at that step.
@@ -128,6 +187,14 @@ The steps can also move the view and draw the eye. Use each only where it helps 
 - "hide" and "show": build a large picture up gradually. Give the parts that come later "hidden": true in "data" and "show" them when the narration reaches them.
 - Never move the view in every step: one or two camera moves, or one opening and its closing, are enough for a visual.
 For example, { "camera": ["form", "api"], "focus": ["api"] } zooms to two nodes and { "camera": "all" } goes back; { "open": "api", "send": [{ "path": ["validate", "limit"], "label": "request" }] } goes inside the node "api", whose "inside" holds "validate" and "limit", and { "open": null } comes back out.
+
+Algorithms and math get pictures of the algorithm and the math themselves, not boxes about them:
+- Show the state the algorithm keeps, not the components that run it. For a walk over a graph that is the graph, the current node, the queue or frontier, the visited set and the value written at each node; for a cache the slots; for a retry the attempts on a time axis; for a threshold the value against the thresholds over iterations.
+- One step is one iteration, or one meaningful group of iterations, said in the sentence of its show beat.
+- When a fix changes an algorithm, play the old behaviour and then the new one on the same picture, with the same ids, so that only the difference moves. Name the chapters with "part": "Before" and "part": "After".
+- Math is a derivation revealed term by term: the formula first, then each value substituted at the sentence that says it, then the result, with units. A conversion between two scales, such as seconds and blocks, is two aligned scales.
+- A counterfactual, such as "without that rule thousands of pools would drop to zero", is drawn as a faded or dashed version of the bad outcome next to the real one, and removed at the next step.
+- Drill-down follows the narration: when it moves from the whole to one part, open that part; when it comes back, close it.
 
 ${languageRule(language)} The labels, titles and notes in the pictures are prose too.`;
 }
@@ -247,6 +314,28 @@ export function keptBeats(beats: Beat[], original: Beat[]): { beats: Beat[]; iss
   return { beats: restored, issues };
 }
 
+export function quietIssues(beats: Beat[]): Issue[] {
+  const issues: Issue[] = [];
+  const first = beats.findIndex((beat) => beat.kind === "show");
+  if (first > 2) issues.push({ path: `beats[${first}]`, message: `The first show beat is beat ${first + 1}, so the picture waits at its start for ${first} beats.`, hint: "Show the first step within the first two beats of the point." });
+  let quiet = 0;
+  let from = 0;
+  beats.forEach((beat, index) => {
+    if (beat.kind !== "say") {
+      quiet = 0;
+      from = index + 1;
+      return;
+    }
+    if (beat.muted === true) return;
+    quiet += beat.text.length * SPOKEN_MS_PER_CHAR;
+    const next = beats[index + 1];
+    if (quiet > QUIET_MS && (next === undefined || next.kind !== "say")) {
+      issues.push({ path: `beats[${from}]`, message: `Beats ${from + 1} to ${index + 1} are about ${Math.round(quiet / 1000)} s of narration over a picture that does not change.`, hint: "Put a show beat between them whose step moves the eye with focus, pulse, callout or camera, or shows the next change." });
+    }
+  });
+  return issues;
+}
+
 export function visualOf(entry: VisualEntry): SceneVisual {
   return { template: entry.template, data: entry.data, steps: entry.steps };
 }
@@ -256,7 +345,7 @@ export function entryIssues(entry: VisualEntry, library: Library, original: Beat
   const steps = Array.isArray(entry.steps) ? entry.steps.length : 0;
   const kept = keptBeats(entry.beats, original);
   entry.beats = kept.beats;
-  return { issues: [...checked.issues, ...beatIssues(entry.beats, steps), ...kept.issues], warnings: checked.warnings };
+  return { issues: [...checked.issues, ...beatIssues(entry.beats, steps), ...kept.issues], warnings: [...checked.warnings, ...quietIssues(entry.beats)] };
 }
 
 function entryOf(raw: unknown): VisualEntry | null {
@@ -269,6 +358,7 @@ function entryOf(raw: unknown): VisualEntry | null {
     data: raw.data as Record<string, unknown>,
     steps: raw.steps as Record<string, unknown>[],
     beats: Array.isArray(raw.beats) ? raw.beats.map(normalBeat) : [],
+    ...(raw.illustrative === true ? { illustrative: true as const } : {}),
   };
 }
 
@@ -345,7 +435,7 @@ export async function fillVisuals(options: FillOptions): Promise<FillResult> {
       dropped.push({ pointIndex: wanted.pointIndex, template: entry.template, repairs: attempt.repairs, issues: [{ path: "steps", message: `The library could not time the steps: ${message(caught)}` }] });
       continue;
     }
-    filled.push({ pointIndex: wanted.pointIndex, template: entry.template, scene: { visual, stepMs }, beats: entry.beats, repairs: attempt.repairs, warnings: attempt.warnings });
+    filled.push({ pointIndex: wanted.pointIndex, template: entry.template, scene: { visual, stepMs, ...(entry.illustrative ? { illustrative: true as const } : {}) }, beats: entry.beats, repairs: attempt.repairs, warnings: attempt.warnings });
   }
   dropped.sort((a, b) => a.pointIndex - b.pointIndex);
   return { filled, dropped, asks, error };
@@ -368,7 +458,7 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-export function fillNote(result: FillResult, skipped: Skipped[], seconds: number): string {
+export function fillNote(result: FillResult, skipped: Skipped[], seconds: number, replaced: Replaced[] = [], bare: number[] = []): string {
   const parts: string[] = [];
   const drawn = result.filled.map((filled) => {
     const repaired = filled.repairs > 0 ? `, after ${plural(filled.repairs, "repair", "repairs")}` : "";
@@ -382,5 +472,7 @@ export function fillNote(result: FillResult, skipped: Skipped[], seconds: number
     parts.push(`Point ${dropped.pointIndex + 1} is told without its ${dropped.template} visual${tries}: ${why}${dropped.issues.length > 1 ? ` (and ${dropped.issues.length - 1} more)` : ""}.`);
   }
   for (const skip of skipped) parts.push(`Point ${skip.pointIndex + 1} is told without a visual: ${skip.reason}.`);
+  for (const swap of replaced) parts.push(`Point ${swap.pointIndex + 1} asked for ${swap.asked}, which the library does not draw yet, and gets ${swap.template} instead.`);
+  if (bare.length > 0) parts.push(`${bare.length === 1 ? "Point" : "Points"} ${bare.map((index) => index + 1).join(", ")} ${bare.length === 1 ? "has" : "have"} no visual although nothing is shown on a page there.`);
   return parts.join(" ");
 }
