@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "id": "sixteen-lower",
+  "template": "threshold-rails",
+  "title": "Sixteen checks of an error rate, lower is better",
+  "x": {
+    "label": "check"
+  },
+  "y": {
+    "label": "error rate",
+    "unit": "%"
+  },
+  "better": "lower",
+  "rails": [
+    {
+      "id": "enter",
+      "role": "enter",
+      "label": "open",
+      "value": 1
+    },
+    {
+      "id": "stay",
+      "role": "stay",
+      "label": "stay open",
+      "value": 2.5
+    }
+  ],
+  "standing": {
+    "in": "open",
+    "out": "closed",
+    "start": "out"
+  },
+  "carry": true,
+  "iterations": [
+    {
+      "id": "c1",
+      "label": "08:00",
+      "value": 0.4
+    },
+    {
+      "id": "c2",
+      "label": "08:05",
+      "value": 0.9
+    },
+    {
+      "id": "c3",
+      "label": "08:10",
+      "failed": "timeout"
+    },
+    {
+      "id": "c4",
+      "label": "08:15",
+      "value": 1.8
+    },
+    {
+      "id": "c5",
+      "label": "08:20",
+      "value": 2.4
+    },
+    {
+      "id": "c6",
+      "label": "08:25",
+      "value": 3.1
+    },
+    {
+      "id": "c7",
+      "label": "08:30",
+      "value": 1.2
+    },
+    {
+      "id": "c8",
+      "label": "08:35",
+      "value": 0.8
+    },
+    {
+      "id": "c9",
+      "label": "08:40",
+      "failed": "no metrics for this window"
+    },
+    {
+      "id": "c10",
+      "label": "08:45",
+      "value": 0.7
+    },
+    {
+      "id": "c11",
+      "label": "08:50",
+      "value": 1.1
+    },
+    {
+      "id": "c12",
+      "label": "08:55",
+      "value": 2.5
+    },
+    {
+      "id": "c13",
+      "label": "09:00",
+      "value": 2.6
+    },
+    {
+      "id": "c14",
+      "label": "09:05",
+      "value": 0.2
+    },
+    {
+      "id": "c15",
+      "label": "09:10",
+      "value": 0.3
+    },
+    {
+      "id": "c16",
+      "label": "09:15",
+      "value": 0
+    }
+  ],
+  "ghosts": [
+    {
+      "id": "g1",
+      "of": "c6",
+      "label": "kept open",
+      "hidden": true
+    },
+    {
+      "id": "g2",
+      "of": "c7",
+      "label": "paged the team",
+      "sublabel": "at 08:30",
+      "hidden": true
+    },
+    {
+      "id": "g3",
+      "of": "c13",
+      "label": "closed too late",
+      "hidden": true
+    }
+  ],
+  "steps": [
+    {
+      "say": "Rails.",
+      "focus": [
+        "enter",
+        "stay"
+      ],
+      "title": "Open at one percent, stay open to two and a half"
+    },
+    {
+      "say": "All.",
+      "upto": "end",
+      "set": {
+        "c6": {
+          "badge": "closed"
+        },
+        "c12": {
+          "badge": "borderline"
+        }
+      },
+      "mark": {
+        "c4": "changed",
+        "c9": "added"
+      }
+    },
+    {
+      "say": "Ghost.",
+      "show": [
+        "g1",
+        "g2",
+        "g3"
+      ],
+      "focus": [
+        "c6",
+        "g1",
+        "g2"
+      ],
+      "callout": [
+        {
+          "at": "c6",
+          "text": "The rate crossed the stay rail here."
+        },
+        {
+          "at": "stay",
+          "text": "A looser rail."
+        }
+      ],
+      "pulse": [
+        "c7"
+      ]
+    },
+    {
+      "say": "Camera.",
+      "hide": [
+        "g1",
+        "g2",
+        "g3"
+      ],
+      "camera": [
+        "c4",
+        "c5",
+        "c6"
+      ],
+      "title": "Three checks"
+    },
+    {
+      "say": "Rail camera.",
+      "camera": [
+        "stay"
+      ],
+      "carry": false,
+      "title": "The looser rail"
+    },
+    {
+      "say": "Back.",
+      "upto": "c3",
+      "camera": "all",
+      "pulse": [
+        "enter"
+      ],
+      "set": {
+        "stay": {
+          "badge": "looser"
+        }
+      },
+      "title": "Back to all sixteen checks, with the rule that keeps the gate open through one bad reading"
+    }
+  ]
+}

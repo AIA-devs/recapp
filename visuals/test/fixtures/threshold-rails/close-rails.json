@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "id": "close-rails",
+  "template": "threshold-rails",
+  "title": "Two rails close together, a value below zero",
+  "illustrative": true,
+  "x": {
+    "label": "pass"
+  },
+  "y": {
+    "label": "net flow of a pool",
+    "unit": "k$"
+  },
+  "rails": [
+    {
+      "id": "enter",
+      "role": "enter",
+      "label": "qualify",
+      "value": 10,
+      "change": "changed"
+    },
+    {
+      "id": "stay",
+      "role": "stay",
+      "label": "stay qualified",
+      "value": 8,
+      "hidden": true
+    }
+  ],
+  "standing": {
+    "in": "qualified",
+    "out": "not qualified",
+    "start": "in"
+  },
+  "carry": false,
+  "iterations": [
+    {
+      "id": "p1",
+      "label": "1",
+      "value": 12,
+      "change": "added"
+    },
+    {
+      "id": "p2",
+      "label": "2",
+      "value": 9
+    },
+    {
+      "id": "p3",
+      "label": "3",
+      "failed": "node did not answer in time"
+    },
+    {
+      "id": "p4",
+      "label": "4",
+      "value": -6
+    },
+    {
+      "id": "p5",
+      "label": "5",
+      "value": 8
+    },
+    {
+      "id": "p6",
+      "label": "6",
+      "value": 10
+    }
+  ],
+  "ghosts": [
+    {
+      "id": "late",
+      "of": "p2",
+      "label": "the pool lost its standing a pass later",
+      "sublabel": "and its token went unpriced",
+      "hidden": true
+    },
+    {
+      "id": "kept",
+      "of": "p4",
+      "label": "kept",
+      "hidden": true
+    }
+  ],
+  "steps": [
+    {
+      "say": "Start.",
+      "upto": "end",
+      "title": "Qualify at ten thousand, stay at eight"
+    },
+    {
+      "say": "Stay rail.",
+      "show": [
+        "stay"
+      ],
+      "set": {
+        "enter": {
+          "badge": "strict"
+        },
+        "stay": {
+          "badge": "loose"
+        }
+      },
+      "callout": [
+        {
+          "at": "stay",
+          "text": "Once qualified, eight is enough."
+        }
+      ]
+    },
+    {
+      "say": "Ghost.",
+      "show": [
+        "late",
+        "kept"
+      ],
+      "callout": [
+        {
+          "at": "p2",
+          "text": "Judged against the stay rail."
+        }
+      ],
+      "focus": [
+        "p2",
+        "late"
+      ]
+    },
+    {
+      "say": "Camera.",
+      "hide": [
+        "late",
+        "kept"
+      ],
+      "camera": [
+        "p2",
+        "p3"
+      ],
+      "carry": true,
+      "title": "Judged against the stay rail"
+    },
+    {
+      "say": "Rails.",
+      "camera": [
+        "enter",
+        "stay"
+      ],
+      "pulse": [
+        "p4"
+      ],
+      "title": "Both rails"
+    }
+  ]
+}
