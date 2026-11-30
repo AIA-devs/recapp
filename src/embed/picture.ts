@@ -1,5 +1,6 @@
 import type { Browser } from "playwright";
 import { GUARDED_CONTEXT, mayLoad } from "../guard.js";
+import { COLOR_SCHEME } from "../presentation.js";
 import type { SerializedPage } from "./protocol.js";
 
 const LOAD_LIMIT_MS = 15_000;
@@ -21,7 +22,7 @@ export async function renderPage(browser: Browser, serialized: SerializedPage, e
   const address = new URL(serialized.url || "/", embedOrigin);
   if (address.origin !== new URL(embedOrigin).origin) throw new Error("The page to draw is not a page of the product");
   const viewport = { width: Math.max(1, Math.round(serialized.viewport.width)), height: Math.max(1, Math.round(serialized.viewport.height)) };
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 1, javaScriptEnabled: false, ...GUARDED_CONTEXT });
+  const context = await browser.newContext({ viewport, deviceScaleFactor: 1, javaScriptEnabled: false, colorScheme: COLOR_SCHEME, ...GUARDED_CONTEXT });
   try {
     const page = await context.newPage();
     const body = rebased(serialized.html, address.href);

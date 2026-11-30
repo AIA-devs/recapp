@@ -1,6 +1,6 @@
 import type { Browser, BrowserContext, Page } from "playwright";
 import { GUARDED_CONTEXT, guardPage, type Refusal } from "../guard.js";
-import { VIEWPORT } from "../presentation.js";
+import { COLOR_SCHEME, VIEWPORT } from "../presentation.js";
 import type { DriverHandle } from "./driver/page.js";
 import { DriverLink, PROTOCOL, type Acted, type Command, type Commands, type CommandType, type DriverEvent, type FailureCode, type Pace, type Place, type Seen, type SerializedPage, type Step } from "./protocol.js";
 
@@ -32,7 +32,7 @@ function leftThePage(error: unknown): boolean {
 }
 
 export async function openHeadlessFrame(browser: Browser, embedOrigin: string, options: HeadlessOptions = {}): Promise<HeadlessFrame> {
-  const context: BrowserContext = await browser.newContext({ viewport: { ...(options.viewport ?? VIEWPORT) }, deviceScaleFactor: 1, ...GUARDED_CONTEXT });
+  const context: BrowserContext = await browser.newContext({ viewport: { ...(options.viewport ?? VIEWPORT) }, deviceScaleFactor: 1, colorScheme: COLOR_SCHEME, ...GUARDED_CONTEXT });
   const page: Page = await context.newPage();
   const listeners = new Set<(event: DriverEvent) => void>();
   const refused: Refusal[] = [];
