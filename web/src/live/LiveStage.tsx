@@ -29,10 +29,12 @@ interface StageProps {
 
 export function LiveStage({ frame, viewport, images, shown = true, tag = null }: StageProps) {
   const engine = useLiveEngine();
+  const controls = useShowControls();
+  const addresses = useSnapshotAddresses(controls?.recapId ?? "", controls?.show.snapshots.values() ?? []);
   if (!engine) {
     return (
       <BrowserFrame address={frame.address}>
-        <SnapshotScreen frame={frame} viewport={viewport} images={images} />
+        <SnapshotScreen frame={frame} viewport={viewport} images={images.urls.size > 0 ? images : addresses} />
       </BrowserFrame>
     );
   }

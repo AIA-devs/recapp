@@ -423,12 +423,17 @@ function streamRun(session: SessionRef, prompt: string, options: StreamOptions):
   });
 }
 
+export function resumeArgs(sessionId: string, options: Pick<AskOptions, "copyId" | "fork">): string[] {
+  if (!options.copyId) return [sessionId, "--fork-session"];
+  return options.fork ? [options.copyId, "--fork-session"] : [options.copyId];
+}
+
 async function askOnce(session: SessionRef, prompt: string, schema: object, options: AskOptions): Promise<AskResult<unknown>> {
   const bin = claudeBin(session);
   const args = [
     "-p",
     "--resume",
-    ...(options.copyId ? [options.copyId] : [session.sessionId, "--fork-session"]),
+    ...resumeArgs(session.sessionId, options),
     "--output-format",
     "json",
     "--json-schema",
@@ -519,7 +524,7 @@ export const claudeCode: AgentAdapter = {
     for (let attempt = 0; ; attempt++) {
       const left = deadline - Date.now();
       if (left <= 0) throw new Error(`Claude Code did not give an answer that fits within ${Math.round((deadline - started) / 1000)} s`);
-      const reply = await askOnce(session, text, ENVELOPE_SCHEMA, { ...options, copyId, timeoutMs: left });
+      const reply = await askOnce(session, text, ENVELOPE_SCHEMA, { ...options, copyId, fork: attempt === 0 && options.fork === true, timeoutMs: left });
       copyId = reply.copyId;
       const answer = (reply.data as { answer?: unknown } | null)?.answer;
       const problems = schemaProblems(answer, schema);

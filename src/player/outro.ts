@@ -41,6 +41,7 @@ export function leadIn(source: ShowSource, ms = OUTRO_LEAD_IN_MS): ShowSource {
   const moved = timeline.points.map((range) => ({ start: range.start > from ? range.start + ms : range.start, end: range.end > from ? range.end + ms : range.end }));
   const led = { ...timeline, segments, points: moved, duration: timeline.duration + ms };
   if (timeline.main !== undefined) led.main = timeline.main > from ? timeline.main + ms : timeline.main;
+  if (timeline.prepared !== undefined) led.prepared = timeline.prepared > from ? timeline.prepared + ms : timeline.prepared;
   return { ...source, timeline: led };
 }
 

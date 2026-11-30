@@ -8,7 +8,8 @@ import { buildTimeline, POINT_GAP_MS, SHOW_PACE, showLength, SPOKEN_PAD_MS, type
 import type { Recap } from "../recap.js";
 import { fakeVoice } from "../voice/fake.js";
 import type { SpeakOptions, VoiceProvider } from "../voice/types.js";
-import { addNarration, languageCode, linesToSay, MAX_NARRATION_CHARACTERS, narrate, narrationNote, spokenText } from "./narration.js";
+import { runtimeFor } from "./index.js";
+import { addNarration, languageCode, linesToSay, MAX_NARRATION_CHARACTERS, narrate, narration, narrationNote, NO_VOICE, Speaker, spokenText, stoppedNote } from "./narration.js";
 
 const homes: string[] = [];
 
@@ -232,4 +233,83 @@ test("a question asked for the viewer is shown, never spoken", () => {
     linesToSay(presentation).lines.map((line) => [line.beatIndex, line.text]),
     [[1, "No, it is the real app."]],
   );
+});
+
+function preparingRecap(): Recap {
+  return {
+    ...recapOf(),
+    stages: ["brief", "script", "visuals", "app", "snapshots", "narration"].map((name) => ({ name, status: "pending" as const, note: null, error: null, startedAt: null, finishedAt: null })),
+    presentation: {
+      points: [
+        { title: "One", relatesTo: [1], beats: [say("Here is the board."), say("It works.")], visual: none, template: "" },
+        { title: "Two", relatesTo: [1], beats: [say("Posting is limited.")], visual: none, template: "flow" },
+      ],
+    },
+    timeline: null,
+  };
+}
+
+test("a line is spoken once, however often it is asked for, and a voice that fails stops without throwing", async () => {
+  const provider = counting();
+  const speaker = new Speaker(provider, "English", { home: await home() });
+  await speaker.say(["Here is the board.", "It works."]);
+  await speaker.say(["It works.", "Posting is limited."]);
+  assert.deepEqual(provider.calls.map((call) => call.text).sort(), ["Here is the board.", "It works.", "Posting is limited."]);
+  assert.equal(provider.calls[0]?.language, "en");
+  assert.ok(speaker.clip("It works."));
+  assert.equal(speaker.clip("Never said."), null);
+  assert.deepEqual(speaker.missing([{ pointIndex: 0, beatIndex: 0, text: "It works." }, { pointIndex: 0, beatIndex: 1, text: "New." }, { pointIndex: 1, beatIndex: 0, text: "New." }]), ["New."]);
+
+  const failing = new Speaker(counting(true), null, { home: await home() });
+  await failing.say(["Here is the board."]);
+  assert.equal(failing.stopped(), true);
+  assert.match(failing.failure ?? "", /401 invalid/);
+  assert.match(stoppedNote(failing.narrated(presentation), failing.failure ?? ""), /^The narration could not be spoken, so the show plays with captions only: .*401 invalid/);
+});
+
+test("the narration speaks a point while the others are still prepared, and the first point can be played before the last is spoken", async () => {
+  const recap = preparingRecap();
+  const runtime = runtimeFor(recap, tmpdir());
+  runtime.progress.showWritten();
+  const provider = counting();
+  const notes: string[] = [];
+  const done = narration.run({ recap, adapter: {} as never, runtime, narrator: { provider, home: await home() }, note: async (text) => void notes.push(text) });
+  while (provider.calls.length < 2) await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(provider.calls.map((call) => call.text).sort(), ["Here is the board.", "It works."], "the point that waits for its visual is not spoken yet");
+
+  runtime.progress.pointRecorded(0);
+  while (recap.timeline === null) {
+    await runtime.progress.publish();
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  const first = recap.timeline as NonNullable<Recap["timeline"]>;
+  assert.equal(first.prepared, first.points[1]?.start);
+  assert.equal(recap.narration?.clips.length, 2);
+
+  const second = recap.presentation?.points[1];
+  assert.ok(second);
+  second.beats = [say("Posting is limited to three ideas a minute.")];
+  runtime.progress.pointRecorded(1);
+  runtime.progress.visualSettled(1);
+  await done;
+  const said = provider.calls.map((call) => call.text);
+  assert.ok(said.includes("Posting is limited to three ideas a minute."));
+  assert.ok(!said.includes("Posting is limited."), "the line the visual reworded was never spoken as it was before");
+  assert.equal(recap.narration?.clips.length, 3);
+  assert.equal(recap.timeline?.prepared, undefined);
+  assert.equal(recap.timeline?.segments.filter((segment) => segment.clip).length, 3);
+  assert.match(notes[notes.length - 1] ?? "", /^3 recordings, 0 from the cache, \d+ characters spoken; /);
+});
+
+test("without a voice the narration step says so at once and holds nothing back", async () => {
+  const recap = preparingRecap();
+  const runtime = runtimeFor(recap, tmpdir());
+  runtime.progress.showWritten();
+  const notes: string[] = [];
+  await narration.run({ recap, adapter: {} as never, runtime, narrator: { provider: null }, note: async (text) => void notes.push(text) });
+  assert.deepEqual(notes, [NO_VOICE]);
+  assert.equal(recap.narration, null);
+  runtime.progress.pointRecorded(0);
+  await runtime.progress.publish();
+  assert.ok(recap.timeline);
 });

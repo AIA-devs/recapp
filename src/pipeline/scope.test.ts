@@ -5,6 +5,7 @@ import { sampleRecap } from "../ask/testing.js";
 import { scopeFrom } from "../daemon.js";
 import { productDir } from "../recap.js";
 import { app } from "./app.js";
+import { runtimeFor } from "./index.js";
 import { brief, CHANGES_SCOPE, FOCUS_RUN, focusPart, prompt as briefPrompt, RUN_FROM_PROJECT } from "./brief.js";
 import { CHANGES_SHOW, FOCUS_SHOW, PR_SHOW, prompt as showPrompt } from "./script.js";
 
@@ -28,7 +29,7 @@ test("a recap of changes takes the confirmed requests as what the person asked, 
       throw new Error("not used");
     },
   };
-  await brief.run({ recap, adapter, runtime: { dir: "/tmp", app: null }, note: async () => {} });
+  await brief.run({ recap, adapter, runtime: runtimeFor(recap, "/tmp"), note: async () => {} });
   assert.deepEqual(recap.requests, [
     { index: 1, text: "Make the Post idea button green", timestamp: null },
     { index: 2, text: "Bigger title", timestamp: null },
@@ -81,7 +82,7 @@ test("a focused recap reads the whole thread and tells the copy which part to co
   recap.brief = null;
   recap.scope = { kind: "focus", text: "only the microphone popover", prs: [], run: null };
   const prompts: string[] = [];
-  await brief.run({ recap, adapter: reading(prompts), runtime: { dir: "/tmp", app: null }, note: async () => {} });
+  await brief.run({ recap, adapter: reading(prompts), runtime: runtimeFor(recap, "/tmp"), note: async () => {} });
   assert.equal(recap.requests.length, 2, "every turn of the thread is still read");
   const text = prompts[0] ?? "";
   assert.match(text, /a recap of only part of this thread/);
@@ -124,7 +125,7 @@ test("pull requests linked without run are context: the copy gets each of them, 
     .run({
       recap,
       adapter: reading([]),
-      runtime: { dir: "/tmp/recapp-scope-test", app: null },
+      runtime: runtimeFor(recap, "/tmp/recapp-scope-test"),
       checkout: async () => {
         checkedOut = true;
         throw new Error("not used");
@@ -145,7 +146,7 @@ test("the product of the pull request after run starts from that pull request's 
     .run({
       recap,
       adapter: reading([]),
-      runtime: { dir: "/tmp/recapp-scope-test", app: null },
+      runtime: runtimeFor(recap, "/tmp/recapp-scope-test"),
       checkout: async (pr, cwd, folder) => {
         asked.push([String(pr.number), cwd, folder]);
         return { dir: "/nowhere/recapp-pr-12", linked: ["node_modules"], reused: false, warning: null };
@@ -169,7 +170,7 @@ test("a recap with nothing to open in a browser puts no pull request into a fold
   await app.run({
     recap,
     adapter: reading([]),
-    runtime: { dir: "/tmp", app: null },
+    runtime: runtimeFor(recap, "/tmp"),
     checkout: async () => {
       checkedOut = true;
       throw new Error("not used");

@@ -9,6 +9,7 @@ export interface PlayerState {
   status: PlayerStatus;
   answering?: number;
   held?: boolean;
+  preparing?: boolean;
 }
 
 export interface AnswerOptions {
@@ -35,6 +36,7 @@ export class PlayerController {
   private state: PlayerState;
   private loading: boolean;
   private excursion: Excursion | null = null;
+  private waiting = false;
   private readonly finished = new Set<(pointIndex: number) => void>();
   private readonly listeners = new Set<() => void>();
   private readonly unsubscribe: (() => void)[];
@@ -70,6 +72,20 @@ export class PlayerController {
     return mainEnd(this.timeline);
   }
 
+  get limit(): number | null {
+    const prepared = this.timeline.prepared;
+    return prepared === undefined || prepared >= this.end ? null : Math.max(0, prepared - 1);
+  }
+
+  get goesOn(): boolean {
+    return this.clock.playing() || this.waiting;
+  }
+
+  private atLimit(): boolean {
+    const limit = this.limit;
+    return limit !== null && !this.excursion && this.clock.now() >= limit;
+  }
+
   get returnTime(): number | null {
     return this.excursion?.back ?? null;
   }
@@ -84,6 +100,7 @@ export class PlayerController {
   answer(pointIndex: number, options: AnswerOptions = {}): void {
     const range = this.timeline.points[pointIndex];
     if (this.loading || !range || range.end <= range.start || range.start < this.end) return;
+    if (this.timeline.prepared !== undefined && range.start >= this.timeline.prepared) return;
     const back = this.excursion ? this.excursion.back : Math.min(this.end, this.clock.now());
     this.excursion = { pointIndex, start: range.start, end: range.end, back, resume: options.resume ?? back < this.end, wait: options.wait ?? false, held: false };
     this.clock.seek(range.start);
@@ -102,12 +119,18 @@ export class PlayerController {
       this.finish(true);
       return;
     }
+    if (this.atLimit()) {
+      this.waiting = true;
+      this.update();
+      return;
+    }
     if (!this.excursion && this.clock.now() >= this.end) this.clock.seek(0);
     this.clock.play();
     this.update();
   }
 
   pause(): void {
+    this.waiting = false;
     this.clock.pause();
     this.update();
   }
@@ -121,7 +144,7 @@ export class PlayerController {
   }
 
   toggle(): void {
-    if (this.clock.playing()) this.pause();
+    if (this.clock.playing() || this.waiting) this.pause();
     else this.play();
   }
 
@@ -139,7 +162,11 @@ export class PlayerController {
         this.clock.seek(time);
       } else {
         this.excursion = null;
-        this.clock.seek(clampTime(this.timeline, time));
+        this.clock.seek(Math.min(clampTime(this.timeline, time), this.limit ?? Infinity));
+        if (this.waiting && !this.atLimit()) {
+          this.waiting = false;
+          if (!this.loading) this.clock.play();
+        }
       }
     }
     this.update();
@@ -204,7 +231,12 @@ export class PlayerController {
       for (const listener of [...this.finished]) listener(excursion.pointIndex);
       return;
     }
-    if (!excursion && time >= this.end) {
+    const limit = this.limit;
+    if (!excursion && limit !== null && time >= limit) {
+      this.clock.seek(limit);
+      this.clock.pause();
+      this.waiting = true;
+    } else if (!excursion && time >= this.end) {
       this.clock.seek(this.end);
       this.clock.pause();
     }
@@ -225,17 +257,18 @@ export class PlayerController {
   private compute(): PlayerState {
     const time = this.clock.now();
     let status: PlayerStatus = "paused";
+    const preparing = this.waiting && !this.excursion;
     if (this.clock.playing()) status = "playing";
-    else if (this.loading) status = "loading";
+    else if (this.loading || preparing) status = "loading";
     else if (!this.excursion && time >= this.end) status = "ended";
     const excursion = this.excursion;
-    if (!excursion) return { time, status };
+    if (!excursion) return preparing && !this.loading ? { time, status, preparing: true } : { time, status };
     return excursion.held ? { time, status, answering: excursion.pointIndex, held: true } : { time, status, answering: excursion.pointIndex };
   }
 
   private update(): void {
     const next = this.compute();
-    if (next.time === this.state.time && next.status === this.state.status && next.answering === this.state.answering && next.held === this.state.held) return;
+    if (next.time === this.state.time && next.status === this.state.status && next.answering === this.state.answering && next.held === this.state.held && next.preparing === this.state.preparing) return;
     this.state = next;
     for (const listener of [...this.listeners]) listener();
   }

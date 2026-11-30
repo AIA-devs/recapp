@@ -93,3 +93,19 @@ test("saves of one recap that overlap all land and leave one whole file", async 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a restart while only the first part of a show was ready leaves no half of a show behind", () => {
+  const recap = recapWith([stage("brief", "done"), stage("script", "done"), stage("visuals", "running"), stage("snapshots", "running")]);
+  recap.timeline = { duration: 9000, viewport: { width: 1280, height: 800 }, segments: [], points: [{ start: 0, end: 4000 }, { start: 4000, end: 9000 }], prepared: 4000 };
+  assert.equal(markInterrupted(recap), true);
+  assert.equal(recap.timeline, null);
+  assert.deepEqual(
+    recap.stages.map((entry) => entry.status),
+    ["done", "done", "failed", "failed"],
+  );
+
+  const whole = recapWith([stage("brief", "done"), stage("narration", "running")]);
+  whole.timeline = { duration: 9000, viewport: { width: 1280, height: 800 }, segments: [], points: [{ start: 0, end: 9000 }] };
+  markInterrupted(whole);
+  assert.ok(whole.timeline, "a show that was whole stays");
+});

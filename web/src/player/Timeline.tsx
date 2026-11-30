@@ -74,6 +74,7 @@ export function Timeline({ player, time, marks, chapters, current }: { player: P
             data-testid="point"
             data-point={chapter.pointIndex}
             data-played={played >= 1 || undefined}
+            data-preparing={(player.limit !== null && chapter.start > player.limit) || undefined}
             aria-current={shown ? "step" : undefined}
             style={{ left: percent(chapter.start / duration), width: percent((chapter.end - chapter.start) / duration) }}
           />

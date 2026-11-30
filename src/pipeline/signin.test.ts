@@ -11,7 +11,7 @@ import type { Beat, Presentation } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import { closeAllRecorders } from "../recorder.js";
 import { SessionStore, signInKey } from "../signin-store.js";
-import { RECORDING_STAGES, startOver } from "./index.js";
+import { RECORDING_STAGES, runtimeFor, startOver } from "./index.js";
 import { signInNote, snapshots } from "./snapshots.js";
 
 const skip = (await chromium.launch({ headless: true }).then(
@@ -72,7 +72,7 @@ async function record(recap: Recap, sessions: SessionStore): Promise<string> {
     recap,
     adapter,
     sessions,
-    runtime: { dir: await mkdtemp(join(dir, "recap-")), app: { url: `${origin}/`, pid: 0, ownerChecked: true, exited: new Promise(() => {}), stop: async () => {} } },
+    runtime: { ...runtimeFor(recap, await mkdtemp(join(dir, "recap-"))), app: { url: `${origin}/`, pid: 0, ownerChecked: true, exited: new Promise(() => {}), stop: async () => {} } },
     note: async (text) => {
       note = text;
     },

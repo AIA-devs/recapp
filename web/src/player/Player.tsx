@@ -4,7 +4,7 @@ import type { RecapView } from "../../../src/recap.js";
 import { diagramOf, sceneOfPoint, shownLayout, stageSwitchTo, type StageChoice } from "../../../src/player/frame.js";
 import { chatAt, chatIntroOf, NO_CHAT } from "../../../src/player/chat.js";
 import { introAt, introOf, NO_INTRO, type IntroView } from "../../../src/player/intro.js";
-import { loadingView } from "../../../src/player/loading.js";
+import { loadingView, preparingNote } from "../../../src/player/loading.js";
 import { NO_OUTRO, OUTRO_HOLD_MS, outroAt, outroOf } from "../../../src/player/outro.js";
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
 import { answerView, dockMode } from "../../../src/player/answers.js";
@@ -201,6 +201,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
 
   const { player, images } = controls;
   const { frame } = moment;
+  const preparing = state.preparing ? preparingNote(player.timeline, chapters) : null;
   const viewport = controls.show.timeline.viewport;
   const onLive = live?.view === "live";
   const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
@@ -275,7 +276,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
                 {veil?.title ?? ""}
               </span>
             </div>
-            {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
+            {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} preparing={preparing} />}
             {state.status !== "loading" && !ended && <TurnLayer hands={hands} onPage={layout === "browser"} />}
             {tag !== null && <StageTag text={tag} />}
             <SignInBanner />
@@ -330,6 +331,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               last={chapters[chapters.length - 1]?.pointIndex === frame.pointIndex}
               images={images}
               recordings={controls.recordings}
+              preparing={preparing}
               onToggle={() => toggleShow.current()}
               lead={<BackToShowButton hidden={live?.reason != null || answering !== null || stagedNow} />}
             />

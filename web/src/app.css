@@ -739,6 +739,12 @@ pre {
   pointer-events: none;
 }
 
+.stage-loading-more {
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+}
+
 .intro {
   position: fixed;
   inset: 0;
@@ -1321,6 +1327,10 @@ pre {
 
 .timeline-segment[data-played] {
   background: var(--color-accent);
+}
+
+.timeline-segment[data-preparing] {
+  opacity: var(--opacity-disabled);
 }
 
 .timeline-played {

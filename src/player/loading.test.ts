@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadingView } from "./loading.js";
+import { loadingView, preparingNote } from "./loading.js";
 
 const NONE = { total: 0, settled: 0, ready: true };
 
@@ -22,4 +22,12 @@ test("a show without narration only counts snapshots", () => {
 
 test("nothing to count fills the bar instead of dividing by zero", () => {
   assert.equal(loadingView(NONE, NONE).share, 1);
+});
+
+test("at the end of what is prepared, the view names the point the show waits for", () => {
+  const points = [{ start: 0, end: 4000 }, { start: 4000, end: 4000 }, { start: 4000, end: 9000 }, { start: 9000, end: 12000 }];
+  const chapters = [{ pointIndex: 0, number: 1 }, { pointIndex: 2, number: 2 }, { pointIndex: 3, number: 3 }];
+  assert.equal(preparingNote({ prepared: 4000, points }, chapters), "Point 2 is still being prepared");
+  assert.equal(preparingNote({ prepared: 9000, points }, chapters), "Point 3 is still being prepared");
+  assert.equal(preparingNote({ prepared: 12000, points }, chapters), "The rest of the show is still being prepared");
 });
