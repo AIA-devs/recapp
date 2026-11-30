@@ -2,7 +2,7 @@ import { collecting } from "../changes/collect.js";
 import type { CurrentChange } from "../changes/current.js";
 import { changeRule } from "../changes/rule.js";
 import { isSendable } from "../changes/shape.js";
-import type { Failure, Presentation, Timeline } from "../presentation.js";
+import { COLOR_SCHEME, type Failure, type Presentation, type Timeline } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import type { LiveStatus } from "./live.js";
 import { enterableIds, holds, openedPart, shownIn, type Entry } from "./scene.js";
@@ -63,6 +63,9 @@ export function momentText(recap: Pick<Recap, "presentation" | "timeline">, at: 
     lines.push(`The screen showed the product at ${at.url}${snapshot}.`);
   } else {
     lines.push("The screen showed no page of the product at that moment.");
+  }
+  if (points.some((one) => one.beats.some((step) => step.kind === "do"))) {
+    lines.push(`RECAPP shows the product, in the recording and on the live page alike, the way a browser set to ${COLOR_SCHEME} mode shows it, whatever the viewer's own system is set to, so a product that follows the system's light or dark mode shows its ${COLOR_SCHEME} look here. The player around it is dark.`);
   }
   const data = point?.scene?.visual.data;
   const opened = at.openPath && typeof data === "object" && data !== null ? openedPart(data as Entry, at.openPath) : null;

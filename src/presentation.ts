@@ -249,6 +249,7 @@ export interface Timeline {
 }
 
 export const VIEWPORT = { width: 1280, height: 800 } as const;
+export const COLOR_SCHEME = "light" as const;
 
 const text = { type: "string" } as const;
 

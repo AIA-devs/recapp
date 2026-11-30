@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "./guard.js";
 import { aimScroll, changedSpan, resultScroll, watchChanges, type Span, type View } from "./player/scroll.js";
-import { beforeFileFor, VIEWPORT, type Beat, type Box, type PageShot, type Shot, type Snapshot, type SnapshotScroll } from "./presentation.js";
+import { beforeFileFor, COLOR_SCHEME, VIEWPORT, type Beat, type Box, type PageShot, type Shot, type Snapshot, type SnapshotScroll } from "./presentation.js";
 
 const TARGET_TIMEOUT_MS = 4000;
 const ACTION_TIMEOUT_MS = 6000;
@@ -209,7 +209,7 @@ export class Recorder {
     await mkdir(dir, { recursive: true });
     const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false, ...GUARDED_LAUNCH });
     try {
-      const context = await browser.newContext({ viewport: { ...VIEWPORT }, deviceScaleFactor: 2, ...GUARDED_CONTEXT });
+      const context = await browser.newContext({ viewport: { ...VIEWPORT }, deviceScaleFactor: 2, colorScheme: COLOR_SCHEME, ...GUARDED_CONTEXT });
       const page = await context.newPage();
       const recorder = new Recorder(browser, page, dir, alsoKnownAs, limitMs);
       await guardPage(context, page, productUrl, (refusal) => recorder.refusals.push(refusal));
