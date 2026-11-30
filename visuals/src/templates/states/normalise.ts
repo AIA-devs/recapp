@@ -22,5 +22,6 @@ export function normaliseStates(scene: StatesSceneInput): StatesScene {
   if (scene.summary !== undefined) out.summary = scene.summary;
   if (scene.item !== undefined) out.item = scene.item;
   if (scene.start !== undefined) out.start = scene.start;
+  if (scene.illustrative !== undefined) out.illustrative = scene.illustrative;
   return out;
 }

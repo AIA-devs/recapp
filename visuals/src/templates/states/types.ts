@@ -54,6 +54,7 @@ export interface StatesScene {
   template: "states";
   title: string;
   summary?: string;
+  illustrative?: boolean;
   direction: Direction;
   item?: string;
   start?: string;

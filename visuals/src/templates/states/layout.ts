@@ -3,7 +3,7 @@ import type { Point, Rect } from "../../layout/geometry.js";
 import { badgeWidthFor, BADGE } from "../../render/facts.js";
 import { isCodeLike, TEXT, type TextStyle } from "../../render/fonts.js";
 import { ARROW } from "../../render/line.js";
-import { boundsOf, dedupe, exitIndex, grow, overlaps, pathLength, pointAtLength, polylineHitsRect, polylineNear, roundedPath, roundedSamples } from "./geometry.js";
+import { boundsOf, dedupe, exitIndex, grow, overlaps, pathLength, pointAtLength, polylineHitsRect, polylineNear, rectPolylineDistance, roundedPath, roundedSamples } from "./geometry.js";
 import type { StatesModel, TransitionKind } from "./model.js";
 import type { Direction } from "./types.js";
 
@@ -22,7 +22,8 @@ export const SIZE = {
   loopWidth: 20,
   loopHeight: 24,
   level: 9,
-  levelStep: 6,
+  lane: 7,
+  levelStep: 7,
   edge: 20,
   channel: 8,
   margin: 14,
@@ -32,8 +33,9 @@ export const SIZE = {
   trackStep: 8,
   corner: 8,
   travelCorner: 10,
-  callout: 216,
   grow: 24,
+  tokenZone: 16,
+  plateRoom: 22,
 } as const;
 
 export const TOKEN = { height: 22, padX: 10, gap: 4, dot: 16, halo: 3 } as const;
@@ -112,7 +114,6 @@ export interface StatesLayout {
   entry: EntryGeo | null;
   token: TokenBox;
   bounds: Rect;
-  callout: Rect | null;
   misses: string[];
 }
 
@@ -210,26 +211,32 @@ function plateSize(model: StatesModel, measure: Measure, id: string): { width: n
   return { width: textWidth + 2 * PLATE.padX + markRoom, height: PLATE.height, textWidth, markRoom, empty: false };
 }
 
-function bandOf(model: StatesModel, measure: Measure, id: string, extra: number): number {
+function bandOf(model: StatesModel, measure: Measure, id: string, extra: number, levelExtra: number): number {
   const ends = model.sideEnds(id);
   if (ends.before === 0) return 0;
   const leaving = model.leaving(id).filter((t) => model.kind(t) === "backward").length;
   const entering = model.entering(id).filter((t) => model.kind(t) === "backward").length;
   const levels = Math.max(leaving, entering);
-  const runs = levels > 0 ? SIZE.level + SIZE.levelStep * (levels - 1) + 10 : 0;
+  const runs = levels > 0 ? SIZE.level + SIZE.levelStep * (levels - 1) + 10 + levelExtra : 0;
   const loops = model.leaving(id).filter((t) => model.kind(t) === "loop");
   let loopNeed = 0;
   if (loops.length > 0 && model.direction === "right") loopNeed = SIZE.loopHeight + PLATE.off + Math.max(...loops.map((t) => plateSize(model, measure, t).height)) + 4;
   return Math.max(SIZE.band, runs, loopNeed) + extra;
 }
 
-function plan(model: StatesModel, measure: Measure, token: TokenBox, bandExtra: ReadonlyMap<string, number>): Plan {
+function levelExtraOf(extras: Extras, id: string): number {
+  let most = 0;
+  for (const [key, value] of extras.levels) if (key.startsWith(`${id}|`)) most = Math.max(most, value);
+  return most;
+}
+
+function plan(model: StatesModel, measure: Measure, token: TokenBox, extras: Extras): Plan {
   const dir = model.direction;
   const slots = new Map<string, Slot>();
   const layers: Slot[][] = model.layers.map((layer, l) =>
     layer.map((id, index) => {
       const box = stateBox(model, id, measure);
-      const slot: Slot = { id, box, layer: l, index, band: bandOf(model, measure, id, bandExtra.get(id) ?? 0), after: 0, du: dir === "right" ? box.width : box.height, dv: dir === "right" ? box.height : box.width, pos: 0 };
+      const slot: Slot = { id, box, layer: l, index, band: bandOf(model, measure, id, extras.bands.get(id) ?? 0, levelExtraOf(extras, id)), after: 0, du: dir === "right" ? box.width : box.height, dv: dir === "right" ? box.height : box.width, pos: 0 };
       slots.set(id, slot);
       return slot;
     }),
@@ -286,6 +293,7 @@ function plan(model: StatesModel, measure: Measure, token: TokenBox, bandExtra: 
     for (let l = 0; l < layers.length; l++) if (l !== widest) settle(l);
     for (let l = layers.length - 1; l >= 0; l--) if (l !== widest) settle(l);
   }
+  for (const [l, push] of extras.nudge) if (offsets[l] !== undefined) offsets[l] = (offsets[l] as number) + push;
   return { model, dir, token, slots, layers, offsets };
 }
 
@@ -298,6 +306,22 @@ interface EndPlan {
 interface LineEnds {
   out: { side: Side; pos: number };
   in: { side: Side; pos: number };
+}
+
+type RunTag = { kind: "out" | "in" | "track" };
+
+interface Routed {
+  points: UV[];
+  tags: (RunTag | null)[];
+  owners: (string | null)[];
+}
+
+export interface Conflict {
+  line: string;
+  other: string;
+  tag: RunTag | null;
+  push: number;
+  owners: (string | null)[];
 }
 
 class Router {
@@ -315,8 +339,7 @@ class Router {
   constructor(
     readonly plan: Plan,
     readonly measure: Measure,
-    readonly gapExtra: ReadonlyMap<number, number>,
-    readonly trackExtra: number,
+    readonly extras: Extras,
     readonly policy: Policy,
   ) {
     this.dir = plan.dir;
@@ -484,8 +507,8 @@ class Router {
 
   levelV(t: string, end: "out" | "in"): number {
     const def = this.model.transition(t);
-    const level = this.levels.get(t)?.[end] ?? SIZE.level;
     const state = end === "out" ? def?.from : def?.to;
+    const level = (this.levels.get(t)?.[end] ?? SIZE.level) + (this.extras.levels.get(`${state ?? ""}|${t}|${end}`) ?? 0);
     return this.topV(state ?? "") - level;
   }
 
@@ -550,15 +573,43 @@ class Router {
         continue;
       }
       const room = this.dir === "right" ? Math.max(plates[g] ?? 0, 31) + 31 : labelled[g] ? 21 + 31 : 31;
-      const channels = SIZE.channel * (Math.max(0, left.length - 1) + Math.max(0, right.length - 1));
-      const middle = labelled[g] || (plates[g] ?? 0) > 0 ? (this.dir === "right" ? (plates[g] ?? 0) + 8 : left.length > 0 && right.length > 0 ? PLATE.height + 8 : 0) : 0;
+      const leftOffsets = this.offsetsOf(left);
+      this.leftOffsets[g] = leftOffsets;
+      const channels = (leftOffsets[leftOffsets.length - 1] ?? SIZE.edge) - SIZE.edge + SIZE.channel * Math.max(0, right.length - 1);
+      const middle = labelled[g] || (plates[g] ?? 0) > 0 ? (this.dir === "right" ? (plates[g] ?? 0) + SIZE.plateRoom : left.length > 0 && right.length > 0 ? PLATE.height + SIZE.plateRoom : 0) : 0;
       const needed = 2 * SIZE.edge + channels + middle;
-      this.gapWidth[g] = Math.max(room, needed) + (this.gapExtra.get(g) ?? 0);
+      this.gapWidth[g] = Math.max(room, needed) + (this.extras.gaps.get(g) ?? 0);
     }
     this.channelLists = { lefts, rights };
   }
 
   private channelLists: { lefts: string[][]; rights: string[][] } = { lefts: [], rights: [] };
+  private readonly leftOffsets: number[][] = [];
+
+  private reachOf(t: string): number {
+    if (this.model.kind(t) !== "within") return SIZE.edge;
+    if (this.dir === "down") return SIZE.edge + SIZE.tokenZone;
+    if (this.extras.beside.has(t)) return SIZE.edge;
+    return SIZE.edge + plateSize(this.model, this.measure, t).width + 12;
+  }
+
+  private stepOf(t: string): number {
+    if (this.model.kind(t) !== "within" || (this.dir === "right" && !this.extras.beside.has(t))) return SIZE.channel;
+    const size = plateSize(this.model, this.measure, t);
+    const off = this.model.statused(t) ? PLATE.statusOff : PLATE.off;
+    const extent = this.dir === "right" ? size.width : size.height;
+    return Math.max(SIZE.channel, extent + off + Math.max(2, off + 2) + 1);
+  }
+
+  private offsetsOf(list: readonly string[]): number[] {
+    const out: number[] = [];
+    list.forEach((t, i) => {
+      const before = out[i - 1];
+      const prev = list[i - 1];
+      out.push(before === undefined || prev === undefined ? this.reachOf(t) : Math.max(this.reachOf(t), before + this.stepOf(prev)));
+    });
+    return out;
+  }
 
   private adjacentCost(t: string, g: number, side: "left" | "right"): number {
     const lo = Math.min(this.levelV(t, "out"), this.levelV(t, "in"));
@@ -601,7 +652,7 @@ class Router {
     const { lefts, rights } = this.channelLists;
     lefts.forEach((list, g) => {
       const g0 = this.gapStart[g] ?? 0;
-      list.forEach((t, i) => this.addChannel(t, "left", g0 + SIZE.edge + SIZE.channel * i));
+      list.forEach((t, i) => this.addChannel(t, "left", g0 + (this.leftOffsets[g]?.[i] ?? SIZE.edge)));
     });
     rights.forEach((list, g) => {
       const g1 = (this.gapStart[g] ?? 0) + (this.gapWidth[g] ?? 0);
@@ -626,7 +677,7 @@ class Router {
       const b = model.layer(def.to);
       let top = Infinity;
       for (let l = b + 1; l < a; l++) top = Math.min(top, this.plan.offsets[l] ?? 0);
-      this.tracks.set(t, top - SIZE.track - this.trackExtra - SIZE.trackStep * k);
+      this.tracks.set(t, top - SIZE.track - SIZE.trackStep * k - (this.extras.tracks.get(t) ?? 0));
     });
   }
 
@@ -648,10 +699,14 @@ class Router {
   }
 
   route(t: string): UV[] {
+    return this.routed(t).points;
+  }
+
+  private routed(t: string): Routed {
     const model = this.model;
     const def = model.transition(t);
     const end = this.ends.get(t);
-    if (!def || !end) return [];
+    if (!def || !end) return { points: [], tags: [], owners: [] };
     const kind = model.kind(t);
     const e = this.point(def.from, end.out.side, end.out.pos);
     const i = this.point(def.to, end.in.side, end.in.pos);
@@ -659,24 +714,83 @@ class Router {
     if (kind === "loop") {
       const p = this.placed.get(def.from) as Placed;
       const apex = p.v0 - SIZE.loopHeight;
-      return [e, { u: e.u, v: apex }, { u: i.u, v: apex }, i];
+      return { points: [e, { u: e.u, v: apex }, { u: i.u, v: apex }, i], tags: [null, null, null], owners: [null, null, null] };
     }
     if (kind === "forward" || kind === "within") {
       const c = channels.left ?? channels.right;
-      if (c === undefined || Math.abs(e.v - i.v) < 0.5) return [e, { u: i.u, v: e.v }];
-      return [e, { u: c, v: e.v }, { u: c, v: i.v }, i];
+      if (c === undefined || Math.abs(e.v - i.v) < 0.5) return { points: [e, { u: i.u, v: e.v }], tags: [null], owners: [null] };
+      return { points: [e, { u: c, v: e.v }, { u: c, v: i.v }, i], tags: [null, null, null], owners: [def.from, null, def.to] };
     }
     const lf = this.levelV(t, "out");
     const lt = this.levelV(t, "in");
     const track = this.tracks.get(t);
     if (track === undefined) {
       const c = channels.left ?? channels.right;
-      if (c === undefined) return [e, { u: e.u, v: lf }, { u: i.u, v: lf }, i];
-      return [e, { u: e.u, v: lf }, { u: c, v: lf }, { u: c, v: lt }, { u: i.u, v: lt }, i];
+      if (c === undefined) return { points: [e, { u: e.u, v: lf }, { u: i.u, v: lf }, i], tags: [null, { kind: "out" }, null], owners: [null, null, null] };
+      return { points: [e, { u: e.u, v: lf }, { u: c, v: lf }, { u: c, v: lt }, { u: i.u, v: lt }, i], tags: [null, { kind: "out" }, null, { kind: "in" }, null], owners: [null, null, null, null, null] };
     }
     const arrival = channels.left ?? i.u;
     const departure = channels.right ?? arrival;
-    return [e, { u: e.u, v: lf }, { u: departure, v: lf }, { u: departure, v: track }, { u: arrival, v: track }, { u: arrival, v: lt }, { u: i.u, v: lt }, i];
+    return {
+      points: [e, { u: e.u, v: lf }, { u: departure, v: lf }, { u: departure, v: track }, { u: arrival, v: track }, { u: arrival, v: lt }, { u: i.u, v: lt }, i],
+      tags: [null, { kind: "out" }, null, { kind: "track" }, null, { kind: "in" }, null],
+      owners: [null, null, null, null, null, null, null],
+    };
+  }
+
+  levelRuns(t: string): { tag: RunTag; at: number; from: number; to: number }[] {
+    const { points, tags } = this.routed(t);
+    const out: { tag: RunTag; at: number; from: number; to: number }[] = [];
+    for (let k = 1; k < points.length; k++) {
+      const tag = tags[k - 1];
+      const a = points[k - 1] as UV;
+      const b = points[k] as UV;
+      if (tag) out.push({ tag, at: a.v, from: Math.min(a.u, b.u), to: Math.max(a.u, b.u) });
+    }
+    return out;
+  }
+
+  conflicts(): Conflict[] {
+    interface Run {
+      t: string;
+      horizontal: boolean;
+      at: number;
+      from: number;
+      to: number;
+      tag: RunTag | null;
+      owner: string | null;
+    }
+    const runs: Run[] = [];
+    for (const t of this.model.transitions) {
+      const { points, tags, owners } = this.routed(t);
+      for (let k = 1; k < points.length; k++) {
+        const a = points[k - 1] as UV;
+        const b = points[k] as UV;
+        if (Math.abs(a.v - b.v) < 0.01 && Math.abs(a.u - b.u) >= 0.01) runs.push({ t, horizontal: true, at: a.v, from: Math.min(a.u, b.u), to: Math.max(a.u, b.u), tag: tags[k - 1] ?? null, owner: owners[k - 1] ?? null });
+        else if (Math.abs(a.u - b.u) < 0.01 && Math.abs(a.v - b.v) >= 0.01) runs.push({ t, horizontal: false, at: a.u, from: Math.min(a.v, b.v), to: Math.max(a.v, b.v), tag: tags[k - 1] ?? null, owner: owners[k - 1] ?? null });
+      }
+    }
+    const clash = (a: Run, b: Run, at: number): boolean => a.t !== b.t && a.horizontal === b.horizontal && Math.abs(at - b.at) < SIZE.lane && Math.min(a.to, b.to) - Math.max(a.from, b.from) > 0;
+    const out: Conflict[] = [];
+    const placed = runs.filter((run) => run.tag === null);
+    for (let x = 0; x < placed.length; x++) {
+      for (let y = x + 1; y < placed.length; y++) if (clash(placed[x] as Run, placed[y] as Run, (placed[x] as Run).at)) out.push({ line: (placed[y] as Run).t, other: (placed[x] as Run).t, tag: null, push: 0, owners: [(placed[x] as Run).owner, (placed[y] as Run).owner] });
+    }
+    for (const run of runs) {
+      if (run.tag === null) continue;
+      let at = run.at;
+      for (let again = true, guard = 0; again && guard < 32; guard++) {
+        again = false;
+        for (const other of placed) {
+          if (!clash(run, other, at)) continue;
+          at = other.at - SIZE.lane;
+          again = true;
+        }
+      }
+      placed.push({ ...run, at });
+      if (at !== run.at) out.push({ line: run.t, other: "", tag: run.tag, push: run.at - at, owners: [] });
+    }
+    return out;
   }
 }
 
@@ -694,7 +808,7 @@ function arrowParts(points: readonly Point[]): { line: Point[]; arrow: string } 
   return { line: [...points.slice(0, -1), { x: base.x + ux, y: base.y + uy }], arrow: `M${f(tip.x)} ${f(tip.y)}L${f(base.x + nx)} ${f(base.y + ny)}L${f(base.x - nx)} ${f(base.y - ny)}Z` };
 }
 
-function ring(start: Point, target: Point, box: Rect, dir: Direction): Point[] {
+function ring(start: Point, target: Point, box: Rect, dir: Direction, avoid: readonly Rect[]): Point[] {
   const r: Rect = dir === "right" ? { x: box.x, y: box.y, width: box.width, height: Math.max(box.height, start.y - box.y) } : { x: box.x, y: box.y, width: Math.max(box.width, start.x - box.x), height: box.height };
   const corners: Point[] =
     dir === "right"
@@ -713,7 +827,6 @@ function ring(start: Point, target: Point, box: Rect, dir: Direction): Point[] {
   const perimeter: Point[] = [start, ...corners, start];
   const lengths = [0];
   for (let i = 1; i < perimeter.length; i++) lengths.push((lengths[i - 1] ?? 0) + Math.hypot((perimeter[i] as Point).x - (perimeter[i - 1] as Point).x, (perimeter[i] as Point).y - (perimeter[i - 1] as Point).y));
-  const total = lengths[lengths.length - 1] ?? 0;
   let best = { seg: 0, at: 0, d: Infinity };
   for (let i = 1; i < perimeter.length; i++) {
     const a = perimeter[i - 1] as Point;
@@ -725,28 +838,37 @@ function ring(start: Point, target: Point, box: Rect, dir: Direction): Point[] {
     const d = Math.hypot(p.x - target.x, p.y - target.y);
     if (d < best.d) best = { seg: i, at: (lengths[i - 1] ?? 0) + len * k, d };
   }
-  const forward = best.at <= total / 2;
-  const out: Point[] = [start];
-  if (forward) for (let i = 1; i < best.seg; i++) out.push(perimeter[i] as Point);
-  else for (let i = perimeter.length - 2; i >= best.seg; i--) out.push(perimeter[i] as Point);
-  out.push(target);
-  return dedupe(out);
+  const way = (forward: boolean): Point[] => {
+    const out: Point[] = [start];
+    if (forward) for (let i = 1; i < best.seg; i++) out.push(perimeter[i] as Point);
+    else for (let i = perimeter.length - 2; i >= best.seg; i--) out.push(perimeter[i] as Point);
+    out.push(target);
+    return dedupe(out);
+  };
+  const cost = (path: Point[]): number => {
+    const clear = TOKEN.height / 2 + TOKEN.halo;
+    const hits = avoid.filter((rect) => polylineHitsRect(path, grow(rect, clear))).length;
+    return hits * 1e6 + pathLength(path);
+  };
+  const forward = way(true);
+  const backward = way(false);
+  return cost(forward) <= cost(backward) ? forward : backward;
 }
 
 export function tokenCentre(geo: StateGeo): Point {
   return { x: geo.token.x + geo.token.width / 2, y: geo.token.y + geo.token.height / 2 };
 }
 
-function travelPath(line: Point[], from: StateGeo, to: StateGeo, dir: Direction): Point[] {
+function travelPath(line: Point[], from: StateGeo, to: StateGeo, dir: Direction, avoid: readonly Rect[]): Point[] {
   const start = exitIndex(line, from.halo, true);
   const end = exitIndex(line, to.halo, false);
   if (start.index > end.index + 1) {
-    const a = ring(tokenCentre(from), start.point, from.halo, dir);
-    return roundedSamples(dedupe([...a, ...ring(tokenCentre(to), end.point, to.halo, dir).reverse()]), SIZE.travelCorner);
+    const a = ring(tokenCentre(from), start.point, from.halo, dir, avoid);
+    return roundedSamples(dedupe([...a, ...ring(tokenCentre(to), end.point, to.halo, dir, avoid).reverse()]), SIZE.travelCorner);
   }
   const middle = [start.point, ...line.slice(start.index, end.index + 1), end.point];
-  const a = ring(tokenCentre(from), start.point, from.halo, dir);
-  const b = ring(tokenCentre(to), end.point, to.halo, dir).reverse();
+  const a = ring(tokenCentre(from), start.point, from.halo, dir, avoid);
+  const b = ring(tokenCentre(to), end.point, to.halo, dir, avoid).reverse();
   return roundedSamples(dedupe([...a, ...middle.slice(1, -1), ...b]), SIZE.travelCorner);
 }
 
@@ -755,9 +877,15 @@ interface Obstacle {
   owner: string | null;
 }
 
+interface Try {
+  rect: Rect;
+  blockers: Set<string>;
+}
+
 interface Miss {
   line: string;
   blockers: Set<string>;
+  tries: Try[];
 }
 
 interface Candidate {
@@ -820,7 +948,10 @@ class PlatePlacer {
       const horizontal = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
       const extent = horizontal ? size.width : size.height;
       const overhang = Math.max(0, extent + 8 - len);
-      [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92].forEach((f) => {
+      const step = Math.max(8, len / 40);
+      const fractions = [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92];
+      for (let at = step; at < len - step / 2; at += step) if (!fractions.some((known) => Math.abs(known * len - at) < step / 2)) fractions.push(at / len);
+      fractions.forEach((f) => {
         const point = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
         const along = walked + len * f;
         const base = Math.abs(along - total / 2) / 40 + Math.abs(f - 0.5) * 4 + overhang / 3 + (horizontal ? 0 : this.dir === "right" ? 6 : 2);
@@ -842,7 +973,7 @@ class PlatePlacer {
     for (const o of this.fixed) {
       if (!overlaps(rect, o.rect)) continue;
       count++;
-      if (blockers && o.owner !== null) blockers.add(`state:${o.owner}`);
+      blockers?.add(`state:${o.owner ?? "entry"}`);
     }
     for (const [other, plate] of this.placed) {
       if (other === t || !overlaps(grow(rect, PLATE.clear), plate.rect)) continue;
@@ -850,11 +981,15 @@ class PlatePlacer {
       blockers?.add(`plate:${other}`);
     }
     const own = this.lines.get(t);
-    if (own && polylineHitsRect(own.corners, grow(rect, 1.5))) count++;
-    const near = grow(rect, off + 1);
+    if (own && polylineHitsRect(own.corners, grow(rect, 1.5))) {
+      count++;
+      blockers?.add("own");
+    }
+    const apart = Math.max(2, off + 1, own ? rectPolylineDistance(rect, own.corners) + 2 : 0);
+    const near = grow(rect, apart);
     for (const [other, line] of this.lines) {
       if (other === t || !overlaps(near, line.box)) continue;
-      if (polylineNear(rect, line.corners, Math.max(2, off + 1))) {
+      if (polylineNear(rect, line.corners, apart)) {
         count++;
         blockers?.add(`line:${other}`);
       }
@@ -876,8 +1011,15 @@ class PlatePlacer {
       if (!best) continue;
       if (best.faults > 0) {
         const blockers = new Set<string>();
-        for (const candidate of candidates) if (this.faults(t, candidate.rect, off, null) <= best.faults + 1) this.faults(t, candidate.rect, off, blockers);
-        this.misses.push({ line: t, blockers });
+        const tries: Try[] = [];
+        for (const candidate of candidates) {
+          if (this.faults(t, candidate.rect, off, null) > best.faults + 1) continue;
+          const own = new Set<string>();
+          this.faults(t, candidate.rect, off, own);
+          for (const blocker of own) blockers.add(blocker);
+          tries.push({ rect: candidate.rect, blockers: own });
+        }
+        this.misses.push({ line: t, blockers, tries });
       }
       this.placed.set(t, { rect: best.rect, point: best.point, width: size.width, height: size.height, textWidth: size.textWidth, markRoom: size.markRoom, empty: size.empty, fallback: best.faults > 0 });
     }
@@ -897,15 +1039,18 @@ function signRects(geo: { rect: Rect; radius: number; badge: number }): Rect[] {
 interface Extras {
   gaps: Map<number, number>;
   bands: Map<string, number>;
-  track: number;
+  levels: Map<string, number>;
+  tracks: Map<string, number>;
+  beside: Set<string>;
+  nudge: Map<number, number>;
 }
 
 type Policy = "cost" | "left" | "right";
 
-function attempt(model: StatesModel, measure: Measure, token: TokenBox, extras: Extras, policy: Policy): { layout: StatesLayout; router: Router; misses: Miss[] } {
+function attempt(model: StatesModel, measure: Measure, token: TokenBox, extras: Extras, policy: Policy): { layout: StatesLayout; router: Router; misses: Miss[]; conflicts: Conflict[] } {
   const dir = model.direction;
-  const p = plan(model, measure, token, extras.bands);
-  const router = new Router(p, measure, extras.gaps, extras.track, policy);
+  const p = plan(model, measure, token, extras);
+  const router = new Router(p, measure, extras, policy);
   router.run();
   const states = new Map<string, StateGeo>();
   for (const id of model.states) {
@@ -941,7 +1086,7 @@ function attempt(model: StatesModel, measure: Measure, token: TokenBox, extras: 
   const fixed: Obstacle[] = [];
   for (const [id, geo] of states) {
     fixed.push({ rect: grow(geo.rect, 3), owner: id });
-    fixed.push({ rect: grow(geo.token, 3), owner: id });
+    fixed.push({ rect: grow(geo.token, SIZE.gap + 1), owner: id });
     for (const sign of geo.signs) fixed.push({ rect: grow(sign, 1), owner: id });
   }
   if (entry) fixed.push({ rect: entry.rect, owner: null });
@@ -968,66 +1113,131 @@ function attempt(model: StatesModel, measure: Measure, token: TokenBox, extras: 
       arrow: parts.arrow,
       quarter: pointAtLength(line.samples, pathLength(line.samples) / 4).point,
       plate,
-      travel: travelPath(line.samples, from, to, dir),
+      travel: travelPath(line.samples, from, to, dir, [...placer.placed].filter(([id, plate]) => id !== t && !plate.empty).map(([, plate]) => plate.rect)),
     });
   }
   const parts: Rect[] = [];
   for (const geo of states.values()) parts.push(geo.rect, geo.token, ...geo.signs);
   for (const line of lines.values()) parts.push(boundsOf(line.samples), line.plate.rect);
   if (entry) parts.push(entry.rect);
-  const content = grow(boundsOf(parts.flatMap((r) => [{ x: r.x, y: r.y }, { x: r.x + r.width, y: r.y + r.height }])), SIZE.margin);
-  let bounds = content;
-  let callout: Rect | null = null;
-  if (model.hasCallouts()) {
-    callout = { x: content.x + content.width, y: content.y, width: SIZE.callout, height: content.height };
-    bounds = { ...content, width: content.width + SIZE.callout };
-  }
-  return { layout: { direction: dir, states, lines, entry, token, bounds, callout, misses: placer.misses.map((miss) => miss.line) }, router, misses: placer.misses };
+  const bounds = grow(boundsOf(parts.flatMap((r) => [{ x: r.x, y: r.y }, { x: r.x + r.width, y: r.y + r.height }])), SIZE.margin);
+  return { layout: { direction: dir, states, lines, entry, token, bounds, misses: placer.misses.map((miss) => miss.line) }, router, misses: placer.misses, conflicts: router.conflicts() };
 }
 
 type Attempt = ReturnType<typeof attempt>;
 
-function repaired(model: StatesModel, measure: Measure, token: TokenBox, policy: Policy, first: Attempt): StatesLayout {
-  const extras: Extras = { gaps: new Map(), bands: new Map(), track: 0 };
-  let result = first;
-  for (let round = 0; round < 5 && result.misses.length > 0; round++) {
-    let track = false;
-    for (const miss of result.misses) {
-      const def = model.transition(miss.line);
-      if (!def) continue;
-      for (const blocker of miss.blockers) if (blocker.startsWith("line:") && result.router.tracks.has(blocker.slice(5))) track = true;
-      if (model.kind(miss.line) === "loop") {
-        extras.bands.set(def.from, (extras.bands.get(def.from) ?? 0) + SIZE.grow);
-        continue;
-      }
-      const touched = new Set<number>();
-      const along = (q: Point) => (model.direction === "right" ? q.x : q.y);
-      for (const q of result.layout.lines.get(miss.line)?.corners ?? []) {
-        const u = along(q);
-        result.router.gapStart.forEach((g0, g) => {
-          if (u >= g0 - 1 && u <= g0 + (result.router.gapWidth[g] ?? 0) + 1) touched.add(g);
-        });
-      }
-      if (touched.size === 0) touched.add(Math.min(model.layer(def.from), model.layer(def.to)));
-      for (const g of touched) extras.gaps.set(g, (extras.gaps.get(g) ?? 0) + SIZE.grow);
+function flawsOf(result: Attempt): number {
+  return result.misses.length + result.conflicts.length;
+}
+
+function newExtras(): Extras {
+  return { gaps: new Map(), bands: new Map(), levels: new Map(), tracks: new Map(), beside: new Set(), nudge: new Map() };
+}
+
+function pushRun(model: StatesModel, pushes: Map<string, number>, line: string, tag: RunTag, amount: number): void {
+  const def = model.transition(line);
+  if (!def) return;
+  const key = tag.kind === "track" ? `track|${line}` : `${tag.kind === "out" ? def.from : def.to}|${line}|${tag.kind}`;
+  pushes.set(key, Math.max(pushes.get(key) ?? 0, amount));
+}
+
+function settleRuns(model: StatesModel, result: Attempt, extras: Extras): Set<string> {
+  const handled = new Set<string>();
+  const pushes = new Map<string, number>();
+  const right = model.direction === "right";
+  for (const conflict of result.conflicts) {
+    if (conflict.tag !== null) pushRun(model, pushes, conflict.line, conflict.tag, conflict.push);
+    else {
+      const layers = conflict.owners.flatMap((owner) => (owner !== null && model.isState(owner) ? [model.layer(owner)] : []));
+      if (layers.length > 0) extras.nudge.set(Math.max(...layers), (extras.nudge.get(Math.max(...layers)) ?? 0) + SIZE.lane + 2);
     }
-    if (track) extras.track += SIZE.grow * 2;
-    result = attempt(model, measure, token, extras, policy);
   }
-  return result.layout;
+  for (const miss of result.misses) {
+    const near = Math.max(2, (model.statused(miss.line) ? PLATE.statusOff : PLATE.off) + 2);
+    let cheapest: { line: string; tag: RunTag; amount: number }[] | null = null;
+    let least = Infinity;
+    for (const attempt of miss.tries) {
+      const u0 = right ? attempt.rect.x : attempt.rect.y;
+      const u1 = right ? attempt.rect.x + attempt.rect.width : attempt.rect.y + attempt.rect.height;
+      const v0 = right ? attempt.rect.y : attempt.rect.x;
+      const v1 = right ? attempt.rect.y + attempt.rect.height : attempt.rect.x + attempt.rect.width;
+      const moves: { line: string; tag: RunTag; amount: number }[] = [];
+      let total = 0;
+      for (const blocker of attempt.blockers) {
+        const other = blocker.slice(5);
+        const runs = blocker.startsWith("line:") ? result.router.levelRuns(other).filter((run) => run.to >= u0 - near && run.from <= u1 + near && run.at > v0 - near - 1 && run.at < v1 + near + 1) : [];
+        if (runs.length === 0) total = Infinity;
+        for (const run of runs) {
+          const amount = run.at - (v0 - near - 2);
+          moves.push({ line: other, tag: run.tag, amount });
+          total += amount;
+        }
+      }
+      if (total < least) {
+        least = total;
+        cheapest = moves;
+      }
+    }
+    for (const move of cheapest ?? []) pushRun(model, pushes, move.line, move.tag, move.amount);
+    if (cheapest !== null && cheapest.length > 0) handled.add(miss.line);
+  }
+  for (const [key, push] of pushes) {
+    if (key.startsWith("track|")) extras.tracks.set(key.slice(6), (extras.tracks.get(key.slice(6)) ?? 0) + push);
+    else extras.levels.set(key, (extras.levels.get(key) ?? 0) + push);
+  }
+  return handled;
+}
+
+function settleMisses(model: StatesModel, result: Attempt, extras: Extras, handled: ReadonlySet<string>): void {
+  for (const miss of result.misses) {
+    if (handled.has(miss.line)) continue;
+    const def = model.transition(miss.line);
+    if (!def) continue;
+    const kind = model.kind(miss.line);
+    if (kind === "loop") {
+      extras.bands.set(def.from, (extras.bands.get(def.from) ?? 0) + SIZE.grow);
+      continue;
+    }
+    if (kind === "within" && !extras.beside.has(miss.line)) {
+      extras.beside.add(miss.line);
+      continue;
+    }
+    const touched = new Set<number>();
+    const along = (q: Point) => (model.direction === "right" ? q.x : q.y);
+    for (const q of result.layout.lines.get(miss.line)?.corners ?? []) {
+      const u = along(q);
+      result.router.gapStart.forEach((g0, g) => {
+        if (u >= g0 - 1 && u <= g0 + (result.router.gapWidth[g] ?? 0) + 1) touched.add(g);
+      });
+    }
+    if (touched.size === 0) touched.add(Math.min(model.layer(def.from), model.layer(def.to)));
+    for (const g of touched) extras.gaps.set(g, (extras.gaps.get(g) ?? 0) + SIZE.grow);
+  }
+}
+
+function repaired(model: StatesModel, measure: Measure, token: TokenBox, policy: Policy, first: Attempt): Attempt {
+  const extras = newExtras();
+  let result = first;
+  let best = first;
+  for (let round = 0; round < 6 && flawsOf(result) > 0; round++) {
+    settleMisses(model, result, extras, settleRuns(model, result, extras));
+    result = attempt(model, measure, token, extras, policy);
+    if (flawsOf(result) < flawsOf(best)) best = result;
+  }
+  return best;
 }
 
 export function computeStatesLayout(model: StatesModel, measure: Measure): StatesLayout {
   const token = tokenBox(model, measure);
   const adjacent = model.transitions.some((t) => model.kind(t) === "backward" && model.layer(model.transition(t)?.from ?? "") === model.layer(model.transition(t)?.to ?? "") + 1);
   const policies: Policy[] = adjacent ? ["cost", "left", "right"] : ["cost"];
-  const firsts = policies.map((policy) => ({ policy, first: attempt(model, measure, token, { gaps: new Map(), bands: new Map(), track: 0 }, policy) }));
-  const ranked = [...firsts].sort((a, b) => a.first.misses.length - b.first.misses.length);
-  let best: StatesLayout | null = null;
+  const firsts = policies.map((policy) => ({ policy, first: attempt(model, measure, token, newExtras(), policy) }));
+  const ranked = [...firsts].sort((a, b) => flawsOf(a.first) - flawsOf(b.first));
+  let best: Attempt | null = null;
   for (const { policy, first } of ranked) {
-    const layout = repaired(model, measure, token, policy, first);
-    if (!best || layout.misses.length < best.misses.length) best = layout;
-    if (best.misses.length === 0) break;
+    const result = repaired(model, measure, token, policy, first);
+    if (!best || flawsOf(result) < flawsOf(best)) best = result;
+    if (flawsOf(best) === 0) break;
   }
-  return best as StatesLayout;
+  return (best as Attempt).layout;
 }
