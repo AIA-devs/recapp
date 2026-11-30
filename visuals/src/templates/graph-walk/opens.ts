@@ -1,5 +1,9 @@
-import type { ViewEnv } from "../../core/template.js";
+import { loopPhase } from "../../core/object-frames.js";
+import type { Cover, ViewEnv } from "../../core/template.js";
 import { make, setOpacity, translate } from "../../render/svg.js";
+import { AnatomyDraw } from "../anatomy/draw.js";
+import type { AnModel } from "../anatomy/model.js";
+import type { GwFrame } from "./frame.js";
 import { TextBlock } from "../../render/text.js";
 import { baselineOffset } from "../../render/fonts.js";
 import { S, STYLE, type OpenGeo } from "./layout.js";
@@ -9,7 +13,8 @@ const FRAME_RADIUS = 14;
 
 export class OpenView {
   readonly root: SVGGElement;
-  constructor(doc: Document, parent: Element, readonly geo: OpenGeo, titleText: string, env: ViewEnv) {
+  private readonly drawing: AnatomyDraw | null = null;
+  constructor(doc: Document, parent: Element, readonly geo: OpenGeo, titleText: string, env: ViewEnv, anatomy: { model: AnModel; hatch: string } | null = null) {
     const g = this.geo;
     this.root = make(doc, "g", { class: "rv-gw-open", transform: translate(g.origin.x, g.origin.y, g.scale) }, parent);
     make(doc, "path", { class: "rv-gw-frame", d: rectPath(g.frame.x, g.frame.y, g.frame.width, g.frame.height, FRAME_RADIUS) }, this.root);
@@ -17,11 +22,16 @@ export class OpenView {
     const title = new TextBlock(doc, this.root, "rv-title-text", { size: 13, weight: 600, family: "sans" }, env.measure);
     title.set(titleText, { x: g.frame.x + 1.2 * S, y: g.frame.y + (g.title.height - 17) / 2, anchor: "start", width: g.frame.width - 2.4 * S, line: 17 });
     const card = g.inside;
-    make(doc, "rect", { class: "rv-placeholder-box", x: card.x, y: card.y, width: card.width, height: card.height, rx: 10 }, this.root);
-    const name = make(doc, "text", { class: "rv-placeholder-title", x: card.x + card.width / 2, y: card.y + card.height / 2 - 4 }, this.root);
-    name.textContent = g.template;
-    const note = make(doc, "text", { class: "rv-placeholder-note", x: card.x + card.width / 2, y: card.y + card.height / 2 + 16 }, this.root);
-    note.textContent = "drawn when the template is available";
+    if (anatomy && g.anatomy) {
+      const picture = make(doc, "g", { transform: translate(card.x, card.y) }, this.root);
+      this.drawing = new AnatomyDraw(doc, picture, g.anatomy, anatomy.model, env, anatomy.hatch);
+    } else {
+      make(doc, "rect", { class: "rv-placeholder-box", x: card.x, y: card.y, width: card.width, height: card.height, rx: 10 }, this.root);
+      const name = make(doc, "text", { class: "rv-placeholder-title", x: card.x + card.width / 2, y: card.y + card.height / 2 - 4 }, this.root);
+      name.textContent = g.template;
+      const note = make(doc, "text", { class: "rv-placeholder-note", x: card.x + card.width / 2, y: card.y + card.height / 2 + 16 }, this.root);
+      note.textContent = "drawn when the template is available";
+    }
     for (const stub of g.stubs) {
       make(doc, "line", { class: "rv-gw-stub-line", x1: stub.line.a.x, y1: stub.line.a.y, x2: stub.line.b.x, y2: stub.line.b.y }, this.root);
       const text = make(doc, "text", { class: "rv-gw-stub-text", x: stub.side === "start" ? stub.at.x + stub.at.width : stub.at.x, y: stub.line.a.y + baselineOffset(STYLE.sublabel.size), "text-anchor": stub.side === "start" ? "end" : "start" }, this.root);
@@ -32,7 +42,15 @@ export class OpenView {
     }
   }
 
-  draw(inside: number): void {
+  draw(inside: number, frame?: GwFrame): void {
     setOpacity(this.root, inside);
+    const paint = frame?.anatomy.get(this.geo.id);
+    if (inside > 0 && this.drawing && frame && paint) this.drawing.draw({ objects: frame.objects, paint, phase: loopPhase(frame.t, frame.motion) });
+  }
+
+  covers(inside: number): Cover[] {
+    if (inside <= 0 || !this.drawing) return [];
+    const g = this.geo;
+    return this.drawing.covers({ x: g.origin.x + g.inside.x * g.scale, y: g.origin.y + g.inside.y * g.scale, k: g.scale });
   }
 }

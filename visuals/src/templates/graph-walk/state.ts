@@ -2,6 +2,8 @@ import type { StepState } from "../../core/fold.js";
 import type { TemplateHooks } from "../../core/machine.js";
 import { TIMING, type ActionSeed } from "../../core/timeline.js";
 import { quote } from "../../core/words.js";
+import { ANATOMY_KINDS } from "../anatomy/limits.js";
+import { anSeeds, type AnFields } from "../anatomy/state.js";
 import type { GwModel } from "./model.js";
 import type { GwStep } from "./types.js";
 import { applyWalk, deriveHops, initialWalk, visibilityOf, waves, type Hop, type HopConflict, type Walk } from "./walk.js";
@@ -75,7 +77,7 @@ function indexIn(list: readonly string[] | undefined, id: string): number {
 export function gwHooks(model: GwModel): TemplateHooks<GwStep, GwLasting, GwMoment> {
   const hasVisited = model.scene.queue.visited !== false;
   return {
-    kinds: GW_KINDS,
+    kinds: model.anatomies.size > 0 ? [...GW_KINDS, ...ANATOMY_KINDS] : GW_KINDS,
     initial: () => ({ walk: initialWalk(model), open: null }),
     lasting: (previous, step, objects) => {
       const hidden = (id: string): boolean => {
@@ -125,7 +127,7 @@ export function gwHooks(model: GwModel): TemplateHooks<GwStep, GwLasting, GwMome
     nameable: (id, field) => {
       const kind = model.kindOf(id);
       if (kind === "queue" && (field === "show" || field === "hide")) return { message: "The queue cannot be hidden.", hint: "The queue panel is drawn while a step visits or queues a node. Leave it out of \"show\" and \"hide\"." };
-      if (kind === "ghost" && field === "mark") return { message: `${quote(id)} is a ghost, which cannot be marked.`, hint: "Mark the real object; the ghost is what did not happen." };
+      if ((kind === "ghost" || (kind === "inner" && model.get(id)?.type === "ghost")) && field === "mark") return { message: `${quote(id)} is a ghost, which cannot be marked.`, hint: "Mark the real object; the ghost is what did not happen." };
       return undefined;
     },
     seeds: (context, step): ActionSeed[] => {
@@ -184,6 +186,7 @@ export function gwHooks(model: GwModel): TemplateHooks<GwStep, GwLasting, GwMome
         if (before.failures.get(id) === after.failures.get(id) || carriedFailure.has(id)) continue;
         seeds.push({ id: failAction(id), kind: "fail", targets: [id], stepOrder: indexIn(failed, id), sceneOrder: model.index.order(id), timing: { at: "t1", duration: TIMING.main } });
       }
+      for (const instance of model.anatomies.values()) seeds.push(...anSeeds(instance.model, step as AnFields, (id) => model.index.order(id)));
       if (!sameSet(before.taint, after.taint)) {
         const becoming = cur.moment.waves.flat();
         seeds.push({

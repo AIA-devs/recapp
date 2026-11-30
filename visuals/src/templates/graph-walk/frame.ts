@@ -4,6 +4,7 @@ import type { StepMachine } from "../../core/machine.js";
 import type { ObjectFrame } from "../../core/object-frames.js";
 import type { TemplateFrame } from "../../core/template.js";
 import { actionProgress, TIMING, type StepTimeline } from "../../core/timeline.js";
+import { paintAnatomy, settledPaint, type AnPaint } from "../anatomy/state.js";
 import type { GwModel, GwObject } from "./model.js";
 import { chipAction, failAction, fillOf, HOP_MS, LOSER_MS, sameSlot, slotOf, valueAction, WAVE_MS, type Fill, type GwLasting, type GwMoment, type GwState, type Slot } from "./state.js";
 import type { GwStep } from "./types.js";
@@ -59,6 +60,7 @@ export interface GwFrame extends TemplateFrame {
   chips: Map<string, ChipDraw[]>;
   hops: HopFrame[];
   open: OpenFrame;
+  anatomy: Map<string, AnPaint>;
   viewState?: GwState;
 }
 
@@ -221,9 +223,13 @@ export function computeGwFrame(model: GwModel, machine: GwMachine, step: number,
     hops.push({ hop, fraction, opacity, refused, still: false });
   }
 
+  const anatomy = new Map<string, AnPaint>();
+  for (const [holder, instance] of model.anatomies) {
+    anatomy.set(holder, paintAnatomy(instance.model, { lasting: instance.lasting(step - 1), drawn: prev.drawn }, { lasting: instance.lasting(step), drawn: cur.drawn }, timeline, t, motion));
+  }
   let busy = false;
   for (const [id, object] of cur.objects) if (object.status === "busy" && cur.drawn.has(id)) busy = true;
-  return { common: machine.commonFrame(step, t, timeline, motion), loops: motion === "full" && (cur.pulse.length > 0 || busy), step, t, motion, objects, fills, taint, tabs, values, failures, chips, hops, open };
+  return { common: machine.commonFrame(step, t, timeline, motion), loops: motion === "full" && (cur.pulse.length > 0 || busy), step, t, motion, objects, fills, taint, tabs, values, failures, chips, hops, open, anatomy };
 }
 
 export function settledGwFrame(model: GwModel, machine: GwMachine, step: number, t: number, motion: Motion, momentary: boolean): GwFrame {
@@ -252,5 +258,10 @@ export function settledGwFrame(model: GwModel, machine: GwMachine, step: number,
     const text = walk.failures.get(id) ?? null;
     failures.set(id, tween(text, text, 1));
   }
-  return { common: settled.common, step, t: 0, motion, objects: settled.objects, fills, taint, tabs, values, failures, chips, hops: [], open: openFrame(model, state.lasting.open, state.lasting.open, 1, motion) };
+  const anatomy = new Map<string, AnPaint>();
+  const previous = step >= 0 ? machine.state(step - 1) : null;
+  for (const [holder, instance] of model.anatomies) {
+    anatomy.set(holder, settledPaint(instance.model, previous ? { lasting: instance.lasting(step - 1), drawn: previous.drawn } : null, { lasting: instance.lasting(step), drawn: state.drawn }, t, motion, momentary));
+  }
+  return { common: settled.common, step, t: 0, motion, objects: settled.objects, fills, taint, tabs, values, failures, chips, hops: [], open: openFrame(model, state.lasting.open, state.lasting.open, 1, motion), anatomy };
 }

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "quota",
+  "template": "anatomy",
+  "title": "A quota made of four allowances, with a weighted score and a fraction",
+  "whole": { "id": "quota", "label": "Team quota", "sublabel": "March, 12 people", "change": "changed" },
+  "captions": { "amount": "granted", "price": "weight", "value": "points" },
+  "parts": [
+    { "id": "compute", "label": "Compute hours", "sublabel": "shared pool", "amount": "1,200 h", "price": "0.50", "value": "600" },
+    { "id": "storage", "label": "Storage", "amount": "4 TB", "price": "20", "value": "80", "hidden": true },
+    { "id": "egress", "label": "Egress", "sublabel": "per region", "amount": "900 GB", "price": "0.1", "value": "90", "hidden": true },
+    { "id": "seats", "label": "Seats", "amount": 12, "price": 25, "value": 300 }
+  ],
+  "rule": {
+    "id": "score",
+    "label": "score = weighted points per seat, minus the free tier",
+    "terms": [
+      { "sym": "S" },
+      "=",
+      { "num": [ { "id": "p-compute", "sym": "P", "sub": "c", "figure": "compute.value" }, "+", { "id": "p-storage", "sym": "P", "sub": "s", "figure": "storage.value", "hidden": true }, "+", { "sym": "P", "sub": "e", "figure": "egress.value" } ], "den": [ { "id": "n", "text": "12", "unit": "seats" } ] },
+      "−",
+      { "id": "free", "terms": [ { "text": "0.2" }, "×", { "sym": "F" } ], "paren": true },
+      { "id": "total-part", "sym": "T", "sup": "2", "figure": "score-total" }
+    ]
+  },
+  "stored": { "id": "last", "label": "last month", "value": "$1,234.56" },
+  "total": { "id": "score-total", "label": "this month", "value": "$1,001.00" },
+  "threshold": { "id": "cap", "label": "monthly cap", "op": "<", "value": "$2,000.00" },
+  "decision": {
+    "id": "action",
+    "label": "what happens",
+    "outcomes": [
+      { "id": "ok", "label": "grant the quota" },
+      { "id": "warn", "label": "warn the owner", "sublabel": "and keep the old quota" },
+      { "id": "cut", "label": "cut off new jobs" },
+      { "id": "ask", "label": "ask for a review", "sublabel": "a person decides" }
+    ]
+  },
+  "ghosts": [
+    { "id": "g-total", "of": "score-total", "label": "no free tier", "sublabel": "the score would be 20 % higher", "hidden": true },
+    { "id": "g-seats", "of": "seats", "label": "seats not counted", "hidden": true },
+    { "id": "g-action", "of": "action", "label": "cut by default", "hidden": true }
+  ],
+  "steps": [
+    { "say": "A quota is made of four allowances.", "set": { "compute": { "status": "ok", "badge": "metered" }, "seats": { "badge": "counted", "status": "busy" } } },
+    { "say": "Storage and egress come in.", "show": ["storage", "egress", "p-storage"], "focus": ["storage", "egress"], "callout": [{ "at": "egress.price", "text": "the weight is per region" }] },
+    { "say": "Add them up.", "evaluate": { "score": true }, "focus": ["score", "score-total"], "mark": { "p-compute": "added", "free": "changed" } },
+    { "say": "Decide.", "decide": { "action": "warn" }, "set": { "cap": { "status": "ok" } }, "figures": { "score-total": "$1,001.01", "compute.price": "0.55" }, "focus": ["action"] },
+    { "say": "Without the free tier.", "show": ["g-total", "g-seats", "g-action"], "focus": ["g-total", "g-action"], "pulse": ["g-seats"], "callout": [{ "at": "quota", "text": "the whole card" }] },
+    { "say": "Back.", "hide": ["g-total", "g-seats", "g-action"], "decide": { "action": null }, "evaluate": { "score": null } }
+  ]
+}

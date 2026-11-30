@@ -169,7 +169,8 @@ describe("graph-walk: what is visible and drawn while an object is open (section
   it("only the open object and its inside are drawn; the queue, the ghosts and the end nodes are not", () => {
     const state = engine.state(9);
     expect(state.lasting.open).toBe("wbnb-x");
-    expect(ids(state.drawn)).toEqual(["floor-x", "rule-x", "side-wbnb", "side-x", "skip", "stored-x", "total-x", "v-wbnb", "v-x", "whole", "write", "write-x", "wbnb-x", "pool-x"].filter((id) => state.drawn.has(id)).sort());
+    const figures = ["side-wbnb", "side-x"].flatMap((part) => ["amount", "price", "value"].map((field) => `${part}.${field}`));
+    expect(ids(state.drawn)).toEqual(["floor-x", "rule-x", "side-wbnb", "side-x", "stored-x", "total-x", "v-wbnb", "v-x", "write-x", "wbnb-x", "pool-x", ...figures].sort());
     expect(state.drawn.has("wbnb")).toBe(false);
     expect(state.drawn.has("queue")).toBe(false);
     expect(state.visible.has("wbnb")).toBe(true);

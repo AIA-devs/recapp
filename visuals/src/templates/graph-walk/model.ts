@@ -1,6 +1,9 @@
 import { ObjectIndex, type ObjectType, type SceneObject } from "../../core/objects.js";
 import { STATUSES, LINE_STATUSES } from "../../core/schema.js";
 import { numberText } from "../../core/words.js";
+import { parseAnatomyInside } from "../anatomy/host.js";
+import { AN_TYPES, AnModel } from "../anatomy/model.js";
+import { AnInstance } from "../anatomy/state.js";
 import { innerIds } from "./inside.js";
 import type { GwEdge, GwGhost, GwNode, GwScene, GwStep, Value } from "./types.js";
 
@@ -12,6 +15,7 @@ export const GW_TYPES: readonly ObjectType[] = [
   { name: "ghost", line: false, hideable: true, noun: "ghost", patch: { status: null, badge: false, label: true, sublabel: true } },
   { name: "queue", line: false, hideable: false, noun: "queue", patch: { status: null, badge: true, label: true, sublabel: false } },
   { name: "inner", line: false, hideable: false, noun: "object", patch: { status: STATUSES, badge: true, label: true, sublabel: true } },
+  ...AN_TYPES.filter((type) => type.name !== "ghost"),
 ];
 
 export interface GwObject extends SceneObject {
@@ -45,7 +49,9 @@ export class GwModel {
   private readonly nodeDefs = new Map<string, GwNode>();
   private readonly edgeDefs = new Map<string, GwEdge>();
   private readonly ghostDefs = new Map<string, GwGhost>();
+  readonly anatomies = new Map<string, AnInstance>();
   private readonly innerOf = new Map<string, string[]>();
+  private readonly ownerOf = new Map<string, string>();
   private readonly adjacent = new Map<string, string[]>();
   private layering: Layout1 | null = null;
 
@@ -58,6 +64,19 @@ export class GwModel {
     const addInside = (holder: string, inside: GwNode["inside"], path: (string | number)[]): void => {
       if (!inside) return;
       this.holders.push(holder);
+      const content = inside.template === "anatomy" ? parseAnatomyInside(inside as Record<string, unknown>) : null;
+      if (content) {
+        const instance = new AnInstance(new AnModel(content, { base: [...path, "inside"], holder }), scene.steps);
+        this.anatomies.set(holder, instance);
+        for (const object of instance.model.index.objects.values()) {
+          this.index.add({ ...object, kind: "inner", holder, of: null, order: order++ } as GwObject);
+          if (this.index.get(object.id)?.holder === holder && !(this.innerOf.get(holder) ?? []).includes(object.id)) {
+            this.innerOf.set(holder, [...(this.innerOf.get(holder) ?? []), object.id]);
+            this.ownerOf.set(object.id, holder);
+          }
+        }
+        return;
+      }
       for (const inner of innerIds(inside, [...path, "inside"])) {
         this.index.add({ id: inner.id, type: "inner", kind: "inner", holder, of: null, order: order++, path: inner.path, containers: [holder], ends: null, label: null, sublabel: null, hidden: false, change: null });
         if (this.index.get(inner.id)?.holder === holder && !(this.innerOf.get(holder) ?? []).includes(inner.id)) this.innerOf.set(holder, [...(this.innerOf.get(holder) ?? []), inner.id]);
@@ -120,6 +139,11 @@ export class GwModel {
 
   insideOf(id: string): GwNode["inside"] | undefined {
     return this.nodeDefs.get(id)?.inside ?? this.edgeDefs.get(id)?.inside;
+  }
+
+  anatomyOwning(id: string): AnInstance | undefined {
+    const holder = this.ownerOf.get(id);
+    return holder === undefined ? undefined : this.anatomies.get(holder);
   }
 
   inner(holder: string): readonly string[] {

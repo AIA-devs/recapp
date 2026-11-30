@@ -1,14 +1,18 @@
 import { checkObjectFields, countLimit, warnLength, type Limit } from "../../core/check-common.js";
 import { formatPath, type IssueSink, type PathPart } from "../../core/issues.js";
-import { LIMITS } from "../../core/limits.js";
+import { LIMITS, SIZE_BUDGET } from "../../core/limits.js";
 import { StepMachine } from "../../core/machine.js";
 import type { Patch } from "../../core/state.js";
 import type { CheckContext } from "../../core/template.js";
 import { didYouMean, quote, quoteList } from "../../core/words.js";
+import { checkAnatomyContent, checkAnatomyEntries, checkAnatomyWarnings } from "../anatomy/check.js";
+import { reportAnatomyInside } from "../anatomy/host.js";
+import { normaliseContent } from "../anatomy/normalise.js";
+import { openedFrames } from "./frames.js";
 import { GW_LIMITS, INSIDE_FIELDS, INSIDE_TEMPLATES, WALK_FIELDS, type InsideTemplate } from "./limits.js";
-import { GwModel, valueText } from "./model.js";
+import { GwModel, valueText, type GwObject } from "./model.js";
 import type { GraphWalkSceneInput } from "./schema.js";
-import { gwHooks, type GwState } from "./state.js";
+import { gwHooks, type GwLasting, type GwMoment, type GwState } from "./state.js";
 import type { GwInside, GwScene, GwStep, Value } from "./types.js";
 import { usable, visibilityOf, writtenValue, type Visibility } from "./walk.js";
 
@@ -51,6 +55,10 @@ function checkInside(sink: IssueSink, id: string, inside: GwInside | undefined, 
   }
   for (const field of ["direction", "nodes", "edges", "groups"]) {
     if (inside[field] !== undefined) sink.error([...at, field], `An inside of ${quote(template)} has no field ${quote(field)}.`, `Write the content of a ${quote(template)} scene, without "title", "summary", "steps" and "illustrative".`);
+  }
+  if (template === "anatomy") {
+    const raw = inside as Record<string, unknown>;
+    if (reportAnatomyInside(raw, sink, at)) checkAnatomyContent(normaliseContent(raw), sink, at, true);
   }
   const allowed = INSIDE_ALLOWED[template as InsideTemplate];
   if (allowed) {
@@ -397,6 +405,25 @@ function sameKeys(a: ReadonlyMap<string, unknown>, b: ReadonlyMap<string, unknow
   return true;
 }
 
+function checkOpened(model: GwModel, machine: StepMachine<GwObject, GwStep, GwLasting, GwMoment>, scene: GwScene, sink: IssueSink): void {
+  for (const frame of openedFrames(model, machine)) {
+    const wide = frame.width > SIZE_BUDGET.width;
+    const tall = frame.height > SIZE_BUDGET.height;
+    if (!wide && !tall) continue;
+    const path = model.get(frame.id)?.path ?? [];
+    const over = [wide ? `${String(Math.ceil(frame.width))} label sizes wide` : "", tall ? `${String(Math.ceil(frame.height))} label sizes high` : ""].filter(Boolean).join(" and ");
+    sink.warn(path, `Opened, ${frame.kind} ${quote(frame.id)} is about ${over} (the budget is ${String(SIZE_BUDGET.width)} by ${String(SIZE_BUDGET.height)}).`, frame.kind === "edge" ? "Use fewer parts inside it, shorten its end nodes' labels and values, or show it in a scene of its own." : "Use fewer parts inside it, shorten the labels of its edges and of the nodes at their other ends, or show it in a scene of its own.");
+  }
+  scene.steps.forEach((step, i) => {
+    const holder = model.anatomies.size > 0 ? step.open : undefined;
+    if (typeof holder !== "string" || !model.anatomies.has(holder)) return;
+    const inner = model.anatomies.get(holder);
+    if (!inner) return;
+    const named = ["figures", "evaluate", "decide"].some((field) => Object.keys((step[field] as Record<string, unknown> | undefined) ?? {}).some((id) => inner.model.owns(id)));
+    if (named) sink.warn(["steps", i], `Step ${String(i + 1)} opens ${quote(holder)} and changes what is inside it.`, "Those changes come in with the opening, without their own animation. Open it in one step and change its inside in the next.");
+  });
+}
+
 export function checkGraphWalk(input: GraphWalkSceneInput, scene: GwScene, ctx: CheckContext): void {
   const sink = ctx.sink;
   const before = sink.errors.length;
@@ -423,7 +450,13 @@ export function checkGraphWalk(input: GraphWalkSceneInput, scene: GwScene, ctx: 
       if (ghost && cur?.objects.get(ghost.of)?.hidden === true) sink.error(["steps", i, "show", (step.show ?? []).indexOf(id)], `The ghost ${quote(id)} cannot be shown here: ${quote(ghost.of)} is hidden at this step.`, "Show it in the same step or earlier.");
     }
   });
+  const instances = [...model.anatomies.values()];
+  if (instances.length > 0) checkAnatomyEntries(instances.map((instance) => instance.model), steps, sink);
   checkWalkFields(model, scene, machine.states, sink);
   if (sink.errors.length > before) return;
   checkWalkWarnings(model, scene, machine.states, sink);
+  if (instances.length > 0) {
+    checkAnatomyWarnings(instances, steps, machine.states, sink);
+    checkOpened(model, machine, scene, sink);
+  }
 }

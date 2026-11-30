@@ -6,6 +6,7 @@ import type { StepTimeline } from "../../core/timeline.js";
 import { restate } from "../../core/view-state.js";
 import { numberText, plural, quote } from "../../core/words.js";
 import { sampleCubics } from "../../layout/geometry.js";
+import { anatomyFacts, anatomyLabel, anatomyOrder, anatomyRegion, anatomyShapes } from "../anatomy/select.js";
 import type { GwEngine } from "./engine.js";
 import { computeGwFrame, openFrame, settledGwFrame, type GwFrame, type GwMachine } from "./frame.js";
 import type { GwLayout, OpenGeo } from "./layout.js";
@@ -41,7 +42,7 @@ export function orderOf(model: GwModel): string[] {
 export class GwViewer {
   private readonly cache = new Map<string, GwState>();
   private readonly plain = new Map<string, GwState>();
-  private readonly edgeSets = new WeakMap<ReadonlySet<string>, string>();
+  private readonly openSets = new WeakMap<ReadonlySet<string>, string>();
 
   constructor(private readonly engine: GwEngine) {}
 
@@ -56,21 +57,20 @@ export class GwViewer {
     let known = this.plain.get(key);
     if (!known) {
       const model = this.engine.model;
-      const drawn = new Set([...state.drawn].filter((id) => model.kindOf(id) !== "inner"));
+      const drawn = new Set([...state.drawn].filter((id) => model.kindOf(id) !== "inner" || model.anatomyOwning(id) !== undefined));
       if (edge) {
         drawn.add(edge.from);
         drawn.add(edge.to);
-        this.edgeSets.set(drawn, edge.from === edge.to ? "" : (open as string));
       }
+      if (open !== null) this.openSets.set(drawn, open);
       known = { ...state, drawn };
       this.plain.set(key, known);
     }
     return known;
   }
 
-  openEdgeOf(drawn: ReadonlySet<string>): string | null {
-    const id = this.edgeSets.get(drawn);
-    return id === undefined || id === "" ? null : id;
+  openOf(drawn: ReadonlySet<string>): string | null {
+    return this.openSets.get(drawn) ?? null;
   }
 
   selectionState(step: number): GwState {
@@ -138,6 +138,12 @@ function hopSentence(state: GwState, id: string, at: SelectionAt): string[] {
   return out;
 }
 
+function innerRelations(engine: GwEngine, id: string, at: SelectionAt): Relation[] {
+  const instance = engine.model.anatomies.get(id);
+  const whole = instance?.model.wholeId;
+  return whole !== undefined && at.openPath.includes(id) && at.drawn.has(whole) ? [{ role: "contains", id: whole, label: at.label(whole) }] : [];
+}
+
 function nodeFacts(engine: GwEngine, id: string, at: SelectionAt): ItemFacts | undefined {
   const model = engine.model;
   const def = model.node(id);
@@ -159,6 +165,7 @@ function nodeFacts(engine: GwEngine, id: string, at: SelectionAt): ItemFacts | u
   if (queued >= 0 && at.drawn.has(model.queueId)) relations.push({ role: "queued-in", id: model.queueId, label: at.label(model.queueId) });
   const ghost = model.ghostOf(id);
   if (ghost !== null && at.drawn.has(ghost)) relations.push({ role: "has-ghost", id: ghost, label: at.label(ghost) });
+  relations.push(...innerRelations(engine, id, at));
   const current = walk.current.includes(id);
   const visitOrder = walk.visited.indexOf(id);
   const value = walk.values.get(id) ?? null;
@@ -220,6 +227,7 @@ function edgeFacts(engine: GwEngine, id: string, at: SelectionAt): ItemFacts | u
   if (at.drawn.has(def.to)) relations.push({ role: "to", id: def.to, label: at.label(def.to) });
   const ghost = model.ghostOf(id);
   if (ghost !== null && at.drawn.has(ghost)) relations.push({ role: "has-ghost", id: ghost, label: at.label(ghost) });
+  relations.push(...innerRelations(engine, id, at));
   const between = model.directed ? `from ${at.label(def.from)} to ${at.label(def.to)}` : `between ${at.label(def.from)} and ${at.label(def.to)}`;
   const weight = def.weight === undefined ? null : typeof def.weight === "number" ? numberText(def.weight) : def.weight;
   const links = def.count === 1 ? "1 link" : `${String(def.count)} links`;
@@ -300,6 +308,18 @@ function queueFacts(engine: GwEngine, at: SelectionAt): ItemFacts {
   };
 }
 
+function innerFacts(engine: GwEngine, id: string, at: SelectionAt): ItemFacts | undefined {
+  const model = engine.model;
+  const instance = model.anatomyOwning(id);
+  if (!instance) return undefined;
+  const prev = at.step >= 0 ? engine.state(at.step - 1) : null;
+  const facts = anatomyFacts(instance.model, instance, id, { step: at.step, objects: at.state.objects, drawn: at.drawn, prevDrawn: prev?.drawn ?? null }, at.label);
+  if (!facts) return undefined;
+  const holder = model.get(id)?.holder ?? null;
+  const inside: Relation[] = id === instance.model.wholeId && holder !== null && at.drawn.has(holder) ? [{ role: "inside", id: holder, label: at.label(holder) }] : [];
+  return { ...facts, extra: { ...facts.extra, template: "anatomy" }, relations: [...facts.relations, ...inside] };
+}
+
 export function gwSelection(engine: GwEngine): SelectionSource<GwFrame> {
   const model = engine.model;
   const viewer = new GwViewer(engine);
@@ -307,12 +327,18 @@ export function gwSelection(engine: GwEngine): SelectionSource<GwFrame> {
   return {
     state: (step) => viewer.selectionState(step) as AnyState,
     order: (drawn) => {
-      const open = viewer.openEdgeOf(drawn);
-      const edge = open === null ? undefined : model.edge(open);
-      if (open !== null && edge) return [open, edge.from, edge.to].filter((id, i, all) => drawn.has(id) && all.indexOf(id) === i);
+      const open = viewer.openOf(drawn);
+      if (open !== null) {
+        const edge = model.edge(open);
+        const instance = model.anatomies.get(open);
+        return [open, ...(instance ? anatomyOrder(instance.model, drawn) : []), ...(edge ? [edge.from, edge.to] : [])].filter((id, i, all) => drawn.has(id) && all.indexOf(id) === i);
+      }
       return order.filter((id) => drawn.has(id));
     },
-    label: (id, state) => labelOf(model, id, state),
+    label: (id, state) => {
+      const instance = model.anatomyOwning(id);
+      return instance ? anatomyLabel(instance.model, instance, state, id) : labelOf(model, id, state);
+    },
     facts: (id, at) => {
       switch (model.kindOf(id)) {
         case "node":
@@ -324,7 +350,7 @@ export function gwSelection(engine: GwEngine): SelectionSource<GwFrame> {
         case "queue":
           return queueFacts(engine, at);
         default:
-          return undefined;
+          return innerFacts(engine, id, at);
       }
     },
     drill: {
@@ -348,6 +374,12 @@ export function worldRect(open: OpenGeo, local: Rect): Rect {
   return { x: open.origin.x + local.x * open.scale, y: open.origin.y + local.y * open.scale, width: local.width * open.scale, height: local.height * open.scale };
 }
 
+export function innerRect(model: GwModel, open: OpenGeo, id: string): Rect | undefined {
+  const instance = model.anatomyOwning(id);
+  const local = open.anatomy && instance ? anatomyRegion(open.anatomy, instance.model, id) : undefined;
+  return local ? worldRect(open, { x: open.inside.x + local.x, y: open.inside.y + local.y, width: local.width, height: local.height }) : undefined;
+}
+
 export function gwShapes(engine: GwEngine, layout: GwLayout, at: ViewAt<GwFrame>): Shape[] {
   const model = engine.model;
   const state = stateAt(engine, at);
@@ -365,6 +397,11 @@ export function gwShapes(engine: GwEngine, layout: GwLayout, at: ViewAt<GwFrame>
         const body = { x: local.x + (local.width - node.body.width) / 2, y: local.y, width: node.body.width, height: node.body.height };
         out.push({ id, form: "body", rect: worldRect(open, body), radius: NODE_RADIUS * open.scale });
       }
+    }
+    const instance = model.anatomies.get(openId);
+    if (instance && open.anatomy) {
+      const place = (rect: Rect): Rect => worldRect(open, { x: open.inside.x + rect.x, y: open.inside.y + rect.y, width: rect.width, height: rect.height });
+      out.push(...anatomyShapes(open.anatomy, instance.model, state.drawn, place, open.scale));
     }
     for (const stub of open.stubs) {
       const a = { x: open.origin.x + stub.line.a.x * open.scale, y: open.origin.y + stub.line.a.y * open.scale };
