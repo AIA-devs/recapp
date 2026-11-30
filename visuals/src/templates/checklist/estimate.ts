@@ -1,3 +1,7 @@
+import { SIZE_BUDGET } from "../../core/limits.js";
+import { PICTURE } from "../../core/picture.js";
+import { titleInset } from "../../render/hud-layout.js";
+import { estimateMeasure } from "../../render/measure.js";
 import type { ChecklistModel, Section } from "./model.js";
 
 export const EST = {
@@ -36,6 +40,8 @@ export interface ChecklistEstimate {
   height: number;
   beside: Size;
   below: Size;
+  top: number;
+  budget: Size;
   columns: Record<Section, number>;
   items: Map<string, ItemEstimate>;
 }
@@ -87,6 +93,26 @@ export function prefer(beside: Size, below: Size, container: Size): Arrangement 
   return score(beside, container) > score(below, container) * (1 + 1e-9) ? "beside" : "below";
 }
 
+export function drawnPart(size: Size): Size {
+  return { width: Math.max(0, size.width - EST.margin), height: Math.max(0, size.height - EST.margin) };
+}
+
+export function runtimeRoom(top: number): Size {
+  return { width: PICTURE.width - 2 * PICTURE.pad, height: PICTURE.height - 2 * PICTURE.pad - top };
+}
+
+export function budgetSize(size: Size, top: number): Size {
+  const drawn = drawnPart(size);
+  return {
+    width: ((drawn.width * PICTURE.minText + 2 * PICTURE.pad) / PICTURE.width) * SIZE_BUDGET.width,
+    height: ((drawn.height * PICTURE.minText + 2 * PICTURE.pad + top) / PICTURE.height) * SIZE_BUDGET.height,
+  };
+}
+
+export function titleTop(model: ChecklistModel): number {
+  return titleInset(model.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), PICTURE.width, estimateMeasure);
+}
+
 export function estimateChecklist(model: ChecklistModel): ChecklistEstimate {
   const outcomes = model.anyOutcome();
   const items = new Map<string, ItemEstimate>();
@@ -108,13 +134,13 @@ export function estimateChecklist(model: ChecklistModel): ChecklistEstimate {
   const workMargin = (callouts.get("work")?.length ?? 0) > 0 ? EST.callout : 0;
   const riskMargin = (callouts.get("risk")?.length ?? 0) > 0 ? EST.callout : 0;
   const pair = columns.ask + (hasWork ? EST.links + columns.work : 0);
-  const top = EST.margin + EST.tally;
+  const head = EST.margin + EST.tally;
   const askHeight = columnHeight(heights.ask);
   const workHeight = columnHeight(heights.work);
   const riskHeight = columnHeight(heights.risk);
   const beside: Size = {
     width: EST.margin + pair + (hasRisks ? EST.beside + columns.risk + riskMargin : 0) + askMargin + workMargin,
-    height: top + Math.max(askHeight, workHeight, riskHeight),
+    height: head + Math.max(askHeight, workHeight, riskHeight),
   };
   const textRoom = pair - EST.margin - EST.glyph;
   const band = model.risks.map((id) => {
@@ -123,9 +149,10 @@ export function estimateChecklist(model: ChecklistModel): ChecklistEstimate {
   });
   const below: Size = {
     width: EST.margin + pair + askMargin + Math.max(workMargin, riskMargin),
-    height: top + Math.max(askHeight, workHeight) + (hasRisks ? EST.pad + EST.header + band.reduce((sum, h) => sum + h, 0) + EST.pad * (band.length - 1) : 0),
+    height: head + Math.max(askHeight, workHeight) + (hasRisks ? EST.pad + EST.header + band.reduce((sum, h) => sum + h, 0) + EST.pad * (band.length - 1) : 0),
   };
-  const arrangement = prefer(beside, below, CONTAINER);
+  const top = titleTop(model);
+  const arrangement = prefer(drawnPart(beside), drawnPart(below), runtimeRoom(top));
   const chosen = arrangement === "beside" ? beside : below;
-  return { arrangement, width: chosen.width, height: chosen.height, beside, below, columns, items };
+  return { arrangement, width: chosen.width, height: chosen.height, beside, below, top, budget: budgetSize(chosen, top), columns, items };
 }

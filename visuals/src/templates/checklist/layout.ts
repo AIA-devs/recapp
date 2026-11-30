@@ -19,8 +19,7 @@ export const STYLE = {
 } as const satisfies Record<string, TextStyle>;
 
 export const BOX = {
-  margin: (EST.margin / 2) * L,
-  tally: EST.tally * L,
+  tally: 2 * L,
   header: EST.header * L,
   gap: EST.pad * L,
   links: EST.links * L,
@@ -180,6 +179,7 @@ function itemWords(model: ChecklistModel, id: string, section: Section): [string
 
 interface Sized {
   width: Record<Section, number>;
+  floor: Record<Section, number>;
   outcomeLines: number;
 }
 
@@ -187,19 +187,20 @@ export const NARROWING = { shares: [1, 0.85, 0.72, 0.6, 0.5, 0.42], gain: 1.08 }
 
 function sizeColumns(model: ChecklistModel, measure: Measure, share: number): Sized {
   const width: Record<Section, number> = { ask: 0, work: 0, risk: 0 };
+  const floor: Record<Section, number> = { ask: 0, work: 0, risk: 0 };
   for (const section of SECTIONS) {
     const ids = model.ids(section);
     if (ids.length === 0) continue;
     const natural = Math.max(...ids.map((id) => itemNeed(model, id, section, measure))) - nonText(section);
-    const floor = Math.max(...ids.map((id) => widestWord(itemWords(model, id, section), measure)));
-    width[section] = Math.ceil(Math.max(floor, natural * share)) + nonText(section);
+    floor[section] = Math.max(...ids.map((id) => widestWord(itemWords(model, id, section), measure)));
+    width[section] = Math.ceil(Math.max(floor[section], natural * share)) + nonText(section);
   }
   const askText = width.ask - nonText("ask");
   const outcomeLines = Math.max(0, ...model.asks.map((ask) => {
     const outcome = model.outcome(ask);
     return outcome === null ? 0 : wrap(outcome, STYLE.outcome, askText, measure).length;
   }));
-  return { width, outcomeLines };
+  return { width, floor, outcomeLines };
 }
 
 function makeItem(model: ChecklistModel, id: string, section: Section, x: number, y: number, width: number, outcomeLines: number, measure: Measure): ItemBox {
@@ -302,12 +303,13 @@ export function arrange(input: LayoutInput, arrangement: Arrangement, aspect: nu
   const riskRoom = room("risk");
   const hasWork = model.work.length > 0;
   const hasRisks = model.risks.length > 0;
-  const A = sized.width.ask;
-  const W = sized.width.work;
-  const xA = askRoom + BOX.margin;
+  const band = arrangement === "below" && hasRisks ? sized.floor.risk + nonText("risk") - (sized.width.ask + (hasWork ? BOX.links + sized.width.work : 0)) : 0;
+  const A = sized.width.ask + (band > 0 && !hasWork ? band : 0);
+  const W = sized.width.work + (band > 0 && hasWork ? band : 0);
+  const xA = askRoom;
   const xW = xA + A + BOX.links;
   const pairRight = hasWork ? xW + W : xA + A;
-  const tallyY = BOX.margin;
+  const tallyY = 0;
   const headerY = tallyY + BOX.tally;
   const itemsTop = headerY + BOX.header;
   const items = new Map<string, ItemBox>();
@@ -333,8 +335,8 @@ export function arrange(input: LayoutInput, arrangement: Arrangement, aspect: nu
       header("risk", xR, headerY, R);
       columns.set("risk", { x: xR, y: itemsTop, width: R, height: riskBottom - itemsTop });
     }
-    right = (hasRisks ? xR + R + riskRoom : pairRight + workRoom) + BOX.margin;
-    bottom = Math.max(askBottom, workBottom, riskBottom) + BOX.margin;
+    right = hasRisks ? xR + R + riskRoom : pairRight + workRoom;
+    bottom = Math.max(askBottom, workBottom, riskBottom);
   } else {
     const columnsBottom = Math.max(askBottom, workBottom);
     let riskBottom = columnsBottom;
@@ -345,11 +347,11 @@ export function arrange(input: LayoutInput, arrangement: Arrangement, aspect: nu
       header("risk", xA, riskHeader, band);
       columns.set("risk", { x: xA, y: riskHeader + BOX.header, width: band, height: riskBottom - riskHeader - BOX.header });
     }
-    right = pairRight + Math.max(hasWork ? workRoom : 0, hasRisks ? riskRoom : 0) + BOX.margin;
-    bottom = riskBottom + BOX.margin;
+    right = pairRight + Math.max(hasWork ? workRoom : 0, hasRisks ? riskRoom : 0);
+    bottom = riskBottom;
   }
   const widestTally = Math.max(0, ...input.tallies.map((tally) => tallyWidth(tally, measure)));
-  right = Math.max(right, xA + widestTally + BOX.margin);
+  right = Math.max(right, xA + widestTally);
   const gap = hasWork ? { x: xA + A, y: itemsTop, width: BOX.links, height: Math.max(askBottom, workBottom) - itemsTop } : null;
   return {
     arrangement,
@@ -374,7 +376,7 @@ export function computeChecklistLayout(input: LayoutInput, aspect: number): Chec
   const titles = input.model.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : []));
   const container = containerFor(shaped, titleInset(titles, PICTURE.height * shaped, input.measure));
   const arrangements: Arrangement[] = input.model.risks.length > 0 ? ["below", "beside"] : ["below"];
-  let best: { layout: ChecklistLayout; score: number } | null = null;
+  let best: { layout: ChecklistLayout; zoom: number } | null = null;
   for (const share of NARROWING.shares) {
     let level: { layout: ChecklistLayout; score: number } | null = null;
     for (const arrangement of arrangements) {
@@ -382,7 +384,9 @@ export function computeChecklistLayout(input: LayoutInput, aspect: number): Chec
       const value = score(layout.bounds, container);
       if (!level || value > level.score * (1 + 1e-9)) level = { layout, score: value };
     }
-    if (level && (!best || level.score > best.score * NARROWING.gain)) best = level;
+    if (!level) continue;
+    const zoom = Math.min(level.score, PICTURE.maxScale);
+    if (!best || zoom > best.zoom * NARROWING.gain) best = { layout: level.layout, zoom };
   }
   return (best as { layout: ChecklistLayout } | null)?.layout ?? arrange(input, "below", shaped);
 }

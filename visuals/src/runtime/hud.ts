@@ -1,5 +1,5 @@
 import type { CalloutFrame, TitleFrame } from "../core/frame.js";
-import type { Measure, Obstacles, Rect } from "../core/template.js";
+import type { CalloutSide, Measure, Obstacles, Rect } from "../core/template.js";
 import { overlapArea, segmentHitsRect } from "../layout/geometry.js";
 import { TEXT } from "../render/fonts.js";
 import { wrap } from "../render/measure.js";
@@ -24,6 +24,7 @@ const PLACE = {
   line: 900,
   length: 2,
   narrower: [176, 132, 100],
+  sided: [80, 64],
   narrowCost: 2000,
   bigShare: 0.25,
 } as const;
@@ -108,21 +109,27 @@ export class Hud {
   // Where a callout goes (section 13): never over its own object, the objects its step focuses on, another
   // callout or another callout's leader; over no node, label or line when a place without them exists in
   // the picture; otherwise where it covers the least. In a narrow picture it may wrap narrower to find room.
-  place(text: string, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, focused: readonly Rect[] = [], fixed?: { width: number; height: number }): Placement {
+  place(text: string, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, focused: readonly Rect[] = [], fixed?: { width: number; height: number }, side: CalloutSide | null = null): Placement {
     const big = PLACE.bigShare * bounds.width * bounds.height;
     const avoid = focused.filter((r) => r.width * r.height <= big);
-    let best: { score: number; placement: Placement } | null = null;
     const widths = fixed ? [HUD.noteMax] : [HUD.noteMax, ...PLACE.narrower.filter((w) => w < HUD.noteMax)];
-    widths.forEach((wrapWidth, k) => {
-      if (best && best.score < PLACE.cover) return;
-      const found = this.placeWrapped(text, wrapWidth, anchor, obstacles, placed, bounds, avoid, fixed);
-      const score = found.score + k * PLACE.narrowCost;
-      if (!best || score < best.score) best = { score, placement: found.placement };
-    });
-    return (best as { score: number; placement: Placement } | null)?.placement ?? { dx: 0, dy: 0, ...this.noteSize(text), wrap: HUD.noteMax };
+    const search = (only: CalloutSide | null, enough: number): { score: number; placement: Placement } | null => {
+      let best: { score: number; placement: Placement } | null = null;
+      (only !== null && !fixed ? [...widths, ...PLACE.sided] : widths).forEach((wrapWidth, k) => {
+        if (best && best.score < enough) return;
+        const found = this.placeWrapped(text, wrapWidth, anchor, obstacles, placed, bounds, avoid, fixed, only);
+        if (!Number.isFinite(found.score)) return;
+        const score = found.score + k * PLACE.narrowCost;
+        if (!best || score < best.score) best = { score, placement: found.placement };
+      });
+      return best;
+    };
+    const sided = side !== null ? search(side, PLACE.leaderText) : null;
+    const best = sided ?? search(null, PLACE.cover);
+    return best?.placement ?? { dx: 0, dy: 0, ...this.noteSize(text), wrap: HUD.noteMax };
   }
 
-  private placeWrapped(text: string, wrapWidth: number, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, avoid: readonly Rect[], fixed?: { width: number; height: number }): { score: number; placement: Placement } {
+  private placeWrapped(text: string, wrapWidth: number, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, avoid: readonly Rect[], fixed?: { width: number; height: number }, side: CalloutSide | null = null): { score: number; placement: Placement } {
     const size = fixed ?? this.noteSize(text, wrapWidth);
     const w = size.width;
     const h = size.height;
@@ -160,6 +167,8 @@ export class Hud {
     let best: [number, number] = candidates[0] ?? [cx, cy];
     let bestScore = Infinity;
     candidates.forEach(([x, y], index) => {
+      if (side === "left" && x + w > anchor.x - HUD.noteGap / 2) return;
+      if (side === "right" && x < anchor.x + anchor.width + HUD.noteGap / 2) return;
       const rect = { x, y, width: w, height: h };
       const bx = Math.max(x, Math.min(cx, x + w));
       const by = Math.max(y, Math.min(cy, y + h));

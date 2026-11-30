@@ -19,8 +19,8 @@ function computeEstimate(scene: ChecklistScene): SizeEstimate {
   const longest = longestTexts(model);
   const cameras = "Steps whose \"camera\" names a few items still show those readable.";
   return {
-    width: estimate.width,
-    height: estimate.height,
+    width: estimate.budget.width,
+    height: estimate.budget.height,
     narrower: `Make the checklist narrower: shorten the longest details and outcomes${longest.length > 0 ? ` (the longest: ${quoteList(longest)})` : ""}, or pin callouts to fewer kinds of items. ${cameras}`,
     lower: `Make the checklist lower: use fewer asks or work items, or fewer details on each. ${cameras}`,
   };

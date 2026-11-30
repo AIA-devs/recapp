@@ -80,7 +80,8 @@ function linkFacts(model: ChecklistModel, id: string, at: SelectionAt): ItemFact
   const relations: Relation[] = [];
   if (at.drawn.has(link.ask)) relations.push({ role: "from", id: link.ask, label: at.label(link.ask) });
   if (at.drawn.has(link.work)) relations.push({ role: "to", id: link.work, label: at.label(link.work) });
-  return { type: "link", noun: "Link", extra: { from: link.ask, to: link.work }, relations };
+  const sentences = relations.length > 0 ? [relations.map((relation) => `${relation.role === "from" ? "From" : "To"}: ${relation.label}.`).join(" ")] : [];
+  return { type: "link", noun: "Link", extra: { from: link.ask, to: link.work }, told: ["from", "to"], relations, sentences };
 }
 
 export function checklistOrder(model: ChecklistModel, drawn: ReadonlySet<string>): string[] {

@@ -1,6 +1,6 @@
 import { tween, type CameraRegion } from "../../core/frame.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
-import type { CameraState, Cover, Framing, Obstacles, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
+import type { CalloutSide, CameraState, Cover, Framing, Obstacles, Rect, SceneView, Shape, ViewAt, ViewEnv } from "../../core/template.js";
 import { inflate, union, type Point } from "../../layout/geometry.js";
 import { baselineOffset } from "../../render/fonts.js";
 import { badgeWidthFor, BadgeSlot, dimOpacity, GLYPH_HALF, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
@@ -29,7 +29,7 @@ class ItemView {
   private readonly hatch: SVGPathElement | null;
   private readonly outlines: { el: SVGPathElement; mark: Mark | null | undefined }[] = [];
   private readonly labels: TextBlock[];
-  private readonly notAsked: SVGTextElement | null;
+  private readonly notAsked: SVGTextElement[];
   private readonly outcome: TextBlock | null;
   private readonly result: GlyphSlot<ResultKey> | null;
   private readonly status: GlyphSlot<Status> | null;
@@ -54,8 +54,8 @@ class ItemView {
     for (let i = 0; i < 2; i++) this.outlines.push({ el: make(doc, "path", { class: "rv-outline", d: body }, this.root), mark: undefined });
     const labelGroup = make(doc, "g", {}, this.root);
     this.labels = [0, 1].map(() => new TextBlock(doc, labelGroup, "rv-label", STYLE.label, env.measure));
-    this.notAsked = box.section === "work" && model.unasked(box.id) ? make(doc, "text", { class: "rv-cl-detail" }, this.root) : null;
-    if (this.notAsked) setText(this.notAsked, NOT_ASKED);
+    this.notAsked = box.section === "work" && model.unasked(box.id) ? this.labels.map(() => make(doc, "text", { class: "rv-cl-detail" }, this.root)) : [];
+    for (const text of this.notAsked) setText(text, NOT_ASKED);
     for (const detail of box.details) {
       const block = new TextBlock(doc, this.root, "rv-cl-detail", STYLE.detail, env.measure);
       block.set(detail.text, { x: box.textX, y: detail.top, anchor: "start", width: box.textWidth + 1, line: BOX.line });
@@ -115,8 +115,9 @@ class ItemView {
       block.opacity(share);
       block.strike(removed);
       block.fill(ink);
+      const suffix = this.notAsked[i];
+      if (suffix) this.placeNotAsked(suffix, block, share);
     });
-    this.placeNotAsked();
     if (this.outcome && result) this.outcome.opacity(result.outcome);
     if (this.result && box.glyph && result) this.result.draw(tween<ResultKey | null>(result.from ?? "none", result.to ?? "none", result.p), { x: box.glyph.x, y: box.glyph.y, scale: 1 }, 0);
     this.status?.draw(f.status, { x: 0, y: 0, scale: 1 }, busyPhase);
@@ -125,10 +126,8 @@ class ItemView {
     this.rings.draw(f.pulses, (grow) => ({ d: rectPath(-grow, -grow, w + 2 * grow, h + 2 * grow, BOX.radius + grow) }));
   }
 
-  private placeNotAsked(): void {
-    const text = this.notAsked;
-    const block = this.labels[1];
-    if (!text || !block) return;
+  private placeNotAsked(text: SVGTextElement, block: TextBlock, share: number): void {
+    setOpacity(text, share);
     const widths = block.lineWidths();
     const lines = Math.max(1, block.lineCount());
     const last = widths[widths.length - 1] ?? 0;
@@ -439,6 +438,12 @@ export class ChecklistView implements SceneView<ChecklistFrame> {
 
   shapes(at: ViewAt<ChecklistFrame>): Shape[] {
     return checklistShapes(this.engine, this.layout, at);
+  }
+
+  calloutSide(id: string): CalloutSide | null {
+    const section = this.layout.items.get(id)?.section;
+    if (section === undefined) return null;
+    return section === "ask" ? "left" : "right";
   }
 
   destroy(): void {

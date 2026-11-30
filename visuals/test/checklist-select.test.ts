@@ -104,7 +104,7 @@ describe("checklist: payload and text (section 9)", () => {
         { role: "to", id: "worker", label: "Mailer worker" },
       ],
     });
-    expect(element.text).toContain('1. Link "Send a confirmation email → Mailer worker" (id email->worker). In focus.\n   From: Send a confirmation email.\n   To: Mailer worker.');
+    expect(element.text).toContain('1. Link "Send a confirmation email → Mailer worker" (id email->worker). In focus.\n   From: Send a confirmation email. To: Mailer worker.');
   });
 
   it("a label set at a step is the label of the item and of its links", () => {
