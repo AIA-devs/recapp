@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "template": "graph-walk",
+  "title": "Edge scene",
+  "direction": "right",
+  "queue": {
+    "label": "Next",
+    "visited": "Done"
+  },
+  "nodes": [
+    {
+      "id": "n0a",
+      "label": "RESOLVE-SETTING",
+      "seed": true,
+      "value": "vmmmmmmmmm"
+    },
+    {
+      "id": "n0b",
+      "label": "MERGE-OVERRIDES",
+      "value": "vmmmmmmmmm"
+    },
+    {
+      "id": "n1a",
+      "label": "READ-WORKSPACE",
+      "value": "vmmmmmmmmm"
+    },
+    {
+      "id": "n1b",
+      "label": "LOAD-DEFAULTS",
+      "value": "vmmmmmmmmm"
+    },
+    {
+      "id": "n2a",
+      "label": "APPLY-POLICIES",
+      "value": "vmmmmmmmmm"
+    },
+    {
+      "id": "n2b",
+      "label": "CHECK-MEMBERS",
+      "value": "vmmmmmmmmm"
+    }
+  ],
+  "edges": [
+    {
+      "from": "n0a",
+      "to": "n1a",
+      "label": "requires-all",
+      "weight": "weight-ten"
+    },
+    {
+      "from": "n0a",
+      "to": "n1b",
+      "label": "overrides-it"
+    },
+    {
+      "from": "n1a",
+      "to": "n2a",
+      "label": "requires-all",
+      "weight": "weight-ten"
+    },
+    {
+      "from": "n1a",
+      "to": "n2b",
+      "label": "overrides-it"
+    },
+    {
+      "from": "n1b",
+      "to": "n2b",
+      "label": "inherits-all"
+    },
+    {
+      "from": "n0a",
+      "to": "n0b",
+      "label": "sibling-of-x"
+    }
+  ],
+  "steps": [
+    {
+      "enqueue": [
+        "n0a"
+      ]
+    },
+    {
+      "visit": "n0a",
+      "enqueue": [
+        "n1a",
+        "n1b",
+        "n0b"
+      ]
+    },
+    {
+      "visit": "n0b"
+    },
+    {
+      "visit": "n1a"
+    }
+  ]
+}
