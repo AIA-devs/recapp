@@ -1,12 +1,12 @@
 import type { SizeEstimate } from "../../core/template.js";
 import { quoteList } from "../../core/words.js";
+import { textUnits } from "../table/estimate.js";
 import { assignLines, chars, lineCount, type Extent } from "./lines.js";
 import { TimelineModel } from "./model.js";
 import { durationText } from "./numbers.js";
 import type { TimelineScene } from "./types.js";
 
 export const EST = {
-  char: 0.55,
   glyph: 1.1,
   line: 1.3,
   pad: 1.2,
@@ -15,6 +15,7 @@ export const EST = {
   bar: 1.6,
   header: 2.5,
   tab: 1.6,
+  under: 1,
   edges: 2.4,
   pictureX: 6.2,
   pictureY: 6.0,
@@ -48,7 +49,7 @@ export function spanText(model: TimelineModel, id: string): string {
 }
 
 function estimatedExtent(centres: readonly number[], text: string, end: number): Extent {
-  const width = EST.char * chars(text) + EST.pad;
+  const width = textUnits(text, "ui") + EST.pad;
   const xs = centres.map((t) => (t / end) * EST.axis);
   return { left: Math.min(...xs) - width / 2, right: Math.max(...xs) + width / 2 };
 }
@@ -64,19 +65,19 @@ export function laneLines(model: TimelineModel, lane: string | null, end: number
   return lineCount(assignLines(texts));
 }
 
-export function labelColumnChars(model: TimelineModel): number {
+export function labelColumnUnits(model: TimelineModel): number {
   let most = 0;
   for (const lane of model.lanes) {
-    const label = model.longest(lane, "label") ?? "";
     const badge = model.longest(lane, "badge");
-    most = Math.max(most, chars(badge !== null ? `${label} ${badge}` : label), chars(model.longest(lane, "sublabel") ?? ""));
+    const label = textUnits(model.longest(lane, "label") ?? "", "semibold") + (badge !== null ? textUnits(` ${badge}`, "ui") : 0);
+    most = Math.max(most, label, textUnits(model.longest(lane, "sublabel") ?? "", "ui"));
   }
   return most;
 }
 
 export function estimateTimeline(model: TimelineModel): TimelineEstimate {
   const end = model.axis.end;
-  const labelColumn = EST.char * labelColumnChars(model) + EST.labelExtra;
+  const labelColumn = labelColumnUnits(model) + EST.labelExtra;
   const lanes = new Map<string, { lines: number; height: number }>();
   let laneHeights = 0;
   for (const lane of model.lanes) {
@@ -86,7 +87,7 @@ export function estimateTimeline(model: TimelineModel): TimelineEstimate {
     laneHeights += height;
   }
   const globalLines = laneLines(model, null, end);
-  const above = EST.line + (model.everNow() ? EST.tab : 0) + EST.line * globalLines;
+  const above = EST.line + (model.everNow() ? EST.tab : 0) + EST.line * globalLines + (model.eventsOf(null).length > 0 ? EST.under : 0);
   const groups = EST.header * model.groups.length;
   const width = EST.edges + labelColumn + EST.pad + EST.axis;
   const height = EST.edges + above + laneHeights + groups;

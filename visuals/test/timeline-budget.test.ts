@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { validateScene } from "../src/scenes.js";
 import { estimateMeasure } from "../src/render/measure.js";
 import { timelineSizeInLabels } from "../src/templates/timeline/budget.js";
-import { barRange, BOX, computeTimelineLayout, placeText, spanTextWidth, U } from "../src/templates/timeline/layout.js";
+import { barRange, BOX, computeTimelineLayout, placeText, spanTextWidth, TL_TEXT, U } from "../src/templates/timeline/layout.js";
 import { assignLines } from "../src/templates/timeline/lines.js";
 import { durationText } from "../src/templates/timeline/numbers.js";
 import type { TimelineScene } from "../src/templates/timeline/types.js";
@@ -22,35 +22,38 @@ describe("the size at \"all\" (section 7, SPEC 3.9)", () => {
     expect(size.width).toBeCloseTo(2.4 + 12.85 + 1.2 + 60);
     expect([...size.lanes.values()].map((lane) => lane.lines)).toEqual([1, 1, 1, 2]);
     expect(size.globalLines).toBe(1);
-    expect(size.above).toBeCloseTo(1.3 + 1.6 + 1.3);
-    expect(size.height).toBeCloseTo(2.4 + 4.2 + 3 * 4.1 + (1.3 * 2 + 1.6 + 1.2));
+    expect(size.above).toBeCloseTo(1.3 + 1.6 + 1.3 + 1);
+    expect(size.height).toBeCloseTo(2.4 + 5.2 + 3 * 4.1 + (1.3 * 2 + 1.6 + 1.2));
     expect(size.pictureWidth).toBeCloseTo(76.45 + 6.2);
-    expect(size.pictureHeight).toBeCloseTo(24.3 + 6.0 + 2.9);
+    expect(size.pictureHeight).toBeCloseTo(25.3 + 6.0 + 2.9);
   });
 
   it("timeline-nightly-jobs, by hand: hidden groups and their lanes are counted", () => {
     const size = timelineSizeInLabels(scene(example("timeline-nightly-jobs")));
-    expect(size.labelColumn).toBeCloseTo(0.55 * 14 + 2.4);
+    expect(size.labelColumn).toBeCloseTo(0.8 + 0.65 * 13 + 2.4);
     expect(size.groups).toBeCloseTo(5);
-    expect(size.height).toBeCloseTo(2.4 + 4.2 + 6 * 4.1 + 5);
-    expect(size.pictureHeight).toBeCloseTo(36.2 + 6 + 2.9);
+    expect(size.height).toBeCloseTo(2.4 + 5.2 + 6 * 4.1 + 5);
+    expect(size.pictureHeight).toBeCloseTo(37.2 + 6 + 2.9);
   });
 
   it("the label column counts a lane's label with its longest badge, and its sublabel, at their longest", () => {
     const input = timelineBase();
     input["steps"] = [{ set: { worker: { badge: "overloaded", label: "Workers" } } }, {}, {}, {}];
-    expect(timelineSizeInLabels(scene(input)).labelColumn).toBeCloseTo(0.55 * "Workers overloaded".length + 2.4);
+    expect(timelineSizeInLabels(scene(input)).labelColumn).toBeCloseTo(0.8 + 0.65 * 6 + 0.55 * " overloaded".length + 2.4);
   });
 
-  it("no now line: no row for its tab; no title: no room for it", () => {
+  it("no now line: no row for its tab; no title: no room for it; a global event: one more under the axis", () => {
     const size = timelineSizeInLabels(scene(timelineBase()));
-    expect(size.above).toBeCloseTo(1.3 + 1.3);
+    expect(size.above).toBeCloseTo(1.3 + 1.3 + 1);
+    const local = timelineBase();
+    local["events"] = [{ id: "cached", lane: "orders", label: "from cache", time: 450 }];
+    expect(timelineSizeInLabels(scene(local)).above).toBeCloseTo(1.3);
     expect(size.titleRoom).toBe(0);
     const titled = timelineBase();
     titled["steps"] = [{ title: "x".repeat(61), now: 5 }, {}, {}, {}];
     const size2 = timelineSizeInLabels(scene(titled));
     expect(size2.titleRoom).toBe(4.5);
-    expect(size2.above).toBeCloseTo(1.3 + 1.6 + 1.3);
+    expect(size2.above).toBeCloseTo(1.3 + 1.6 + 1.3 + 1);
   });
 
   it("texts that stand close together stack on more lines; their extent covers every place a time action moves them", () => {
@@ -109,10 +112,50 @@ describe("the drawn layout (section 7)", () => {
   const nightly = timelineEngine(example("timeline-nightly-jobs"));
   const requests = timelineEngine(example("timeline-parallel-requests"));
 
-  it("the axis is 60 label sizes long in a narrow or a 16:9 container, and longer, never shorter, in a wide one", () => {
-    for (const aspect of [0.5, 1, 16 / 9]) expect(computeTimelineLayout(requests.model, estimateMeasure, aspect).length).toBe(60 * U);
-    const wide = computeTimelineLayout(requests.model, estimateMeasure, 4);
-    expect(wide.length).toBeGreaterThan(60 * U);
+  it("the axis is 60 label sizes long when the container is as wide as the picture, longer in a wider one", () => {
+    expect(computeTimelineLayout(requests.model, estimateMeasure, 3).length).toBeGreaterThanOrEqual(60 * U);
+    expect(computeTimelineLayout(requests.model, estimateMeasure, 4).length).toBeGreaterThan(60 * U);
+  });
+
+  it("in a narrower container the axis is shorter, down to 24 label sizes, and never so short that tick labels touch", () => {
+    const narrow = computeTimelineLayout(requests.model, estimateMeasure, 390 / 700);
+    expect(narrow.length).toBe(24 * U);
+    expect(narrow.portrait).toBe(true);
+    const between = computeTimelineLayout(requests.model, estimateMeasure, 16 / 9);
+    expect(between.length).toBeGreaterThan(24 * U);
+    expect(between.length).toBeLessThan(60 * U);
+    const dense: Json = {
+      version: 1,
+      template: "timeline",
+      title: "Long ticks",
+      unit: "ms",
+      lanes: [{ id: "a", label: "A" }],
+      spans: [{ id: "s", lane: "a", label: "s", start: 0, end: 4200000 }],
+      steps: [{}, {}, {}, {}],
+    };
+    const engine = timelineEngine(dense);
+    const layout = computeTimelineLayout(engine.model, estimateMeasure, 390 / 700);
+    const labels = layout.ticks.map((tick) => estimateMeasure.width(tick.label.split(" ")[0] ?? "", TL_TEXT.tick));
+    expect(layout.length).toBeGreaterThan(24 * U);
+    for (let i = 1; i < layout.ticks.length; i++) {
+      const gap = (layout.ticks[i]?.x ?? 0) - (layout.ticks[i - 1]?.x ?? 0);
+      expect(gap).toBeGreaterThanOrEqual(Math.max(...labels) + U - 0.01);
+    }
+  });
+
+  it("in a container taller than it is wide the lane labels move to a line at the top of each lane, starting at the axis", () => {
+    const layout = computeTimelineLayout(nightly.model, estimateMeasure, 390 / 700);
+    expect(layout.labelWidth).toBe(0);
+    expect(layout.labelX).toBe(layout.x0);
+    const wide = computeTimelineLayout(nightly.model, estimateMeasure, 16 / 9);
+    for (const id of nightly.model.lanes) {
+      const lane = layout.lanes.get(id);
+      const other = wide.lanes.get(id);
+      if (!lane || !other) throw new Error(id);
+      expect(lane.height).toBeCloseTo(other.height + BOX.line);
+      expect(lane.labelY).toBeCloseTo(lane.top + BOX.lanePad + BOX.line / 2);
+      for (const text of layout.texts.values()) if (text.lane === id) expect(text.y - BOX.line / 2).toBeGreaterThanOrEqual(lane.labelY + BOX.line / 2 - 0.01);
+    }
   });
 
   it("the axis runs along the top above every lane; lanes follow in order, groups frame their lanes", () => {
@@ -159,12 +202,15 @@ describe("the drawn layout (section 7)", () => {
     expect(range.right - range.left).toBe(BOX.barMin);
   });
 
-  it("the drawn picture stays close to the estimate, in label sizes", () => {
+  it("in 1280 by 720 the drawn picture is drawn at least as large as the estimate says", () => {
+    const fit = (width: number, height: number, top: number) => Math.min((1280 - 72) / width, (720 - 72 - top) / height);
     for (const engine of [nightly, requests]) {
       const layout = computeTimelineLayout(engine.model, estimateMeasure, 16 / 9);
       const size = timelineSizeInLabels(engine.scene);
-      expect(Math.abs(layout.bounds.height / U - size.height)).toBeLessThan(1);
-      expect(Math.abs(layout.bounds.width / U - size.width)).toBeLessThan(8);
+      const top = size.titleRoom * (720 / 60);
+      const drawn = fit(layout.bounds.width, layout.bounds.height, top);
+      const promised = fit((size.width + 0.2) * U, size.height * U, top);
+      expect(drawn).toBeGreaterThanOrEqual(promised * 0.97);
     }
   });
 });

@@ -12,6 +12,7 @@ import { timelineHooks } from "./state.js";
 import type { TimelineScene } from "./types.js";
 
 const ACTIVE_HINT = "The now line shows which spans are running. Use \"busy\", \"ok\", \"error\" or \"off\".";
+const HIDDEN_LANE = /^"([^"]+)" cannot be shown here: its lane "([^"]+)" is hidden at this step\.$/;
 const FROM_ZERO = "Times count from 0: \"start\", \"end\" and \"time\" are numbers of at least 0 in the scene's unit.";
 
 function joinHint(...parts: (string | undefined)[]): string {
@@ -321,5 +322,13 @@ export function checkTimeline(_input: TimelineSceneInput, scene: TimelineScene, 
   const refs = machine.refs(sink);
   const mark = sink.errors.length;
   scene.steps.forEach((step, index) => refs.checkCommon(index, step));
-  for (const issue of sink.errors.slice(mark)) if (issue.message === "A span cannot have the status \"active\".") issue.hint = ACTIVE_HINT;
+  for (const issue of sink.errors.slice(mark)) {
+    if (issue.message === "A span cannot have the status \"active\".") issue.hint = ACTIVE_HINT;
+    const blocked = HIDDEN_LANE.exec(issue.message);
+    const group = blocked ? model.groupOf(blocked[2] ?? "") : null;
+    if (!blocked || group === null) continue;
+    const [, id = "", lane = ""] = blocked;
+    issue.message = `${quote(id)} cannot be shown here: its lane ${quote(lane)} is in the group ${quote(group)}, which is hidden at this step.`;
+    issue.hint = `Show ${quote(group)} in the same step or earlier, or show ${quote(id)} at a later step. Lanes cannot be shown or hidden themselves.`;
+  }
 }

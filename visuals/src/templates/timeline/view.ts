@@ -9,7 +9,7 @@ import { make, round, setAttr, setOpacity, setText } from "../../render/svg.js";
 import { TextBlock } from "../../render/text.js";
 import type { TimelineEngine } from "./engine.js";
 import type { EventCopy, Fading, NowLine, ObjectFrame, SpanCopy, SpanFrame, TimelineFrame } from "./frame.js";
-import { barRange, BOX, computeTimelineLayout, layoutAspect, placeText, spanTextWidth, TL_TEXT, xAt, type GroupBox, type LaneBox, type TextBox, type TimelineLayout } from "./layout.js";
+import { barRange, BOX, computeTimelineLayout, layoutAspect, placeText, spanTextWidth, TL_TEXT, xAt, type Block, type GroupBox, type LaneBox, type TextBox, type TimelineLayout } from "./layout.js";
 import type { TimelineModel } from "./model.js";
 import { durationText } from "./numbers.js";
 import { timelineShapes } from "./select.js";
@@ -41,6 +41,26 @@ function diamondPath(cx: number, cy: number, half: number): string {
 
 function dominant<T>(tw: { from: T; to: T; p: number }): T {
   return tw.p >= 0.5 ? tw.to : tw.from;
+}
+
+type Shown = (block: Block) => number;
+
+class Column {
+  readonly root: SVGGElement;
+  private readonly lines: { el: SVGLineElement; block: Block }[];
+
+  constructor(doc: Document, parent: Element, cls: string, blocks: readonly Block[]) {
+    this.root = make(doc, "g", {}, parent);
+    this.lines = blocks.map((block) => ({ el: make(doc, "line", { class: cls, y1: block.top, y2: block.bottom }, this.root), block }));
+  }
+
+  draw(x: number, shown: Shown): void {
+    for (const { el, block } of this.lines) {
+      setAttr(el, "x1", x);
+      setAttr(el, "x2", x);
+      setOpacity(el, shown(block));
+    }
+  }
 }
 
 interface Outlined {
@@ -136,7 +156,9 @@ class LaneView {
   private readonly subs: TextBlock[];
   private readonly badge: BadgeSlot;
   private readonly rings: RingSet;
+  private readonly measure: ViewEnv["measure"];
   private labelWidth = 0;
+  private lineWidth = 0;
   private shown = 0;
 
   constructor(
@@ -152,17 +174,20 @@ class LaneView {
     this.rule = ruled ? make(doc, "line", { class: "rv-tl-rule", x1: row.x, x2: row.x + row.width, y1: box.top, y2: box.top }, parent) : null;
     this.root = make(doc, "g", { class: "rv-tl-lane", "data-id": id }, parent);
     this.rings = new RingSet(doc, make(doc, "g", {}, this.root));
-    const x = layout.labelLeft + BOX.markX;
+    const x = layout.markX;
     this.bars = [0, 1].map(() => ({ el: make(doc, "line", { class: "rv-tl-markbar", x1: x, x2: x, y1: box.top + 3, y2: box.top + box.height - 3 }, this.root), mark: undefined }));
     this.labels = [0, 1].map(() => new TextBlock(doc, this.root, "rv-tl-lane-label", TL_TEXT.lane, env.measure));
     this.subs = [0, 1].map(() => new TextBlock(doc, this.root, "rv-tl-lane-sub", TL_TEXT.sub, env.measure));
     this.mark = markSlot(doc, this.root);
     this.badge = new BadgeSlot(doc, this.root, env);
+    this.measure = env.measure;
   }
 
   labelRect(): Rect {
-    const left = this.layout.labelLeft + BOX.labelX;
-    return { x: left, y: this.box.labelY - TL_TEXT.lane.line / 2, width: Math.max(1, this.labelWidth), height: this.box.subY + TL_TEXT.sub.line / 2 - (this.box.labelY - TL_TEXT.lane.line / 2) };
+    const left = this.layout.labelX;
+    const top = this.box.labelY - TL_TEXT.lane.line / 2;
+    if (this.layout.portrait) return { x: left, y: top, width: Math.max(1, this.lineWidth), height: TL_TEXT.lane.line };
+    return { x: left, y: top, width: Math.max(1, this.labelWidth), height: this.box.subY + TL_TEXT.sub.line / 2 - top };
   }
 
   covers(): Cover[] {
@@ -176,7 +201,7 @@ class LaneView {
     setOpacity(this.root, opacity);
     if (this.rule) setOpacity(this.rule, f ? f.visible : 0);
     if (!f || opacity <= 0) return;
-    const left = this.layout.labelLeft + BOX.labelX;
+    const left = this.layout.labelX;
     pair(f.mark).forEach(([mark, share], i) => {
       const bar = this.bars[i];
       if (!bar) return;
@@ -196,13 +221,19 @@ class LaneView {
       block.fill(midInk(removed));
       if (i === 1) this.labelWidth = Math.max(0, ...block.lineWidths());
     });
+    const badge = dominant(f.badge);
+    const badgeRoom = badge === null ? 0 : BOX.badgeGap + badgeWidthFor(badge, this.measure);
+    const subX = this.layout.portrait ? left + this.labelWidth + badgeRoom + BOX.subGap : left;
+    let subWidth = 0;
     pair(f.sublabel).forEach(([value, share], i) => {
       const block = this.subs[i];
       if (!block) return;
-      block.set(value, { x: left, y: this.box.subY - TL_TEXT.sub.line / 2, anchor: "start", width: 1e5, line: TL_TEXT.sub.line });
+      block.set(value, { x: subX, y: this.box.subY - TL_TEXT.sub.line / 2, anchor: "start", width: 1e5, line: TL_TEXT.sub.line });
       block.opacity(share);
+      if (i === 1) subWidth = Math.max(0, ...block.lineWidths());
     });
-    this.mark.draw(f.mark, { x: this.layout.labelLeft + BOX.markX, y: this.box.labelY, scale: 0.9 }, 0);
+    this.lineWidth = this.labelWidth + badgeRoom + (subWidth > 0 ? BOX.subGap + subWidth : 0);
+    this.mark.draw(f.mark, { x: this.layout.markX, y: this.box.labelY, scale: 0.9 }, 0);
     this.badge.draw(f.badge, { x: left + this.labelWidth + BOX.badgeGap + BADGE.overhang, y: this.box.labelY, scale: 1, align: "start" });
     const r = this.box.row;
     this.rings.draw(f.pulses, (grow) => ({ d: rectPath(r.x - grow, r.y - grow, r.width + 2 * grow, r.height + 2 * grow, 4 + grow) }));
@@ -229,7 +260,7 @@ class BarCopy {
     this.outlines = [0, 1].map(() => ({ el: make(doc, "path", { class: "rv-tl-outline" }, this.root), mark: undefined }));
   }
 
-  draw(f: ObjectFrame, rect: Rect, lines: readonly NowLine[], layout: TimelineLayout, opacity: number): void {
+  draw(f: ObjectFrame, rect: Rect, time: Pick<SpanCopy, "start" | "end">, lines: readonly NowLine[], opacity: number): void {
     setOpacity(this.root, opacity);
     if (opacity <= 0) return;
     const d = rectPath(rect.x, rect.y, rect.width, rect.height, rect.height / 2);
@@ -239,13 +270,13 @@ class BarCopy {
     setOpacity(this.fill, 1 - off);
     this.pending.forEach((el, i) => {
       const line = lines[i];
-      const x = line ? xAt(layout, line.time) : Infinity;
       const right = rect.x + rect.width;
-      if (!line || x >= right || off >= 1) {
+      if (!line || time.end <= line.time || off >= 1) {
         setOpacity(el, 0);
         return;
       }
-      const left = Math.max(rect.x, x);
+      const share = line.time <= time.start ? 0 : (line.time - time.start) / Math.max(1e-12, time.end - time.start);
+      const left = rect.x + share * rect.width;
       setAttr(el, "x", left);
       setAttr(el, "y", rect.y - 1);
       setAttr(el, "width", right - left + 1);
@@ -378,10 +409,10 @@ class SpanView {
     this.bars.forEach((bar, i) => {
       const copy = frame.copies[i];
       if (!copy) {
-        bar.draw(f, { x: 0, y: 0, width: 0, height: 0 }, [], this.layout, 0);
+        bar.draw(f, { x: 0, y: 0, width: 0, height: 0 }, { start: 0, end: 0 }, [], 0);
         return;
       }
-      bar.draw(f, this.barRect(copy), lines, this.layout, copy.opacity);
+      bar.draw(f, this.barRect(copy), copy, lines, copy.opacity);
     });
     this.texts.forEach((text, i) => {
       const copy = frame.copies[i];
@@ -395,7 +426,7 @@ class SpanView {
 }
 
 class EventView {
-  private readonly guide: SVGLineElement | null;
+  private readonly guides: Column[] = [];
   private readonly guideRoot: SVGGElement;
   private readonly root: SVGGElement;
   private readonly textRoot: SVGGElement;
@@ -416,7 +447,6 @@ class EventView {
     private readonly hatch: string,
   ) {
     this.guideRoot = make(doc, "g", { class: "rv-tl-event-guide" }, guideLayer);
-    this.guide = lane === null ? make(doc, "line", { class: "rv-tl-guide-line", y1: layout.axisY, y2: layout.bottom }, this.guideRoot) : null;
     this.root = make(doc, "g", { class: "rv-tl-event", "data-id": id }, this.diamondLayer);
     this.textRoot = make(doc, "g", { class: lane?.group ? "rv-tl-event-text rv-tl-in-group" : "rv-tl-event-text" }, this.textLayer);
   }
@@ -471,7 +501,17 @@ class EventView {
     return entry;
   }
 
-  draw(f: ObjectFrame | undefined, copies: readonly EventCopy[], lines: readonly NowLine[], busyPhase: number): void {
+  private drawGuides(copies: readonly EventCopy[], shown: Shown): void {
+    if (this.lane !== null) return;
+    while (this.guides.length < copies.length) this.guides.push(new Column(this.doc, this.guideRoot, "rv-tl-guide-line", this.layout.blocks));
+    this.guides.forEach((guide, i) => {
+      const copy = copies[i];
+      setOpacity(guide.root, copy?.opacity ?? 0);
+      if (copy && copy.opacity > 0) guide.draw(xAt(this.layout, copy.time), shown);
+    });
+  }
+
+  draw(f: ObjectFrame | undefined, copies: readonly EventCopy[], lines: readonly NowLine[], busyPhase: number, shown: Shown): void {
     const opacity = f ? f.visible * dimOpacity(f) : 0;
     this.shown = opacity;
     for (const root of [this.guideRoot, this.root, this.textRoot]) setOpacity(root, opacity);
@@ -515,17 +555,12 @@ class EventView {
         block.fill(midInk(Math.max(off, removed)));
       });
     }
-    if (this.guide) {
-      const main = copies[copies.length - 1];
-      const x = main ? xAt(this.layout, main.time) : 0;
-      setAttr(this.guide, "x1", x);
-      setAttr(this.guide, "x2", x);
-    }
+    this.drawGuides(copies, shown);
   }
 }
 
 class NowView {
-  private readonly items: { root: SVGGElement; line: SVGLineElement; tab: SVGRectElement; text: SVGTextElement }[] = [];
+  private readonly items: { root: SVGGElement; column: Column; tab: SVGRectElement; text: SVGTextElement }[] = [];
   private shownTabs: Rect[] = [];
 
   constructor(
@@ -536,22 +571,24 @@ class NowView {
   ) {}
 
   tabRect(time: number, text: string): Rect {
+    const layout = this.layout;
     const width = this.env.measure.width(text, TL_TEXT.tab) + 2 * BOX.tabPadX;
-    const top = this.layout.tabBottom - BOX.tabHeight;
-    return { x: xAt(this.layout, time) - width / 2, y: top, width, height: BOX.tabHeight };
+    const top = layout.tabBottom - BOX.tabHeight;
+    const x = Math.max(layout.frameLeft, Math.min(layout.bounds.width - layout.frameLeft - width, xAt(layout, time) - width / 2));
+    return { x, y: top, width, height: BOX.tabHeight };
   }
 
   tabs(): readonly Rect[] {
     return this.shownTabs;
   }
 
-  draw(lines: readonly NowLine[]): void {
+  draw(lines: readonly NowLine[], shown: Shown): void {
     while (this.items.length < lines.length) {
       const root = make(this.doc, "g", { class: "rv-tl-now" }, this.parent);
-      const line = make(this.doc, "line", { class: "rv-tl-now-line" }, root);
+      const column = new Column(this.doc, root, "rv-tl-now-line", [{ top: this.layout.tabBottom, bottom: this.layout.axisY, group: null }, ...this.layout.blocks]);
       const tab = make(this.doc, "rect", { class: "rv-tl-tab", rx: 4 }, root);
       const text = make(this.doc, "text", { class: "rv-tl-tab-text rv-mono", "text-anchor": "middle" }, root);
-      this.items.push({ root, line, tab, text });
+      this.items.push({ root, column, tab, text });
     }
     this.shownTabs = [];
     this.items.forEach((item, i) => {
@@ -561,16 +598,13 @@ class NowView {
       const x = xAt(this.layout, now.time);
       const rect = this.tabRect(now.time, now.tab);
       this.shownTabs.push(rect);
-      setAttr(item.line, "x1", x);
-      setAttr(item.line, "x2", x);
-      setAttr(item.line, "y1", rect.y + rect.height);
-      setAttr(item.line, "y2", this.layout.bottom);
+      item.column.draw(x, shown);
       setAttr(item.tab, "x", rect.x);
       setAttr(item.tab, "y", rect.y);
       setAttr(item.tab, "width", rect.width);
       setAttr(item.tab, "height", rect.height);
       setText(item.text, now.tab);
-      setAttr(item.text, "x", x);
+      setAttr(item.text, "x", rect.x + rect.width / 2);
       setAttr(item.text, "y", rect.y + rect.height / 2 + baselineOffset(TL_TEXT.tab.size));
     });
   }
@@ -588,6 +622,8 @@ export class TimelineView implements SceneView<TimelineFrame> {
   private readonly spans = new Map<string, SpanView>();
   private readonly events = new Map<string, EventView>();
   private readonly now: NowView;
+  private readonly tickGuides: Column[];
+  private readonly portrait: boolean;
   private readonly pattern: SVGPatternElement;
   private readonly obstacleCache = new Map<number, Obstacles>();
   private readonly placeCache = new Map<string, Rect | undefined>();
@@ -600,7 +636,8 @@ export class TimelineView implements SceneView<TimelineFrame> {
     const doc = env.document;
     this.model = engine.model;
     this.aspect = layoutAspect(env.aspect);
-    this.layout = computeTimelineLayout(engine.model, env.measure, this.aspect);
+    this.portrait = env.aspect < 1;
+    this.layout = computeTimelineLayout(engine.model, env.measure, this.aspect, this.portrait);
     const layout = this.layout;
     this.element = make(doc, "g", { class: "rv-scene rv-timeline" });
     const defs = make(doc, "defs", {}, this.element);
@@ -621,16 +658,13 @@ export class TimelineView implements SceneView<TimelineFrame> {
     const diamondLayer = layer();
     const textLayer = layer();
     const topLayer = layer();
-    for (const tick of layout.ticks) make(doc, "line", { class: "rv-tl-tick-guide", x1: tick.x, x2: tick.x, y1: layout.axisY, y2: layout.bottom }, guideLayer);
+    this.tickGuides = layout.ticks.map(() => new Column(doc, guideLayer, "rv-tl-tick-guide", layout.blocks));
     make(doc, "line", { class: "rv-tl-axis", x1: layout.x0, x2: layout.x0 + layout.length, y1: layout.axisY, y2: layout.axisY }, guideLayer);
-    layout.ticks.forEach((tick, i) => {
+    for (const tick of layout.ticks) {
       make(doc, "line", { class: "rv-tl-axis", x1: tick.x, x2: tick.x, y1: layout.axisY - 4, y2: layout.axisY }, guideLayer);
-      const last = i === layout.ticks.length - 1 && this.model.clock === null;
-      const number = last ? (tick.label.split(" ")[0] ?? "") : tick.label;
-      const x = last ? tick.x - env.measure.width(number, TL_TEXT.tick) / 2 : tick.x;
-      const text = make(doc, "text", { class: "rv-tl-tick rv-mono", x, y: layout.tickY + baselineOffset(TL_TEXT.tick.size), "text-anchor": last ? "start" : "middle" }, topLayer);
+      const text = make(doc, "text", { class: "rv-tl-tick rv-mono", x: tick.labelX, y: layout.tickY + baselineOffset(TL_TEXT.tick.size), "text-anchor": tick.anchor }, topLayer);
       text.textContent = tick.label;
-    });
+    }
     for (const id of this.model.groups) {
       const box = layout.groups.get(id);
       if (box) this.groups.set(id, new GroupView(doc, groupBack, groupFront, id, box, env));
@@ -658,7 +692,7 @@ export class TimelineView implements SceneView<TimelineFrame> {
   }
 
   fits(aspect: number): boolean {
-    return layoutAspect(aspect) === this.aspect;
+    return layoutAspect(aspect) === this.aspect && aspect < 1 === this.portrait;
   }
 
   private stepOf(step: number): number {
@@ -781,8 +815,10 @@ export class TimelineView implements SceneView<TimelineFrame> {
     for (const [id, view] of this.groups) view.draw(frame.objects.get(id));
     for (const [id, view] of this.lanes) view.draw(frame.objects.get(id));
     for (const [id, view] of this.spans) view.draw(frame.objects.get(id), frame.spans.get(id), frame.now, frame.busyPhase);
-    for (const [id, view] of this.events) view.draw(frame.objects.get(id), frame.events.get(id)?.copies ?? [], frame.now, frame.busyPhase);
-    this.now.draw(frame.now);
+    const shown: Shown = (block) => (block.group === null ? 1 : (frame.objects.get(block.group)?.visible ?? 0));
+    this.tickGuides.forEach((column, i) => column.draw(this.layout.ticks[i]?.x ?? 0, shown));
+    for (const [id, view] of this.events) view.draw(frame.objects.get(id), frame.events.get(id)?.copies ?? [], frame.now, frame.busyPhase, shown);
+    this.now.draw(frame.now, shown);
   }
 
   covers(): readonly Cover[] {

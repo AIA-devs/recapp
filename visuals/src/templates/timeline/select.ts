@@ -77,7 +77,7 @@ function spanFacts(model: TimelineModel, id: string, at: SelectionAt, state: Tim
     const word = progress === "done" ? "Done" : progress === "running" ? "Running" : "Not started";
     sentences.push(`${word} at the now line (${nowText(model, lasting.now)}).`);
   }
-  return { type: "span", noun: "Span", ...definitionOf(model, id), extra, relations, sentences };
+  return { type: "span", noun: "Span", ...definitionOf(model, id), extra, relations, first: sentences };
 }
 
 function eventFacts(model: TimelineModel, id: string, at: SelectionAt, state: TimelineState): ItemFacts | undefined {
@@ -102,7 +102,7 @@ function eventFacts(model: TimelineModel, id: string, at: SelectionAt, state: Ti
   extra["progress"] = progress;
   const sentences = [`At ${eventAt(model, time)}.`];
   if (lasting.now !== null) sentences.push(`${progress === "done" ? "Happened by" : "Not yet at"} the now line (${nowText(model, lasting.now)}).`);
-  return { type: "event", noun: "Event", ...definitionOf(model, id), extra, relations, sentences };
+  return { type: "event", noun: "Event", ...definitionOf(model, id), extra, relations, first: sentences };
 }
 
 function laneFacts(model: TimelineModel, id: string, at: SelectionAt): ItemFacts {

@@ -7,7 +7,7 @@ import { prefetch } from "../../render/measure.js";
 import { EST } from "./budget.js";
 import { assignLines, lineCount, type Extent } from "./lines.js";
 import type { TimelineModel } from "./model.js";
-import { durationText, nowTabText } from "./numbers.js";
+import { durationText } from "./numbers.js";
 
 export const U = 13;
 
@@ -51,7 +51,12 @@ export const BOX = {
   tabLift: 4.8,
   tabClear: 15,
   overhang: 6,
+  minAxis: 24 * 13,
+  under: 13,
+  subGap: 8,
 } as const;
+
+export const PORTRAIT = { pad: 0.6 * 13, frameInset: 0.3 * 13, markX: 7.5, x0: 22, textReach: 4 } as const;
 
 export const REFERENCE_ASPECT = 16 / 9;
 const ASPECT_STEP = 1.25;
@@ -94,10 +99,19 @@ export interface TickBox {
   x: number;
   label: string;
   value: number;
+  labelX: number;
+  anchor: "start" | "middle" | "end";
+}
+
+export interface Block {
+  top: number;
+  bottom: number;
+  group: string | null;
 }
 
 export interface TimelineLayout {
   bounds: Rect;
+  portrait: boolean;
   x0: number;
   length: number;
   end: number;
@@ -106,7 +120,8 @@ export interface TimelineLayout {
   tabY: number;
   tabBottom: number;
   hasNow: boolean;
-  labelLeft: number;
+  markX: number;
+  labelX: number;
   labelWidth: number;
   frameLeft: number;
   frameRight: number;
@@ -117,6 +132,7 @@ export interface TimelineLayout {
   lanes: Map<string, LaneBox>;
   texts: Map<string, TextBox>;
   ticks: TickBox[];
+  blocks: Block[];
 }
 
 export function xAt(layout: Pick<TimelineLayout, "x0" | "length" | "end">, t: number): number {
@@ -180,22 +196,6 @@ function labelColumn(model: TimelineModel, measure: Measure): number {
   return BOX.labelX + widest + BOX.labelEnd;
 }
 
-export function tabTexts(model: TimelineModel): string[] {
-  const out = new Set<string>();
-  const nows = model.lastings.map((lasting) => lasting.now);
-  for (let i = 1; i < nows.length; i++) {
-    const a = nows[i - 1];
-    const b = nows[i];
-    if (b === null || b === undefined) continue;
-    out.add(nowTabText(b, model.unit, model.clock, null));
-    if (a === null || a === undefined || a === b) continue;
-    const lo = Math.min(a, b);
-    const hi = Math.max(a, b);
-    for (let k = 0; k <= 16; k++) out.add(nowTabText(lo + ((hi - lo) * k) / 16, model.unit, model.clock, [a, b]));
-  }
-  return [...out];
-}
-
 export function tabRow(hasNow: boolean, global: boolean): { height: number; lift: number } {
   if (!hasNow) return { height: 0, lift: 0 };
   return global ? { height: Math.max(BOX.tab, BOX.tabHeight + BOX.tabClear), lift: BOX.tabClear } : { height: BOX.tab, lift: BOX.tabLift };
@@ -205,13 +205,20 @@ interface Frame {
   model: TimelineModel;
   measure: Measure;
   texts: Texts;
+  portrait: boolean;
   labelWidth: number;
-  rightRoom: number;
+  labelLine: number;
+  lastHalf: number;
+  tickOverhang: number;
+  minLength: number;
   hasNow: boolean;
+  under: number;
   end: number;
 }
 
-function placesOf(frame: Frame, layout: Pick<TimelineLayout, "x0" | "length" | "end" | "textLeft" | "textRight">, id: string, width: number): Extent {
+type Horizontal = Pick<TimelineLayout, "x0" | "length" | "end" | "textLeft" | "textRight">;
+
+function placesOf(frame: Frame, layout: Horizontal, id: string, width: number): Extent {
   const model = frame.model;
   const centres: number[] = [];
   if (model.typeOf(id) === "span") {
@@ -236,30 +243,79 @@ function laneTexts(frame: Frame, lane: string | null): string[] {
   return [...(lane === null ? [] : frame.model.spansOf(lane)), ...frame.model.eventsOf(lane)];
 }
 
-function assign(frame: Frame, layout: Pick<TimelineLayout, "x0" | "length" | "end" | "textLeft" | "textRight">, lane: string | null): { ids: string[]; extents: Extent[]; lines: number[] } {
+function assign(frame: Frame, layout: Horizontal, lane: string | null): { ids: string[]; extents: Extent[]; lines: number[] } {
   const ids = laneTexts(frame, lane);
   const extents = ids.map((id) => placesOf(frame, layout, id, (frame.model.typeOf(id) === "span" ? frame.texts.span.get(id) : frame.texts.event.get(id)) ?? 0));
   return { ids, extents, lines: assignLines(extents, BOX.textGap) };
 }
 
-function horizontal(frame: Frame, length: number): Pick<TimelineLayout, "x0" | "length" | "end" | "textLeft" | "textRight"> {
-  const x0 = BOX.pad + frame.labelWidth + BOX.gap;
-  return { x0, length, end: frame.end, textLeft: x0 - BOX.gap / 2, textRight: x0 + length + frame.rightRoom - BOX.overhang };
+function axisStart(frame: Frame): number {
+  return frame.portrait ? PORTRAIT.x0 : BOX.pad + frame.labelWidth + BOX.gap;
+}
+
+export function shrunk(length: number): boolean {
+  return length < BOX.axis - 0.5;
+}
+
+function rightRoom(frame: Frame, length: number): number {
+  const pad = frame.portrait ? PORTRAIT.pad : BOX.pad;
+  return Math.max(pad, (shrunk(length) ? frame.lastHalf : frame.tickOverhang) + BOX.overhang);
+}
+
+function widthFor(frame: Frame, length: number): number {
+  const x0 = axisStart(frame);
+  return Math.max(x0 + length + rightRoom(frame, length), frame.portrait ? x0 + frame.labelLine + PORTRAIT.pad : 0);
+}
+
+function horizontal(frame: Frame, length: number): Horizontal {
+  const x0 = axisStart(frame);
+  const textLeft = frame.portrait ? x0 - PORTRAIT.textReach : x0 - BOX.gap / 2;
+  return { x0, length, end: frame.end, textLeft, textRight: x0 + length + rightRoom(frame, length) - BOX.overhang };
+}
+
+function laneHeight(frame: Frame, lines: number): number {
+  return BOX.lanePad * 2 + BOX.line * (lines + (frame.portrait ? 1 : 0)) + BOX.band;
 }
 
 function heightFor(frame: Frame, length: number): number {
   const h = horizontal(frame, length);
-  let height = 2 * BOX.pad + BOX.tickRow + tabRow(frame.hasNow, frame.model.eventsOf(null).length > 0).height + BOX.line * lineCount(assign(frame, h, null).lines);
-  for (const lane of frame.model.lanes) height += BOX.line * lineCount(assign(frame, h, lane).lines) + BOX.band + 2 * BOX.lanePad;
+  let height = 2 * BOX.pad + BOX.tickRow + tabRow(frame.hasNow, frame.model.eventsOf(null).length > 0).height + BOX.line * lineCount(assign(frame, h, null).lines) + frame.under;
+  for (const lane of frame.model.lanes) height += laneHeight(frame, lineCount(assign(frame, h, lane).lines));
   return height + BOX.header * frame.model.groups.length;
 }
 
 function chooseLength(frame: Frame, aspect: number): number {
   const top = titleInset(frame.model.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), PICTURE.height * aspect, frame.measure);
   const target = (PICTURE.height * aspect - 2 * PICTURE.pad) / Math.max(1, PICTURE.height - 2 * PICTURE.pad - top);
-  const fixed = BOX.pad + frame.labelWidth + BOX.gap + frame.rightRoom;
+  const ratio = (length: number) => widthFor(frame, length) / heightFor(frame, length);
+  const base = ratio(BOX.axis);
+  if (base > target) {
+    const availW = PICTURE.height * aspect - 2 * PICTURE.pad;
+    const zoom = (length: number) => Math.min(availW / widthFor(frame, length), (availW / target) / heightFor(frame, length), PICTURE.maxScale);
+    let lo = Math.min(BOX.axis, frame.minLength);
+    let hi = BOX.axis;
+    if (ratio(lo) < target) {
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo + hi) / 2;
+        if (ratio(mid) < target) lo = mid;
+        else hi = mid;
+      }
+    }
+    const best = ratio(lo) >= target || Math.abs(ratio(lo) - target) <= Math.abs(ratio(hi) - target) ? lo : hi;
+    const cap = zoom(best);
+    if (cap < PICTURE.maxScale) return best;
+    let short = best;
+    let long = BOX.axis;
+    for (let i = 0; i < 24; i++) {
+      const mid = (short + long) / 2;
+      if (zoom(mid) >= cap * 0.999) short = mid;
+      else long = mid;
+    }
+    return short;
+  }
   let length = BOX.axis;
-  if ((fixed + length) / heightFor(frame, length) >= target) return length;
+  const fixed = widthFor(frame, BOX.axis) - BOX.axis;
+  if (base >= target) return length;
   for (let i = 0; i < 4; i++) length = Math.min(BOX.axis * MAX_STRETCH, Math.max(BOX.axis, target * heightFor(frame, length) - fixed));
   return length;
 }
@@ -275,28 +331,66 @@ function* allTexts(model: TimelineModel): Generator<readonly [string, FontSpec]>
   for (const id of model.groups) for (const text of model.variants(id, "label")) yield [text, TL_TEXT.group];
 }
 
-export function computeTimelineLayout(model: TimelineModel, measure: Measure, aspect: number): TimelineLayout {
-  prefetch(measure, allTexts(model));
+function labelLine(model: TimelineModel, measure: Measure): number {
+  let widest = 0;
+  for (const lane of model.lanes) {
+    const badges = model.variants(lane, "badge");
+    const badge = badges.length > 0 ? BOX.badgeGap + Math.max(...badges.map((b) => badgeWidthFor(b, measure))) : 0;
+    const sub = maxWidth(model.variants(lane, "sublabel"), TL_TEXT.sub, measure);
+    widest = Math.max(widest, maxWidth(model.variants(lane, "label"), TL_TEXT.lane, measure) + badge + (sub > 0 ? BOX.subGap + sub : 0));
+  }
+  return widest;
+}
+
+function tickNumber(model: TimelineModel, label: string, last: boolean): string {
+  return last && model.clock === null ? (label.split(" ")[0] ?? "") : label;
+}
+
+function frameFor(model: TimelineModel, measure: Measure, portrait: boolean): Frame {
   const axis = model.axis;
-  const hasNow = model.everNow();
-  const lastLabel = axis.labels[axis.labels.length - 1] ?? "";
-  const lastNumber = model.clock !== null ? lastLabel : lastLabel.split(" ")[0] ?? "";
-  const tickOverhang = measure.width(lastLabel, TL_TEXT.tick) - measure.width(lastNumber, TL_TEXT.tick) / 2;
-  const tabHalf = hasNow ? maxWidth(tabTexts(model), TL_TEXT.tab, measure) / 2 + BOX.tabPadX : 0;
-  const frame: Frame = {
+  const labels = axis.labels;
+  const lastLabel = labels[labels.length - 1] ?? "";
+  const lastNumber = tickNumber(model, lastLabel, true);
+  const numbers = labels.map((label, i) => measure.width(tickNumber(model, label, i === labels.length - 1), TL_TEXT.tick));
+  const intervals = Math.max(1, labels.length - 1);
+  return {
     model,
     measure,
     texts: textWidths(model, measure),
-    labelWidth: labelColumn(model, measure),
-    rightRoom: Math.max(BOX.pad, tickOverhang + BOX.overhang, tabHalf + BOX.overhang),
-    hasNow,
+    portrait,
+    labelWidth: portrait ? 0 : labelColumn(model, measure),
+    labelLine: portrait ? labelLine(model, measure) : 0,
+    lastHalf: measure.width(lastNumber, TL_TEXT.tick) / 2,
+    tickOverhang: measure.width(lastLabel, TL_TEXT.tick) - measure.width(lastNumber, TL_TEXT.tick) / 2,
+    minLength: Math.max(BOX.minAxis, intervals * (Math.max(0, ...numbers) + U)),
+    hasNow: model.everNow(),
+    under: model.eventsOf(null).length > 0 ? BOX.under : 0,
     end: axis.end,
   };
+}
+
+function tickBoxes(frame: Frame, h: Horizontal): TickBox[] {
+  const axis = frame.model.axis;
+  const short = shrunk(h.length);
+  return axis.ticks.map((value, i): TickBox => {
+    const x = xAt(h, value);
+    const label = axis.labels[i] ?? "";
+    const last = i === axis.ticks.length - 1;
+    if (!last || frame.model.clock !== null) return { value, x, label, labelX: x, anchor: "middle" };
+    const half = frame.measure.width(tickNumber(frame.model, label, true), TL_TEXT.tick) / 2;
+    return short ? { value, x, label, labelX: x + half, anchor: "end" } : { value, x, label, labelX: x - half, anchor: "start" };
+  });
+}
+
+export function computeTimelineLayout(model: TimelineModel, measure: Measure, aspect: number, portrait = aspect < 1): TimelineLayout {
+  prefetch(measure, allTexts(model));
+  const frame = frameFor(model, measure, portrait);
+  const hasNow = frame.hasNow;
   const length = chooseLength(frame, layoutAspect(aspect));
   const h = horizontal(frame, length);
-  const width = h.x0 + length + frame.rightRoom;
-  const frameLeft = BOX.frameInset;
-  const frameRight = width - BOX.frameInset;
+  const width = widthFor(frame, length);
+  const frameLeft = portrait ? PORTRAIT.frameInset : BOX.frameInset;
+  const frameRight = width - frameLeft;
   const texts = new Map<string, TextBox>();
   const global = assign(frame, h, null);
   const globalLines = lineCount(global.lines);
@@ -310,12 +404,21 @@ export function computeTimelineLayout(model: TimelineModel, measure: Measure, as
   });
   const lanes = new Map<string, LaneBox>();
   const groups = new Map<string, GroupBox>();
-  let y = axisY;
+  const blocks: Block[] = [];
+  const block = (top: number, bottom: number, group: string | null) => {
+    if (bottom <= top) return;
+    const last = blocks[blocks.length - 1];
+    if (last && last.group === null && group === null && Math.abs(last.bottom - top) < 0.01) last.bottom = bottom;
+    else blocks.push({ top, bottom, group });
+  };
+  block(axisY, axisY + frame.under, null);
+  let y = axisY + frame.under;
   let open: { id: string; top: number } | null = null;
   const close = (bottom: number) => {
     if (!open) return;
     const top = open.top + BOX.frameGap;
     groups.set(open.id, { id: open.id, rect: { x: frameLeft, y: top, width: frameRight - frameLeft, height: bottom - BOX.frameGap - top }, titleY: top + (BOX.header - BOX.frameGap) / 2 });
+    block(open.top, bottom, open.id);
     open = null;
   };
   for (const id of model.lanes) {
@@ -327,38 +430,50 @@ export function computeTimelineLayout(model: TimelineModel, measure: Measure, as
     }
     const placed = assign(frame, h, id);
     const lines = lineCount(placed.lines);
-    const height = BOX.lanePad * 2 + BOX.line * lines + BOX.band;
-    const bandTop = y + BOX.lanePad + BOX.line * lines;
+    const height = laneHeight(frame, lines);
+    const bandTop = y + height - BOX.lanePad - BOX.band;
     const barY = bandTop + BOX.band / 2;
     placed.ids.forEach((text, i) => {
       const line = placed.lines[i] ?? 0;
       const width = (model.typeOf(text) === "span" ? frame.texts.span.get(text) : frame.texts.event.get(text)) ?? 0;
       texts.set(text, { id: text, lane: id, line, y: bandTop - (line + 0.5) * BOX.line, width, extent: placed.extents[i] ?? { left: 0, right: 0 } });
     });
-    const hasSub = model.variants(id, "sublabel").length > 0;
-    const block = TL_TEXT.lane.line + (hasSub ? TL_TEXT.sub.line : 0);
-    const blockTop = Math.max(y + 3, Math.min(y + height - 3 - block, barY - TL_TEXT.lane.line / 2));
+    let labelY: number;
+    let subY: number;
+    if (portrait) {
+      labelY = y + BOX.lanePad + BOX.line / 2;
+      subY = labelY;
+    } else {
+      const hasSub = model.variants(id, "sublabel").length > 0;
+      const stack = TL_TEXT.lane.line + (hasSub ? TL_TEXT.sub.line : 0);
+      const stackTop = Math.max(y + 3, Math.min(y + height - 3 - stack, barY - TL_TEXT.lane.line / 2));
+      labelY = stackTop + TL_TEXT.lane.line / 2;
+      subY = stackTop + TL_TEXT.lane.line + TL_TEXT.sub.line / 2;
+    }
     const inset = group !== null ? 1 : 0;
-    lanes.set(id, { id, group, top: y, height, lines, barY, bandTop, labelY: blockTop + TL_TEXT.lane.line / 2, subY: blockTop + TL_TEXT.lane.line + TL_TEXT.sub.line / 2, row: { x: frameLeft + inset, y, width: frameRight - frameLeft - 2 * inset, height } });
+    lanes.set(id, { id, group, top: y, height, lines, barY, bandTop, labelY, subY, row: { x: frameLeft + inset, y, width: frameRight - frameLeft - 2 * inset, height } });
+    if (group === null) block(y, y + height, null);
     y += height;
   }
   close(y);
   for (const id of model.groups) {
     if (groups.has(id)) continue;
     groups.set(id, { id, rect: { x: frameLeft, y: y + BOX.frameGap, width: frameRight - frameLeft, height: BOX.header - 2 * BOX.frameGap }, titleY: y + BOX.header / 2 });
+    block(y, y + BOX.header, id);
     y += BOX.header;
   }
-  const ticks = axis.ticks.map((value, i) => ({ value, x: xAt(h, value), label: axis.labels[i] ?? "" }));
   const bottom = Math.max(axisY, y);
   return {
     bounds: { x: 0, y: 0, width, height: bottom + BOX.pad },
+    portrait,
     ...h,
     axisY,
     tickY,
     tabY,
     tabBottom: axisY - tab.lift,
     hasNow,
-    labelLeft: BOX.pad,
+    markX: portrait ? frameLeft + PORTRAIT.markX : BOX.pad + BOX.markX,
+    labelX: portrait ? h.x0 : BOX.pad + BOX.labelX,
     labelWidth: frame.labelWidth,
     frameLeft,
     frameRight,
@@ -366,6 +481,7 @@ export function computeTimelineLayout(model: TimelineModel, measure: Measure, as
     groups,
     lanes,
     texts,
-    ticks,
+    ticks: tickBoxes(frame, h),
+    blocks,
   };
 }

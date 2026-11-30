@@ -19,10 +19,7 @@ describe("timeline: payload and text of a span", () => {
       { role: "overlaps", id: "me-call", label: "user", viaLabel: "GET /me" },
       { role: "overlaps", id: "stats-call", label: "stats", viaLabel: "GET /stats" },
     ]);
-    expect(element.text).toContain('1. Span "orders" (id orders-call). Marked as changed. In focus.');
-    expect(element.text).toContain("   From 0 to 300 ms, 300 ms long.");
-    expect(element.text).toContain("   Before this step: from 120 to 420 ms.");
-    expect(element.text).toContain("   Not started at the now line (0 ms).");
+    expect(element.text).toContain('1. Span "orders" (id orders-call). Marked as changed. In focus. From 0 to 300 ms, 300 ms long. Before this step: from 120 to 420 ms. Not started at the now line (0 ms).\n');
     expect(element.text).toContain("   Inside: GET /orders.");
     expect(element.text).toContain("   Overlaps: user (GET /me), stats (GET /stats).");
   });
@@ -47,9 +44,7 @@ describe("timeline: payload and text of a span", () => {
     const { element, item } = described(nightly(), "a-report-run", 5);
     expect(item).toMatchObject({ start: 150, end: 255, duration: 105, previous: { start: 135, end: 240 }, unit: "min", clock: { start: "03:30", end: "05:15" }, progress: "done" });
     expect(item.state.badge).toBeNull();
-    expect(element.text).toContain("   From 03:30 to 05:15, 105 min long.");
-    expect(element.text).toContain("   Before this step: from 03:15 to 05:00.");
-    expect(element.text).toContain("   Done at the now line (05:15).");
+    expect(element.text).toContain(" From 03:30 to 05:15, 105 min long. Before this step: from 03:15 to 05:00. Done at the now line (05:15).\n");
     expect(element.text).toContain("   Inside: Sales report.");
     expect(element.text).toContain('   Callout: "45 minutes before the traffic".');
   });
@@ -92,9 +87,7 @@ describe("timeline: payload and text of an event", () => {
       { role: "inside", id: "render", label: "Render" },
       { role: "during", id: "render-call", label: "render", viaLabel: "Render" },
     ]);
-    expect(element.text).toContain('1. Event "first paint" (id paint).');
-    expect(element.text).toContain("   At 900 ms.");
-    expect(element.text).toContain("   Happened by the now line (900 ms).");
+    expect(element.text).toContain('1. Event "first paint" (id paint). At 900 ms. Happened by the now line (900 ms).\n');
     expect(element.text).toContain("   During: render (Render).");
   });
 
@@ -102,11 +95,11 @@ describe("timeline: payload and text of an event", () => {
     const { element, item } = described(requests(), "budget", 1);
     expect(item).toMatchObject({ lane: null, time: 500, progress: "pending" });
     expect(item.relations).toEqual([{ role: "during", id: "stats-call", label: "stats", viaLabel: "GET /stats" }]);
-    expect(element.text).toContain("   Not yet at the now line (420 ms).");
+    expect(element.text).toContain(" At 500 ms. Not yet at the now line (420 ms).\n");
     expect(described(requests(), "paint", 3).item).toMatchObject({ time: 480, previous: { time: 900 } });
     expect(described(nightly(), "traffic", 1).item).toMatchObject({ clock: { time: "06:00" }, progress: "pending" });
     expect(described(nightly(), "traffic", 2).item).toMatchObject({ progress: "done" });
-    expect(described(nightly(), "traffic", 2).element.text).toContain("   Happened by the now line (06:30).");
+    expect(described(nightly(), "traffic", 2).element.text).toContain(" At 06:00. Happened by the now line (06:30).\n");
   });
 });
 
