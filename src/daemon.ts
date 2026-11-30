@@ -17,7 +17,7 @@ import { daemonHost, daemonPort, embedOrigins, pageFramers, publicBaseUrl, recap
 import { closeAllLive, registerLiveRoutes } from "./live/index.js";
 import { runPipeline, stages } from "./pipeline/index.js";
 import { narrationRoutes } from "./pipeline/narration-route.js";
-import type { Recap, RecapOptions, RecapScope, RecapStatus, RecapSummary, RecapView } from "./recap.js";
+import { RECAP_LENGTHS, recapLength, type Recap, type RecapLength, type RecapOptions, type RecapScope, type RecapStatus, type RecapSummary, type RecapView } from "./recap.js";
 import { focusScopeFrom, scopeLabel } from "./pr.js";
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
@@ -76,12 +76,21 @@ function optionalString(value: unknown, name: string): string | null {
 }
 
 export function optionsFrom(body: unknown): RecapOptions {
-  const asked = (body ?? {}) as { model?: unknown; language?: unknown; reset?: unknown };
+  const asked = (body ?? {}) as { model?: unknown; language?: unknown; reset?: unknown; length?: unknown };
+  const length = optionalLength(asked.length);
   return {
     model: optionalString(asked.model, "model"),
     language: optionalString(asked.language, "language"),
     reset: optionalFlag(asked.reset, "reset"),
+    ...(length ? { length } : {}),
   };
+}
+
+export function optionalLength(value: unknown): RecapLength | null {
+  if (value === undefined || value === null || value === "") return null;
+  const length = recapLength(value);
+  if (!length) throw new HttpError(400, `"length" must be ${RECAP_LENGTHS.join(" or ")}`);
+  return length;
 }
 
 export function optionalFlag(value: unknown, name: string): boolean {

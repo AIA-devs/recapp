@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Beat, Point, Presentation, ShowAnswer, VisualEntry } from "../presentation.js";
-import { applyFill, beatIssues, fillNote, keptBeats, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, normalBeat, repairPrompt, selectWanted, type Wanted } from "./fill.js";
+import { applyFill, beatIssues, fillNote, keptBeats, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, maxVisuals, normalBeat, repairPrompt, selectWanted, SHORT_VISUALS, type Wanted } from "./fill.js";
 import { LIBRARY_ROOT, openLibrary, type Library } from "./library.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
@@ -202,6 +202,37 @@ test("only points that name a known template get a visual, at most three", () =>
       [5, "the show already has 3 visuals"],
     ],
   );
+});
+
+test("a short recap gets one visual, and the others as many as a full one", () => {
+  assert.equal(maxVisuals("short"), SHORT_VISUALS);
+  assert.equal(SHORT_VISUALS, 1);
+  assert.equal(maxVisuals("full"), MAX_VISUALS);
+  assert.equal(maxVisuals(null), MAX_VISUALS);
+  assert.equal(maxVisuals(undefined), MAX_VISUALS);
+  const presentation: Presentation = { points: [point("A", "flow"), point("B", "flow"), point("C", "flow")] };
+  const { wanted, skipped } = selectWanted(presentation, [{ name: "flow", summary: "Systems" }], maxVisuals("short"));
+  assert.deepEqual(
+    wanted.map((item) => item.pointIndex),
+    [0],
+  );
+  assert.deepEqual(
+    skipped.map((item) => [item.pointIndex, item.reason]),
+    [
+      [1, "the show already has 1 visual"],
+      [2, "the show already has 1 visual"],
+    ],
+  );
+});
+
+test("asks for as many steps as the change has parts worth seeing move", async () => {
+  const file = await readFile(join(LIBRARY_ROOT, "catalog", "flow.json"), "utf8");
+  const presentation: Presentation = { points: [point("Limit", "flow", [say("First")])] };
+  const sized = fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), null);
+  assert.doesNotMatch(sized, /three to seven steps/);
+  assert.match(sized, /as many steps as the change has parts worth seeing move, two or three for a small one and up to seven for a large one\./);
+  assert.equal(fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), null, "full"), sized);
+  assert.match(fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), null, "short"), /packet labels of at most 18, two or three steps\./);
 });
 
 test("the prompts carry the beats as written and the issues with their hints", async () => {

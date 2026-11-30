@@ -45,6 +45,21 @@ test("the skill tells the agent to run recapp start, with this RECAPP as the fal
   assert.equal(renderSkill(`If not found, ${fallback}.`, "/opt/n`ode/bin/node", "/r/cli.js"), `If not found, ${fallback}.`);
 });
 
+test("the skill turns words about length into --length and keeps them out of the focus", async () => {
+  const text = await skillText();
+  assert.match(text, /argument-hint: "\[short\|full\] \[run\]/);
+  assert.ok(text.includes("`/recapp short` runs `recapp start --length short`"));
+  assert.ok(text.includes("`/recapp short, only the login page` runs `recapp start --length short --focus='only the login page'`"));
+  assert.match(text, /for "full", "detailed" or "in detail" add `--length full`, and leave those words out of the focus/);
+});
+
+test("recapp start refuses a length other than short or full before it looks for the thread", async () => {
+  const dir = await temporary();
+  const result = cli(["start", "--length", "long"], dir, join(dir, "config"));
+  assert.equal(result.code, 1);
+  assert.match(result.out, /--length takes short or full, not "long"/);
+});
+
 test("puts the skill in the user's folder or the project's", () => {
   assert.equal(skillDir("user", "/home/a/.claude", "/work/p"), "/home/a/.claude/skills/recapp");
   assert.equal(skillDir("project", "/home/a/.claude", "/work/p"), "/work/p/.claude/skills/recapp");

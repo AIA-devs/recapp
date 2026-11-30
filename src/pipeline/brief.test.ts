@@ -14,6 +14,11 @@ test("shows a long message by its beginning only", () => {
   assert.equal(shown.length - ` […${rest} more characters]`.length + rest, flat.length);
 });
 
+test("asks only for the decisions that matter to them, so a small change may have none", () => {
+  const text = prompt([{ index: 1, text: "Add spoon to the list", timestamp: null }], null);
+  assert.match(text, /- decisions: choices that were made without asking them and that matter to them, each with the reason\. These are what they most need to hear about\. Leave out choices too small to matter: a small change may have none\./);
+});
+
 test("shows a short message whole", () => {
   assert.equal(beginning("Make the button\n  blue"), "Make the button blue");
 });
