@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "review-ends",
+  "template": "timeline",
+  "title": "Texts and the now line at both ends of the axis",
+  "unit": "s",
+  "lanes": [
+    {"id": "build", "label": "Build", "sublabel": "web app"},
+    {"id": "test", "label": "Test"},
+    {"id": "deploy", "label": "Deploy"}
+  ],
+  "spans": [
+    {"id": "compile", "lane": "build", "label": "compile and bundle", "start": 0, "end": 0.4},
+    {"id": "unit", "lane": "test", "label": "unit tests", "start": 0.4, "end": 9.6},
+    {"id": "upload", "lane": "deploy", "label": "upload to the bucket", "start": 9.6, "end": 10}
+  ],
+  "events": [
+    {"id": "cut", "label": "release cut", "time": 0},
+    {"id": "deadline", "label": "deadline", "time": 10},
+    {"id": "green", "lane": "test", "label": "tests green", "time": 9.6}
+  ],
+  "steps": [
+    {"say": "The line starts at zero.", "now": 0},
+    {"say": "It sweeps to the end.", "now": 10, "set": {"upload": {"status": "ok", "badge": "done"}, "compile": {"status": "error"}}, "mark": {"compile": "changed"}},
+    {"say": "And back to the middle.", "now": 5, "set": {"deadline": {"status": "error"}, "cut": {"status": "ok"}}, "mark": {"cut": "added", "deadline": "removed"}},
+    {"say": "No line.", "now": null}
+  ]
+}
