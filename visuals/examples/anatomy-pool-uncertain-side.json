@@ -1,0 +1,88 @@
+{
+  "template": "anatomy",
+  "data": {
+    "title": "A pool next to an uncertain token keeps its liquidity",
+    "summary": "One side of the pool is priced and the other is uncertain, so its liquidity cannot be computed and the pool keeps the value it had.",
+    "illustrative": true,
+    "whole": {
+      "id": "pool",
+      "label": "Pool 0xab…12",
+      "sublabel": "V3, 0.05 %",
+      "note": "One pool between wrapped BNB and the token X, as the liquidity pass reads it."
+    },
+    "captions": { "amount": "reserve", "price": "price", "value": "value" },
+    "parts": [
+      { "id": "a", "label": "WBNB side", "amount": "1,204", "price": "$612", "value": "$737k" },
+      {
+        "id": "b",
+        "label": "X side",
+        "amount": "3.1M",
+        "price": "?",
+        "value": "?",
+        "note": "X is uncertain on this pass: the only pool that priced it failed to read."
+      }
+    ],
+    "rule": {
+      "id": "rule",
+      "label": "liquidity = Σ priced sides",
+      "terms": [
+        { "sym": "L" },
+        "=",
+        { "id": "va", "sym": "V", "sub": "A", "figure": "a.value" },
+        "+",
+        { "id": "vb", "sym": "V", "sub": "B", "figure": "b.value" }
+      ]
+    },
+    "stored": { "id": "stored", "label": "stored", "value": "$1.48M", "note": "The liquidity written on the last pass that priced both sides." },
+    "total": { "id": "total", "label": "new", "value": "?" },
+    "threshold": { "id": "floor", "label": "floor", "op": ">=", "value": "$50" },
+    "decision": {
+      "id": "decision",
+      "label": "write",
+      "outcomes": [
+        { "id": "skip", "label": "skip write", "sublabel": "keep stored" },
+        { "id": "write", "label": "write new value" }
+      ]
+    },
+    "ghosts": [
+      { "id": "zero", "of": "decision", "label": "written as $0", "sublabel": "drops out of routing", "hidden": true }
+    ]
+  },
+  "steps": [
+    {
+      "say": "Open one pool next to the uncertain token. It has two sides: wrapped BNB, and the token X.",
+      "set": { "a": { "status": "ok", "badge": "priced" }, "b": { "badge": "uncertain" } }
+    },
+    {
+      "say": "The wrapped BNB side has a price, so its value is known: about seven hundred and thirty-seven thousand dollars.",
+      "focus": ["a"],
+      "pulse": ["a.value"]
+    },
+    {
+      "say": "The X side has no trusted price on this pass, so its value is unknown.",
+      "focus": ["b"],
+      "callout": [ { "at": "b.price", "text": "its only price source failed to read" } ]
+    },
+    {
+      "say": "The pool's liquidity is the sum of its priced sides. With one side unknown, the sum cannot be computed.",
+      "evaluate": { "rule": true },
+      "focus": ["rule", "total"]
+    },
+    {
+      "say": "So the pool skips the write and keeps the liquidity it had: one point four eight million dollars.",
+      "decide": { "decision": "skip" },
+      "set": { "floor": { "status": "off" } },
+      "focus": ["decision", "stored"]
+    },
+    {
+      "say": "Without that rule, the unknown side would count as zero, and the pool would drop out of routing.",
+      "show": ["zero"],
+      "focus": ["decision", "zero"]
+    },
+    {
+      "say": "It keeps its stored value until a pass can price the X side again.",
+      "hide": ["zero"],
+      "focus": ["stored", "b"]
+    }
+  ]
+}
