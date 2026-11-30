@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "review-facts",
+  "template": "timeline",
+  "title": "Every fact a span and an event can carry",
+  "unit": "ms",
+  "groups": [
+    {"id": "calls", "label": "Calls", "change": "added"}
+  ],
+  "lanes": [
+    {"id": "a", "label": "Queue", "sublabel": "orders", "group": "calls", "change": "changed"},
+    {"id": "b", "label": "Worker", "group": "calls"},
+    {"id": "c", "label": "Mailer", "group": "calls", "change": "removed"}
+  ],
+  "spans": [
+    {"id": "wait", "lane": "a", "label": "wait", "start": 0, "end": 300, "change": "added"},
+    {"id": "tiny", "lane": "a", "label": "ack", "start": 300, "end": 304},
+    {"id": "load", "lane": "b", "label": "load", "start": 0, "end": 250, "change": "changed"},
+    {"id": "save", "lane": "b", "label": "save", "start": 250, "end": 700, "change": "removed"},
+    {"id": "send", "lane": "c", "label": "send", "start": 300, "end": 900}
+  ],
+  "events": [
+    {"id": "retry", "lane": "b", "label": "retry", "time": 500, "change": "added"},
+    {"id": "sla", "label": "SLA", "time": 800}
+  ],
+  "steps": [
+    {"say": "Statuses.", "now": 450, "set": {"wait": {"status": "ok", "badge": "+1 row"}, "load": {"status": "busy", "badge": "slow"}, "save": {"status": "error", "badge": "timeout"}, "send": {"status": "off"}, "tiny": {"status": "error"}, "retry": {"status": "error"}, "sla": {"status": "off"}, "a": {"badge": "busy"}, "calls": {"badge": "3 lanes"}}},
+    {"say": "Focus and a callout.", "focus": ["save", "retry"], "callout": [{"at": "retry", "text": "The worker retried here"}], "pulse": ["tiny"]},
+    {"say": "Moved.", "now": 900, "times": {"save": {"end": 640}, "retry": {"time": 600}}},
+    {"say": "Done.", "now": 304}
+  ]
+}
