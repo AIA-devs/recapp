@@ -1,6 +1,6 @@
 # Composition: two templates in one scene
 
-Contract under `visuals/SPEC.md` version 0.25, with the standing of a section of SPEC (3.10). It defines two things: the template `composition`, two templates side by side in one scene with one list of steps, and a flow node that holds another template, so that opening a node shows rows or code. "3.4", "section 10" and so on are parts of SPEC; "section 7 here" or a bare "section 7" is a section of this file. Examples: `visuals/examples/composition/composition-mailer-retry.json`, `visuals/examples/composition/composition-refund-rows.json`, `visuals/examples/composition/flow-account-delete-rows.json`, `visuals/examples/composition/flow-webhook-signature-code.json`. The findings of `visuals/reviews/V7-composition-round-1.md` are applied.
+Contract under `visuals/SPEC.md` version 0.25, with the standing of a section of SPEC (3.10). It defines two things: the template `composition`, two templates side by side in one scene with one list of steps, and a flow node that holds another template, so that opening a node shows rows or code. "3.4", "section 10" and so on are parts of SPEC; "section 7 here" or a bare "section 7" is a section of this file. Examples: `visuals/examples/composition/composition-mailer-retry.json`, `visuals/examples/composition/composition-refund-rows.json`, `visuals/examples/composition/flow-account-delete-rows.json`, `visuals/examples/composition/flow-webhook-signature-code.json`. The findings of `visuals/reviews/V7-composition-round-1.md` are applied. Sections 22 and 23 were added with `visuals/spec/graph-walk.md`: a node or an edge of a graph-walk that holds `anatomy`, `table` or `code`, and why a walk's queue is drawn by the walk and not by a second panel. Their examples are `visuals/examples/graph-walk-token-prices.json` (an edge that opens to an anatomy) and `visuals/examples/graph-walk-package-resolution.json` (a node that opens to a table).
 
 Every template keeps its contract when it is drawn here. Its content, its step fields, its ids, its time rules, its limits and its validation are those of its section of SPEC or its file. This file adds what holds between templates and changes nothing inside one, except that its size estimate replaces the size warnings of the templates it holds (section 13.2).
 
@@ -29,6 +29,8 @@ Something else fits better when:
 - **Closing a node.** At the step that closes a node, change nothing in the other panel: it comes back with the closing (section 11.3).
 - **The camera.** A camera on one panel or on a few objects must still hold both ends of every tie of the step and every node of its packets' paths (section 15, warnings).
 - **Callouts.** Pin callouts to the flow rather than to a code pane: a pane with a callout at any step keeps a callout margin at every step, and the margin costs a sixth of the picture's width.
+- **A walk that goes into one link.** A node or an edge of a `graph-walk` holds `anatomy`, `table` or `code` in the same way. An edge opens with its two end nodes beside the frame, so the parts of the link stand between the things it joins (section 22).
+- **A walk beside its queue** is not a composition: a `graph-walk` draws its own queue panel, in step with the walk by construction (section 23).
 
 ## 2. Scene content of a composition
 
@@ -82,7 +84,7 @@ SPEC section 5 lets a node hold a smaller flow in `inside`. With this file, `ins
 
 - `inside.template` is `"code"` or `"table"`. The other fields of `inside` are exactly that template's content: `panes` for code, `tables` for table, as in a scene of that template. `direction`, `nodes`, `edges` and `groups` are not allowed beside it.
 - Without `template`, `inside` is an inner flow, exactly as SPEC section 5 says. `"template": "flow"` is not written.
-- Only a flow node holds such an inside: a node of the top level, of an inner flow, or of a flow panel of a composition. Nothing inside a code or table inside opens further.
+- Only a flow node holds such an inside: a node of the top level, of an inner flow, or of a flow panel of a composition. Nothing inside a code or table inside opens further. A node or an edge of a `graph-walk` holds one too, under section 22.
 - Such an inside counts as one level for the depth of `inside` (3.9): a node of an inner flow may hold a table, within the hard depth of 2.
 - Its objects share the id space of the scene (section 2) and follow their own template's contract in everything.
 - The node keeps every field and rule of a node: its kind, label, sublabel, group, edges, statuses and marks. While it is closed it is drawn as an ordinary node with the sign that it can be opened (SPEC section 5).
@@ -308,6 +310,7 @@ The selection is a set of ids of the scene (SPEC section 10). Every gesture, the
 | Panels in a composition | 2 | exactly 2 |
 | Templates of the panels | two different ones of `flow`, `code`, `table` | the same |
 | Templates a node may hold | `code`, `table`, or an inner flow | the same |
+| Templates a node or an edge of a graph-walk may hold (section 22) | `anatomy`, `code`, `table` | the same |
 | Nodes in a flow panel, all levels | up to 8 | the flow's |
 | Panes in a code panel | 1 | the code's |
 | Characters in a line of a code panel | up to 60 | the code's |
@@ -366,6 +369,7 @@ Besides the checks of each instance's template, run on that instance with the pa
 | A composition with fewer or more than two panels | `A composition has two panels; this one has 3.` | `Put the third picture in its own scene of a deck. For one picture, write a scene of its template.` |
 | A panel without `id` or without `template` | `A panel needs an "id" and a "template".` | `For example { "id": "source", "template": "code", "panes": [ … ] }.` |
 | A panel of a template that is not allowed | `A panel cannot be a "sequence".` | `A panel is a "flow", a "code" or a "table".` |
+| A panel of `graph-walk` | `A panel cannot be a "graph-walk".` | `A graph-walk draws its own queue beside the graph (section 23). Write a scene of "graph-walk" alone; to show code or rows of one node or edge, give it an "inside".` |
 | Two panels of the same template | `Both panels are "code".` | `Put the panes into one "code" panel, or write a scene of "code" alone.` |
 | A field in a panel that its template does not take | `A "code" panel has no field "nodes".` | `A "code" panel takes "panes". Nodes belong in a "flow" panel.` |
 | `label`, `note`, `hidden`, `title`, `summary` or `steps` on a panel | `A panel has no "label".` | `Panels are not drawn with a title. Put the name into the objects, for example the pane's "label".` |
@@ -384,7 +388,7 @@ Besides the checks of each instance's template, run on that instance with the pa
 | `"template": "flow"` in `inside` | `An inner flow is written without "template".` | `Leave "template" out and write "nodes", "edges" and "groups".` |
 | A field in an inside that its template does not take | `An inside of "table" has no field "nodes".` | `A "table" inside takes "tables" only; to show functions, leave "template" out and write an inner flow.` |
 
-An inside of another template deeper than the hard depth gets the flow's depth error, and a tie that names a derived code line id gets code's error for it (`Give the line an "id" …`).
+An inside of another template deeper than the hard depth gets the flow's depth error, and a tie that names a derived code line id gets code's error for it (`Give the line an "id" …`). The checks of an inside held by a graph-walk are in section 22.7.
 
 **Warnings:**
 
@@ -541,8 +545,8 @@ The node `hooks` is open at steps 2 and 3, so its inside is shown at both, and `
 ## 19. Not in this version
 
 - More than two panels; panels of other templates than `flow`, `code` and `table`; two panels of one template; a composition as a panel, or inside a node.
-- Insides of other templates than `code` and `table`; an object other than a flow node that opens, such as a table row or a code block.
-- Templates whose own step fields do not say by their ids which instance they act on (`at` of sequence, pipeline and states, `now` of timeline, `tag` and `via` of states, `via` of buckets), and with them every template with a mover, rows that open and close, or a cursor, as a panel or an inside.
+- Insides of other templates than `code` and `table`, except `anatomy` inside a graph-walk (section 22); an object other than a flow node, or a node or an edge of a graph-walk, that opens, such as a table row or a code block.
+- Templates whose own step fields do not say by their ids which instance they act on (`at` of sequence, pipeline and states, `now` of timeline, `tag` and `via` of states, `via` of buckets), and with them every template with a mover, rows that open and close, or a cursor, as a panel or an inside. Section 22.2 admits such a template as the one inside of its kind in a graph-walk scene; a `graph-walk`, which has movers, is neither a panel nor an inside (section 23).
 - Drawing the other panel while a node is open. If it comes, a scene will ask for it with a field; without that field a scene is drawn as this version draws it.
 - A frame, a title or a divider for a panel; hiding a panel; choosing by hand whether the panels stand side by side or one above the other.
 - Ties within one panel, ties that last from step to step, ties with a label or a direction, ties to an object inside a closed node, and ties while a node is open.
@@ -550,7 +554,7 @@ The node `hooks` is open at steps 2 and 3, so its inside is shown at both, and `
 
 ## 20. Requests to the common contract
 
-The requests R1 to R20 of this file were taken into `visuals/SPEC.md` 0.25, and R21 into `visuals/spec/code.md`. Nothing is left open.
+The requests R1 to R20 of this file were taken into `visuals/SPEC.md` 0.25, and R21 into `visuals/spec/code.md`. Section 22.8 asks `visuals/spec/anatomy.md` for R22 to R25; what a graph-walk asks of SPEC is in `visuals/spec/graph-walk.md` section 16.
 
 ## 21. What the engine needs
 
@@ -564,3 +568,95 @@ For the builder, against `visuals/ARCHITECTURE.md`:
 - **Size hooks**: the composition's `size` of section 13.2, which lays out the flow panel for the remaining shape and adds the runtime's padding once, and the frame estimate of a node that holds another template; the table template's own `size` hook follows SPEC section 8, and code's follows its file, section 7.
 - **Selection** (V2): `template` and `panel` on items, the `tied-to` relation and its line of text, the Tab order and `point` of section 12, and `describeElement` for objects reached through the view (SPEC section 12).
 - **Catalog** (`src/catalog.ts`): the `composition` entry and file, and flow's `inside` and `stepSchema` extended, both limited to the templates the build draws.
+
+## 22. A node or an edge of a graph-walk that holds another template
+
+`visuals/spec/graph-walk.md` lets a node or an edge of a walk hold another template, so that when the narration goes from the whole graph to one link, the camera goes into that link and shows what it is made of: the parts of one object, a rule evaluated over them and the decision taken (`anatomy`), its rows (`table`), or its code (`code`). This section says how, in the terms of sections 2 to 16. The graph-walk side, `open` on nodes and edges and the stubs of an edge, is in that file, section 5.6.
+
+### 22.1 What it holds
+
+- `inside` on a graph-walk node or edge is `{ "template": "anatomy" | "table" | "code", …that template's content }`: `tables` for a table, `panes` for code, and for an anatomy exactly the scene fields its contract adds to SPEC section 4. `template` is required: there is no graph inside a graph.
+- Nothing inside such an inside opens. The depth of `inside` in a graph-walk is 1, hard.
+- Its objects share the id space of the scene (section 2) and follow their own template's contract in everything.
+- The node or the edge keeps every field and rule its type has in `graph-walk.md`. Closed, it is drawn as itself with the sign that it opens (`graph-walk.md` section 12).
+- The scene stays `"template": "graph-walk"`, with the step fields of the walk and of the templates its insides hold.
+
+### 22.2 Instances, state and step fields
+
+- **Instances** (section 4). The graph-walk, its queue panel included, is one instance; each inside is another. Section 4 holds for each, its limits included; a scene has at most 8 insides (`graph-walk.md` section 11).
+- **Shown** (section 5). The graph-walk is always shown, drawn as `graph-walk.md` section 5.6 draws it: while one of its nodes or edges is open, only that object's frame, its inside and its stubs are drawn; the rest of the graph, the ghosts and the queue panel are not drawn and count as not visible. An inside is shown while its node or edge is open. Everything else of section 5 holds: each instance keeps its own state, and the rules that read what is drawn read it so.
+- **Step fields** (section 6). A step carries the walk's eight fields, `restart`, `visit`, `enqueue`, `write`, `race`, `fail`, `taint` and `open`, and the fields of the templates its insides hold: `apply` for a table, an anatomy's own, none for code. Lasting fields are applied in this order: the walk's own except `open`, then those of the insides in the order of the scene, then `open`, `show`, `hide`, `set`, `mark` and `camera`, which keeps `open` where SPEC 3.3 puts it. The fields of different instances act on different objects, so their order among themselves changes nothing.
+- **Fields of one name.** As section 6 says, two templates whose own step fields share a name cannot share a scene. A template held inside a graph-walk must not define a step field named like one of the walk's eight, nor like a field of another template the scene may hold beside it (`apply`). `table` and `code` define none; R22 asks the same of `anatomy`.
+- **Fields that name no object.** Section 19 leaves out templates whose own step fields do not say by their ids which instance they act on. Inside a graph-walk such a template is admitted when the scene holds exactly one inside of it: its fields then act on that inside. A second inside of that template in the scene is a validation error (section 22.7). Its movers, if it has any, keep their own rules within the one schedule of section 11.1.
+
+### 22.3 Stubs and layout
+
+- **A node that holds another template** is laid out and opened as section 10 says for a flow node: its inside is laid out alone at full size; closed, it takes the place of an ordinary node and moves nothing; open, its frame hugs the inside's picture, with the title bar of SPEC section 5. Its stubs sit on the two sides where the direction of the picture starts and ends, one for each of its edges. The stub text is the edge's label, or `×count` when the edge has no label and bundles more than one link, and the label of the node at its other end.
+- **An edge that holds another template** is drawn closed as its line, with the sign that it opens at the end of its label plate, and moves nothing. Open, its frame hugs the inside's picture, titled with the edge's label, or its selection label when it has none, and its two **end stubs** stand on the two sides where the direction of the picture starts and ends, `from` on the start side and `to` on the end side, centred on the frame's middle line, each joined to the frame by a short line. An end stub is the node it stands for (`graph-walk.md` section 5.6): its label, value, walk fill, taint, mark and status. So the inside of a link stands between the two things it joins: an anatomy whose parts are the two sides of the link reads left to right as the walk does.
+
+### 22.4 Time
+
+Section 11 holds as it stands. There is one T0 and one T1 for the whole step; each inside's actions keep their template's kinds, starts and durations; the kinds of the walk come first in the order of kinds, the walk being the first instance of the scene, then those of each inside's template (section 11.2). At the step that opens a node or an edge, the objects of its inside come in with the `open` action alone, and at the step that closes it, the graph, its ghosts and its panel come back with it, without actions of their own (section 11.3). There are no ties, so nothing waits across instances.
+
+While an object is open, the walk's actions at that step (hops, chips, values, failures, the taint) draw nothing, though each keeps its place in the schedule (`graph-walk.md` section 8.3). An end stub is the exception: a value, a fill or a taint of its node that the step changes takes its new look on the stub at the end of the action that changes it, so the inside of a link can be watched while its ends change.
+
+### 22.5 Focus, camera, selection
+
+- **Focus** (section 8). A listed node or edge that holds another template keeps every object of its inside bright (3.4, rule 2). While an object is open, steps name in `focus`, `pulse`, `callout` and `camera` only that object and its inside; the end stubs are the viewer's way to the nodes, not a step's.
+- **Camera** (section 9). `"all"` fits the frame of the open object with its stubs. A step that changes `open` and sets no camera sets it to `"all"`.
+- **Selection** (section 12). Every item carries `template`: `"graph-walk"`, or its inside's template. While open, the node or the edge `contains` the outer objects of its inside (its tables, its panes, or the parts an anatomy makes objects), and each of those is `inside` it. Its inside counts as the level inside it for the Tab order. A click on an end stub selects its node. `openPath` is the id of the open object.
+
+### 22.6 Size
+
+Section 13.2, point 5, with the top band of `graph-walk.md` section 7.3 in place of T:
+
+- **A node** that holds another template: as point 5, with the stub text of section 22.3.
+- **An edge** that holds another template: let W_i and H_i be its inside's estimate from point 1 (for an anatomy, the estimate its contract gives, R25), and for each end node S_w, the largest of 4.4, Text(its label) + 2.4 and the width of its value plate, and S_h, its body's height + 1.6 when it has a value plate (all as in `graph-walk.md` section 7.3). With `"right"`: W = W_i + (S_w(from) + 2.4) + (S_w(to) + 2.4) + 6.2, H = the largest of H_i, S_h(from) and S_h(to), + 2.5 for the title bar + 6.0 + the top band. With `"down"`: W = the largest of W_i, S_w(from) and S_w(to), + 6.2; H = H_i + S_h(from) + S_h(to) + 2 × 2.4 + 2.5 + 6.0 + the top band.
+
+The scene gets the warning of 3.9 when the walk's estimate (`graph-walk.md` section 7.3) or any frame a step opens is over 110 by 60.
+
+| Example | Measured, in label sizes | W | H |
+|---|---|---|---|
+| `graph-walk-package-resolution.json`, node `json` open | inside: one table of three columns and four rows, 26.75 × 13.4 (SPEC section 8); two edges, longest stub text `^3.0` and `http-client`, 17 characters | 58.85 | 21.9 |
+| `graph-walk-token-prices.json`, edge `wbnb-x` open | end stubs `WBNB` (S_w 5.2, S_h 3.7 with its value `$612`) and `X` (S_w 6.15 for its plate `uncertain`, S_h 3.7); top band 2.9 for the example chip | W_i + 22.35 | the larger of H_i and 3.7, + 11.4 |
+
+### 22.7 Validation
+
+Besides the checks of section 15 and of `graph-walk.md` section 13:
+
+| Problem | Example message | Hint |
+|---|---|---|
+| An `inside` of a graph-walk node or edge without `template` | `The inside of "wbnb-x" has no "template".` | `A node or an edge of a graph-walk holds "anatomy", "table" or "code", such as { "template": "table", "tables": [ … ] }.` |
+| `inside.template` that a graph-walk does not hold | `A graph-walk edge cannot hold a "flow".` | `It holds "anatomy", "table" or "code". To show a second graph, give it a scene of its own.` |
+| A field in such an inside that its template does not take | `An inside of "table" has no field "parts".` | `A "table" inside takes "tables" only.` |
+| A step field that two templates of the scene define | `"visit" is a step field of graph-walk and of anatomy.` | `These two templates cannot share a scene in this version. Show the inside as a scene of its own.` |
+| Two insides of one template whose step fields name no object | `"wbnb-x" and "x-y" both hold an "anatomy", whose step fields do not name what they act on.` | `Give one of them the inside, and show the other in a scene of its own.` |
+
+**Warnings:**
+
+| Problem | Message |
+|---|---|
+| A step that opens or closes a node or an edge and changes the walk outside it | `Step 9 opens "wbnb-x" and queues "y". The graph is not drawn while "wbnb-x" is open, so the hop is not seen. Change the walk in the step before or after.` |
+| A step that opens a node or an edge and changes its inside | As section 15: `Step 9 opens "wbnb-x" and changes what is inside it. Those changes come in with the opening, without their own animation. Open it in one step and change its inside in the next.` |
+| A frame a step opens is over the size budget | As section 15: `Opened, edge "wbnb-x" is about 118 label sizes wide. Use fewer parts inside it, shorten its end nodes' labels and values, or show it in a scene of its own.` |
+
+### 22.8 Requests to `visuals/spec/anatomy.md`
+
+That contract is being written beside this one; these are what this section relies on.
+
+- **R22. Field names.** No step field of `anatomy` is named `restart`, `visit`, `enqueue`, `write`, `race`, `fail`, `taint`, `open`, `apply` or `tie`.
+- **R23. Parts are objects.** The parts of an anatomy, and its total and decision if steps are to point at them, are objects with author ids, unique in the scene, that `focus`, `pulse`, `callout` and the selection can name. The example `graph-walk-token-prices.json` names the parts `side-wbnb` and `side-x`.
+- **R24. Content.** The example's inside follows the data sketch of `docs/tasks/figures.md` A.2: `parts` with `amount`, `price`, `value` and `status`, then `rule`, `stored`, `threshold` and `decision`. When the anatomy contract is accepted, the example is brought in line with it.
+- **R25. Size.** An estimate of the anatomy's picture from the scene alone, in label sizes, without the step title and without the padding of the runtime, so that point 1 of section 13.2 and section 22.6 can use it.
+
+## 23. A walk beside its queue
+
+`docs/tasks/figures.md` 2.3 asks for "graph-walk + a queue/buckets panel side by side, tied with tie", because "a BFS without its queue on screen is half a BFS". Two designs were open: a composition with a `buckets` panel tied to the walk, or a queue that the walk draws itself. **The queue is the walk's own panel** (`graph-walk.md` sections 2 and 7), not a panel of a composition.
+
+- **It is in step by construction.** The panel is drawn from the walk's own state: `visit` takes a node out of the queue and `enqueue` puts nodes into it. The queue on screen cannot disagree with the walk. With a `buckets` panel the author writes every change twice, once as `enqueue` and once as `holds`, plus a tie per change, and a single slip draws a queue that contradicts the graph.
+- **It costs the author nothing.** No item per node, no `holds` per step, no ties: a breadth-first walk whose visits queue three nodes each would otherwise need three ties in those steps, against a recommended 2 and a hard 4 (section 13.1).
+- **It keeps the timing honest.** A chip comes into the queue when the hop that reaches its node arrives (`graph-walk.md` section 8.4). Across panels a change may wait only for a packet of a flow panel (section 11.4), so a `buckets` item could not wait for a hop of the walk.
+- **It fits the contract without changes.** `buckets` has movers and a field, `via`, that its contract shares with `states`, and both are left out of panels by section 19; admitting them would reopen sections 6, 11 and 19 for every composition. A graph-walk has movers too, so it is not a panel either.
+- **It costs less width.** A panel of a composition takes about half the picture; the walk's queue is a narrow column of chips, 14 to 21 label sizes wide in the examples (`graph-walk.md` section 7.3).
+
+So in this version a `graph-walk` is neither a panel of a composition nor an inside, and a composition refuses it as a panel (section 15). Code or rows that belong to one node or one link of the walk go into its `inside` (section 22).

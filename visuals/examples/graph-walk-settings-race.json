@@ -1,0 +1,89 @@
+{
+  "template": "graph-walk",
+  "data": {
+    "title": "Which group's sign-in timeout a team gets",
+    "summary": "Settings are resolved by walking from the organisation down its groups. A team under two groups took the value of whichever group finished first; now a visit queues the groups it reaches by priority, so the team gets the same value on every run.",
+    "direction": "right",
+    "directed": true,
+    "queue": {
+      "id": "queue",
+      "label": "To resolve",
+      "visited": "Resolved",
+      "note": "Groups and teams whose own children are not resolved yet, next first.",
+      "ref": [{"file": "settings/src/resolve.ts", "line": 41, "symbol": "resolveTree"}]
+    },
+    "nodes": [
+      {"id": "org", "label": "Acme", "sublabel": "organisation", "seed": true, "value": "1 h", "note": "The root of the settings tree. Its sign-in timeout is the default for every group below it."},
+      {"id": "security", "label": "Security", "sublabel": "priority 1", "note": "A group with a strict sign-in timeout.", "data": {"priority": 1}},
+      {"id": "growth", "label": "Growth", "sublabel": "priority 3", "note": "A group with a long sign-in timeout.", "data": {"priority": 3}},
+      {"id": "checkout", "label": "Checkout", "sublabel": "team", "note": "A team that belongs to both groups, so it inherits from both.", "ref": [{"file": "settings/src/resolve.ts", "line": 77, "symbol": "inheritFrom"}]}
+    ],
+    "edges": [
+      {"from": "org", "to": "growth"},
+      {"from": "org", "to": "security"},
+      {"from": "growth", "to": "checkout"},
+      {"from": "security", "to": "checkout"}
+    ]
+  },
+  "steps": [
+    {
+      "part": "Before",
+      "say": "A team's settings come from the groups above it. The walk starts at the organisation, whose sign-in timeout is one hour.",
+      "enqueue": ["org"]
+    },
+    {
+      "say": "Below it, Growth sets eight hours and Security fifteen minutes. Both are queued, in the order the groups happen to be stored.",
+      "visit": "org",
+      "enqueue": ["growth", "security"],
+      "write": {"growth": "8 h", "security": "15 min"}
+    },
+    {
+      "say": "Both groups are resolved at the same time, and both write Checkout's timeout. This time Growth finishes first, so Checkout gets eight hours.",
+      "visit": ["growth", "security"],
+      "enqueue": ["checkout"],
+      "race": {"to": "checkout", "winner": {"via": "growth->checkout", "value": "8 h"}, "loser": {"via": "security->checkout", "value": "15 min"}}
+    },
+    {
+      "part": "Run again",
+      "say": "The same pass runs again on the same data.",
+      "restart": true,
+      "visit": "org",
+      "enqueue": ["growth", "security"],
+      "write": {"growth": "8 h", "security": "15 min"}
+    },
+    {
+      "say": "This time Security finishes first, and Checkout gets fifteen minutes. The same data gives a different timeout from run to run.",
+      "visit": ["growth", "security"],
+      "enqueue": ["checkout"],
+      "race": {"to": "checkout", "winner": {"via": "security->checkout", "value": "15 min"}, "loser": {"via": "growth->checkout", "value": "8 h"}}
+    },
+    {
+      "part": "After",
+      "say": "The fix: a visit sorts the groups it reaches by priority before it queues them, and a team keeps the value of the first group that reaches it.",
+      "restart": true,
+      "enqueue": ["org"]
+    },
+    {
+      "say": "Security has priority 1 and Growth priority 3, so Security is queued first.",
+      "visit": "org",
+      "enqueue": ["security", "growth"],
+      "write": {"security": "15 min", "growth": "8 h"}
+    },
+    {
+      "say": "Security is resolved first and gives Checkout fifteen minutes.",
+      "visit": "security",
+      "enqueue": ["checkout"],
+      "write": {"checkout": "15 min"}
+    },
+    {
+      "say": "Growth comes next. Checkout already has its value from a group of higher priority, so Growth leaves it as it is.",
+      "visit": "growth",
+      "callout": [{"at": "checkout", "text": "already set by Security"}]
+    },
+    {
+      "say": "Checkout ends with fifteen minutes on every run.",
+      "visit": "checkout",
+      "pulse": ["checkout"]
+    }
+  ]
+}
