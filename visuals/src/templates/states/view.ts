@@ -17,6 +17,9 @@ import { statesShapes } from "./select.js";
 import type { StatesState } from "./state.js";
 
 const CAMERA_ROOM = 10;
+const HUG_FRACTION = 0.15;
+const INK_FROM = 0.3;
+const INK_SPAN = 0.1;
 const FINAL_INSET = 3;
 const PLATE_RADIUS = 4;
 
@@ -195,10 +198,12 @@ class TransitionView {
     setOpacity(this.takenPlate, taken);
     const removed = weight(f.mark, "removed");
     const rect = plate.rect;
-    const textX = rect.x + plate.markRoom + (rect.width - plate.markRoom) / 2;
+    const markShare = pair(f.mark).reduce((sum, [mark, share]) => sum + (mark ? share : 0), 0);
+    const textX = rect.x + (rect.width + plate.markRoom * markShare) / 2;
     const textY = rect.y + (rect.height - TEXT.edgeLabel.line) / 2;
-    const ink = taken > 0 ? `color-mix(in srgb, var(--rv-on-accent) ${round(taken * 100)}%, var(--rv-text-2))` : null;
-    setAttr(this.labelGroup, "class", taken >= 0.5 ? "rv-st-on-accent" : "");
+    const inkShare = Math.max(0, Math.min(1, (taken - INK_FROM) / INK_SPAN));
+    const ink = inkShare > 0 ? `color-mix(in srgb, var(--rv-on-accent) ${round(inkShare * 100)}%, var(--rv-text-2))` : null;
+    setAttr(this.labelGroup, "class", inkShare >= 0.5 ? "rv-st-on-accent" : "");
     pair(f.label).forEach(([value, share], i) => {
       const block = this.labels[i];
       if (!block) return;
@@ -251,6 +256,7 @@ class TokenView {
     parent: Element,
     private readonly item: string | undefined,
     private readonly env: ViewEnv,
+    private readonly hug: number | null,
   ) {
     this.root = make(doc, "g", { class: "rv-st-token" }, parent);
     this.halo = make(doc, "path", { class: "rv-token-halo" }, this.root);
@@ -288,8 +294,8 @@ class TokenView {
     return size.width;
   }
 
-  place(point: Point | null, ghost: TokenGhost | null): void {
-    if (!point || !ghost || ghost.opacity <= 0) {
+  place(centre: Point | null, ghost: TokenGhost | null, held: number): void {
+    if (!centre || !ghost || ghost.opacity <= 0) {
       this.at = null;
       setOpacity(this.root, 0);
       return;
@@ -307,6 +313,7 @@ class TokenView {
       const b = this.write(1, tag.to, tag.p);
       width = mix(a, b, tag.p);
     }
+    const point = this.hug === null ? centre : { x: centre.x + ((width - this.hug) / 2) * held, y: centre.y };
     const h = TOKEN.height;
     const d = this.item === undefined && tag.from === null && tag.to === null ? rectPath(-TOKEN.dot / 2, -TOKEN.dot / 2, TOKEN.dot, TOKEN.dot, TOKEN.dot / 2) : rectPath(-width / 2, -h / 2, width, h, h / 2);
     setAttr(this.halo, "d", d);
@@ -330,6 +337,7 @@ export class StatesView implements SceneView<StatesFrame> {
   private readonly tokens: TokenView[];
   private readonly pattern: SVGPatternElement;
   private readonly obstacleCache = new Map<number, Obstacles>();
+  private readonly titled: boolean;
   private zoom = NaN;
 
   constructor(
@@ -338,6 +346,7 @@ export class StatesView implements SceneView<StatesFrame> {
   ) {
     const doc = env.document;
     this.model = engine.model;
+    this.titled = engine.model.scene.steps.some((step) => step.title !== undefined);
     this.layout = computeStatesLayout(engine.model, env.measure);
     this.element = make(doc, "g", { class: "rv-scene rv-states" });
     const defs = make(doc, "defs", {}, this.element);
@@ -362,7 +371,8 @@ export class StatesView implements SceneView<StatesFrame> {
       const geo = this.layout.states.get(id);
       if (geo) this.states.set(id, new StateView(doc, stateLayer, id, geo, this.model.isFinal(id), env, `url(#${hatchId})`));
     }
-    this.tokens = [new TokenView(doc, tokenLayer, this.model.scene.item, env), new TokenView(doc, tokenLayer, this.model.scene.item, env)];
+    const hug = this.layout.direction === "down" ? this.layout.token.width : null;
+    this.tokens = [new TokenView(doc, tokenLayer, this.model.scene.item, env, hug), new TokenView(doc, tokenLayer, this.model.scene.item, env, hug)];
   }
 
   fits(): boolean {
@@ -384,6 +394,27 @@ export class StatesView implements SceneView<StatesFrame> {
     return inflate(union([box, line.plate.rect]), CAMERA_ROOM);
   }
 
+  private headRects(state: StatesState): Rect[] {
+    const out: Rect[] = [];
+    for (const [id, view] of this.states) {
+      if (!state.drawn.has(id)) continue;
+      out.push(view.geo.rect);
+      const badge = view.badgeRect(state.objects.get(id)?.badge ?? null, this.env.measure);
+      if (badge) out.push(badge);
+    }
+    for (const [id, view] of this.transitions) if (state.drawn.has(id) && !view.geo.plate.empty) out.push(view.geo.plate.rect);
+    const at = state.lasting.at;
+    const geo = at !== null ? this.layout.states.get(at) : undefined;
+    if (geo) out.push(geo.token);
+    return out;
+  }
+
+  private lift(rect: Rect, state: StatesState): Rect {
+    if (!this.titled) return rect;
+    const above = this.headRects(state).filter((head) => head.y < rect.y);
+    return above.length === 0 ? rect : union([rect, ...above]);
+  }
+
   bounds(region: CameraRegion, at: ViewAt<StatesFrame>): Framing {
     if (region.kind !== "ids") return { rect: this.layout.bounds, scale: 1 };
     const rects: Rect[] = [];
@@ -392,7 +423,7 @@ export class StatesView implements SceneView<StatesFrame> {
       if (rect) rects.push(rect);
     }
     if (rects.length === 0) return this.bounds({ kind: "all" }, at);
-    return { rect: union(rects), scale: 1 };
+    return { rect: this.lift(union(rects), this.state(at.step)), scale: 1 };
   }
 
   anchor(id: string): Rect | undefined {
@@ -428,6 +459,12 @@ export class StatesView implements SceneView<StatesFrame> {
     return out;
   }
 
+  private held(ghost: TokenGhost): number {
+    const at = ghost.at;
+    if (at.kind === "rest") return 1;
+    return Math.max(0, 1 - at.fraction / HUG_FRACTION, (at.fraction - (1 - HUG_FRACTION)) / HUG_FRACTION);
+  }
+
   private tokenPoint(ghost: TokenGhost): Point | null {
     const at = ghost.at;
     if (at.kind === "rest") {
@@ -455,7 +492,7 @@ export class StatesView implements SceneView<StatesFrame> {
     }
     this.tokens.forEach((token, i) => {
       const ghost = frame.tokens[i] ?? null;
-      token.place(ghost ? this.tokenPoint(ghost) : null, ghost);
+      token.place(ghost ? this.tokenPoint(ghost) : null, ghost, ghost ? this.held(ghost) : 1);
     });
   }
 

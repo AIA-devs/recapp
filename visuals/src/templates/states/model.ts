@@ -193,7 +193,4 @@ export class StatesModel {
     return [...out];
   }
 
-  hasCallouts(): boolean {
-    return this.scene.steps.some((step) => (step.callout ?? []).length > 0);
-  }
 }
