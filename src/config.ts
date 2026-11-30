@@ -7,6 +7,10 @@ export function recappHome(): string {
   return process.env.RECAPP_HOME ?? join(homedir(), ".recapp");
 }
 
+export function figureRequestsDir(): string {
+  return process.env.RECAPP_FIGURE_REQUESTS_DIR ?? join(recappHome(), "figure-requests");
+}
+
 export function daemonPort(): number {
   const raw = process.env.RECAPP_PORT;
   const port = raw ? Number(raw) : 4821;

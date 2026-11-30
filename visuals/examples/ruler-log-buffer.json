@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "log-buffer",
+  "template": "ruler",
+  "title": "Thirty thousand log lines were one hour, not ten",
+  "summary": "The service keeps its last 30,000 log lines, ten hours at the usual rate. With verbose logging on, that is one hour, and the first error of an incident was gone. Keeping 360,000 lines covers twelve hours even at the verbose rate.",
+  "reference": {"id": "time", "label": "Time before the alert", "unit": "h", "subunit": {"unit": "min", "per": 60}, "from": -12, "to": 0},
+  "derived": {"id": "lines", "label": "Log line number", "unit": "lines", "align": {"reference": 0, "derived": 1000000}},
+  "rates": [
+    {"id": "normal", "label": "50 lines a minute", "reference": 1, "derived": 3000},
+    {"id": "verbose", "label": "500 lines a minute", "reference": 1, "derived": 30000, "note": "The rate while verbose logging is on."}
+  ],
+  "windows": [
+    {"id": "buffer", "label": "kept lines", "scale": "lines", "from": 970000, "to": 1000000, "note": "The ring buffer keeps a fixed number of lines and drops the oldest.", "ref": [{"file": "service/logging/ring.ts", "symbol": "RING_LINES"}]}
+  ],
+  "pins": [
+    {"id": "first-error", "label": "first error", "scale": "time", "at": -3, "readout": true, "hidden": true},
+    {"id": "oldest", "label": "oldest kept line", "scale": "lines", "at": 970000, "hidden": true}
+  ],
+  "gaps": [
+    {"id": "lost", "label": "lost", "from": "first-error", "to": "oldest", "hidden": true}
+  ],
+  "steps": [
+    {"part": "Before", "say": "The service keeps its last thirty thousand log lines. At the usual fifty lines a minute, that is ten hours.", "focus": ["buffer"]},
+    {"say": "With verbose logging on, it writes five hundred lines a minute, and the same thirty thousand lines last one hour.", "rate": "verbose", "pulse": ["buffer"]},
+    {"say": "The first error came three hours before the alert. The oldest line still kept is from one hour before it, so two hours of logs were gone.", "show": ["first-error", "oldest", "lost"], "set": {"lost": {"status": "error"}}, "focus": ["lost"]},
+    {"part": "After", "say": "The fix keeps three hundred sixty thousand lines: twelve hours even at the verbose rate, so the first error is kept.", "place": {"buffer": {"from": 640000}, "oldest": {"at": 640000}}, "hide": ["lost"], "mark": {"buffer": "changed"}, "focus": ["buffer", "first-error"]},
+    {"say": "At the usual rate the same lines reach back five days, far past the edge of this picture.", "rate": "normal", "focus": ["buffer"]}
+  ]
+}

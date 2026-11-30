@@ -1,7 +1,12 @@
+import { recordFigureRequests } from "../figures/collect.js";
+import { indexSummary, type FigureHint } from "../figures/figure-index.js";
+import { requestsOf } from "../figures/request.js";
+import { figureRequestRule } from "../figures/rule.js";
+import { figureRequestsDir } from "../config.js";
 import { SHOW_SCHEMA, type Beat, type Presentation, type ShowAnswer } from "../presentation.js";
-import type { Brief } from "../recap.js";
+import type { Brief, RecapScope } from "../recap.js";
 import { handsFrom } from "../turns.js";
-import { MAX_VISUALS, normalBeat, templateList } from "../visuals/fill.js";
+import { maxVisuals, normalBeat, templateList } from "../visuals/fill.js";
 import { openLibrary, type CatalogEntry } from "../visuals/library.js";
 import type { Stage } from "./index.js";
 import { languageRule } from "./language.js";
@@ -29,13 +34,15 @@ const DO = `- A "do" beat is one action in the browser. Its "text" is said aloud
 const DIAGRAMS = `For work that has nothing to click, such as server logic, data or infrastructure, set "visual" to a mermaid diagram of how it works with a one-line caption, and explain it with say beats. Otherwise set the visual kind to "none" with empty strings. Leave "template" as an empty string.`;
 
 function animated(templates: CatalogEntry[]): string {
-  return `For work that has nothing to click, such as server logic, a limit or a check, stored data, or how a request travels through the system, RECAPP plays an animated visual. Give every point whose subject cannot be seen on a page a visual, and no other point, at most ${MAX_VISUALS} in the show: put the name of a template from this list in "template".
+  return `RECAPP plays an animated visual for what has nothing to click, such as server logic, an algorithm, a limit or a check, stored data, numbers before and after, or how a request travels through the system. A visual is the default: every point that has no "do" beats gets one, unless it is a pure transition of one short sentence. A point with "do" beats keeps the page, and gets a visual beside it only where the logic behind the page is what the point is about. At most ${maxVisuals()} in the show. Put the name of a template from this list in "template":
 
 <templates>
 ${templateList(templates)}
 </templates>
 
-You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats, each with a short sentence said while it plays. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on every other point. For other work that has nothing to click and no template fits, also set "visual" to a mermaid diagram; otherwise set the visual kind to "none" with empty strings.`;
+One point tells one mechanism, so that its picture can show that mechanism: when a part of the story has several, such as several fixes or several causes, make each its own point with its own visual, and end with a short summary point if it helps. Pick the template that can show the thing itself: for an algorithm the state it keeps as it runs, for numbers the numbers on an axis or in cells. When none of them can, pick the closest one: a picture that shows part of it is always better than none.
+
+You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats, each with a short sentence said while it plays. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on a point without a visual, and set its visual kind to "none" with empty strings.`;
 }
 
 function screen(mode: ShowMode, run: Run | null | undefined, templates: CatalogEntry[]): string {
@@ -94,14 +101,27 @@ export function writtenShow(answer: ShowAnswer): Presentation {
 
 export const CHANGES_SHOW = "This show covers only the changes in the brief, which they asked for while watching an earlier recap. Open the product where each change can be seen and show it as it is now. Do not go through the rest of the thread again.";
 
-export function prompt(language: string | null, run: Run | null | undefined, changesOnly = false, templates: CatalogEntry[] = []): string {
+export const FOCUS_SHOW =
+  "This show covers only what the brief covers: the part of the thread they asked to see, not the whole of it. Show that and nothing else, and do not go through the rest of the thread.";
+
+export const PR_SHOW =
+  "This show covers only the pull request in the brief. Show what it changes, as it behaves with the pull request's code, and do not go through the rest of the thread.";
+
+export function scopeShow(scope: RecapScope | null | undefined): string {
+  if (!scope) return "";
+  if (scope.kind === "changes") return CHANGES_SHOW;
+  return scope.pr ? PR_SHOW : FOCUS_SHOW;
+}
+
+export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = [], figures: FigureHint[] = []): string {
+  const narrowed = scopeShow(scope);
   const mode = showMode(run);
   const intro =
     mode === "diagrams"
       ? "RECAPP will play it to the person like a video with your voice over it: you talk, and diagrams change on screen in front of them."
       : "RECAPP will play it to the person like a video with your voice over it: you talk, a real browser does what you say, and the screen changes in front of them.";
   const opening = mode === "browser" ? "Open with where things stand, with the product already on screen: what works and what does not." : "Open with where things stand: what works and what does not.";
-  return `Now prepare the show. ${intro} They can stop you at any point to ask a question.${changesOnly ? `\n\n${CHANGES_SHOW}` : ""}
+  return `Now prepare the show. ${intro} They can stop you at any point to ask a question.${narrowed ? `\n\n${narrowed}` : ""}
 
 Split it into points, the few places worth stopping at. Each point is a list of beats in the order they happen:
 
@@ -116,9 +136,11 @@ How to tell it:
 - ${opening}
 - Then show each thing they asked for, as it behaves now. In "relatesTo", give the numbers of their messages that the point answers.
 - Show what was decided without them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".
-- Keep it short: three to seven points, and no beat that does not earn its place. Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
+- Keep it short: three to seven points, or up to ten when a part of the story is split into one point per mechanism, and no beat that does not earn its place. Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
 
-${languageRule(language)}`;
+${languageRule(language)}
+
+${figureRequestRule(figures)}`;
 }
 
 export const script: Stage = {
@@ -130,7 +152,8 @@ export const script: Stage = {
     await context.note("The copy is writing the show");
     const library = await openLibrary().catch(() => null);
     const templates = library?.templates ?? [];
-    const answer = await adapter.ask<ShowAnswer>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope?.kind === "changes", templates), SHOW_SCHEMA, {
+    const figures = await indexSummary(figureRequestsDir());
+    const answer = await adapter.ask<ShowAnswer>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope ?? null, templates, figures), SHOW_SCHEMA, {
       copyId: recap.copyId,
       model: recap.options.model ?? undefined,
       signal: context.signal,
@@ -143,6 +166,8 @@ export const script: Stage = {
     const removed = dropped > 0 ? `, ${dropped} browser steps left out because there is nothing to open` : "";
     const asked = show.points.filter((point) => point.template !== "").length;
     const visuals = asked > 0 ? `, ${asked === 1 ? "1 point asks" : `${asked} points ask`} for a visual` : "";
-    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(answer.durationMs / 1000)} s${removed}${visuals}`);
+    const requested = await recordFigureRequests(requestsOf(answer.data), recap.id, (context.runtime.figures ??= new Set()));
+    const figureNote = requested === "" ? "" : `, ${requested}`;
+    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(answer.durationMs / 1000)} s${removed}${visuals}${figureNote}`);
   },
 };

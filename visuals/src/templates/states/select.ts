@@ -45,17 +45,17 @@ function stateFacts(model: StatesModel, id: string, at: SelectionAt, state: Stat
   const start = model.scene.start === id;
   const final = model.isFinal(id);
   const current = state.lasting.at === id;
-  const head: string[] = [];
-  if (start) head.push("Start state.");
-  if (final) head.push("Final state.");
-  if (current) head.push(tokenSentence(model.scene.item, state.lasting.tag));
+  const inline: string[] = [];
+  if (start) inline.push("Start state.");
+  if (final) inline.push("Final state.");
+  if (current) inline.push(tokenSentence(model.scene.item, state.lasting.tag));
   return {
     type: "state",
     noun: "State",
     ...definitionOf(model, id),
     extra: { final, start, current, tag: current ? state.lasting.tag : null },
     relations,
-    head,
+    inline,
   };
 }
 
@@ -74,7 +74,7 @@ function transitionFacts(model: StatesModel, id: string, at: SelectionAt, state:
     extra: { from: def.from, to: def.to, taken },
     relations,
     told: ["from", "to"],
-    head: taken ? ["Taken at this step."] : [],
+    inline: taken ? ["Taken at this step."] : [],
     sentences: ends.length > 0 ? [ends] : [],
   };
 }

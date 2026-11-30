@@ -96,7 +96,9 @@ export interface Cover {
 export type Shape =
   | { id: string; form: "body"; rect: Rect; radius: number; outline?: Outline }
   | { id: string; form: "line"; points: readonly Spot[]; areas: readonly Rect[] }
-  | { id: string; form: "inset"; rect: Rect };
+  | { id: string; form: "inset"; rect: Rect; halo?: boolean };
+
+export type CalloutSide = "left" | "right";
 
 export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   readonly element: SVGGElement;
@@ -110,6 +112,7 @@ export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   shapes?(at: ViewAt<F>): Shape[];
   back?(at: ViewAt<F>): Spot | null;
   covers?(): readonly Cover[];
+  calloutSide?(id: string): CalloutSide | null;
   destroy(): void;
 }
 

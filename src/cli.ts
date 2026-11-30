@@ -6,14 +6,17 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { agentNames, detectSession } from "./agents/index.js";
 import type { SessionRef } from "./agents/types.js";
-import { daemonPort, recappHome, VERSION } from "./config.js";
+import { daemonPort, figureRequestsDir, recappHome, VERSION } from "./config.js";
+import { focusScope, scopeLabel } from "./pr.js";
 import { resetAllowed, withoutSessionVars } from "./env.js";
 
 const USAGE = `RECAPP ${VERSION}
 
 Usage:
-  recapp start [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset]
+  recapp start [--focus <text>] [--session <id>] [--agent <name>] [--cwd <dir>] [--model <model>] [--language <language>] [--reset]
       Prepare a recap of an agent thread. Run it from inside the thread, or pass --session.
+      --focus narrows the recap to part of the thread, in the person's words. When the text holds a GitHub pull request link,
+      the recap covers that pull request, read with the GitHub CLI (gh), and the product is started from its code.
       --reset lets RECAPP run the project's own data reset command before it shows the product.
   recapp install [--project] [--cwd <dir>]
       Put the /recapp skill where Claude Code finds it: your skills folder, or with --project the project's .claude/skills.
@@ -23,6 +26,8 @@ Usage:
       List recaps and where they stand.
   recapp narrate <recap id>
       Add or redo the spoken narration of a recap that is ready, and rebuild its timeline.
+  recapp figures [--export <dir>]
+      List the figures the model asked the library for, most requested first. With --export, copy them (md, json and index.json) into <dir>.
   recapp serve
       Run the RECAPP process in the foreground.
   recapp stop
@@ -30,7 +35,7 @@ Usage:
 
 Environment:
   RECAPP_PORT (default 4821), RECAPP_HOST (default 127.0.0.1), RECAPP_HOME (default ~/.recapp),
-  RECAPP_ALLOW_RESET=1 (the same as --reset), RECAPP_VOICE (off or fake), ELEVENLABS_API_KEY`;
+  RECAPP_FIGURE_REQUESTS_DIR (default $RECAPP_HOME/figure-requests), RECAPP_ALLOW_RESET=1 (the same as --reset), RECAPP_VOICE (off or fake), ELEVENLABS_API_KEY`;
 
 function localUrl(path: string): string {
   return `http://127.0.0.1:${daemonPort()}${path}`;
@@ -77,6 +82,7 @@ async function start(args: string[]): Promise<void> {
   const { values } = parseArgs({
     args,
     options: {
+      focus: { type: "string" },
       session: { type: "string" },
       agent: { type: "string" },
       cwd: { type: "string" },
@@ -95,15 +101,17 @@ async function start(args: string[]): Promise<void> {
       `RECAPP could not tell which thread to recap. Run it from inside an agent thread, or pass --session <id>.\nSupported agents: ${agentNames().join(", ")}`,
     );
   }
+  const scope = await focusScope(values.focus ?? "", cwd).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
   await ensureProcess();
   const response = await fetch(localUrl("/api/recaps"), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ session, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null, reset: resetAllowed(values.reset, process.env) }),
+    body: JSON.stringify({ session, scope, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null, reset: resetAllowed(values.reset, process.env) }),
   });
   const body = (await response.json()) as { url?: string; error?: string };
   if (!response.ok || !body.url) fail(`RECAPP could not start the recap: ${body.error ?? response.statusText}`);
-  console.log(`RECAPP is preparing a recap of this thread.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
+  const label = scopeLabel(scope);
+  console.log(`RECAPP is preparing a recap of ${label ? `this thread, narrowed to ${label}` : "this thread"}.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
 }
 
 async function skill(args: string[], remove: boolean): Promise<void> {
@@ -189,6 +197,22 @@ async function narrate(args: string[]): Promise<void> {
   console.log(`${body.note ?? "Narrated"}.\nThe show now lasts ${Math.round((body.duration ?? 0) / 1000)} s.`);
 }
 
+async function figures(args: string[]): Promise<void> {
+  const { values } = parseArgs({ args, options: { export: { type: "string" } } });
+  const { figureLines, readIndex } = await import("./figures/figure-index.js");
+  const { exportFigures } = await import("./figures/store.js");
+  const dir = figureRequestsDir();
+  if (values.export !== undefined) {
+    const target = resolve(values.export);
+    const copied = await exportFigures(dir, target);
+    if (copied.length === 0) fail(`There are no figure requests in ${dir} to export.`);
+    console.log(`Copied ${copied.length} files from ${dir} to ${target}.`);
+    return;
+  }
+  const lines = figureLines(await readIndex(dir));
+  console.log(lines.length === 0 ? `No figure requests yet in ${dir}.` : lines.join("\n"));
+}
+
 async function stop(): Promise<void> {
   if (!(await healthy())) {
     console.log("RECAPP is not running.");
@@ -206,6 +230,7 @@ const commands: Record<string, () => Promise<void>> = {
   uninstall: () => skill(rest, true),
   status,
   narrate: () => narrate(rest),
+  figures: () => figures(rest),
   serve: () => import("./daemon.js").then((module) => module.serve()),
   stop,
   mcp: () => import("./ask/mcp.js").then((module) => module.serveMcp()),

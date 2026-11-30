@@ -63,6 +63,16 @@ describe("states: the size at \"all\" (section 7.4), with the runtime's padding 
     expect(callout.width - estimate.width).toBeCloseTo(16.6, 6);
   });
 
+  it("the estimate handed to the budget is rounded to two decimals, half away from zero (SPEC 3.9)", () => {
+    for (const name of ["states-order-payment", "states-live-socket"]) {
+      const value = scene(example(name));
+      const raw = estimateStates(value);
+      const size = estimateStatesSize(value);
+      expect(size.width, name).toBe(Math.round(raw.pictureWidth * 100) / 100);
+      expect(size.height, name).toBe(Math.round(raw.pictureHeight * 100) / 100);
+    }
+  });
+
   it("the warning's advice follows the direction", () => {
     const right = estimateStatesSize(scene(example("states-order-payment")));
     expect(right.narrower).toMatch(/use "direction": "down" for a long life/);

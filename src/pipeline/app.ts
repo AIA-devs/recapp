@@ -1,6 +1,14 @@
 import { join } from "node:path";
 import { freePort, planLaunch, runReset, startApp } from "../app.js";
+import { productDir } from "../recap.js";
+import { checkoutPullRequest, type Checkout } from "../worktree.js";
 import type { Stage } from "./index.js";
+
+export function checkoutNote(number: number, checkout: Checkout): string {
+  const where = `${checkout.reused ? "Using the folder that already holds" : "Put"} pull request #${number}${checkout.reused ? "" : " into a folder of its own"}: ${checkout.dir}`;
+  const linked = checkout.linked.length > 0 ? `, with ${checkout.linked.join(", ")} linked in from the project folder` : "";
+  return `${where}${linked}${checkout.warning ? `. ${checkout.warning}` : ""}`;
+}
 
 export function resetNote(reset: string, allowed: boolean): string {
   if (reset === "") return "";
@@ -20,20 +28,29 @@ export const app: Stage = {
     }
     const run = recap.brief?.run;
     if (!run || run.url === "") throw new Error("The recap does not say where the product runs, so the browser steps cannot be shown");
+    const pr = recap.scope?.kind === "focus" ? recap.scope.pr : null;
+    if (pr) {
+      await context.note(`Putting pull request #${pr.number} into a folder of its own, to start the product from its code`);
+      const checkout = await (context.checkout ?? checkoutPullRequest)(pr, recap.session.cwd, join(runtime.dir, `pr-${pr.number}`));
+      recap.workdir = checkout.dir;
+      await context.note(checkoutNote(pr.number, checkout));
+    }
+    const cwd = productDir(recap);
     const reset = (run.reset ?? "").trim();
     const allowed = recap.options.reset === true;
     if (reset !== "" && allowed) {
       await context.note(`Resetting the product's data: ${reset}`);
-      await runReset(reset, recap.session.cwd, join(runtime.dir, "app.log"));
+      await runReset(reset, cwd, join(runtime.dir, "app.log"));
     }
     const plan = planLaunch({ start: run.start, url: run.url, portEnv: run.portEnv ?? "" }, run.portEnv ? await freePort() : null);
     const port = plan.port === null ? "" : ` with ${plan.portEnv}=${plan.port}`;
     await context.note(`Starting the product${port}: ${plan.command}`);
-    runtime.app = await startApp(plan, recap.session.cwd, join(runtime.dir, "app.log"));
+    runtime.app = await startApp(plan, cwd, join(runtime.dir, "app.log"));
     recap.product = { command: plan.command, url: plan.url, portEnv: plan.portEnv, port: plan.port, ownerChecked: runtime.app.ownerChecked };
+    const from = pr ? ` from pull request #${pr.number}` : "";
     const started = runtime.app.ownerChecked
-      ? `Started at ${plan.url}`
-      : `Started at ${plan.url}, but RECAPP could not check that the process answering there is the one it started`;
+      ? `Started${from} at ${plan.url}`
+      : `Started${from} at ${plan.url}, but RECAPP could not check that the process answering there is the one it started`;
     await context.note(started + resetNote(reset, allowed));
   },
 };

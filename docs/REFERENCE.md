@@ -27,6 +27,14 @@ To recap a thread:
 4. The page shows the product first, in a window with a bar on top: the recapp mark, the project and the recap's title, the path of the page on screen, and a button that opens the side panel. Under the window is the player bar: at the left the recapp agent (a sphere of dots and a word for what it does: Speaking, Listening, Hearing you, Thinking, Answering, Idle and so on), in the middle the one line of subtitles, at the right the microphone; below them the current point with the time, a timeline cut into the points of the show, the buttons to go a point back, to play or pause and to go a point on, and the sound control. The window and the bar take the width the window's height allows, up to 1180 px. The side panel button opens a column of 380 px at the right with two tabs, Ask and Changes, and the show goes on while it is open: the panel slides in as the window narrows to make room for it, in one motion. In a window narrower than about 1100 px the panel lies over the page, and at phone width it covers it. The Ask tab holds the microphone settings, every question and answer and a field to type one; the Changes tab holds what you asked to be different. When the show ends, a card over the window says so, with its length and a summary of the brief, and offers to replay it.
 5. You can talk to it. With a voice set up, the microphone listens: just ask, the show pauses the moment you start, and the answer is spoken and shown where the captions are (see [Talking to the recap](#talking-to-the-recap)).
 
+Anything written after `/recapp` narrows the recap, and the skill passes it word for word as `recapp start --focus '<text>'`:
+
+- Nothing: the whole thread.
+- Words, such as `/recapp only the microphone popover`: the brief, the show and its questions cover only that part of the thread, and the rest is left out even where it was done. The page shows "Focus: …" under its heading while it is prepared, and the list of recaps shows it too.
+- A GitHub pull request link, such as `/recapp https://github.com/you/app/pull/12 make a recap for this PR`: `recapp start` reads the pull request with `gh pr view` and `gh pr diff` (the GitHub CLI has to be installed and signed in, or `recapp start` stops and says so) and the recap covers only what the pull request changes, with the thread as the context for why. The copy gets the title, description, changed files and diff, up to 60,000 characters of it. Saying "this PR" without the link works when the thread opened or worked on the pull request: the agent puts its link in. When the show needs the product in a browser, the app stage puts the pull request into a folder of its own, a git worktree at the pull request's commit in `pr-<number>` inside the recap's folder in `~/.recapp/recaps`, fetching `pull/<number>/head` first when the commit is not there yet. Folders git does not hold, `node_modules` (at the top and one folder down), `.venv`, `venv`, `vendor` and the `.env` files, are linked in from the project folder; when the pull request changes a lockfile or manifest, the stage note says that the linked dependencies may not match it. The product, its data reset and the live page all run from that folder, and your own checkout is not touched. Removing a recap's folder leaves the worktree registered in the project's git until `git worktree prune`.
+
+For a focused recap or a pull request, work that has nothing to see in the product's pages, such as logic, a data pipeline or an algorithm, is explained with diagrams and the product is not started.
+
 Your thread is not changed: RECAPP works on a copy of it. Recaps stay in `~/.recapp`, and `recapp status` lists them.
 
 ## How it works
@@ -50,9 +58,10 @@ What is being built next, and in what order, is in [docs/PLAN.md](PLAN.md).
 | --- | --- |
 | `recapp install` | Put the `/recapp` skill where Claude Code finds it. `--project` puts it in the current project only. |
 | `recapp uninstall` | Remove the skill again. |
-| `recapp start` | Prepare a recap of the thread it is run from. `--session <id>` picks another thread, `--model` and `--language` set how the brief is written. `--reset` lets RECAPP run the project's own data reset command before it shows the product. |
+| `recapp start` | Prepare a recap of the thread it is run from. `--focus <text>` narrows it to part of the thread or, with a pull request link in the text, to that pull request (see [Install and use](#install-and-use)). `--session <id>` picks another thread, `--model` and `--language` set how the brief is written. `--reset` lets RECAPP run the project's own data reset command before it shows the product. |
 | `recapp status` | List recaps and where they stand. |
 | `recapp narrate <id>` | Add or redo the spoken narration of a recap prepared earlier, in the voice chosen now, and rebuild its timeline. Nothing else in the recap changes. |
+| `recapp figures` | List the figure requests collected while recaps were prepared, most requested first, with the last time each was seen and the templates drawn instead. `--export <dir>` copies the folder (`<slug>.md`, `<slug>.json` and `index.json`) into `<dir>` to send to the visuals library. |
 | `recapp serve` | Run the RECAPP process in the foreground. |
 | `recapp stop` | Stop the RECAPP process. |
 
@@ -63,6 +72,7 @@ What is being built next, and in what order, is in [docs/PLAN.md](PLAN.md).
 | `RECAPP_PORT` | `4821` | Port of the local process. |
 | `RECAPP_HOST` | `127.0.0.1` | Address it listens on. Starting recaps and stopping the process are accepted from the same machine only. |
 | `RECAPP_HOME` | `~/.recapp` | Where recaps and the log are kept. |
+| `RECAPP_FIGURE_REQUESTS_DIR` | `$RECAPP_HOME/figure-requests` | Where figure requests are kept: when the best template loses something the narration relies on, the copy may describe the missing figure in the same call that writes the show or fills a visual (at most 5 a recap, no extra call), and RECAPP keeps one `<slug>.md` and `<slug>.json` for each figure, with a "Seen in" entry for every recap that asked, and an `index.json`. A request never changes how a visual is drawn, and one that cannot be saved only shows in the stage note. |
 | `RECAPP_MODEL` | the agent's default | Model the copy of the thread runs on. |
 | `RECAPP_ALLOW_RESET` | not set | Set to `1` where `recapp start` is run to allow the data reset for that recap, the same as `--reset`. The local process itself never reads it. |
 | `RECAPP_LIVE_IDLE_MS` | `600000` | How long the live page of a recap may go unused before its product, its proxy and any page RECAPP opened for the copy are stopped. |

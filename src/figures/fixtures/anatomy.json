@@ -1,0 +1,66 @@
+{
+  "slug": "anatomy",
+  "name": "Anatomy of one composite object with a computed total and a decision",
+  "summary": "Open one object and show its parts side by side, each with a value and a status, the formula that combines them into a total, and the decision taken from that total.",
+  "whatItShows": "A card or a split shape for one object (here: a pool) with its parts (here: token A side and token B side). Each part shows a quantity, a unit price and a value, and a status (priced, unpriced, uncertain, failed). Below, the combination rule (here: liquidity = sum of priced sides) is evaluated, and a decision box shows the outcome against a threshold (here: written / not written, keeps stored value). The previous stored value is shown next to the new one. A counterfactual outcome can be drawn as a ghost (dashed) and removed. Designed to be opened from an edge or node of `graph-walk` or `flow`.",
+  "dataSketch": {
+    "title": "Pool 0xab…12 (V3, 0.05%)",
+    "parts": [
+      {
+        "id": "a",
+        "label": "WBNB side",
+        "amount": "1,204",
+        "price": "$612",
+        "value": "$737k",
+        "status": "priced"
+      },
+      {
+        "id": "b",
+        "label": "X side",
+        "amount": "3.1M",
+        "price": "?",
+        "status": "uncertain"
+      }
+    ],
+    "rule": "liquidity = Σ priced sides",
+    "stored": "$1.48M",
+    "threshold": {
+      "label": "floor",
+      "value": "$50"
+    },
+    "decision": {
+      "label": "skip write, keep stored",
+      "tone": "ok"
+    },
+    "illustrative": true
+  },
+  "steps": [
+    "reveal <part>",
+    "set <part> status/value",
+    "evaluate rule (shows substituted values)",
+    "decide <decision>",
+    "ghost <outcome> / clear ghost"
+  ],
+  "whyNotExisting": [
+    {
+      "template": "table",
+      "missing": "a row cannot show a rule evaluated over its cells and a decision; no opening from a graph edge"
+    },
+    {
+      "template": "flow",
+      "missing": "node 'inside' holds nodes and edges, not quantities and a formula"
+    }
+  ],
+  "fallbackUsed": "flow",
+  "lostByFallback": "'Those pools skip the write and keep the liquidity they had' is a box label instead of the arithmetic that leads to it.",
+  "example": {
+    "recap": "5fb53d0b",
+    "narration": "Here's the rule for any pool whose value depends on one of those tokens. Those pools skip the write and keep the liquidity they had. Without that rule, one failed read would write thousands of real pools down to zero.",
+    "point": 1,
+    "beats": [
+      6,
+      8
+    ]
+  },
+  "priority": 1
+}

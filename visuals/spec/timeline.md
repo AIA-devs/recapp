@@ -1,6 +1,6 @@
 # Template `timeline`
 
-Template file for `visuals/SPEC.md` version 0.19, written under SPEC 3.10. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/timeline-parallel-requests.json`, `visuals/examples/timeline-nightly-jobs.json`.
+Template file for `visuals/SPEC.md` version 0.19, written under SPEC 3.10; its size estimate (section 7) and its section 15 follow version 0.33. It extends the common rules only in the ways SPEC 3.10 allows, and states each one. "3.4", "3.10 point 7", "SPEC section 13" and so on are parts of SPEC; a bare "section 7" is a section of this file. Examples: `visuals/examples/timeline-parallel-requests.json`, `visuals/examples/timeline-nightly-jobs.json`.
 
 ## 1. What it is for
 
@@ -134,7 +134,8 @@ References follow 3.6 unchanged. `times` may name spans and events that are not 
 
 ## 7. Layout (SPEC 3.7)
 
-- **The axis** runs left to right along the top of the picture, above every lane, and its ticks draw faint guides down through all lanes. Its length L in the layout is at least 60 label sizes, the same for every scene, so a time t sits at x = t / A × L. The layout may make the axis longer when the container is wider, in proportion, than the picture with the axis at 60 label sizes (3.7), which spreads the texts of the lanes over fewer lines; it is never shorter.
+- **The axis** runs left to right along the top of the picture, above every lane, and its ticks draw faint guides down through all lanes. Its length L in the layout is 60 label sizes, the same for every scene, so a time t sits at x = t / A × L. The layout may make the axis longer when the container is wider, in proportion, than the picture with the axis at 60 label sizes (3.7), which spreads the texts of the lanes over fewer lines.
+- **The axis in a narrow container.** When the container is narrower, in proportion, than the picture with the axis at 60 label sizes, the axis may be shorter (3.7). Its length is the one whose picture comes closest to the shape of the container, but never less than the larger of 24 label sizes and (A / d) × (the widest tick label + 1 label size), so that tick labels never touch. When the container is taller than it is wide, there is no label column: each lane takes one more text line at the top of its row, above its other text lines, for its label, its badge and its sublabel, starting at the start of the axis. The text lines of the lanes are assigned again for that length, by the rule of "Text lines never overlap". The size estimate below stays the one with the axis at 60 label sizes and a label column.
 - **Range.** Let M be the largest of: the `end` of every span and the `time` of every event at every step, step −1 included, hidden ones included, and every number given to `now`. M must be greater than 0. The tick step d is the smallest allowed step such that d ≥ M / 8. The allowed steps depend on `unit`:
 
   | Unit | Allowed steps |
@@ -145,20 +146,22 @@ References follow 3.6 unchanged. `times` may name spans and events that are not 
 
   The axis ends at A = ⌈M / d⌉ × d. M / d is computed on the decimal values, so a time that is a multiple of d counts as one: M = 0.14 with d = 0.02 gives A = 0.14. Ticks stand at i × d for i = 0 … A / d. The axis never changes between steps. Example: M = 330 with `"min"` gives d = 60 and A = 360.
 - **Tick labels** follow section 10.
-- **Lanes** are rows, top to bottom in `lanes` order. A label column left of the axis holds each lane's label and sublabel; it is as wide as the longest of them over all steps. A group draws a frame around its lanes, with its label on a header line at the top of the frame.
+- **Lanes** are rows, top to bottom in `lanes` order. When the scene has a global event, one label size is left free between the axis and the first lane or frame, for the lower half of the global diamonds and their glyphs. A label column left of the axis holds each lane's label and sublabel; it is as wide as the longest of them over all steps. A group draws a frame around its lanes, with its label on a header line at the top of the frame.
 - **Spans** are bars in their lane's row, from `start` to `end`. A span narrower than 4 px at some step is drawn 4 px wide, starting at `start`.
-- **Span text.** Each span has one line of text: its `label`, then its duration (section 10) in the middle tone, for example `orders  300 ms`. The text sits above the bar, centred on the bar's midpoint, as a line's label sits beside its midpoint (SPEC section 13).
+- **Span text.** Each span has one line of text: its `label`, then its duration (section 10) in the middle tone, for example `orders  300 ms`. The text sits above the bar, centred on the bar's midpoint, as a line's label sits beside its midpoint (SPEC section 13). A text that would reach into the label column or past the right edge of the picture moves inward just enough; it still covers the bar's midpoint.
 - **Events.** An event with a lane is a diamond on the centre line of its lane at its `time`, drawn over the bars, with its label above it, centred. A global event is a diamond on the axis at its `time`, with its label above the axis and a thin guide line down through every lane.
+- **Lines down through the lanes.** The tick guides, the guide line of a global event and the now line run down to the bottom of the last lane drawn at the step. The part that crosses the frame of a group appears and disappears with the group, so no line runs into the room of a hidden group.
 - **Text lines never overlap.** Every lane reserves, above its bars, as many text lines as its span texts and event labels need. They are assigned once for each length of the axis: take the texts in order of their leftmost position over all steps, ties in `spans` order and then `events` order; give each the first line where it overlaps no text already placed. The extent of a text runs from the leftmost to the rightmost place it takes over all steps, with the longest label, duration and badge it ever has, so it also covers the places a text passes while a `time` action moves it. Global event labels share lines above the axis by the same rule.
 - **Reserved from step −1.** Every span, event and group, hidden ones included, the text lines, and the now line's tab above the axis, as wide as the longest text it shows, at rest or while it moves.
 - **What never moves.** The axis, the lanes, the label column, the groups and the text lines. Bars and diamonds move only through `times`, and the now line only through `now`.
-- **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: a character 0.55; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the axis 60.
-  - The label column is 0.55 × the characters of the longest of every lane's label followed by a space and its longest badge, and every lane's sublabel, at their longest over all steps, + 2.4 wide.
-  - The width is 2.4 + the label column + 1.2 + 60.
-  - A lane has as many text lines as the rule of "Text lines never overlap" gives on an axis 60 long, with a time t at t / A × 60 and every text 0.55 × its characters + 1.2 wide: a span's text is its label, two spaces, its duration with its unit and, when it has a badge at some step, a space and its longest badge; an event's text is its label. Labels and badges count at their longest over all steps, and each text's extent covers all its places, as that rule says. A lane is 1.3 × its lines + 1.6 + 1.2 tall.
+- **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: text measured as SPEC 3.9 says ("Text in an estimate"), Text(s) in the UI font; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the axis 60.
+  - The label column is the widest Text of every lane's label followed by a space and its longest badge, and of every lane's sublabel, at their longest over all steps, + 2.4 wide.
+  - The width is 2.4 + the label column + 1.2 + 60 + 6.2.
+  - A lane has as many text lines as the rule of "Text lines never overlap" gives on an axis 60 long, with a time t at t / A × 60 and every text Text(it) + 1.2 wide: a span's text is its label, two spaces, its duration with its unit and, when it has a badge at some step, a space and its longest badge; an event's text is its label. Labels and badges count at their longest over all steps, and each text's extent covers all its places, as that rule says. A lane is 1.3 × its lines + 1.6 + 1.2 tall.
   - A group adds 2.5 for its header.
-  - Above the axis there are 1.3 for the tick labels, 1.6 more when some step sets `now`, and 1.3 for each line that the same rule gives the labels of global events.
-  - The height is 2.4 + what lies above the axis + the lanes + the groups.
+  - Above the axis there are 1.3 for the tick labels, 1.6 more when some step sets `now`, and 1.3 for each line that the same rule gives the labels of global events. When the scene has a global event, 1 more for the room under the axis.
+  - The height is 2.4 + what lies above the axis + the lanes + the groups + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says.
+  - The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720. The estimate is compared with the size budget as SPEC 3.9 says: `timeline-parallel-requests.json` is about 82.7 × 33.2 and `timeline-nightly-jobs.json` about 80.1 × 45.1, each with 2.9 for its step titles.
 
   A scene within the recommended limits of section 11 stays readable because the axis takes a fixed share of the width and every lane takes a few text lines; it is the number of lanes and of spans in a lane, and the length of their labels, that the estimate counts.
 - **The camera's place of a span or an event** (SPEC 3.4) is one box for the whole scene: the smallest box that holds every place it and its text take at any step. A camera list therefore fits the same region at every step, `times` never changes it, and no bar or diamond it names is cut at any step.
@@ -272,7 +275,7 @@ Tones are mixed from the four colours of SPEC section 13. "Light" below means th
 | Span | A bar with rounded ends and a light fill. A bar is neither a body nor a line of SPEC section 13; its facts sit as follows. The outline carries the mark, ink when there is none. The span text above the bar works like the label of a line: the mark glyph just before the label, the badge after the duration. The status glyph sits centred on the bar's midpoint and may overhang a short bar. Error also hatches the bar; off draws it without fill and its label in the middle tone. Selection, hover, keyboard focus and pointing are drawn inset, inside the bar; on a bar narrower than 12 px they are drawn outside it, as for a body. A pulse is an ink ring that grows from the bar and fades |
 | Pending part | While the now line stands on the picture, the part of a bar after it has the faint fill instead of the light one. The hatch of `error` is drawn over both parts. An `off` bar has no fill on either part, so its progress shows only where the now line crosses it; its slash and middle-tone label tell it from a pending part. An event's diamond follows the same rules |
 | Event | A diamond, 14 px, with the light fill, or the faint fill while it is pending, so that the hatch of `error` shows on it as on a bar. The diamond is a body: mark on its outline, mark glyph on the bottom-left of its box, status glyph on the top-left, selection and rings outside. Its label sits above it. A global event's guide line is thin and solid, and stays in the middle tone whatever the event's mark; the mark is on the diamond |
-| Now line | A solid accent line 2 px wide from the axis to the bottom of the last lane, with an accent tab on the axis that shows its time (section 10). Never dimmed. Not an object |
+| Now line | A solid accent line 2 px wide from the axis to the bottom of the last lane drawn (section 7, "Lines down through the lanes"), with an accent tab on the axis that shows its time (section 10). The tab stays inside the picture: near an end of the axis it moves inward and keeps the line under it. Never dimmed. Not an object |
 | Axis | Tick labels in the middle tone, guides fainter than the lane rules. Not an object |
 
 Fonts: lane labels and span labels in the system UI font; durations, tick labels and the tab in the monospace font.
@@ -363,3 +366,292 @@ T0 = 0: the camera list is the same as at steps[4]. Nothing appears: T1 = 0. Thr
 | `pulse:a-report-run` (waits for `now`) | a-report-run | 1200 | 300 | 1500 |
 
 `minMs` = 1500. At t = 600 the line is at 240 + 15 × e(0.5) = 247.5 min, which its tab writes `05:07:30`, while the bars are at u = 0.75 of their moves, e(0.75) = 0.8708: `a-report-run` then ends at 240 + 15 × 0.8708 = 253.06 min, after the line, so it is drawn running at that moment and done from 1200 on.
+
+## 15. Extension: carried state
+
+**Not part of the accepted contract of sections 1 to 14, and built after it.** This section adds to the template under SPEC 3.10 and changes nothing that sections 1 to 14 say about a scene that uses none of its fields: such a scene is exactly the template of those sections. Until this section is built, the build refuses its fields as unknown (SPEC section 4). Asked for as `pass-timeline`, figure request A.5 of `docs/tasks/figures.md` (branch `figures`). Examples: `visuals/examples/extensions/timeline-carried-failures.json`, `visuals/examples/extensions/timeline-import-backlog.json`, kept out of `visuals/examples/` so that the base build's tests do not read them; they move there when this section is built.
+
+### 15.1 An extension, not a new template
+
+SPEC 3.10 lets a template add object types, lines, step fields, action kinds and their rules in its own file, and does not tie that to the template's first version. Every addition below is one of those kinds and is stated as such (15.15). None changes a common rule, the step as a state, the default schedule, the four colours, or what sections 1 to 14 promise. A separate template would repeat the axis, the lanes, spans, events, the now line, the tick rule and the size estimate word for word, and a model would have to choose between two templates for one picture. So the figure request's `pass-timeline` is this section, not a template name.
+
+### 15.2 What it is for
+
+Work that runs again and again on a time axis, and a state handed from one run to the next: a full pass that saves a list and the short passes that start from it, an hourly job that carries its backlog, a retry list that grows. Lanes can hold **recurring runs**, generated from a period instead of written one by one; a **state lane** draws the size of a carried set over time as a band whose height changes; **carries** are arrows from the run that hands the state on to the run that starts from it; **counters** are numbers the narration says, beside the axis. Before and after a fix are chapters on the same picture: `levels` gives the band its new shape.
+
+Common cases:
+
+- **The run that saves the state and the runs that read it**: a span for the full pass in one lane, recurring runs in the lane below, and a carry from the span to the first run after it.
+- **A failure that adds to the state**: an event at its time in the lane of the run that failed, and a level of the state lane at the same time whose `added` part is the new items.
+- **State carried too long, and the fix**: the levels of "Before" in the definition; in the chapter "After", `levels` replaces them, and the carry that should not exist is hidden or marked `removed`.
+- **A number said aloud** that is not a time: a counter, changed with `count` at the step that says it.
+
+### 15.3 Scene content
+
+```jsonc
+{
+  "template": "timeline",
+  "unit": "min",
+  "clock": "18:00",
+  "lanes": [
+    { "id": "full", "label": "Full sync" },
+    { "id": "inc", "label": "Incremental sync", "runs": { "every": 15, "length": 3, "from": 45, "until": 720 } },
+    { "id": "skip", "label": "Skip list", "sublabel": "reads to skip", "state": { "levels": [
+      { "time": 30, "value": 13 },
+      { "time": 273, "value": 17, "added": 4 },
+      { "time": 510, "value": 13 }
+    ] } }
+  ],
+  "spans": [ { "id": "full-a", "lane": "full", "label": "full sync", "start": 0, "end": 30 } ],
+  "carries": [ { "id": "save", "from": "full-a", "to": "inc#1" } ],
+  "counters": [ { "id": "skipped", "label": "reads skipped per sync", "value": 13 } ]
+}
+```
+
+**Lane fields** added to section 2, each optional, at most one of the two on a lane:
+
+| Field | Meaning |
+|---|---|
+| `runs` | `{ "every": p, "length": l, "from"?: t0, "until": t1 }`, numbers in `unit`: the lane holds a run every p from t0 (default 0) while a run's start is before t1, each l long. 0 < l ≤ p, 0 ≤ t0 < t1. A lane with `runs` holds no spans |
+| `state` | `{ "levels": level[] }`: the lane is a **state lane**. It holds no spans and no runs; it draws a band |
+
+**Run.** Run n of lane x, for n = 1, 2, …, is a derived object with the id `"<x>#<n>"`, such as `"inc#16"`, that starts at t0 + (n − 1) × p, ends l later, and exists while its start is before t1; the times are computed on the decimal values. It has no fields of its own and no label. A run is a span for every rule of sections 5 to 10 that names spans, except where this section says otherwise: it has a progress under the now line, counts for M and the axis, and a `set`, `mark` or `pulse` on it waits for the now line as section 8.3 says.
+
+**Level**: `{ "time": number, "value": number | null, "added"?: number }`. Times are at least 0 and strictly increasing within one lane. From a level's `time` to the next level's `time`, or to the end of the axis A, the state has `value`, of which the top `added` are new at that level (default 0, with 0 ≤ `added` ≤ `value`). `null` means no state: the band is not drawn there. Before the first level there is no state. The `time` of every level, of the definition and of every step's `levels`, counts for M as the `time` of an event does (section 7), so no level lies beyond the end of the axis.
+
+**Scene fields** added to section 2:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `carries` | no | Default `[]` |
+| `counters` | no | Default `[]` |
+
+**Carry**: the common fields of 3.2 with `label` optional, plus `from` and `to` (required): each the id of a span or a run. It says that the run `to` starts from the state that `from` handed on. At every step `from`'s `end` is at or before `to`'s `start`.
+
+**Counter**: the common fields of 3.2 plus `value` (required, a finite number) and `unit` (optional, text drawn after the number with one space, at most 12 characters).
+
+**Order of the scene** (for 3.8 and the selection): groups, lanes, spans, and each lane's runs in order of n, lanes in `lanes` order; then events, carries and counters, each in array order.
+
+### 15.4 Object types (SPEC 3.10 point 1)
+
+| | run | state lane | carry | counter |
+|---|---|---|---|---|
+| Fields | none of its own; derived | a lane of section 3 plus `state` | 3.2 plus `from`, `to` | 3.2 plus `value`, `unit` |
+| `label` | none; the selection label is `"<lane label> run <n>"` | required | optional; the selection label is `"<from label> → <to label>"` | required |
+| `hidden`, and named in `show` and `hide` | no: drawn while its lane is drawn | no, as every lane | yes | yes |
+| `set` patch keys | `status` with every value except `active` | `badge`, `label`, `sublabel` | `status` with only `idle`, `active`, `error`, `off`; `label` | `status`, `badge`, `label` |
+| `mark`, `focus`, `pulse`, `callout`, `camera` | yes; a callout sits above the bar | yes; at the label | yes; at its midpoint, or its label | yes; beside the body |
+| Tab order | after the spans of section 3, lane by lane | with the lanes | after the events | last |
+| Item `type` | `run` | `lane` | `carry` | `counter` |
+
+A run has no badge and no label: there is no room for text on a bar that recurs. A counter takes every status; `active` lights it while the narration says its number matters.
+
+### 15.5 Lines, containers, never dimmed (SPEC 3.10 points 2, 3, 5)
+
+- **Line.** A carry is a line (3.10 point 2) whose ends are its two spans or runs: it is drawn only when both are, focus rules 3 and 4 apply to it, it has an `appear` or `disappear` of its own when an end does, and it looks as lines look in SPEC section 13. Section 4's "Lines. None." holds for scenes without carries.
+- **Containers.** A lane holds its runs, as it holds its spans; they move with the `appear` or `disappear` of the lane's group. A state lane's band is part of the lane, not an object: selecting it selects the lane. Counters have no container.
+- **Never dimmed**: nothing beyond section 4.
+
+### 15.6 Step fields (SPEC 3.10 point 4)
+
+| Field | Kind | Type | Meaning | Initial value |
+|---|---|---|---|---|
+| `levels` | lasting | map state lane id → level[] \| `null` | Replace the levels of a state lane; `null` returns the lane to the levels of its definition | The levels of the definition |
+| `count` | lasting | map counter id → number \| `null` | Change a counter's number; `null` returns it to its `value` | The `value` of the definition |
+
+The fields of the template are applied in this order: `times`, `now`, `levels`, `count`; then the common `show`, `hide`, `set`, `mark`, `camera`. A level array of `levels` follows the rules of 15.3. `times` may not name a run: a run's times follow from its lane's `runs`.
+
+**A jump to step N** shows the levels and the counter numbers of step N, besides what section 5 says. Nothing in this section lasts one step only.
+
+### 15.7 Visibility and references (SPEC 3.5, 3.6, 3.10 point 9)
+
+- A run is drawn when its lane is drawn. A state lane is drawn as any lane.
+- A carry is drawn when it is not hidden and both its ends are drawn.
+- A counter is drawn when it is not hidden.
+
+References follow 3.6. `levels` and `count` may name objects that are not visible, like `set`. `show` and `hide` may not name runs; `focus`, `pulse`, `callout` and `camera` may name them wherever their lane is drawn.
+
+### 15.8 Layout (SPEC 3.7)
+
+Section 7 holds, with these additions.
+
+- **Runs** are bars in their lane's row, drawn as spans are, without span text: a lane with `runs` reserves text lines only for the labels of its events.
+- **A state lane** is a row with a band area 2.4 label sizes tall above its bottom rule, and text lines above it for its level labels and event labels. At a time τ with a value v the band rises from the bottom of the area to v / V × 2.4, where V is the largest value of any level of this lane at any step, the definition included; when V is 0 the band is a line along the bottom. The top `added` of the band is the **added part**. The band is a step shape: it changes height exactly at the times of its levels.
+- **Level labels.** At the time of each level whose `value` or `added` differs from the level before it, and at the first level, a text sits above the band, starting at that time: the value, and ` (+<added>)` when `added` is above 0, as `17 (+4)`. A level with `null` has no label. The texts of a state lane take lines by the rule of "Text lines never overlap" in section 7, with their places over all steps.
+- **Events** in a lane with runs sit on its centre line as section 7 says; in a state lane, on the bottom of the band area.
+- **A carry** in one lane is an arc below the bars, from the end of `from`'s bar to the start of `to`'s bar, with an arrowhead at `to`; a lane with such a carry reserves a carry strip 0.8 tall below its bars, and 1.3 more when one of them has a label, which sits beside the arc's lowest point. A carry between two lanes leaves the end of `from`'s bar, runs to the other lane's row in the gap between rows, and enters `to`'s bar at its start; its route is the builder's (SPEC 3.7). Carries are lines under text (SPEC section 13): drawn below every text, glyph and badge, with a halo of the paper tone round a text they pass under.
+- **Counters** stand in one row above the tick labels and the now line's tab, right-aligned with the end of the axis, in `counters` order. A counter is a body: its label on the first line in the middle tone, its number and unit under it at 1.4 times the label size.
+- **Reserved from step −1.** Every run, the band area and the level-label lines of every state lane, every carry strip and every counter, hidden ones included.
+- **The camera's place** of a run or a carry is one box for the scene, as section 7 says for spans; of a counter, its body.
+- **Size at `"all"`**, added to section 7 with its constants and a track of 0.8:
+  - a lane with `runs` is 1.3 × the lines of its event labels + 1.6 + 1.2 tall, with 0.8 for a carry strip and 1.3 for a carry label;
+  - a state lane is 1.3 × the lines of its level and event labels + 2.4 + 1.2 tall, a level label counting Text(it) + 1.2;
+  - a lane with spans and a carry between two of its spans adds 0.8, and 1.3 for a carry label;
+  - a counter is 2.4 + the wider of Text(its label and its longest badge) and 1.4 × Text(its longest number with its unit), the number being set at 1.4 times the label size, wide, and 1.3 + 1.8 + 1.2 tall; the counters row adds its height + 1.2 above the axis, and the picture is at least 2.4 + the counters + 1.2 between them + 2.4 + 6.2 wide;
+  - the 6.2, the 6.0 and T of section 7 hold as they are. `extensions/timeline-carried-failures.json` is about 81.2 × 32.0 and `extensions/timeline-import-backlog.json` about 84.2 × 29.2.
+
+### 15.9 Time (SPEC 3.10 points 6 and 7)
+
+No new mover. In the order of actions with the same start these kinds come after the three of section 8.2, in this order: `levels`, `count`.
+
+| Kind | Id | Comes from | `targets` | Start | Duration |
+|---|---|---|---|---|---|
+| `levels` | `levels:skip` | Each entry of the step's `levels`, in the order of the map | The state lane | At T0 | 800 ms |
+| `count` | `count:skipped` | Each entry of the step's `count`, in the order of the map | The counter | At T0 | 800 ms |
+
+**What each action draws.**
+
+- `levels:x`: at every time τ, the height of the band and of its added part go from their values at step N−1 to those at step N along the curve e(u) of 3.8. Level labels that are the same text at the same time at both steps stay; the others fade out or in, linearly, over the action.
+- `count:c`: the counter's number cross-fades, linearly, from the old text to the new one, and never shows a number between the two.
+- An entry that changes nothing draws nothing, but it is still an action.
+
+**The now line on a state lane.** While the now line stands on the picture, the part of the band after it has the faint fill only, as the pending part of a bar (section 12), and moves with the line.
+
+**Waiting changes.** Section 8.3 holds for runs as for spans. Counters and state lanes do not wait: change a counter at the step after the now line arrives when the number must follow the line.
+
+**Computing `minMs` by hand**: section 8.5, with `levels` and `count` starting at T0 and lasting 800 ms.
+
+### 15.10 Selection (SPEC 3.10 points 1 and 10)
+
+**Extra item fields:**
+
+| Type | Field | Meaning |
+|---|---|---|
+| run | `lane`, `start`, `end`, `duration`, `unit`, `clock`, `progress` | As for a span in section 9 |
+| run | `index` | n |
+| state lane | `levels` | Its levels at this step, with `added` filled in |
+| state lane | `value` | Its value at the now line, or `null` without a now line or where it has no state |
+| carry | `from`, `to` | Ids |
+| counter | `value`, `unit` | At this step; `unit` `null` when it has none |
+| counter | `previous` | Its number at step N−1 at a step whose `count` names it, otherwise absent |
+
+**Relations.** As section 9 for spans, which a run is, plus:
+
+| Selected | Roles |
+|---|---|
+| span, run | `carries-to` the `to` of every drawn carry that starts at it, and `carried-from` the `from` of every drawn carry that ends at it, with `via` set to the carry id |
+| carry | `from`, `to` |
+| counter | none |
+
+**Text patterns.** Type words: `Run`, `Carry`, `Counter`; a state lane is a `Lane`. After the focus sentence of an item's first line:
+
+- run: `Run 16 of "Incremental sync". From 22:30 to 22:33, 3 min long.`, and the now line sentences of a span;
+- state lane: `State over time: 13 from 18:30, 17 from 22:33 with 4 new, 13 from 02:30.`, and with a now line `At the now line (23:10): 17.`;
+- carry: `Hands the state from "full sync" to run 1 of "Incremental sync".`;
+- counter: `17.` or `17 reads.` with its unit, and `Before this step: 13.` when `previous` is present.
+
+Relations are written `Carries to: run 17 of Incremental sync.` and `Carried from: run 16 of Incremental sync.`
+
+### 15.11 Numbers as text (SPEC 3.10 point 8)
+
+Level values, `added` and counter numbers are author numbers, written in their shortest form. The times of runs are computed on the decimal values and written as section 10 writes times.
+
+### 15.12 Limits (SPEC 3.10 point 11)
+
+| What | Recommended | Hard |
+|---|---|---|
+| Lanes with `runs` | up to 2 | 4 |
+| Runs of one lane | up to 48 | 96 |
+| A run's `length` compared with the axis A | at least A / 300 | — |
+| State lanes | up to 2 | 3 |
+| Levels of one state lane, at any step | up to 8 | 24 |
+| Carries | up to 4 | 12 |
+| Counters | up to 3 | 4 |
+| Entries in `count` in one step | up to 2 | 4 |
+
+The other limits of section 11 hold; runs do not count as spans there.
+
+### 15.13 Visual language (SPEC section 13)
+
+| Thing | Look |
+|---|---|
+| Run | A bar as a span's, with no text. Its mark glyph and badge have no place, so a mark is carried by the outline alone; the status glyph sits centred on the bar when the bar is at least 1.1 label sizes wide, and above it otherwise |
+| State band | The carried part with the light fill, the added part with the faint fill, under one ink outline along the top of the band; a thin ink line divides the two parts. Its pending part, after the now line, has the faint fill only. The band dims with its lane |
+| Level label | Text in the middle tone, in the monospace font, above the band at its time |
+| Carry | A line, drawn by the rules of SPEC section 13 for edges: solid, with an arrowhead at `to`; the mark colours it, the status glyph sits at its midpoint, the label beside it |
+| Counter | A body: the mark on its outline with the glyph on the bottom-left corner, the status glyph on the top-left, the badge on the top-right, selection and rings outside. Its label in the middle tone, its number in ink |
+
+### 15.14 Validation (SPEC 3.10 point 12)
+
+| Problem | Example message | Hint |
+|---|---|---|
+| A lane with both `runs` and `state`, or a span on a lane with either | `Span "full-b" is on "inc", which holds recurring runs.` | `Put the span in a lane of its own.` |
+| `runs` with `length` ≤ 0 or > `every`, or `until` ≤ `from` | `Runs of "inc" are 20 long but start every 15.` | `A run is at most as long as its period, so runs of one lane never overlap.` |
+| A run id that does not exist | `Lane "inc" has no run 46: its runs are 1 to 45.` | `Count runs from 1; run n starts at from + (n − 1) × every.` |
+| `times`, `show` or `hide` names a run | `"times" names the run "inc#3".` | `A run's times follow from "runs". Change "every", "length" or "from", or use a span.` |
+| Levels not strictly increasing in `time`, a negative time or value, or `added` above `value` | `Levels of "skip" go from 273 back to 120.` | `List the levels in order of time.` |
+| `levels` names a lane that has no `state` | `"levels" names "inc", which is not a state lane.` | `Give the lane "state", or name a state lane: skip.` |
+| A carry's end is not a span or a run, or both ends are the same | `Carry "save" starts at "skip", a lane.` | `A carry joins a span or a run to a later one.` |
+| A carry whose `from` ends after its `to` starts, at some step | `Carry "save" goes back in time at step 3: "full-a" ends at 50, "inc#1" starts at 45.` | `A carry goes from a run to a later one.` |
+| `count` names no counter, or a number that is not finite | `No counter with id "skiped".` | `Did you mean "skipped"?` |
+
+**Warnings:** a run shorter than A / 300 (`Runs of "inc" are 1 min long on an axis of 720 and will be hard to see.`); a `levels` or `count` entry that changes nothing; an event in a state lane at a time where no level begins (`Event "fail" is at 272, but the state of "skip" changes at 273.`).
+
+### 15.15 Worked timing
+
+Computed by hand from 15.9, section 8 and SPEC 3.8. Times in milliseconds. `timeline-carried-failures.json`: unit `min`, clock 18:00; runs of `inc` start at 45 + 15 × (n − 1) and last 3, so run 16 is 270 to 273 and run 17 is 285 to 288; M = 708 (run 45 ends at 708), d = 120, A = 720, ticks 18:00 to 06:00.
+
+#### `timeline-carried-failures.json` steps[1] (an event appears, the now line first appears, a counter changes)
+
+T0 = 0. `fail` appears: T1 = 800. `now` goes from `null` to 273: it fades in at its time, 800 ms from T1. Step 0 focused `full-a`, `save` and `skip`, step 1 focuses `fail` and `inc#16`.
+
+| Action | Targets | Start | Duration | End |
+|---|---|---|---|---|
+| `appear:fail` | fail | 0 | 800 | 800 |
+| `focus` | fail, inc#16 | 0 | 800 | 800 |
+| `count:skipped` | skipped | 0 | 800 | 800 |
+| `now` | — | 800 | 800 | 1600 |
+
+`minMs` = 1600. The counter reads `17` from 800 on; the now line fades in at 22:33 from 800 to 1600.
+
+#### `timeline-carried-failures.json` steps[2] (carries appear, the line sweeps, a pulse waits)
+
+T0 = 0. Two carries appear: T1 = 800. `now` goes from 273 to 510, a larger number: 1200 ms from T1. `full-b` ends at 510, the new value of `now`, so `pulse:full-b` waits for the line.
+
+| Action | Targets | Start | Duration | End |
+|---|---|---|---|---|
+| `appear:hand-1` | hand-1 | 0 | 800 | 800 |
+| `appear:hand-2` | hand-2 | 0 | 800 | 800 |
+| `set:skipped` | skipped | 0 | 800 | 800 |
+| `focus` | hand-1, hand-2, skip | 0 | 800 | 800 |
+| `now` | — | 800 | 1200 | 2000 |
+| `pulse:full-b` (waits for `now`) | full-b | 2000 | 300 | 2300 |
+
+`minMs` = 2300.
+
+#### `timeline-carried-failures.json` steps[3] (the band takes the shape of the fix)
+
+T0 = 0. `hand-2` disappears. `now` goes back from 510 to 273: 800 ms from T1 = 0. `levels:skip` changes the band from 288 to 510: at t = 400 the band there is at e(0.5) = 0.5, half way from 17 to 13 in height; the level label `13` at 510 fades out and a label `13` at 288 fades in.
+
+| Action | Targets | Start | Duration | End |
+|---|---|---|---|---|
+| `disappear:hand-2` | hand-2 | 0 | 800 | 800 |
+| `set:skipped` | skipped | 0 | 800 | 800 |
+| `focus` | skip | 0 | 800 | 800 |
+| `now` | — | 0 | 800 | 800 |
+| `levels:skip` | skip | 0 | 800 | 800 |
+
+`minMs` = 800.
+
+### 15.16 What this section adds under SPEC 3.10
+
+| Point | Where |
+|---|---|
+| 1 Object types | The run, derived from a lane's `runs`; the state lane, a lane with `state`; the carry; the counter: 15.3 and 15.4 |
+| 2 Lines | The carry: 15.5 |
+| 3 Containers | A lane holds its runs: 15.5 |
+| 4 Step fields | `levels` and `count`: 15.6. No look of one step |
+| 5 Never dimmed | None |
+| 6 Action kinds | `levels` and `count`: 15.9 |
+| 7 Movers | None new; runs wait for the now line as spans do |
+| 8 Numbers as text | 15.11 |
+| 9 References | `times`, `show` and `hide` may not name runs: 15.6, 15.7 |
+| 10 Selection text | 15.10 |
+| 11 Limits | 15.12, the size estimate in 15.8 |
+| 12 Validation errors | 15.14 |
+| 13 Rows that open and close | None |
+| 14 A camera that follows objects that move | None |
+
+### 15.17 Catalog summary
+
+When this section is built, the summary of `timeline` in `visuals/catalog.json` and in the `## Summary` of `visuals/gen/guidance/timeline.md` gains this sentence, placed before its last sentence, the one that begins "Not for": `Recurring runs, such as a job every fifteen minutes, can carry a state from run to run, drawn as a band whose size changes, with counters and arrows from the run that hands it on to the run that starts from it.`

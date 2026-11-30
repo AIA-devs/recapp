@@ -1,0 +1,69 @@
+{
+  "slug": "branch-map",
+  "name": "Branches and commits relative to main, with status chips",
+  "summary": "A git-style lane picture: main and a few branches, commit dots with short labels, ahead/behind counts, and chips such as not pushed, merged, superseded, abandoned.",
+  "whatItShows": "main as a horizontal lane with its recent merges; each branch forks from its base with its commit dots (sha + 3-word label); counters '9 ahead', '8 behind'; chips per branch: not pushed, needs rebase, merged as <sha>, probably superseded by <sha> (confidence), abandoned (dirty files, last touched). A step can highlight one commit and open its message summary.",
+  "dataSketch": {
+    "main": {
+      "commits": [
+        {
+          "sha": "c3a424b",
+          "label": "event-driven design merged",
+          "date": "2026-11-26"
+        },
+        {
+          "sha": "f3312f8",
+          "label": "grouped reads vs reorgs"
+        }
+      ]
+    },
+    "branches": [
+      {
+        "name": "fix/indexer-unpriceable-sources",
+        "base": "c3a424b",
+        "commits": 9,
+        "ahead": 9,
+        "behind": 8,
+        "chips": [
+          "not pushed",
+          "needs rebase"
+        ]
+      },
+      {
+        "name": "fix/indexer-hook-read-paths",
+        "commits": 1,
+        "chips": [
+          "probably superseded by f3312f8 (file lists only)"
+        ]
+      }
+    ]
+  },
+  "steps": [
+    "show lane <branch>",
+    "highlight <sha>",
+    "chip <branch> <text>",
+    "link <sha> superseded-by <sha>"
+  ],
+  "whyNotExisting": [
+    {
+      "template": "table",
+      "missing": "no fork/merge geometry, ahead/behind is just text"
+    },
+    {
+      "template": "flow",
+      "missing": "commits are not services; no lanes"
+    }
+  ],
+  "fallbackUsed": "none",
+  "lostByFallback": "'nine commits, not pushed, main gained eight' and the open-items list were spoken over a black screen.",
+  "example": {
+    "recap": "5fb53d0b",
+    "narration": "All the unsure-price fixes are on this server, on one local branch: nine commits … Main has gained eight commits since then.",
+    "point": 0,
+    "beats": [
+      0,
+      3
+    ]
+  },
+  "priority": 3
+}

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "local-fixes",
+  "template": "branch-map",
+  "title": "Where the sync fixes stand",
+  "summary": "The fixes are nine commits on a local branch that forks from the merge of the new design. Main has gained eight commits since; the branch is not pushed and needs a rebase. Five of the commits are the fixes themselves.",
+  "branches": [
+    {"id": "main", "label": "main", "commits": [
+      {"id": "design", "sha": "3fa91c2", "label": "design merged", "note": "The new sync design, merged on 26 Nov. Its skip rule runs in production."},
+      {"id": "main-more", "count": 7, "hidden": true},
+      {"id": "reorg-fix", "sha": "7c0d2e9", "label": "reorg fix", "hidden": true}
+    ]},
+    {"id": "fixes", "label": "fix/sync-failures", "sublabel": "local, 26–27 Nov", "base": "design", "hidden": true, "note": "Exists only on this server: no remote branch has these commits.", "commits": [
+      {"id": "fx-tests", "sha": "a81f2c4"},
+      {"id": "fx-carry", "sha": "b27d9e1", "label": "own failures"},
+      {"id": "fx-empty", "sha": "c4e0a77", "label": "empty reads"},
+      {"id": "fx-drain", "sha": "d9b13f0", "label": "drain ranges"},
+      {"id": "fx-standing", "sha": "e2c8846", "label": "keep standing"},
+      {"id": "fx-order", "sha": "f61a0b3", "label": "sort by depth"},
+      {"id": "fx-rest", "count": 3}
+    ]}
+  ],
+  "chips": [
+    {"id": "unpushed", "branch": "fixes", "label": "not pushed", "hidden": true},
+    {"id": "rebase", "branch": "fixes", "label": "needs rebase", "tone": "strong", "hidden": true, "note": "Main gained eight commits after the fork, and two of them touch the same files."}
+  ],
+  "brackets": [
+    {"id": "in-prod", "branch": "main", "from": "design", "to": "design", "label": "skip rule, in production"},
+    {"id": "the-fixes", "branch": "fixes", "from": "fx-carry", "to": "fx-order", "label": "the five fixes", "hidden": true}
+  ],
+  "steps": [
+    {"say": "Main took in the new sync design on the twenty-sixth. Its skip rule is what runs in production.", "focus": ["design", "in-prod"]},
+    {"say": "Since then, nine commits went onto one local branch on this server.", "show": ["fixes"], "focus": ["fixes"]},
+    {"say": "Main moved on too: eight new commits, so the branch is eight behind.", "show": ["main-more", "reorg-fix"], "focus": ["main-more", "reorg-fix"]},
+    {"say": "The branch is not pushed anywhere, and it needs a rebase before anyone can review it.", "show": ["unpushed", "rebase"], "focus": ["unpushed", "rebase"]},
+    {"say": "Five of the nine commits fix how the skip rule went wrong.", "show": ["the-fixes"], "focus": ["the-fixes"]},
+    {"say": "None of it was built, tested or deployed from this thread.", "set": {"fixes": {"badge": "not built"}}, "callout": [{"at": "fixes", "text": "Not built, not tested, not on a test server"}]}
+  ]
+}

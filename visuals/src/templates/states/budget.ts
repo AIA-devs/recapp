@@ -32,6 +32,10 @@ function chars(text: string): number {
   return [...text].length;
 }
 
+function hundredths(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 function longest(texts: readonly string[]): number {
   return Math.max(0, ...texts.map(chars));
 }
@@ -155,20 +159,22 @@ const CACHE_SIZE = 64;
 function computeEstimate(scene: StatesScene): SizeEstimate {
   const estimate = estimateStates(scene);
   const model = new StatesModel(scene);
+  const width = hundredths(estimate.pictureWidth);
+  const height = hundredths(estimate.pictureHeight);
   const root = quote(model.root ?? "start");
   const cameras = "Steps whose \"camera\" names a few states still show those readable.";
   const callouts = model.hasCallouts() ? " Any callout in the scene widens the picture by a column for its bubble." : "";
   if (model.direction === "right") {
     return {
-      width: estimate.pictureWidth,
-      height: estimate.pictureHeight,
+      width,
+      height,
       narrower: `Shorten the labels of states and transitions and the item${longestTexts(model)}, use "direction": "down" for a long life, or split the life into two scenes.${callouts} ${cameras}`,
       lower: `Put fewer states at the same number of transitions from ${root}, shorten sublabels so that fewer states need two lines, or split the life into two scenes. ${cameras}`,
     };
   }
   return {
-    width: estimate.pictureWidth,
-    height: estimate.pictureHeight,
+    width,
+    height,
     narrower: `Shorten the labels of states and the item${longestTexts(model)}, put fewer states at the same number of transitions from ${root}, or split the life into two scenes.${callouts} ${cameras}`,
     lower: `Use "direction": "right" for a short life with few layers, or split the life into two scenes. ${cameras}`,
   };

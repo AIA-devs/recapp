@@ -105,3 +105,13 @@ test("the show, its visuals and their repairs fit the checker, and a wrong answe
   assert.ok(schemaProblems({ points: [], visuals: [{ ...visualEntry, steps: ["focus"] }] }, SHOW_SCHEMA).length > 0);
   assert.ok(schemaProblems({ beats: [{ ...shownBeat }] }, BEATS_SCHEMA).length > 0);
 });
+
+test("the show takes figure requests without them being able to fail the answer, and without them it is as before", () => {
+  const request = { slug: "range", name: "Range", summary: "Bars over a range.", whatItShows: "Bars.", fallbackUsed: "table", lostByFallback: "The cursor.", priority: 2 };
+  assert.deepEqual(schemaProblems({ points: [], visuals: [visualEntry], figureRequests: [request] }, SHOW_SCHEMA), []);
+  assert.deepEqual(schemaProblems({ points: [], visuals: [], figureRequests: [] }, SHOW_SCHEMA), []);
+  assert.deepEqual(schemaProblems({ points: [], visuals: [], figureRequests: [{ slug: "Not A Slug", summary: "x".repeat(300), priority: 9 }] }, SHOW_SCHEMA), []);
+  assert.ok(schemaProblems({ points: [], visuals: [], figureRequests: "range" }, SHOW_SCHEMA).length > 0);
+  assert.deepEqual(SHOW_SCHEMA.required, ["points", "visuals"]);
+  assert.equal("figureRequests" in (BEATS_SCHEMA.properties as object), false);
+});

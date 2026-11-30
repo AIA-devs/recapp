@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { recordFigureRequests } from "../figures/collect.js";
+import { figureRequestRule } from "../figures/rule.js";
+import { rawRequest } from "../figures/testing.js";
 import type { Beat, Point, Presentation, ShowAnswer, VisualEntry } from "../presentation.js";
-import { applyFill, beatIssues, fillNote, keptBeats, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, normalBeat, repairPrompt, selectWanted, type Wanted } from "./fill.js";
+import { applyFill, bareLongPoints, beatIssues, fillNote, keptBeats, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, maxVisuals, normalBeat, quietIssues, repairPrompt, selectWanted, standIn, type Wanted } from "./fill.js";
 import { LIBRARY_ROOT, openLibrary, type Library } from "./library.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
@@ -185,23 +189,70 @@ test("a show beat must name a step of the visual, every step once and in order",
   assert.deepEqual(normalBeat({ ...open, step: 0 }), open);
 });
 
-test("only points that name a known template get a visual, at most three", () => {
+test("a point that names an unbuilt template gets the closest built one, and the show has at most the configured number of visuals", () => {
   const presentation: Presentation = {
-    points: [point("A", "flow"), point("B", ""), point("C", "sequence"), point("D", "flow"), point("E", "flow"), point("F", "flow")],
+    points: [point("A", "flow"), point("B", ""), point("C", "graph-walk"), point("D", "flow"), point("E", "range"), point("F", "flow")],
   };
-  const { wanted, skipped } = selectWanted(presentation, [{ name: "flow", summary: "Systems" }]);
+  const templates = [
+    { name: "flow", summary: "Systems" },
+    { name: "table", summary: "Rows" },
+  ];
+  const { wanted, skipped, replaced } = selectWanted(presentation, templates, 4);
   assert.deepEqual(
-    wanted.map((item) => item.pointIndex),
-    [0, 3, 4],
-  );
-  assert.equal(wanted.length, MAX_VISUALS);
-  assert.deepEqual(
-    skipped.map((item) => [item.pointIndex, item.reason]),
+    wanted.map((item) => [item.pointIndex, item.template]),
     [
-      [2, 'there is no template "sequence"'],
-      [5, "the show already has 3 visuals"],
+      [0, "flow"],
+      [2, "flow"],
+      [3, "flow"],
+      [4, "table"],
     ],
   );
+  assert.deepEqual(
+    replaced.map((item) => [item.pointIndex, item.asked, item.template]),
+    [
+      [2, "graph-walk", "flow"],
+      [4, "range", "table"],
+    ],
+  );
+  assert.deepEqual(
+    skipped.map((item) => [item.pointIndex, item.reason]),
+    [[5, "the show already has 4 visuals"]],
+  );
+  assert.equal(selectWanted(presentation, templates).wanted.length, 5);
+  assert.match(fillNote({ filled: [], dropped: [], asks: 0, error: null, figureRequests: [] }, skipped, 0, replaced, [1]), /Point 3 asked for graph-walk, which the library does not draw yet, and gets flow instead\..*Point 2 has no visual although nothing is shown on a page there\./);
+});
+
+test("the budget of visuals comes from RECAPP_MAX_VISUALS, twelve by default", () => {
+  assert.equal(maxVisuals(undefined), MAX_VISUALS);
+  assert.equal(MAX_VISUALS, 12);
+  assert.equal(maxVisuals("20"), 20);
+  assert.equal(maxVisuals("0"), 0);
+  assert.equal(maxVisuals("lots"), 12);
+  assert.equal(maxVisuals(" "), 12);
+});
+
+test("a stand-in is the closest built template, then flow or table", () => {
+  assert.equal(standIn("graph-walk", new Set(["table", "flow"])), "flow");
+  assert.equal(standIn("range", new Set(["table", "chart"])), "chart");
+  assert.equal(standIn("status-board", new Set(["flow", "table"])), "table");
+  assert.equal(standIn("anything", new Set(["sequence"])), "sequence");
+  assert.equal(standIn("anything", new Set()), null);
+});
+
+test("only long points without a page and without a template are reported as bare", () => {
+  const long = "This is a long sentence that keeps going for a while about a mechanism. ".repeat(2);
+  const presentation: Presentation = {
+    points: [point("A", "", [say(long)]), point("B", "flow", [say(long)]), point("C", "", [say("Next.")]), point("D", "", [say(long), { ...say(""), kind: "do", action: "goto", value: "/" }])],
+  };
+  assert.deepEqual(bareLongPoints(presentation), [0]);
+});
+
+test("a long stretch of narration over an unchanged picture and a late first step are warnings", () => {
+  const long = "x".repeat(140);
+  const warned = quietIssues([say("Hi."), say("Two."), say("Three."), show(0), say(long)]);
+  assert.match(warned[0]?.message ?? "", /The first show beat is beat 4/);
+  assert.match(warned[1]?.message ?? "", /Beats 5 to 5 are about 9 s of narration over a picture that does not change\./);
+  assert.deepEqual(quietIssues([say("Hi."), show(0), say("x".repeat(60)), show(1), say("x".repeat(60))]), []);
 });
 
 test("the prompts carry the beats as written and the issues with their hints", async () => {
@@ -221,6 +272,15 @@ test("the prompts carry the beats as written and the issues with their hints", a
   assert.match(text, /Never leave a step in which something moves or changes without its sentence\./);
   assert.match(text, /none repeats what the step's sentence says/);
   assert.match(text, /within 12,000 characters/);
+  assert.match(text, /Show the state the algorithm keeps, not the components that run it\./);
+  assert.match(text, /An algorithm may use up to sixteen nodes and up to twenty steps/);
+  assert.match(text, /"part": "Before" and "part": "After"/);
+  assert.match(text, /Math is a derivation revealed term by term/);
+  assert.match(text, /drawn as a faded or dashed version of the bad outcome/);
+  assert.match(text, /Every number said aloud is on the picture at the step whose sentence says it/);
+  assert.match(text, /No stretch of about eight seconds of narration/);
+  assert.match(text, /never invent a production number/);
+  assert.match(text, /"illustrative": true when the picture needs example data/);
   assert.doesNotMatch(text, /a caption of what changes on screen in at most eight words/);
   const repair = repairPrompt([
     {
@@ -258,4 +318,63 @@ test("a visual that loses a do beat is sent back, and the original do beats are 
   const result = await fillVisuals({ ask: copy.ask, library: await library(), wanted: wantedOf(presentation, 0), language: null });
   assert.match(copy.prompts[1] ?? "", /The do beats changed: there are 0 instead of 1/);
   assert.deepEqual(result.filled[0]?.beats, [open, ...drawn]);
+});
+
+async function recorded(raws: unknown[], taken = new Set<string>()): Promise<{ note: string; slugs: string[] }> {
+  const dir = await mkdtemp(join(tmpdir(), "recapp-fill-figures-"));
+  try {
+    const note = await recordFigureRequests(raws, "0123abcd", taken, dir, "2026-11-30");
+    return { note, slugs: (await readdir(dir)).filter((name) => name.endsWith(".md")).map((name) => name.replace(/\.md$/, "")).sort() };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+test("figure requests in the answers of the copy are collected with the answer and its repairs, and change nothing about the visuals", async () => {
+  const presentation: Presentation = { points: [point("Limit", "flow"), point("Store", "flow")] };
+  const wanted = async () => ({ library: await library(), wanted: wantedOf(presentation, 0, 1), language: null });
+  const without = await fillVisuals({ ask: new FakeCopy([answer(entry(1), entry(2))]).ask, ...(await wanted()) });
+  assert.deepEqual(without.figureRequests, []);
+  assert.deepEqual(await recorded(without.figureRequests), { note: "", slugs: [] });
+  const request = (slug: string, change: Record<string, unknown> = {}) => rawRequest(slug, change);
+  const one = await fillVisuals({ ask: new FakeCopy([{ ...answer(entry(1), entry(2)), figureRequests: [request("range")] }]).ask, ...(await wanted()) });
+  assert.deepEqual(await recorded(one.figureRequests), { note: "1 figure request (range)", slugs: ["range"] });
+  const six = await fillVisuals({ ask: new FakeCopy([{ ...answer(entry(1), entry(2)), figureRequests: ["a", "b", "c", "d", "e", "f"].map((slug) => request(slug)) }]).ask, ...(await wanted()) });
+  assert.equal(six.figureRequests.length, 6);
+  assert.deepEqual(await recorded(six.figureRequests), { note: '5 figure requests (a, b, c, d, e); figure request "f" was dropped: a recap keeps at most 5', slugs: ["a", "b", "c", "d", "e"] });
+  const invalid = await fillVisuals({ ask: new FakeCopy([{ ...answer(entry(1), entry(2)), figureRequests: [request("range"), request("flow-map", { fallbackUsed: undefined }), request("Bad Slug"), request("tall", { summary: "x".repeat(201) })] }]).ask, ...(await wanted()) });
+  assert.deepEqual(await recorded(invalid.figureRequests), {
+    note: '1 figure request (range); figure request "flow-map" was dropped: "fallbackUsed" is missing; figure request "Bad Slug" was dropped: "slug" must be lowercase letters, digits and dashes, starting with a letter; figure request "tall" was dropped: "summary" has 201 characters, at most 200 are allowed',
+    slugs: ["range"],
+  });
+  for (const result of [one, six, invalid]) {
+    assert.deepEqual(result.filled.map((filled) => filled.pointIndex), [0, 1]);
+    assert.deepEqual([result.dropped, result.asks, result.error], [[], 1, null]);
+  }
+  const broken = entry(1, { steps: [{ focus: ["limt"] }, ...steps.slice(1)] });
+  const repaired = await fillVisuals({
+    ask: new FakeCopy([{ ...answer(broken), figureRequests: [request("range")] }, { ...answer(entry(1)), figureRequests: [request("range"), request("anatomy", { priority: 1 })] }]).ask,
+    library: await library(),
+    wanted: wantedOf(presentation, 0),
+    language: null,
+  });
+  assert.equal(repaired.asks, 2);
+  assert.equal(repaired.figureRequests.length, 3);
+  assert.deepEqual(await recorded(repaired.figureRequests), { note: "2 figure requests (range, anatomy)", slugs: ["anatomy", "range"] });
+  const failed = await fillVisuals({ ask: new FakeCopy([new Error("The copy is gone")]).ask, ...(await wanted()) });
+  assert.deepEqual([failed.figureRequests, failed.error], [[], "The copy is gone"]);
+});
+
+test("the fill prompt grows only by the figure request rule and the list of figures already asked for", async () => {
+  const file = await readFile(join(LIBRARY_ROOT, "catalog", "flow.json"), "utf8");
+  const presentation: Presentation = { points: [point("Limit", "flow", [say("First")])] };
+  const figures = Array.from({ length: 50 }, (_, number) => ({ slug: `figure-${number}`, summary: `Figure number ${number}, ${"drawn with many words ".repeat(12)}` }));
+  const plain = fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), "Russian");
+  const listed = fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), "Russian", figures);
+  assert.ok(plain.endsWith(` The labels, titles and notes in the pictures are prose too.\n\n${figureRequestRule([])}`));
+  assert.ok(listed.endsWith(`\n\n${figureRequestRule(figures)}`));
+  assert.equal(listed.length - plain.length, figureRequestRule(figures).length - figureRequestRule([]).length);
+  assert.ok(listed.length - plain.length <= 50 * 140);
+  assert.equal(listed.split("\n").filter((line) => line.startsWith("- figure-")).length, 50);
+  assert.match(listed, /\n- figure-0: Figure number 0, drawn with many words/);
 });

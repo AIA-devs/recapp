@@ -58,3 +58,38 @@ Bad: the same start-up with no trace in the context, times guessed as round hund
 Good: a thumbnail service now answers repeated requests from a cache: the second request is an event `from cache` in its lane at 4 ms, next to the first request's span of 180 ms.
 
 Bad: the cached answer drawn as a span from 4 to 4.5, shorter than a hundredth of the axis, which no viewer can see.
+
+## Extension: carried state
+
+Not offered to the model yet: the kit reads only the sections above. When the extension of `visuals/spec/timeline.md` section 15 is built, the builder moves each part below into the section of the same name above, and adds the sentence of section 15.17 of the contract to the summary.
+
+### Objects
+
+- **Recurring runs**: a lane with `runs` (`{ "every": 15, "length": 3, "from": 45, "until": 720 }`, in `unit`) holds a run every `every` from `from` while a run starts before `until`, each `length` long. Runs have no text and are named `<lane>#<n>`, counted from 1: `inc#16` is the run that starts at `from` + 15 × 15. Use them for work that repeats more often than you can label, such as a job every fifteen minutes; a lane with runs holds no spans.
+- **A state lane** draws a carried set over time as a band whose height is its size: `"state": { "levels": [ { "time": 30, "value": 13 }, { "time": 273, "value": 17, "added": 4 } ] }`. Each level holds from its time to the next level's; `added` is the part that is new at that level, drawn apart from the rest; `"value": null` ends the band. The sizes come from the context, such as a count in a log; never invent them.
+- **Carries** are arrows from the span or run that hands the state on to the later one that starts from it: `{ "id": "save", "from": "full-a", "to": "inc#1" }`. Draw the few the story names, not one between every pair of runs. Put the lanes a carry joins next to each other.
+- **Counters** are numbers the narration says that are not times, beside the axis: `{ "id": "skipped", "label": "reads skipped per sync", "value": 13 }`, with an optional `unit`.
+- Up to two lanes with runs and 48 runs in one, two state lanes, four carries, three counters.
+
+### Steps
+
+- `levels` (lasting): map from a state lane to its new levels, or `null` for its definition. The band takes the new shape in place: use it for "After", with the levels of "Before" in the definition.
+- `count` (lasting): map from a counter to its new number, or `null`.
+- Runs take statuses and marks like spans, never `times`, `show` or `hide`. A pulse on a run whose end is the new `now` waits for the line, as on a span.
+- A counter does not wait for the now line: change it in the step after the line arrives when the number must follow the line.
+- How to cut it: step 0 shows the run that saves the state and the carry to the first run that reads it; one step for the event that adds to the state, with the now line at its time; one step that sweeps the line across the runs that carry it, with the carries between them; in "After", `levels` with the new shape, the carry that no longer happens hidden, the line back at the event, then a sweep to the run where the state is back.
+
+### Mistakes
+
+- A run named by a guessed number: run n starts at `from` + (n − 1) × `every`; count it.
+- `times`, `show` or `hide` on a run.
+- A carry that goes back in time, or that ends at a lane instead of a span or a run.
+- Levels out of order, or `added` larger than `value`.
+- An event that adds to the state at a time where no level changes the band.
+- The size of the state written into a label instead of a level, or a counter used for a time.
+
+### Good and bad
+
+Good: a full sync at 18:00 saves a list of 13 reads to skip; incremental syncs every 15 minutes start from it; four reads fail at 22:33. A lane `Full sync` with two spans, a lane of recurring runs, a state lane `Skip list` with levels 13, then 17 with 4 added, then 13 at the next full sync; a counter `reads skipped per sync`. Steps: the save; the failure with the now line; the sweep with two carries and the counter lit; in "After", `levels` that drop back to 13 after one run.
+
+Bad: forty-five spans written one by one for the incremental syncs, each labelled `sync`, and the list size in their labels: the picture is over the size budget and says nothing about what is carried.
