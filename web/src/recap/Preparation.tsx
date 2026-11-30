@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { RecapView, StageState } from "../../../src/recap.js";
+import { scopeLabel, type RecapView, type StageState } from "../../../src/recap.js";
 import { NOT_RUN, STAGE_STATUS, clock, runningFor, stageName, took } from "../format";
 import { Icon } from "../Icon";
 import { Sphere } from "../Sphere";
@@ -58,6 +58,7 @@ function StageRow({ stage, failed, now }: { stage: StageState; failed: boolean; 
 
 export function Preparation({ recap, compact = false }: { recap: RecapView; compact?: boolean }) {
   const failed = recap.status === "failed";
+  const focus = scopeLabel(recap.scope);
   const now = useNow(recap.status === "preparing" || recap.stages.some((stage) => stage.status === "running"));
   const stages = (
     <ol className="prep-stages">
@@ -84,6 +85,11 @@ export function Preparation({ recap, compact = false }: { recap: RecapView; comp
           <div className="prep-head">
             <h2 className="prep-title">{failed ? "The recapp could not be prepared" : "Preparing the recapp"}</h2>
             <p className="prep-lead">{failed ? "A stage failed. Its error is below." : "The show plays here as soon as it is ready. This page follows along by itself."}</p>
+            {focus !== null && (
+              <p className="prep-focus" data-testid="recap-focus">
+                {focus}
+              </p>
+            )}
           </div>
           {stages}
           {!failed && (

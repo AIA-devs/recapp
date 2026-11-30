@@ -49,10 +49,43 @@ export interface Product {
   ownerChecked: boolean;
 }
 
-export interface RecapScope {
-  kind: "changes";
-  from: string;
-  requests: string[];
+export interface PullRequest {
+  url: string;
+  owner: string;
+  repo: string;
+  number: number;
+  title: string;
+  body: string;
+  base: string;
+  head: string;
+  headSha: string;
+  files: string[];
+  diff: string;
+  diffCut: boolean;
+}
+
+export type RecapScope =
+  | { kind: "changes"; from: string; requests: string[] }
+  | { kind: "focus"; text: string; prs: PullRequest[]; run: string | null };
+
+export function runPullRequest(scope: RecapScope | null | undefined): PullRequest | null {
+  if (!scope || scope.kind !== "focus" || scope.run === null) return null;
+  return scope.prs.find((pr) => pr.url === scope.run) ?? null;
+}
+
+export function scopeLabel(scope: RecapScope | null | undefined): string | null {
+  if (!scope || scope.kind !== "focus") return null;
+  const [only] = scope.prs;
+  if (only && scope.prs.length === 1) return `Pull request #${only.number}${only.title ? `: ${only.title}` : ""}`;
+  if (scope.prs.length > 1) {
+    const repos = new Set(scope.prs.map((pr) => `${pr.owner}/${pr.repo}`.toLowerCase()));
+    return `Pull requests ${scope.prs.map((pr) => (repos.size > 1 ? `${pr.owner}/${pr.repo}#${pr.number}` : `#${pr.number}`)).join(", ")}`;
+  }
+  return `Focus: ${scope.text}`;
+}
+
+export function productDir(recap: Pick<Recap, "session" | "workdir">): string {
+  return recap.workdir ?? recap.session.cwd;
 }
 
 export interface NarrationClip {
@@ -86,6 +119,7 @@ export interface Recap {
   failures: Failure[];
   timeline: Timeline | null;
   scope?: RecapScope | null;
+  workdir?: string | null;
   narration?: Narration | null;
   bridge?: RecapBridge | null;
   guide?: RecapGuide | null;
@@ -101,6 +135,7 @@ export interface RecapSummary {
   agent: string;
   cwd: string;
   title: string | null;
+  focus: string | null;
   status: RecapStatus;
   durationMs: number | null;
   stage: { name: string; index: number; total: number } | null;

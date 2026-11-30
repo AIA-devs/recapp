@@ -1,5 +1,5 @@
 import { SHOW_SCHEMA, type Beat, type Presentation, type ShowAnswer } from "../presentation.js";
-import type { Brief } from "../recap.js";
+import type { Brief, RecapScope } from "../recap.js";
 import { handsFrom } from "../turns.js";
 import { MAX_VISUALS, normalBeat, templateList } from "../visuals/fill.js";
 import { openLibrary, type CatalogEntry } from "../visuals/library.js";
@@ -94,14 +94,27 @@ export function writtenShow(answer: ShowAnswer): Presentation {
 
 export const CHANGES_SHOW = "This show covers only the changes in the brief, which they asked for while watching an earlier recap. Open the product where each change can be seen and show it as it is now. Do not go through the rest of the thread again.";
 
-export function prompt(language: string | null, run: Run | null | undefined, changesOnly = false, templates: CatalogEntry[] = []): string {
+export const FOCUS_SHOW =
+  "This show covers only what the brief covers: the part of the thread they asked to see, not the whole of it. Show that and nothing else, and do not go through the rest of the thread.";
+
+export const PR_SHOW =
+  "This show covers only the pull requests in the brief. Show what they change, as it behaves with the code the product runs from, and do not go through the rest of the thread.";
+
+export function scopeShow(scope: RecapScope | null | undefined): string {
+  if (!scope) return "";
+  if (scope.kind === "changes") return CHANGES_SHOW;
+  return scope.prs.length > 0 ? PR_SHOW : FOCUS_SHOW;
+}
+
+export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = []): string {
+  const narrowed = scopeShow(scope);
   const mode = showMode(run);
   const intro =
     mode === "diagrams"
       ? "RECAPP will play it to the person like a video with your voice over it: you talk, and diagrams change on screen in front of them."
       : "RECAPP will play it to the person like a video with your voice over it: you talk, a real browser does what you say, and the screen changes in front of them.";
   const opening = mode === "browser" ? "Open with where things stand, with the product already on screen: what works and what does not." : "Open with where things stand: what works and what does not.";
-  return `Now prepare the show. ${intro} They can stop you at any point to ask a question.${changesOnly ? `\n\n${CHANGES_SHOW}` : ""}
+  return `Now prepare the show. ${intro} They can stop you at any point to ask a question.${narrowed ? `\n\n${narrowed}` : ""}
 
 Split it into points, the few places worth stopping at. Each point is a list of beats in the order they happen:
 
@@ -130,7 +143,7 @@ export const script: Stage = {
     await context.note("The copy is writing the show");
     const library = await openLibrary().catch(() => null);
     const templates = library?.templates ?? [];
-    const answer = await adapter.ask<ShowAnswer>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope?.kind === "changes", templates), SHOW_SCHEMA, {
+    const answer = await adapter.ask<ShowAnswer>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope ?? null, templates), SHOW_SCHEMA, {
       copyId: recap.copyId,
       model: recap.options.model ?? undefined,
       signal: context.signal,

@@ -18,6 +18,7 @@ import { closeAllLive, registerLiveRoutes } from "./live/index.js";
 import { runPipeline, stages } from "./pipeline/index.js";
 import { narrationRoutes } from "./pipeline/narration-route.js";
 import type { Recap, RecapOptions, RecapScope, RecapStatus, RecapSummary, RecapView } from "./recap.js";
+import { focusScopeFrom, scopeLabel } from "./pr.js";
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
 import { LIBRARY_URL } from "./player/visual.js";
@@ -26,6 +27,7 @@ import { bundlePath } from "./visuals/library.js";
 import { libraryFile, WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
+export const MAX_START_BODY_BYTES = 1024 * 1024;
 const SHUTDOWN_LIMIT_MS = 15_000;
 const SESSION_ID = /^[A-Za-z0-9_-]{8,80}$/;
 
@@ -48,7 +50,7 @@ function requireLocal(req: IncomingMessage, access: Access): void {
   if (!verdict.allowed) throw new HttpError(verdict.status, verdict.message);
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
+async function readJson(req: IncomingMessage, limit = MAX_BODY_BYTES): Promise<unknown> {
   if (!(req.headers["content-type"] ?? "").startsWith("application/json")) {
     throw new HttpError(415, "Send the request as application/json");
   }
@@ -57,7 +59,7 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) {
     const buffer = chunk as Buffer;
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, "The request is too large");
+    if (size > limit) throw new HttpError(413, "The request is too large");
     chunks.push(buffer);
   }
   try {
@@ -86,6 +88,14 @@ export function optionalFlag(value: unknown, name: string): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== "boolean") throw new HttpError(400, `"${name}" must be true or false`);
   return value;
+}
+
+export function scopeFrom(body: unknown): RecapScope | null {
+  try {
+    return focusScopeFrom((body as { scope?: unknown } | null)?.scope);
+  } catch (error) {
+    throw new HttpError(400, error instanceof Error ? error.message : String(error));
+  }
 }
 
 async function sessionFrom(body: unknown): Promise<SessionRef> {
@@ -127,6 +137,7 @@ function summary(recap: Recap, running: boolean): RecapSummary {
     agent: recap.session.agent,
     cwd: recap.session.cwd,
     title: recap.brief?.title ?? null,
+    focus: scopeLabel(recap.scope),
     status: overallStatus(recap, running),
     durationMs: recap.timeline?.duration ?? null,
     stage: stage ? { name: stage.name, index: index + 1, total: recap.stages.length } : null,
@@ -198,10 +209,10 @@ export async function serve(): Promise<void> {
 
     if (method === "POST" && path === "/api/recaps") {
       requireLocal(req, access);
-      const body = await readJson(req);
+      const body = await readJson(req, MAX_START_BODY_BYTES);
       const session = await sessionFrom(body);
       const options = optionsFrom(body);
-      const recap = await begin(session, options);
+      const recap = await begin(session, options, scopeFrom(body));
       return sendJson(res, 201, { id: recap.id, url: access.link(`${baseUrl}/r/${recap.id}`) });
     }
 

@@ -35,6 +35,7 @@ Not tonight: landing page, mobile app, iOS simulators, native desktop apps, agen
 - After acceptance: commit, push, update the status file. Each side edits only its own status file: `docs/STATUS.md` on `core`, `visuals/STATUS.md` on `visuals`.
 - A side that finishes early reviews the other side's latest pushed stage and writes its findings to `docs/reviews/<stage>.md`.
 - Every 30 minutes each orchestrator checks the work against this file and corrects any drift.
+- Every change reaches `main` through a pull request; nobody pushes or merges to `main` directly (since 2026-11-30).
 - Code: TypeScript, no code comments, English only, tests for logic, no AI attribution in commits or code.
 - Models for build threads: Claude Opus 5.5 at effort xhigh by default, never below Opus at high. Claude Fable 5.2 only for stages marked hard.
 
