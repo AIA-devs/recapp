@@ -851,6 +851,19 @@ test("refuses sends it cannot carry out", async () => {
   assert.equal((await json("/changes/send", "GET")).status, 405);
 });
 
+test("a change added by hand about a selected stage of a pipeline keeps the stage as its subject, and one about a stage not in the picture is refused in the viewer's words", async () => {
+  const { json, recap } = await setup();
+  const point = recap.presentation?.points[1];
+  if (!point) throw new Error("The sample has no second point");
+  point.scene = { visual: { template: "pipeline", data: { stages: [{ id: "build", label: "Build", sublabel: "npm run build" }] }, steps: [{ at: "build" }] }, stepMs: [800] };
+  const added = await json("/changes", "POST", { text: "Run the build twice", at: { ...at, selected: { id: "build", label: "Build", type: "stage", text: 'Stage "Build".' } } });
+  assert.equal(added.status, 201);
+  assert.deepEqual((added.body as ChangeRequest).at.selected, { id: "build", label: "Build", type: "stage", text: 'Stage "Build".' });
+  const refused = await json("/changes", "POST", { text: "Run the deploy twice", at: { ...at, selected: { id: "deploy", label: "Deploy", type: "stage", text: "" } } });
+  assert.equal(refused.status, 400);
+  assert.deepEqual(refused.body, { error: '"Deploy" is not in the picture at this moment of the show. Pick it again in the picture, or ask without it.' });
+});
+
 test("a change added by hand takes the live picture only when the viewer is on the live page", async () => {
   const live = new FakeLivePage();
   const { json, root } = await setup({ livePage: () => live });

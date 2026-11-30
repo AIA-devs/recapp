@@ -182,6 +182,31 @@ test("a question is answered from the stream of /api/ask, with the events the se
   assert.deepEqual(changes.body, [change]);
 });
 
+test("a question and a change request about a selected cell of a table carry the cell to /api/ask and the list, and one not in the table is refused in the viewer's words", async () => {
+  const recap = sampleRecap("abcd1234");
+  const point = recap.presentation?.points[1];
+  if (!point) throw new Error("The sample has no second point");
+  point.scene = {
+    visual: { template: "table", data: { tables: [{ id: "orders", label: "orders", columns: [{ id: "status", label: "status" }], rows: [{ id: "r1", cells: { status: "new" } }] }] }, steps: [{ apply: [{ table: "orders", update: "r1", cells: { status: "paid" } }] }] },
+    stepMs: [800],
+  };
+  const { backend, asked, call } = setup(() => streamed([sse([{ event: "done", data: { answer: "It was paid." } }])]), recap);
+  const { received } = await listen(backend, "abcd1234");
+  const selected = { id: "orders#r1.status", label: "orders row 1, status", type: "cell", text: 'Cell "orders row 1, status" (id orders#r1.status). Marked as changed.' };
+  const created = await call("POST", "/api/recaps/abcd1234/questions", { text: "Explain in few words what happened here?", at: { ...at, selected }, spoken: true });
+  assert.equal(created.status, 201);
+  await until(() => settled(received, (created.body as { id: string }).id));
+  assert.deepEqual(asked[0]?.question, { text: "Explain in few words what happened here?", at: { ...at, selected }, spoken: true });
+  const noted = await call("POST", "/api/recaps/abcd1234/changes", { text: "Show the old status too", at: { ...at, selected } });
+  assert.equal(noted.status, 201);
+  assert.deepEqual((noted.body as ChangeRequest).at.selected, selected);
+  const unknown = { ...selected, id: "orders#r2.status", label: "orders row 2, status" };
+  const refused = await call("POST", "/api/recaps/abcd1234/questions", { text: "And this?", at: { ...at, selected: unknown } });
+  assert.equal(refused.status, 400);
+  assert.deepEqual(refused.body, { error: '"orders row 2, status" is not in the picture at this moment of the show. Pick it again in the picture, or ask without it.' });
+  assert.equal((await call("POST", "/api/recaps/abcd1234/changes", { text: "And this", at: { ...at, selected: unknown } })).status, 400);
+});
+
 test("the next question carries the answered ones before it, and the stream replays them on open", async () => {
   let turn = 0;
   const { backend, asked, call } = setup(() => {

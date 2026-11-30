@@ -369,6 +369,31 @@ test("clamps the moment and points at the selected element of the visual", async
   }
 });
 
+test("asks about a selected cell of a table, and refuses one not in the table in the viewer's words before calling the API", async () => {
+  const data = await testAskData();
+  const point = data.show.presentation?.points[1];
+  assert.ok(point);
+  point.scene = {
+    visual: { template: "table", data: { tables: [{ id: "orders", label: "orders", columns: [{ id: "status", label: "status" }], rows: [{ id: "r1", cells: { status: "new" } }] }] }, steps: [{ apply: [{ table: "orders", update: "r1", cells: { status: "paid" } }] }] },
+    stepMs: [800],
+  };
+  const api = await claude([turn([textBlock(0, "It was paid.")], "end_turn")]);
+  try {
+    const handler = askHandler(data, env(api));
+    const unknown = { time: 1000, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null, selected: { id: "orders#r2.status", label: "orders row 2, status", type: "cell", text: "" } };
+    const refused = await handler.fetch(postJson(askBody({}, { at: unknown })));
+    assert.equal(refused.status, 400);
+    assert.deepEqual(await refused.json(), { error: '"orders row 2, status" is not in the picture at this moment of the show. Pick it again in the picture, or ask without it.' });
+    assert.equal(api.received.length, 0);
+    const at = { ...unknown, selected: { id: "orders#r1.status", label: "orders row 1, status", type: "cell", text: "Marked as changed." } };
+    const frames = await framesOf(await handler.fetch(postJson(askBody({}, { text: "Explain in few words what happened here?", at, spoken: true }))));
+    assert.equal(frames.at(-1)?.event, "done");
+    assert.match(String(sent(api, 0).messages?.[0]?.content), /they had selected the cell "orders row 1, status" \(id orders#r1\.status\)/);
+  } finally {
+    await api.close();
+  }
+});
+
 const PAGE_TURN = {
   role: "assistant",
   content: [

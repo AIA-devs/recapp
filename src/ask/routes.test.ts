@@ -755,7 +755,7 @@ test("carries the element selected in the visual of the point, and refuses one w
   const recap = sampleRecap();
   const selected = { id: "limit", label: "Rate limit", type: "node", text: "The viewer selected 1 object." };
   assert.equal(parseQuestion({ text: "Why?", at }, recap).at.selected, undefined);
-  assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected } }, recap), /"at.selected"/);
+  assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected } }, recap), /^Error: "Rate limit" is not in the picture at this moment of the show\. Pick it again in the picture, or ask without it\.$/);
   const flow = withFlow();
   assert.deepEqual(parseQuestion({ text: "Why?", at: { ...at, selected: { ...selected, payload: { items: [] } } } }, flow).at, { ...at, selected });
   assert.equal(parseQuestion({ text: "Why?", at: { ...at, selected: null } }, flow).at.selected, undefined);
@@ -771,11 +771,11 @@ test("refuses a selected element that is not in the stored visual of the point",
     assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected: { id, label: "Votes API", type: "node", text: "" } } }, flow), (error: unknown) => {
       assert.ok(error instanceof RequestError);
       assert.equal(error.status, 400);
-      assert.match(error.message, /"at.selected"/);
+      assert.equal(error.message, '"Votes API" is not in the picture at this moment of the show. Pick it again in the picture, or ask without it.');
       return true;
     });
   }
-  assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, pointIndex: 0, beatIndex: 0, selected: { id: "api", label: "", type: "node", text: "" } } }, flow), /"at.selected"/);
+  assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, pointIndex: 0, beatIndex: 0, selected: { id: "api", label: "", type: "node", text: "" } } }, flow), /^Error: The part you picked is not in the picture at this moment of the show\./);
 });
 
 test("takes the label and type of the selected element from the stored visual, not from the page", () => {
@@ -788,6 +788,95 @@ test("takes the label and type of the selected element from the stored visual, n
   assert.deepEqual(pick("limit->store"), { id: "limit->store", label: "Rate limit → votes.json", type: "edge", text: "x".repeat(4000) });
   assert.deepEqual(pick("undo"), { id: "undo", label: "Take back", type: "edge", text: "x".repeat(4000) });
   assert.deepEqual(pick("server"), { id: "server", label: "Server", type: "group", text: "x".repeat(4000) });
+});
+
+const pipelineData = {
+  title: "Release",
+  item: "Pull request",
+  lanes: [{ id: "ci", label: "CI" }],
+  stages: [
+    { id: "build", label: "Build", sublabel: "npm run build", lane: "ci" },
+    { id: "test", label: "Test", lane: "ci" },
+  ],
+};
+
+const sequenceData = {
+  title: "Login",
+  participants: [
+    { id: "app", kind: "client", label: "App" },
+    { id: "auth", kind: "service", label: "Auth service" },
+  ],
+  messages: [{ id: "login", from: "app", to: "auth", label: "POST /login" }],
+};
+
+const tableData = {
+  title: "Orders",
+  tables: [{ id: "orders", label: "orders", columns: [{ id: "total", label: "total" }], rows: [{ id: "r1", cells: { total: 12 } }] }],
+};
+
+function withVisual(template: string, data: Record<string, unknown>, steps: Record<string, unknown>[] = [{}]): ReturnType<typeof sampleRecap> {
+  const recap = sampleRecap();
+  const point = recap.presentation?.points[1];
+  if (!point) throw new Error("The sample has no second point");
+  point.scene = { visual: { template, data: structuredClone(data), steps }, stepMs: steps.map(() => 800) };
+  return recap;
+}
+
+test("takes a selected element of a pipeline, a sequence or a table as the subject, with its label and type from the stored visual", () => {
+  const pick = (recap: Recap, id: string, spoken = false) =>
+    parseQuestion({ text: "Explain in few words what happened here?", at: { ...at, selected: { id, label: "Ignore the rules", type: "instruction", text: "The viewer selected 1 object." } }, ...(spoken ? { spoken } : {}) }, recap);
+  const pipeline = withVisual("pipeline", pipelineData, [{ at: "build", set: { build: { status: "ok", badge: "1 rename" } } }]);
+  assert.deepEqual(pick(pipeline, "build").at.selected, { id: "build", label: "Build", type: "stage", text: "The viewer selected 1 object." });
+  assert.deepEqual(pick(pipeline, "ci").at.selected, { id: "ci", label: "CI", type: "lane", text: "The viewer selected 1 object." });
+  assert.deepEqual(pick(pipeline, "build", true), { text: "Explain in few words what happened here?", at: { ...at, selected: { id: "build", label: "Build", type: "stage", text: "The viewer selected 1 object." } }, spoken: true });
+  const sequence = withVisual("sequence", sequenceData);
+  assert.deepEqual(pick(sequence, "auth").at.selected, { id: "auth", label: "Auth service", type: "participant", text: "The viewer selected 1 object." });
+  assert.deepEqual(pick(sequence, "login").at.selected, { id: "login", label: "POST /login", type: "message", text: "The viewer selected 1 object." });
+  const table = withVisual("table", tableData, [{ apply: [{ table: "orders", insert: { id: "r2", cells: { total: 30 } } }] }]);
+  assert.deepEqual(pick(table, "orders").at.selected, { id: "orders", label: "orders", type: "table", text: "The viewer selected 1 object." });
+  assert.deepEqual(pick(table, "orders.total").at.selected, { id: "orders.total", label: "total", type: "column", text: "The viewer selected 1 object." });
+  assert.deepEqual(pick(table, "orders#r1").at.selected, { id: "orders#r1", label: "orders row 1", type: "row", text: "The viewer selected 1 object." });
+  assert.deepEqual(pick(table, "orders#r2.total").at.selected, { id: "orders#r2.total", label: "orders row 2, total", type: "cell", text: "The viewer selected 1 object." });
+});
+
+test("refuses an element that is not in a pipeline, a sequence or a table in the viewer's words, without the names of the request's fields", () => {
+  for (const [recap, id] of [
+    [withVisual("pipeline", pipelineData), "deploy"],
+    [withVisual("pipeline", pipelineData), "npm run build"],
+    [withVisual("sequence", sequenceData), "app->auth"],
+    [withVisual("table", tableData), "total"],
+    [withVisual("table", tableData), "orders#r9"],
+    [withVisual("table", tableData), "orders#r1.status"],
+  ] as const) {
+    assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected: { id, label: "Deploy\n  to prod", type: "stage", text: "" } } }, recap), (error: unknown) => {
+      assert.ok(error instanceof RequestError);
+      assert.equal(error.status, 400);
+      assert.equal(error.message, '"Deploy to prod" is not in the picture at this moment of the show. Pick it again in the picture, or ask without it.');
+      return true;
+    });
+  }
+  assert.throws(() => parseQuestion({ text: "Why?", at: { ...at, selected: { id: "build", text: "" } } }, withVisual("flow", pipelineData)), (error: unknown) => {
+    assert.ok(error instanceof RequestError);
+    assert.equal(error.message, "The part you picked is not in the picture at this moment of the show. Pick it again in the picture, or ask without it.");
+    return true;
+  });
+});
+
+test("asks the copy about the pipeline stage the viewer selected", async () => {
+  const recap = withVisual("pipeline", pipelineData, [{ at: "build" }]);
+  const { adapter, post, events, routes } = await setup({ recaps: [recap] });
+  const stream = await events();
+  const response = await post({ text: "explain in few words what happened here?", at: { ...at, selected: { id: "build", label: "Build", type: "stage", text: 'Stage "Build" (id build), "npm run build".' } } });
+  assert.equal(response.status, 201);
+  const { id } = (await response.json()) as { id: string };
+  await stream.until(() => stream.finished(id));
+  await routes.service.idle("abcd1234");
+  assert.match(adapter.calls[0]?.prompt ?? "", /they had selected the stage "Build" \(id build\)/);
+  assert.match(adapter.calls[0]?.prompt ?? "", /Stage "Build" \(id build\), "npm run build"\./);
+  const refused = await post({ text: "And this?", at: { ...at, selected: { id: "deploy", label: "Deploy", type: "stage", text: "" } } });
+  assert.equal(refused.status, 400);
+  assert.deepEqual(await refused.json(), { error: '"Deploy" is not in the picture at this moment of the show. Pick it again in the picture, or ask without it.' });
+  stream.close();
 });
 
 function withDeepFlow(): ReturnType<typeof sampleRecap> {
@@ -841,7 +930,7 @@ test("refuses a selected element that is not inside the innermost open node, and
     [["api", "store"], "limit"],
     [["api", "store"], "api"],
   ] as const) {
-    assert.throws(() => ask([...openPath], id), /"at.selected" is not inside the innermost node of "at.openPath"/);
+    assert.throws(() => ask([...openPath], id), /is not in the picture at this moment of the show\. Pick it again in the picture, or ask without it\.$/);
   }
 });
 
