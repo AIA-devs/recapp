@@ -1,10 +1,11 @@
 import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, type OutgoingHttpHeaders, type Server, type ServerResponse } from "node:http";
 import { connect, type AddressInfo, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
-import { ALIVE_PATH, DRIVER_PATH, STALLED_MARK } from "./protocol.js";
+import { MAX_SESSION_BYTES, postedSession, SESSION_PATH, type PostedSession } from "../signin.js";
+import { ALIVE_PATH, AWAY_COOKIE, DRIVER_PATH, OUTSIDE_MARK, STALLED_MARK } from "./protocol.js";
 
 const HOP_HEADERS = new Set(["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer", "proxy-authorization", "proxy-authenticate"]);
-const RECAPP_COOKIE = /^recapp_key_/;
+const RECAPP_COOKIE = /^recapp_(key_|away$)/;
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const LOCAL_NAMES = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 const MAX_PAGE_BYTES = 16 * 1024 * 1024;
@@ -27,9 +28,11 @@ export interface EmbedProxyOptions {
   driver(stageOrigin: string): string;
   ancestors?: readonly string[];
   onUse?: () => void;
+  onSession?: (posted: PostedSession) => void;
   holdMs?: number;
   slowPageMs?: number;
   port?: number;
+  exactPort?: number;
 }
 
 export interface EmbedProxy {
@@ -107,6 +110,19 @@ export function stalledPage(reason: string): string {
   const tag = `<script src="${DRIVER_PATH}"></script>`;
   const style = "html,body{height:100%;margin:0}body{display:flex;align-items:center;justify-content:center;font:16px/1.5 system-ui,sans-serif;color:#555;background:#f6f6f4}p{max-width:32em;padding:0 24px;text-align:center}";
   return `<!doctype html><html ${STALLED_MARK}="${escaped(reason)}"><head><meta charset="utf-8">${tag}<title>The product is not answering</title><style>${style}</style></head><body><p>The product is not answering yet. This page opens it by itself as soon as it does.</p></body></html>`;
+}
+
+export function leadsOutside(status: number | undefined, location: string | undefined, target: URL): string | null {
+  if (status === undefined || status < 300 || status > 399 || location === undefined || !URL.canParse(location, target)) return null;
+  const to = new URL(location, target);
+  if ((to.protocol !== "http:" && to.protocol !== "https:") || insideProxy(to.href, target) !== to.href) return null;
+  return to.href;
+}
+
+export function outsidePage(url: string): string {
+  const tag = `<script src="${DRIVER_PATH}"></script>`;
+  const style = "html,body{height:100%;margin:0}body{display:flex;align-items:center;justify-content:center;font:16px/1.5 system-ui,sans-serif;color:#555;background:#f6f6f4}p{max-width:32em;padding:0 24px;text-align:center}";
+  return `<!doctype html><html ${OUTSIDE_MARK}="${escaped(url)}"><head><meta charset="utf-8">${tag}<title>Outside the product</title><style>${style}</style></head><body><p>The product went to ${escaped(new URL(url).origin)}, which cannot be shown inside the recap.</p></body></html>`;
 }
 
 export function readablePage(text: string, type: string, address: string): string {
@@ -198,6 +214,15 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
 
   function pass(req: IncomingMessage, res: ServerResponse, answer: IncomingMessage, product: URL, ancestors: string): void {
     const headers = downstreamHeaders(answer, product, ancestors);
+    const away = isNavigation(req) ? leadsOutside(answer.statusCode, answer.headers.location, product) : null;
+    if (away !== null && req.headers["sec-fetch-dest"] === "iframe") {
+      answer.resume();
+      const body = Buffer.from(outsidePage(away));
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": String(body.length), "cache-control": "no-store", "content-security-policy": `frame-ancestors ${ancestors}` });
+      res.end(req.method === "HEAD" ? undefined : body);
+      return;
+    }
+    if (away !== null) headers["set-cookie"] = [...((headers["set-cookie"] as string[] | undefined) ?? []), `${AWAY_COOKIE}=1; Path=/; SameSite=Lax`];
     const type = String(answer.headers["content-type"] ?? "").toLowerCase();
     const isPage = type.startsWith("text/html") && req.method !== "HEAD";
     const wrapped = !isPage && req.method === "GET" && isNavigation(req) && READABLE.test(type) && !/attachment/i.test(String(answer.headers["content-disposition"] ?? "")) && Number(answer.headers["content-length"] ?? 0) <= MAX_WRAPPED_BYTES;
@@ -301,6 +326,7 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
       res.end(options.driver(stageOrigin));
       return;
     }
+    if (path === SESSION_PATH) return void takeSession(req, res);
     if (path === ALIVE_PATH) {
       void alive().then((up) => {
         res.writeHead(up ? 204 : 503, { "cache-control": "no-store" });
@@ -321,6 +347,35 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
     req.on("data", (chunk: Buffer) => chunks.push(chunk));
     req.on("end", () => forward(req, res, ancestors, Buffer.concat(chunks)));
     req.on("error", () => res.destroy());
+  }
+
+  function takeSession(req: IncomingMessage, res: ServerResponse): void {
+    const site = req.headers["sec-fetch-site"];
+    const origin = req.headers.origin;
+    const own = (site === undefined || site === "same-origin") && (origin === undefined || (URL.canParse(origin) && new URL(origin).host === req.headers.host));
+    if (req.method !== "POST" || !own || !String(req.headers["content-type"] ?? "").startsWith("application/json")) {
+      req.resume();
+      return refuse(res, 400, "The product's session is sent by its own page, as JSON");
+    }
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size <= MAX_SESSION_BYTES) chunks.push(chunk);
+    });
+    req.on("error", () => res.destroy());
+    req.on("end", () => {
+      if (size > MAX_SESSION_BYTES) return refuse(res, 413, "The product's session is too large to keep");
+      let body: unknown = null;
+      try {
+        body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      } catch {}
+      const posted = postedSession(body, `http://${req.headers.host ?? ""}`, req.headers.cookie, RECAPP_COOKIE);
+      if (!posted) return refuse(res, 400, "This is not a session of the product");
+      options.onSession?.(posted);
+      res.writeHead(204, { "cache-control": "no-store" });
+      res.end();
+    });
   }
 
   function upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
@@ -372,8 +427,13 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
         resolve();
       });
     });
-  let listening = false;
-  if (options.port) {
+  let listening = options.exactPort
+    ? await listenOn(options.exactPort).then(
+        () => true,
+        () => false,
+      )
+    : false;
+  if (options.port && !listening) {
     for (let offset = 0; offset < EMBED_PORT_SPAN && !listening; offset++) {
       listening = await listenOn(options.port + offset).then(
         () => true,

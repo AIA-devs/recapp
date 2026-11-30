@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { chromium, type Browser, type Frame, type Page } from "playwright";
 import { freePort } from "../app.js";
-import { embedProxies } from "./index.js";
+import { embedProxies, type EmbedExtras } from "./index.js";
 import { DriverLink, embedOrigin, type Command, type DriverEvent } from "./protocol.js";
 import type { EmbedProxy } from "./proxy.js";
 
@@ -46,6 +46,7 @@ export interface StageOptions {
   holdMs?: number;
   slowPageMs?: number;
   sandbox?: string;
+  extras?: EmbedExtras;
 }
 
 export async function openStage(productUrl: string, browser: Browser, options: StageOptions = {}): Promise<Stage> {
@@ -61,7 +62,7 @@ export async function openStage(productUrl: string, browser: Browser, options: S
     port: stagePort,
     holdMs: options.holdMs,
     slowPageMs: options.slowPageMs,
-  })(productUrl, () => {});
+  })(productUrl, () => {}, options.extras);
   const origin = embedOrigin({ protocol: "http:", hostname: "localhost" }, { port: proxy.port });
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();

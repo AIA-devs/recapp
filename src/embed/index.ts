@@ -1,6 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import type { Verdict } from "../access.js";
 import { embedOrigins } from "../config.js";
+import type { PageSession, PostedSession } from "../signin.js";
 import { driverSource } from "./driver/source.js";
 import { startEmbedProxy, type EmbedProxy } from "./proxy.js";
 
@@ -21,7 +22,13 @@ export interface EmbedSettings {
   slowPageMs?: number;
 }
 
-export type EmbedStarter = (productUrl: string, onUse: () => void) => Promise<EmbedProxy>;
+export interface EmbedExtras {
+  port?: number;
+  session?: () => PageSession | null;
+  onSession?: (posted: PostedSession) => void;
+}
+
+export type EmbedStarter = (productUrl: string, onUse: () => void, extras?: EmbedExtras) => Promise<EmbedProxy>;
 
 export function wantedPort(raw: string | undefined): number | undefined {
   const port = Number(raw);
@@ -29,17 +36,19 @@ export function wantedPort(raw: string | undefined): number | undefined {
 }
 
 export function embedProxies(settings: EmbedSettings): EmbedStarter {
-  return (productUrl, onUse) =>
+  return (productUrl, onUse, extras = {}) =>
     startEmbedProxy({
       target: productUrl,
       host: settings.host,
       recappPort: settings.port,
       admit: (req) => settings.gate.viewer(req),
-      driver: (stageOrigin) => driverSource(stageOrigin),
+      driver: (stageOrigin) => driverSource(stageOrigin, {}, extras.session?.() ?? null),
       ancestors: embedOrigins(),
       onUse,
+      onSession: extras.onSession,
       holdMs: settings.holdMs,
       slowPageMs: settings.slowPageMs,
       port: wantedPort(process.env.RECAPP_EMBED_PORT),
+      exactPort: extras.port,
     });
 }

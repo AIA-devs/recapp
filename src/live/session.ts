@@ -3,11 +3,13 @@ import { join } from "node:path";
 import { chromium, type Browser } from "playwright";
 import { freePort, groupListensOn, planLaunch, runReset, startApp, type LaunchPlan, type RunningApp } from "../app.js";
 import { daemonHost } from "../config.js";
-import { localEmbedOrigin, openHeadlessFrame, renderPage, type EmbedProxy, type EmbedStarter, type HeadlessFrame } from "../embed/index.js";
+import { localEmbedOrigin, openHeadlessFrame, renderPage, wantedPort, type EmbedExtras, type EmbedProxy, type EmbedStarter, type HeadlessFrame } from "../embed/index.js";
 import type { Acted, SerializedPage, Step } from "../embed/protocol.js";
 import { limitForCopy } from "../embed/limits.js";
 import { manyPorts } from "../embed/ports.js";
-import { GUARDED_LAUNCH } from "../guard.js";
+import { GUARDED_LAUNCH, isLoopback } from "../guard.js";
+import { signInKey, type SessionStore } from "../signin-store.js";
+import { isEmpty, pageSession, renewedBy, savedFrom, type PostedSession, type ProductSession } from "../signin.js";
 import type { Beat } from "../presentation.js";
 import { productDir, type Recap } from "../recap.js";
 import { PageHung, STEP_LIMIT_MS, within } from "../recorder.js";
@@ -26,6 +28,12 @@ export interface SessionOptions {
   stepLimitMs?: number;
   quickLimitMs?: number;
   embed?: EmbedStarter;
+  sessions?: SessionStore;
+}
+
+export interface SignInAddress {
+  status: LiveStatus;
+  declared: string | null;
 }
 
 interface Running {
@@ -81,6 +89,8 @@ export class LiveSession {
   private readonly stepLimitMs: number;
   private readonly quickLimitMs: number;
   private readonly embed: EmbedStarter | null;
+  private readonly sessions: SessionStore | null;
+  private saved: ProductSession | null = null;
 
   constructor(
     private readonly dir: string,
@@ -91,11 +101,65 @@ export class LiveSession {
     this.stepLimitMs = options.stepLimitMs ?? STEP_LIMIT_MS;
     this.quickLimitMs = options.quickLimitMs ?? QUICK_LIMIT_MS;
     this.embed = options.embed ?? null;
+    this.sessions = options.sessions ?? null;
   }
 
   status(): LiveStatus {
     const run = this.running;
-    return run ? { ...this.current, embed: { port: run.embed.port } } : { ...this.current };
+    if (!run) return { ...this.current };
+    return { ...this.current, embed: { port: run.embed.port }, signedIn: this.saved ? { at: this.saved.savedAt, origin: this.saved.origin } : null };
+  }
+
+  signIn(): Promise<SignInAddress> {
+    return this.use(
+      async (run) => {
+        const recap = this.recap();
+        if (!recap) throw new Error("This recap no longer exists");
+        const own = this.ownPort(recap, run.app.url);
+        if (own !== null && run.embed.port !== own && this.embed) {
+          const moved = await this.embed(run.app.url, () => this.idle.touch(), { ...this.extras(), port: own }).catch(() => null);
+          if (moved && moved.port === own && this.running === run) {
+            const before = run.embed;
+            run.embed = moved;
+            await this.closeHeadless();
+            await before.close();
+          } else await moved?.close();
+        }
+        const declared = recap.brief?.run.url ?? "";
+        return { status: this.status(), declared: URL.canParse(declared) ? new URL(declared).origin : null };
+      },
+      { doing: "the product was being put at its own address for the sign-in", limitMs: this.quickLimitMs },
+    );
+  }
+
+  private ownPort(recap: Recap, appUrl: string): number | null {
+    const declared = recap.brief?.run.url ?? "";
+    if (wantedPort(process.env.RECAPP_EMBED_PORT) !== undefined || !URL.canParse(declared)) return null;
+    const port = Number(new URL(declared).port || 80);
+    return port === Number(new URL(appUrl).port || 80) ? null : port;
+  }
+
+  private extras(): EmbedExtras {
+    return { session: () => pageSession(this.saved), onSession: (posted) => this.takeSession(posted) };
+  }
+
+  private takeSession(posted: PostedSession): void {
+    const recap = this.recap();
+    const key = recap ? signInKey(recap) : null;
+    if (key === null || !this.running) return;
+    const next = posted.update ? (this.saved ? renewedBy(this.saved, posted) : null) : isEmpty(posted) ? null : savedFrom(posted);
+    if (!next) return;
+    this.saved = next;
+    this.idle.touch();
+    void this.sessions?.write(key, next).catch((error: unknown) => console.error(`The sign-in of recap ${recap?.id ?? ""} could not be kept: ${messageOf(error)}`));
+    if (!posted.update) void this.closeHeadless();
+  }
+
+  private headlessOrigin(run: Running): string {
+    const local = localEmbedOrigin(run.embed.port, daemonHost());
+    if (!this.saved || !URL.canParse(this.saved.origin)) return local;
+    const signedIn = new URL(this.saved.origin);
+    return signedIn.protocol === "http:" && isLoopback(signedIn.hostname) && Number(signedIn.port || 80) === run.embed.port ? signedIn.origin : local;
   }
 
   wake(): LiveStatus {
@@ -206,7 +270,7 @@ export class LiveSession {
     if (this.headless?.run === run) return this.headless.frame;
     await this.closeHeadless();
     const browser = await this.browserFor(run);
-    const frame = await openHeadlessFrame(browser, localEmbedOrigin(run.embed.port, daemonHost()), { path });
+    const frame = await openHeadlessFrame(browser, this.headlessOrigin(run), { path, cookies: this.saved?.cookies });
     if (this.running !== run) {
       await frame.close();
       throw new Error("The live page was put to sleep");
@@ -292,7 +356,7 @@ export class LiveSession {
     if (recap.stages.some((stage) => stage.status === "running" || (stage.status === "pending" && !failed))) {
       throw new Error("The recap is still being prepared, so its live page cannot be started yet");
     }
-    if (recap.snapshots.length === 0) throw new Error("The show of this recap has no browser steps, so there is no live page");
+    if (recap.snapshots.length === 0 && !recap.signIn) throw new Error("The show of this recap has no browser steps, so there is no live page");
     if (!recap.brief || recap.brief.run.url === "") throw new Error("The recap does not say how to start the product, so there is no live page");
     const problem = manyPorts(recap.brief.run);
     if (problem) throw new Error(problem);
@@ -318,7 +382,10 @@ export class LiveSession {
       const own = Number(new URL(started.url).port);
       const problem = manyPorts(recap.brief?.run, (port) => port !== own && groupListensOn(started.pid, port));
       if (problem) throw new Error(problem);
-      embed = await starter(app.url, () => this.idle.touch()).catch((error: unknown) => {
+      const key = signInKey(recap);
+      this.saved = key !== null && this.sessions ? await this.sessions.read(key) : null;
+      const declared = recap.signIn || this.saved ? this.ownPort(recap, app.url) : null;
+      embed = await starter(app.url, () => this.idle.touch(), { ...this.extras(), port: declared ?? undefined }).catch((error: unknown) => {
         throw new Error(`The product could not be put in a frame: ${messageOf(error)}`);
       });
       if (wake !== this.wakes) throw new Error("The live page was put to sleep while it was waking");

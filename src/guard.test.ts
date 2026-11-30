@@ -95,6 +95,15 @@ test("names and addresses of this machine and its network are told from the publ
   }
 });
 
+test("a refused sign-in is told apart, with the provider it wanted", () => {
+  const refused = refusedNavigation("https://idp.example.com/realms/acme/protocol/openid-connect/auth?client_id=spa&redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fcallback&response_type=code&state=1", PRODUCT);
+  assert.equal(refused.signIn, "https://idp.example.com");
+  assert.equal(refused.breaks, true);
+  assert.match(refused.text, /tried to go to https:\/\/idp\.example\.com to sign in, which only the person can do: they sign in from the recap page/);
+  assert.doesNotMatch(refused.text, /state=1/);
+  assert.equal(refusedNavigation("http://localhost:9/x", PRODUCT).signIn, undefined);
+});
+
 test("what was refused is said in plain words", () => {
   assert.match(refusedNavigation("http://localhost:9/x", PRODUCT).text, /tried to go to http:\/\/localhost:9\/x, which is outside the product at http:\/\/localhost:4000, so it stayed where it was/);
   assert.match(refusedWindow("http://localhost:9/x").text, /tried to open http:\/\/localhost:9\/x in another window/);

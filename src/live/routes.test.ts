@@ -45,6 +45,11 @@ class FakeSession implements Watched {
     this.calls.push("put back");
     return this.failReset === null ? Promise.resolve(null) : Promise.reject(new Error(this.failReset));
   }
+
+  signIn(): Promise<{ status: LiveStatus; declared: string | null }> {
+    this.calls.push("sign in");
+    return this.failReset === null ? Promise.resolve({ status: this.current, declared: "http://localhost:3001" }) : Promise.reject(new Error(this.failReset));
+  }
 }
 
 let server: Server;
@@ -123,6 +128,17 @@ test("the status is read with GET, and wake and sleep are sent with POST", async
   const slept = await call("POST", `${live}/sleep`);
   assert.deepEqual([slept.code, (JSON.parse(slept.body) as LiveStatus).state], [200, "asleep"]);
   assert.deepEqual(session.calls, ["wake", "sleep"]);
+});
+
+test("asking for the sign-in answers with where the product is and the address it calls its own, or says why it cannot", async () => {
+  session.current = READY;
+  const asked = await call("POST", `${live}/signin`);
+  assert.deepEqual([asked.code, JSON.parse(asked.body)], [200, { status: READY, declared: "http://localhost:3001" }]);
+  assert.equal((await call("GET", `${live}/signin`)).code, 405);
+  session.failReset = "The product did not start";
+  const failed = await call("POST", `${live}/signin`);
+  assert.deepEqual([failed.code, failed.body], [409, JSON.stringify({ error: "The product did not start" })]);
+  assert.deepEqual(session.calls, ["sign in", "sign in"]);
 });
 
 test("wrong methods, a missing recap and a frame channel asked for without a WebSocket are answered plainly", async () => {

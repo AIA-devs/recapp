@@ -112,6 +112,7 @@ The browser lets a page use the microphone only on `localhost` or https. If RECA
 
 - Claude Code is the only agent supported for now. RECAPP sits above the agent, with an adapter for each, so others can follow.
 - The product in the show has to run in a browser, over http. Native and mobile apps are not supported.
+- A product behind a sign-in, with an identity provider or a login page of its own, is shown signed in: the recap page says when the product asks for one, you sign in once in a window of its own, and the show is recorded again, signed in. See [the reference](docs/REFERENCE.md#products-behind-a-sign-in).
 - The voice is tuned for English.
 
 ## More

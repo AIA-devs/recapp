@@ -1,4 +1,5 @@
-import { createContext, memo, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { SignIn } from "../../../src/signin.js";
 import type { LiveStatus } from "../../../src/live/status.js";
 import { stepsOf } from "../../../src/live-stage/target.js";
 import { replaySteps } from "../../../src/live/replay.js";
@@ -79,14 +80,16 @@ function useRecapStatus(recapId: string | null): RecapStatus | null {
   return status?.id === recapId ? status.status : null;
 }
 
-function useEngine(recapId: string | null): LiveEngine | null {
+function useEngine(recapId: string | null, signIn: SignIn | null): LiveEngine | null {
   const [engine, setEngine] = useState<LiveEngine | null>(null);
+  const recorded = useRef(signIn);
+  recorded.current = signIn;
   useEffect(() => {
     if (recapId === null) {
       setEngine(null);
       return;
     }
-    const created = new LiveEngine(recapId);
+    const created = new LiveEngine(recapId, recorded.current);
     setEngine(created);
     created.start();
     return () => created.destroy();
@@ -95,14 +98,14 @@ function useEngine(recapId: string | null): LiveEngine | null {
 }
 
 interface LiveProviderProps {
-  recap: Pick<RecapView, "id" | "snapshots" | "presentation"> | null;
+  recap: Pick<RecapView, "id" | "snapshots" | "presentation" | "signIn"> | null;
   children: ReactNode;
 }
 
 export const LiveProvider = memo(function LiveProvider({ recap, children }: LiveProviderProps) {
   const withPage = recap !== null && hasLivePage(recap) ? recap.id : null;
   const ready = useRecapStatus(withPage) === "ready";
-  const engine = useEngine(ready ? withPage : null);
+  const engine = useEngine(ready ? withPage : null, recap?.signIn ?? null);
   const status = useLiveStatus(engine);
   const framed = useSyncExternalStore(engine?.embed.subscribe ?? noSubscription, () => engine?.embed.getState().control ?? false);
   const reason = useSyncExternalStore(engine?.embed.subscribe ?? noSubscription, () => {

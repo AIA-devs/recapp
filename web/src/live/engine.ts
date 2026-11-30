@@ -4,9 +4,13 @@ import type { PlayerController } from "../../../src/player/controller.js";
 import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
 import { actingTarget, aimingAt, centreMs, stepTiming, type FrameStep } from "../../../src/live-stage/embed.js";
+import { needFromPage, needFromRecording, NO_SIGN_IN, signedInSince, signInAddress, type SignInState } from "../../../src/live-stage/signin.js";
+import { PROTOCOL } from "../../../src/embed/protocol.js";
+import { SIGN_IN_MARK, type SignIn } from "../../../src/signin.js";
 import { joinFrame } from "../static/frame";
 import { STATIC_BASE } from "../static/mode";
 import { FrameChannel } from "./channel";
+import { frameOrigin } from "./driver";
 import { EmbeddedFrame } from "./embedded";
 
 const POLL_MS = 2000;
@@ -30,6 +34,12 @@ function socketUrl(path: string): string {
 }
 
 const JUMP_MS = 1500;
+const SIGN_IN_WINDOW = "recapp-signin";
+const NO_WINDOW = "The browser did not let RECAPP open a window for the sign-in. Allow pop-ups for this page and press Sign in again.";
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 export class LiveEngine {
   private status: LiveStatus | null = null;
@@ -45,8 +55,16 @@ export class LiveEngine {
   private channel: FrameChannel | null = null;
   private misses = 0;
   private leaveFrame: (() => void) | null = null;
+  private signing: SignInState = NO_SIGN_IN;
+  private readonly signListeners = new Set<() => void>();
+  private signWindow: Window | null = null;
+  private signedInBefore: string | null = null;
 
-  constructor(readonly recapId: string) {
+  constructor(
+    readonly recapId: string,
+    recorded: SignIn | null = null,
+  ) {
+    this.signing = { ...NO_SIGN_IN, need: needFromRecording(recorded) };
     this.embed = new EmbeddedFrame({
       leave: () => {
         const attached = this.attached;
@@ -56,6 +74,10 @@ export class LiveEngine {
       wake: () => this.wake(),
       putBack: () => this.putBack(),
       key: (press) => document.dispatchEvent(new KeyboardEvent("keydown", { ...press, bubbles: true, cancelable: true })),
+      outside: (url) => {
+        const need = STATIC_BASE === null ? needFromPage(url) : null;
+        if (need && this.signing.phase === "idle" && this.signing.need?.from !== "recording") this.setSigning({ need, hidden: false });
+      },
     });
     this.embed.subscribe(() => {
       this.syncKeep();
@@ -74,6 +96,84 @@ export class LiveEngine {
       this.listeners.delete(listener);
     };
   };
+
+  readonly getSignIn = (): SignInState => this.signing;
+
+  readonly subscribeSignIn = (listener: () => void): (() => void) => {
+    this.signListeners.add(listener);
+    return () => {
+      this.signListeners.delete(listener);
+    };
+  };
+
+  signIn(): void {
+    if (this.destroyed || this.signing.phase === "opening" || this.signing.phase === "recording") return;
+    const opened = window.open("about:blank", SIGN_IN_WINDOW);
+    this.signWindow = opened;
+    if (!opened) {
+      this.setSigning({ phase: "failed", error: NO_WINDOW });
+      return;
+    }
+    this.setSigning({ phase: "opening", error: null });
+    const before = this.status?.signedIn?.at ?? null;
+    void fetch(this.url("/signin"), { method: "POST", cache: "no-store" })
+      .then(async (response) => {
+        const body = (await response.json().catch(() => ({}))) as { status?: LiveStatus; declared?: string | null; error?: string };
+        if (!response.ok || !body.status) throw new Error(body.error ?? `RECAPP answered ${response.status}`);
+        const origin = frameOrigin(body.status.embed);
+        if (origin === null) throw new Error(body.status.error ?? "The product is not running, so there is nothing to sign in to");
+        if (opened.closed) throw new Error("The window for the sign-in was closed before the product opened in it.");
+        opened.location.href = signInAddress(origin, this.embed.getState().place, SIGN_IN_MARK);
+        this.signedInBefore = before;
+        this.setSigning({ phase: "waiting", address: origin, own: origin === (body.declared ?? null) });
+        this.setStatus(body.status);
+      })
+      .catch((error: unknown) => {
+        if (!opened.closed) opened.close();
+        this.signWindow = null;
+        this.setSigning({ phase: "failed", error: messageOf(error) });
+      });
+  }
+
+  confirmSignedIn(): void {
+    const opened = this.signWindow;
+    const origin = this.signing.address;
+    if (this.signing.phase !== "waiting") return;
+    if (!opened || opened.closed || origin === null) {
+      this.setSigning({ phase: "failed", error: "The window for the sign-in is closed, so RECAPP could not take the sign-in from it. Press Sign in and leave the window open until this page goes on." });
+      return;
+    }
+    opened.postMessage({ recapp: PROTOCOL, signIn: "done" }, origin);
+  }
+
+  hideSignIn(): void {
+    if (this.signing.phase === "failed") this.setSigning({ phase: "idle", error: null, hidden: true });
+    else if (this.signing.phase === "idle") this.setSigning({ hidden: true });
+  }
+
+  private setSigning(change: Partial<SignInState>): void {
+    this.signing = { ...this.signing, ...change };
+    for (const listener of [...this.signListeners]) listener();
+  }
+
+  private signedIn(): void {
+    const opened = this.signWindow;
+    this.signWindow = null;
+    if (opened && !opened.closed) opened.close();
+    if (this.signing.need?.from !== "recording") {
+      this.setSigning({ need: null, phase: "idle", error: null });
+      this.embed.signedIn();
+      return;
+    }
+    this.setSigning({ phase: "recording", error: null });
+    void fetch(`/api/recaps/${encodeURIComponent(this.recapId)}/record`, { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: "{}" })
+      .then(async (response) => {
+        if (response.ok) return window.location.reload();
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? `RECAPP answered ${response.status}`);
+      })
+      .catch((error: unknown) => this.setSigning({ phase: "failed", error: `You are signed in, but the show could not be recorded again: ${messageOf(error)}` }));
+  }
 
   get steps(): readonly ShowStep[] {
     return this.attached?.steps ?? [];
@@ -134,6 +234,7 @@ export class LiveEngine {
     window.removeEventListener("pageshow", this.sync);
     this.stopPolling();
     this.listeners.clear();
+    this.signListeners.clear();
     this.embed.destroy();
     this.channel?.close();
     this.channel = null;
@@ -211,6 +312,7 @@ export class LiveEngine {
     this.status = status;
     this.embed.update(status);
     for (const listener of [...this.listeners]) listener();
+    if (this.signing.phase === "waiting" && signedInSince(this.signedInBefore, status.signedIn)) this.signedIn();
   }
 
   private url(path: string): string {
