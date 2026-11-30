@@ -808,7 +808,7 @@ class VizImpl implements Viz {
       const anchor = view.anchor(callout.at, at);
       if (!anchor) return;
       const screenAnchor = screenRect(anchor);
-      const placement = this.hud.place(callout.text, screenAnchor, obstacles, taken, bounds, focused);
+      const placement = this.hud.place(callout.text, screenAnchor, obstacles, taken, bounds, focused, undefined, view.calloutSide?.(callout.at) ?? null);
       taken.push({ bubble: { x: screenAnchor.x + screenAnchor.width / 2 + placement.dx, y: screenAnchor.y + screenAnchor.height / 2 + placement.dy, width: placement.width, height: placement.height }, leader: this.hud.leader(screenAnchor, placement) });
       out.set(`callout:${String(step)}:${String(i)}`, placement);
     });
