@@ -58,6 +58,14 @@
   line-height: var(--leading-body);
 }
 
+.prep-focus {
+  margin-top: var(--space-3);
+  color: var(--color-ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
 .prep-stages {
   list-style: none;
   margin: 0;

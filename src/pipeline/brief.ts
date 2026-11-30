@@ -1,6 +1,6 @@
 import { fromPerson } from "../agents/automatic.js";
 import type { UserRequest } from "../agents/types.js";
-import { BRIEF_SCHEMA, type Brief, type RecapScope } from "../recap.js";
+import { BRIEF_SCHEMA, type Brief, type PullRequest, type RecapScope } from "../recap.js";
 import type { Stage } from "./index.js";
 import { languageRule } from "./language.js";
 
@@ -32,7 +32,7 @@ export function clipped(text: string, limit = SUMMARIZED_CHARACTERS): string {
 }
 
 export function fenced(text: string): string {
-  return text.replace(/<(\/?)(user_messages)/gi, "&lt;$1$2");
+  return text.replace(/<(\/?)(user_messages|focus|pull_request)/gi, "&lt;$1$2");
 }
 
 export function messageList(requests: UserRequest[], limit = SHOWN_CHARACTERS, budget = SUMMARIZED_BUDGET): string {
@@ -51,20 +51,66 @@ export function messageList(requests: UserRequest[], limit = SHOWN_CHARACTERS, b
 export const CHANGES_SCOPE =
   "This recap covers only the changes they asked for while watching an earlier recap of this thread, which you carried out at the end of this thread after they confirmed the list. The rest of the thread was recapped before, so leave it out: the items are these change requests, and the demo shows only what they changed.";
 
+export const FOCUS_RUN =
+  'If nothing in what this recap covers can be seen in the product\'s pages, such as logic, a rule on the server, a data pipeline or an algorithm, set run "kind" to "none" with empty "start" and "url", even when the project has a web app: the show then explains it with diagrams and RECAPP does not start the product.';
+
+function pullRequestBlock(pr: PullRequest): string {
+  const files = pr.files.length > 0 ? pr.files.map((file) => `- ${file}`).join("\n") : "(gh listed no files)";
+  const diff = pr.diff.trim() === "" ? "(empty)" : pr.diff;
+  const cut = pr.diffCut ? "\n\nThe diff is cut off here because it is long. Read the files it does not show in the project to fill in what is missing, keeping in mind that the project folder may hold another branch." : "";
+  return `<pull_request>
+Link: ${pr.url}
+Title: ${fenced(pr.title)}
+Branch: ${fenced(pr.head)} into ${fenced(pr.base)}, at commit ${pr.headSha}
+
+Description:
+${fenced(pr.body.trim() || "(none)")}
+
+Changed files:
+${fenced(files)}
+
+Diff:
+${fenced(diff)}${cut}
+</pull_request>`;
+}
+
+export function focusPart(scope: Extract<RecapScope, { kind: "focus" }>): string {
+  const words = `<focus>\n${fenced(scope.text)}\n</focus>`;
+  if (scope.pr) {
+    const pr = scope.pr;
+    return `They asked for a recap of one pull request, not of the whole thread. When they started RECAPP they wrote:
+
+${words}
+
+The pull request is #${pr.number}. Cover only what it changes: the items are the requests from this thread that it carries out, the decisions and risks are those inside it, and the demo shows only what it changed. The rest of the thread is context, for why things are the way they are: leave out work that is not in this pull request, even when it was done. If the pull request holds something this thread never mentions, recap it too and say that it did not come from this thread. Where their words above narrow it further, follow them. The title names the pull request.
+
+${pullRequestBlock(pr)}
+
+To show the product, RECAPP starts it from a separate folder that holds the pull request's code, with the project's installed dependencies linked in, so "start" and "url" are the same as for the project. ${FOCUS_RUN}`;
+  }
+  return `They asked for a recap of only part of this thread, not of all of it. When they started RECAPP they wrote:
+
+${words}
+
+Cover only that part: the items, decisions, demo scenes, questions and risks are about it, and the title and summary name it. Leave the rest of the thread out, even what was done. Where their words could mean more than one thing, go by what in this thread they most likely point at. If nothing in the thread matches them, say so plainly in the summary. ${FOCUS_RUN}`;
+}
+
 export function prompt(requests: UserRequest[], language: string | null, scope: RecapScope | null = null): string {
-  const opening = scope
+  const focus = scope?.kind === "focus" ? scope : null;
+  const changes = scope?.kind === "changes" ? scope : null;
+  const opening = changes
     ? `${CHANGES_SCOPE}
 
 Below are the change requests they confirmed, numbered. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`
     : `Below are the user turns of this thread, numbered. A turn whose whole text is in this conversation above is shown only by its beginning, enough to recognise it. A turn from before this thread was last compacted is known to you only through the summary, so it is given whole, up to 4000 characters, from the newest backwards as far as 70000 characters in all allow; older turns beyond that are shown by their beginning too. Use these numbers in "sourceMessages" and "shows" to point at what they asked.`;
-  const list = scope ? requests.map((request) => `[${request.index}] ${fenced(request.text)}`).join("\n\n") : messageList(requests);
+  const list = changes ? requests.map((request) => `[${request.index}] ${fenced(request.text)}`).join("\n\n") : messageList(requests);
   return `RECAPP is preparing a recap of this thread for the person you worked with. They started it themselves from this thread. They will go through the recap instead of reading the whole conversation, so it has to let them see what they asked for, what they got, and where the two differ.
 
 ${opening}
 
 <user_messages>
 ${list}
-</user_messages>${scope ? "" : `\n\nMost of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", leave them out of "sourceMessages" and "shows", and write no item for them: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.`}
+</user_messages>${changes ? "" : `\n\nMost of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", leave them out of "sourceMessages" and "shows", and write no item for them: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.`}${focus ? `\n\n${focusPart(focus)}` : ""}
 
 Fill in the recap from what happened in this thread:
 
@@ -104,16 +150,17 @@ export const brief: Stage = {
     if (!idle) throw new Error("The thread is still working. Start RECAPP again when it has finished.");
 
     const scope = recap.scope ?? null;
-    const turns = scope ? scope.requests.map((text, index) => ({ index: index + 1, text, timestamp: null })) : await adapter.userRequests(recap.session);
+    const changes = scope?.kind === "changes" ? scope : null;
+    const turns = changes ? changes.requests.map((text, index) => ({ index: index + 1, text, timestamp: null })) : await adapter.userRequests(recap.session);
     if (turns.length === 0) throw new Error("No requests from the user were found in this thread");
 
     await context.note(`Copying the thread and reading it: ${plural(turns.length, "message", "messages")} from the user. A long thread takes ten minutes or more.`);
-    const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language, scope), scope ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA, {
+    const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language, scope), changes ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA, {
       model: recap.options.model ?? undefined,
       signal: context.signal,
     });
     const { notWrittenByPerson, ...written } = answer.data;
-    const person = fromPerson(turns, !scope && Array.isArray(notWrittenByPerson) ? notWrittenByPerson : []);
+    const person = fromPerson(turns, !changes && Array.isArray(notWrittenByPerson) ? notWrittenByPerson : []);
     recap.requests = person.kept;
     recap.brief = onlyPerson(written, person.dropped);
     recap.copyId = answer.copyId;

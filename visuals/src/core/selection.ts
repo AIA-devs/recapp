@@ -79,6 +79,7 @@ export interface ItemFacts {
   packets?: readonly PacketNote[];
   relations: readonly Relation[];
   mark?: Mark | null;
+  inline?: readonly string[];
   sentences?: readonly string[];
   after?: readonly string[];
 }
@@ -112,6 +113,7 @@ export interface SelectionSource<F extends TemplateFrame = TemplateFrame> {
   order(drawn: ReadonlySet<string>): string[];
   label(id: string, state: AnyState): string;
   facts(id: string, at: SelectionAt): ItemFacts | undefined;
+  lead?(step: number): string | null;
   picture?(): string;
   drill?: Drill<F>;
 }
@@ -274,6 +276,7 @@ const ROLE_WORDS: Readonly<Record<string, string>> = {
   "row-of": "Row of",
   "column-of": "Column of",
   "cell-of": "Cell of",
+  "has-risk": "Risks",
 };
 
 export function roleWords(role: string): string {
@@ -321,7 +324,7 @@ function stateSentences(item: SelectionItem): string[] {
 }
 
 function itemLines(item: SelectionItem, facts: ItemFacts, number: number): string[] {
-  const lines = [[`${String(number)}. ${sentence(headline(item, facts))}`, ...(facts.lead ?? []).map(sentence), ...stateSentences(item)].join(" ")];
+  const lines = [[`${String(number)}. ${sentence(headline(item, facts))}`, ...(facts.lead ?? []).map(sentence), ...stateSentences(item), ...(facts.inline ?? []).map(sentence)].join(" ")];
   const add = (text: string) => lines.push(`   ${text}`);
   if (item.note !== undefined) add(`Note: ${sentence(item.note)}`);
   if (item.ref) add(`Code: ${item.ref.map(refText).join("; ")}.`);
@@ -351,6 +354,8 @@ export function selectionText(payload: SelectionPayload, facts: readonly ItemFac
     if (payload.part !== null) where.push(`chapter ${quote(payload.part)}`);
   }
   const lines = [`The viewer selected ${plural(payload.items.length, "object")} ${where.join(", ")}.`];
+  const lead = scope.source.lead?.(scope.step) ?? null;
+  if (lead !== null) lines.push(lead);
   if (payload.openPath.length > 0) lines.push(`The picture is opened to show what is inside ${payload.openPath.map((id) => quote(label(id))).join(" › ")}.`);
   if (payload.stepTitle !== null) lines.push(`Title at this step: ${quote(payload.stepTitle)}.`);
   payload.items.forEach((item, i) => {

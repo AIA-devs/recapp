@@ -20,6 +20,10 @@
     {
       "name": "chart",
       "summary": "Measured numbers before and after the work: up to four big-number tiles, each a headline measure with the number it is compared with, and one plot of bars or a line comparing one measure in one unit across endpoints, pages, builds, stages or the options a choice was made between; only when the context gives the numbers, such as a benchmark or a measurement in the agent's report. Not for rows with several columns or options compared field by field (table), when things run and how long each takes (timeline), or a count moving through stages (pipeline)."
+    },
+    {
+      "name": "checklist",
+      "summary": "What the person asked for set against what the agent did: each ask ticked with its result (done, partly, not done, done differently, dropped), the work linked to the asks it answers, work nobody asked for, and the risks still open, under a running tally; for the end of a piece of work whose request had several parts. Not for how the built thing works (flow, sequence, states), which files changed (tree) or what changed in them (code), or a number before and after (chart)."
     }
   ]
 }

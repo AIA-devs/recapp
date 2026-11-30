@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "open-items",
+  "template": "checklist",
+  "title": "Open items around the new sync design",
+  "summary": "Seven items are open. One is done and verified, two are not known and say how far they were checked, one looks abandoned, and three questions wait for the person's decision.",
+  "heading": "Open items",
+  "groups": [
+    {"id": "yours", "label": "Your call", "note": "Questions only the person can decide."}
+  ],
+  "asks": [
+    {"id": "design", "label": "Event design in main", "tag": "c3a424b", "outcome": "Merged on 26 Nov", "confidence": {"level": "verified", "text": "found by sha"}},
+    {"id": "hooks", "label": "Hook reads branch", "tag": "fix/hook-reads", "outcome": "Probably replaced by f3312f8", "confidence": {"level": "partial", "text": "file lists compared only"}},
+    {"id": "experiment", "label": "Re-evaluation experiment", "tag": "exp/re-evaluate", "outcome": "6 commits not in main by sha", "confidence": {"level": "unchecked", "text": "not checked by content"}},
+    {"id": "rewrite", "label": "Old rewrite", "tag": "rewrite/old-plan", "outcome": "24 dirty files, untouched since 24 Nov"},
+    {"id": "verify", "label": "Third verify cause", "tag": "9de44c7", "group": "yours", "outcome": "Its own merge request?"},
+    {"id": "events", "label": "Add events vs backoff", "group": "yours", "outcome": "Open since 22 Nov"},
+    {"id": "retry", "label": "Bounded fetch retry", "group": "yours", "outcome": "Open since 22 Nov"}
+  ],
+  "steps": [
+    {"say": "Seven items are still open around the new sync design."},
+    {"say": "The event design is in main: its commit is there by sha.", "check": {"design": "done"}, "focus": ["design"]},
+    {"say": "A branch about hook reads looks replaced by a fix main got forty minutes later. Only the lists of files were compared, not the code.", "check": {"hooks": "unknown"}, "focus": ["hooks"]},
+    {"say": "Six commits of an experiment are not in main by sha. Whether main has the same changes was not checked.", "check": {"experiment": "unknown"}, "focus": ["experiment"]},
+    {"say": "An old rewrite has twenty-four uncommitted files and no change since the twenty-fourth.", "check": {"rewrite": "abandoned"}, "focus": ["rewrite"]},
+    {"say": "Three questions wait for your decision: whether the third verify cause gets its own merge request, and two open since the twenty-second.", "check": {"verify": "waiting", "events": "waiting", "retry": "waiting"}, "set": {"yours": {"status": "active"}}, "focus": ["yours"]}
+  ]
+}

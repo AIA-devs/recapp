@@ -70,6 +70,7 @@ export function RecapList() {
                         {side !== null && <span className="home-item-note">{side}</span>}
                       </span>
                       <span className="home-item-meta">
+                        {recap.focus ? `${recap.focus} · ` : ""}
                         {recap.agent} · {recap.cwd} · {new Date(recap.createdAt).toLocaleString(undefined, MOMENT)}
                       </span>
                     </span>

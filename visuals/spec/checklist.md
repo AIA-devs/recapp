@@ -139,7 +139,9 @@ References follow 3.6 unchanged. `check` may name asks that are not visible, lik
   - A column is as wide as its widest item, and 1.3 for its header + its items + 1.2 between them tall.
   - Beside: the width is 2.4 + the ask column + 6 + the work column + 2.4 + the risk column, without the work column and the 6 of the links when there is no work item, and without the risk column and its 2.4 when there is no risk, + 16.6 when a step pins a callout to an ask, + 16.6 when a step pins one to a work item, and, with the risks beside, + 16.6 when a step pins one to a risk; with the risks below, a risk's callout shares the margin of the work items.
   - Beside: the height is 2.4 + 2.5 for the tally + the tallest column.
-  - Below: the width is 2.4 + the ask column + 6 + the work column, + the callout margins; the height is 2.4 + 2.5 for the tally + the taller of the ask and the work column + 1.2 + 1.3 for the header `Open risks` + the risks, 1.2 apart, each 1.3 × its lines + 1.2 tall, a line wrapping at the width of both columns and the gap.
+  - Below: the width is 2.4 + the ask column + 6 + the work column, + the callout margins; the height is 2.4 + 2.5 for the tally + the taller of the ask and the work column + 1.2 + 1.3 for the header `Open risks` + the risks, 1.2 apart, each 1.3 × its lines + 1.2 tall, a line wrapping at the text room of a risk as wide as both columns and the gap, that is that width less 2.4 and 1.1.
+
+  The picture so measured is then counted as SPEC 3.9 says: without its own padding of 2.4, at 11 px a label size, with the runtime's padding of 36 px on each side and the inset of the longest step title, against 110 by 60 label sizes in 1280 by 720; the arrangement taken is the one drawn larger there.
 
   A scene within the recommended limits of section 11 stays readable because the columns share the width of the picture and no column holds more items than its height allows; the estimate counts both.
 - **Reserved from step −1.** Every item, hidden ones included; the width of the longest tally over all steps; and, left of the ask column and right of the work column and of the risks, the width of the widest callout that any step pins there, so that the camera's fit never cuts one.
@@ -324,3 +326,264 @@ T0 = 0 and nothing appears, so T1 = 0 and the result changes at once, with the o
 | `tally` | — | 0 | 300 | 300 |
 
 `minMs` = 800.
+
+## 15. Extension: status board
+
+**Not part of the accepted contract of sections 1 to 14, and built after it.** This section adds to the template under SPEC 3.10 and changes nothing that sections 1 to 14 say about a scene that uses none of its fields: such a scene is exactly the template of those sections. Until this section is built, the build refuses its fields and its three new results as unknown (SPEC section 4). Asked for as `status-board`, figure request A.9 of `docs/tasks/figures.md` (branch `figures`). Examples: `visuals/examples/extensions/checklist-open-items.json`, `visuals/examples/extensions/checklist-release-check.json`, kept out of `visuals/examples/` so that the base build's tests do not read them; they move there when this section is built.
+
+### 15.1 An extension, not a new template
+
+A status board is a column of boxes, each with a state glyph, a label, a line on how it stands, under a running tally: that is the ask column of this template with its result, its outcome and its tally. What a status board needs beyond it, three more results, a short reference, how sure the agent is, groups and a heading of its own, are an object type, fields, a step field and an action kind, all of the kinds SPEC 3.10 allows, stated in 15.14. Work items, links and risks keep working beside it. A separate template would repeat the column, the tally, the result glyphs, the size estimate and the selection, and a model would have to choose between two templates for one list. So the figure request's `status-board` is this section, not a template name.
+
+### 15.2 What it is for
+
+Open items and where each stands, as the agent found them: done, waiting for a decision, not known, abandoned, with the evidence behind each and how sure the agent is. Each item may carry a short reference, such as a commit, a branch or a ticket, drawn in the monospace font, and a **confidence chip**: verified, partly checked, or not checked, with a few words on what was compared. Items that wait for the person's decision are put in a **group**, for example "Your call". The tally counts the new results like the others.
+
+Common cases:
+
+- **A list of open items rather than asks**: give the scene a `heading`, such as `Open items`; the column, the tally and the selection then speak of items.
+- **A claim on partial evidence**: the result the agent believes, the `outcome` that states it, and a chip of level `partial` that says what was compared, such as `file lists compared only`.
+- **Questions for the person**: result `waiting`, in a group labelled `Your call`; set the group's status to `active` at the step that hands them over.
+- **Evidence that improves during the story**: `confidence` at the step that checks it.
+
+### 15.3 Scene content
+
+```jsonc
+{
+  "template": "checklist",
+  "heading": "Open items",
+  "groups": [ { "id": "yours", "label": "Your call" } ],
+  "asks": [
+    { "id": "hooks", "label": "Hook reads branch", "tag": "fix/hook-reads", "outcome": "Probably replaced by f3312f8",
+      "confidence": { "level": "partial", "text": "file lists compared only" } },
+    { "id": "verify", "label": "Third verify cause", "tag": "9de44c7", "group": "yours", "outcome": "Own merge request?" }
+  ]
+}
+```
+
+**Scene fields** added to section 2:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `heading` | no | 1 to 28 characters. Replaces the header `Asked` over the ask column, and makes the scene a **board**: its tally and its selection speak of items (15.6, 15.10) |
+| `groups` | no | Default `[]` |
+
+**Group**: the common fields of 3.2. Groups do not nest.
+
+**Ask fields** added to section 2:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `tag` | no | A short reference drawn after the label in the monospace font: a commit, a branch, a ticket. 1 to 40 characters |
+| `confidence` | no | `{ "level": "verified" \| "partial" \| "unchecked", "text"?: string }`: how sure the agent is of the result. `text`, 1 to 40 characters, says how it knows; without it the chip reads `verified`, `partly checked` or `not checked`. Drawn only while the ask has a result, as `outcome` is |
+| `group` | no | The id of a group. The asks of one group follow each other in `asks` |
+
+**Work item field** added: `tag`, as on an ask.
+
+**Results** added to the five of section 2:
+
+| Result | Meaning |
+|---|---|
+| `waiting` | Waiting for a decision or for something outside the work; `outcome` should say for what or whom |
+| `unknown` | The work could not establish it; `outcome` should say what would settle it |
+| `abandoned` | Left without a decision and no longer worked on; `outcome` may say since when. Unlike `dropped`, nobody agreed to it |
+
+These results are allowed with or without `heading`, wherever a result is.
+
+**Order of the scene**: groups in array order, then the order of section 2.
+
+### 15.4 Object types (SPEC 3.10 point 1)
+
+| | group |
+|---|---|
+| Fields | 3.2 |
+| `label` | required |
+| `hidden`, and named in `show` and `hide` | yes |
+| `set` patch keys | `status`, `badge`, `label` |
+| `mark`, `focus`, `pulse`, `callout`, `camera` | yes; a callout sits left of its frame |
+| Tab order | first, before the asks, in `groups` order |
+| Item `type` | `group` |
+
+An ask, a work item and a risk keep the rows of section 3; an ask and a work item add the fields of 15.3.
+
+### 15.5 Containers, lines, never dimmed (SPEC 3.10 points 2, 3, 5)
+
+- **Containers.** A group holds its asks. By focus rule 2, focusing a group keeps its asks bright; their links stay bright only where the work item at the other end is bright too (focus rule 4). The asks of a group move with the group's `appear` or `disappear`, and their links appear and disappear with them as lines do. Section 4's "Containers. None." holds for scenes without groups.
+- **Lines**: none added.
+- **Never dimmed**: nothing beyond section 4. The confidence chip and the tag are parts of their ask and dim with it.
+
+### 15.6 Step fields (SPEC 3.10 point 4)
+
+| Field | Kind | Type | Meaning | Initial value |
+|---|---|---|---|---|
+| `confidence` | lasting | map ask id → confidence \| `null` | Set how sure the agent is of an ask's result; `null` returns the ask to the `confidence` of its definition, or to none | The `confidence` of each ask's definition, or none |
+
+The fields of the template are applied in this order: `check`, then `confidence`; then the common `show`, `hide`, `set`, `mark`, `camera`.
+
+**The tally** of section 5 counts the three new results too, in this order: `done`, `partly`, `changed`, `dropped`, `not done`, `waiting`, `unknown`, `abandoned`, `to check`. On a board, its first part reads `<n> items` instead of `<n> asked`: `7 items · 1 done · 3 waiting · 2 unknown · 1 abandoned`.
+
+**A jump to step N** also shows the confidence chips of step N on the asks that have a result.
+
+### 15.7 Visibility and references (SPEC 3.5, 3.6, 3.10 point 9)
+
+- A group is drawn when it is not hidden. An ask with `group` is drawn when it is not hidden and its group is drawn.
+- A confidence chip is drawn while its ask is drawn, has a result and has a confidence.
+- On a board, the header shows `heading` instead of `Asked`, under the rule of section 6.
+
+References follow 3.6. `confidence` may name asks that are not visible, like `check`.
+
+### 15.8 Layout (SPEC 3.7)
+
+Section 7 holds, with these additions.
+
+- **Tag.** On an ask or a work item, the tag follows the label on its line, after a gap, in the monospace font in the middle tone; it wraps with the label as one word.
+- **Chip.** The confidence chip sits at the right end of the ask's outcome line. When no ask has an outcome but some ask has a confidence at some step, every ask reserves one outcome line for its chip, the same in every ask (section 7, Items). The chip fades in and out with the outcome.
+- **Groups.** A group is a frame around its asks, with a title bar of 2.5 at the top holding its label. Items outside groups keep the column's left edge; the frames widen the column by 0.6 on each side.
+- **Size at `"all"`**, added to section 7 with its constants and the monospace character 0.6:
+  - an ask's label line counts 0.55 × the characters of its label + 0.6 + 0.6 × the characters of its tag, when it has one; its outcome line 0.55 × the characters of its outcome + 0.6 + the widest chip it has at any step, a chip counting 0.55 × the characters of its text + 1.1 for its glyph + 1.2; a work item's label line counts its tag the same way;
+  - when some ask has a confidence at some step and no ask has an outcome, every ask counts one more line;
+  - with groups, the ask column is 1.2 wider, and each group adds 2.5 + 1.2 to its height.
+
+### 15.9 Time (SPEC 3.10 points 6 and 7)
+
+In the order of actions with the same start this kind comes after the two of section 8.2: `check`, `tally`, `confidence`.
+
+| Kind | Id | Comes from | `targets` | Start | Duration |
+|---|---|---|---|---|---|
+| `confidence` | `confidence:hooks` | Each entry of the step's `confidence`, in the order of the map | The ask | At T1 | 300 ms |
+
+**What each action draws.** `confidence:a`: the chip of ask a cross-fades, linearly, from the old level and text to the new ones; it fades in or out when the ask gains or loses a confidence while it has a result. A chip that comes or goes with the ask's result is carried by `check:a`, which fades it in or out together with the outcome, and then `confidence:a`, when the step has one, draws nothing. An entry that changes nothing draws nothing, but it is still an action.
+
+No movers and no waiting changes. **Computing `minMs` by hand**: section 8.4, with `confidence` running from T1 to T1 + 300.
+
+### 15.10 Selection (SPEC 3.10 points 1 and 10)
+
+**Extra item fields:**
+
+| Type | Field | Meaning |
+|---|---|---|
+| ask, work | `tag` | Or `null` |
+| ask | `confidence` | `{ "level", "text" }` as drawn at this step, the default text filled in, or `null` when no chip is drawn |
+| ask | `group` | The group's id, or `null` |
+| group | `asks` | Ids of its asks, in order |
+
+`result` of section 9 takes the three new values.
+
+**Relations**, added to section 9: an ask `inside` its group; a group `contains` its drawn asks.
+
+**Text patterns.** On a board the type word of an ask is `Item`, and the line after the first sentence reads `Board at this step: 7 items · 1 done · 3 waiting · 2 unknown · 1 abandoned.` The type word of a group is `Group`. Added sentences, after the result and the outcome of an ask:
+
+- `Result: waiting.`, `Result: unknown.`, `Result: abandoned.`;
+- `Reference: 9de44c7.` for a tag, on an ask and on a work item;
+- `Confidence: partly checked, file lists compared only.`, the level's words (`verified`, `partly checked`, `not checked`), then the text when it has one;
+- an ask in a group says `inside group "Your call"` in its first line.
+
+A group's first line goes on with `Holds 3 items.` on a board, `Holds 3 asked items.` otherwise.
+
+### 15.11 Numbers as text
+
+Nothing new: the tally's counts are written as section 10 says.
+
+### 15.12 Limits (SPEC 3.10 point 11)
+
+| What | Recommended | Hard |
+|---|---|---|
+| Groups | up to 2 | 4 |
+| Asks in one group | up to 4 | 10 |
+| `tag`, characters | 20 | 40 |
+| A confidence `text`, characters | 24 | 40 |
+| `heading`, characters | 20 | 28 |
+| Entries in `confidence` in one step | up to 3 | 20 |
+
+The limits of section 11 hold; on a board the asks may be up to 8 recommended, within the same hard limit of 20.
+
+### 15.13 Visual language (SPEC section 13)
+
+| Thing | Look |
+|---|---|
+| Result glyph | Added to section 12: `waiting`, an ink box with a small hourglass; `unknown`, an ink box with a `?`; `abandoned`, a box in the middle tone with a short bar across it, the ask's label also in the middle tone |
+| Tag | Text in the monospace font in the middle tone, after the label |
+| Confidence chip | A small pill with an ink outline on the paper fill, at the right end of the outcome line: a glyph, then its text in the middle tone. `verified`: a tick; `partial`: a circle with its left half filled in ink; `unchecked`: a `?`. It is part of the ask, not a body of its own: it carries no mark and no status, and a click on it selects the ask |
+| Group | A frame with a title, drawn like a timeline group: the frame's outline carries the mark; the status glyph sits before the title, the mark glyph after it, the badge at the right end of the title bar (SPEC section 13). Selection and the other rings outside the frame |
+| Header | On a board, `heading` in the place and look of `Asked` |
+
+### 15.14 Validation (SPEC 3.10 point 12)
+
+| Problem | Example message | Hint |
+|---|---|---|
+| An unknown result | `Unknown result "pending".` | `Use "done", "partly", "not-done", "changed", "dropped", "waiting", "unknown" or "abandoned".` |
+| `heading` empty or over 28 characters | `"heading" has 34 characters.` | `Keep it to a few words, such as "Open items".` |
+| `group` names no group, or is set on a work item or a risk | `Ask "verify" is in "your", which is not a group.` | `Did you mean "yours"? Groups: yours.` |
+| The asks of a group do not follow each other | `Asks of group "yours" are not listed together: "verify", "events", then "rewrite", then "retry".` | `Move "retry" next to "events" in "asks".` |
+| An unknown confidence level, or a `text` over 40 characters | `Unknown confidence level "high".` | `Use "verified", "partial" or "unchecked", and say how in "text".` |
+| A `confidence` key that is not an ask | `"confidence" names "worker", a work item.` | `Confidence belongs to asks and their results.` |
+| `tag` on a risk | `Risk "twice" has "tag".` | `Put the reference into its label or its note.` |
+
+**Warnings:** an ask whose result is `waiting` or `unknown` at some step and that has no `outcome` (`"verify" is waiting at step 5 but has no "outcome" saying for what.`); an ask with a confidence that has no result at any step, so its chip is never drawn; a `confidence` entry that changes nothing. On a board, the warning of section 13 about a `done` ask that no drawn work item answers is not given: items of a board need no work items.
+
+### 15.15 Worked timing
+
+Computed by hand from 15.9, section 8 and SPEC 3.8. Times in milliseconds.
+
+#### `checklist-open-items.json` steps[2] (an item is judged unknown, with its chip)
+
+T0 = 0 and nothing appears: T1 = 0. `check:hooks` gives `hooks` the result `unknown`, and fades in its outcome and its chip, `partly checked` with the text `file lists compared only`, from 0 to 300. The tally goes from `7 items · 1 done · 6 to check` to `7 items · 1 done · 1 unknown · 5 to check`. Step 1 focused `design`, step 2 focuses `hooks`.
+
+| Action | Targets | Start | Duration | End |
+|---|---|---|---|---|
+| `focus` | hooks | 0 | 800 | 800 |
+| `check:hooks` | hooks | 0 | 300 | 300 |
+| `tally` | — | 0 | 300 | 300 |
+
+`minMs` = 800.
+
+#### `checklist-open-items.json` steps[5] (three questions in a group are handed over)
+
+T0 = 0, T1 = 0. Three `check` entries; the group's status becomes `active`, an accent dot before its title.
+
+| Action | Targets | Start | Duration | End |
+|---|---|---|---|---|
+| `set:yours` | yours | 0 | 800 | 800 |
+| `focus` | yours | 0 | 800 | 800 |
+| `check:verify` | verify | 0 | 300 | 300 |
+| `check:events` | events | 0 | 300 | 300 |
+| `check:retry` | retry | 0 | 300 | 300 |
+| `tally` | — | 0 | 300 | 300 |
+
+`minMs` = 800. The tally reads `7 items · 1 done · 3 waiting · 2 unknown · 1 abandoned`.
+
+#### `checklist-release-check.json` steps[4] (better evidence: the chip changes)
+
+T0 = 0, T1 = 0. `rollback` already has the result `partly`; `check` makes it `done` and `confidence` changes its chip from `partial` to `verified`. The chip stays drawn, so `confidence:rollback` cross-fades it.
+
+| Action | Targets | Start | Duration | End |
+|---|---|---|---|---|
+| `focus` | rollback | 0 | 800 | 800 |
+| `check:rollback` | rollback | 0 | 300 | 300 |
+| `tally` | — | 0 | 300 | 300 |
+| `confidence:rollback` | rollback | 0 | 300 | 300 |
+
+`minMs` = 800.
+
+### 15.16 What this section adds under SPEC 3.10
+
+| Point | Where |
+|---|---|
+| 1 Object types | The group: 15.3, 15.4. Fields `tag`, `confidence`, `group` on asks and `tag` on work items; the scene field `heading`; three results |
+| 2 Lines | None |
+| 3 Containers | A group holds its asks: 15.5 |
+| 4 Step fields | `confidence`: 15.6. No look of one step |
+| 5 Never dimmed | None |
+| 6 Action kinds | `confidence`: 15.9 |
+| 7 Movers | None |
+| 8 Numbers as text | None new |
+| 9 References | No narrowing |
+| 10 Selection text | 15.10 |
+| 11 Limits | 15.12, the size estimate in 15.8 |
+| 12 Validation errors | 15.14 |
+| 13 Rows that open and close | None |
+| 14 A camera that follows objects that move | None |
+
+### 15.17 Catalog summary
+
+When this section is built, the summary of `checklist` in `visuals/catalog.json` and in the `## Summary` of `visuals/gen/guidance/checklist.md` gains this sentence, placed before its sentence "Usually the last visual …": `It can also be a status board: open items with their state (done, waiting, unknown, abandoned), a short reference such as a commit or a branch, how sure the agent is of each, and a group of questions that wait for the person's decision.`
