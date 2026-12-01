@@ -6,7 +6,24 @@ import { CLI, E2E_RUNS, USER_RECAPP_PORT } from "./paths.js";
 import { childEnv, exitCode, freePort, installShutdown, RUN_ID, signalGroup, sleep, spawnOwned, stopOwnedProcesses, untrackGroup } from "./processes.js";
 import { checkFieldVisuals, fieldRecaps, type FieldsTarget } from "./visual-fields-check.js";
 
-const IDS: Record<string, string> = { flow: "f1e1d500", sequence: "f1e1d501", pipeline: "f1e1d502", table: "f1e1d503" };
+const IDS: Record<string, string> = {
+  flow: "f1e1d500",
+  sequence: "f1e1d501",
+  pipeline: "f1e1d502",
+  table: "f1e1d503",
+  anatomy: "f1e1d504",
+  "branch-map": "f1e1d505",
+  chart: "f1e1d506",
+  checklist: "f1e1d507",
+  formula: "f1e1d508",
+  "graph-walk": "f1e1d509",
+  range: "f1e1d50a",
+  ruler: "f1e1d50b",
+  states: "f1e1d50c",
+  "threshold-rails": "f1e1d50d",
+  timeline: "f1e1d50e",
+  tree: "f1e1d50f",
+};
 const START_TIMEOUT_MS = 15_000;
 
 installShutdown();
