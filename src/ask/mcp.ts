@@ -1,6 +1,6 @@
 import { createInterface } from "node:readline";
 import { VERSION } from "../config.js";
-import { TOOL_SERVER, TOOLS, type ToolResult } from "./tools.js";
+import { TOOL_SERVER, TOOLS, type ToolDefinition, type ToolResult } from "./tools.js";
 
 export const ENDPOINT_VARIABLE = "RECAPP_ASK_ENDPOINT";
 export const TOKEN_VARIABLE = "RECAPP_ASK_TOKEN";
@@ -18,6 +18,13 @@ interface Request {
 
 type Id = string | number | null;
 
+export interface ServerInfo {
+  name: string;
+  tools: readonly ToolDefinition[];
+}
+
+const ANSWER_SERVER: ServerInfo = { name: TOOL_SERVER, tools: TOOLS };
+
 function reply(id: Id, result: object): object {
   return { jsonrpc: "2.0", id, result };
 }
@@ -30,7 +37,7 @@ function validId(value: unknown): value is string | number {
   return typeof value === "string" || typeof value === "number";
 }
 
-export async function handleMessage(message: unknown, forward: Forward): Promise<object | null> {
+export async function handleMessage(message: unknown, forward: Forward, server: ServerInfo = ANSWER_SERVER): Promise<object | null> {
   if (typeof message !== "object" || message === null || Array.isArray(message)) return failure(null, -32600, "Invalid request");
   const request = message as Request;
   const isNotification = !("id" in request);
@@ -43,16 +50,16 @@ export async function handleMessage(message: unknown, forward: Forward): Promise
       return reply(id, {
         protocolVersion: typeof asked === "string" ? asked : FALLBACK_PROTOCOL,
         capabilities: { tools: {} },
-        serverInfo: { name: TOOL_SERVER, version: VERSION },
+        serverInfo: { name: server.name, version: VERSION },
       });
     }
     case "ping":
       return reply(id, {});
     case "tools/list":
-      return reply(id, { tools: TOOLS });
+      return reply(id, { tools: server.tools });
     case "tools/call": {
       const name = request.params?.name;
-      if (typeof name !== "string" || !TOOLS.some((tool) => tool.name === name)) return failure(id, -32602, `Unknown tool: ${String(name)}`);
+      if (typeof name !== "string" || !server.tools.some((tool) => tool.name === name)) return failure(id, -32602, `Unknown tool: ${String(name)}`);
       const raw = request.params?.arguments;
       const args = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
       const result = await forward(name, args).catch((error: unknown) => ({
@@ -82,7 +89,11 @@ export function forwarder(endpoint: string | undefined, token: string | undefine
 }
 
 export async function serveMcp(): Promise<void> {
-  const forward = forwarder(process.env[ENDPOINT_VARIABLE], process.env[TOKEN_VARIABLE]);
+  await serveStdio(forwarder(process.env[ENDPOINT_VARIABLE], process.env[TOKEN_VARIABLE]));
+}
+
+/** Answers MCP requests on stdin, one JSON message a line, until stdin closes. */
+export async function serveStdio(forward: Forward, server: ServerInfo = ANSWER_SERVER): Promise<void> {
   const write = (message: object) => process.stdout.write(`${JSON.stringify(message)}\n`);
   const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
   const pending = new Set<Promise<void>>();
@@ -95,7 +106,7 @@ export async function serveMcp(): Promise<void> {
       write(failure(null, -32700, "Parse error"));
       continue;
     }
-    const job: Promise<void> = handleMessage(message, forward).then((response) => {
+    const job: Promise<void> = handleMessage(message, forward, server).then((response) => {
       if (response) write(response);
     });
     pending.add(job);

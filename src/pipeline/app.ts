@@ -1,15 +1,11 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { freePort, planLaunch, runReset, startApp } from "../app.js";
+import { linkName } from "../pr.js";
 import { productDir, runPullRequest, type Recap } from "../recap.js";
-import { checkoutPullRequest, type Checkout } from "../worktree.js";
 import type { Stage } from "./index.js";
+import { mergedFolder, mergeNote } from "./links.js";
 import { showMode } from "./script.js";
-
-export function checkoutNote(number: number, checkout: Checkout): string {
-  const where = `${checkout.reused ? "Using the folder that already holds" : "Put"} pull request #${number}${checkout.reused ? "" : " into a folder of its own"}: ${checkout.dir}`;
-  const linked = checkout.linked.length > 0 ? `, with ${checkout.linked.join(", ")} linked in from the project folder` : "";
-  return `${where}${linked}${checkout.warning ? `. ${checkout.warning}` : ""}`;
-}
 
 export function resetNote(reset: string, allowed: boolean): string {
   if (reset === "") return "";
@@ -41,11 +37,12 @@ export const app: Stage = {
     const run = recap.brief?.run;
     if (!run || run.url === "") throw new Error("The recap does not say where the product runs, so the browser steps cannot be shown");
     const pr = runPullRequest(recap.scope);
-    if (pr) {
-      await context.note(`Putting pull request #${pr.number} into a folder of its own, to start the product from its code`);
-      const checkout = await (context.checkout ?? checkoutPullRequest)(pr, recap.session.cwd, join(runtime.dir, `pr-${pr.number}`));
-      recap.workdir = checkout.dir;
-      await context.note(checkoutNote(pr.number, checkout));
+    const kept = recap.workdir !== undefined && recap.workdir !== null && existsSync(recap.workdir);
+    if (pr && !recap.merge && kept) {
+      await context.note(`This recap was made before RECAPP merged pull requests, so the product starts from the folder it used then: ${recap.workdir}`);
+    } else if (pr && !(recap.merge?.url === pr.url && kept)) {
+      await context.note(`The folder with the merged ${linkName(pr)} is gone, so it is made again`);
+      await context.note(mergeNote(pr, await mergedFolder(context, pr)));
     }
     const cwd = productDir(recap);
     const reset = (run.reset ?? "").trim();
@@ -59,7 +56,7 @@ export const app: Stage = {
     await context.note(`Starting the product${port}: ${plan.command}`);
     runtime.app = await startApp(plan, cwd, join(runtime.dir, "app.log"));
     recap.product = { command: plan.command, url: plan.url, portEnv: plan.portEnv, port: plan.port, ownerChecked: runtime.app.ownerChecked };
-    const from = pr ? ` from pull request #${pr.number}` : "";
+    const from = pr ? ` from the merged ${linkName(pr)}` : "";
     const started = runtime.app.ownerChecked
       ? `Started${from} at ${plan.url}`
       : `Started${from} at ${plan.url}, but RECAPP could not check that the process answering there is the one it started`;

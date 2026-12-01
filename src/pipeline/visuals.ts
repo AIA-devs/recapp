@@ -6,10 +6,17 @@ import type { Recap } from "../recap.js";
 import { applyFill, bareLongPoints, fillNote, fillVisuals, maxVisuals, selectWanted, type FillResult, type Wanted } from "../visuals/fill.js";
 import { openLibrary, type Library } from "../visuals/library.js";
 import type { Stage } from "./index.js";
+import { instructionReminder } from "./instruction.js";
 import { languageOf } from "./language.js";
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Their instruction, word for word, at the end of a prompt for the visuals, so the pictures follow it too. */
+export function withInstruction(prompt: string, scope: Recap["scope"]): string {
+  const reminder = instructionReminder(scope);
+  return reminder === "" ? prompt : `${prompt}\n\n${reminder}`;
 }
 
 export function doBeatMoves(before: Beat[], after: Beat[]): Map<number, number> {
@@ -90,7 +97,7 @@ export const visuals: Stage = {
           length: recap.options.length ?? null,
           figures,
           ask: async (prompt) => {
-            const answer = await adapter.ask<ShowAnswer>(recap.session, prompt, SHOW_SCHEMA, {
+            const answer = await adapter.ask<ShowAnswer>(recap.session, withInstruction(prompt, recap.scope), SHOW_SCHEMA, {
               copyId: own ?? copyId,
               fork: own === null,
               model: recap.options.model ?? undefined,

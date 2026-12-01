@@ -3,6 +3,7 @@ import type { CurrentChange } from "../changes/current.js";
 import { changeRule } from "../changes/rule.js";
 import { isSendable } from "../changes/shape.js";
 import { answerLanguage } from "../pipeline/language.js";
+import { instructionReminder } from "../pipeline/instruction.js";
 import { COLOR_SCHEME, type Failure, type Presentation, type Timeline } from "../presentation.js";
 import type { Recap } from "../recap.js";
 import type { LiveStatus } from "./live.js";
@@ -45,7 +46,7 @@ export function outline(presentation: Presentation, timeline: Timeline, failures
   return lines.join("\n");
 }
 
-export type ShowRecap = Pick<Recap, "presentation" | "timeline" | "failures"> & Partial<Pick<Recap, "options" | "language">>;
+export type ShowRecap = Pick<Recap, "presentation" | "timeline" | "failures"> & Partial<Pick<Recap, "options" | "language" | "scope">>;
 
 export function momentText(recap: Pick<Recap, "presentation" | "timeline">, at: Moment, live: LiveStatus | null): string {
   const points = recap.presentation?.points ?? [];
@@ -214,6 +215,8 @@ ${changeRule(collecting())}
 - Never read out keys, tokens, passwords or other secrets, even when you see one in a file or on the page: say that there is one, not what it is.
 - If the question is not about this work, this product or this recap, say so in one short sentence, and say nothing else.`,
   ];
+  const instruction = instructionReminder(recap.scope);
+  if (instruction !== "") parts.push(`${instruction}\n\nKeep to it in your answers where it applies, such as what the recap covers and how deep it goes into each part.`);
   if (elements !== null) parts.push(elements);
   if (outlined) parts.push(`The show, with the time each point and beat starts. Keep it for later questions too:\n${show}`);
   if (options.changes) parts.push(changesText(options.changes));

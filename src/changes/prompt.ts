@@ -1,3 +1,4 @@
+import type { RecapScope } from "../recap.js";
 import { clock } from "../ask/context.js";
 import type { Moment } from "../ask/types.js";
 import type { Presentation } from "../presentation.js";
@@ -9,6 +10,7 @@ export interface PromptRecap {
   options?: { language: string | null };
   language?: string | null;
   brief?: { run: { portEnv: string } } | null;
+  scope?: RecapScope | null;
 }
 
 const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;

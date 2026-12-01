@@ -9,6 +9,7 @@ import { handsFrom } from "../turns.js";
 import { maxVisuals, normalBeat, templateList } from "../visuals/fill.js";
 import { openLibrary, type CatalogEntry } from "../visuals/library.js";
 import type { Stage } from "./index.js";
+import { DEPTH, instructionBlock } from "./instruction.js";
 import { languageOf, languageRule, rewritePrompt, wrongLanguage } from "./language.js";
 import { MAX_NARRATION_CHARACTERS } from "./narration.js";
 
@@ -106,10 +107,19 @@ export function showProse(points: readonly Pick<Point, "title" | "beats" | "visu
 export const CHANGES_SHOW = "This show covers only the changes in the brief, which they asked for while watching an earlier recap. Open the product where each change can be seen and show it as it is now. Do not go through the rest of the thread again.";
 
 export const FOCUS_SHOW =
-  "This show covers only what the brief covers: the part of the thread they asked to see, not the whole of it. Show that and nothing else, and do not go through the rest of the thread.";
+  "Follow it in the show, in what the show covers and in how it tells it: it comes before RECAPP's defaults below. Where it narrows what to cover, show that and nothing else, and do not go through the rest of the thread.";
 
 export const PR_SHOW =
-  "This show covers only the pull requests in the brief. Show what they change, as it behaves with the code the product runs from, and do not go through the rest of the thread.";
+  "Unless it says otherwise, this show covers only the pull or merge requests in the brief. Show what they change, as it behaves with the code the product runs from, and do not go through the rest of the thread.";
+
+export function focusShow(scope: Extract<RecapScope, { kind: "focus" }>): string {
+  const prs = scope.prs.length > 0 || (scope.links ?? []).length > 0 ? ` ${PR_SHOW}` : "";
+  return `They started this recap with an instruction. Here it is again, word for word:
+
+${instructionBlock(scope.text)}
+
+${FOCUS_SHOW}${prs}`;
+}
 
 export function itemsShow(scope: Extract<RecapScope, { kind: "items" }>): string {
   const list = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
@@ -127,7 +137,7 @@ export function scopeShow(scope: RecapScope | null | undefined): string {
   if (!scope) return "";
   if (scope.kind === "changes") return CHANGES_SHOW;
   if (scope.kind === "items") return itemsShow(scope);
-  return scope.prs.length > 0 ? PR_SHOW : FOCUS_SHOW;
+  return focusShow(scope);
 }
 
 export const SIZED =
@@ -169,6 +179,7 @@ How to tell it:
 - Then show each thing they asked for, as it behaves now. In "relatesTo", give the numbers of their messages that the point answers.
 - Show what was decided without them that matters to them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".
 - ${sizeRule(length)}${length === "short" ? "" : " A part of the story split into one point per mechanism may take the show up to ten points."}
+- ${DEPTH.replace(/\n/g, "\n  ")}
 - Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
 
 ${languageRule(language)}

@@ -4,10 +4,13 @@ import type { FigureKeys } from "../figures/collect.js";
 import type { Recap } from "../recap.js";
 import type { SessionStore } from "../signin-store.js";
 import type { VoiceProvider } from "../voice/types.js";
+import type { ReaderFor } from "../forge/types.js";
+import { withCopyAccess } from "../forge/copy.js";
 import type { checkoutPullRequest } from "../worktree.js";
 import { app } from "./app.js";
 import { brief } from "./brief.js";
 import { choice } from "./choice.js";
+import { links } from "./links.js";
 import { narration } from "./narration.js";
 import { Progress } from "./progress.js";
 import { script } from "./script.js";
@@ -27,6 +30,7 @@ export interface StageContext {
   runtime: Runtime;
   signal?: AbortSignal;
   checkout?: typeof checkoutPullRequest;
+  readerFor?: ReaderFor;
   sessions?: SessionStore;
   narrator?: { provider: VoiceProvider | null; home?: string };
   note(text: string): Promise<void>;
@@ -39,7 +43,7 @@ export interface Stage {
   run(context: StageContext): Promise<void>;
 }
 
-export const stages: Stage[] = [brief, choice, script, visuals, app, snapshots, narration];
+export const stages: Stage[] = [links, brief, choice, script, visuals, app, snapshots, narration];
 
 export function runtimeFor(recap: Recap, dir: string, save: () => Promise<void> = async () => {}, run: readonly string[] = recap.stages.map((state) => state.name)): Runtime {
   return { dir, app: null, progress: new Progress(recap, save, run) };
@@ -58,6 +62,7 @@ export async function runPipeline(
   only: readonly string[] | null = null,
   list: readonly Stage[] = stages,
 ): Promise<void> {
+  const copyAdapter = withCopyAccess(adapter, recap);
   let saving: Promise<void> = Promise.resolve();
   const saveInOrder = () => {
     const saved = saving.then(() => save(recap));
@@ -90,7 +95,7 @@ export async function runPipeline(
     try {
       await stage.run({
         recap,
-        adapter,
+        adapter: copyAdapter,
         runtime,
         signal: stop.signal,
         async note(text) {

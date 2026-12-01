@@ -313,8 +313,15 @@ export function discovery(session: Pick<SessionRef, "agentBin" | "cwd" | "config
 
 export function toolServerConfig(servers: Record<string, ToolServer>): string {
   const mcpServers: Record<string, object> = {};
-  for (const [name, server] of Object.entries(servers)) mcpServers[name] = { type: "stdio", command: server.command, args: server.args };
+  for (const [name, server] of Object.entries(servers)) {
+    mcpServers[name] = { type: "stdio", command: server.command, args: server.args, ...(server.env ? { env: server.env } : {}) };
+  }
   return JSON.stringify({ mcpServers });
+}
+
+/** Folders outside the copy's own that it may read, each given as its own flag so the list cannot swallow the next one. */
+export function addDirArgs(dirs: readonly string[] | undefined): string[] {
+  return (dirs ?? []).flatMap((dir) => [`--add-dir=${dir}`]);
 }
 
 export function streamArgs(options: Omit<StreamOptions, "onText">): string[] {
@@ -325,6 +332,7 @@ export function streamArgs(options: Omit<StreamOptions, "onText">): string[] {
     "stream-json",
     "--include-partial-messages",
     "--verbose",
+    ...addDirArgs(options.addDirs),
     "--tools",
     (options.tools ?? (options.work ? WORK_TOOLS : READ_ONLY_TOOLS)).join(","),
     "--strict-mcp-config",
@@ -439,24 +447,31 @@ export function resumeArgs(sessionId: string, options: Pick<AskOptions, "copyId"
   return options.fork ? [options.copyId, "--fork-session"] : [options.copyId];
 }
 
-async function askOnce(session: SessionRef, prompt: string, schema: object, options: AskOptions): Promise<AskResult<unknown>> {
-  const bin = claudeBin(session);
+export function askArgs(sessionId: string, schema: object, options: AskOptions): string[] {
   const args = [
     "-p",
     "--resume",
-    ...resumeArgs(session.sessionId, options),
+    ...resumeArgs(sessionId, options),
     "--output-format",
     "json",
     "--json-schema",
     JSON.stringify(schema),
+    ...addDirArgs(options.addDirs),
     "--tools",
     (options.tools ?? READ_ONLY_TOOLS).join(","),
     "--strict-mcp-config",
     "--mcp-config",
-    NO_MCP_SERVERS,
+    toolServerConfig(options.toolServers ?? {}),
     ...CONFINED,
   ];
+  if (options.allowedTools && options.allowedTools.length > 0) args.push("--allowedTools", options.allowedTools.join(","));
   if (options.model) args.push("--model", options.model);
+  return args;
+}
+
+async function askOnce(session: SessionRef, prompt: string, schema: object, options: AskOptions): Promise<AskResult<unknown>> {
+  const bin = claudeBin(session);
+  const args = askArgs(session.sessionId, schema, options);
   const started = Date.now();
   const output = await run(bin, args, session.cwd, sessionEnv(session), markPrompt(prompt), options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS, options.signal);
   const durationMs = Date.now() - started;

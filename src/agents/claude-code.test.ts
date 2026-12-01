@@ -3,7 +3,7 @@ import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { claudeCode, findTranscript, transcriptFacts } from "./claude-code.js";
+import { askArgs, claudeCode, findTranscript, streamArgs, transcriptFacts } from "./claude-code.js";
 import { markPrompt } from "./mark.js";
 
 const SESSION = "11111111-2222-3333-4444-555555555555";
@@ -280,4 +280,20 @@ setInterval(() => {}, 1000);`);
   } finally {
     delete process.env.RECAPP_CLAUDE_BIN;
   }
+});
+
+test("a question to the copy in a recap with links carries RECAPP's tool server, its tool names and the merged folder", () => {
+  const server = { command: "/usr/bin/node", args: ["/r/dist/cli.js", "pr-tools"], env: { RECAPP_PR_LINKS: "[]" } };
+  const args = askArgs("session-1", { type: "object" }, { toolServers: { "recapp-pr": server }, allowedTools: ["mcp__recapp-pr__pr_files"], addDirs: ["/home/me/.recapp/recaps/x/pr-53"] });
+  const config = JSON.parse(args[args.indexOf("--mcp-config") + 1] ?? "{}") as { mcpServers: Record<string, unknown> };
+  assert.deepEqual(config.mcpServers["recapp-pr"], { type: "stdio", command: "/usr/bin/node", args: ["/r/dist/cli.js", "pr-tools"], env: { RECAPP_PR_LINKS: "[]" } });
+  assert.equal(args[args.indexOf("--allowedTools") + 1], "mcp__recapp-pr__pr_files");
+  assert.ok(args.includes("--add-dir=/home/me/.recapp/recaps/x/pr-53"));
+  assert.ok(args.indexOf("--add-dir=/home/me/.recapp/recaps/x/pr-53") < args.indexOf("--tools"));
+  assert.deepEqual(args.slice(0, 4), ["-p", "--resume", "session-1", "--fork-session"], "the copy is still resumed in its own folder");
+  const plain = askArgs("session-1", { type: "object" }, {});
+  assert.equal(plain[plain.indexOf("--mcp-config") + 1], JSON.stringify({ mcpServers: {} }));
+  assert.ok(!plain.includes("--allowedTools"));
+  assert.ok(!plain.some((arg) => arg.startsWith("--add-dir")));
+  assert.ok(streamArgs({ copyId: "c", addDirs: ["/m"] }).includes("--add-dir=/m"));
 });

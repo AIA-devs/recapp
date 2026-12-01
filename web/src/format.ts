@@ -31,6 +31,7 @@ export const ITEM_STATUS: Record<ItemStatus, Label> = {
 };
 
 const STAGE_NAMES: Record<string, string> = {
+  links: "Pull requests",
   brief: "Brief",
   choice: "What to cover",
   script: "Show script",

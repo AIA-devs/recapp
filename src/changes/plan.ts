@@ -3,6 +3,7 @@ import type { LocalAgent } from "../agents/types.js";
 import { cleanBrief, cleanReason, originOf, type PlannedRoute } from "./handoff.js";
 import { noted, tagSafe, writtenIn, type PromptChange, type PromptRecap } from "./prompt.js";
 import { cleanText } from "./text.js";
+import { instructionReminder } from "../pipeline/instruction.js";
 
 export const PLAN_SCHEMA = {
   type: "object",
@@ -67,6 +68,7 @@ export function planPrompt(recap: PromptRecap, agents: readonly LocalAgent[], ch
     `The agents you can choose:\n${choosable.map(([handle, agent]) => described(handle, agent)).join("\n")}`,
     ...(blocked.length === 0 ? [] : [`Agents RECAPP cannot send to, which you must not choose:\n${blocked.map(([handle, agent]) => `- "${handle}" ("${tagSafe(agent.name)}"): ${agent.problem}`).join("\n")}`]),
     `The changes:\n\n${list}`,
+    ...(instructionReminder(recap.scope) === "" ? [] : [`${instructionReminder(recap.scope)}\n\nKeep to it where it bears on who should carry a change out and what they need to know.`]),
     `How to choose:
 - Give a change to "${THREAD_HANDLE}" when it changes or builds on the work this thread did. That is the usual choice.
 - Give it to another running agent only when its requests show that it works on the part of the project the change is about, and this thread does not.

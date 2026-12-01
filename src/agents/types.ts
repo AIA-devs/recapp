@@ -21,6 +21,9 @@ export interface AskOptions {
   copyId?: string;
   fork?: boolean;
   signal?: AbortSignal;
+  toolServers?: Record<string, ToolServer>;
+  allowedTools?: string[];
+  addDirs?: string[];
 }
 
 export interface AskResult<T> {
@@ -32,6 +35,7 @@ export interface AskResult<T> {
 export interface ToolServer {
   command: string;
   args: string[];
+  env?: Record<string, string>;
 }
 
 export interface StreamOptions {
@@ -41,6 +45,7 @@ export interface StreamOptions {
   tools?: string[];
   toolServers?: Record<string, ToolServer>;
   allowedTools?: string[];
+  addDirs?: string[];
   env?: Record<string, string>;
   work?: { mode: string };
   timeoutMs?: number;

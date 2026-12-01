@@ -5,7 +5,8 @@ import type { AgentAdapter, AskOptions } from "../agents/types.js";
 import type { Recap } from "../recap.js";
 import { runPipeline, stages, stoppedBy, type Stage } from "./index.js";
 
-function recap(names: string[] = stages.map((stage) => stage.name)): Recap {
+/** A recap as the RECAPP process makes it without links: it has no links step. */
+function recap(names: string[] = stages.map((stage) => stage.name).filter((name) => name !== "links")): Recap {
   return {
     id: "0123abcd",
     createdAt: "2026-11-28T04:00:00.000Z",
@@ -190,9 +191,9 @@ test("a step the recap does not have is passed over, and the steps after it run"
   assert.deepEqual(log, ["start two", "end two"]);
 });
 
-test("after the brief the product starts beside the choice and the show, and visuals, snapshots and narration do not wait for each other", () => {
+test("the links come first, after the brief the product starts beside the choice and the show, and visuals, snapshots and narration do not wait for each other", () => {
   const needs = Object.fromEntries(stages.map((stage) => [stage.name, stage.after ?? []]));
-  assert.deepEqual(needs, { brief: [], choice: ["brief"], script: ["brief", "choice"], visuals: ["script"], app: ["brief"], snapshots: ["script", "app"], narration: ["script"] });
+  assert.deepEqual(needs, { links: [], brief: ["links"], choice: ["brief"], script: ["brief", "choice"], visuals: ["script"], app: ["brief"], snapshots: ["script", "app"], narration: ["script"] });
 });
 
 test("recording a show again runs only the steps asked for, and they do not wait for the ones left as they were", async () => {

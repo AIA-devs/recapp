@@ -8,9 +8,9 @@ import { parseArgs } from "node:util";
 import { agentNames, detectSession, namedSession } from "./agents/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonPort, figureRequestsDir, recappHome, VERSION } from "./config.js";
-import { focusScope, github, projectRemote, scopeLabel } from "./pr.js";
+import { focusScope, scopeLabel } from "./pr.js";
 import { resetAllowed, withoutSessionVars } from "./env.js";
-import { RECAP_LENGTHS, recapLength } from "./recap.js";
+import { RECAP_LENGTHS, recapLength, scopeLinks, type RecapView } from "./recap.js";
 import { buildId, DIST_DIR, forgetSkillDir, type Health, isOlderBuild, knownSkillDirs, type Refresh, refreshSkills, rememberSkillDir, ROOT_DIR, UPDATE_STEPS } from "./update.js";
 
 const USAGE = `RECAPP ${VERSION}
@@ -20,9 +20,12 @@ Usage:
       Prepare a recap of an agent thread. Run it from inside the thread, or pass --session.
       The show is as long as the work needs: a one-line change takes well under a minute. --length short keeps any recap to
       about a minute, --length full goes through every request, decision and check.
-      --focus narrows the recap to part of the thread, in the person's words. When the text holds GitHub pull request links
-      (up to 5), the recap covers what they change, read from GitHub (GH_TOKEN, GITHUB_TOKEN or gh auth login for a private one),
-      and the product starts from the project folder. "run <link>" starts it from that pull request's code instead.
+      --focus is the person's instruction for the recap, word for word: what to cover and how to tell it. It may hold GitHub pull
+      request or GitLab merge request links (up to 5): the recap covers what they change, and the copy reads them with RECAPP's
+      read-only tools (GH_TOKEN, GITHUB_TOKEN or gh auth login for GitHub; GITLAB_TOKEN or ~/.gitlab-token for GitLab, sent only to
+      the hosts of the project's remotes, of ~/.recapp/gitlab-hosts and of RECAPP_GITLAB_HOSTS). Every link
+      is checked first, and a link RECAPP cannot read fails the recap. "run <link>" merges that one into a fresh copy of its
+      target branch (or takes its merge commit once merged): the copy reads that code and the product starts from it.
       --reset lets RECAPP run the project's own data reset command before it shows the product.
   recapp install [--project] [--cwd <dir>]
       Put the /recapp skill where Claude Code finds it: your skills folder, or with --project the project's .claude/skills.
@@ -44,7 +47,7 @@ Usage:
 
 Environment:
   RECAPP_PORT (default 4821), RECAPP_HOST (default 127.0.0.1), RECAPP_HOME (default ~/.recapp),
-  RECAPP_FIGURE_REQUESTS_DIR (default $RECAPP_HOME/figure-requests), RECAPP_ALLOW_RESET=1 (the same as --reset), RECAPP_VOICE (off or fake), ELEVENLABS_API_KEY`;
+  RECAPP_FIGURE_REQUESTS_DIR (default $RECAPP_HOME/figure-requests), RECAPP_GITLAB_HOSTS (GitLab hosts trusted with the token), RECAPP_ALLOW_RESET=1 (the same as --reset), RECAPP_VOICE (off or fake), ELEVENLABS_API_KEY`;
 
 function localUrl(path: string): string {
   return `http://127.0.0.1:${daemonPort()}${path}`;
@@ -164,7 +167,12 @@ async function start(args: string[]): Promise<void> {
       `RECAPP could not tell which thread to recap. Run it from inside an agent thread, or pass --session <id>.\nSupported agents: ${agentNames().join(", ")}`,
     );
   }
-  const scope = await focusScope(values.focus ?? "", github(cwd), (link) => projectRemote(link, cwd)).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
+  let scope: ReturnType<typeof focusScope> = null;
+  try {
+    scope = focusScope(values.focus ?? "");
+  } catch (error) {
+    fail(errorText(error));
+  }
   await refreshThreadSkill(session, cwd);
   await ensureProcess();
   const response = await fetch(localUrl("/api/recaps"), {
@@ -172,12 +180,31 @@ async function start(args: string[]): Promise<void> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ session, scope, model: values.model ?? process.env.RECAPP_MODEL ?? null, language: values.language ?? null, length, reset: resetAllowed(values.reset, process.env) }),
   });
-  const body = (await response.json()) as { url?: string; error?: string };
+  const body = (await response.json()) as { id?: string; url?: string; error?: string };
   if (!response.ok || !body.url) fail(`RECAPP could not start the recap: ${body.error ?? response.statusText}`);
-  const label = scopeLabel(scope);
+  const checked = scopeLinks(scope).length > 0 && body.id ? await linksChecked(body.id) : null;
+  if (checked?.status === "failed") fail(`${checked.error ?? "RECAPP could not read the links."}\nNothing was built. The recap's page says the same: ${body.url}`);
+  const label = scopeLabel(checked?.scope ?? scope);
   const language = values.language?.trim() ? ` in ${values.language.trim()}` : "";
   const kind = `${length ? `a ${length} recap` : "a recap"}${language}`;
   console.log(`RECAPP is preparing ${kind} of ${label ? `this thread, narrowed to ${label}` : "this thread"}.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
+}
+
+const LINKS_WAIT_MS = 3 * 60 * 1000;
+
+/** Waits for the RECAPP process to read the links and merge the one after run, so a link it cannot read is said here too. */
+async function linksChecked(id: string): Promise<{ status: string; error: string | null; scope: RecapView["scope"] } | null> {
+  const deadline = Date.now() + LINKS_WAIT_MS;
+  while (Date.now() < deadline) {
+    const response = await fetch(localUrl(`/api/recaps/${id}`), { signal: AbortSignal.timeout(3000) }).catch(() => null);
+    const recap = response?.ok ? ((await response.json().catch(() => null)) as RecapView | null) : null;
+    const stage = recap?.stages.find((state) => state.name === "links");
+    if (!recap || !stage) return null;
+    if (stage.status === "done" || stage.status === "failed") return { status: stage.status, error: stage.error, scope: recap.scope };
+    await new Promise((done) => setTimeout(done, 300));
+  }
+  console.error("RECAPP is still reading the links. The page says how it goes.");
+  return null;
 }
 
 function errorText(error: unknown): string {
@@ -406,6 +433,7 @@ const commands: Record<string, () => Promise<void>> = {
   serve: () => import("./daemon.js").then((module) => module.serve()),
   stop,
   mcp: () => import("./ask/mcp.js").then((module) => module.serveMcp()),
+  "pr-tools": () => import("./forge/mcp.js").then((module) => module.serveForgeTools()),
 };
 
 const action = command === undefined ? undefined : commands[command];

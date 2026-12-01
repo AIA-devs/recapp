@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sampleRecap } from "../ask/testing.js";
+import { samplePr } from "../forge/testing.js";
 import type { PullRequest } from "../recap.js";
 import { app, NOTHING_TO_OPEN, resetNote } from "./app.js";
 import { runtimeFor } from "./index.js";
 
-const PR: PullRequest = { url: "https://github.com/acme/shop/pull/12", owner: "acme", repo: "shop", number: 12, title: "Popover", body: "", base: "main", head: "popover", headSha: "abc1234", files: [], diff: "", diffCut: false };
+const PR: PullRequest = samplePr({ title: "Popover", head: "popover" });
 const adapter = {} as never;
 
 function unwritten(kind: "web_app" | "api" | "cli") {
