@@ -48,9 +48,20 @@ describe("formula: lasting fields (section 6)", () => {
     expect(put(2)).toBe("2");
     expect(put(1.5)).toBe("1.5");
     expect(put(0.2)).toBe("0.2");
-    expect(put(1e21)).toBe("1000000000000000000000");
+    expect(put(1e21)).toBe("1,000,000,000,000,000,000,000");
     expect(put("1.50")).toBe("1.50");
     expect(put("43,200")).toBe("43,200");
+  });
+
+  it("a number of four digits or more is drawn with commas, decimals are never grouped and a minus sign is U+2212", () => {
+    const put = (value: unknown) => formulaEngine(withStep({ put: { tb: value } }, 1)).state(1).lasting.puts.get("tb");
+    expect(put(999)).toBe("999");
+    expect(put(1000)).toBe("1,000");
+    expect(put(43200)).toBe("43,200");
+    expect(put(1234.5678)).toBe("1,234.5678");
+    expect(put(0.12345)).toBe("0.12345");
+    expect(put(-5)).toBe("−5");
+    expect(put(-1234567)).toBe("−1,234,567");
   });
 
   it("strike lasts until null, and a jump to a step shows the values and strokes of that step", () => {

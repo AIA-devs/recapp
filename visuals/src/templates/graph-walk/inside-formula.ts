@@ -6,14 +6,14 @@ import type { Cover, Measure, Rect, Shape, ViewEnv } from "../../core/template.j
 import type { ActionSeed } from "../../core/timeline.js";
 import { reportZodIssues } from "../../core/zod-issues.js";
 import { quote } from "../../core/words.js";
-import { checkFields, checkLines, kindWord, type FieldNames } from "../formula/check.js";
+import { checkFields, checkLines, kindWord, warnChanges, warnUnits, type FieldNames } from "../formula/check.js";
 import { formulaSize } from "../formula/estimate.js";
 import { isObject, visitLine, type StepFacts } from "../formula/facts.js";
 import { layoutFormula } from "../formula/layout.js";
 import { ALIGNS } from "../formula/limits.js";
 import { FormulaModel } from "../formula/model.js";
 import { FormulaPicture } from "../formula/picture.js";
-import { fieldFrames, settledFields } from "../formula/progress.js";
+import { fieldFrames, partFrames, settledFields, settledParts } from "../formula/progress.js";
 import { lineSchema } from "../formula/schema.js";
 import { formulaItemFacts, formulaLabel, formulaOrder, formulaRegion, formulaShapeList, type HeldState } from "../formula/select.js";
 import { applyFields, FORMULA_KINDS, fieldSeeds, namesOf, type Names } from "../formula/state.js";
@@ -68,8 +68,8 @@ export class FormulaInside implements Inside {
 
   constructor(
     readonly holder: string,
-    private readonly content: FormulaContent,
-    private readonly base: PathPart[],
+    readonly content: FormulaContent,
+    readonly base: PathPart[],
     steps: readonly GwStep[],
   ) {
     const scene = { version: 1, template: "formula", title: "", ...content, steps } as unknown as FormulaScene;
@@ -110,12 +110,12 @@ export class FormulaInside implements Inside {
   }
 
   paint(at: PaintAt): InsidePaint {
-    const paint = fieldFrames({ symbols: this.model.symbols, terms: this.model.terms, prev: at.prev.lasting.formula, cur: at.cur.lasting.formula, wasDrawn: (id) => at.prev.drawn.has(id), timeline: at.timeline, t: at.t, motion: at.motion });
-    return { template: "formula", paint };
+    const fields = fieldFrames({ symbols: this.model.symbols, terms: this.model.terms, prev: at.prev.lasting.formula, cur: at.cur.lasting.formula, wasDrawn: (id) => at.prev.drawn.has(id), timeline: at.timeline, t: at.t, motion: at.motion });
+    return { template: "formula", paint: { ...fields, parts: partFrames(this.model.index.ids(), at.prev, at.cur, at.timeline, at.t) } };
   }
 
   settled(at: SettledAt): InsidePaint {
-    return { template: "formula", paint: settledFields(this.model.symbols, this.model.terms, at.state.lasting.formula) };
+    return { template: "formula", paint: { ...settledFields(this.model.symbols, this.model.terms, at.state.lasting.formula), parts: settledParts(this.model.index.ids(), at.state) } };
   }
 
   draw(doc: Document, parent: Element, geo: OpenGeo, env: ViewEnv): InsideDraw | null {
@@ -127,7 +127,7 @@ export class FormulaInside implements Inside {
     return {
       draw: (frame: GwFrame) => {
         const paint = frame.insides.get(this.holder);
-        if (paint?.template === "formula") picture.draw({ objects: frame.objects, puts: paint.paint.puts, strikes: paint.paint.strikes, opacity: 1 });
+        if (paint?.template === "formula") picture.draw({ objects: frame.objects, parts: paint.paint.parts, puts: paint.paint.puts, strikes: paint.paint.strikes, opacity: 1 });
       },
       covers: (at: Placing): Cover[] => picture.covers().map((cover) => ({ rect: { x: at.x + cover.rect.x * at.k, y: at.y + cover.rect.y * at.k, width: cover.rect.width * at.k, height: cover.rect.height * at.k }, radius: cover.radius * at.k })),
     };
@@ -197,5 +197,11 @@ export const formulaKit: InsideKit = {
   },
   checkContent,
   checkEntries,
-  checkWarnings: () => undefined,
+  checkWarnings: (insides, steps, states, sink) => {
+    for (const inside of insides) {
+      if (!(inside instanceof FormulaInside)) continue;
+      warnUnits(sink, inside.content, inside.model.facts.looks, inside.base);
+      warnChanges(sink, inside.model, steps.map(formulaFields), states.map((state) => state.lasting.formula));
+    }
+  },
 };

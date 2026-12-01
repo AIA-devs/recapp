@@ -177,7 +177,7 @@ describe("formula layout: alignment and reserved room (section 8)", () => {
   it("a label column, a mark bar, a badge and a callout margin move the math column to the right and widen the picture", () => {
     const geo = geoOf(windowScene());
     expect(geo.labels).toBeGreaterThan(0);
-    expect(geo.mathX).toBeCloseTo(1.2 * L + geo.labels + 0.6 * L, 5);
+    expect(geo.mathX).toBeCloseTo(1.2 * L + geo.labels + 1.2 * L, 5);
     const bare = clone(windowScene());
     for (const line of bare["lines"] as Json[]) {
       delete line["label"];

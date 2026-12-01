@@ -8,7 +8,7 @@ import { childLists, formOf, isObject, visitLine, type Form } from "./facts.js";
 import { ALIGNS, FORMULA_LIMITS } from "./limits.js";
 import { FormulaModel } from "./model.js";
 import type { FormulaSceneInput } from "./schema.js";
-import { formulaHooks, putValueText, type FormulaState } from "./state.js";
+import { formulaHooks, putValueText, type FormulaLasting } from "./state.js";
 import type { FormulaContent, FormulaFields, FormulaScene, FormulaStep, Term, TermObject } from "./types.js";
 
 const ALLOWED: Readonly<Record<Form, readonly string[]>> = {
@@ -166,20 +166,28 @@ export function checkFields(sink: IssueSink, base: PathPart[], step: FormulaFiel
   }
 }
 
+export function warnUnits(sink: IssueSink, content: FormulaContent, looks: ReadonlyMap<string, readonly string[]>, base: PathPart[]): void {
+  content.lines.forEach((line, i) =>
+    visitLine(line, i, ({ term, path }) => {
+      if (!isObject(term) || formOf(term) !== "symbol" || term.unit === undefined) return;
+      if (term.id !== undefined && looks.has(term.id)) return;
+      const name = term.id !== undefined ? term.id : term.sym ?? "";
+      sink.warn([...base, ...path], `Symbol ${quote(name)} has a unit but no step puts a value in it, so the unit is never drawn.`, term.id !== undefined ? "Put a value in it with \"put\", or leave the unit out." : "Give the symbol an id and put a value in it with \"put\", or leave the unit out.");
+    }),
+  );
+}
+
 function checkStructure(model: FormulaModel, scene: FormulaScene, input: FormulaSceneInput, sink: IssueSink): void {
   for (const duplicate of model.index.duplicates) {
     sink.error([...duplicate.path, "id"], `The id ${quote(duplicate.id)} is already used at ${formatPath(duplicate.first)}.`, "Ids are unique in the whole scene: lines and terms together. Rename one of the two.");
   }
   if (input.align !== undefined && !(ALIGNS as readonly string[]).includes(input.align)) sink.error(["align"], `Unknown align ${quote(input.align)}.`, `Use ${ALIGNS.map(quote).join(" or ")}.`);
   checkLines(sink, scene, []);
-  scene.lines.forEach((line, i) =>
-    visitLine(line, i, ({ term, path }) => {
-      if (!isObject(term) || formOf(term) !== "symbol" || term.unit === undefined) return;
-      if (term.id !== undefined && model.facts.looks.has(term.id)) return;
-      const name = term.id !== undefined ? term.id : term.sym ?? "";
-      sink.warn(path, `Symbol ${quote(name)} has a unit but no step puts a value in it, so the unit is never drawn.`, term.id !== undefined ? "Put a value in it with \"put\", or leave the unit out." : "Give the symbol an id and put a value in it with \"put\", or leave the unit out.");
-    }),
-  );
+  warnUnits(sink, scene, model.facts.looks, []);
+}
+
+export function termSetError(sink: IssueSink, index: number, id: string): void {
+  sink.error(["steps", index, "set", id], "A term takes no \"set\".", "Change a symbol's value with \"put\", strike it with \"strike\", or show and hide it.");
 }
 
 function withoutTermSet(model: FormulaModel, step: FormulaStep, index: number, sink: IssueSink): FormulaStep {
@@ -189,26 +197,26 @@ function withoutTermSet(model: FormulaModel, step: FormulaStep, index: number, s
   let changed = false;
   for (const [id, patch] of Object.entries(set)) {
     if (model.kindOf(id) === "term") {
-      sink.error(["steps", index, "set", id], "A term takes no \"set\".", "Change a symbol's value with \"put\", strike it with \"strike\", or show and hide it.");
+      termSetError(sink, index, id);
       changed = true;
     } else kept[id] = patch;
   }
   return changed ? { ...step, set: kept } : step;
 }
 
-function checkWarnings(model: FormulaModel, scene: FormulaScene, states: readonly FormulaState[], sink: IssueSink): void {
-  scene.steps.forEach((step, i) => {
-    const prev = states[i];
-    const cur = states[i + 1];
+export function warnChanges(sink: IssueSink, model: FormulaModel, steps: readonly FormulaFields[], lasting: readonly FormulaLasting[]): void {
+  steps.forEach((step, i) => {
+    const prev = lasting[i];
+    const cur = lasting[i + 1];
     if (!prev || !cur) return;
     for (const id of Object.keys(step.put ?? {})) {
       if (!model.symbols.includes(id) || putValueText(step.put?.[id]) === undefined) continue;
-      if ((prev.lasting.puts.get(id) ?? null) === (cur.lasting.puts.get(id) ?? null)) sink.warn(["steps", i, "put", id], `The "put" entry for ${quote(id)} changes nothing: ${cur.lasting.puts.has(id) ? "it has that value" : "it has no value"} here already.`, "Remove it from \"put\".");
+      if ((prev.puts.get(id) ?? null) === (cur.puts.get(id) ?? null)) sink.warn(["steps", i, "put", id], `The "put" entry for ${quote(id)} changes nothing: ${cur.puts.has(id) ? "it has that value" : "it has no value"} here already.`, "Remove it from \"put\".");
     }
     for (const id of Object.keys(step.strike ?? {})) {
       const value = step.strike?.[id];
       if (model.kindOf(id) !== "term" || (value !== true && value !== null)) continue;
-      if (prev.lasting.strikes.has(id) === cur.lasting.strikes.has(id)) sink.warn(["steps", i, "strike", id], `The "strike" entry for ${quote(id)} changes nothing: it is ${cur.lasting.strikes.has(id) ? "struck" : "not struck"} here already.`, "Remove it from \"strike\".");
+      if (prev.strikes.has(id) === cur.strikes.has(id)) sink.warn(["steps", i, "strike", id], `The "strike" entry for ${quote(id)} changes nothing: it is ${cur.strikes.has(id) ? "struck" : "not struck"} here already.`, "Remove it from \"strike\".");
     }
   });
 }
@@ -228,5 +236,5 @@ export function checkFormula(input: FormulaSceneInput, scene: FormulaScene, ctx:
   const refs = machine.refs(sink);
   steps.forEach((step, index) => refs.checkCommon(index, step));
   if (sink.errors.length > before) return;
-  checkWarnings(model, scene, machine.states, sink);
+  warnChanges(sink, model, scene.steps, machine.states.map((state) => state.lasting));
 }

@@ -10,6 +10,7 @@ import type { PutFrame, StrikeFrame } from "./progress.js";
 
 export interface PaintFrame {
   objects: ReadonlyMap<string, ObjectFrame>;
+  parts: ReadonlyMap<string, number>;
   puts: ReadonlyMap<string, PutFrame>;
   strikes: ReadonlyMap<string, StrikeFrame>;
   opacity: number;
@@ -17,13 +18,14 @@ export interface PaintFrame {
 
 const OUTLINE_GROW = 2;
 const GLYPH_SCALE = 0.8;
+const GLYPH_RADIUS = GLYPH_SCALE * GLYPH_HALF.mark().w;
 
 function markClass(base: string, mark: Mark | null): string {
   return mark ? `${base} rv-m-${mark}` : base;
 }
 
-function opacityOf(frame: ObjectFrame | undefined): number {
-  return frame ? frame.visible * dimOpacity(frame) : 1;
+function opacityOf(frame: ObjectFrame | undefined, dim = frame?.dim ?? 0): number {
+  return frame ? frame.visible * dimOpacity({ visible: frame.visible, dim }) : 1;
 }
 
 function pieceClass(piece: Piece): string {
@@ -135,7 +137,7 @@ class LineDecor {
     this.ringRoot = make(doc, "g", {}, ringParent);
     this.rings = new RingSet(doc, this.ringRoot);
     this.labels = [0, 1].map(() => make(doc, "text", { class: "rv-fm-label", x: geo.label?.x ?? 0, y: geo.baseline }, this.root));
-    const x = geo.bar.x + geo.bar.width / 2;
+    const x = geo.bar.x + GLYPH_RADIUS;
     for (let i = 0; i < 2; i++) this.bars.push({ el: make(doc, "line", { class: "rv-fm-linebar", x1: x, x2: x, y1: geo.top + 1, y2: geo.top + geo.height - 1 }, this.root), mark: undefined });
     this.glyph = new GlyphSlot<Mark>(doc, this.root, MARKS, (d, key) => ({ element: markGlyph(d, key), dots: [] }));
     this.badge = new BadgeSlot(doc, this.root, env);
@@ -168,7 +170,7 @@ class LineDecor {
       }
       setOpacity(bar.el, mark === null ? 0 : share);
     });
-    this.glyph.draw(f.mark, { x: geo.bar.x + 1, y: geo.top + geo.height / 2, scale: GLYPH_SCALE }, 0);
+    this.glyph.draw(f.mark, { x: geo.bar.x + GLYPH_RADIUS, y: geo.top + geo.height / 2, scale: GLYPH_SCALE }, 0);
     this.badge.draw(f.badge, { x: geo.badge.x, y: geo.badge.y, scale: 1, align: "end" });
     const r = geo.rect;
     this.rings.draw(f.pulses, (grow) => ({ d: rectPath(r.x - grow, r.y - grow, r.width + 2 * grow, r.height + 2 * grow, 6 + grow) }));
@@ -238,7 +240,7 @@ export class FormulaPicture {
     for (const [id, view] of this.lines) view.draw(frame.objects.get(id), fade);
     for (const [id, view] of this.terms) view.draw(frame.objects.get(id), frame.strikes.get(id), fade);
     for (const { piece, el } of this.drawn) {
-      let opacity = opacityOf(frame.objects.get(piece.owner)) * fade;
+      let opacity = opacityOf(frame.objects.get(piece.owner), piece.kind === "box" ? undefined : frame.parts.get(piece.owner)) * fade;
       if (piece.kind === "text" && piece.look) opacity *= lookWeight(frame.puts.get(piece.look.symbol), piece.look.key);
       setOpacity(el, opacity);
       if (piece.kind !== "text" || opacity <= 0) continue;

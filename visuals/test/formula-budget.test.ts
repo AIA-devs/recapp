@@ -12,8 +12,8 @@ function sizeOf(input: unknown): { width: number; height: number } {
 
 describe("formula: the size at \"all\" (section 8)", () => {
   it("the two examples give the table of the contract", () => {
-    expect(sizeOf(windowScene())).toEqual({ width: 57.34, height: 19.9 });
-    expect(sizeOf(retryScene())).toEqual({ width: 36.19, height: 20.8 });
+    expect(sizeOf(windowScene())).toEqual({ width: 57.94, height: 19.9 });
+    expect(sizeOf(retryScene())).toEqual({ width: 36.79, height: 20.8 });
   });
 
   it("the columns of the table: the label column and the left and right parts of the math", () => {
@@ -62,7 +62,7 @@ describe("formula: the size at \"all\" (section 8)", () => {
     expect(sizeOf(withStep({ set: { cap: { label: "twelve chars" } } }, 0, plain)).width).toBeCloseTo(base + textUnits("twelve chars") + 1.2, 2);
     expect(sizeOf(withStep({ set: { cap: { badge: "bad" } } }, 0, plain)).width).toBeCloseTo(base + 1.2 + textUnits("bad") + 1.2, 2);
     expect(sizeOf(withStep({ callout: [{ at: "cap", text: "Here." }] }, 0, plain)).width).toBeCloseTo(base + 16.6, 2);
-    expect(sizeOf(withStep({ mark: { base: "changed" } }, 1, plain)).width).toBeCloseTo(base + 0.6, 2);
+    expect(sizeOf(withStep({ mark: { base: "changed" } }, 1, plain)).width).toBeCloseTo(base + 1.2, 2);
   });
 
   it("a mark on a term adds 0.8; a result adds 0.8 and 0.4", () => {
