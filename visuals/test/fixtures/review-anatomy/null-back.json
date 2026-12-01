@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "template": "anatomy",
+  "title": "An estimate that is taken back",
+  "whole": {
+    "id": "bag",
+    "label": "Orchard"
+  },
+  "captions": {
+    "value": "estimated value"
+  },
+  "parts": [
+    {
+      "id": "apples",
+      "label": "Apples",
+      "amount": "3 t"
+    }
+  ],
+  "steps": [
+    {
+      "say": "Someone estimates the value of the apples.",
+      "figures": {
+        "apples.value": "$123,456,789.00"
+      }
+    },
+    {
+      "say": "The estimate is taken back: there is no value yet.",
+      "figures": {
+        "apples.value": null
+      }
+    },
+    {
+      "say": "The apples are still there."
+    }
+  ]
+}

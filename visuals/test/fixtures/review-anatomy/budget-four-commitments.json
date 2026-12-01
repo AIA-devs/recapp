@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "template": "anatomy",
+  "title": "A team quota made of four commitments",
+  "whole": {
+    "id": "quota",
+    "label": "Team quota"
+  },
+  "parts": [
+    {
+      "id": "memory",
+      "label": "Memory commitment, west1",
+      "amount": "1,200",
+      "price": "$0.40",
+      "value": "$480"
+    },
+    {
+      "id": "compute",
+      "label": "Compute commitment, west1",
+      "amount": "1,200",
+      "price": "$0.40",
+      "value": "$480"
+    },
+    {
+      "id": "network",
+      "label": "Network commitment, west1",
+      "amount": "1,200",
+      "price": "$0.40",
+      "value": "$480"
+    },
+    {
+      "id": "storage",
+      "label": "Storage commitment, west1",
+      "amount": "1,200",
+      "price": "$0.40",
+      "value": "$480"
+    }
+  ],
+  "rule": {
+    "id": "sum",
+    "label": "quota = sum of the commitments",
+    "terms": [
+      {
+        "sym": "Q"
+      },
+      "=",
+      {
+        "id": "v-memory",
+        "sym": "V",
+        "sub": "m",
+        "figure": "memory.value"
+      },
+      "+",
+      {
+        "id": "v-compute",
+        "sym": "V",
+        "sub": "c",
+        "figure": "compute.value"
+      },
+      "+",
+      {
+        "id": "v-network",
+        "sym": "V",
+        "sub": "n",
+        "figure": "network.value"
+      },
+      "+",
+      {
+        "id": "v-storage",
+        "sym": "V",
+        "sub": "s",
+        "figure": "storage.value"
+      }
+    ]
+  },
+  "stored": {
+    "id": "last",
+    "label": "last month",
+    "value": "$1,234"
+  },
+  "total": {
+    "id": "now",
+    "label": "this month",
+    "value": "$1,920"
+  },
+  "decision": {
+    "id": "action",
+    "label": "what happens",
+    "outcomes": [
+      {
+        "id": "grant",
+        "label": "grant the quota"
+      },
+      {
+        "id": "warn",
+        "label": "warn the owner"
+      }
+    ]
+  },
+  "ghosts": [
+    {
+      "id": "no-tier",
+      "of": "now",
+      "label": "no free tier",
+      "hidden": true
+    }
+  ],
+  "steps": [
+    {
+      "say": "A team quota is made of four commitments.",
+      "callout": [
+        {
+          "at": "storage.value",
+          "text": "billed per month"
+        }
+      ]
+    },
+    {
+      "say": "Without the free tier the total would be higher.",
+      "show": [
+        "no-tier"
+      ],
+      "focus": [
+        "now",
+        "no-tier"
+      ],
+      "evaluate": {
+        "sum": true
+      }
+    },
+    {
+      "say": "The quota is granted.",
+      "hide": [
+        "no-tier"
+      ],
+      "decide": {
+        "action": "grant"
+      },
+      "focus": [
+        "action"
+      ]
+    }
+  ]
+}
