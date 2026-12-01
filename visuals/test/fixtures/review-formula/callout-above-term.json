@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "callout-above-term",
+  "template": "formula",
+  "title": "A callout on a term of the second line",
+  "lines": [
+    { "id": "rate", "label": "rate", "terms": [ { "sym": "r" }, "=", { "num": [ { "text": "2,500", "unit": "req" } ], "den": [ { "text": "10", "unit": "s" } ] }, "=", { "id": "rate-v", "text": "250", "unit": "req/s" } ] },
+    { "id": "pool", "label": "pool", "terms": [ { "sym": "c" }, "=", { "id": "lam", "text": "250", "unit": "req/s" }, "×", { "id": "dur", "text": "0.04", "unit": "s" }, "=", { "id": "need", "text": "10", "unit": "conn" } ] }
+  ],
+  "steps": [
+    { "say": "The rate.", "callout": [ { "at": "rate-v", "text": "Peak, not average." } ] },
+    { "say": "The pool.", "callout": [ { "at": "dur", "text": "How long one request holds a connection." } ] }
+  ]
+}
