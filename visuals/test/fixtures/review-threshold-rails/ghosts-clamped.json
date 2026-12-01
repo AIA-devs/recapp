@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "ghosts-clamped",
+  "template": "threshold-rails",
+  "title": "Two ghosts on one line, the first one pushed right",
+  "x": { "label": "pass" },
+  "y": { "label": "liquidity", "unit": "k$" },
+  "rails": [
+    { "id": "enter", "role": "enter", "label": "enter", "value": 100 },
+    { "id": "stay", "role": "stay", "label": "stay", "value": 50 }
+  ],
+  "standing": { "in": "source", "out": "no source" },
+  "iterations": [
+    { "id": "n0", "label": "1", "value": 130 },
+    { "id": "n1", "label": "2", "value": 90 },
+    { "id": "n2", "label": "3", "value": 70 },
+    { "id": "n3", "label": "4", "value": 40 },
+    { "id": "n4", "label": "5", "value": 60 },
+    { "id": "n5", "label": "6", "value": 110 },
+    { "id": "n6", "label": "7", "value": 80 },
+    { "id": "n7", "label": "8", "value": 45 }
+  ],
+  "ghosts": [
+    { "id": "priced", "of": "n0", "label": "priced", "sublabel": "the token would have been priced", "hidden": true },
+    { "id": "lost", "of": "n3", "label": "lost its price after all", "hidden": true }
+  ],
+  "steps": [
+    { "say": "All passes.", "upto": "end" },
+    { "say": "What would have happened.", "show": ["priced", "lost"] },
+    { "say": "Back to what happened.", "hide": ["priced", "lost"] },
+    { "say": "The last pass.", "focus": ["n7"] }
+  ]
+}
