@@ -1,4 +1,4 @@
-import { ESTIMATE } from "../graph-walk/sizes.js";
+import { monoUnits, uiUnits } from "../../core/text-units.js";
 import { SHA_SHOWN } from "./limits.js";
 
 export function groupedText(value: number): string {
@@ -19,10 +19,8 @@ export function shaShown(sha: string): string {
   return sha.slice(0, SHA_SHOWN);
 }
 
-export function textUnits(text: string): number {
-  return ESTIMATE.text(text);
+export function textUnits(text: string, bold = false): number {
+  return uiUnits(text, bold);
 }
 
-export function monoUnits(text: string): number {
-  return ESTIMATE.mono(text);
-}
+export { monoUnits };

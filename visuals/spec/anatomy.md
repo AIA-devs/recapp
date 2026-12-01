@@ -179,8 +179,8 @@ The estimate is compared with the size budget as SPEC 3.9 says. The two examples
 
 | Example | Parts | Card | Ghost column | Callout margin | W | H |
 |---|---|---|---|---|---|---|
-| `anatomy-pool-uncertain-side.json` | two of 13.55 (F 3.0, `WBNB side` with the badge `priced`) | 30.7 × 33.8 | 14.6 | 16.6 | 68.1 | 42.7 (top band 2.9 for the example chip) |
-| `anatomy-invoice-total.json` | three of 24.6 (F 14.4: `$0.40 / call` struck beside `$0.40 / 1k`) | 78.6 × 33.8 | 15.7 | none | 100.5 | 39.8 |
+| `anatomy-pool-uncertain-side.json` | two of 15.05 (F 3.05, `WBNB side` with the badge `priced`) | 33.7 × 33.8 | 15.6 | 16.6 | 72.1 | 42.7 (top band 2.9 for the example chip) |
+| `anatomy-invoice-total.json` | three of 25.32 (F 14.62: `$0.40 / call` struck beside `$0.40 / 1k`) | 80.76 × 33.8 | 16.8 | none | 103.76 | 39.8 |
 
 Within the recommended limits of section 12, three parts with figures of up to 12 characters and a rule of about ten terms give a card about 60 label sizes wide. A figure that changes counts its struck old text as well and widens every part, as in `anatomy-invoice-total.json`; there a callout margin would take the picture over 110, so the example says the price list's unit in `say` and in the part's `note`. Four parts, long figures that change, a long rule and a callout margin together are what the estimate catches.
 

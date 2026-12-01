@@ -152,12 +152,12 @@ References follow 3.6 unchanged.
   - The height is 2.4 + the lanes + 1.2 between neighbouring lanes + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says.
   - The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720. The estimate is compared with the budget as SPEC 3.9 "Comparing with the budget" says.
 
-  A column of a sha alone is 5.4 wide, and one with a label of 16 characters about 10. Within the recommended limits of section 11, about ten columns, a few of them labelled, stay within 110 wide; fourteen columns, labels on every commit, long branch names and long chips are what the estimate catches. The two examples:
+  A column of a sha alone is 5.47 wide, and one with a label of 16 characters 10.8. Within the recommended limits of section 11, about ten columns, a few of them labelled, stay within 110 wide; fourteen columns, labels on every commit, long branch names and long chips are what the estimate catches. The two examples:
 
   | Example | Label column | Columns | Head column | W | H |
   |---|---|---|---|---|---|
-  | `branch-map-local-fixes.json` | 13.05, the sublabel `local, 26–27 Nov` | 8, 60.5 | 11.4, `9 ahead · 8 behind` | 97.15 | 23.6, two lanes of 7.0 |
-  | `branch-map-open-branches.json` | 12.85, `feat/event-design` | 7, 56.9 | 17.65, the chip `abandoned, 24 dirty files` | 99.6 | 38.7, five lanes of 5.1 |
+  | `branch-map-local-fixes.json` | 13.7, the sublabel `local, 26–27 Nov` | 8, 65 | 12.2, `9 ahead · 8 behind` | 103.1 | 23.6, two lanes of 7.0 |
+  | `branch-map-open-branches.json` | 13.7, `feat/event-design` | 7, 60.87 | 18.8, the chip `abandoned, 24 dirty files` | 105.57 | 38.7, five lanes of 5.1 |
 
 ## 8. Time (SPEC 3.10 points 6 and 7)
 

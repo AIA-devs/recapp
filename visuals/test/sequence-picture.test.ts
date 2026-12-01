@@ -7,7 +7,6 @@ import { TEXT } from "../src/render/fonts.js";
 import { titleInset } from "../src/render/hud-layout.js";
 import { estimateMeasure } from "../src/render/measure.js";
 import { createVizWithHost } from "../src/runtime/viz.js";
-import { boundMeasure } from "../src/templates/sequence/bound.js";
 import { estimateSequenceSize } from "../src/templates/sequence/budget.js";
 import { computeSequenceLayout, layoutAspect, MESSAGE, REFERENCE_ASPECT, type SequenceLayout } from "../src/templates/sequence/layout.js";
 import type { SequenceScene } from "../src/templates/sequence/types.js";
@@ -314,16 +313,9 @@ describe("section 13 and 3.9: readable at a glance, and the estimate agrees with
     viz.destroy();
   });
 
-  it("the bounding measure of the estimate is never narrower than the measure of the tests or the shared estimate", () => {
-    const texts = ["MW MW MW", "Payment provider", "POST /orders?id=42 {}", "ijl ,.'", "@%&#", "Ωμ ü"];
-    for (const text of texts) {
-      for (const font of [TEXT.label, TEXT.edgeLabel, TEXT.badge]) expect(boundMeasure.width(text, font), text).toBeGreaterThanOrEqual(estimateMeasure.width(text, font) * 0.98);
-    }
-  });
-
   it("the constants of the estimate: a label size is 1280/110 px at the zoom that draws a 13 px label at 11 px, with the padding of the runtime", () => {
     const engine = sequenceEngine(loginScene());
-    const layout = computeSequenceLayout(engine.model, boundMeasure, REFERENCE_ASPECT);
+    const layout = computeSequenceLayout(engine.model, estimateMeasure, REFERENCE_ASPECT);
     const estimate = estimateSequenceSize(engine.scene as SequenceScene);
     const zoom = PICTURE.minText / TEXT.label.size;
     expect(estimate.width).toBeCloseTo(((layout.top.width * zoom + 2 * PICTURE.pad) / PICTURE.width) * 110, 6);

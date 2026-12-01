@@ -1,3 +1,4 @@
+import { monoUnits, uiUnits } from "../../core/text-units.js";
 import type { Direction } from "./limits.js";
 import type { EdgePlan, GhostPlan, NodePlan, Plan } from "./plan.js";
 
@@ -8,33 +9,11 @@ export interface TextMetrics {
 
 export type TextKind = "label" | "sublabel" | "plate" | "failure" | "ghost" | "ghostWord" | "chip" | "panel" | "edge";
 
-function wide(code: number): boolean {
-  return (
-    (code >= 0x1100 && code <= 0x115f) ||
-    (code >= 0x2e80 && code <= 0xa4cf) ||
-    (code >= 0xac00 && code <= 0xd7a3) ||
-    (code >= 0xf900 && code <= 0xfaff) ||
-    (code >= 0xfe30 && code <= 0xfe6f) ||
-    (code >= 0xff00 && code <= 0xff60) ||
-    (code >= 0xffe0 && code <= 0xffe6) ||
-    (code >= 0x20000 && code <= 0x3fffd)
-  );
-}
+const BOLD_KINDS: ReadonlySet<TextKind> = new Set<TextKind>(["label", "chip", "panel"]);
 
 export const ESTIMATE: TextMetrics = {
-  text(value) {
-    let sum = 0;
-    for (const ch of value) {
-      const code = ch.codePointAt(0) ?? 0;
-      sum += wide(code) ? 1.1 : /[A-Z0-9]/.test(ch) ? 0.7 : 0.55;
-    }
-    return sum;
-  },
-  mono(value) {
-    let sum = 0;
-    for (const ch of value) sum += wide(ch.codePointAt(0) ?? 0) ? 1.1 : 0.6;
-    return sum;
-  },
+  text: (value, kind) => uiUnits(value, kind !== undefined && BOLD_KINDS.has(kind)),
+  mono: (value) => monoUnits(value),
 };
 
 export const U = {
@@ -76,9 +55,7 @@ export function countText(count: number): string {
 }
 
 export function countWidth(count: number): number {
-  const digits = String(count).length;
-  const commas = Math.floor((digits - 1) / 3);
-  return 0.7 * (digits + 1) + 0.55 * commas;
+  return uiUnits(countText(count));
 }
 
 function widest(values: readonly string[], measure: (value: string) => number): number {

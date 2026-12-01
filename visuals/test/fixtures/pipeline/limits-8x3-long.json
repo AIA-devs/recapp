@@ -4,7 +4,7 @@
   "template": "pipeline",
   "title": "An image upload, from the request to the thumbnails",
   "summary": "Eight stages in three lanes, every text at its recommended length: the virus scan the work added sits in the middle.",
-  "item": "Upload img_2041.png (4.2 MB)",
+  "item": "Image img_2041.png (4.2 MB)",
   "lanes": [
     { "id": "api", "label": "API process on the web node" },
     { "id": "worker", "label": "Background image worker" },

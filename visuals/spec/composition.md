@@ -337,8 +337,8 @@ For the size budget of 3.9 the validator estimates, in label sizes, from the sce
 3. **The composition**: W = W_1 + W_2 + 2.4 for the gap + 6.2; H = the larger of H_1 and H_2, + 6.0 + T. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720.
 4. **T, the step title**: 0 when no step has a `title`; 2.9 when the longest title has at most 60 characters; 4.5 otherwise. With `illustrative`, T and the width count the example chip as SPEC 3.9 says; this holds for the composition and for every frame a step opens.
 5. **Every node that a step opens** is estimated on its own, as the flow estimate does for an inner flow. A node that holds another template: with W_i and H_i its inside's estimate from point 1, e the number of the node's edges, and the stub text of an edge being its label, when it has one, and the label of the node at its other end, with two characters between them, at their longest over all steps:
-   - for a level of direction `"right"`: W = W_i + 2 × (3.6 + 0.55 × the characters of the longest stub text) + 6.2; H = the larger of H_i and 2.6 × e + 1.2, + 2.5 for the title bar + 6.0 + T;
-   - for `"down"`: W = the larger of W_i and 1.2 + the sum over the node's edges of (0.55 × the characters of its stub text + 1.2), + 6.2; H = H_i + 2.5 + 2 × 3.9 + 6.0 + T;
+   - for a level of direction `"right"`: W = W_i + 2 × (3.6 + 0.65 × the characters of the longest stub text) + 6.2; H = the larger of H_i and 2.6 × e + 1.2, + 2.5 for the title bar + 6.0 + T;
+   - for `"down"`: W = the larger of W_i and 1.2 + the sum over the node's edges of (0.65 × the characters of its stub text + 1.2), + 6.2; H = H_i + 2.5 + 2 × 3.9 + 6.0 + T;
    - a node without edges: W = W_i + 6.2, H = H_i + 2.5 + 6.0 + T.
 
 The scene gets the warning of 3.9 when the composition, the top level of a flow scene, or any frame a step opens is over 110 by 60.
@@ -623,7 +623,7 @@ The scene gets the warning of 3.9 when the walk's estimate (`graph-walk.md` sect
 | Example | Measured, in label sizes | W | H |
 |---|---|---|---|
 | `graph-walk-package-resolution.json`, node `json` open | inside: one table of three columns and four rows, 26.75 × 13.4 (SPEC section 8); two edges, longest stub text `^3.0` and `http-client`, 17 characters | 58.85 | 21.9 |
-| `graph-walk-token-prices.json`, edge `wbnb-x` open | inside: the anatomy of the pool, its card 30.7 × 33.8 and the callout margin of step 10, 16.6, no ghost (`anatomy.md` section 8), so W_i 47.3 and H_i 33.8; end stubs `WBNB` (S_w 5.2, S_h 4.1 with its value `$612`) and `X` (S_w 6.15 for its plate `uncertain`, S_h 4.1); top band 2.9 for the example chip | 69.65 | 45.2 |
+| `graph-walk-token-prices.json`, edge `wbnb-x` open | inside: the anatomy of the pool, its card 33.7 × 33.8 and the callout margin of step 10, 16.6, no ghost (`anatomy.md` section 8), so W_i 50.3 and H_i 33.8; end stubs `WBNB` (S_w 5.6, S_h 4.1 with its value `$612`) and `X` (S_w 6.6 for its plate `uncertain`, S_h 4.1); top band 2.9 for the example chip | 73.5 | 45.2 |
 
 ### 22.7 Validation
 

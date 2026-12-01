@@ -42,9 +42,9 @@ describe("graph-walk with an anatomy inside (anatomy section 15, composition sec
     expect(open?.bounds.width).toBeLessThanOrEqual((open?.place.width ?? 0) + 0.5);
   });
 
-  it("the opened frame is estimated as composition section 22.6 says: 69.65 by 45.2 for wbnb-x", () => {
+  it("the opened frame is estimated as composition section 22.6 says: 73.5 by 45.2 for wbnb-x", () => {
     const engine = engineOf(prices());
-    expect(openedFrames(engine.model, engine.machine)).toEqual([{ id: "wbnb-x", kind: "edge", width: 69.65, height: 45.2 }]);
+    expect(openedFrames(engine.model, engine.machine)).toEqual([{ id: "wbnb-x", kind: "edge", width: 73.5, height: 45.2 }]);
   });
 
   it("a frame over the budget gets a warning that names it", () => {

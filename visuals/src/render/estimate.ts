@@ -1,4 +1,5 @@
-import type { FontSpec, Measure } from "../../core/template.js";
+import { isWide, UNITS } from "../core/text-units.js";
+import type { FontSpec, Measure } from "../core/template.js";
 
 const REGULAR: readonly [number, string][] = [
   [0.28, "'"],
@@ -98,12 +99,16 @@ function table(groups: readonly [number, string][]): { widths: Map<string, numbe
 
 const TABLES = { regular: table(REGULAR), bold: table(BOLD) };
 
-export const boundMeasure: Measure = {
+export const estimateMeasure: Measure = {
   width(text: string, font: FontSpec): number {
-    if (font.family === "mono") return text.length * font.size * MONO;
+    if (font.family === "mono") {
+      let units = 0;
+      for (const ch of text) units += isWide(ch.codePointAt(0) ?? 0) ? UNITS.wide : MONO;
+      return units * font.size;
+    }
     const { widths, widest } = font.weight >= 600 ? TABLES.bold : TABLES.regular;
     let sum = 0;
-    for (const ch of text) sum += widths.get(ch) ?? widest;
+    for (const ch of text) sum += widths.get(ch) ?? (isWide(ch.codePointAt(0) ?? 0) ? UNITS.wide : widest);
     return sum * font.size;
   },
 };

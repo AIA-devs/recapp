@@ -1,3 +1,4 @@
+import { UNITS } from "../../core/text-units.js";
 import type { StepMachine } from "../../core/machine.js";
 import type { GwModel, GwObject } from "./model.js";
 import { planOf } from "./plan.js";
@@ -47,8 +48,8 @@ export function openedFrames(model: GwModel, machine: Machine): OpenedFrame[] {
       return `${label}${label !== "" ? "  " : ""}${model.label(other)}`.length;
     });
     if (edges.length === 0) out.push({ id, kind: "node", width: round(wi + U.side), height: round(hi + U.title + U.vertical + band) });
-    else if (right) out.push({ id, kind: "node", width: round(wi + 2 * (3.6 + 0.55 * Math.max(...stubs)) + U.side), height: round(Math.max(hi, 2.6 * edges.length + 1.2) + U.title + U.vertical + band) });
-    else out.push({ id, kind: "node", width: round(Math.max(wi, 1.2 + stubs.reduce((a, n) => a + 0.55 * n + 1.2, 0)) + U.side), height: round(hi + U.title + 2 * 3.9 + U.vertical + band) });
+    else if (right) out.push({ id, kind: "node", width: round(wi + 2 * (3.6 + UNITS.bold * Math.max(...stubs)) + U.side), height: round(Math.max(hi, 2.6 * edges.length + 1.2) + U.title + U.vertical + band) });
+    else out.push({ id, kind: "node", width: round(Math.max(wi, 1.2 + stubs.reduce((a, n) => a + UNITS.bold * n + 1.2, 0)) + U.side), height: round(hi + U.title + 2 * 3.9 + U.vertical + band) });
   }
   return out;
 }

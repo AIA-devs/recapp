@@ -1,11 +1,11 @@
 import { SIZE_BUDGET } from "../../core/limits.js";
 import { PICTURE } from "../../core/picture.js";
+import { UNITS, uiUnits } from "../../core/text-units.js";
 import { titleInset } from "../../render/hud-layout.js";
 import { estimateMeasure } from "../../render/measure.js";
 import type { ChecklistModel, Section } from "./model.js";
 
 export const EST = {
-  char: 0.55,
   glyph: 1.1,
   line: 1.3,
   pad: 1.2,
@@ -67,8 +67,9 @@ export function hasGlyph(section: Section): boolean {
 }
 
 function itemWidth(model: ChecklistModel, id: string, section: Section): number {
-  const longest = Math.max(0, ...itemTexts(model, id).map(chars));
-  return EST.char * longest + EST.margin + (hasGlyph(section) ? EST.glyph : 0);
+  const labels = model.labels(id).length;
+  const longest = Math.max(0, ...itemTexts(model, id).map((text, index) => uiUnits(text, index < labels)));
+  return longest + EST.margin + (hasGlyph(section) ? EST.glyph : 0);
 }
 
 function itemLines(model: ChecklistModel, id: string, section: Section, outcomes: boolean): number {
@@ -80,9 +81,9 @@ function columnHeight(heights: readonly number[]): number {
   return EST.header + heights.reduce((sum, h) => sum + h, 0) + EST.pad * (heights.length - 1);
 }
 
-function wrappedLines(text: string, width: number): number {
-  const room = Math.max(EST.char, width);
-  return Math.max(1, Math.ceil((EST.char * chars(text)) / room - 1e-9));
+function wrappedLines(text: string, width: number, bold: boolean): number {
+  const room = Math.max(UNITS.regular, width);
+  return Math.max(1, Math.ceil(uiUnits(text, bold) / room - 1e-9));
 }
 
 export function score(size: Size, container: Size = CONTAINER): number {
@@ -144,8 +145,9 @@ export function estimateChecklist(model: ChecklistModel): ChecklistEstimate {
   };
   const textRoom = pair - EST.margin - EST.glyph;
   const band = model.risks.map((id) => {
-    const texts = [labelLine(model, id, model.labels(id).reduce((a, b) => (chars(b) > chars(a) ? b : a), "")), ...model.details(id)];
-    return EST.line * texts.reduce((sum, text) => sum + wrappedLines(text, textRoom), 0) + EST.pad;
+    const label = labelLine(model, id, model.labels(id).reduce((a, b) => (chars(b) > chars(a) ? b : a), ""));
+    const lines = wrappedLines(label, textRoom, true) + model.details(id).reduce((sum, text) => sum + wrappedLines(text, textRoom, false), 0);
+    return EST.line * lines + EST.pad;
   });
   const below: Size = {
     width: EST.margin + pair + askMargin + Math.max(workMargin, riskMargin),

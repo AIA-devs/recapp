@@ -45,7 +45,7 @@ export const BOX = {
 } as const;
 
 export const SPEC_MEASURE: Measure = {
-  width: (text: string, font: FontSpec) => (font.family === "mono" ? monoUnits(text) : textUnits(text)) * U,
+  width: (text: string, font: FontSpec) => (font.family === "mono" ? monoUnits(text) : textUnits(text, font.weight >= 600)) * U,
 };
 
 export interface DotBox {

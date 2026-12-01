@@ -8,7 +8,7 @@ import { computePipelineLayout, READABLE_ZOOM, REFERENCE_ASPECT } from "./layout
 import { PipelineModel } from "./model.js";
 import type { PipelineScene } from "./types.js";
 
-export const WIDENING = { bold: [1, 1.05, 1.1, 1.15, 1.2], regularShare: 0.6 } as const;
+export const WIDENING = { bold: [1, 1.05, 1.1], regularShare: 0.6 } as const;
 
 export function widenedMeasure(bold: number): Measure {
   const regular = 1 + (bold - 1) * WIDENING.regularShare;

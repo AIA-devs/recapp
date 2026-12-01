@@ -10,43 +10,43 @@
   "nodes": [
     {
       "id": "n0a",
-      "label": "resolve-sett",
+      "label": "resolve-se",
       "seed": true,
       "value": "vmmmmmmm"
     },
     {
       "id": "n0b",
-      "label": "merge-overri",
+      "label": "merge-over",
       "value": "vmmmmmmm"
     },
     {
       "id": "n1a",
-      "label": "read-workspa",
+      "label": "read-works",
       "value": "vmmmmmmm"
     },
     {
       "id": "n1b",
-      "label": "load-default",
+      "label": "load-defau",
       "value": "vmmmmmmm"
     },
     {
       "id": "n2a",
-      "label": "apply-polici",
+      "label": "apply-poli",
       "value": "vmmmmmmm"
     },
     {
       "id": "n2b",
-      "label": "check-member",
+      "label": "check-memb",
       "value": "vmmmmmmm"
     },
     {
       "id": "n3a",
-      "label": "write-snapsh",
+      "label": "write-snap",
       "value": "vmmmmmmm"
     },
     {
       "id": "n3b",
-      "label": "notify-owner",
+      "label": "notify-own",
       "value": "vmmmmmmm"
     }
   ],

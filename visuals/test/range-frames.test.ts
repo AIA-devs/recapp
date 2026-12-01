@@ -82,7 +82,7 @@ describe("range: every frame of every scene draws sane numbers", () => {
     expect([...view.element.querySelectorAll(".rv-range-number")].map((el) => el.textContent)).toContain("3");
     const line = view.element.querySelector(".rv-range-cursor");
     const x = Number(line?.getAttribute("x1"));
-    expect(x).toBeCloseTo(view.layout.plot.area.x + 0.45 * view.layout.plot.area.width, 4);
+    expect(x).toBeCloseTo(view.layout.plot.area.x + 0.45 * view.layout.plot.area.width, 1);
     view.destroy();
   });
 

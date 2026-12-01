@@ -160,7 +160,7 @@ References follow 3.6. `set` and `mark` may name an iteration that is not plotte
 
 **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: text measured as SPEC 3.9 says ("Text in an estimate"), Text(s) in the UI font and Mono(s) in the monospace font; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the plot area 24 tall and at least 40 wide; the standing band 2.4; a callout margin 16.6. Labels, badges and texts count at their longest over all steps.
 
-- **C**, the width of a column, is the widest of: 4; Mono(the longest value as section 11 writes it) + 1.2; Text(the longest iteration label) + 1.2; Text(the longest badge of an iteration) + 1.2; Text(the longer standing word) + 1.2; and, when an iteration fails, Text(`standing reset`) + 1.2, which is 8.9. A `failed` text wraps within C.
+- **C**, the width of a column, is the widest of: 4; Mono(the longest value as section 11 writes it) + 1.2; Text(the longest iteration label) + 1.2; Text(the longest badge of an iteration) + 1.2; Text(the longer standing word) + 1.2; and, when an iteration fails, Text(`standing reset`) + 1.2, which is 9.6. A `failed` text wraps within C.
 - **The plot area** is the wider of n × C, n the number of iterations, and 40.
 - **The value tick column** is the wider of Mono(the longest tick label, with the unit after the last) + 1.2 and Text(`standing`) + 1.2.
 - **The rail column** is 1.2 + Text(the longest rail text, `<label> ≥ <value> <unit>`) + 1.2.
@@ -168,14 +168,14 @@ References follow 3.6. `set` and `mark` may name an iteration that is not plotte
 - **The width** is 1.2 + the value tick column + the plot area + the rail column + 1.2 + 16.6 when a step has a callout + 6.2.
 - **The height** is 1.2 + 1.3 for the y label + the ghost lines + 1.6 for the badge row when there is one + 24 + 1.2 + 2.4 + 1.3 for the axis labels + 1.1 for the cursor row + 1.3 when there is an x label + 1.2 + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says. A failed text that wraps into more lines than the plot area holds at 1.3 a line adds the difference. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720.
 
-The estimate is compared with the size budget as SPEC 3.9 says. The two examples, each with a failed iteration, so that C is 8.9:
+The estimate is compared with the size budget as SPEC 3.9 says. The two examples, each with a failed iteration, so that C is 9.6:
 
 | Example | Columns | Plot area | Rail column | W | H |
 |---|---|---|---|---|---|
-| `threshold-rails-price-source.json` | four | 40 | 10.55 (`enter ≥ 100 k$`) | 64.75 | 53.0 (one ghost line 7.5, the badge row, top band 2.9 for the example chip) |
-| `threshold-rails-canary-rollout.json` | five | 44.5 | 11.35 (`keep going ≤ 2 %`) | 70.05 | 48.5 (one ghost line 7.5) |
+| `threshold-rails-price-source.json` | four | 40 | 11.4 (`enter ≥ 100 k$`) | 66 | 53.0 (one ghost line 7.5, the badge row, top band 2.9 for the example chip) |
+| `threshold-rails-canary-rollout.json` | five | 48 | 12.4 (`keep going ≤ 2 %`) | 75 | 48.5 (one ghost line 7.5) |
 
-Within the recommended limits of section 12, eight iterations with short labels keep the plot area at its 40 while no iteration fails; with a failed one every column is at least 8.9 wide, and eight columns take about 72. The picture then stays under about 100 wide and, with one line of ghosts, about 55 tall. Sixteen iterations, long labels or long errors, and ghosts on two lines are what the estimate catches.
+Within the recommended limits of section 12, eight iterations with short labels keep the plot area at its 40 while no iteration fails; with a failed one every column is at least 9.6 wide, and eight columns take about 77. The picture then stays under about 105 wide and, with one line of ghosts, about 55 tall. Sixteen iterations, long labels or long errors, and ghosts on two lines are what the estimate catches.
 
 ## 9. Time (SPEC 3.10 points 6 and 7)
 

@@ -18,13 +18,13 @@ function scene(input: Json): TimelineScene {
 describe("the size at \"all\" (section 7, SPEC 3.9)", () => {
   it("timeline-parallel-requests, by hand", () => {
     const size = timelineSizeInLabels(scene(example("timeline-parallel-requests")));
-    expect(size.labelColumn).toBeCloseTo(0.55 * 19 + 2.4);
-    expect(size.width).toBeCloseTo(2.4 + 12.85 + 1.2 + 60);
+    expect(size.labelColumn).toBeCloseTo(0.6 * 19 + 2.4);
+    expect(size.width).toBeCloseTo(2.4 + 13.8 + 1.2 + 60);
     expect([...size.lanes.values()].map((lane) => lane.lines)).toEqual([1, 1, 1, 2]);
     expect(size.globalLines).toBe(1);
     expect(size.above).toBeCloseTo(1.3 + 1.6 + 1.3 + 1);
     expect(size.height).toBeCloseTo(2.4 + 5.2 + 3 * 4.1 + (1.3 * 2 + 1.6 + 1.2));
-    expect(size.pictureWidth).toBeCloseTo(76.45 + 6.2);
+    expect(size.pictureWidth).toBeCloseTo(77.4 + 6.2);
     expect(size.pictureHeight).toBeCloseTo(25.3 + 6.0 + 2.9);
   });
 
@@ -39,7 +39,7 @@ describe("the size at \"all\" (section 7, SPEC 3.9)", () => {
   it("the label column counts a lane's label with its longest badge, and its sublabel, at their longest", () => {
     const input = timelineBase();
     input["steps"] = [{ set: { worker: { badge: "overloaded", label: "Workers" } } }, {}, {}, {}];
-    expect(timelineSizeInLabels(scene(input)).labelColumn).toBeCloseTo(0.8 + 0.65 * 6 + 0.55 * " overloaded".length + 2.4);
+    expect(timelineSizeInLabels(scene(input)).labelColumn).toBeCloseTo(0.8 + 0.65 * 6 + 0.65 * " overloaded".length + 2.4);
   });
 
   it("no now line: no row for its tab; no title: no room for it; a global event: one more under the axis", () => {

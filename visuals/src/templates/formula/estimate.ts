@@ -1,3 +1,4 @@
+import { uiUnits } from "../../core/text-units.js";
 import { EQUALS, isOperator } from "./limits.js";
 import { formOf, formulaFacts, isObject, type FormulaFacts, type StepFacts } from "./facts.js";
 import type { FormulaContent, Term, TermObject } from "./types.js";
@@ -31,23 +32,12 @@ export const EST = {
   chipWidth: 6.25,
 } as const;
 
-function wide(code: number): boolean {
-  return (
-    (code >= 0x1100 && code <= 0x115f) ||
-    (code >= 0x2e80 && code <= 0xa4cf) ||
-    (code >= 0xac00 && code <= 0xd7a3) ||
-    (code >= 0xf900 && code <= 0xfaff) ||
-    (code >= 0xfe30 && code <= 0xfe6f) ||
-    (code >= 0xff00 && code <= 0xff60) ||
-    (code >= 0xffe0 && code <= 0xffe6) ||
-    (code >= 0x20000 && code <= 0x3fffd)
-  );
+export function textUnits(value: string, bold = false): number {
+  return uiUnits(value, bold);
 }
 
-export function textUnits(value: string): number {
-  let sum = 0;
-  for (const ch of value) sum += wide(ch.codePointAt(0) ?? 0) ? 1.1 : /[A-Z0-9]/.test(ch) ? 0.7 : 0.55;
-  return sum;
+function mathUnits(value: string): number {
+  return textUnits(value, true);
 }
 
 export interface Extent {
@@ -60,7 +50,7 @@ interface Item extends Extent {
 }
 
 function scriptWidth(term: TermObject): number {
-  return Math.max(term.sub !== undefined ? SCRIPT * textUnits(term.sub) : 0, term.sup !== undefined ? SCRIPT * textUnits(term.sup) : 0);
+  return Math.max(term.sub !== undefined ? SCRIPT * mathUnits(term.sub) : 0, term.sup !== undefined ? SCRIPT * mathUnits(term.sup) : 0);
 }
 
 function scriptHeight(term: TermObject): number {
@@ -68,24 +58,24 @@ function scriptHeight(term: TermObject): number {
 }
 
 function withUnit(width: number, unit: string | undefined): number {
-  return unit === undefined ? width : width + EST.gap + MATH * textUnits(unit);
+  return unit === undefined ? width : width + EST.gap + MATH * mathUnits(unit);
 }
 
 function termItem(term: Term, facts: FormulaFacts): Item {
   if (!isObject(term)) {
-    if (isOperator(term)) return { w: MATH * textUnits(term) + EST.operator, h: 0, op: true };
-    return { w: MATH * textUnits(term), h: EST.height, op: false };
+    if (isOperator(term)) return { w: MATH * mathUnits(term) + EST.operator, h: 0, op: true };
+    return { w: MATH * mathUnits(term), h: EST.height, op: false };
   }
   let w = 0;
   let h: number = EST.height;
   switch (formOf(term)) {
     case "text":
-      w = withUnit(MATH * textUnits(term.text ?? "") + scriptWidth(term), term.unit);
+      w = withUnit(MATH * mathUnits(term.text ?? "") + scriptWidth(term), term.unit);
       h = scriptHeight(term);
       break;
     case "symbol": {
-      const symbol = MATH * textUnits(term.sym ?? "") + scriptWidth(term);
-      const values = (term.id !== undefined ? (facts.looks.get(term.id) ?? []) : []).map((value) => withUnit(MATH * textUnits(value), term.unit));
+      const symbol = MATH * mathUnits(term.sym ?? "") + scriptWidth(term);
+      const values = (term.id !== undefined ? (facts.looks.get(term.id) ?? []) : []).map((value) => withUnit(MATH * mathUnits(value), term.unit));
       w = Math.max(symbol, ...values);
       h = scriptHeight(term);
       break;
@@ -171,10 +161,10 @@ export function formulaSize(content: FormulaContent, steps: readonly StepFacts[]
   const extents = content.lines.map((line) => lineExtent(line.terms, facts));
   const equals = content.align === "equals" && extents.some((extent) => extent.left !== null);
   const math = equals ? Math.max(0, ...extents.map((e) => e.left ?? 0)) + Math.max(0, ...extents.filter((e) => e.left !== null).map((e) => e.right)) : Math.max(0, ...extents.map((e) => e.w));
-  const longestLabel = Math.max(0, ...[...facts.labels.values()].flat().map(textUnits));
+  const longestLabel = Math.max(0, ...[...facts.labels.values()].flat().map((label) => textUnits(label)));
   const labels = facts.labels.size > 0 ? longestLabel + EST.label : 0;
   const bar = content.lines.some((line) => facts.marked.has(line.id)) ? EST.markBar : 0;
-  const badge = Math.max(0, ...[...facts.badges.values()].map((values) => EST.badge + Math.max(...values.map(textUnits)) + EST.badge));
+  const badge = Math.max(0, ...[...facts.badges.values()].map((values) => EST.badge + Math.max(...values.map((value) => textUnits(value, true))) + EST.badge));
   const callout = facts.callouts ? EST.callout : 0;
   const longest = Math.max(0, ...options.titles.map((title) => [...title].length));
   let top = options.titles.length === 0 ? 0 : longest <= 60 ? EST.band : EST.bandLong;

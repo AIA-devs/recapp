@@ -1,9 +1,10 @@
+import { UNITS, uiUnits } from "../../core/text-units.js";
 import type { TreeModel } from "./model.js";
 import { blocks } from "./spans.js";
 import type { TreeState } from "./state.js";
 
 export const EST = {
-  char: 0.55,
+  char: UNITS.regular,
   glyph: 1.1,
   line: 1.3,
   pad: 1.2,
@@ -56,8 +57,12 @@ export function titleRoom(model: TreeModel): number {
   return longest(titles) <= EST.titleChars ? EST.titleShort : EST.titleLong;
 }
 
+function widestUnits(texts: readonly string[], bold: boolean): number {
+  return Math.max(0, ...texts.map((text) => uiUnits(text, bold)));
+}
+
 function badgeLongest(model: TreeModel): number {
-  return longest(model.allBadges());
+  return widestUnits(model.allBadges(), true);
 }
 
 function listSize(model: TreeModel, states: readonly TreeState[]): Size {
@@ -65,10 +70,10 @@ function listSize(model: TreeModel, states: readonly TreeState[]): Size {
   const badge = badgeLongest(model);
   let widest = 0;
   for (const id of model.ids) {
-    const label = longest(model.labels(id));
-    const sub = longest(model.sublabels(id));
+    const label = widestUnits(model.labels(id), true);
+    const sub = widestUnits(model.sublabels(id), false);
     const row =
-      EST.bar + EST.pad + EST.indent * model.depthOf(id) + 2 * EST.glyph + EST.gap + EST.char * label + (sub > 0 ? EST.sublabelGap + EST.char * sub : 0) + EST.glyph + (badges ? EST.badgeLeft + EST.char * badge + EST.badgeRight : 0) + EST.pad;
+      EST.bar + EST.pad + EST.indent * model.depthOf(id) + 2 * EST.glyph + EST.gap + label + (sub > 0 ? EST.sublabelGap + sub : 0) + EST.glyph + (badges ? EST.badgeLeft + badge + EST.badgeRight : 0) + EST.pad;
     widest = Math.max(widest, row);
   }
   const margin = model.hasCallouts() ? EST.char * EST.margin : 0;
@@ -87,13 +92,13 @@ export function slotWidth(model: TreeModel, id: string): number {
 }
 
 function bodySize(model: TreeModel, id: string): Size {
-  const sub = longest(model.sublabels(id));
-  const text = Math.max(longest(model.labels(id)), sub);
-  return { width: EST.glyph + EST.gap + EST.char * text + EST.body, height: (sub > 0 ? 2 * EST.line : EST.line) + EST.body };
+  const sub = widestUnits(model.sublabels(id), false);
+  const text = Math.max(widestUnits(model.labels(id), true), sub);
+  return { width: EST.glyph + EST.gap + text + EST.body, height: (sub > 0 ? 2 * EST.line : EST.line) + EST.body };
 }
 
 export function treeGap(model: TreeModel): number {
-  return Math.max(EST.pad, (EST.indent + EST.char * badgeLongest(model)) / 2);
+  return Math.max(EST.pad, (EST.indent + badgeLongest(model)) / 2);
 }
 
 function treeSize(model: TreeModel): Size {
