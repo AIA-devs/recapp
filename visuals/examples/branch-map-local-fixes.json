@@ -3,7 +3,7 @@
   "id": "local-fixes",
   "template": "branch-map",
   "title": "Where the sync fixes stand",
-  "summary": "The fixes are nine commits on a local branch that forks from the merge of the new design. Main has gained eight commits since; the branch is not pushed and needs a rebase. Five of the commits are the fixes themselves.",
+  "summary": "The fixes are nine commits on a local branch that forks from the merge of the new design. Main has gained eight commits since; the branch is not pushed and needs a rebase. Five are the fixes.",
   "branches": [
     {"id": "main", "label": "main", "commits": [
       {"id": "design", "sha": "3fa91c2", "label": "design merged", "note": "The new sync design, merged on 26 Nov. Its skip rule runs in production."},

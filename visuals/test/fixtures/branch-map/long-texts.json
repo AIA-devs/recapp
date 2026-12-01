@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "long-texts",
+  "template": "branch-map",
+  "title": "Long names, long chips, a badge and a long title",
+  "branches": [
+    {"id": "main", "label": "origin/main-of-the-monorepo", "commits": [
+      {"id": "base", "sha": "abcdef0123456789abcdef0123456789abcdef01", "label": "a label of 28 characters!!!"},
+      {"id": "gap", "count": 123456},
+      {"id": "later", "sha": "fedcba9", "label": "later", "hidden": true}
+    ]},
+    {"id": "long", "label": "feature/a-branch-name-that-is-thirty-two", "sublabel": "local, never pushed, 24 dirty files", "base": "base", "commits": [
+      {"id": "l1", "sha": "1234abcd", "label": "first long commit"},
+      {"id": "l2", "sha": "2345bcde"}
+    ]}
+  ],
+  "chips": [
+    {"id": "c1", "branch": "long", "label": "a chip label of forty characters exactly", "tone": "unsure"},
+    {"id": "c2", "branch": "long", "label": "needs a rebase onto the newest main", "tone": "strong"}
+  ],
+  "brackets": [
+    {"id": "b1", "branch": "long", "from": "l1", "to": "l2", "label": "both commits, written once more"}
+  ],
+  "steps": [
+    {"say": "One.", "title": "A step title that is long enough to wrap onto a second line in a narrow picture, as it should"},
+    {"say": "Two.", "show": ["later"], "set": {"long": {"badge": "not built", "label": "feature/another-name-for-the-same-branch-ok"}, "gap": {"label": "123,456 of them"}}},
+    {"say": "Three.", "camera": ["long"]}
+  ]
+}

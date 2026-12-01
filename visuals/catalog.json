@@ -60,6 +60,10 @@
     {
       "name": "ruler",
       "summary": "Two parallel scales in different units, aligned by a rate, such as time and blocks, time and log lines, or seconds and frames: a window counted in one unit shown on the other, how it shrinks or grows when the rate changes, stored positions as pins, and the gap between two pins written in both units. Not for when things happen on one time axis and how long they take (timeline), or measured numbers compared before and after (chart)."
+    },
+    {
+      "name": "branch-map",
+      "summary": "Branches and commits of a repository as lanes: the trunk and a few branches forking from it, commit dots with short shas and labels, how far each branch is ahead of and behind the branch it forks from, chips such as not pushed, needs rebase, merged, probably replaced or abandoned, and links from a commit to the one it landed as or that replaced it. Not for the files a change touched (tree) or the lines that changed (code), or for open items with their state when the branches do not matter (checklist)."
     }
   ]
 }

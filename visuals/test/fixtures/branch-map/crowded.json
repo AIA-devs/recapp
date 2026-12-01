@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "crowded",
+  "template": "branch-map",
+  "title": "Every commit labelled, three links, brackets over forks",
+  "branches": [
+    {"id": "main", "label": "main", "commits": [
+      {"id": "m1", "sha": "1000001", "label": "bump deps"},
+      {"id": "m2", "sha": "1000002", "label": "fix lint"},
+      {"id": "m3", "sha": "1000003", "label": "add cache"},
+      {"id": "m4", "sha": "1000004", "label": "drop flag"},
+      {"id": "m5", "sha": "1000005", "label": "rename api"},
+      {"id": "m6", "sha": "1000006", "label": "tune pool"},
+      {"id": "m7", "sha": "1000007", "label": "release"}
+    ]},
+    {"id": "x", "label": "feat/x", "sublabel": "origin/feat/x", "base": "m2", "commits": [
+      {"id": "x1", "sha": "2000001", "label": "x one"},
+      {"id": "x2", "sha": "2000002", "label": "x two"},
+      {"id": "x3", "sha": "2000003"}
+    ]},
+    {"id": "y", "label": "fix/y", "base": "m3", "commits": [
+      {"id": "y1", "sha": "3000001", "label": "y one"},
+      {"id": "y2", "count": 12},
+      {"id": "y3", "sha": "3000003", "label": "y three"}
+    ]},
+    {"id": "z", "label": "wip/z", "base": "m5", "commits": [
+      {"id": "z1", "sha": "4000001", "label": "z one"},
+      {"id": "z2", "sha": "4000002"}
+    ]}
+  ],
+  "chips": [
+    {"id": "x-chip", "branch": "x", "label": "needs rebase", "tone": "strong"},
+    {"id": "x-chip-2", "branch": "x", "label": "not pushed"},
+    {"id": "y-chip", "branch": "y", "label": "probably replaced", "tone": "unsure"}
+  ],
+  "brackets": [
+    {"id": "main-early", "branch": "main", "from": "m1", "to": "m4", "label": "the part everyone already reviewed"},
+    {"id": "main-late", "branch": "main", "from": "m3", "to": "m6", "label": "the pool work"},
+    {"id": "x-all", "branch": "x", "from": "x1", "to": "x3", "label": "feature"}
+  ],
+  "links": [
+    {"id": "l1", "from": "x2", "to": "m6", "kind": "landed", "label": "cherry-picked"},
+    {"id": "l2", "from": "y3", "to": "m7", "kind": "replaced", "label": "file lists only"},
+    {"id": "l3", "from": "z1", "to": "y1", "kind": "related"}
+  ],
+  "steps": [
+    {"say": "Everything is drawn at once.", "title": "All of it"},
+    {"say": "Focus on one lane.", "focus": ["x"], "set": {"x1": {"status": "ok"}, "m4": {"label": "drop the old flag"}}},
+    {"say": "Zoom on the pool.", "camera": ["m5", "m6", "z"], "callout": [{"at": "m6", "text": "The commit the link points at"}]},
+    {"say": "Back to the whole.", "camera": "all", "pulse": ["l1"]}
+  ]
+}

@@ -1,7 +1,5 @@
 # branch-map
 
-Staged until the template is built (`visuals/spec/branch-map.md`). Then it moves to `visuals/gen/guidance/branch-map.md`, together with an entry for `branch-map` in `visuals/gen/src/templates.ts`: the kit treats every `guidance/*.md` as a template it knows and names it in its prompts.
-
 ## Summary
 
 Branches and commits of a repository as lanes: the trunk and a few branches forking from it, commit dots with short shas and labels, how far each branch is ahead of and behind the branch it forks from, chips such as not pushed, needs rebase, merged, probably replaced or abandoned, and links from a commit to the one it landed as or that replaced it. Not for the files a change touched (tree) or the lines that changed (code), or for open items with their state when the branches do not matter (checklist).
