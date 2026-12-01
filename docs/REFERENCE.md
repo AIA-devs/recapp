@@ -19,6 +19,19 @@ node dist/cli.js install
 
 The installed skill runs `recapp start` and, when that is not found, this copy of RECAPP by its full path, so `/recapp` works without `npm link`. `npm link` puts the `recapp` command itself on your PATH. If the shell still says `recapp: command not found` after it, npm's folder for commands is not on your PATH: add `export PATH="$(npm prefix -g)/bin:$PATH"` to `~/.bashrc` and open a new shell.
 
+### Updating
+
+`recapp update` (or `node dist/cli.js update` in the RECAPP folder) updates a RECAPP that was installed with `git clone`. It runs `git pull --ff-only`, `npm install` and `npm run build` in the folder RECAPP runs from and stops at the first that fails, saying which. Then it runs the rest in the new build:
+
+- **The skill.** `recapp install` notes each folder it puts the skill in, in `~/.recapp/skills.json` (`recapp uninstall` takes the folder out). `recapp update` brings the skill up to date in each of those folders, in the skills folder of the Claude Code folder it runs with (`CLAUDE_CONFIG_DIR` or `~/.claude`) and in `~/.claude/skills`. A folder that holds another skill, or a link, is left alone, and a noted folder whose skill is gone is no longer noted. A skill installed before this list existed is caught by the next point.
+- **The RECAPP process.** The process reports the folder it runs from, a fingerprint of the build it started with (a hash of the built files in `dist`, tests left out) and whether it is busy, preparing a recap or applying changes. When it runs an older build of the same folder and is not busy, it is stopped, and the next `/recapp` starts the new build. A busy process keeps running, since stopping it would lose that work, and a process of another RECAPP folder is left alone.
+
+Then it says to open a new Claude Code thread: a thread that was already open keeps the skill it loaded.
+
+`recapp start` does the same two checks each time, so a RECAPP that was only pulled and built catches up by itself. It updates the skill in the thread's Claude Code folder and in the project's `.claude/skills`, where RECAPP's skill is installed, and says so: the thread that ran it still has the old skill, so the new one applies from the next thread. And when the RECAPP process runs an older build of the same folder and is not busy, it restarts it before the recap; when the process is busy, it says so and uses it as it is. A process from before this change does not say whether it is busy, so it counts as busy while any recap is preparing.
+
+A RECAPP from before `recapp update` does not have the command yet. Update it once by hand: `git pull && npm install && npm run build && node dist/cli.js stop && node dist/cli.js install`.
+
 To recap a thread:
 
 1. In the Claude Code thread you want to look back on, type `/recapp`.
@@ -67,6 +80,7 @@ What is being built next, and in what order, is in [docs/PLAN.md](PLAN.md).
 | --- | --- |
 | `recapp install` | Put the `/recapp` skill where Claude Code finds it. `--project` puts it in the current project only. |
 | `recapp uninstall` | Remove the skill again. |
+| `recapp update` | Update this RECAPP from git: `git pull --ff-only`, `npm install` and `npm run build` in its folder, then, in the new build, update the skill in every folder RECAPP knows it in and stop the RECAPP process of the old build unless it is busy (see [Updating](#updating)). |
 | `recapp start` | Prepare a recap of the thread it is run from. `--focus <text>` narrows it to part of the thread or, with pull request links in the text, to those pull requests, started from the code of the one after `run` (see [Install and use](#install-and-use)). `--length short` keeps the show to about a minute and `--length full` goes through every request, decision and check; without it the show is as long as the work needs. `--session <id>` picks another thread, `--model` the model the copy works with, and `--language` the language of the recap, which is otherwise the language of the thread (see [How it works](#how-it-works)). `--reset` lets RECAPP run the project's own data reset command before it shows the product. |
 | `recapp status` | List recaps and where they stand. |
 | `recapp narrate <id>` | Add or redo the spoken narration of a recap prepared earlier, in the voice chosen now, and rebuild its timeline. Nothing else in the recap changes. |

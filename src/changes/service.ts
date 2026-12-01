@@ -456,6 +456,10 @@ export class ChangeService {
     return starting;
   }
 
+  busy(): boolean {
+    return this.aborts.size > 0 || this.working.size > 0 || this.recapping.size > 0;
+  }
+
   stopAll(): void {
     for (const abort of this.aborts) abort.abort();
     for (const running of this.working.values()) if (running) signalMarked(running.mark, running.groups, "SIGTERM");
