@@ -86,6 +86,12 @@ describe("ruler: the frame during a rate and a place", () => {
     expect(frameAt(engine, 1, 1200).samples[0]?.ticks.map((tick) => tick.key)).toEqual(["62300000", "62400000", "62500000", "62600000"]);
   });
 
+  it("the label of a tick that leaves fades out over the first 300 ms of the rate, that of a tick that enters over the last 300 ms (S3)", () => {
+    const label = (t: number, key: string) => frameAt(engine, 1, t).samples[0]?.ticks.find((tick) => tick.key === key)?.labels.map((entry) => Math.round(entry.opacity * 100) / 100);
+    expect([150, 300, 600, 900].map((t) => label(t, "62620000"))).toEqual([[0.5], [0], [0], [0]]);
+    expect([150, 900, 1050, 1200].map((t) => label(t, "62300000"))).toEqual([[0], [0], [0.5], [1]]);
+  });
+
   it("the pill of the old rate fades out and that of the new one fades in over the first 300 ms", () => {
     const at = (t: number) => ["assumed", "actual"].map((id) => Math.round((frameAt(engine, 1, t).objects.get(id)?.visible ?? 0) * 100) / 100);
     expect(at(0)).toEqual([1, 0]);
@@ -104,6 +110,18 @@ describe("ruler: the frame during a rate and a place", () => {
     expect(pos?.from).toBeLessThan(62612532);
     const weights = sample.texts.get("w:replay:own")?.map((entry) => entry.opacity);
     expect(weights?.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
+    expect(weights?.map((w) => Math.round(w * 100) / 100)).toEqual([0.5, 0.5]);
+    expect(sample.texts.get("w:replay:proj")?.map((entry) => Math.round(entry.opacity * 100) / 100)).toEqual([0.67, 0.33]);
+  });
+
+  it("with reduced motion a place and a rate that start apart cross-fade at their own starts, so the scale and the pill change together (S2)", () => {
+    const both = engineOf(withStep(1, { rate: "actual", show: ["cursor"], place: { replay: { from: 62600000 } } }));
+    const at = (t: number) => frameAt(both, 1, t, "reduced").samples.map((s) => [s.from, s.windows.get("replay")?.from, s.opacity]);
+    expect(at(100)).toEqual([["assumed", 62612532, 0.5], ["assumed", 62600000, 0.5]]);
+    expect(at(500)).toEqual([["assumed", 62600000, 1]]);
+    expect(at(900)).toEqual([["assumed", 62600000, 0.5], ["actual", 62600000, 0.5]]);
+    expect(at(1100)).toEqual([["actual", 62600000, 1]]);
+    expect(frameAt(both, 1, 900, "reduced").objects.get("actual")?.visible).toBeCloseTo(0.5, 9);
   });
 
   it("reduced motion cross-fades two whole pictures over 200 ms and never shows a number between", () => {
@@ -131,7 +149,7 @@ describe("ruler: the camera follows what moves (section 7)", () => {
     expect(mid.from).toEqual({ kind: "ids", ids: ["replay"] });
     expect(mid.to).toEqual({ kind: "ids", ids: ["replay"] });
     expect(mid.p).toBeCloseTo(0.5, 5);
-    const view = viewOf(engine);
+    const view = viewOf(engine, [390, 700]);
     const before = view.bounds(mid.from, { step: 0, frame: null }).rect;
     const after = view.bounds(mid.to, { step: 1, frame: null }).rect;
     expect(after.x).toBeGreaterThan(before.x);

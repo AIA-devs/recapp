@@ -24,6 +24,7 @@ export const BOX = {
   track: 0.8 * U,
   head: 1.1 * U,
   headWidth: 1.5 * U,
+  headGap: 0.3 * U,
   axis: 0.8 * U,
   tickRow: 1.3 * U,
   gapRow: 2.1 * U,
@@ -71,7 +72,7 @@ export interface SideBox {
   rowHeight: number;
   tracks: number;
   headTop: number;
-  hasPin: boolean;
+  headLines: number;
   axisY: number;
   tickY: number;
 }
@@ -104,6 +105,7 @@ export interface RulerLayout extends Horizontal {
   gaps: Map<string, GapBox>;
   pill: Rect;
   cells: Map<string, Rect>;
+  heads: Map<string, number>;
   tracks: Map<string, { top: number; bottom: number }>;
 }
 
@@ -229,6 +231,40 @@ function items(model: RulerModel, measure: Measure, sep: number): Item[] {
   return out;
 }
 
+function headItems(model: RulerModel): Item[] {
+  const out: Item[] = [];
+  for (const id of model.pins) {
+    const def = model.pinDef(id);
+    if (!def || !model.isScale(def.scale)) continue;
+    out.push({
+      key: id,
+      side: def.scale === model.reference.id ? "top" : "bottom",
+      width: BOX.headWidth,
+      places: (h, _m, snapshot) => {
+        const at = snapshot.lasting.pins.get(id);
+        if (at === undefined) return null;
+        const left = clamp(h, scaleX(model, h, snapshot.rate, def.scale, at));
+        return { left, right: left + BOX.headWidth };
+      },
+    });
+  }
+  return out;
+}
+
+function extentsOf(own: readonly Item[], snaps: readonly Snapshot[], h: Horizontal, model: RulerModel): Extent[] {
+  return own.map((item) => {
+    let left = Infinity;
+    let end = -Infinity;
+    for (const snapshot of snaps) {
+      const place = item.places(h, model, snapshot);
+      if (!place) continue;
+      left = Math.min(left, place.left);
+      end = Math.max(end, place.right);
+    }
+    return left === Infinity ? { left: h.x0, right: h.x0 + item.width } : { left, right: end };
+  });
+}
+
 export function computeRulerLayout(model: RulerModel, measure: Measure, sep: number = BOX.sep): RulerLayout {
   prefetch(measure, allTexts(model));
   const columnWidth = column(model, measure);
@@ -240,17 +276,7 @@ export function computeRulerLayout(model: RulerModel, measure: Measure, sep: num
   const perSide: Record<Side, { items: Item[]; extents: Extent[]; lines: number[] }> = { top: { items: [], extents: [], lines: [] }, bottom: { items: [], extents: [], lines: [] } };
   for (const side of ["top", "bottom"] as const) {
     const own = all.filter((item) => item.side === side);
-    const extents = own.map((item) => {
-      let left = Infinity;
-      let end = -Infinity;
-      for (const snapshot of snaps) {
-        const place = item.places(h, model, snapshot);
-        if (!place) continue;
-        left = Math.min(left, place.left);
-        end = Math.max(end, place.right);
-      }
-      return left === Infinity ? { left: x0, right: x0 + item.width } : { left, right: end };
-    });
+    const extents = extentsOf(own, snaps, h, model);
     perSide[side] = { items: own, extents, lines: assignLines(extents, BOX.textGap) };
   }
   const windows = model.windows.filter((id) => model.isScale(model.windowDef(id)?.scale ?? ""));
@@ -259,13 +285,21 @@ export function computeRulerLayout(model: RulerModel, measure: Measure, sep: num
   const tracks = new Map<string, { top: number; bottom: number }>();
   onRef.forEach((id, i) => tracks.set(id, { top: i, bottom: onDer.length + i }));
   onDer.forEach((id, i) => tracks.set(id, { top: onRef.length + i, bottom: i }));
-  const hasPin = (scale: string) => model.pins.some((id) => model.pinDef(id)?.scale === scale);
+  const heads = new Map<string, number>();
+  const headLines: Record<Side, number> = { top: 0, bottom: 0 };
+  const headAll = headItems(model);
+  for (const side of ["top", "bottom"] as const) {
+    const own = headAll.filter((item) => item.side === side);
+    const lines = assignLines(extentsOf(own, snaps, h, model), BOX.headGap);
+    own.forEach((item, i) => heads.set(item.key, lines[i] ?? 0));
+    headLines[side] = lineCount(lines);
+  }
   const topLines = lineCount(perSide.top.lines);
   const bottomLines = lineCount(perSide.bottom.lines);
   const middleHeight = Math.max(BOX.middleMin, 2 * BOX.gapPad + BOX.gapRow * model.gaps.length);
-  const rowHeight = (scale: string) => BOX.track * windows.length + (hasPin(scale) ? BOX.head : 0);
+  const rowHeight = (side: Side) => BOX.track * windows.length + BOX.head * headLines[side];
   let y = BOX.pad;
-  const topBox: SideBox = { side: "top", scale: model.reference.id, textTop: y, lines: topLines, rowTop: y + topLines * BOX.line, rowHeight: rowHeight(model.reference.id), tracks: windows.length, headTop: 0, hasPin: hasPin(model.reference.id), axisY: 0, tickY: 0 };
+  const topBox: SideBox = { side: "top", scale: model.reference.id, textTop: y, lines: topLines, rowTop: y + topLines * BOX.line, rowHeight: rowHeight("top"), tracks: windows.length, headTop: 0, headLines: headLines.top, axisY: 0, tickY: 0 };
   y = topBox.rowTop + topBox.rowHeight;
   topBox.headTop = topBox.rowTop + BOX.track * windows.length;
   topBox.axisY = y + BOX.axis / 2;
@@ -273,7 +307,7 @@ export function computeRulerLayout(model: RulerModel, measure: Measure, sep: num
   y += BOX.axis + BOX.tickRow;
   const middle = { top: y, height: middleHeight };
   y += middleHeight;
-  const bottomBox: SideBox = { side: "bottom", scale: model.derived.id, textTop: 0, lines: bottomLines, rowTop: 0, rowHeight: rowHeight(model.derived.id), tracks: windows.length, headTop: 0, hasPin: hasPin(model.derived.id), axisY: 0, tickY: 0 };
+  const bottomBox: SideBox = { side: "bottom", scale: model.derived.id, textTop: 0, lines: bottomLines, rowTop: 0, rowHeight: rowHeight("bottom"), tracks: windows.length, headTop: 0, headLines: headLines.bottom, axisY: 0, tickY: 0 };
   bottomBox.tickY = y + BOX.tickRow / 2;
   bottomBox.axisY = y + BOX.tickRow + BOX.axis / 2;
   y += BOX.tickRow + BOX.axis;
@@ -317,6 +351,7 @@ export function computeRulerLayout(model: RulerModel, measure: Measure, sep: num
     gaps,
     pill,
     cells,
+    heads,
     tracks,
   };
 }

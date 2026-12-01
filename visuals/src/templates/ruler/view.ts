@@ -4,7 +4,7 @@ import type { CameraState, Cover, Framing, Obstacles, Outline, Rect, SceneView, 
 import { inflate, union, type Point } from "../../layout/geometry.js";
 import { BADGE, BadgeSlot, dimOpacity, GLYPH_HALF, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
 import { baselineOffset } from "../../render/fonts.js";
-import { titleInset } from "../../render/hud-layout.js";
+import { HUD, titleInset } from "../../render/hud-layout.js";
 import { chevron, statusGlyph } from "../../render/glyphs.js";
 import { make, round, setAttr, setOpacity } from "../../render/svg.js";
 import { CAMERA } from "../../runtime/camera.js";
@@ -19,6 +19,7 @@ import { chevronPath, dominantOf, drawOutlines, flagPath, markSlot, midInk, outl
 import { bandBox, bandRect, dominant, gapTextRect, headRect, objectRects, other, ownLeft, ownWidth, pinBox, pinLabelWidth, sideOf, stemSpan, textsOf, xOf, type Placing } from "./places.js";
 
 const CAMERA_ROOM = 8;
+const NOTE_ROOM = HUD.noteDot + 2;
 const OBSTACLE = 3;
 const INSET_MIN = 12;
 const BAND_GLYPH = 0.55;
@@ -458,7 +459,7 @@ class PinCopy {
     setAttr(this.guide, "x2", at.x);
     setAttr(this.guide, "y1", own.axisY);
     setAttr(this.guide, "y2", far.axisY);
-    const head = headRect(p, at.x, side);
+    const head = headRect(p, at.x, this.id);
     const d = flagPath(head.x, head.y, head.width, head.height);
     setAttr(this.head, "d", d);
     setOpacity(this.head, 1 - weight(f.status, "off"));
@@ -748,43 +749,55 @@ export class RulerView implements SceneView<RulerFrame> {
     return rect;
   }
 
-  bounds(region: CameraRegion, at: ViewAt<RulerFrame>): Framing {
-    if (region.kind !== "ids") return { rect: this.layout.bounds, scale: 1 };
-    const frame = at.frame;
-    const step = this.stepOf(frame && frame.hold && frame.step === at.step ? at.step - 1 : at.step);
-    const rects = region.ids.map((id) => this.placeOf(id, step)).filter((rect): rect is Rect => rect !== undefined);
-    if (rects.length === 0) return this.bounds({ kind: "all" }, at);
-    const layout = this.layout;
-    const labels = [...this.tickRects(this.model.lasting(step).rate), ...layout.cells.values(), { x: layout.pad, y: layout.pill.y, width: layout.column, height: layout.pill.height }];
-    const bottom = Math.max(...rects.map((rect) => rect.y + rect.height), layout.bottom.axisY + BOX.axis / 2);
-    const top = layout.bounds.y;
-    let left = Math.min(...rects.map((rect) => rect.x));
-    let right = Math.max(...rects.map((rect) => rect.x + rect.width));
-    const reach = this.visibleWidth(right - left, bottom - top);
-    const wanted = (reach.width - (right - left)) / 2;
-    if (wanted > 0) {
-      left -= wanted;
-      right += wanted;
+  private textRects(step: number): Rect[] {
+    const state = this.engine.state(step);
+    const sample = settledSample(this.model, step);
+    const out: Rect[] = [];
+    for (const id of [...this.windows.keys(), ...this.pins.keys(), ...this.gaps.keys()]) {
+      if (!state.drawn.has(id)) continue;
+      const rects = objectRects(this.p, step, sample, state.objects, id);
+      out.push(...rects.slice(this.model.typeOf(id) === "gap" ? 1 : 2));
     }
-    left -= reach.margin;
-    right += reach.margin;
-    for (let pass = 0; pass < 4; pass++) {
-      for (const label of labels) {
-        if (label.x < right && label.x + label.width > left) {
-          left = Math.min(left, label.x);
-          right = Math.max(right, label.x + label.width);
-        }
-      }
-    }
-    return { rect: inflate({ x: left, y: top, width: right - left, height: bottom - top }, CAMERA_ROOM), scale: 1 };
+    return out;
   }
 
-  private visibleWidth(width: number, height: number): { width: number; margin: number } {
+  private zoomOf(rect: Rect): number {
     const picture = PICTURE.height * this.env.aspect;
     const titles = this.model.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : []));
     const inset = titleInset(titles, picture, this.env.measure);
-    const zoom = Math.min((picture - 2 * PICTURE.pad) / (width + 2 * CAMERA_ROOM), (PICTURE.height - inset - 2 * PICTURE.pad) / (height + 2 * CAMERA_ROOM), CAMERA.maxScale);
-    return { width: picture / zoom, margin: PICTURE.pad / zoom };
+    return Math.min((picture - 2 * PICTURE.pad) / rect.width, (PICTURE.height - inset - 2 * PICTURE.pad) / rect.height, CAMERA.maxScale);
+  }
+
+  bounds(region: CameraRegion, at: ViewAt<RulerFrame>): Framing {
+    const all: Framing = { rect: this.layout.bounds, scale: 1 };
+    if (region.kind !== "ids") return all;
+    const frame = at.frame;
+    const step = this.stepOf(frame && frame.hold && frame.step === at.step ? at.step - 1 : at.step);
+    const rects = region.ids.map((id) => this.placeOf(id, step)).filter((rect): rect is Rect => rect !== undefined);
+    if (rects.length === 0) return all;
+    const layout = this.layout;
+    const labels = [...this.tickRects(this.model.lasting(step).rate), ...layout.cells.values(), { x: layout.pad, y: layout.pill.y, width: layout.column, height: layout.pill.height }, ...this.textRects(step)];
+    const top = layout.bounds.y;
+    const bottom = Math.max(...rects.map((rect) => rect.y + rect.height), layout.bottom.axisY + BOX.axis / 2);
+    let left = Math.min(...rects.map((rect) => rect.x));
+    let right = Math.max(...rects.map((rect) => rect.x + rect.width));
+    const picture = PICTURE.height * this.env.aspect;
+    for (let again = true; again; ) {
+      const rect = inflate({ x: left, y: top, width: right - left, height: bottom - top }, CAMERA_ROOM);
+      const half = picture / this.zoomOf(rect) / 2;
+      const lo = rect.x + rect.width / 2 - half;
+      const hi = rect.x + rect.width / 2 + half;
+      again = false;
+      for (const label of labels) {
+        if (label.x < hi && label.x + label.width > lo && (label.x < left || label.x + label.width > right)) {
+          left = Math.min(left, label.x);
+          right = Math.max(right, label.x + label.width);
+          again = true;
+        }
+      }
+    }
+    const rect = inflate({ x: left, y: top, width: right - left, height: bottom - top }, CAMERA_ROOM);
+    return this.zoomOf(rect) > this.zoomOf(layout.bounds) ? { rect, scale: 1 } : all;
   }
 
   anchor(id: string, at: ViewAt<RulerFrame>): Rect | undefined {
@@ -800,6 +813,11 @@ export class RulerView implements SceneView<RulerFrame> {
     }
     if (type === "gap") return gapTextRect(this.p, step, sample, id, state.objects.get(id)) ?? undefined;
     return undefined;
+  }
+
+  calloutRoom(id: string): number {
+    const type = this.model.typeOf(id);
+    return type === "window" || type === "gap" ? NOTE_ROOM : 0;
   }
 
   obstacles(step: number, at?: ViewAt<RulerFrame>): Obstacles {
@@ -880,7 +898,7 @@ export class RulerView implements SceneView<RulerFrame> {
         const def = this.model.pinDef(id);
         const at2 = pinBox(this.p, sample, id);
         if (!def || !at2) continue;
-        const rect = headRect(this.p, at2.x, sideOf(this.p, def.scale));
+        const rect = headRect(this.p, at2.x, id);
         const outline: Outline = { d: flagPath(0, 0, rect.width, rect.height), x: rect.x, y: rect.y, box: rect };
         out.push({ id, form: "body", rect, radius: 0, outline });
       } else if (type === "gap") {

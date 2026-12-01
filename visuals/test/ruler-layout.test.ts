@@ -82,6 +82,19 @@ describe.each(SCENES)("ruler layout: %s", (_name, make) => {
     }
   });
 
+  it("the heads of the pins of one scale never overlap, at any step and moment (S1)", () => {
+    for (let step = 0; step < engine.stepCount; step++) {
+      const timeline = timelineOf(engine, step);
+      for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+        const sample = frameAt(engine, step, Math.round(timeline.runEnd * fraction)).samples[0];
+        if (!sample) continue;
+        const state = engine.state(step);
+        const heads = engine.model.pins.filter((id) => state.drawn.has(id)).map((id) => ({ id, scale: engine.model.pinDef(id)?.scale, rect: objectRects(placing, step, sample, state.objects, id)[0] as Rect }));
+        for (const a of heads) for (const b of heads) if (a.id < b.id && a.scale === b.scale) expect(overlapArea(a.rect, b.rect), `${a.id} and ${b.id} at step ${String(step)} ${String(fraction)}`).toBe(0);
+      }
+    }
+  });
+
   it("no tick label overlaps another of its axis, at any rate", () => {
     for (const rate of [null, ...engine.model.rates]) {
       const ticks = axisTicks(engine.model, rate);
@@ -133,6 +146,38 @@ describe("ruler: the camera keeps the tick labels of what it shows (chart B2)", 
     const rects = (view as unknown as { tickRects(rate: string): Rect[] }).tickRects(rate).map((rect) => onScreen(rect, camera, viewport));
     const cut = rects.filter((r) => (r.x < -0.5 && r.x + r.width > 0.5) || (r.x < size[0] - 0.5 && r.x + r.width > size[0] + 0.5));
     expect(cut.map((r) => `${r.x.toFixed(0)},${r.y.toFixed(0)} ${r.width.toFixed(0)}`)).toEqual([]);
+  });
+});
+
+describe("ruler: a pin head takes a line of its own where flags would overlap (S1)", () => {
+  it("cursor and start of the replay example lie 5.75 px apart and take two head lines, the pins of the log example one", () => {
+    const replay = viewOf(engineOf(example("ruler-replay-window"))).layout;
+    expect(replay.heads.get("cursor")).not.toBe(replay.heads.get("start"));
+    expect(replay.bottom.headLines).toBe(2);
+    expect(viewOf(engineOf(example("ruler-log-buffer"))).layout.bottom.headLines).toBe(1);
+  });
+});
+
+describe("ruler: the camera keeps what it shows whole and never shows less than all (B1, S4)", () => {
+  const cases: [string, number, Size][] = [
+    ["ruler-replay-window", 2, [1280, 720]],
+    ["ruler-replay-window", 3, [390, 700]],
+    ["ruler-log-buffer", 3, [1280, 720]],
+    ["stress-crowded", 2, [1280, 720]],
+    ["stress-crowded", 3, [1280, 720]],
+    ["stress-crowded", 3, [390, 700]],
+    ["stress-frames-and-seconds", 1, [390, 700]],
+    ["stress-frames-and-seconds", 3, [390, 700]],
+  ];
+  it.each(cases)("%s steps[%i] in %j", (name, step, size) => {
+    const input = name.startsWith("stress-") ? (JSON.parse(readFileSync(`test/fixtures/ruler/${name.replace("stress-", "")}.json`, "utf8")) as Json) : example(name);
+    const engine = engineOf(input);
+    const view = viewOf(engine, size);
+    const { camera, viewport } = cameraAt(engine, view, step, size);
+    const texts = (view as unknown as { textRects(step: number): Rect[] }).textRects(step).map((rect) => onScreen(rect, camera, viewport));
+    const cut = texts.filter((r) => (r.x < -0.5 && r.x + r.width > 0.5) || (r.x < size[0] - 0.5 && r.x + r.width > size[0] + 0.5));
+    expect(cut.map((r) => `${r.x.toFixed(0)} ${r.width.toFixed(0)}`)).toEqual([]);
+    expect(camera.zoom).toBeGreaterThanOrEqual(fitView(view.bounds({ kind: "all" }, { step, frame: null }), viewport).zoom - 1e-9);
   });
 });
 
