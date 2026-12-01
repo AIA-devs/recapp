@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { spawn, spawnSync } from "node:child_process";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
 import { withoutSessionVars } from "./env.js";
 import { skillText } from "./install.js";
-import { buildId, forgetSkillDir, type Health, isOlderBuild, knownSkillDirs, refreshSkill, refreshSkills, rememberSkillDir, ROOT_DIR } from "./update.js";
+import { buildId, DIST_DIR, forgetSkillDir, type Health, isOlderBuild, knownSkillDirs, refreshSkill, refreshSkills, rememberSkillDir, ROOT_DIR } from "./update.js";
 
 const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
 const OLD_SKILL = "---\nname: recapp\ndescription: old\n---\n\nRun `recapp start` in the project directory.\n";
@@ -285,4 +285,17 @@ test("recapp update keeps a RECAPP process that became busy before the stop requ
   assert.equal(code, 0, out);
   assert.equal(fake.shutdowns(), 0);
   assert.match(out, /keeps running the old version/);
+});
+
+test("recapp update says how to fix a branch that follows no remote branch, before it changes anything", async () => {
+  const clone = join(await temporary(), "recapp");
+  await cp(DIST_DIR, join(clone, "dist"), { recursive: true });
+  await cp(join(ROOT_DIR, "package.json"), join(clone, "package.json"));
+  await symlink(join(ROOT_DIR, "node_modules"), join(clone, "node_modules"));
+  spawnSync("git", ["init", "-q", "-b", "local-only"], { cwd: clone });
+  const result = spawnSync(process.execPath, [join(clone, "dist", "cli.js"), "update"], { encoding: "utf8", env: withoutSessionVars(process.env) });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /The branch local-only in .*recapp follows no branch of a remote/);
+  assert.match(result.stderr, /branch --set-upstream-to=origin\/main local-only/);
+  assert.doesNotMatch(result.stdout, /\$ git pull/, "nothing ran before the check");
 });

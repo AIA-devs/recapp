@@ -331,6 +331,13 @@ async function update(args: string[]): Promise<void> {
   if (!existsSync(join(ROOT_DIR, ".git"))) {
     fail(`${ROOT_DIR} is not a git clone, so recapp update cannot update it. Update RECAPP the way you installed it, then run recapp install.`);
   }
+  const tracked = spawnSync("git", ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], { cwd: ROOT_DIR, encoding: "utf8" });
+  if (tracked.status !== 0) {
+    const branch = spawnSync("git", ["branch", "--show-current"], { cwd: ROOT_DIR, encoding: "utf8" }).stdout.trim() || "HEAD";
+    fail(
+      `The branch ${branch} in ${ROOT_DIR} follows no branch of a remote, so git pull does not know where to update from. Set it once, for example:\n  git -C ${ROOT_DIR} branch --set-upstream-to=origin/main ${branch}\nthen run recapp update again.`,
+    );
+  }
   for (const [command, commandArgs] of UPDATE_STEPS) {
     const shown = [command, ...commandArgs].join(" ");
     console.log(`\n$ ${shown}`);
