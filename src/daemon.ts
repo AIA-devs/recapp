@@ -26,6 +26,7 @@ import { LIBRARY_URL } from "./player/visual.js";
 import { NARRATION_LOG_ROUTE } from "./player/narrationLog.js";
 import { bundlePath } from "./visuals/library.js";
 import { libraryFile, WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
+import { buildId, ROOT_DIR } from "./update.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
 export const MAX_START_BODY_BYTES = 1024 * 1024;
@@ -184,6 +185,7 @@ export async function serve(): Promise<void> {
   const baseUrl = publicBaseUrl(host, port);
   const store = new RecapStore(join(recappHome(), "recaps"));
   const preparing = new Set<string>();
+  const build = buildId();
   await store.load();
   const access = await Access.open(recappHome(), host, port);
   const ask = askRoutes({ store, host, port });
@@ -222,7 +224,11 @@ export async function serve(): Promise<void> {
     if (!verdict.allowed) throw new HttpError(verdict.status, verdict.message);
     if (access.admit(req, res)) return;
 
-    if (method === "GET" && path === "/api/health") return sendJson(res, 200, { name: "recapp", version: VERSION, pid: process.pid });
+    if (method === "GET" && path === "/api/health") {
+      const base = { name: "recapp", version: VERSION, pid: process.pid };
+      if (!access.local(req)) return sendJson(res, 200, base);
+      return sendJson(res, 200, { ...base, root: ROOT_DIR, build, busy: preparing.size > 0 || changes.service.busy() });
+    }
     if (method === "GET" && path === "/api/embed") return sendJson(res, 200, { origins: embedOrigins() });
     if (method === "GET" && path === "/api/recaps") return sendJson(res, 200, store.list().map((recap) => summary(recap, preparing.has(recap.id))));
 
@@ -237,6 +243,9 @@ export async function serve(): Promise<void> {
 
     if (method === "POST" && path === "/api/shutdown") {
       requireLocal(req, access);
+      const asked = await readJson(req).catch(() => null);
+      const onlyIdle = typeof asked === "object" && asked !== null && (asked as { ifIdle?: unknown }).ifIdle === true;
+      if (onlyIdle && (preparing.size > 0 || changes.service.busy())) return sendJson(res, 409, { error: "RECAPP is busy preparing a recap or applying changes" });
       sendJson(res, 200, { ok: true });
       const agent = String(req.headers["user-agent"] ?? "").slice(0, 80);
       setImmediate(() => void shutdown(`asked by a request from ${req.socket.remoteAddress ?? "an unknown address"}${agent ? ` (${agent})` : ""}`));

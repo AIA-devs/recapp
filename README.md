@@ -49,6 +49,24 @@ echo 'export PATH="$(npm prefix -g)/bin:$PATH"' >> ~/.bashrc
 
 and open a new shell. `/recapp` works without it.
 
+## Update
+
+One command, in the RECAPP folder:
+
+```sh
+node dist/cli.js update
+```
+
+(or `recapp update` once `npm link` has put the command on your PATH). It runs `git pull`, `npm install` and `npm run build`, brings the `/recapp` skill up to date in every Claude Code folder it was installed in, and stops the RECAPP process of the old version, unless it is preparing a recap right then. The next `/recapp` starts the new one. Open a new Claude Code thread afterwards: a thread that was already open keeps the old skill.
+
+If you only pulled and built, RECAPP catches up by itself: the next `/recapp` updates the skill and restarts the RECAPP process when it runs an older build and is not busy.
+
+A RECAPP from before `recapp update` does not have the command yet. Update it once by hand:
+
+```sh
+git pull && npm install && npm run build && node dist/cli.js stop && node dist/cli.js install
+```
+
 ## Use
 
 1. In the Claude Code thread you want to look back on, type `/recapp`.
@@ -103,6 +121,7 @@ The browser lets a page use the microphone only on `localhost` or https. If RECA
 | --- | --- |
 | `recapp install` | Add the `/recapp` skill to Claude Code (`--project` for the current project only) |
 | `recapp uninstall` | Remove it |
+| `recapp update` | Pull, install and build the new RECAPP, update the skill and stop the old RECAPP process |
 | `recapp start` | Recap the thread it is run from; this is what `/recapp` runs |
 | `recapp status` | List your recaps |
 | `recapp narrate <id>` | Add or redo the voice of a recap |

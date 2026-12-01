@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { spawn } from "node:child_process";
-import { accessSync, constants, mkdirSync, openSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { accessSync, constants, existsSync, mkdirSync, openSync } from "node:fs";
+import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -10,6 +11,7 @@ import { daemonPort, figureRequestsDir, recappHome, VERSION } from "./config.js"
 import { focusScope, github, projectRemote, scopeLabel } from "./pr.js";
 import { resetAllowed, withoutSessionVars } from "./env.js";
 import { RECAP_LENGTHS, recapLength } from "./recap.js";
+import { buildId, DIST_DIR, forgetSkillDir, type Health, isOlderBuild, knownSkillDirs, type Refresh, refreshSkills, rememberSkillDir, ROOT_DIR, UPDATE_STEPS } from "./update.js";
 
 const USAGE = `RECAPP ${VERSION}
 
@@ -26,6 +28,9 @@ Usage:
       Put the /recapp skill where Claude Code finds it: your skills folder, or with --project the project's .claude/skills.
   recapp uninstall [--project] [--cwd <dir>]
       Remove the skill that recapp install put there.
+  recapp update
+      Update this RECAPP: git pull, npm install and npm run build in its folder, then update every /recapp skill it
+      installed and restart the RECAPP process, unless it is busy preparing a recap.
   recapp status
       List recaps and where they stand.
   recapp narrate <recap id>
@@ -50,19 +55,72 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-async function healthy(): Promise<boolean> {
+const STOP_WAIT_MS = 20_000;
+
+async function health(): Promise<Health | null> {
   try {
     const response = await fetch(localUrl("/api/health"), { signal: AbortSignal.timeout(1500) });
-    if (!response.ok) return false;
-    const body = (await response.json()) as { name?: string };
-    return body.name === "recapp";
+    if (!response.ok) return null;
+    const body = (await response.json()) as Health;
+    return body.name === "recapp" ? body : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
+async function healthy(): Promise<boolean> {
+  return (await health()) !== null;
+}
+
+/** Whether the RECAPP process is preparing a recap or applying changes. An older process that does not say is asked for its recaps. */
+async function busy(found: Health): Promise<boolean> {
+  if (typeof found.busy === "boolean") return found.busy;
+  try {
+    const response = await fetch(localUrl("/api/recaps"), { signal: AbortSignal.timeout(3000) });
+    if (!response.ok) return true;
+    const recaps = (await response.json()) as { status?: string }[];
+    return !Array.isArray(recaps) || recaps.some((recap) => recap.status === "preparing");
+  } catch {
+    return true;
+  }
+}
+
+type Stopping = "stopped" | "busy" | "stuck";
+
+/** Asks the RECAPP process to stop unless it is busy, which it checks itself, and waits until it is gone. */
+async function stopIfIdle(): Promise<Stopping> {
+  const asked = await fetch(localUrl("/api/shutdown"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ifIdle: true }) }).catch(() => null);
+  if (asked?.status === 409) return "busy";
+  return (await waitUntilStopped()) ? "stopped" : "stuck";
+}
+
+async function waitUntilStopped(): Promise<boolean> {
+  const deadline = Date.now() + STOP_WAIT_MS;
+  while (Date.now() < deadline) {
+    if (!(await healthy())) return true;
+    await new Promise((done) => setTimeout(done, 200));
+  }
+  return false;
+}
+
+type Replacement = "current" | "busy" | "stuck" | "stopped";
+
+/** Stops a RECAPP process that runs an older build of this folder, unless it is busy: stopping it would lose that work. */
+async function replaceOlder(found: Health): Promise<Replacement> {
+  if (!isOlderBuild(found, ROOT_DIR, buildId())) return "current";
+  if (await busy(found)) return "busy";
+  return stopIfIdle();
+}
+
 async function ensureProcess(): Promise<void> {
-  if (await healthy()) return;
+  const found = await health();
+  if (found) {
+    const replaced = await replaceOlder(found);
+    if (replaced === "busy") console.error("RECAPP runs an older build, and it is busy preparing a recap or applying changes, so it keeps running until that is done.");
+    if (replaced === "stuck") console.error(`The RECAPP process that runs an older build (process ${found.pid ?? "unknown"}) did not stop, so it keeps running. recapp stop stops it.`);
+    if (replaced === "stopped") console.log("RECAPP was updated since its process started, so the process was restarted with the new build.");
+    if (replaced !== "stopped") return;
+  }
   const home = recappHome();
   mkdirSync(home, { recursive: true });
   const logPath = join(home, "daemon.log");
@@ -107,6 +165,7 @@ async function start(args: string[]): Promise<void> {
     );
   }
   const scope = await focusScope(values.focus ?? "", github(cwd), (link) => projectRemote(link, cwd)).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
+  await refreshThreadSkill(session, cwd);
   await ensureProcess();
   const response = await fetch(localUrl("/api/recaps"), {
     method: "POST",
@@ -121,6 +180,39 @@ async function start(args: string[]): Promise<void> {
   console.log(`RECAPP is preparing ${kind} of ${label ? `this thread, narrowed to ${label}` : "this thread"}.\nOpen: ${body.url}\nIt starts once this thread finishes its current turn.`);
 }
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Remembers the folders that hold RECAPP's skill, so recapp update finds them, and forgets the ones that no longer do. */
+async function noteSkillDirs(results: readonly Refresh[], known: readonly string[]): Promise<void> {
+  const home = recappHome();
+  for (const { dir, result } of results) {
+    if (result === "updated" || result === "unchanged") await rememberSkillDir(home, dir);
+    if (result === "missing" && known.includes(dir)) await forgetSkillDir(home, dir);
+  }
+}
+
+/**
+ * The thread runs the /recapp skill it loaded, which may be older than this RECAPP. The skill in the thread's Claude Code
+ * folder and in its project is brought up to date here, so the next thread gets the new one.
+ */
+async function refreshThreadSkill(session: SessionRef, cwd: string): Promise<void> {
+  try {
+    const { skillDir, skillText } = await import("./install.js");
+    const { configDir } = await import("./agents/claude-code.js");
+    const project = session.cwd ?? cwd;
+    const results = await refreshSkills([skillDir("user", configDir(session), project), skillDir("project", "", project)], await skillText());
+    await noteSkillDirs(results, []);
+    const updated = results.filter((refresh) => refresh.result === "updated").map((refresh) => refresh.dir);
+    if (updated.length > 0) {
+      console.log(`The /recapp skill in ${updated.join(" and ")} was older than this RECAPP and is updated now. This thread still runs the old one: a new thread gets the new one.`);
+    }
+  } catch (error) {
+    console.error(`Could not check whether the /recapp skill is up to date: ${errorText(error)}`);
+  }
+}
+
 async function skill(args: string[], remove: boolean): Promise<void> {
   const { values } = parseArgs({ args, options: { project: { type: "boolean", default: false }, cwd: { type: "string" } } });
   const { installSkill, Refused, skillDir, skillText, uninstallSkill } = await import("./install.js");
@@ -129,12 +221,14 @@ async function skill(args: string[], remove: boolean): Promise<void> {
   try {
     if (remove) {
       const result = await uninstallSkill(dir);
+      await forgetSkillDir(recappHome(), dir);
       if (result === "missing") console.log(`The RECAPP skill is not installed in ${dir}. Nothing to remove.`);
       else if (result === "kept-folder") console.log(`Removed the RECAPP skill from ${dir}. The folder holds other files, so it was kept.`);
       else console.log(`Removed the RECAPP skill from ${dir}.`);
       return;
     }
     const result = await installSkill(dir, await skillText());
+    await rememberSkillDir(recappHome(), dir);
     const done = { installed: "Installed", updated: "Updated", unchanged: "Already installed:" }[result];
     console.log(`${done} the RECAPP skill in ${dir}.
 Type /recapp in a Claude Code thread${values.project ? " of this project" : ""} to recap it. A thread that was already open may need a restart to see the skill.`);
@@ -186,6 +280,76 @@ Run this in ${root}:
   }
 }
 
+function skillLine({ dir, result, reason }: Refresh): string | null {
+  if (result === "updated") return `Updated the /recapp skill in ${dir}.`;
+  if (result === "unchanged") return `The /recapp skill in ${dir} was already up to date.`;
+  if (result === "skipped") return `Left ${dir} alone: ${reason ?? "it is not RECAPP's skill"}.`;
+  return null;
+}
+
+async function updateSkills(): Promise<void> {
+  const { SKILL_NAME, skillDir, skillText } = await import("./install.js");
+  const { configDir } = await import("./agents/claude-code.js");
+  const known = await knownSkillDirs(recappHome());
+  const dirs = [...known, skillDir("user", configDir(), ROOT_DIR), join(homedir(), ".claude", "skills", SKILL_NAME)];
+  const results = await refreshSkills(dirs, await skillText());
+  await noteSkillDirs(results, known);
+  for (const line of results.map(skillLine)) if (line) console.log(line);
+  if (!results.some((refresh) => refresh.result === "updated" || refresh.result === "unchanged")) {
+    console.log("The /recapp skill is not installed in any folder RECAPP knows of. recapp install puts it in your Claude Code folder.");
+  }
+}
+
+async function updateProcess(): Promise<void> {
+  const found = await health();
+  if (!found) {
+    console.log("RECAPP was not running. The next /recapp starts the new version.");
+    return;
+  }
+  if (found.root !== undefined && found.root !== ROOT_DIR) {
+    console.log(`The running RECAPP process is of another RECAPP folder, ${found.root}, so it was left alone.`);
+    return;
+  }
+  const replaced = await replaceOlder(found);
+  if (replaced === "current") console.log("The running RECAPP process already runs this build.");
+  if (replaced === "stopped") console.log("Stopped the RECAPP process that ran the old version. The next /recapp starts the new one.");
+  if (replaced === "busy") console.log("RECAPP is preparing a recap or applying changes, so it keeps running the old version. The first /recapp after it is done restarts it with the new one.");
+  if (replaced === "stuck") console.log(`The RECAPP process that runs the old version (process ${found.pid ?? "unknown"}) did not stop. recapp stop stops it.`);
+}
+
+/** The part of recapp update that runs in the new build, after it was pulled and built. */
+async function afterUpdate(): Promise<void> {
+  await updateSkills();
+  await updateProcess();
+  console.log("RECAPP is up to date. Open a new Claude Code thread to use the new /recapp.");
+  await setupHints();
+}
+
+async function update(args: string[]): Promise<void> {
+  const { values } = parseArgs({ args, options: { "after-build": { type: "boolean", default: false } } });
+  if (values["after-build"]) return afterUpdate();
+  if (!existsSync(join(ROOT_DIR, ".git"))) {
+    fail(`${ROOT_DIR} is not a git clone, so recapp update cannot update it. Update RECAPP the way you installed it, then run recapp install.`);
+  }
+  const tracked = spawnSync("git", ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], { cwd: ROOT_DIR, encoding: "utf8" });
+  if (tracked.status !== 0) {
+    const branch = spawnSync("git", ["branch", "--show-current"], { cwd: ROOT_DIR, encoding: "utf8" }).stdout.trim() || "HEAD";
+    fail(
+      `The branch ${branch} in ${ROOT_DIR} follows no branch of a remote, so git pull does not know where to update from. Set it once, for example:\n  git -C ${ROOT_DIR} branch --set-upstream-to=origin/main ${branch}\nthen run recapp update again.`,
+    );
+  }
+  for (const [command, commandArgs] of UPDATE_STEPS) {
+    const shown = [command, ...commandArgs].join(" ");
+    console.log(`\n$ ${shown}`);
+    const result = spawnSync(command, commandArgs, { cwd: ROOT_DIR, stdio: "inherit", shell: process.platform === "win32" });
+    if (result.error || result.status !== 0) {
+      fail(`"${shown}" failed in ${ROOT_DIR}${result.error ? `: ${result.error.message}` : ""}. Fix that, then run recapp update again.`);
+    }
+  }
+  const finish = spawnSync(process.execPath, [join(DIST_DIR, "cli.js"), "update", "--after-build"], { stdio: "inherit" });
+  process.exit(finish.status ?? 1);
+}
+
 async function status(): Promise<void> {
   if (!(await healthy())) fail("RECAPP is not running.");
   const response = await fetch(localUrl("/api/recaps"));
@@ -235,6 +399,7 @@ const commands: Record<string, () => Promise<void>> = {
   start: () => start(rest),
   install: () => skill(rest, false),
   uninstall: () => skill(rest, true),
+  update: () => update(rest),
   status,
   narrate: () => narrate(rest),
   figures: () => figures(rest),
