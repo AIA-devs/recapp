@@ -7,10 +7,10 @@ import { make, round, setAttr } from "../../render/svg.js";
 import { PlotFrameView, TileView } from "../chart/parts.js";
 import { arrowRoute } from "./arrow.js";
 import type { RangeEngine } from "./engine.js";
-import { settledRangeFrame, type RangeFrame } from "./frame.js";
+import type { RangeFrame } from "./frame.js";
 import { baselineOf, barHeight, BOX, computeRangeLayout, RANGE_TEXT, realMetrics, type RangeLayout } from "./layout.js";
 import type { RangeModel } from "./model.js";
-import { withinText } from "./numbers.js";
+import { positionText, signedText, withinText } from "./numbers.js";
 import { ArrowView, BandView, CursorView, drawAxes, GhostView, RowView } from "./parts.js";
 import { SIDE_LIST, type RangeState } from "./state.js";
 
@@ -38,7 +38,6 @@ export class RangeView implements SceneView<RangeFrame> {
   private readonly ghosts = new Map<string, GhostView>();
   private readonly arrows = new Map<string, ArrowView>();
   readonly cursor: CursorView;
-  private readonly settledCache = new Map<number, RangeFrame>();
   private readonly obstacleCache = new Map<number, Obstacles>();
   private readonly titled: boolean;
   private readonly patterns: SVGPatternElement[] = [];
@@ -112,16 +111,6 @@ export class RangeView implements SceneView<RangeFrame> {
     return this.engine.state(Math.min(this.engine.stepCount - 1, Math.max(-1, step)));
   }
 
-  private settled(step: number): RangeFrame {
-    const clamped = Math.min(this.engine.stepCount - 1, Math.max(-1, step));
-    let frame = this.settledCache.get(clamped);
-    if (!frame) {
-      frame = settledRangeFrame(this.model, this.engine.machine, clamped, 0, "full", clamped >= 0);
-      this.settledCache.set(clamped, frame);
-    }
-    return frame;
-  }
-
   private titleRects(state: RangeState): Rect[] {
     const f = this.layout.plot.frame;
     const own = state.objects.get(this.model.plot.id);
@@ -152,35 +141,31 @@ export class RangeView implements SceneView<RangeFrame> {
     return union([column, strip, ...(box.extent ? [box.extent] : [])]);
   }
 
-  private cursorRects(state: RangeState, frame: RangeFrame): Rect[] {
-    return this.cursor.rects(frame.cursor).length > 0 ? this.cursor.rects(frame.cursor) : this.cursorPlaced(state);
-  }
-
   private cursorPlaced(state: RangeState): Rect[] {
     const at = state.lasting.cursor;
     if (at === null) return [];
     const out: Rect[] = [];
-    const tab = this.cursor.placeTab(at, String(at));
+    const tab = this.cursor.placeTab(at, positionText(at, null));
     if (tab) out.push(tab);
-    const readout = this.cursor.placeReadout(at, String(this.model.activeValue(at)));
+    const readout = this.cursor.placeReadout(at, signedText(this.model.activeValue(at)));
     if (readout) out.push(readout);
     return out;
   }
 
-  private headRects(state: RangeState, frame: RangeFrame): Rect[] {
+  private headRects(state: RangeState): Rect[] {
     const out: Rect[] = [];
     for (const [id, box] of this.layout.tiles) if (state.drawn.has(id)) out.push(box.rect);
     for (const [id, rect] of this.layout.ghosts) if (state.drawn.has(id)) out.push(rect);
     for (const [id, box] of this.layout.rows) if (state.drawn.has(id)) out.push(box.rect);
     const plot = this.layout.plot;
-    out.push(...this.titleRects(state), plot.quantity, ...this.cursorRects(state, frame));
+    out.push(...this.titleRects(state), plot.quantity, ...this.cursorPlaced(state));
     for (const [id, box] of plot.bands) if (box.extent && state.drawn.has(id)) out.push(box.extent);
     return out;
   }
 
-  private lift(rect: Rect, state: RangeState, frame: RangeFrame): Rect {
+  private lift(rect: Rect, state: RangeState): Rect {
     if (!this.titled) return rect;
-    const above = this.headRects(state, frame).filter((head) => head.y < rect.y);
+    const above = this.headRects(state).filter((head) => head.y < rect.y);
     return above.length === 0 ? rect : union([rect, ...above]);
   }
 
@@ -201,16 +186,25 @@ export class RangeView implements SceneView<RangeFrame> {
     }
   }
 
+  private withAxis(rect: Rect): Rect {
+    const plot = this.layout.plot;
+    const value = plot.valueTicks.map((tick) => ({ x: plot.area.x - BOX.tickGap - tick.width, y: tick.y - RANGE_TEXT.tick.line / 2, width: tick.width, height: RANGE_TEXT.tick.line }));
+    const base = union([rect, ...value]);
+    const under = plot.xTicks.map((tick) => ({ x: tick.anchor, y: baselineOf(plot), width: tick.width, height: BOX.line })).filter((tick) => tick.x < base.x + base.width && tick.x + tick.width > base.x);
+    return union([base, ...under]);
+  }
+
   bounds(region: CameraRegion, at: ViewAt<RangeFrame>): Framing {
     if (region.kind !== "ids") return { rect: this.layout.bounds, scale: 1 };
-    const frame = at.frame ?? this.settled(at.step);
     const state = this.state(at.step);
     const rects = region.ids.flatMap((id) => {
       const rect = this.regionOf(id);
       return rect ? [rect] : [];
     });
     if (rects.length === 0) return this.bounds({ kind: "all" }, at);
-    return { rect: this.lift(inflate(union(rects), CAMERA_ROOM), state, frame), scale: 1 };
+    const inflated = inflate(union(rects), CAMERA_ROOM);
+    const banded = region.ids.some((id) => this.model.typeOf(id) === "band");
+    return { rect: this.lift(banded ? this.withAxis(inflated) : inflated, state), scale: 1 };
   }
 
   anchor(id: string): Rect | undefined {
@@ -240,7 +234,6 @@ export class RangeView implements SceneView<RangeFrame> {
     const known = this.obstacleCache.get(step);
     if (known) return known;
     const state = this.state(step);
-    const frame = this.settled(step);
     const plot = this.layout.plot;
     const rects: Rect[] = [];
     const lines: Point[][] = [];
@@ -254,7 +247,7 @@ export class RangeView implements SceneView<RangeFrame> {
     for (const [id, rect] of this.layout.ghosts) if (state.drawn.has(id)) rects.push(rect);
     const f = plot.frame;
     lines.push([{ x: f.x, y: f.y }, { x: f.x + f.width, y: f.y }, { x: f.x + f.width, y: f.y + f.height }, { x: f.x, y: f.y + f.height }, { x: f.x, y: f.y }]);
-    rects.push(...this.titleRects(state), ...plot.statics, ...this.cursorRects(state, frame));
+    rects.push(...this.titleRects(state), ...plot.statics, ...this.cursorPlaced(state));
     lines.push([{ x: plot.area.x, y: plot.area.y }, { x: plot.area.x, y: baselineOf(plot) }], [{ x: plot.area.x, y: baselineOf(plot) }, { x: plot.area.x + plot.area.width, y: baselineOf(plot) }]);
     for (const [id, box] of plot.bands) {
       if (!state.drawn.has(id)) continue;
@@ -291,8 +284,7 @@ export class RangeView implements SceneView<RangeFrame> {
       const badge = state.objects.get(this.model.plot.id)?.badge ?? "";
       view.draw(arrow, arrow ? `${String(frame.step)}|${side}|${arrow.tile}|${String(cursor)}|${badge}` : "", () => {
         if (!arrow || cursor === undefined) return null;
-        const extra = this.cursor.rects(frame.cursor);
-        return arrowRoute(this.layout, this.model, arrow.side, cursor, arrow.tile, extra, this.titleRects(state), state.drawn);
+        return arrowRoute(this.layout, this.model, arrow.side, cursor, arrow.tile, this.cursorPlaced(state), this.titleRects(state), state.drawn);
       });
     }
     for (const [id, view] of this.rows) view.draw(frame.rows.get(id), frame.objects.get(id), this.restOf(id, frame));

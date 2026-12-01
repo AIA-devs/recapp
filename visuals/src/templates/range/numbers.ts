@@ -52,16 +52,27 @@ export interface Comparison {
   difference: string | null;
 }
 
+function scaled(value: number, decimals: number): bigint {
+  return BigInt(Math.round(value * 10 ** decimals));
+}
+
 export function compare(a: TileNumber, b: TileNumber, within: number, relative: boolean, unit: string | null): Comparison | null {
   if (typeof a !== "number" || typeof b !== "number") return null;
   const gap = Math.abs(a - b);
+  const decimals = Math.max(decimalsOf(a), decimalsOf(b));
+  const wide = scaled(a, decimals) - scaled(b, decimals);
+  const apart = wide < 0n ? -wide : wide;
   if (!relative) {
-    const rounded = roundHalfAway(gap, Math.max(decimalsOf(a), decimalsOf(b)));
-    return { holds: gap <= within, difference: withUnit(signedText(rounded), unit) };
+    const rounded = roundHalfAway(gap, decimals);
+    const limit = Math.max(decimals, decimalsOf(within));
+    return { holds: apart * 10n ** BigInt(limit - decimals) <= scaled(within, limit), difference: withUnit(signedText(rounded), unit) };
   }
   if (b === 0) return { holds: a === 0, difference: null };
   const percent = (100 * gap) / Math.abs(b);
-  return { holds: 100 * gap <= within * Math.abs(b), difference: `${signedText(roundHalfAway(percent, decimalsOf(within) + 1))} %` };
+  const tolerance = decimalsOf(within);
+  const base = scaled(b, decimals);
+  const holds = 100n * apart * 10n ** BigInt(tolerance) <= scaled(within, tolerance) * (base < 0n ? -base : base);
+  return { holds, difference: `${signedText(roundHalfAway(percent, tolerance + 1))} %` };
 }
 
 export function withinText(within: number, relative: boolean, unit: string | null): string {

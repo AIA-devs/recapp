@@ -11,7 +11,12 @@ function hits(rect: Rect, x: number, y0: number, y1: number): boolean {
   return x > rect.x - CLEAR && x < rect.x + rect.width + CLEAR && Math.max(y0, y1) > rect.y - CLEAR && Math.min(y0, y1) < rect.y + rect.height + CLEAR;
 }
 
-function corridor(layout: RangeLayout, tile: Rect, from: Point, extra: readonly Rect[], title: Rect[], drawn: ReadonlySet<string>): number {
+interface Reach {
+  lo: number;
+  hi: number;
+}
+
+function corridor(layout: RangeLayout, tile: Rect, from: Point, reach: Reach, extra: readonly Rect[], title: Rect[], drawn: ReadonlySet<string>): number {
   const plot = layout.plot;
   const obstacles: Rect[] = [...title, ...extra, plot.quantity];
   for (const box of plot.bands.values()) if (box.extent && drawn.has(box.id)) obstacles.push(box.extent);
@@ -19,17 +24,20 @@ function corridor(layout: RangeLayout, tile: Rect, from: Point, extra: readonly 
   for (const [id, ghost] of layout.ghosts) if (drawn.has(id)) obstacles.push(ghost);
   const top = tile.y + tile.height + SPOT;
   const target = tile.x + tile.width / 2;
-  let best: number | null = null;
-  let bestScore = Infinity;
-  for (let x = plot.frame.x + 6; x <= plot.frame.x + plot.frame.width - 6; x += 3) {
-    if (obstacles.some((rect) => hits(rect, x, top, plot.area.y))) continue;
-    const score = Math.abs(x - from.x) + 2 * Math.abs(x - target);
-    if (score < bestScore) {
-      best = x;
-      bestScore = score;
+  const search = (lo: number, hi: number): number | null => {
+    let best: number | null = null;
+    let bestScore = Infinity;
+    for (let x = lo; x <= hi; x += 3) {
+      if (obstacles.some((rect) => hits(rect, x, top, plot.area.y))) continue;
+      const score = Math.abs(x - from.x) + 2 * Math.abs(x - target);
+      if (score < bestScore) {
+        best = x;
+        bestScore = score;
+      }
     }
-  }
-  return best ?? plot.frame.x + plot.frame.width - 6;
+    return best;
+  };
+  return search(reach.lo, reach.hi) ?? search(plot.frame.x + 6, plot.frame.x + plot.frame.width - 6) ?? plot.frame.x + plot.frame.width - 6;
 }
 
 export function arrowRoute(layout: RangeLayout, model: RangeModel, side: Side, cursor: number, tileId: string, extra: readonly Rect[], title: Rect[], drawn: ReadonlySet<string>): Polyline | null {
@@ -46,7 +54,9 @@ export function arrowRoute(layout: RangeLayout, model: RangeModel, side: Side, c
     start = { x: (left + right) / 2, y: base - tallest / 2 };
   }
   const end: Point = { x: tile.x + tile.width / 2, y: tile.y + tile.height };
-  const lane = corridor(layout, tile, start, extra, title, drawn);
+  const line = xOf(plot, cursor);
+  const reach: Reach = side === "below" ? { lo: plot.area.x + CLEAR, hi: line - SPOT } : { lo: line + SPOT, hi: plot.area.x + plot.area.width - CLEAR };
+  const lane = corridor(layout, tile, start, reach, extra, title, drawn);
   const entry: Point = { x: lane, y: plot.area.y - SPOT / 2 };
   const exit: Point = { x: lane, y: end.y + SPOT };
   const rise = start.y - entry.y;

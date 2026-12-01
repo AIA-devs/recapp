@@ -198,7 +198,7 @@ function checkDrainFlow(model: RangeModel, scene: RangeScene, states: readonly R
     }
     const drained = SIDE_LIST.filter((side) => cur.lasting.drains[side] !== null);
     if (drained.length > 0 && cur.lasting.cursor !== prev.lasting.cursor) {
-      sink.error([...path, "cursor"], `Step ${String(index)} moves the cursor while ${drained.map(quote).join(" and ")} ${drained.length === 1 ? "is" : "are"} drained.`, "Restore the side with null in this step or before, and drain it again after the move.");
+      sink.error([...path, "cursor"], `Step ${String(index)} moves the cursor while ${drained.map(quote).join(" and ")} ${drained.length === 1 ? "is" : "are"} drained.`, `Restore ${drained.length === 1 ? "the side" : "the sides"} with ${drained.map((side) => `${quote(side)}: null`).join(" and ")} in this step or before, and drain ${drained.length === 1 ? "it" : "them"} again after the move.`);
     }
     if (step.cursor !== undefined && prev.lasting.cursor === cur.lasting.cursor && model.plot.cursor) {
       sink.warn([...path, "cursor"], `The cursor is already at ${signedText(cur.lasting.cursor ?? 0)} here, so this entry changes nothing.`, "Remove the entry, or give the position it moves to.");
@@ -210,8 +210,9 @@ function checkDrainFlow(model: RangeModel, scene: RangeScene, states: readonly R
       if (tile !== null && prev.lasting.drains[side] !== tile && !prev.lasting.filled.has(tile)) filled.add(tile);
     }
     for (const tile of filled) {
-      const early = [...(step.pulse ?? []), ...(step.callout ?? []).map((callout) => callout.at)].includes(tile);
-      if (early) sink.warn(path, `Step ${String(index)} pulses ${quote(tile)} at once, before the drain fills it. Pulse it in the next step.`, "A pulse or a callout on the tile belongs to the step after the drain.");
+      const pulses = (step.pulse ?? []).includes(tile);
+      const pins = (step.callout ?? []).some((callout) => callout.at === tile);
+      if (pulses || pins) sink.warn(path, `Step ${String(index)} ${pulses ? "pulses" : ""}${pulses && pins ? " and " : ""}${pins ? "pins a callout to" : ""} ${quote(tile)} at once, before the drain fills it. ${pulses ? "Pulse" : "Pin"} it in the next step.`, "A pulse or a callout on the tile belongs to the step after the drain.");
     }
   });
 }

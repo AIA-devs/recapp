@@ -200,6 +200,11 @@ function cursorTexts(model: RangeModel, states: readonly RangeState[]): string[]
   return [...out].map((position) => `${cursor.label} ${position}`);
 }
 
+function labelCentre(areaX: number, total: number, x0: number, x1: number): number {
+  const half = total / 2;
+  return Math.max(areaX + half, Math.min((x0 + x1) / 2, areaX + BOX.area.width - half));
+}
+
 export function computeRangeLayout(model: RangeModel, states: readonly RangeState[], metrics: Metrics): RangeLayout {
   const plotDef = model.plot;
   const hasGhost = model.ghosts.length > 0;
@@ -252,7 +257,7 @@ export function computeRangeLayout(model: RangeModel, states: readonly RangeStat
     const glyphs = ((place?.status ? 1 : 0) + (place?.mark ? 1 : 0)) * BOX.glyph;
     const labelWidth = widest(model.variants(band.id, "label"), RANGE_TEXT.body, metrics);
     if (glyphs + labelWidth <= 0) continue;
-    const centre = (xAt(band.from) + xAt(band.to)) / 2;
+    const centre = labelCentre(areaX, glyphs + labelWidth, xAt(band.from), xAt(band.to));
     const width = glyphs + labelWidth + BOX.gap;
     extents.push({ left: centre - width / 2, right: centre + width / 2 });
     indexed.push({ band, glyphs, labelWidth });
@@ -335,8 +340,8 @@ export function computeRangeLayout(model: RangeModel, states: readonly RangeStat
     const line = lineByBand.get(band.id) ?? 0;
     const glyphs = entry?.glyphs ?? 0;
     const labelWidth = entry?.labelWidth ?? 0;
-    const centre = (x0 + x1) / 2;
     const total = glyphs + labelWidth;
+    const centre = labelCentre(areaX, total, x0, x1);
     bands.set(band.id, {
       id: band.id,
       from: band.from,

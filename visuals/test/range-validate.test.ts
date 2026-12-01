@@ -126,7 +126,7 @@ describe("range: the cursor, the sides and the drain (section 14)", () => {
 
   it("the cursor at another place than at the step before while a side is drained", () => {
     const steps = [{ show: ["t0"], drain: { above: "t0" } }, { cursor: 50 }];
-    expect(errorsOf(withSteps(steps)).join("\n")).toContain('Step 1 moves the cursor while "above" is drained. Restore the side with null in this step or before, and drain it again after the move.');
+    expect(errorsOf(withSteps(steps)).join("\n")).toContain('Step 1 moves the cursor while "above" is drained. Restore the side with "above": null in this step or before, and drain it again after the move.');
     expect(errorsOf(withSteps([{ show: ["t0"], drain: { above: "t0" } }, { drain: { above: null }, cursor: 50 }]))).toEqual([]);
     expect(errorsOf(withSteps([{ show: ["t0"], cursor: 50, drain: { above: "t0" } }])).join("\n")).toContain("moves the cursor while");
   });

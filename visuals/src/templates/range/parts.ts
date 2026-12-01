@@ -96,9 +96,10 @@ export class BandView {
       setAttr(el, "d", d);
       setOpacity(el, d === null ? 0 : frame.fill.from === frame.fill.to ? (i === 1 ? fillOpacity : 0) : share * fillOpacity);
     });
-    setAttr(this.hatch, "d", d);
-    setOpacity(this.hatch, d === null ? 0 : weight(f.status, "error") * fillOpacity);
-    setAttr(this.drained, "d", bar.height > 0 ? rect(bar.x, bar.y, bar.width, bar.height) : null);
+    const full = bar.height > 0 ? rect(bar.x, bar.y, bar.width, bar.height) : null;
+    setAttr(this.hatch, "d", full);
+    setOpacity(this.hatch, full === null ? 0 : weight(f.status, "error") * (1 - frame.sunk / 2));
+    setAttr(this.drained, "d", full);
     setOpacity(this.drained, reduced ? frame.sunk : frame.sunk > 0 ? 1 : 0);
     pair(f.mark).forEach(([mark, share], i) => {
       const outline = this.outlines[i];
@@ -108,10 +109,11 @@ export class BandView {
         outline.mark = mark;
         setAttr(outline.el, "class", markClass("rv-chart-outline", mark));
       }
-      setAttr(outline.el, "d", d);
-      setAttr(halo, "d", mark === null ? null : d);
-      setOpacity(outline.el, d === null ? 0 : share * fillOpacity);
-      setOpacity(halo, d === null || mark === null ? 0 : share * fillOpacity);
+      const path = mark === null ? d : full;
+      setAttr(outline.el, "d", path);
+      setAttr(halo, "d", mark === null ? null : full);
+      setOpacity(outline.el, path === null ? 0 : share * (mark === null ? fillOpacity : 1));
+      setOpacity(halo, full === null || mark === null ? 0 : share);
     });
     this.drawLabel(f, busyPhase);
     this.rings.draw(f.pulses, (grow) => ({ d: rectPath(bar.x - grow, bar.y - grow, bar.width + 2 * grow, bar.height + 2 * grow, 2 + grow) }));
@@ -396,7 +398,7 @@ export class RowView {
       this.restText = rest;
       this.rest.textContent = rest;
     }
-    setAttr(this.rest, "x", BOX.pad / 2 + this.env.measure.width(f.label.to ?? "", RANGE_TEXT.row));
+    setAttr(this.rest, "x", BOX.pad / 2 + Math.max(...pair(f.label).map(([value]) => this.env.measure.width(value ?? "", RANGE_TEXT.row))));
     setAttr(this.rest, "y", h / 2 + baselineOffset(RANGE_TEXT.rowRest.size));
     const glyphs = pair(frame.verdict).map(([holding, share]) => [holding === null ? "idle" : holding === "holds" ? "ok" : "error", share] as const);
     const from = glyphs[0];
