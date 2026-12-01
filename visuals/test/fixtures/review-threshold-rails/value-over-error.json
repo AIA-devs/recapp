@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "value-over-error",
+  "template": "threshold-rails",
+  "title": "A value label beside a failed read",
+  "x": { "label": "pass" },
+  "y": { "label": "error rate", "unit": "k$" },
+  "better": "lower",
+  "rails": [
+    { "id": "enter", "role": "enter", "label": "enter", "value": 23 },
+    { "id": "stay", "role": "stay", "label": "stay", "value": 45 }
+  ],
+  "iterations": [
+    { "id": "i0", "label": "0", "value": 60.044 },
+    { "id": "i1", "label": "1", "value": 57.318 },
+    { "id": "i2", "label": "2", "value": 53.134 },
+    { "id": "i3", "label": "3", "value": 30.187 },
+    { "id": "i4", "label": "4", "value": 25.216 },
+    { "id": "i5", "label": "5", "failed": "failed read" },
+    { "id": "i6", "label": "6", "value": 5.555 },
+    { "id": "i7", "label": "7", "value": -7.79 }
+  ],
+  "steps": [
+    { "say": "Every pass.", "upto": "end" },
+    { "say": "The failed read.", "focus": ["i5"] }
+  ]
+}
