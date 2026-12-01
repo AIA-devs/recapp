@@ -9,18 +9,18 @@ export const STYLE = {
   badge: TEXT.badge,
   caption: { size: 12, weight: 400, family: "sans", line: 17 },
   figure: { size: 12, weight: 500, family: "mono", line: 17 },
-  readoutLabel: { size: 12, weight: 400, family: "sans", line: 15 },
+  readoutLabel: { size: 13, weight: 400, family: "sans", line: 16 },
   readoutValue: { size: 13, weight: 500, family: "mono", line: 17 },
-  decisionLabel: { size: 12, weight: 400, family: "sans", line: 15 },
+  decisionLabel: { size: 13, weight: 400, family: "sans", line: 16 },
   outcome: { size: 13, weight: 600, family: "sans", line: 17 },
-  ghost: { size: 12, weight: 400, family: "sans", line: 15, italic: true },
-  ghostWord: { size: 11, weight: 400, family: "sans", line: 14 },
+  ghost: { size: 13, weight: 400, family: "sans", line: 16, italic: true },
+  ghostWord: { size: 12, weight: 400, family: "sans", line: 15 },
   math: { size: 1.25 * L, weight: 400, family: "sans", line: 1.8 * L },
   mathItalic: { size: 1.25 * L, weight: 400, family: "sans", line: 1.8 * L, italic: true },
   script: { size: 0.9 * L, weight: 400, family: "sans", line: 1.4 * L },
   scriptItalic: { size: 0.9 * L, weight: 400, family: "sans", line: 1.4 * L, italic: true },
   mathResult: { size: 1.25 * L, weight: 600, family: "sans", line: 1.8 * L },
-  rule: { size: 12, weight: 400, family: "sans", line: 17 },
+  rule: { size: 13, weight: 400, family: "sans", line: 17 },
 } as const satisfies Record<string, TextStyle>;
 
 export type TextKind = "label" | "sublabel" | "badge" | "caption" | "readoutLabel" | "decisionLabel" | "outcome" | "ghost" | "ghostWord" | "rule";

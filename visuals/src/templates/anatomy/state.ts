@@ -1,6 +1,6 @@
 import type { TemplateHooks } from "../../core/machine.js";
 import { clamp01, tween, type Motion, type Tween } from "../../core/frame.js";
-import { actionProgress, leaveOpacity, TIMING, type ActionSeed, type StepTimeline } from "../../core/timeline.js";
+import { actionProgress, leaveOpacity, TIMING, type Action, type ActionSeed, type StepTimeline } from "../../core/timeline.js";
 import { quote } from "../../core/words.js";
 import { ANATOMY_KINDS } from "./limits.js";
 import type { AnStep } from "./types.js";
@@ -89,7 +89,7 @@ export class AnInstance {
     for (let i = 1; i < this.lastings.length; i++) {
       const before = this.lastings[i - 1]?.texts.get(id) ?? null;
       const after = this.lastings[i]?.texts.get(id) ?? null;
-      if (before !== null && after !== null && before !== after) out.push([before, after]);
+      if (before !== null && before !== after) out.push([before, after ?? "—"]);
     }
     return out;
   }
@@ -142,15 +142,33 @@ export interface AnSide {
   drawn: ReadonlySet<string>;
 }
 
-export function paintAnatomy(model: AnModel, prev: AnSide, cur: AnSide, timeline: StepTimeline, t: number, motion: Motion): AnPaint {
-  const struckIn = clamp01(t / (motion === "reduced" ? TIMING.reduced : TIMING.short));
+function struckOf(from: string | null, to: string | null, was: boolean, is: boolean): string | null {
+  return from !== null && from !== to && was && is ? from : null;
+}
+
+function struckIn(action: Action | undefined, t: number): number {
+  if (!action) return 1;
+  const half = action.duration / 2;
+  const fade = Math.min(TIMING.short, half);
+  return fade > 0 ? clamp01((t - action.start - half) / fade) : t >= action.start ? 1 : 0;
+}
+
+export function paintAnatomy(model: AnModel, prev: AnSide, cur: AnSide, timeline: StepTimeline, t: number, motion: Motion, older: AnSide | null = null): AnPaint {
+  const leaving = leaveOpacity(t, motion);
   const texts = new Map<string, FigureFrame>();
   for (const id of model.figureIdsAll()) {
     const before = prev.lasting.texts.get(id) ?? null;
     const after = cur.lasting.texts.get(id) ?? null;
-    const p = before === after || !prev.drawn.has(id) ? 1 : actionProgress(timeline.byId.get(figureAction(id)), t);
-    const changed = before !== null && before !== after && prev.drawn.has(id) && cur.drawn.has(id);
-    texts.set(id, { text: tween(before, after, p), struck: changed ? { text: before, opacity: struckIn } : null });
+    const action = timeline.byId.get(figureAction(id));
+    const p = before === after || !prev.drawn.has(id) ? 1 : actionProgress(action, t);
+    let struck: FigureFrame["struck"] = null;
+    const now = struckOf(before, after, prev.drawn.has(id), cur.drawn.has(id));
+    if (now !== null) struck = { text: now, opacity: struckIn(action, t) };
+    else if (older !== null && before === after) {
+      const last = struckOf(older.lasting.texts.get(id) ?? null, before, older.drawn.has(id), prev.drawn.has(id));
+      if (last !== null && leaving > 0) struck = { text: last, opacity: leaving };
+    }
+    texts.set(id, { text: tween(before, after, p), struck });
   }
   const evaluated = new Map<string, number>();
   if (model.ruleId !== null) {
@@ -172,9 +190,8 @@ export function settledPaint(model: AnModel, prev: AnSide | null, cur: AnSide, t
   const texts = new Map<string, FigureFrame>();
   for (const id of model.figureIdsAll()) {
     const after = cur.lasting.texts.get(id) ?? null;
-    const before = prev?.lasting.texts.get(id) ?? null;
-    const changed = amount > 0 && prev !== null && before !== null && before !== after && prev.drawn.has(id) && cur.drawn.has(id);
-    texts.set(id, { text: tween(after, after, 1), struck: changed ? { text: before, opacity: amount } : null });
+    const old = amount > 0 && prev !== null ? struckOf(prev.lasting.texts.get(id) ?? null, after, prev.drawn.has(id), cur.drawn.has(id)) : null;
+    texts.set(id, { text: tween(after, after, 1), struck: old !== null ? { text: old, opacity: amount } : null });
   }
   const evaluated = new Map<string, number>();
   if (model.ruleId !== null) evaluated.set(model.ruleId, cur.lasting.evaluated.has(model.ruleId) ? 1 : 0);

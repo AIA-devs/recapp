@@ -6,16 +6,15 @@ import type { Cover, Measure, Rect, Shape, ViewEnv } from "../../core/template.j
 import type { ActionSeed } from "../../core/timeline.js";
 import { make, translate } from "../../render/svg.js";
 import { checkAnatomyContent, checkAnatomyEntries, checkAnatomyWarnings } from "../anatomy/check.js";
+import { estimatedSkeleton } from "../anatomy/budget.js";
 import { AnatomyDraw } from "../anatomy/draw.js";
 import { AnFacts } from "../anatomy/facts.js";
 import { reportAnatomyInside, parseAnatomyInside } from "../anatomy/host.js";
 import { layoutAnatomy } from "../anatomy/layout.js";
 import { ANATOMY_KINDS } from "../anatomy/limits.js";
-import { ESTIMATE_METRICS } from "../anatomy/metrics.js";
 import { AN_TYPES, AnModel } from "../anatomy/model.js";
 import { normaliseContent } from "../anatomy/normalise.js";
 import { anatomyFacts, anatomyLabel, anatomyOrder, anatomyRegion, anatomyShapes } from "../anatomy/select.js";
-import { skeletonOf } from "../anatomy/sizes.js";
 import { AnInstance, anSeeds, paintAnatomy, settledPaint, type AnFields } from "../anatomy/state.js";
 import type { Inside, InsideDraw, InsideKit, InsideLayout, InsidePaint, PaintAt, Placing, SettledAt } from "./inside.js";
 import type { GwFrame } from "./frame.js";
@@ -53,13 +52,13 @@ export class AnatomyInside implements Inside {
   }
 
   estimate(steps: readonly GwStep[]): { w: number; h: number } {
-    const picture = skeletonOf(this.instance, new AnFacts(this.instance.model, steps), ESTIMATE_METRICS).picture;
+    const picture = estimatedSkeleton(this.instance, new AnFacts(this.instance.model, steps)).picture;
     return { w: picture.w, h: picture.h };
   }
 
   paint(at: PaintAt): InsidePaint {
     const side = (state: GwState, step: number) => ({ lasting: this.instance.lasting(step), drawn: state.drawn });
-    return { template: "anatomy", paint: paintAnatomy(this.instance.model, side(at.prev, at.step - 1), side(at.cur, at.step), at.timeline, at.t, at.motion) };
+    return { template: "anatomy", paint: paintAnatomy(this.instance.model, side(at.prev, at.step - 1), side(at.cur, at.step), at.timeline, at.t, at.motion, at.before ? side(at.before, at.step - 2) : null) };
   }
 
   settled(at: SettledAt): InsidePaint {

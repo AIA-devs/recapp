@@ -18,9 +18,12 @@ export function figureProblem(value: unknown): "empty" | "long" | "type" | null 
 function checkFigure(sink: IssueSink, path: PathPart[], owner: string, name: string, value: Figure | undefined, what: string): void {
   if (value === undefined) return;
   const problem = figureProblem(value);
-  if (problem === "empty" || problem === "type") sink.error(path, `${what} ${quote(owner)} has ${problem === "empty" ? "an empty" : "a bad"} ${quote(name)}.`, "Write a number, a short text such as \"?\", or leave the field out.");
-  else if (problem === "long") sink.error(path, `${what} ${quote(owner)} has ${quote(name)} of ${String((value as string).length)} characters; the limit is ${String(ANATOMY_LIMITS.figure.hard)}.`, "Write a short text such as \"$737k\"; put the exact figure in the object's \"data\".");
-  else if (typeof value === "string" && value.length > ANATOMY_LIMITS.figure.recommended) sink.warn(path, `${what} ${quote(owner)} has ${quote(name)} of ${String(value.length)} characters; up to ${String(ANATOMY_LIMITS.figure.recommended)} reads best.`, "A long figure widens every part.");
+  const given = what === "Figure";
+  const lead = given ? `"figures" gives ${quote(owner)}` : `${what} ${quote(owner)} has`;
+  const text = (article: string) => (given ? `${article} text` : `${article} ${quote(name)}`);
+  if (problem === "empty" || problem === "type") sink.error(path, `${lead} ${text(problem === "empty" ? "an empty" : "a bad")}.`, "Write a number, a short text such as \"?\", or leave the field out.");
+  else if (problem === "long") sink.error(path, `${lead} ${given ? "a text" : quote(name)} of ${String((value as string).length)} characters; the limit is ${String(ANATOMY_LIMITS.figure.hard)}.`, "Write a short text such as \"$737k\"; put the exact figure in the object's \"data\".");
+  else if (typeof value === "string" && value.length > ANATOMY_LIMITS.figure.recommended) sink.warn(path, `${lead} ${given ? "a text" : quote(name)} of ${String(value.length)} characters; up to ${String(ANATOMY_LIMITS.figure.recommended)} reads best.`, "A long figure widens every part.");
 }
 
 function termCount(sink: IssueSink, path: PathPart[], terms: readonly Term[], what: string): void {

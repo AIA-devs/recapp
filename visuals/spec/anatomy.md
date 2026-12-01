@@ -111,7 +111,7 @@ This template takes the ghosts of SPEC 3.11. A ghost's `of` is a part, the total
 | `set` patch keys | `status`, `badge`, `label`, `sublabel` | `status`, `badge`, `label`, `sublabel` | none: use `figures` | `badge`, `label` | none | `badge`, `label` | `status` with only `idle`, `ok`, `error`, `off`; `badge`; `label` | `status`, `badge`, `label` | `label`, `sublabel` |
 | `mark` | yes | yes | yes | yes | yes | yes | yes | yes | no |
 | `focus`, `pulse`, `camera` | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| Callout place | right of the card's title bar | above the part | beside its part, level with its line, on the side away from the other parts | right of the rule | above the term | below the readout | below the readout | right of the decision | below the ghost |
+| Callout place | right of the card's title bar | above the part | right of its part, level with its line, in the callout margin | right of the rule | above the term | below the readout | below the readout | right of the decision | below the ghost |
 | Tab order | first | after the whole | not a Tab stop, like a cell | after the parts | after the rule | after the rule | after the total | after the threshold | last |
 | Item `type` | `whole` | `part` | `figure` | `rule` | `term` | `stored`, `total` | `threshold` | `decision` | `ghost` |
 
@@ -137,7 +137,7 @@ The fields are applied first in the step, in this order: `figures`, `evaluate`, 
 
 - **`figures`.** A value is a finite number, drawn as 3.10 point 8 says, or a string of 1 to 20 characters. A figure that the definition leaves out may get a text from a step; it shows `—` before.
 - **The evaluated row** of a rule at step N is its terms as the symbolic row draws them, with every symbol that has a `figure` replaced by that figure's text at step N, or `—` when it has none; then, when the scene has a `total`, the string `=` and the total's text at step N, drawn as a result (formula section 13). Its terms are not objects of their own: selecting one selects the rule.
-- **Changed figures.** A figure, stored, total or threshold that is drawn at step N−1 and at step N with a different text is *changed* at step N. During step N it shows its old text struck through just before the new one. This is a look of one step (3.10 point 4), found by comparing step N with step N−1; it leaves as the momentary fields do (3.8, "What leaves"). The evaluated row shows only the new text.
+- **Changed figures.** A figure, stored, total or threshold that is drawn at step N−1 and at step N with a different text is *changed* at step N. During step N it shows its old text struck through just before the new one. This is a look of one step (3.10 point 4), found by comparing step N with step N−1; it leaves as the momentary fields do (3.8, "What leaves"). A figure that a step returns to no text with `null` shows `—` and is changed all the same: its old text is struck beside the `—`. The evaluated row shows only the new text.
 - **A jump to step N** shows the texts, the evaluated rows and the outcomes of step N, with the struck old texts of step N.
 
 All three fields are maps keyed by ids of this template's own objects, so in a scene with several templates, or with several anatomies inside the edges of one graph, the ids say which instance an entry acts on (section 15).
@@ -159,12 +159,12 @@ References follow 3.6 otherwise. `figures`, `evaluate` and `decide` may name obj
 - **Readouts**, left to right: stored, an arrow `→`, total, then the threshold. Each is a small body with its label above its value; the threshold's value reads `≥ $50`. The arrow is drawn only when stored and total both are.
 - **The decision**: a body the width of the card's inside, below a short arrow from the readouts. Its label sits at the top in the middle tone, the outcome's label under it, its sublabel under that. With no outcome it shows `?` in the middle tone.
 - **Ghosts** stand in a column right of the card, 1.2 from it, each level with the middle of its `of` object, in `ghosts` order, moved down where two would overlap.
-- **Callouts** follow the places of section 4. When any step has a callout, the picture keeps a callout margin at its right.
+- **Callouts** follow the places of section 4. When any step has a callout, the picture keeps a callout margin at its right. The callout of a figure goes there as well, whichever part holds it, so the margin is never kept at the left.
 - **Reserved from step −1:** every part, figure line, readout, the decision, the evaluated row and every ghost, hidden ones included (3.7). Every text is sized for its longest form over all steps, with its struck old text at a step where it changes.
 - **Regions** for `camera`, `fit`, `point` and the selection rectangle: the whole, its card; a part, its body; a figure, its line within its part; the rule, its caption and both rows; a term, its box; a readout or the decision, its body; a ghost, its outline.
 - **What never moves.** Everything keeps its place at every step.
 
-**Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: text measured as SPEC 3.9 says ("Text in an estimate"), Text(s) in the UI font and Mono(s) in the monospace font; a glyph 1.1; a text line 1.3; padding and gaps 1.2; a title bar 2.5; a callout margin 16.6; and, for the rows of the rule, the constants of formula section 8. Labels, sublabels, badges and texts count at their longest over all steps. A figure, stored, total or threshold counts Mono(its text), and, at a step where it changes, Mono(its old text) + 1.2 + Mono(its new text), because the layout reserves the struck old text beside the new one (Reserved, above).
+**Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: text measured as SPEC 3.9 says ("Text in an estimate"), Text(s) in the UI font and Mono(s) in the monospace font; a glyph 1.1; a text line 1.3; padding and gaps 1.2; a title bar 2.5; a callout margin 16.6; and, for the rows of the rule, the constants of formula section 8. Labels, sublabels, badges and texts count at their longest over all steps. A figure, stored, total or threshold counts Mono(its text), and, at a step where it changes, Mono(its old text) + 1.2 + Mono(its new text, or `—` when it goes back to no text), because the layout reserves the struck old text beside the new one (Reserved, above).
 
 - **F**, the figure column, is the widest that any figure of any part counts at any step, as just said: at a step where a figure changes, its struck old text and its new text together. **C** is Text(the longest caption whose line is drawn).
 - **A part** is 2.4 + the widest of: 1.1 + Text(its label) + (Text(its badge) + 1.2 when it has one at some step); Text(its sublabel); 1.1 + C + 1.2 + F. Every part takes the width of the widest. It is 1.2 + 1.3 + 1.3 when any part has a sublabel + 1.3 × the figure lines + 1.2 tall. The parts band is the parts' widths + 1.2 between neighbours.
@@ -175,7 +175,7 @@ References follow 3.6 otherwise. `figures`, `evaluate` and `decide` may name obj
 - **The ghost column**, when there is a ghost, is 1.2 + the width of its widest ghost wide, and the heights of its ghosts + 1.2 between them tall, each ghost sized as SPEC 3.11 says, its texts measured with Text.
 - **The picture** is the card + the ghost column + 16.6 when a step has a callout + 6.2 wide, and the taller of the card and the ghost column + 6.0 + T tall, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720. In a composition or an inside, section 15 says what is left out.
 
-The estimate is compared with the size budget as SPEC 3.9 says. The two examples:
+The estimate is never smaller than the picture the layout draws when it measures text with the estimating measure of the runtime, which sets a semibold label wider than these constants do: it is the larger, in width and in height, of the two. It is compared with the size budget as SPEC 3.9 says. The two examples:
 
 | Example | Parts | Card | Ghost column | Callout margin | W | H |
 |---|---|---|---|---|---|---|
@@ -202,7 +202,7 @@ In the order of actions with the same start these kinds come between `token` and
 
 **What each action draws.**
 
-- `figure:x`: the new text cross-fades in linearly. When x is changed (section 6), its struck old text fades in over the first 300 ms and stays until the step ends. Where x is shown in an evaluated row, that row's text cross-fades with it.
+- `figure:x`: the new text cross-fades in linearly. When x is changed (section 6), its struck old text fades in during the second half of the action, once the old text has faded below half, over 300 ms (100 ms with reduced motion), and stays until the step ends. Where x is shown in an evaluated row, that row's text cross-fades with it.
 - `evaluate:r` with `true` on a rule that was not evaluated: the evaluated row fades in linearly. With `null` on an evaluated rule, it fades out.
 - `decide:d`: the box's content cross-fades linearly from the old outcome, or `?`, to the new one.
 - An entry that changes nothing draws nothing, but it is still an action. An action on an object that is not drawn draws nothing; the object appears later as it is at that step.
@@ -215,7 +215,7 @@ None.
 
 ### 9.4 What leaves, repeats, loops, other modes
 
-- **What leaves.** When step N+1 starts, the struck old texts of step N fade out from 0 over 300 ms, with the momentary fields of 3.8.
+- **What leaves.** When step N+1 starts, the struck old texts of step N fade out from full opacity to 0 over 300 ms, with the momentary fields of 3.8; a figure that changes again in step N+1 shows the new struck text in their place.
 - **Repeats** and **loops**: none.
 - **Without animation and with reduced motion** the common rules of 3.8 apply. With reduced motion every action of this template is a 200 ms cross-fade at its start.
 
@@ -298,7 +298,7 @@ A number the author gave is written in its shortest form; a string as written. T
 | Decision | A body. Its label small in the middle tone at the top; the outcome's label in ink, semibold; its sublabel under it in the middle tone; `?` in the middle tone without an outcome |
 | Ghost, `example` chip | SPEC section 13 |
 
-Fonts: labels and captions in the system UI font; figures and readout values in the monospace font; the rule at the math size of formula section 8.
+Fonts: labels in the system UI font at the label size, 13 px: the labels of the whole, the parts, the readouts, the decision and the ghosts, and the rule's caption, so that SPEC 13 holds them to 11 px or more; the captions of the figure lines at 12 px as sublabels, which SPEC 13 holds to 10 px; figures in the monospace font at 12 px, readout values at 13 px; the rule at the math size of formula section 8.
 
 ## 14. Validation (SPEC 3.10 point 12)
 
@@ -407,4 +407,4 @@ T0 = 0. `calls.price`, `calls.value` and `total` are drawn at steps 3 and 4 with
 | `figure:calls.value` | calls.value | 0 | 800 | 800 |
 | `figure:total` | total | 0 | 800 | 800 |
 
-`minMs` = 800. The struck old texts fade in from 0 to 300 and fade out from 0 to 300 of step 5.
+`minMs` = 800. The struck old texts fade in from 400 to 700 and fade out from 0 to 300 of step 5.

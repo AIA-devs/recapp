@@ -30,7 +30,7 @@ export function computeAnFrame(model: AnModel, machine: AnMachine, step: number,
     t,
     motion,
     objects: machine.objectFrames(step, t, timeline, motion, () => 1),
-    paint: paintAnatomy(model, prev, cur, timeline, t, motion),
+    paint: paintAnatomy(model, prev, cur, timeline, t, motion, step >= 1 ? machine.state(step - 2) : null),
   };
 }
 

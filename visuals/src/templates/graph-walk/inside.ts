@@ -30,6 +30,7 @@ export type InsidePaint = { template: "anatomy"; paint: AnPaint } | { template: 
 
 export interface PaintAt {
   step: number;
+  before: GwState | null;
   prev: GwState;
   cur: GwState;
   timeline: StepTimeline;

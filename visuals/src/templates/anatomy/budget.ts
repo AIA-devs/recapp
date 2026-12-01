@@ -1,6 +1,7 @@
 import type { SizeEstimate } from "../../core/template.js";
 import { AnFacts } from "./facts.js";
-import { ESTIMATE_METRICS } from "./metrics.js";
+import { estimateMeasure } from "../../render/measure.js";
+import { ESTIMATE_METRICS, realMetrics } from "./metrics.js";
 import { AnModel } from "./model.js";
 import { skeletonOf, U, type Skeleton } from "./sizes.js";
 import { AnInstance } from "./state.js";
@@ -13,9 +14,15 @@ function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+export function estimatedSkeleton(instance: AnInstance, facts: AnFacts): Skeleton {
+  const sk = skeletonOf(instance, facts, ESTIMATE_METRICS);
+  const drawn = skeletonOf(instance, facts, realMetrics(estimateMeasure)).picture;
+  return { ...sk, picture: { w: Math.max(sk.picture.w, drawn.w), h: Math.max(sk.picture.h, drawn.h) } };
+}
+
 export function insideEstimate(content: AnContent, steps: readonly AnStep[]): Skeleton {
   const model = new AnModel(content);
-  return skeletonOf(new AnInstance(model, steps), new AnFacts(model, steps), ESTIMATE_METRICS);
+  return estimatedSkeleton(new AnInstance(model, steps), new AnFacts(model, steps));
 }
 
 export function titleBand(titles: readonly string[], illustrative: boolean): number {

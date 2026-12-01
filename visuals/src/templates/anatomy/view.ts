@@ -99,8 +99,7 @@ export class AnView implements SceneView<AnFrame> {
     const model = this.engine.model;
     const object = model.get(id);
     if (!object) return null;
-    if (object.kind === "figure") return model.parts.length > 1 && model.parts[0] === object.part ? "left" : "right";
-    return object.kind === "whole" || object.kind === "rule" || object.kind === "decision" ? "right" : null;
+    return object.kind === "whole" || object.kind === "figure" || object.kind === "rule" || object.kind === "decision" ? "right" : null;
   }
 
   destroy(): void {

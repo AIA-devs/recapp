@@ -97,7 +97,7 @@ export function anatomyFacts(model: AnModel, instance: AnInstance, id: string, c
     case "part": {
       const def = model.partDefs.get(id);
       const [amount, price, value] = model.figureIds(id) as [string, string, string];
-      const caption = (name: "amount" | "price" | "value", figure: string) => `${model.caption(name)} ${shown(text(figure))}`;
+      const caption = (name: "amount" | "price" | "value", figure: string) => (text(figure) === null ? `no ${model.caption(name)}` : `${model.caption(name)} ${shown(text(figure))}`);
       return {
         type: "part",
         noun: TYPE_WORDS.part,
@@ -116,7 +116,7 @@ export function anatomyFacts(model: AnModel, instance: AnInstance, id: string, c
         type: "figure",
         noun: TYPE_WORDS.figure,
         extra: { part: object.part, field: object.field, value, ...(previous !== null ? { previous } : {}) },
-        inline: [`Shows ${shown(value)}`],
+        inline: [shown(value)],
         sentences: previous !== null ? [`Before this step: ${previous}`] : [],
         relations: relations(model, ctx, label, [object.part], "figure-of"),
       };

@@ -36,7 +36,7 @@ describe("anatomy: payload and text (section 10)", () => {
 
   it("a part without a figure text says no text for it through its captions", () => {
     const scene = edited(poolScene(), (s) => (((s["parts"] as Json[])[0] as Json)["price"] = undefined));
-    expect(described(scene, "a", 0).element.text).toContain("price —");
+    expect(described(scene, "a", 0).element.text).toContain("no price");
   });
 
   it("a figure: its label is the part's label and the caption, its text, and the old text when it changed", () => {

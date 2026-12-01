@@ -112,10 +112,11 @@ describe("anatomy: a figure that changes shows its old text for the step", () =>
     expect(paint.texts.get("total")?.struck?.text).toBe("$480,124.40");
   });
 
-  it("the struck text fades in over the first 300 ms and the new text cross-fades over 800", () => {
+  it("the struck text fades in over 300 ms from the middle of the action, and the new text cross-fades over 800", () => {
     expect(frameAt(4, 0).paint.texts.get("total")?.struck?.opacity).toBe(0);
-    expect(frameAt(4, 150).paint.texts.get("total")?.struck?.opacity).toBeCloseTo(0.5, 5);
-    expect(frameAt(4, 400).paint.texts.get("total")?.struck?.opacity).toBe(1);
+    expect(frameAt(4, 400).paint.texts.get("total")?.struck?.opacity).toBe(0);
+    expect(frameAt(4, 550).paint.texts.get("total")?.struck?.opacity).toBeCloseTo(0.5, 5);
+    expect(frameAt(4, 700).paint.texts.get("total")?.struck?.opacity).toBe(1);
     expect(frameAt(4, 400).paint.texts.get("total")?.text.p).toBeCloseTo(clamp01(400 / 800), 5);
     expect(frameAt(4, 800).paint.texts.get("total")?.text.p).toBe(1);
   });
@@ -126,6 +127,25 @@ describe("anatomy: a figure that changes shows its old text for the step", () =>
     expect(engine.leaving(4, 0, "full").paint.texts.get("total")?.struck?.opacity).toBe(1);
     expect(engine.leaving(4, 150, "full").paint.texts.get("total")?.struck?.opacity).toBeCloseTo(0.5, 5);
     expect(engine.leaving(4, 300, "full").paint.texts.get("total")?.struck).toBeNull();
+  });
+
+  it("the old texts of step 4 are still drawn at the start of step 5 and fade out over 300 ms", () => {
+    const early = frameAt(5, 100).paint.texts.get("total")?.struck;
+    expect(early?.text).toBe("$480,124.40");
+    expect(early?.opacity).toBeCloseTo(2 / 3, 5);
+    expect(frameAt(5, 300).paint.texts.get("total")?.struck).toBeNull();
+  });
+
+  it("a figure returned to no text with null is changed to the dash, and the estimate reserves its old text beside it", () => {
+    const scene = edited(poolScene(), (s) => {
+      delete ((s["parts"] as Json[])[1] as Json)["price"];
+      (((s["steps"] as Json[])[1] as Json)["figures"] = { "b.price": "$5" });
+      (((s["steps"] as Json[])[2] as Json)["figures"] = { "b.price": null });
+    });
+    const engine = engineOf(scene);
+    expect(engine.instance.changes("b.price")).toEqual([["$5", "—"]]);
+    const timeline = schedule(engine.seeds(2), { kinds: engine.kinds });
+    expect(engine.frame(2, 800, timeline, "full").paint.texts.get("b.price")?.struck?.text).toBe("$5");
   });
 
   it("a figure that is not drawn at the step before is not changed", () => {

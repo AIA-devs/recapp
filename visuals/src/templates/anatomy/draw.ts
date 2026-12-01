@@ -3,7 +3,7 @@ import type { ObjectFrame } from "../../core/object-frames.js";
 import { MARKS, STATUSES, type Mark, type Status } from "../../core/schema.js";
 import type { Cover, Rect, ViewEnv } from "../../core/template.js";
 import type { Point } from "../../layout/geometry.js";
-import { baselineOffset } from "../../render/fonts.js";
+import { baselineOffset, type TextStyle } from "../../render/fonts.js";
 import { BadgeSlot, dimOpacity, GLYPH_HALF, GlyphSlot, pair, rectPath, RingSet, weight } from "../../render/facts.js";
 import { markGlyph, statusGlyph } from "../../render/glyphs.js";
 import { make, round, setAttr, setOpacity, setText } from "../../render/svg.js";
@@ -13,6 +13,7 @@ import type { MathItem, MathRow } from "./math.js";
 import { L, STYLE } from "./metrics.js";
 import type { AnModel } from "./model.js";
 import { RADIUS, type AnLayout, type FigureLine, type PartBox, type ReadoutBox } from "./layout.js";
+import { U } from "./sizes.js";
 import type { AnPaint, FigureFrame } from "./state.js";
 
 export interface DrawInput {
@@ -82,7 +83,7 @@ class Outlines {
 class TweenText {
   private readonly blocks: TextBlock[];
 
-  constructor(doc: Document, parent: Element, cls: string, private readonly font: typeof STYLE.label | typeof STYLE.figure | typeof STYLE.sublabel | typeof STYLE.caption | typeof STYLE.readoutValue | typeof STYLE.outcome | typeof STYLE.readoutLabel | typeof STYLE.decisionLabel, env: ViewEnv, private readonly width = WIDE) {
+  constructor(doc: Document, parent: Element, cls: string, private readonly font: TextStyle, env: ViewEnv, private readonly width = WIDE) {
     this.blocks = [0, 1].map(() => new TextBlock(doc, parent, cls, font, env.measure));
   }
 
@@ -305,6 +306,8 @@ class PartDraw {
 class ReadoutDraw {
   readonly root: SVGGElement;
   private readonly rings: RingSet;
+  private readonly fill: SVGPathElement;
+  private readonly hatch: SVGPathElement;
   private readonly outlines: Outlines;
   private readonly labels: TweenText;
   private readonly values: TweenText;
@@ -315,12 +318,13 @@ class ReadoutDraw {
   private readonly badge: BadgeSlot;
   private shown = 0;
 
-  constructor(doc: Document, parent: Element, readonly box: ReadoutBox, glyph: string | null, private readonly env: ViewEnv) {
+  constructor(doc: Document, parent: Element, readonly box: ReadoutBox, glyph: string | null, hatchFill: string, private readonly env: ViewEnv) {
     const r = box.rect;
     const d = rectPath(r.x, r.y, r.width, r.height, RADIUS.body);
     this.root = make(doc, "g", { class: "rv-an-readout", "data-id": box.id }, parent);
     this.rings = new RingSet(doc, make(doc, "g", {}, this.root));
-    make(doc, "path", { class: "rv-body", d }, this.root);
+    this.fill = make(doc, "path", { class: "rv-body", d }, this.root);
+    this.hatch = make(doc, "path", { class: "rv-hatch-fill", d, fill: hatchFill }, this.root);
     this.outlines = new Outlines(doc, this.root, d);
     this.labels = new TweenText(doc, this.root, "rv-an-readout-label", STYLE.readoutLabel, env);
     this.values = new TweenText(doc, this.root, "rv-an-readout-value", STYLE.readoutValue, env);
@@ -345,6 +349,8 @@ class ReadoutDraw {
     const r = this.box.rect;
     const off = weight(f.status, "off");
     const removed = weight(f.mark, "removed");
+    setOpacity(this.fill, 1 - off);
+    setOpacity(this.hatch, weight(f.status, "error"));
     this.outlines.draw(f);
     this.labels.draw(f.label, r.x + L * 1.2, this.box.labelY, "start", 1, removed, mixInk(off));
     const text = paint?.text ?? steady<string | null>(null);
@@ -429,15 +435,18 @@ class GhostDraw {
   private readonly rings: RingSet;
   private readonly labels: TweenText;
   private readonly subs: TweenText;
+  private readonly top: number;
 
   constructor(doc: Document, parent: Element, readonly rect: Rect, id: string, env: ViewEnv) {
     this.root = make(doc, "g", { class: "rv-an-ghost", "data-id": id }, parent);
     this.rings = new RingSet(doc, make(doc, "g", {}, this.root));
     make(doc, "rect", { class: "rv-an-ghost-box", x: rect.x, y: rect.y, width: rect.width, height: rect.height, rx: RADIUS.ghost }, this.root);
     const word = new TextBlock(doc, this.root, "rv-an-ghost-word", STYLE.ghostWord, env.measure);
-    word.set("otherwise", { x: rect.x + rect.width / 2, y: rect.y + 5, anchor: "middle", width: rect.width, line: STYLE.ghostWord.line });
-    this.labels = new TweenText(doc, this.root, "rv-an-ghost-label", STYLE.sublabel, env, rect.width - 8);
-    this.subs = new TweenText(doc, this.root, "rv-an-ghost-label", STYLE.sublabel, env, rect.width - 8);
+    const lines = Math.round((rect.height - 2.4 * L) / (U.line * L));
+    this.top = rect.y + (rect.height - STYLE.ghostWord.line - STYLE.ghost.line * (lines - 1)) / 2;
+    word.set("otherwise", { x: rect.x + rect.width / 2, y: this.top, anchor: "middle", width: rect.width, line: STYLE.ghostWord.line });
+    this.labels = new TweenText(doc, this.root, "rv-an-ghost-label", STYLE.ghost, env, rect.width - 8);
+    this.subs = new TweenText(doc, this.root, "rv-an-ghost-label", STYLE.ghost, env, rect.width - 8);
   }
 
   draw(f: ObjectFrame | undefined): void {
@@ -446,8 +455,8 @@ class GhostDraw {
     if (!f || opacity <= 0) return;
     const r = this.rect;
     const cx = r.x + r.width / 2;
-    this.labels.draw(f.label, cx, r.y + 5 + STYLE.ghostWord.line, "middle");
-    this.subs.draw(f.sublabel, cx, r.y + 5 + STYLE.ghostWord.line + STYLE.ghost.line, "middle");
+    this.labels.draw(f.label, cx, this.top + STYLE.ghostWord.line, "middle");
+    this.subs.draw(f.sublabel, cx, this.top + STYLE.ghostWord.line + STYLE.ghost.line, "middle");
     this.rings.draw(f.pulses, (grow) => ({ d: rectPath(r.x - grow, r.y - grow, r.width + 2 * grow, r.height + 2 * grow, RADIUS.ghost + grow) }));
   }
 }
@@ -496,7 +505,7 @@ class RowDraw {
     let box: SVGRectElement | null = null;
     if (item.result) box = make(doc, "rect", { class: "rv-an-result-box", x: x - 0.4 * L, y: o.y + (item.y - 1.1) * L, width: item.w * L + 0.8 * L, height: 2.2 * L, rx: 6 }, this.root);
     for (let i = 0; i < count; i++) {
-      const centred = item.result || dynamic;
+      const centred = item.result;
       const el = make(doc, "text", { class: `rv-an-${item.style === "mathItalic" ? "math-i" : item.style === "script" ? "script" : item.style === "scriptItalic" ? "script-i" : item.style === "mathResult" ? "math-result" : "math"}`, x: centred ? x + (item.w * L) / 2 : x, y, "text-anchor": centred ? "middle" : "start" }, this.root);
       if (!dynamic) setText(el, item.text);
       elements.push(el);
@@ -523,6 +532,8 @@ class RowDraw {
 
 class RuleDraw {
   readonly root: SVGGElement;
+  private readonly under: SVGGElement;
+  private readonly over: SVGGElement;
   private readonly rings: RingSet;
   private readonly caption: TweenText | null;
   private readonly symbolic: RowDraw;
@@ -530,23 +541,25 @@ class RuleDraw {
   private readonly bar: SVGRectElement | null;
   private readonly mark: GlyphSlot<Mark>;
   private readonly badge: BadgeSlot;
-  private readonly terms = new Map<string, { rect: Rect; outlines: Outlines; mark: GlyphSlot<Mark>; rings: RingSet }>();
+  private readonly terms = new Map<string, { group: SVGGElement; rect: Rect; outlines: Outlines; mark: GlyphSlot<Mark>; rings: RingSet }>();
   private shown = 0;
 
   constructor(doc: Document, parent: Element, private readonly layout: AnLayout, private readonly model: AnModel, env: ViewEnv) {
     const rule = layout.rule as NonNullable<AnLayout["rule"]>;
     this.root = make(doc, "g", { class: "rv-an-rule", "data-id": model.ruleId ?? "" }, parent);
-    this.rings = new RingSet(doc, make(doc, "g", {}, this.root));
+    this.under = make(doc, "g", {}, this.root);
+    this.rings = new RingSet(doc, make(doc, "g", {}, this.under));
     this.caption = rule.caption ? new TweenText(doc, this.root, "rv-an-rule-caption", STYLE.rule, env) : null;
-    this.bar = rule.bar ? make(doc, "rect", { class: "rv-an-rule-bar", x: rule.bar.x, y: rule.bar.y, width: rule.bar.width, height: rule.bar.height, rx: 2 }, this.root) : null;
+    this.bar = rule.bar ? make(doc, "rect", { class: "rv-an-rule-bar", x: rule.bar.x, y: rule.bar.y, width: rule.bar.width, height: rule.bar.height, rx: 2 }, this.under) : null;
     this.symbolic = new RowDraw(doc, this.root, rule.symbolic.row, rule.symbolic.origin, "rv-an-row");
     this.evaluated = rule.evaluated ? new RowDraw(doc, this.root, rule.evaluated.row, rule.evaluated.origin, "rv-an-row rv-an-evaluated") : null;
-    this.mark = markSlot(doc, this.root);
-    this.badge = new BadgeSlot(doc, this.root, env);
+    this.over = make(doc, "g", {}, this.root);
+    this.mark = markSlot(doc, this.over);
+    this.badge = new BadgeSlot(doc, this.over, env);
     for (const [id, rect] of layout.terms) {
       const group = make(doc, "g", { class: "rv-an-term", "data-id": id }, this.root);
       const d = rectPath(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4, RADIUS.term);
-      this.terms.set(id, { rect, outlines: new Outlines(doc, group, d, "rv-an-mark"), mark: markSlot(doc, group), rings: new RingSet(doc, group) });
+      this.terms.set(id, { group, rect, outlines: new Outlines(doc, group, d, "rv-an-mark"), mark: markSlot(doc, group), rings: new RingSet(doc, group) });
     }
   }
 
@@ -563,6 +576,8 @@ class RuleDraw {
     setOpacity(this.root, f ? f.visible : 1);
     if (!f || f.visible <= 0) return;
     const ruleOpacity = dimOpacity(f);
+    setOpacity(this.under, ruleOpacity);
+    setOpacity(this.over, ruleOpacity);
     if (this.caption && rule.caption) this.caption.draw(f.label, rule.caption.x, rule.caption.y, "start", ruleOpacity, weight(f.mark, "removed"), null, this.model.rule?.label ?? null);
     if (this.bar) {
       setOpacity(this.bar, weight(f.mark, "added") + weight(f.mark, "changed") + weight(f.mark, "removed") > 0 ? 1 : 0);
@@ -582,6 +597,7 @@ class RuleDraw {
     for (const [id, term] of this.terms) {
       const own = input.objects.get(id);
       if (!own) continue;
+      setOpacity(term.group, own.visible * dimOpacity(own));
       term.outlines.draw(own);
       term.mark.draw(own.mark, { x: term.rect.x - 2, y: term.rect.y + term.rect.height + 2, scale: 0.55 }, 0);
       term.rings.draw(own.pulses, (grow) => ({ d: rectPath(term.rect.x - 2 - grow / 2, term.rect.y - 2 - grow / 2, term.rect.width + 4 + grow, term.rect.height + 4 + grow, RADIUS.term + grow / 2) }));
@@ -620,7 +636,7 @@ export class AnatomyDraw {
     this.rule = layout.rule ? new RuleDraw(doc, this.root, layout, model, env) : null;
     for (const [id, box] of layout.readouts) {
       const threshold = id === model.thresholdId;
-      this.readouts.set(id, new ReadoutDraw(doc, this.root, box, threshold ? OP_GLYPH[model.threshold?.op ?? ">="] : null, env));
+      this.readouts.set(id, new ReadoutDraw(doc, this.root, box, threshold ? OP_GLYPH[model.threshold?.op ?? ">="] : null, hatchFill, env));
     }
     this.decision = layout.decision ? new DecisionDraw(doc, this.root, layout.decision.rect, layout.decision, model, hatchFill, env) : null;
     for (const [id, rect] of layout.ghosts) this.ghosts.set(id, new GhostDraw(doc, this.root, rect, id, env));

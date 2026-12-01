@@ -226,7 +226,7 @@ export function computeGwFrame(model: GwModel, machine: GwMachine, step: number,
   }
 
   const insides = new Map<string, InsidePaint>();
-  for (const [holder, inside] of model.insides) insides.set(holder, inside.paint({ step, prev, cur, timeline, t, motion }));
+  for (const [holder, inside] of model.insides) insides.set(holder, inside.paint({ step, before: step >= 1 ? machine.state(step - 2) : null, prev, cur, timeline, t, motion }));
   let busy = false;
   for (const [id, object] of cur.objects) if (object.status === "busy" && cur.drawn.has(id)) busy = true;
   return { common: machine.commonFrame(step, t, timeline, motion), loops: motion === "full" && (cur.pulse.length > 0 || busy), step, t, motion, objects, fills, taint, tabs, values, failures, chips, hops, open, insides };

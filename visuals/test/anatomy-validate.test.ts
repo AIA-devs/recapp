@@ -124,7 +124,7 @@ describe("anatomy: steps (section 14)", () => {
     has(errorsOf(withStep(1, { figures: { "b.cost": "1" } })), /No figure or readout with id "b\.cost"\./);
     has(errorsOf(withStep(1, { figures: { b: "1" } })), /"b" is a part\. "figures" takes figure ids and readout ids\./);
     has(errorsOf(withStep(1, { figures: { rule: "1" } })), /"rule" is a rule/);
-    has(errorsOf(withStep(1, { figures: { "b.price": "" } })), /has an empty/);
+    has(errorsOf(withStep(1, { figures: { "b.price": "" } })), /gives "b\.price" an empty text/);
     has(errorsOf(withStep(1, { figures: { "b.price": "x".repeat(21) } })), /limit is 20/);
     expect(result(withStep(1, { figures: { "b.price": "$1", total: 5, floor: "$60" } })).errors).toEqual([]);
   });
