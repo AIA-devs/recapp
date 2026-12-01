@@ -85,8 +85,16 @@ async function busy(found: Health): Promise<boolean> {
   }
 }
 
-async function stopAndWait(): Promise<boolean> {
-  await fetch(localUrl("/api/shutdown"), { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
+type Stopping = "stopped" | "busy" | "stuck";
+
+/** Asks the RECAPP process to stop unless it is busy, which it checks itself, and waits until it is gone. */
+async function stopIfIdle(): Promise<Stopping> {
+  const asked = await fetch(localUrl("/api/shutdown"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ifIdle: true }) }).catch(() => null);
+  if (asked?.status === 409) return "busy";
+  return (await waitUntilStopped()) ? "stopped" : "stuck";
+}
+
+async function waitUntilStopped(): Promise<boolean> {
   const deadline = Date.now() + STOP_WAIT_MS;
   while (Date.now() < deadline) {
     if (!(await healthy())) return true;
@@ -101,7 +109,7 @@ type Replacement = "current" | "busy" | "stuck" | "stopped";
 async function replaceOlder(found: Health): Promise<Replacement> {
   if (!isOlderBuild(found, ROOT_DIR, buildId())) return "current";
   if (await busy(found)) return "busy";
-  return (await stopAndWait()) ? "stopped" : "stuck";
+  return stopIfIdle();
 }
 
 async function ensureProcess(): Promise<void> {

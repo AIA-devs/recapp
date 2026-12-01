@@ -112,9 +112,14 @@ interface FakeRecapp {
   shutdowns: () => number;
 }
 
-async function fakeRecapp(health: Health): Promise<FakeRecapp> {
+async function fakeRecapp(health: Health, refuseStop = false): Promise<FakeRecapp> {
   let shutdowns = 0;
   const server = createServer((req, res) => {
+    if (req.url === "/api/shutdown" && refuseStop) {
+      res.writeHead(409, { "content-type": "application/json" });
+      res.end('{"error":"busy"}');
+      return;
+    }
     if (req.url === "/api/health") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(health));
@@ -270,4 +275,14 @@ test("recapp start keeps a busy RECAPP process of an older build and says so", a
   assert.equal(code, 0, out);
   assert.match(out, /older build, and it is busy/);
   assert.doesNotMatch(out, /skill .* is updated now/, "no skill was installed, so none is updated");
+});
+
+test("recapp update keeps a RECAPP process that became busy before the stop request reached it", async () => {
+  const fake = await fakeRecapp({ name: "recapp", pid: 4245, root: ROOT_DIR, build: "old-build", busy: false }, true);
+  const { env } = await setting(fake.port);
+  const { code, out } = await afterBuild(env);
+  fake.server.close();
+  assert.equal(code, 0, out);
+  assert.equal(fake.shutdowns(), 0);
+  assert.match(out, /keeps running the old version/);
 });

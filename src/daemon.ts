@@ -243,6 +243,9 @@ export async function serve(): Promise<void> {
 
     if (method === "POST" && path === "/api/shutdown") {
       requireLocal(req, access);
+      const asked = await readJson(req).catch(() => null);
+      const onlyIdle = typeof asked === "object" && asked !== null && (asked as { ifIdle?: unknown }).ifIdle === true;
+      if (onlyIdle && (preparing.size > 0 || changes.service.busy())) return sendJson(res, 409, { error: "RECAPP is busy preparing a recap or applying changes" });
       sendJson(res, 200, { ok: true });
       const agent = String(req.headers["user-agent"] ?? "").slice(0, 80);
       setImmediate(() => void shutdown(`asked by a request from ${req.socket.remoteAddress ?? "an unknown address"}${agent ? ` (${agent})` : ""}`));
