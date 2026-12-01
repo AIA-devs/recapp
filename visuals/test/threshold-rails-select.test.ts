@@ -21,7 +21,7 @@ describe("threshold-rails: payload and text (section 10)", () => {
       { role: "after", id: "n1", label: "N+1" },
       { role: "judged-against", id: "stay", label: "stay" },
     ]);
-    expect(element.text).toContain('1. Iteration "N+2" (id n2). 72 k$, judged against rail "stay" (≥ 50 k$): meets it. Standing after it: source.');
+    expect(element.text).toContain('1. Iteration "N+2" (id n2), 72 k$, judged against rail "stay" (≥ 50 k$): meets it. Standing after it: source.');
     expect(element.text).toContain("   After: N+1.");
   });
 
@@ -34,7 +34,7 @@ describe("threshold-rails: payload and text (section 10)", () => {
   it("a failed iteration: the error and whether the standing was reset or kept", () => {
     const reset = described(example(PRICE), "n1", 3);
     expect(reset.item).toMatchObject({ value: null, failed: "read failed", unit: "k$", applied: null, meets: null, standing: "out", carried: "reset" });
-    expect(reset.element.text).toContain('1. Iteration "N+1" (id n1). failed, "read failed". The standing was reset: not a source.');
+    expect(reset.element.text).toContain('1. Iteration "N+1" (id n1), failed, "read failed". The standing was reset: not a source.');
     const kept = described(example(PRICE), "n1", 5);
     expect(kept.item).toMatchObject({ standing: "in", carried: "kept" });
     expect(kept.element.text).toContain('failed, "read failed". The standing was kept: source.');

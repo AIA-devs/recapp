@@ -16,16 +16,16 @@ const L = LABEL_PX;
 export const TR_TEXT = {
   tick: { size: 11.5, weight: 400, family: "mono", line: 15 },
   value: { size: 12, weight: 500, family: "mono", line: 16 },
-  axisLabel: { size: 12.5, weight: 500, family: "sans", line: 17 },
+  axisLabel: { size: 13, weight: 500, family: "sans", line: 17 },
   standing: { size: 12, weight: 500, family: "sans", line: 16 },
   standingWord: { size: 12, weight: 400, family: "sans", line: 16 },
-  rail: { size: 12, weight: 500, family: "sans", line: 16 },
-  yLabel: { size: 12.5, weight: 500, family: "sans", line: 17 },
-  xLabel: { size: 12.5, weight: 400, family: "sans", line: 17 },
+  rail: { size: 13, weight: 500, family: "sans", line: 16 },
+  yLabel: { size: 13, weight: 500, family: "sans", line: 17 },
+  xLabel: { size: 13, weight: 400, family: "sans", line: 17 },
   error: { size: 12, weight: 400, family: "sans", line: 16 },
   carried: { size: 11.5, weight: 400, family: "sans", line: 15 },
-  ghost: { size: 12, weight: 400, family: "sans", line: 16, italic: true },
-  ghostWord: { size: 10.5, weight: 400, family: "sans", line: 14 },
+  ghost: { size: 13, weight: 400, family: "sans", line: 16, italic: true },
+  ghostWord: { size: 11.5, weight: 400, family: "sans", line: 14 },
 } as const satisfies Record<string, TextStyle>;
 
 export const BOX = {
@@ -149,7 +149,7 @@ function labelSide(area: Rect, lines: readonly number[], points: readonly Place[
   const here = points[i] as Place;
   const height = TR_TEXT.value.line;
   const spots: [Side, Rect][] = [];
-  for (const far of [0, 8]) {
+  for (const far of [0, 8, 16, 24]) {
     const near = BOX.valueGap + far;
     const slant = 6 + far;
     spots.push(
@@ -170,7 +170,7 @@ function labelSide(area: Rect, lines: readonly number[], points: readonly Place[
     if (rect.x < area.x || rect.x + rect.width > area.x + area.width) sum += 100;
     sum += 100 * placed.filter((other) => overlapping(other, rect)).length;
     sum += 20 * markers.filter((marker) => overlapping(marker, rect)).length;
-    sum += 10 * lines.filter((y) => nearLine(rect, y)).length;
+    sum += 40 * lines.filter((y) => nearLine(rect, y)).length;
     const guard = { x: rect.x - 5, y: rect.y - 5, width: rect.width + 10, height: rect.height + 10 };
     for (let k = 0; k + 1 < points.length; k++) {
       const a = points[k] as Place;
@@ -243,7 +243,9 @@ export function computeTrLayout(model: TrModel, measure: Measure, axis: Axis): T
   const ghostWidth = model.ghosts.map((ghost) => BOX.ghostPad + Math.max(widest(model.variants(ghost.id, "label"), TR_TEXT.ghost, fixed), widest(model.variants(ghost.id, "sublabel"), TR_TEXT.ghost, fixed), fixed.width("otherwise", TR_TEXT.ghostWord)));
   const centreOf = (index: number) => areaX + (index + 0.5) * columnWidth;
   const ghostIndex = model.ghosts.map((ghost) => Math.max(0, model.positionOf(ghost.of)));
-  const ghostLines = assignLines(model.ghosts.map((_, k) => ({ left: centreOf(ghostIndex[k] as number) - (ghostWidth[k] as number) / 2, right: centreOf(ghostIndex[k] as number) + (ghostWidth[k] as number) / 2 })));
+  const baseWidth = pad + tickColumn + areaWidth + railColumn + pad;
+  const ghostX = model.ghosts.map((_, k) => Math.max(pad, Math.min(baseWidth - pad - (ghostWidth[k] as number), centreOf(ghostIndex[k] as number) - (ghostWidth[k] as number) / 2)));
+  const ghostLines = assignLines(model.ghosts.map((_, k) => ({ left: ghostX[k] as number, right: (ghostX[k] as number) + (ghostWidth[k] as number) })));
   const lineCount = ghostLines.length === 0 ? 0 : Math.max(...ghostLines) + 1;
   const ghostHeight = (k: number) => BOX.textLine * (ghostSub[k] ? 3 : 2) + BOX.ghostPad;
   const lineHeights = Array.from({ length: lineCount }, (_, line) => Math.max(...model.ghosts.flatMap((_, k) => (ghostLines[k] === line ? [ghostHeight(k)] : []))));
@@ -269,12 +271,16 @@ export function computeTrLayout(model: TrModel, measure: Measure, axis: Axis): T
   const xLabel = scene.x ? { x: areaX + areaWidth / 2, y: y + BOX.xRow / 2 } : null;
   if (scene.x) y += BOX.xRow;
   y += pad;
-  const baseWidth = pad + tickColumn + areaWidth + railColumn + pad;
   const railY = new Map(model.rails.map((rail) => [rail.id, valueY(area, axis, rail.value)] as const));
   const lines = [...railY.values(), valueY(area, axis, 0)];
   const places: Place[] = model.iterations.map((iteration, i) => ({ x: centreOf(i), y: iteration.value === undefined ? 0 : valueY(area, axis, iteration.value), value: iteration.value ?? null }));
   const columns = new Map<string, ColumnBox>();
-  const placedLabels: Rect[] = [];
+  const failedPlaces = model.iterations.map((iteration, i) => (iteration.failed === undefined ? null : failedPlace(area, lines, (errorLines[i] as string[]).length)));
+  const placedLabels: Rect[] = failedPlaces.flatMap((place, i) => {
+    if (!place) return [];
+    const wide = Math.max(BOX.glyph, widest(errorLines[i] as string[], TR_TEXT.error, measure), measure.width("standing reset", TR_TEXT.carried)) + 12;
+    return [{ x: centreOf(i) - wide / 2, y: place.rect.y, width: wide, height: place.rect.height }];
+  });
   const top = badgeRow ? badgeTop : area.y;
   model.iterations.forEach((iteration, i) => {
     const x = areaX + i * columnWidth;
@@ -287,8 +293,8 @@ export function computeTrLayout(model: TrModel, measure: Measure, axis: Axis): T
       value = { text, place: side.place, rect: side.rect };
     }
     let failed: ColumnBox["failed"] = null;
-    if (iteration.failed !== undefined) {
-      const place = failedPlace(area, lines, (errorLines[i] as string[]).length);
+    const place = failedPlaces[i];
+    if (place) {
       failed = { glyphY: place.glyphY, errorTop: place.errorTop, lines: errorLines[i] as string[], carriedTop: place.carriedTop, rect: { x: x + 2, y: place.rect.y, width: columnWidth - 4, height: place.rect.height } };
     }
     columns.set(iteration.id, {
@@ -322,7 +328,7 @@ export function computeTrLayout(model: TrModel, measure: Measure, axis: Axis): T
   let farRight = baseWidth;
   model.ghosts.forEach((ghost, k) => {
     const width = ghostWidth[k] as number;
-    const x = Math.max(pad, Math.min(baseWidth - pad - width, centreOf(ghostIndex[k] as number) - width / 2));
+    const x = ghostX[k] as number;
     farRight = Math.max(farRight, x + width + pad);
     ghosts.set(ghost.id, { id: ghost.id, rect: { x, y: lineTops[ghostLines[k] as number] as number, width, height: ghostHeight(k) }, line: ghostLines[k] as number, sub: ghostSub[k] as boolean, centre: centreOf(ghostIndex[k] as number) });
   });

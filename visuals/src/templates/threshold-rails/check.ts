@@ -87,6 +87,7 @@ function checkGhosts(model: TrModel, scene: TrScene, input: ThresholdRailsSceneI
       else seen.set(ghost.of, ghost.id);
     }
     warnLength(sink, [...path, "label"], ghost.label, GHOST_LABEL, "The label");
+    if (ghost.sublabel !== undefined) warnLength(sink, [...path, "sublabel"], ghost.sublabel, LIMITS.sublabel, "The sublabel");
     checkObjectFields(sink, path, { note: ghost.note, data: ghost.data });
   });
   if (scene.ghosts.length > TR_LIMITS.ghosts.recommended) sink.warn(["ghosts"], `${String(scene.ghosts.length)} ghosts; up to ${String(TR_LIMITS.ghosts.recommended)} read best.`, "Keep the one or two consequences the story needs.");

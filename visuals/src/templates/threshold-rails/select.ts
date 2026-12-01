@@ -60,15 +60,16 @@ function iterationFacts(model: TrModel, id: string, at: SelectionAt, state: TrSt
     standing: judgement.standing ? "in" : "out",
     carried: judgement.carried,
   };
+  const where: string[] = [];
   const lead: string[] = [];
   if (iteration.value !== undefined && judgement.applied !== null && judgement.meets !== null) {
-    lead.push(`${valueText(iteration.value, unit)}, judged against ${railPhrase(model, judgement.applied, at.state)}: ${judgement.meets ? "meets it" : "does not meet it"}`);
+    where.push(`${valueText(iteration.value, unit)}, judged against ${railPhrase(model, judgement.applied, at.state)}: ${judgement.meets ? "meets it" : "does not meet it"}`);
     lead.push(`Standing after it: ${standing}`);
   } else {
-    lead.push(`failed, ${quote(iteration.failed ?? "")}`);
+    where.push(`failed, ${quote(iteration.failed ?? "")}`);
     lead.push(`The standing was ${judgement.carried === "kept" ? "kept" : "reset"}: ${standing}`);
   }
-  return { type: "iteration", noun: "Iteration", ...definitionOf(model, id), extra, lead, told: ["judged-against"], relations };
+  return { type: "iteration", noun: "Iteration", ...definitionOf(model, id), extra, where, lead, told: ["judged-against"], relations };
 }
 
 function railFacts(model: TrModel, id: string, at: SelectionAt, state: TrState): ItemFacts | undefined {

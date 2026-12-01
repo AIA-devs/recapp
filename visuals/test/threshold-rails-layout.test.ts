@@ -243,13 +243,13 @@ describe("threshold-rails: no label meets a line, another label or the cursor (s
 
   it("random scenes: values that wander, rails apart, failures anywhere, higher or lower is better", () => {
     let seed = 7;
-    let faults = 0;
+    let links = 0;
     let labels = 0;
     const random = () => {
       seed = (seed * 1664525 + 1013904223) % 4294967296;
       return seed / 4294967296;
     };
-    for (let round = 0; round < 60; round++) {
+    for (let round = 0; round < 400; round++) {
       const n = 2 + Math.floor(random() * 9);
       const better = random() < 0.5 ? "higher" : "lower";
       const enter = Math.round(random() * 80) - 20;
@@ -273,11 +273,12 @@ describe("threshold-rails: no label meets a line, another label or the cursor (s
       const layout = layoutOf(scene);
       checks(`round ${String(round)}`, layout, new TrModel(parsed(scene)));
       const found = labelFaults(layout);
-      faults += found.faults.length;
+      expect(found.faults.filter((fault) => !fault.includes("the line from"))).toEqual([]);
+      links += found.faults.length;
       labels += found.labels;
     }
     expect(labels).toBeGreaterThan(200);
-    expect(faults / labels).toBeLessThan(0.03);
+    expect(links / labels).toBeLessThan(0.03);
   });
 });
 

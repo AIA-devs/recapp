@@ -26,7 +26,7 @@ export const TR_CSS = `
 .rv-root .rv-tr-error, .rv-root .rv-tr-error tspan { fill: var(--rv-text); ${font(TR_TEXT.error)} paint-order: stroke; stroke: var(--rv-surface); stroke-width: 3px; stroke-linejoin: round; }
 .rv-root .rv-tr-carried { fill: var(--rv-text-2); ${font(TR_TEXT.carried)} paint-order: stroke; stroke: var(--rv-surface); stroke-width: 3px; stroke-linejoin: round; }
 .rv-root .rv-tr-cell-out { fill: var(--rv-surface); stroke: var(--rv-mid); stroke-width: 1; }
-.rv-root .rv-tr-cell-in { fill: color-mix(in srgb, var(--rv-ink) 45%, var(--rv-paper)); stroke: color-mix(in srgb, var(--rv-ink) 45%, var(--rv-paper)); stroke-width: 1; }
+.rv-root .rv-tr-cell-in { fill: color-mix(in srgb, var(--rv-ink) 70%, var(--rv-paper)); stroke: color-mix(in srgb, var(--rv-ink) 70%, var(--rv-paper)); stroke-width: 1; }
 .rv-root .rv-tr-cell-out-word { fill: var(--rv-text-2); ${font(TR_TEXT.standing)} }
 .rv-root .rv-tr-cell-in-word { fill: var(--rv-paper); ${font(TR_TEXT.standing)} }
 .rv-root .rv-tr-label, .rv-root .rv-tr-label tspan { fill: var(--rv-text); ${font(TR_TEXT.axisLabel)} }

@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { estimateMeasure } from "../src/render/measure.js";
 import { estimateThresholdRailsSize, SPEC_MEASURE, trSizeInLabels } from "../src/templates/threshold-rails/budget.js";
-import { computeTrLayout, LABEL_PX, scaleAxis } from "../src/templates/threshold-rails/layout.js";
+import { computeTrLayout, LABEL_PX, scaleAxis, TR_TEXT } from "../src/templates/threshold-rails/layout.js";
+import { TR_CSS } from "../src/templates/threshold-rails/style.js";
 import { TrModel } from "../src/templates/threshold-rails/model.js";
 import { example, type Json } from "./helpers.js";
 import { edit, iterationsOf, parsed, warningsOf, withSteps } from "./threshold-rails-fixtures.js";
@@ -174,5 +175,28 @@ describe("threshold-rails: the estimate is a safe bound of what the layout draws
     const scene = parsed(example("threshold-rails-price-source"));
     expect(estimateThresholdRailsSize(scene)).toBe(estimateThresholdRailsSize(scene));
     expect(estimateThresholdRailsSize({ ...scene, iterations: [{ id: "a", label: "a", value: 0 }, { id: "b", label: "b", value: 0 }], rails: [{ id: "enter", role: "enter", label: "enter", value: 0 }] })).toBeNull();
+  });
+});
+
+describe("threshold-rails: what is drawn at the edge of the budget (section 13, SPEC 13)", () => {
+  const edge = 1208 / (103.8 * LABEL_PX);
+
+  it("labels keep 11 px and every other text 10 px", () => {
+    const labels = ["axisLabel", "yLabel", "xLabel", "rail", "ghost"];
+    for (const [name, style] of Object.entries(TR_TEXT)) expect(style.size * edge, name).toBeGreaterThanOrEqual(labels.includes(name) ? 11 : 10);
+  });
+
+  it("the word of an in cell keeps a contrast of 3 to 1 when dimmed to 72 %, in both themes", () => {
+    const share = Number(/\.rv-tr-cell-in \{ fill: color-mix\(in srgb, var\(--rv-ink\) (\d+)%/.exec(TR_CSS)?.[1]) / 100;
+    const luminance = (channel: number) => {
+      const c = channel / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    for (const [paper, ink] of [[0xff, 0x17], [0x11, 0xed]] as const) {
+      const fill = paper + (ink - paper) * share;
+      const dimmed = (grey: number) => paper + (grey - paper) * 0.72;
+      const [high, low] = [luminance(dimmed(paper)), luminance(dimmed(fill))].sort((a, b) => b - a) as [number, number];
+      expect((high + 0.05) / (low + 0.05)).toBeGreaterThanOrEqual(3);
+    }
   });
 });

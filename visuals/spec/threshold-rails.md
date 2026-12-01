@@ -153,17 +153,17 @@ References follow 3.6. `set` and `mark` may name an iteration that is not plotte
 - **Rails** run across the plot area at their value. A rail's label, right of the plot, reads its `label`, then `≥` (`≤` with `"lower"`), its value and the unit: `enter ≥ 100 k$`.
 - **The cursor** is a small accent triangle in the cursor row, under the axis label of the last plotted iteration; at `"start"` it stands left of the first column.
 - **Badges** of iterations sit in the badge row, at the top of their column.
-- **Ghosts** stand above the plot area, each centred on its iteration's column, on lines assigned as timeline section 7 assigns text lines ("Text lines never overlap"), ghost by ghost in `ghosts` order.
+- **Ghosts** stand above the plot area, each centred on its iteration's column and moved sideways as far as it needs to stay inside the picture, on lines assigned as timeline section 7 assigns text lines ("Text lines never overlap"), ghost by ghost in `ghosts` order, from the places where they stand once moved.
 - **Reserved from step −1:** every column, its value label, its error text, its badge, every rail and its label, every ghost line and the cursor row (3.7).
 - **Regions** for `camera`, `fit`, `point` and the selection rectangle: an iteration, its whole column from the badge row to its axis label; a rail, its line across the plot area and its label; a ghost, its outline.
 - **What never moves.** Columns, rails, labels and lines. Only the cursor moves.
 
 **Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size, with these constants: text measured as SPEC 3.9 says ("Text in an estimate"), Text(s) in the UI font and Mono(s) in the monospace font; a glyph 1.1; a text line 1.3; padding and gaps 1.2; the plot area 24 tall and at least 40 wide; the standing band 2.4; a callout margin 16.6. Labels, badges and texts count at their longest over all steps.
 
-- **C**, the width of a column, is the widest of: 4; Mono(the longest value as section 11 writes it) + 1.2; Text(the longest iteration label) + 1.2; Text(the longest badge of an iteration) + 1.2; Text(the longer standing word) + 1.2; and, when an iteration fails, Text(`standing reset`) + 1.2, which is 9.6. A `failed` text wraps within C.
+- **C**, the width of a column, is the widest of: 4; Mono(the longest value as section 11 writes it) + 1.2; Text(the longest iteration label) + 1.2; the wider of Text(the longest badge of an iteration) + 1.2 and the pill of that badge (SPEC section 13) + 0.3; Text(the longer standing word) + 1.2; and, when an iteration fails, Text(`standing reset`) + 1.2, which is 9.6. A `failed` text wraps within C.
 - **The plot area** is the wider of n × C, n the number of iterations, and 40.
 - **The value tick column** is the wider of Mono(the longest tick label, with the unit after the last) + 1.2 and Text(`standing`) + 1.2.
-- **The rail column** is 1.2 + Text(the longest rail text, `<label> ≥ <value> <unit>`) + 1.2.
+- **The rail column** is 1.2 + Text(the longest rail text, `<label> ≥ <value> <unit>`) + 1.2, and, when a rail has a badge, + 0.46 + the pill of its longest badge, for the widest rail with its badge.
 - **Ghost lines** are those that the rule of timeline section 7 gives with every ghost as wide as SPEC 3.11 sizes it, its texts measured with Text, centred on its column. Each line is 1.3 × 3 + 2.4 tall when a ghost has a sublabel, 1.3 × 2 + 2.4 otherwise, + 1.2.
 - **The width** is 1.2 + the value tick column + the plot area + the rail column + 1.2 + 16.6 when a step has a callout + 6.2.
 - **The height** is 1.2 + 1.3 for the y label + the ghost lines + 1.6 for the badge row when there is one + 24 + 1.2 + 2.4 + 1.3 for the axis labels + 1.1 for the cursor row + 1.3 when there is an x label + 1.2 + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says. A failed text that wraps into more lines than the plot area holds at 1.3 a line adds the difference. The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720.
@@ -243,8 +243,8 @@ In the order of actions with the same start these kinds come between `token` and
 
 **Text patterns** (3.10 point 10). Type words: `Iteration`, `Rail`, `Ghost`. Every selection adds one sentence after its first line, and after the sentence of `illustrative` when the scene has it: `Rule at this step: a value must be ≥ the enter rail (100 k$) to qualify and ≥ the stay rail (50 k$) to stay qualified; a failed iteration resets the standing.` With one rail drawn the part about the stay rail is left out; with `carry` the end reads `keeps the standing`; with `"lower"` the signs are `≤`. After the type word, the label and the id (SPEC section 10), the first line goes on:
 
-- iteration with a value: `: 72 k$, judged against rail "stay" (≥ 50 k$): meets it. Standing after it: source.` (`does not meet it`);
-- failed iteration: `: failed, "read failed". The standing was reset: not a source.` or `The standing was kept: source.`;
+- iteration with a value: `, 72 k$, judged against rail "stay" (≥ 50 k$): meets it. Standing after it: source.` (`does not meet it`);
+- failed iteration: `, failed, "read failed". The standing was reset: not a source.` or `The standing was kept: source.`;
 - rail: `, the stay rail: ≥ 50 k$. Applied at this step to: N+2, N+3.` or `Not applied to any plotted iteration at this step.`
 
 ## 11. Numbers as text (SPEC 3.10 point 8)
@@ -262,6 +262,7 @@ A number the author gave, a value or a rail's value, is written in its shortest 
 | `failed` text, characters | 24 | 40 |
 | Standing words, characters | 10 | 16 |
 | `unit` of `y`, characters | 6 | 12 |
+| `label` of `x` and of `y`, characters | — | 32 |
 | Estimated size of the picture at `"all"`, section 8, in label sizes | up to 110 wide and 60 tall | — |
 
 ## 13. Visual language (SPEC section 13)
@@ -273,11 +274,12 @@ A number the author gave, a value or a rail's value, is written in its shortest 
 | Rail | A line across the plot area, 1 px, in the middle tone, as a threshold of `chart`, with its label at its right end. The mark colours it as SPEC section 13 says for edges |
 | Applied segment | Over the rail, across one column: 3 px, solid, in the accent, with a 1.5 px paper halo where it crosses the line between points |
 | Failed iteration | The cross on an ink disc of the status `error`, the error text in ink under it, `standing kept` or `standing reset` in the middle tone under that |
-| Standing band | Cells that touch. In: the dark fill of chart section 12, ink mixed 45 % into the paper, with the word in the paper tone. Out: the paper, a middle-tone outline, the word in the middle tone. The two differ by fill, never by hue |
+| Standing band | Cells that touch. In: ink mixed 70 % into the paper, darker than the dark fill of chart section 12 because it carries a word, which keeps a contrast of about 6.6:1 in light and 8:1 in dark, and about 3:1 or more when dimmed to 72 %, with the word in the paper tone. Out: the paper, a middle-tone outline, the word in the middle tone. The two differ by fill, never by hue |
 | Iteration | A column. Like a category of `chart`, its mark is a bar along the outside edge of its axis label, away from the plot, in the mark's line style and colour, with the mark glyph in the bar; its badge sits in the badge row. Because columns touch, selection, hover, keyboard focus and pointing are drawn inset, inside the column; a pulse is an ink ring around its point or its error glyph |
 | Cursor | A small solid accent triangle pointing up |
 | Axes | Lines and tick labels in the middle tone, never dimmed; numbers in the monospace font |
 | Ghost, `example` chip | SPEC section 13 |
+| Text sizes | Iteration labels, the labels of `x` and `y`, rail labels, and ghost labels and sublabels are labels in the sense of SPEC section 13, drawn at 13 px so that they keep 11 px at the edge of the size budget. Values, error texts, standing words, tick labels, `standing kept`, `standing reset` and the word `otherwise` of a ghost count as sublabels there, drawn at 11.5 px or more so that they keep 10 px |
 
 ## 14. Validation (SPEC 3.10 point 12)
 
