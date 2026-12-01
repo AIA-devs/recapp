@@ -75,8 +75,33 @@ test("a table has its tables, columns, rows and cells, also the rows and columns
   for (const id of ["email", "u1", "users#u3", "users.name", "users#u1.name"]) assert.equal(visualElement(visual, id), null, id);
 });
 
+test("a states diagram has its states and transitions, and names a transition without a label by its two ends", () => {
+  const visual: ElementVisual = {
+    template: "states",
+    data: { states: [{ id: "open", label: "Open" }, { id: "closed", label: "Closed" }], transitions: [{ from: "open", to: "closed" }, { id: "reopen", from: "closed", to: "open", label: "reopen" }] },
+    steps: [],
+  };
+  assert.deepEqual(visualElement(visual, "open"), { label: "Open", type: "state" });
+  assert.deepEqual(visualElement(visual, "open->closed"), { label: "Open → Closed", type: "transition" });
+  assert.deepEqual(visualElement(visual, "reopen"), { label: "reopen", type: "transition" });
+  assert.equal(visualElement(visual, "closed->open"), null);
+});
+
+test("a chart has the value of a series in a category once it has a number, also from a step", () => {
+  const visual: ElementVisual = {
+    template: "chart",
+    data: { plot: { id: "latency", label: "Latency", kind: "bar", categories: [{ id: "list", label: "GET /orders" }, { id: "item", label: "GET /orders/:id" }], series: [{ id: "old", label: "Before", values: { list: 820 } }] } },
+    steps: [{ values: { "old.item": 340 } }],
+  };
+  assert.deepEqual(visualElement(visual, "latency"), { label: "Latency", type: "plot" });
+  assert.deepEqual(visualElement(visual, "old"), { label: "Before", type: "series" });
+  assert.deepEqual(visualElement(visual, "old.list"), { label: "Before, GET /orders", type: "value" });
+  assert.deepEqual(visualElement(visual, "old.item"), { label: "Before, GET /orders/:id", type: "value" });
+  assert.equal(visualElement({ ...visual, steps: [] }, "old.item"), null);
+});
+
 test("a template the server does not know finds an element by its id anywhere in the data", () => {
-  const visual: ElementVisual = { template: "states", data: { states: [{ id: "open", label: "Open" }], moves: [{ id: "close", from: "open", to: "open" }] }, steps: [] };
+  const visual: ElementVisual = { template: "radar", data: { states: [{ id: "open", label: "Open" }], moves: [{ id: "close", from: "open", to: "open" }] }, steps: [] };
   assert.deepEqual(visualElement(visual, "open"), { label: "Open", type: "element" });
   assert.deepEqual(visualElement(visual, "close"), { label: "close", type: "element" });
   assert.equal(visualElement(visual, "shut"), null);
