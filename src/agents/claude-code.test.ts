@@ -297,3 +297,20 @@ test("a question to the copy in a recap with links carries RECAPP's tool server,
   assert.ok(!plain.some((arg) => arg.startsWith("--add-dir")));
   assert.ok(streamArgs({ copyId: "c", addDirs: ["/m"] }).includes("--add-dir=/m"));
 });
+
+test("counts the turns tools sent, apart from what the person typed and from /recapp itself", async () => {
+  await transcript([
+    user("<command-message>recapp</command-message><command-name>/recapp</command-name><command-args>https://github.com/acme/shop/pull/12</command-args>"),
+    user("skill body", { isMeta: true }),
+    assistant("end_turn"),
+  ]);
+  assert.equal(await claudeCode.toolTurns?.(session), 0, "a thread with nothing but /recapp has no tool turns");
+  await transcript([
+    user("Delegated task node:delegated-task:abc (Fix it) [running]:\nDo the thing"),
+    user(markPrompt("Make the Post idea button green")),
+    assistant("end_turn"),
+    user("<command-name>/recapp</command-name><command-args>https://github.com/acme/shop/pull/12</command-args>"),
+  ]);
+  assert.equal(await claudeCode.toolTurns?.(session), 2);
+  assert.deepEqual(await claudeCode.userRequests(session), []);
+});

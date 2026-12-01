@@ -522,6 +522,16 @@ export const claudeCode: AgentAdapter = {
     return requests.map((request, position) => (position < compacted ? { ...request, summarized: true } : request));
   },
 
+  async toolTurns(session) {
+    const path = await findTranscript(session.sessionId, configDir(session));
+    let count = 0;
+    for await (const entry of conversationEntries(path)) {
+      const text = promptText(entry);
+      if (text !== null && requestText(entry) === null) count += 1;
+    }
+    return count;
+  },
+
   async waitUntilIdle(session, timeoutMs) {
     const path = await findTranscript(session.sessionId, configDir(session));
     const deadline = Date.now() + timeoutMs;
