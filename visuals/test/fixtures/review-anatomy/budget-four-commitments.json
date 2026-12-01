@@ -9,28 +9,28 @@
   "parts": [
     {
       "id": "memory",
-      "label": "Memory commitment, west1",
+      "label": "Memory commit, west1",
       "amount": "1,200",
       "price": "$0.40",
       "value": "$480"
     },
     {
       "id": "compute",
-      "label": "Compute commitment, west1",
+      "label": "Compute commit, west1",
       "amount": "1,200",
       "price": "$0.40",
       "value": "$480"
     },
     {
       "id": "network",
-      "label": "Network commitment, west1",
+      "label": "Network commit, west1",
       "amount": "1,200",
       "price": "$0.40",
       "value": "$480"
     },
     {
       "id": "storage",
-      "label": "Storage commitment, west1",
+      "label": "Storage commit, west1",
       "amount": "1,200",
       "price": "$0.40",
       "value": "$480"

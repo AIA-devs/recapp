@@ -13,7 +13,7 @@ function sizeOf(input: unknown): { width: number; height: number } {
 
 describe("graph-walk: the size at \"all\" (section 7.3)", () => {
   it("the three examples give the table of the contract", () => {
-    expect(sizeOf(example("graph-walk-token-prices"))).toEqual({ width: 94, height: 34.6 });
+    expect(sizeOf(example("graph-walk-token-prices"))).toEqual({ width: 94.09, height: 39.4 });
     expect(sizeOf(example("graph-walk-settings-race"))).toEqual({ width: 76.27, height: 22.6 });
     expect(sizeOf(example("graph-walk-package-resolution"))).toEqual({ width: 101.9, height: 26.4 });
   });

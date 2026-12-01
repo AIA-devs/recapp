@@ -30,7 +30,7 @@
     },
     {
       "id": "p3",
-      "label": "Warm storage commitment",
+      "label": "Warm storage capacity",
       "amount": "1,200",
       "price": "$0.40",
       "value": "$480"

@@ -49,7 +49,7 @@ const WIDENED_BY_REPAIR: Json = {
 // plates there, 7 and 5 label sizes wide, and section 7.4 counts that band as 1.2 per backward transition
 // that passes a layer, with no plate.
 const DOWN_BAND_PLATES: Json = {
-  version: 1, template: "states", title: "T", direction: "down", item: "wsjbab weolty g", start: "s0",
+  version: 1, template: "states", title: "T", direction: "down", item: "wsjbab weo", start: "s0",
   states: [
     { id: "s0", label: "dcbhsx vop", sublabel: "yswqga_mawnxn_nfry" },
     { id: "s1", label: "vipflu hek" },

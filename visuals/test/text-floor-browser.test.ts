@@ -12,7 +12,6 @@ const LABEL_FLOOR = 11;
 const SMALL_FLOOR = 10;
 const LABEL_SIZE = 13;
 const SMALL_SIZE = 12;
-const NOT_YET_BOUNDED = ["test/fixtures/graph-walk/wide-layer.json"];
 const EPSILON = 1e-6;
 
 interface Source {
@@ -40,7 +39,7 @@ function sources(): Source[] {
   return out;
 }
 
-const SOURCES = sources().filter((s) => !NOT_YET_BOUNDED.includes(s.name));
+const SOURCES = sources();
 
 interface Small {
   step: number;
