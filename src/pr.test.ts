@@ -63,7 +63,30 @@ test("the text is checked without reading anything: links are kept in order and 
   assert.equal(scope?.kind === "focus" ? scope.run : null, "https://midgpt.ai/src/dex-periphery/-/merge_requests/53");
   assert.equal(scope?.kind === "focus" ? scope.text : null, "run https://midgpt.ai/src/dex-periphery/-/merge_requests/53 explain the back end only");
   assert.equal(scope?.kind === "focus" ? scope.links?.length : 0, 1);
-  assert.equal(focusScope("x".repeat(MAX_FOCUS_CHARACTERS + 50))?.kind === "focus" ? (focusScope("x".repeat(MAX_FOCUS_CHARACTERS + 50)) as { text: string }).text.length : 0, MAX_FOCUS_CHARACTERS);
+});
+
+test("a long description is taken whole up to the limit, and refused beyond it instead of being cut", () => {
+  const long = `${"x".repeat(2500)} https://github.com/o/r/pull/9 also explain the back end`;
+  const scope = focusScope(long);
+  assert.equal(scope?.kind === "focus" ? scope.text : null, long, "nothing is cut");
+  assert.equal(scope?.kind === "focus" ? scope.links?.length : 0, 1, "a link after 2000 characters is still read");
+  assert.equal(MAX_FOCUS_CHARACTERS, 20_000);
+  assert.throws(() => focusScope("y".repeat(MAX_FOCUS_CHARACTERS + 1)), /What you wrote after \/recapp is 20,001 characters long, and RECAPP takes at most 20,000\. Shorten it/);
+});
+
+test("a GitLab link without /-/, on a host without a dot, with a port or over http, is read too", () => {
+  assert.deepEqual(prLink("https://gitlab.example.com/g/p/merge_requests/5"), { url: "https://gitlab.example.com/g/p/-/merge_requests/5", forge: "gitlab", host: "gitlab.example.com", project: "g/p", number: 5, run: false });
+  const local = prLink("http://gitlab:8080/g/sub/p/-/merge_requests/5");
+  assert.deepEqual([local?.url, local?.host, local?.project], ["http://gitlab:8080/g/sub/p/-/merge_requests/5", "gitlab:8080", "g/sub/p"]);
+  assert.equal(prLink("https://www.github.com/o/r/pull/5")?.url, "https://github.com/o/r/pull/5");
+});
+
+test("what looks like a pull or merge request link but cannot be read is refused, never taken as words", () => {
+  const known = /RECAPP reads GitHub pull requests on github\.com .* and GitLab merge requests on any host/;
+  assert.throws(() => focusScope("run https://ghe.corp.com/o/r/pull/5 the popover"), (error: Error) => error.message.startsWith("RECAPP cannot read this link: https://ghe.corp.com/o/r/pull/5. ") && known.test(error.message));
+  assert.throws(() => focusScope("https://gitlab.com/app/-/merge_requests/9"), /RECAPP cannot read this link: https:\/\/gitlab\.com\/app\/-\/merge_requests\/9\./);
+  assert.throws(() => focusScope("https://github.com/o/r/merge_requests/3"), /RECAPP cannot read this link/);
+  assert.doesNotThrow(() => focusScope("https://github.com/o/r/pull/3 and https://gitlab.example.com/g/p/-/merge_requests/4 and https://github.com/o/r/issues/2"));
 });
 
 test("run before two links, or too many links, is refused", () => {
@@ -123,13 +146,19 @@ test("a remote through an ssh alias of the link's host is the project's remote",
   await assert.rejects(projectRemote(prLink("https://gitlab.com/src/dex-periphery/-/merge_requests/53")!, "/p", runner), /is not of this project/);
 });
 
+test("a pull request as a recap saved before this change holds it still finds its remote", async () => {
+  const runner = async () => "origin\tgit@github.com:o/r.git (fetch)\n";
+  assert.equal(await projectRemote({ url: "https://github.com/o/r/pull/7", owner: "o", repo: "r", number: 7 } as never, "/p", runner), "origin");
+});
+
 test("a link to run of another repository is refused with the remote to add", async () => {
   const runner = async () => "origin\tgit@github.com:acme/other.git (fetch)\n";
   await assert.rejects(projectRemote(prLink("https://midgpt.ai/src/dex-periphery/-/merge_requests/53")!, "/p", runner), /merge request https:\/\/midgpt\.ai\/src\/dex-periphery\/-\/merge_requests\/53 is not of this project: none of its git remotes is midgpt\.ai\/src\/dex-periphery\. .*git remote add upstream https:\/\/midgpt\.ai\/src\/dex-periphery\.git/);
 });
 
 test("the largest scope fits in what RECAPP takes to start a recap, even in a script of three bytes a character", () => {
-  const text = `${Array.from({ length: MAX_PULL_REQUESTS }, (_, index) => `https://github.com/acme/shop/pull/${index + 1}`).join(" ")} ${"ж".repeat(MAX_FOCUS_CHARACTERS)}`;
+  const links = Array.from({ length: MAX_PULL_REQUESTS }, (_, index) => `https://github.com/acme/shop/pull/${index + 1}`).join(" ");
+  const text = `${links} ${"ж".repeat(MAX_FOCUS_CHARACTERS - links.length - 1)}`;
   const scope = focusScope(text);
   const size = Buffer.byteLength(JSON.stringify({ session: { agent: "claude-code", sessionId: "x".repeat(80), cwd: "/".repeat(4096) }, scope }));
   assert.ok(size < MAX_START_BODY_BYTES, `${size} bytes`);

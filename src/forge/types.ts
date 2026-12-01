@@ -35,6 +35,8 @@ export interface PrReader {
 export interface ForgeDeps {
   fetcher: Fetcher;
   token(): Promise<Token | null>;
+  /** Said when a refusal came to a request made without a token because the host is not trusted with it. */
+  untrusted?: string | null;
 }
 
 export interface Token {

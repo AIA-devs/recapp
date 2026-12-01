@@ -1,5 +1,5 @@
 import { FILE_AT, FILE_DIFF, LIST_FILES, PR_TOOL_SERVER } from "../forge/names.js";
-import { prMark, prNoun, type Merged, type PullRequest, type RecapScope } from "../recap.js";
+import { normalPullRequest, prMark, prNoun, type Merged, type PullRequest, type RecapScope } from "../recap.js";
 
 function linkName(pr: Pick<PullRequest, "forge" | "number">): string {
   return `${prNoun(pr)} ${prMark(pr)}`;
@@ -54,6 +54,15 @@ export function prToolsPart(): string {
   return `You get only these details here, not the diff. Explore the changes yourself with RECAPP's read-only tools: ${name(LIST_FILES)} lists the changed files with the lines added and removed, ${name(FILE_DIFF)} gives the diff of one file, and ${name(FILE_AT)} gives a whole file at the base or at the head. Read as much as you need to explain the change truly: start from the list, then read the diffs of the files that carry it, and whole files where a diff alone does not show what the code does.`;
 }
 
+export const MAX_DESCRIPTION_CHARACTERS = 4000;
+
+export function description(body: string): string {
+  const whole = body.trim();
+  if (whole === "") return "(none)";
+  if (whole.length <= MAX_DESCRIPTION_CHARACTERS) return whole;
+  return `${whole.slice(0, MAX_DESCRIPTION_CHARACTERS).trimEnd()}\n[…the description goes on for ${whole.length - MAX_DESCRIPTION_CHARACTERS} more characters, which RECAPP leaves out here: read the change itself with the tools below]`;
+}
+
 export function pullRequestBlock(pr: PullRequest): string {
   const merged = pr.merged ? `, merged${pr.mergeCommitSha ? ` as ${pr.mergeCommitSha}` : ""}` : "";
   return `<pull_request>
@@ -65,7 +74,7 @@ Commits: base ${pr.baseSha}, head ${pr.headSha}${merged}
 Changed files: ${pr.changedFiles ?? "unknown"}
 
 Description:
-${fenced(pr.body.trim() || "(none)")}
+${fenced(description(pr.body))}
 </pull_request>`;
 }
 
@@ -84,7 +93,7 @@ export function pullRequestsPart(scope: Focus, merge: Merged | null): string {
   const code = run && merge ? mergedPart(run, merge) : RUN_FROM_PROJECT;
   return `Their instruction links ${several ? `${scope.prs.length} ${noun}` : `one ${noun}`}. Unless it says otherwise, the recap covers what ${several ? "they change" : "it changes"}: the items are the requests from this thread that ${several ? "they carry" : "it carries"} out, the decisions and risks are those inside ${several ? "them" : "it"}, and the demo shows only what ${several ? "they" : "it"} changed. The rest of the thread is context, for why things are the way they are: leave out work that is not in ${several ? "them" : "it"}, even when it was done. If ${several ? `a ${prNoun(scope.prs[0] ?? {})}` : `the ${noun}`} holds something this thread never mentions, recap it too and say that it did not come from this thread. The title names ${several ? "them" : "it"}.
 
-${scope.prs.map(pullRequestBlock).join("\n\n")}
+${scope.prs.map((pr) => pullRequestBlock(normalPullRequest(pr))).join("\n\n")}
 
 ${prToolsPart()}
 

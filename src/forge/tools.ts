@@ -1,15 +1,17 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ToolDefinition, ToolResult } from "../ask/tools.js";
 import { prMark, prNoun } from "../recap.js";
-import { SHA } from "./http.js";
+import { safeRepoPath, SHA } from "./http.js";
 import type { ChangedFile, PullRequestRef, ReaderFor, Side } from "./types.js";
 
 import { FILE_AT, FILE_DIFF, LIST_FILES, PR_TOOL_SERVER } from "./names.js";
 
 export { FILE_AT, FILE_DIFF, LIST_FILES, PR_TOOL_SERVER } from "./names.js";
 export const MAX_TOOL_CHARACTERS = 40_000;
+export const PR_CACHE_DIR = "pr-cache";
+export const CACHE_DAYS = 14;
 
 const which = {
   type: "string",
@@ -31,7 +33,7 @@ export const PR_TOOLS: ToolDefinition[] = [
   },
   {
     name: FILE_AT,
-    description: 'The whole content of one file of the repository as it is at the pull or merge request\'s base ("base", the target branch it starts from) or at its head ("head", its latest commit). Read-only.',
+    description: 'The whole content of one file the pull or merge request changes, as pr_files lists it by its path or its old path, as it is at the base ("base", the target branch it starts from) or at the head ("head", its latest commit). Read-only.',
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -56,6 +58,7 @@ export function diskCache(dir: string): FileCache {
   return {
     async get(key) {
       const saved = await readFile(fileOf(key), "utf8").catch(() => null);
+      if (saved !== null) await utimes(fileOf(key), new Date(), new Date()).catch(() => undefined);
       if (saved === null) return null;
       try {
         const files = JSON.parse(saved) as unknown;
@@ -72,6 +75,20 @@ export function diskCache(dir: string): FileCache {
       await rename(temporary, target);
     },
   };
+}
+
+/** Removes the kept files of pull requests not read for CACHE_DAYS days. Returns how many were removed. */
+export async function pruneCache(dir: string, now: number = Date.now(), days: number = CACHE_DAYS): Promise<number> {
+  const names = await readdir(dir).catch(() => [] as string[]);
+  let removed = 0;
+  for (const name of names) {
+    const path = join(dir, name);
+    const info = await stat(path).catch(() => null);
+    if (!info?.isFile() || now - info.mtimeMs < days * 24 * 60 * 60 * 1000) continue;
+    await rm(path, { force: true });
+    removed += 1;
+  }
+  return removed;
 }
 
 export interface ToolDeps {
@@ -110,7 +127,9 @@ function fileLine(file: ChangedFile): string {
 
 function filePath(value: unknown): string {
   if (typeof value !== "string" || value.trim() === "") throw new ToolRefusal('Give the file\'s path in "path"');
-  return value.trim().replace(/^\.?\//, "");
+  const path = value.trim().replace(/^\.\//, "");
+  if (!safeRepoPath(path)) throw new ToolRefusal(`${JSON.stringify(path)} is not a path inside the repository: give it as ${LIST_FILES} lists it, without "..", ".", a leading "/" or backslashes`);
+  return path;
 }
 
 /** RECAPP's read-only tools over the linked pull and merge requests, for the copy. Errors are answers to the copy, never the forge's own bodies. */
@@ -139,10 +158,14 @@ export function prTools(deps: ToolDeps): (name: string, args: Record<string, unk
     return sliced([head, ...files.map(fileLine)].join("\n"), args.offset);
   };
 
-  const diff = async (pr: PullRequestRef, args: Record<string, unknown>) => {
-    const wanted = filePath(args.path);
+  const changed = async (pr: PullRequestRef, wanted: string): Promise<ChangedFile> => {
     const file = (await filesOf(pr)).find((candidate) => candidate.path === wanted || candidate.oldPath === wanted);
-    if (!file) throw new ToolRefusal(`${prNoun(pr)} ${prMark(pr)} does not change ${wanted}. ${LIST_FILES} lists the files it changes`);
+    if (!file) throw new ToolRefusal(`${prNoun(pr)} ${prMark(pr)} does not change ${wanted}. ${LIST_FILES} lists the files it changes, and only those can be read here: read other files in the project folder`);
+    return file;
+  };
+
+  const diff = async (pr: PullRequestRef, args: Record<string, unknown>) => {
+    const file = await changed(pr, filePath(args.path));
     if (file.diff === null) return `${prNoun(pr)} ${prMark(pr)} gives no diff for ${file.path}: it is too large or binary. Read it with ${FILE_AT} at "base" and at "head" instead.`;
     return sliced(`--- a/${file.oldPath ?? file.path}\n+++ b/${file.path}\n${file.diff}`, args.offset);
   };
@@ -150,6 +173,7 @@ export function prTools(deps: ToolDeps): (name: string, args: Record<string, unk
   const content = async (pr: PullRequestRef, args: Record<string, unknown>) => {
     const wanted = filePath(args.path);
     if (args.side !== "base" && args.side !== "head") throw new ToolRefusal('Give "side" as "base" or "head"');
+    await changed(pr, wanted);
     const side: Side = args.side;
     const commit = side === "base" ? pr.baseSha : pr.headSha;
     const text = await deps.readerFor(pr).fileAt(wanted, side, pr);

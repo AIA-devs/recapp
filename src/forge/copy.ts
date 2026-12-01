@@ -3,8 +3,9 @@ import { fileURLToPath } from "node:url";
 import { recappHome } from "../config.js";
 import type { AgentAdapter, AskOptions, StreamOptions, ToolServer } from "../agents/types.js";
 import type { Recap } from "../recap.js";
-import { CACHE_VARIABLE, LINKS_VARIABLE } from "./mcp.js";
-import { PR_TOOL_SERVER, prToolNames } from "./tools.js";
+import { bareHost } from "../pr.js";
+import { CACHE_VARIABLE, LINKS_VARIABLE, TRUSTED_VARIABLE } from "./mcp.js";
+import { PR_CACHE_DIR, PR_TOOL_SERVER, prToolNames } from "./tools.js";
 import type { PullRequestRef } from "./types.js";
 
 export interface CopyAccess {
@@ -15,9 +16,16 @@ export interface CopyAccess {
 
 const CLI = fileURLToPath(new URL("../cli.js", import.meta.url));
 
-export function prToolServer(prs: readonly PullRequestRef[], cli: string = CLI, home: string = recappHome()): ToolServer {
+type Served = PullRequestRef & { trusted?: boolean };
+
+export function prToolServer(prs: readonly Served[], cli: string = CLI, home: string = recappHome()): ToolServer {
   const refs = prs.map(({ url, forge, host, project, number, baseSha, headSha }) => ({ url, forge, host, project, number, baseSha, headSha }));
-  return { command: process.execPath, args: [cli, "pr-tools"], env: { [LINKS_VARIABLE]: JSON.stringify(refs), [CACHE_VARIABLE]: join(home, "pr-cache") } };
+  const trusted = [...new Set(prs.filter((pr) => pr.forge === "gitlab" && pr.trusted === true).map((pr) => bareHost(pr.host)))];
+  return {
+    command: process.execPath,
+    args: [cli, "pr-tools"],
+    env: { [LINKS_VARIABLE]: JSON.stringify(refs), [CACHE_VARIABLE]: join(home, PR_CACHE_DIR), [TRUSTED_VARIABLE]: trusted.join(",") },
+  };
 }
 
 /** A recap saved before RECAPP read links itself holds pull requests without their forge or base commit: the tools cannot read those. */

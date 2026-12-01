@@ -11,11 +11,11 @@ import { overallStatus, scopeFrom } from "../daemon.js";
 import { samplePr, sampleMr } from "../forge/testing.js";
 import { ForgeError, type ReaderFor } from "../forge/types.js";
 import { focusScope } from "../pr.js";
-import { productDir, scopeLabel } from "../recap.js";
+import { normalPullRequest, productDir, scopeLabel, type PullRequest } from "../recap.js";
 import { app } from "./app.js";
 import { runPipeline, runtimeFor, stages, type Stage, type StageContext } from "./index.js";
 import { brief, CHANGES_SCOPE, FOCUS_RUN, focusPart, prompt as briefPrompt, RUN_FROM_PROJECT } from "./brief.js";
-import { DEPTH, INSTRUCTION_RULE, prToolsPart } from "./instruction.js";
+import { DEPTH, INSTRUCTION_RULE, MAX_DESCRIPTION_CHARACTERS, prToolsPart } from "./instruction.js";
 import { links, needsLinks } from "./links.js";
 import { CHANGES_SHOW, FOCUS_SHOW, PR_SHOW, prompt as showPrompt } from "./script.js";
 import { withInstruction } from "./visuals.js";
@@ -327,6 +327,39 @@ test("a recap with nothing to open in a browser starts nothing", async () => {
   });
   assert.equal(checkedOut, false);
   assert.equal(recap.product, null);
+});
+
+test("a pull request description longer than 4000 characters is cut in the prompt, saying so", () => {
+  const long = samplePr({ body: `${"d".repeat(MAX_DESCRIPTION_CHARACTERS)}TAIL` });
+  const text = focusPart({ kind: "focus", text: "x", prs: [long], run: null });
+  assert.ok(!text.includes("TAIL"));
+  assert.match(text, /the description goes on for 4 more characters, which RECAPP leaves out here/);
+  assert.ok(focusPart({ kind: "focus", text: "x", prs: [samplePr()], run: null }).includes("Makes the Post idea button green\n</pull_request>"));
+});
+
+const OLD_SHAPE = { url: "https://github.com/acme/shop/pull/7", owner: "acme", repo: "shop", number: 7, title: "Old", body: "", base: "main", head: "f", headSha: "b".repeat(40), files: [], diff: "", diffCut: false } as never;
+
+test("recording again a recap saved before this change, with run, uses the folder it had, or makes one from its owner and repo", async () => {
+  const recap = sampleRecap();
+  const kept = mkdtempSync(join(tmpdir(), "recapp-old-"));
+  recap.scope = { kind: "focus", text: "run https://github.com/acme/shop/pull/7", prs: [OLD_SHAPE], run: "https://github.com/acme/shop/pull/7" };
+  recap.workdir = kept;
+  const notes: string[] = [];
+  const asked: PullRequest[] = [];
+  const checkout: StageContext["checkout"] = async (pr, _cwd, folder) => {
+    asked.push(pr);
+    return { dir: folder, top: folder, commit: "e".repeat(40), alreadyMerged: false, linked: [], reused: false, warning: null };
+  };
+  await app.run({ recap, adapter: reading([]), runtime: runtimeFor(recap, "/tmp/recapp-old-test"), checkout, note: async (text) => void notes.push(text) }).catch(() => undefined);
+  assert.equal(asked.length, 0);
+  assert.equal(notes[0], `This recap was made before RECAPP merged pull requests, so the product starts from the folder it used then: ${kept}`);
+  assert.equal(productDir(recap), kept);
+  recap.workdir = join(kept, "gone");
+  await app.run({ recap, adapter: reading([]), runtime: runtimeFor(recap, "/tmp/recapp-old-test"), checkout, note: async () => {} }).catch(() => undefined);
+  assert.deepEqual(asked.map((pr) => [pr.forge, pr.host, pr.project, pr.merged, pr.baseSha]), [["github", "github.com", "acme/shop", false, ""]]);
+  assert.match(focusPart({ kind: "focus", text: "x", prs: [OLD_SHAPE], run: null }), /Link: https:\/\/github\.com\/acme\/shop\/pull\/7\nTitle: Old/);
+  const fresh = samplePr();
+  assert.equal(normalPullRequest(fresh), fresh, "a pull request read by this RECAPP is kept as it is");
 });
 
 test("the daemon refuses a malformed scope with a 400", () => {

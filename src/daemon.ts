@@ -18,6 +18,7 @@ import { closeAllLive, registerLiveRoutes, sleepLive } from "./live/index.js";
 import { ChoiceRefused, choose, earlierRecap, viewed } from "./pipeline/choice.js";
 import { RECORDING_STAGES, runPipeline, stages, startOver } from "./pipeline/index.js";
 import { LINKS_STAGE } from "./pipeline/links.js";
+import { CACHE_DAYS, PR_CACHE_DIR, pruneCache } from "./forge/tools.js";
 import { narrationRoutes } from "./pipeline/narration-route.js";
 import { RECAP_LENGTHS, recapLength, scopeLinks, type Recap, type RecapLength, type RecapOptions, type RecapScope, type RecapStatus, type RecapSummary, type RecapView } from "./recap.js";
 import { focusScopeFrom, scopeLabel } from "./pr.js";
@@ -369,6 +370,8 @@ export async function serve(): Promise<void> {
 
   registerLiveRoutes(server, store, access, embedProxies({ gate: access, host, port }));
   keepProductRegistry(join(recappHome(), "running"));
+  const pruned = await pruneCache(join(recappHome(), PR_CACHE_DIR)).catch(() => 0);
+  if (pruned > 0) console.log(`${new Date().toISOString()} Removed ${pruned} kept pull request file lists not read for ${CACHE_DAYS} days`);
   const left = await stopLeftProducts();
   for (const product of left.stopped) {
     console.log(`${new Date().toISOString()} Stopped a product an earlier RECAPP process left running: ${product.pid} ${product.command}`);

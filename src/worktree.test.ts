@@ -51,13 +51,16 @@ function setup(): { origin: string; project: string; sha: string; root: string; 
 }
 
 /** Fetches from the local origin instead of the forge: a pull or merge request's head ref is its branch green. */
-function throughOrigin(origin: string, calls: string[][]): Run {
-  return (bin, args, cwd, timeoutMs) => {
+function throughOrigin(origin: string, calls: string[][], beside: (cwd: string) => void = () => {}): Run {
+  return async (bin, args, cwd, timeoutMs) => {
     calls.push(args);
     if (args[0] !== "fetch") return run(bin, args, cwd, timeoutMs);
-    const ref = args.at(-1) ?? "";
-    const local = /^(?:pull\/\d+|refs\/merge-requests\/\d+)\/head$/.test(ref) ? "green" : ref.replace(/^refs\/heads\//, "");
-    return run(bin, ["fetch", "--quiet", "--no-tags", origin, local], cwd, timeoutMs);
+    const spec = args.at(-1) ?? "";
+    const [source = "", into] = spec.replace(/^\+/, "").split(":");
+    const local = /^refs\/(?:pull\/\d+|merge-requests\/\d+)\/head$/.test(source) ? "refs/heads/green" : source;
+    const done = await run(bin, ["fetch", "--quiet", "--no-tags", origin, into ? `+${local}:${into}` : local], cwd, timeoutMs);
+    beside(cwd);
+    return done;
   };
 }
 
@@ -80,8 +83,9 @@ test("merges the pull request into a fresh fetch of its target branch, in a fold
   assert.equal(readFileSync(join(project, "button.txt"), "utf8"), "grey\n", "the person's own checkout is untouched");
   assert.equal(existsSync(join(project, "README.md")), false);
   assert.equal(git(project, "rev-parse", "--abbrev-ref", "HEAD"), "main");
-  assert.ok(calls.some((args) => args[0] === "fetch" && args[3] === "origin" && args[4] === "pull/12/head"), "the head is fetched from the project's remote by its number");
-  assert.ok(calls.some((args) => args[0] === "fetch" && args[3] === "origin" && args[4] === "refs/heads/main"), "the target branch is fetched fresh");
+  assert.ok(calls.some((args) => args[0] === "fetch" && args[3] === "origin" && args[4] === "+refs/pull/12/head:refs/recapp/recap-pr-12/head"), "the head is fetched from the project's remote by its number, into RECAPP's own ref");
+  assert.ok(calls.some((args) => args[0] === "fetch" && args[3] === "origin" && args[4] === "+refs/heads/main:refs/recapp/recap-pr-12/base"), "the target branch is fetched fresh, into RECAPP's own ref");
+  assert.equal(git(project, "for-each-ref", "refs/recapp"), "", "RECAPP's own refs are removed again");
   assert.deepEqual(checkout.linked.sort(), [".env", "node_modules", join("apps", "site", "node_modules"), join("web", "node_modules")].sort());
   assert.equal(checkout.warning, null);
   const another = await checkoutPullRequest(pr(sha), project, folder, throughOrigin(origin, calls));
@@ -134,10 +138,21 @@ test("a GitLab merge request is fetched by its merge request ref from the remote
   const calls: string[][] = [];
   const mr = pr(sha, { forge: "gitlab", host: "midgpt.ai", project: "src/shop", number: 53, url: "https://midgpt.ai/src/shop/-/merge_requests/53" });
   const checkout = await checkoutPullRequest(mr, project, join(root, "recap", "pr-53"), throughOrigin(origin, calls));
-  assert.ok(calls.some((args) => args[0] === "fetch" && args[4] === "refs/merge-requests/53/head"));
+  assert.ok(calls.some((args) => args[0] === "fetch" && args[4] === "+refs/merge-requests/53/head:refs/recapp/recap-pr-53/head"));
   assert.equal(readFileSync(join(checkout.dir, "button.txt"), "utf8"), "green\n");
   assert.equal(headRef(mr), "refs/merge-requests/53/head");
-  assert.equal(headRef(pr(sha)), "pull/12/head");
+  assert.equal(headRef(pr(sha)), "refs/pull/12/head");
+});
+
+test("another fetch in the project at the same time cannot change which target branch the pull request is merged into", async () => {
+  const { origin, project, sha, root, main } = setup();
+  git(origin, "checkout", "-q", "-b", "other", "HEAD~1");
+  git(origin, "checkout", "-q", "main");
+  const folder = join(root, "recap", "pr-12");
+  const checkout = await checkoutPullRequest(pr(sha), project, folder, throughOrigin(origin, [], (cwd) => git(cwd, "fetch", "--quiet", origin, "other")));
+  assert.equal(git(folder, "rev-parse", "HEAD^1"), main, "the merge is on the target branch, not on what FETCH_HEAD says now");
+  assert.notEqual(git(project, "rev-parse", "FETCH_HEAD"), main);
+  assert.equal(checkout.commit, git(folder, "rev-parse", "HEAD"));
 });
 
 test("dependencies are linked one by one, so workspace packages resolve to the pull request's code and the project's folder is not written through", async () => {

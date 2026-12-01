@@ -22,7 +22,8 @@ Usage:
       about a minute, --length full goes through every request, decision and check.
       --focus is the person's instruction for the recap, word for word: what to cover and how to tell it. It may hold GitHub pull
       request or GitLab merge request links (up to 5): the recap covers what they change, and the copy reads them with RECAPP's
-      read-only tools (GH_TOKEN, GITHUB_TOKEN or gh auth login for GitHub; GITLAB_TOKEN or ~/.gitlab-token for GitLab). Every link
+      read-only tools (GH_TOKEN, GITHUB_TOKEN or gh auth login for GitHub; GITLAB_TOKEN or ~/.gitlab-token for GitLab, sent only to
+      the hosts of the project's remotes, of ~/.recapp/gitlab-hosts and of RECAPP_GITLAB_HOSTS). Every link
       is checked first, and a link RECAPP cannot read fails the recap. "run <link>" merges that one into a fresh copy of its
       target branch (or takes its merge commit once merged): the copy reads that code and the product starts from it.
       --reset lets RECAPP run the project's own data reset command before it shows the product.
@@ -46,7 +47,7 @@ Usage:
 
 Environment:
   RECAPP_PORT (default 4821), RECAPP_HOST (default 127.0.0.1), RECAPP_HOME (default ~/.recapp),
-  RECAPP_FIGURE_REQUESTS_DIR (default $RECAPP_HOME/figure-requests), RECAPP_ALLOW_RESET=1 (the same as --reset), RECAPP_VOICE (off or fake), ELEVENLABS_API_KEY`;
+  RECAPP_FIGURE_REQUESTS_DIR (default $RECAPP_HOME/figure-requests), RECAPP_GITLAB_HOSTS (GitLab hosts trusted with the token), RECAPP_ALLOW_RESET=1 (the same as --reset), RECAPP_VOICE (off or fake), ELEVENLABS_API_KEY`;
 
 function localUrl(path: string): string {
   return `http://127.0.0.1:${daemonPort()}${path}`;

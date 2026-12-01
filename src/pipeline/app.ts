@@ -37,7 +37,10 @@ export const app: Stage = {
     const run = recap.brief?.run;
     if (!run || run.url === "") throw new Error("The recap does not say where the product runs, so the browser steps cannot be shown");
     const pr = runPullRequest(recap.scope);
-    if (pr && !(recap.merge?.url === pr.url && recap.workdir && existsSync(recap.workdir))) {
+    const kept = recap.workdir !== undefined && recap.workdir !== null && existsSync(recap.workdir);
+    if (pr && !recap.merge && kept) {
+      await context.note(`This recap was made before RECAPP merged pull requests, so the product starts from the folder it used then: ${recap.workdir}`);
+    } else if (pr && !(recap.merge?.url === pr.url && kept)) {
       await context.note(`The folder with the merged ${linkName(pr)} is gone, so it is made again`);
       await context.note(mergeNote(pr, await mergedFolder(context, pr)));
     }

@@ -1,5 +1,5 @@
 import { prMark, type PullRequest, type PullRequestLink } from "../recap.js";
-import { encodePath, getText, lineCounts, MAX_PAGES, num, PAGE, parseJson, record, sha, str } from "./http.js";
+import { encodePath, getText, safeRepoPath, lineCounts, MAX_PAGES, num, PAGE, parseJson, record, sha, str } from "./http.js";
 import { ForgeError, type ChangedFile, type FileStatus, type ForgeDeps, type PrReader, type Token } from "./types.js";
 
 const API = "https://api.github.com";
@@ -75,6 +75,7 @@ export function githubReader(link: Link, deps: ForgeDeps): PrReader {
   let token: Promise<Token | null> | null = null;
   const tokenNow = () => (token ??= deps.token());
   const get = async (url: string, accept = "application/vnd.github+json") => {
+    if (new URL(url).origin !== API) throw new ForgeError(`RECAPP reads GitHub only through ${API}`);
     const used = await tokenNow();
     try {
       return await getText(deps.fetcher, url, headers(used, accept), WHO, (status) => githubRefusal(status, used));
@@ -99,6 +100,7 @@ export function githubReader(link: Link, deps: ForgeDeps): PrReader {
       return files;
     },
     async fileAt(path, side, ref) {
+      if (!safeRepoPath(path)) throw new ForgeError(`${path} is not a path inside the repository`);
       const commit = side === "base" ? ref.baseSha : ref.headSha;
       try {
         return await get(`${API}/repos/${link.project}/contents/${encodePath(path)}?ref=${commit}`, "application/vnd.github.raw");

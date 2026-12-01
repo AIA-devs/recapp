@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { readers, readLink } from "../forge/index.js";
+import { isTrusted, trustedGitlabHosts } from "../forge/trust.js";
 import { linkName, projectRemote } from "../pr.js";
 import { prMark, runPullRequest, scopeLinks, type PullRequest, type Recap } from "../recap.js";
 import type { Checkout } from "../worktree.js";
@@ -52,9 +53,10 @@ export const links: Stage = {
     const toRun = listed.find((link) => link.run);
     if (toRun) await projectRemote(toRun, recap.session.cwd);
     await context.note(`Checking that RECAPP can read ${listed.map((link) => link.url).join(", ")}`);
-    const readerFor = context.readerFor ?? readers({ cwd: recap.session.cwd });
+    const trusted = await trustedGitlabHosts(recap.session.cwd);
+    const readerFor = context.readerFor ?? readers({ cwd: recap.session.cwd, trusted });
     const prs: PullRequest[] = [];
-    for (const link of listed) prs.push(await readLink(link, readerFor));
+    for (const link of listed) prs.push({ ...(await readLink(link, readerFor)), trusted: link.forge === "github" || isTrusted(link.host, trusted) });
     scope.prs = prs;
     await context.note(`Read ${readList(prs)}`);
     const pr = runPullRequest(scope);

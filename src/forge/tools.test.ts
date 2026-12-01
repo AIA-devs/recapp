@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readdirSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { handleMessage } from "../ask/mcp.js";
 import { copyAccess, prToolServer } from "./copy.js";
 import { BASE_SHA, HEAD_SHA } from "./testing.js";
-import { diskCache, FILE_AT, FILE_DIFF, LIST_FILES, MAX_TOOL_CHARACTERS, PR_TOOL_SERVER, PR_TOOLS, prRefsFrom, prToolNames, prTools } from "./tools.js";
+import { readers } from "./index.js";
+import { CACHE_DAYS, diskCache, FILE_AT, FILE_DIFF, LIST_FILES, MAX_TOOL_CHARACTERS, PR_TOOL_SERVER, PR_TOOLS, pruneCache, prRefsFrom, prToolNames, prTools } from "./tools.js";
 import type { ChangedFile, PrReader, PullRequestRef } from "./types.js";
 import { ForgeError } from "./types.js";
 
-const SECRET = "glpat-never-shown";
 const MR: PullRequestRef = { url: "https://midgpt.ai/src/dex-periphery/-/merge_requests/53", forge: "gitlab", host: "midgpt.ai", project: "src/dex-periphery", number: 53, baseSha: BASE_SHA, headSha: HEAD_SHA };
 const PR: PullRequestRef = { url: "https://github.com/acme/shop/pull/12", forge: "github", host: "github.com", project: "acme/shop", number: 12, baseSha: BASE_SHA, headSha: HEAD_SHA };
 
@@ -59,12 +59,14 @@ test("gives the diff of one file, by its path or its old path, and says when the
   assert.match((await call(FILE_DIFF, { path: "dex/old.go" })).text, /^--- a\/dex\/old\.go\n\+\+\+ b\/dex\/new\.go/);
   assert.match((await call(FILE_DIFF, { path: "assets/big.bin" })).text, /gives no diff for assets\/big\.bin: it is too large or binary\. Read it with pr_file/);
   const missing = await call(FILE_DIFF, { path: "README.md" });
-  assert.deepEqual([missing.isError, missing.text], [true, "merge request !53 does not change README.md. pr_files lists the files it changes"]);
+  assert.deepEqual([missing.isError, missing.text], [true, "merge request !53 does not change README.md. pr_files lists the files it changes, and only those can be read here: read other files in the project folder"]);
   assert.equal((await call(FILE_DIFF, {})).isError, true);
 });
 
+const READ: ChangedFile[] = ["dex/pool.go", "gone.go", "logo.png", "huge.txt", "secret.go"].map((path) => ({ path, oldPath: null, status: "modified", additions: 1, deletions: 0, diff: "+x", tooLarge: false }));
+
 test("gives a file at the base or the head, in parts when it is long, and says when it is not there or binary", async () => {
-  const call = prTools({ prs: [MR], readerFor: () => reader({ files: 0 }) });
+  const call = prTools({ prs: [MR], readerFor: () => reader({ files: 0 }, READ) });
   assert.equal((await call(FILE_AT, { path: "dex/pool.go", side: "base" })).text, "package dex // base");
   assert.equal((await call(FILE_AT, { path: "./dex/pool.go", side: "head" })).text, "package dex // head");
   assert.match((await call(FILE_AT, { path: "gone.go", side: "head" })).text, /^There is no file gone\.go at the head of merge request !53 \(commit 0123456789\)\.$/);
@@ -97,16 +99,73 @@ test("the files are read from the forge once per head commit, and kept on disk f
   assert.equal(reads.files, 1);
 });
 
-test("the token is never in what the tools answer, nor in what RECAPP gives the copy to start them", async () => {
-  const call = prTools({ prs: [MR], readerFor: () => reader({ files: 0 }) });
-  const refused = await call(FILE_AT, { path: "secret.go", side: "head" });
-  assert.equal(refused.isError, true);
-  assert.ok(!refused.text.includes(SECRET));
-  const server = prToolServer([{ ...MR }], "/opt/recapp/dist/cli.js", "/home/me/.recapp");
-  assert.deepEqual(server.args, ["/opt/recapp/dist/cli.js", "pr-tools"]);
-  assert.deepEqual(Object.keys(server.env ?? {}).sort(), ["RECAPP_PR_CACHE", "RECAPP_PR_LINKS"]);
-  assert.deepEqual(prRefsFrom(server.env?.RECAPP_PR_LINKS), [MR]);
-  assert.equal(server.env?.RECAPP_PR_CACHE, "/home/me/.recapp/pr-cache");
+test("only the files the pull request changes can be read, and no path leaves the repository", async () => {
+  const call = prTools({ prs: [MR], readerFor: () => reader({ files: 0 }, READ) });
+  const outside = await call(FILE_AT, { path: "README.md", side: "head" });
+  assert.deepEqual([outside.isError, outside.text], [true, "merge request !53 does not change README.md. pr_files lists the files it changes, and only those can be read here: read other files in the project folder"]);
+  for (const path of ["../../user/emails", "dex/../../x", "/etc/passwd", "dex\\pool.go", "dex//pool.go", "dex/./pool.go", "dex/pool.go\u0000", ".."]) {
+    for (const tool of [FILE_AT, FILE_DIFF]) {
+      const refused = await call(tool, { path, side: "head" });
+      assert.equal(refused.isError, true, `${tool} ${path}`);
+      assert.match(refused.text, /is not a path inside the repository/, `${tool} ${path}`);
+    }
+  }
+});
+
+test("behind the real readers, the token goes only to api.github.com and to the trusted GitLab host, and is never in what the tools answer", async () => {
+  const github = "ghp_secret_github";
+  const gitlab = "glpat-secret-gitlab";
+  const sent: [string, string | null][] = [];
+  const fetcher = async (url: string, init: { headers: Record<string, string> }) => {
+    const token = init.headers.authorization ?? init.headers["private-token"] ?? null;
+    sent.push([url, token]);
+    const path = new URL(url).pathname;
+    const body = path.endsWith("/files") ? JSON.stringify([{ filename: "web/a.ts", status: "modified", additions: 1, deletions: 0, patch: "+a" }])
+      : path.endsWith("/diffs") ? JSON.stringify([{ old_path: "dex/pool.go", new_path: "dex/pool.go", diff: "+b" }])
+      : `content with the token echoed: ${token ?? ""}`;
+    return { ok: true, status: 200, text: async () => body };
+  };
+  const untrusted: PullRequestRef = { ...MR, url: "https://lab.evil.example/src/dex-periphery/-/merge_requests/53", host: "lab.evil.example" };
+  const readerFor = readers({ cwd: "/", env: { GH_TOKEN: github, GITLAB_TOKEN: gitlab }, fetcher, trusted: new Set(["midgpt.ai"]) });
+  const call = prTools({ prs: [PR, MR, untrusted], readerFor });
+  const answers = [
+    await call(LIST_FILES, { pr: "#12" }),
+    await call(FILE_AT, { pr: "#12", path: "web/a.ts", side: "head" }),
+    await call(FILE_AT, { pr: PR.url, path: "../../../../user/emails", side: "head" }),
+    await call(FILE_DIFF, { pr: MR.url, path: "dex/pool.go" }),
+    await call(FILE_AT, { pr: untrusted.url, path: "dex/pool.go", side: "base" }),
+  ];
+  assert.equal(answers[2]?.isError, true);
+  assert.ok(sent.every(([url]) => !url.includes("user/emails")), "a path out of the repository reaches no endpoint");
+  for (const [url, token] of sent) {
+    const host = new URL(url).host;
+    if (host === "api.github.com") assert.equal(token, `Bearer ${github}`);
+    else if (host === "midgpt.ai") assert.equal(token, gitlab);
+    else assert.equal(token, null, `no token to ${host}`);
+  }
+  assert.ok(sent.some(([url]) => new URL(url).host === "lab.evil.example"));
+  assert.ok(sent.every(([url]) => ["api.github.com", "midgpt.ai", "lab.evil.example"].includes(new URL(url).host)));
+  const server = prToolServer([{ ...MR, trusted: true }, { ...untrusted, trusted: false }], "/opt/recapp/dist/cli.js", "/home/me/.recapp");
+  assert.equal(server.env?.RECAPP_PR_TRUSTED_HOSTS, "midgpt.ai");
+  assert.deepEqual(prRefsFrom(server.env?.RECAPP_PR_LINKS), [MR, untrusted]);
+  for (const text of [JSON.stringify(server), ...answers.filter((answer) => answer?.isError).map((answer) => answer?.text ?? "")]) {
+    assert.ok(!text.includes(github) && !text.includes(gitlab));
+  }
+});
+
+test("kept file lists not read for two weeks are removed, and one read again is kept", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "recapp-prune-"));
+  const cache = diskCache(dir);
+  await cache.set("old", FILES);
+  await cache.set("used", FILES);
+  const old = new Date(Date.now() - (CACHE_DAYS + 1) * 24 * 60 * 60 * 1000);
+  for (const name of readdirSync(dir)) utimesSync(join(dir, name), old, old);
+  assert.ok(await cache.get("used"));
+  assert.equal(await pruneCache(dir), 1);
+  assert.equal(readdirSync(dir).length, 1);
+  assert.ok(await cache.get("used"));
+  assert.equal(await cache.get("old"), null);
+  assert.equal(await pruneCache(join(dir, "missing")), 0);
 });
 
 test("the tool server speaks MCP with only its read-only tools", async () => {

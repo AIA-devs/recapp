@@ -88,6 +88,8 @@ export interface PullRequest {
   merged: boolean;
   mergeCommitSha: string | null;
   changedFiles: string | null;
+  /** Whether RECAPP sends its token with requests for it: always on GitHub, on GitLab only for a host it trusts. */
+  trusted?: boolean;
 }
 
 /** The folder that holds the pull request after run, merged into its target branch, which the copy reads and the product starts from. */
@@ -119,7 +121,30 @@ export interface Choice {
 
 export function runPullRequest(scope: RecapScope | null | undefined): PullRequest | null {
   if (!scope || scope.kind !== "focus" || scope.run === null) return null;
-  return scope.prs.find((pr) => pr.url === scope.run) ?? null;
+  const found = scope.prs.find((pr) => pr.url === scope.run);
+  return found ? normalPullRequest(found) : null;
+}
+
+/**
+ * A pull request as a recap saved before GitLab support holds it: owner and repo of GitHub, no forge, no base commit, no state.
+ * It is read as a GitHub pull request that is not merged, so the parts that are missing are never undefined.
+ */
+export function normalPullRequest(pr: PullRequest): PullRequest {
+  const old = pr as Partial<PullRequest> & { owner?: string; repo?: string };
+  if (typeof old.project === "string" && (old.forge === "github" || old.forge === "gitlab")) return pr;
+  return {
+    ...pr,
+    forge: "github",
+    host: "github.com",
+    project: `${old.owner ?? ""}/${old.repo ?? ""}`,
+    baseSha: typeof old.baseSha === "string" ? old.baseSha : "",
+    state: typeof old.state === "string" ? old.state : "",
+    merged: old.merged === true,
+    mergeCommitSha: typeof old.mergeCommitSha === "string" ? old.mergeCommitSha : null,
+    changedFiles: typeof old.changedFiles === "string" ? old.changedFiles : null,
+    title: typeof old.title === "string" ? old.title : "",
+    body: typeof old.body === "string" ? old.body : "",
+  };
 }
 
 export function scopeLinks(scope: RecapScope | null | undefined): PullRequestLink[] {

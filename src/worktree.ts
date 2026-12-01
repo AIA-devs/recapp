@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { lstat, mkdir, readdir, readlink, realpath, rm, symlink } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { linkName, projectRemote, run as defaultRun, type Run } from "./pr.js";
-import type { PullRequest } from "./recap.js";
+import { normalPullRequest, type PullRequest } from "./recap.js";
 
 const ENV_FILES = [".env", ".env.local", ".env.development", ".env.development.local"];
 const GIT_TIMEOUT_MS = 10 * 60 * 1000;
@@ -98,7 +98,13 @@ const MERGE_FLAGS = ["-c", "user.name=RECAPP", "-c", "user.email=recapp@localhos
 type Git = (...args: string[]) => Promise<string>;
 
 export function headRef(pr: Pick<PullRequest, "forge" | "number">): string {
-  return pr.forge === "gitlab" ? `refs/merge-requests/${pr.number}/head` : `pull/${pr.number}/head`;
+  return pr.forge === "gitlab" ? `refs/merge-requests/${pr.number}/head` : `refs/pull/${pr.number}/head`;
+}
+
+/** RECAPP's own refs for one recap's pull request, so a fetch running beside it in the project, which moves FETCH_HEAD, cannot mix them up. */
+export function ownRefs(folder: string): { base: string; head: string } {
+  const key = `${basename(dirname(folder))}-${basename(folder)}`.replace(/[^\w-]/g, "_");
+  return { base: `refs/recapp/${key}/base`, head: `refs/recapp/${key}/head` };
 }
 
 async function removeFolder(git: Git, folder: string): Promise<void> {
@@ -107,8 +113,8 @@ async function removeFolder(git: Git, folder: string): Promise<void> {
   await git("worktree", "prune").catch(() => undefined);
 }
 
-async function fetchInto(slowGit: Git, remote: string, ref: string, what: string): Promise<void> {
-  await slowGit("fetch", "--quiet", "--no-tags", remote, ref).catch((error: unknown) => {
+async function fetchInto(slowGit: Git, remote: string, ref: string, what: string, into: string | null = null): Promise<void> {
+  await slowGit("fetch", "--quiet", "--no-tags", remote, into === null ? ref : `+${ref}:${into}`).catch((error: unknown) => {
     throw new Error(`RECAPP could not fetch ${what} from ${remote}: ${messageOf(error)}`);
   });
 }
@@ -120,21 +126,21 @@ interface Target {
 }
 
 /** The commit the folder is to hold: the pull request's merge commit once it is merged, else a fresh merge of its head into its target branch. */
-async function targetOf(pr: PullRequest, git: Git, slowGit: Git, remote: string): Promise<Target> {
+async function targetOf(pr: PullRequest, git: Git, slowGit: Git, remote: string, refs: { base: string; head: string }): Promise<Target> {
   const name = linkName(pr);
   if (!(await hasCommit(git, pr.headSha))) {
-    await fetchInto(slowGit, remote, headRef(pr), name);
+    await fetchInto(slowGit, remote, headRef(pr), name, refs.head);
     if (!(await hasCommit(git, pr.headSha))) throw new Error(`The ${name} has moved on since RECAPP read it. Start the recap again to show its latest code.`);
   }
   if (pr.merged) {
     const commit = pr.mergeCommitSha ?? pr.headSha;
-    if (!(await hasCommit(git, commit))) await fetchInto(slowGit, remote, `refs/heads/${pr.base}`, `its target branch ${pr.base}`);
+    if (!(await hasCommit(git, commit))) await fetchInto(slowGit, remote, `refs/heads/${pr.base}`, `its target branch ${pr.base}`, refs.base);
     if (!(await hasCommit(git, commit))) await fetchInto(slowGit, remote, commit, `the merge commit of the ${name}`);
     if (!(await hasCommit(git, commit))) throw new Error(`RECAPP could not find the merge commit ${commit} of the ${name} in ${remote}`);
     return { commit, base: null, head: null };
   }
-  await fetchInto(slowGit, remote, `refs/heads/${pr.base}`, `the target branch ${pr.base} of the ${name}`);
-  const base = (await git("rev-parse", "FETCH_HEAD")).trim();
+  await fetchInto(slowGit, remote, `refs/heads/${pr.base}`, `the target branch ${pr.base} of the ${name}`, refs.base);
+  const base = (await git("rev-parse", "--verify", `${refs.base}^{commit}`)).trim();
   return { commit: "", base, head: pr.headSha };
 }
 
@@ -181,7 +187,8 @@ async function changedFiles(pr: PullRequest, git: Git, folder: string, runner: R
  * Puts the pull request after run into a folder of its own, a git worktree of the project: its merge commit when it is merged,
  * else its head merged into a fresh fetch of its target branch. The project's dependencies and settings are linked in.
  */
-export async function checkoutPullRequest(pr: PullRequest, cwd: string, folder: string, runner: Run = defaultRun): Promise<Checkout> {
+export async function checkoutPullRequest(given: PullRequest, cwd: string, folder: string, runner: Run = defaultRun): Promise<Checkout> {
+  const pr = normalPullRequest(given);
   const git: Git = (...args) => runner("git", args, cwd);
   const slowGit: Git = (...args) => runner("git", args, cwd, GIT_TIMEOUT_MS);
   const top = (await git("rev-parse", "--show-toplevel").catch(() => "")).trim();
@@ -190,7 +197,28 @@ export async function checkoutPullRequest(pr: PullRequest, cwd: string, folder: 
   if (inside.startsWith("..")) throw new Error(`RECAPP could not tell where ${cwd} is inside its repository ${top}`);
   const dir = inside === "" ? folder : join(folder, inside);
   const remote = await projectRemote(pr, cwd, runner);
-  const target = await targetOf(pr, git, slowGit, remote);
+  const refs = ownRefs(folder);
+  try {
+    return await placed(pr, { git, slowGit, runner, remote, refs, folder, top, inside, dir });
+  } finally {
+    for (const ref of [refs.base, refs.head]) await git("update-ref", "-d", ref).catch(() => undefined);
+  }
+}
+
+interface Placing {
+  git: Git;
+  slowGit: Git;
+  runner: Run;
+  remote: string;
+  refs: { base: string; head: string };
+  folder: string;
+  top: string;
+  inside: string;
+  dir: string;
+}
+
+async function placed(pr: PullRequest, { git, slowGit, runner, remote, refs, folder, top, inside, dir }: Placing): Promise<Checkout> {
+  const target = await targetOf(pr, git, slowGit, remote, refs);
 
   const reused = await holds(folder, target, runner);
   if (!reused) {

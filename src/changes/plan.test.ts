@@ -61,3 +61,10 @@ test("reads the copy's answer, and falls back to the thread for whatever does no
   assert.deepEqual(readPlan({ routes: [{ number: 1, agent: "nobody", reason: "x", brief: "y" }] }, agents, ids), fallbackRoutes(agents, ids));
   assert.deepEqual(fallbackRoutes(agents, ["aaaaaaaaaaaa"]), [{ id: "aaaaaaaaaaaa", agent: "origin-id", reason: "", brief: "" }]);
 });
+
+test("the choice of agents gets the person's instruction word for word, and nothing without one", () => {
+  const recap = { ...sampleRecap(), scope: { kind: "focus" as const, text: "explain only the back end, the UI is done", prs: [], run: null } };
+  const change = [{ text: "Make the Vote button green", at, attempts: 0, uncertain: false }];
+  assert.ok(planPrompt(recap, agents, change).includes("<instruction>\nexplain only the back end, the UI is done\n</instruction>"));
+  assert.doesNotMatch(planPrompt(sampleRecap(), agents, change), /<instruction>/);
+});

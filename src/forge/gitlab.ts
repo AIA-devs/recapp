@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { prMark, type PullRequest, type PullRequestLink } from "../recap.js";
-import { getText, lineCounts, MAX_PAGES, PAGE, parseJson, record, sha, str } from "./http.js";
+import { getText, lineCounts, safeRepoPath, MAX_PAGES, PAGE, parseJson, record, sha, str } from "./http.js";
 import { ForgeError, type ChangedFile, type FileStatus, type ForgeDeps, type PrReader, type Token } from "./types.js";
 
 const WHO = "GitLab";
@@ -18,7 +18,8 @@ export async function gitlabToken(env: NodeJS.ProcessEnv, home: string = homedir
   return saved === "" ? null : { value: saved, from: TOKEN_FILE };
 }
 
-export function gitlabRefusal(status: number, token: Token | null): string {
+export function gitlabRefusal(status: number, token: Token | null, untrusted: string | null = null): string {
+  if (!token && untrusted && [401, 403, 404].includes(status)) return `${WHO} answered ${status}. ${untrusted}`;
   if (status === 401) return token ? `${WHO} answered 401: it does not accept the token in ${token.from}. Set GITLAB_TOKEN or put a valid read token in ${TOKEN_FILE}` : `${WHO} answered 401. ${SET}`;
   if (status === 403) return `${WHO} answered 403: ${token ? `the token in ${token.from} may not read this project` : "this project needs a token"}. Use a token with the read_api scope from an account that can see it, in GITLAB_TOKEN or ${TOKEN_FILE}`;
   if (status === 404) {
@@ -74,14 +75,14 @@ function pullRequestFrom(link: Link, value: unknown): PullRequest {
 }
 
 export function gitlabReader(link: Link, deps: ForgeDeps): PrReader {
-  const project = `https://${link.host}/api/v4/projects/${encodeURIComponent(link.project)}`;
+  const project = `${new URL(link.url).origin}/api/v4/projects/${encodeURIComponent(link.project)}`;
   const request = `${project}/merge_requests/${link.number}`;
   let token: Promise<Token | null> | null = null;
   const get = async (url: string) => {
     const used = await (token ??= deps.token());
     const headers: Record<string, string> = { accept: "application/json", "user-agent": "recapp" };
     if (used) headers["private-token"] = used.value;
-    return getText(deps.fetcher, url, headers, `${WHO} at ${link.host}`, (status) => gitlabRefusal(status, used));
+    return getText(deps.fetcher, url, headers, `${WHO} at ${link.host}`, (status) => gitlabRefusal(status, used, deps.untrusted ?? null));
   };
   return {
     async pullRequest() {
@@ -98,6 +99,7 @@ export function gitlabReader(link: Link, deps: ForgeDeps): PrReader {
       return files;
     },
     async fileAt(path, side, ref) {
+      if (!safeRepoPath(path)) throw new ForgeError(`${path} is not a path inside the repository`);
       const commit = side === "base" ? ref.baseSha : ref.headSha;
       try {
         return await get(`${project}/repository/files/${encodeURIComponent(path)}/raw?ref=${commit}`);

@@ -3,13 +3,17 @@ import { prMark, prNoun, type PullRequestLink, type RecapScope } from "./recap.j
 
 export { scopeLabel } from "./recap.js";
 
-export const MAX_FOCUS_CHARACTERS = 2000;
+export const MAX_FOCUS_CHARACTERS = 20_000;
 export const MAX_PULL_REQUESTS = 5;
 
 const RUN_WORD = /(?:^|[^\w-])run:?\s+$/i;
 
 const GITHUB_LINK = /https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)\S*/gi;
-const GITLAB_LINK = /https?:\/\/([\w-]+(?:\.[\w-]+)+(?::\d+)?)\/([\w.-]+(?:\/[\w.-]+)+)\/-\/merge_requests\/(\d+)\S*/gi;
+const GITLAB_LINK = /(https?):\/\/([\w-]+(?:\.[\w-]+)*(?::\d+)?)\/([\w.-]+(?:\/[\w.-]+)+?)(?:\/-)?\/merge_requests\/(\d+)\S*/gi;
+/** Anything that looks like a link to a pull or merge request, so that one RECAPP cannot read is refused instead of read as words. */
+const LINK_LIKE = /https?:\/\/\S+?\/(?:pull|pulls|merge_requests)\/\d+\S*/gi;
+const KNOWN_FORMS =
+  "RECAPP reads GitHub pull requests on github.com (https://github.com/<owner>/<repo>/pull/<n>) and GitLab merge requests on any host (https://<host>/<group>/<project>/-/merge_requests/<n>)";
 
 export type { PullRequestLink as PrLink } from "./recap.js";
 
@@ -44,17 +48,28 @@ function githubLinks(text: string): Found[] {
 
 function gitlabLinks(text: string): Found[] {
   return [...text.matchAll(GITLAB_LINK)]
-    .filter((match) => !/^(?:www\.)?github\.com$/i.test(match[1] ?? ""))
+    .filter((match) => !/^(?:www\.)?github\.com$/i.test(match[2] ?? "") && !(match[3] ?? "").split("/").includes("-"))
     .map((match) => {
-      const [, host = "", path = "", number = "0"] = match;
+      const [, scheme = "https", host = "", path = "", number = "0"] = match;
       const parts = path.split("/");
       const project = [...parts.slice(0, -1), withoutGit(parts.at(-1) ?? "")].join("/");
-      return { index: match.index, link: { url: `https://${host}/${project}/-/merge_requests/${number}`, forge: "gitlab", host: host.toLowerCase(), project, number: Number(number) } };
+      const origin = `${scheme.toLowerCase()}://${host.toLowerCase()}`;
+      return { index: match.index, link: { url: `${origin}/${project}/-/merge_requests/${number}`, forge: "gitlab", host: host.toLowerCase(), project, number: Number(number) } };
     });
+}
+
+/** Refuses a link that looks like a pull or merge request RECAPP cannot read, such as GitHub Enterprise, instead of reading it as words. */
+export function unreadableLinks(text: string, found: readonly { index: number }[]): string[] {
+  const read = new Set(found.map((entry) => entry.index));
+  return [...text.matchAll(LINK_LIKE)].filter((match) => !read.has(match.index)).map((match) => match[0]);
 }
 
 /** The pull request and merge request links in what the person wrote, in order, each once, marked when the word run stands right before it. */
 export function prLinks(text: string): PullRequestLink[] {
+  return linksIn(text).links;
+}
+
+function linksIn(text: string): { links: PullRequestLink[]; found: Found[] } {
   const links = new Map<string, PullRequestLink>();
   const found = [...githubLinks(text), ...gitlabLinks(text)].sort((a, b) => a.index - b.index);
   for (const { index, link } of found) {
@@ -64,14 +79,14 @@ export function prLinks(text: string): PullRequestLink[] {
     if (known) links.set(key, { ...known, run: known.run || run });
     else links.set(key, { ...link, run });
   }
-  return [...links.values()];
+  return { links: [...links.values()], found };
 }
 
 export function prLink(text: string): PullRequestLink | null {
   return prLinks(text)[0] ?? null;
 }
 
-interface RemoteAddress {
+export interface RemoteAddress {
   host: string;
   path: string;
 }
@@ -86,16 +101,16 @@ export function remoteAddress(url: string): RemoteAddress | null {
   return null;
 }
 
-function bareHost(host: string): string {
+export function bareHost(host: string): string {
   return host.toLowerCase().replace(/:\d+$/, "").replace(/^www\./, "");
 }
 
-interface Remote {
+export interface Remote {
   name: string;
   address: RemoteAddress;
 }
 
-function fetchRemotes(remotes: string): Remote[] {
+export function fetchRemotes(remotes: string): Remote[] {
   const found: Remote[] = [];
   for (const line of remotes.split("\n")) {
     const [name, url, kind] = line.trim().split(/\s+/);
@@ -123,7 +138,17 @@ export async function sshHostName(alias: string, cwd: string, runner: Run = run)
   return line ? line.slice("hostname ".length).trim().toLowerCase() : null;
 }
 
-export async function projectRemote(link: Pick<PullRequestLink, "host" | "project" | "url" | "forge">, cwd: string, runner: Run = run): Promise<string> {
+type Located = Pick<PullRequestLink, "host" | "project" | "url" | "forge">;
+
+/** A link as a recap saved before GitLab support holds it names its GitHub repository by owner and repo only. */
+function located(link: Located): Located {
+  if (typeof link.project === "string" && typeof link.host === "string") return link;
+  const old = link as Partial<Located> & { owner?: unknown; repo?: unknown };
+  return { url: String(old.url ?? ""), forge: "github", host: "github.com", project: `${String(old.owner ?? "")}/${String(old.repo ?? "")}` };
+}
+
+export async function projectRemote(given: Located, cwd: string, runner: Run = run): Promise<string> {
+  const link = located(given);
   const remotes = await runner("git", ["remote", "-v"], cwd).catch(() => "");
   const direct = remoteFor(remotes, link);
   if (direct !== null) return direct;
@@ -138,9 +163,14 @@ export async function projectRemote(link: Pick<PullRequestLink, "host" | "projec
 
 /** Checks what the person wrote after /recapp, without reading anything over the network: RECAPP reads the links once the recap has started. */
 export function focusScope(text: string): RecapScope | null {
-  const focus = text.trim().slice(0, MAX_FOCUS_CHARACTERS);
+  const focus = text.trim();
   if (focus === "") return null;
-  const links = prLinks(focus);
+  if (focus.length > MAX_FOCUS_CHARACTERS) {
+    throw new Error(`What you wrote after /recapp is ${focus.length.toLocaleString("en-US")} characters long, and RECAPP takes at most ${MAX_FOCUS_CHARACTERS.toLocaleString("en-US")}. Shorten it and start the recap again.`);
+  }
+  const { links, found } = linksIn(focus);
+  const [unread] = unreadableLinks(focus, found);
+  if (unread !== undefined) throw new Error(`RECAPP cannot read this link: ${unread}. ${KNOWN_FORMS}.`);
   if (links.length > MAX_PULL_REQUESTS) {
     throw new Error(`RECAPP reads at most ${MAX_PULL_REQUESTS} pull or merge requests for one recap, and the text holds ${links.length}. Leave out the ones the recap does not need.`);
   }
