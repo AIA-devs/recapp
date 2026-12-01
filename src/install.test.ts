@@ -45,12 +45,18 @@ test("the skill tells the agent to run recapp start, with this RECAPP as the fal
   assert.equal(renderSkill(`If not found, ${fallback}.`, "/opt/n`ode/bin/node", "/r/cli.js"), `If not found, ${fallback}.`);
 });
 
-test("the skill turns words about length into --length and keeps them out of the focus", async () => {
+test("the skill passes everything after /recapp word for word as the focus, and words about length also as --length", async () => {
   const text = await skillText();
-  assert.match(text, /argument-hint: "\[short\|full\] \[run\]/);
-  assert.ok(text.includes("`/recapp short` runs `recapp start --length short`"));
-  assert.ok(text.includes("`/recapp short, only the login page` runs `recapp start --length short --focus='only the login page'`"));
-  assert.match(text, /for "full", "detailed" or "in detail" add `--length full`, and leave those words out of the focus/);
+  assert.match(text, /argument-hint: "\[short\|full\] \[run\] \[pull or merge request link\]/);
+  assert.match(text, /Pass all of it, word for word, as `--focus=`/);
+  assert.match(text, /Do not leave anything out of it, not even words about length, and do not shorten, reword or explain it/);
+  assert.ok(text.includes("`/recapp short` runs `recapp start --length short --focus='short'`"));
+  assert.ok(text.includes("`/recapp short, only the login page` runs `recapp start --length short --focus='short, only the login page'`"));
+  assert.match(text, /for "full", "detailed" or "in detail" add `--length full`, and keep those words in the focus too/);
+  assert.match(text, /GitHub pull request links or GitLab merge request links/);
+  assert.match(text, /The word "run" right before a link tells RECAPP to merge that pull or merge request into its target branch/);
+  assert.match(text, /If `recapp start` says RECAPP cannot read a link, tell them that message as it is/);
+  assert.doesNotMatch(text, /leave those words out of the focus/);
 });
 
 test("recapp start refuses a length other than short or full before it looks for the thread", async () => {

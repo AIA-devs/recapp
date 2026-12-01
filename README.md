@@ -74,11 +74,11 @@ git pull && npm install && npm run build && node dist/cli.js stop && node dist/c
 3. The page shows the preparation as it goes. A normal thread takes a couple of minutes; a long night of work can take ten or more.
 4. Press play. The show can be played as soon as its first point is ready, while the rest is still being prepared.
 
-Write something after `/recapp` to recap only part of the thread:
+Write something after `/recapp` to tell the recap what to cover and how. It reaches every step word for word and comes before RECAPP's defaults:
 
-- `/recapp https://github.com/you/app/pull/12 make a recap for this PR` covers only what that pull request changes, with the thread as the context for why, and words after the link narrow it further. RECAPP reads it from GitHub; for a private repository it needs `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth login`. The product starts from your project folder as it is. Up to five links can go in one recap.
-- `/recapp run https://github.com/you/app/pull/12 the new popover` does the same, but starts the product from that pull request's code: RECAPP checks it out into a folder of its own, so your checkout is not touched. Only one link can have `run` in front of it.
-- `/recapp only the microphone popover` covers only that feature or part of the work.
+- `/recapp only the microphone popover` covers only that feature or part of the work; `/recapp use only diagrams, don't run the app, explain the API in detail and the UI briefly` says how to tell it.
+- `/recapp https://github.com/you/app/pull/12 make a recap for this PR` covers what that pull request changes, with the thread as the context for why. GitLab merge requests work the same, on any host: `/recapp https://gitlab.example.com/group/app/-/merge_requests/53`. RECAPP checks first that it can read every link (`GH_TOKEN`, `GITHUB_TOKEN` or `gh auth login` for GitHub; `GITLAB_TOKEN` or `~/.gitlab-token` for GitLab), and the recap fails at once with what to set when it cannot. The copy explores the change itself with RECAPP's read-only tools. The product starts from your project folder as it is. Up to five links can go in one recap.
+- `/recapp run https://github.com/you/app/pull/12 the new popover` does the same, but on the code the pull request makes once merged: RECAPP merges it into a fresh copy of its target branch (or takes its merge commit when it is merged already) in a folder of its own, so your checkout is not touched. The copy reads that code, and the product starts from it when there is something to show. Only one link can have `run` in front of it.
 
 The show is as long as the work: a one-line change takes well under a minute. `/recapp short` keeps any recap to about a minute, and `/recapp full` goes through every request, decision and check.
 
