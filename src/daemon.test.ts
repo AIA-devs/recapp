@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { optionalFlag, optionalLength, optionsFrom, overallStatus } from "./daemon.js";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { optionalFlag, optionalLength, optionsFrom, overallStatus, sessionFrom } from "./daemon.js";
 import type { Recap, StageStatus } from "./recap.js";
 
 function recapWith(statuses: StageStatus[]): Recap {
@@ -67,4 +69,14 @@ test("the reset permission comes from the request alone, whatever the local proc
     if (before === undefined) delete process.env.RECAPP_ALLOW_RESET;
     else process.env.RECAPP_ALLOW_RESET = before;
   }
+});
+
+test("a recap request keeps the agent's config directory and refuses one that is not an absolute, existing directory", async () => {
+  const cwd = tmpdir();
+  const body = (configDir?: unknown) => ({ session: { agent: "claude-code", sessionId: "11111111-2222-3333-4444-555555555555", cwd, configDir } });
+  assert.equal((await sessionFrom(body(cwd))).configDir, cwd);
+  assert.equal((await sessionFrom(body())).configDir, undefined);
+  await assert.rejects(sessionFrom(body("relative/dir")), /must be an absolute path/);
+  await assert.rejects(sessionFrom(body(42)), /must be an absolute path/);
+  await assert.rejects(sessionFrom(body(join(cwd, "recapp-no-such-config-dir"))), /does not exist/);
 });

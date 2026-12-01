@@ -146,6 +146,7 @@ function counted(count: number): string {
 function sessionOf(recap: Recap, sessionId: string): SessionRef {
   const session: SessionRef = { agent: recap.session.agent, sessionId, cwd: recap.session.cwd };
   if (recap.session.agentBin) session.agentBin = recap.session.agentBin;
+  if (recap.session.configDir) session.configDir = recap.session.configDir;
   return session;
 }
 
@@ -677,7 +678,8 @@ export class ChangeService {
     const recap = this.options.recaps.get(recapId);
     const adapter = recap ? this.options.adapterFor(recap.session.agent) : null;
     const msgId = handoff.msgId;
-    if (!adapter?.peerTurn || !msgId) return;
+    if (!recap || !adapter?.peerTurn || !msgId) return;
+    const session = recap.session;
     const key = `${recapId}:${msgId}`;
     if (this.following.has(key)) return;
     const entry: { stop: AbortController; timer: NodeJS.Timeout | null } = { stop: new AbortController(), timer: null };
@@ -688,7 +690,7 @@ export class ChangeService {
     };
     const tick = async () => {
       if (entry.stop.signal.aborted) return;
-      const turn = await adapter.peerTurn?.(handoff.agent.id, msgId).catch(() => null);
+      const turn = await adapter.peerTurn?.(session, handoff.agent.id, msgId).catch(() => null);
       if (entry.stop.signal.aborted) return;
       if (turn?.seen && !handoff.seen) {
         handoff.seen = true;

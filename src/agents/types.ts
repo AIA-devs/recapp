@@ -4,6 +4,7 @@ export interface SessionRef {
   cwd: string;
   agentBin?: string;
   agentPid?: number;
+  configDir?: string;
 }
 
 export interface UserRequest {
@@ -108,5 +109,5 @@ export interface AgentAdapter {
   workPermissions?(session: SessionRef): Promise<WorkPermissions>;
   localAgents?(scope: AgentScope): Promise<LocalAgent[]>;
   deliver?(session: SessionRef, agent: LocalAgent, text: string, options?: DeliverOptions): Promise<Delivered>;
-  peerTurn?(sessionId: string, msgId: string): Promise<PeerTurn>;
+  peerTurn?(session: SessionRef, sessionId: string, msgId: string): Promise<PeerTurn>;
 }
