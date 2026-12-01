@@ -13,7 +13,7 @@ import { voiceRoutes } from "./voice/routes.js";
 import { changeRoutes } from "./changes/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { appendLog, LOG_FILE, logLines } from "./debug/narration-log.js";
-import { daemonHost, daemonPort, embedOrigins, pageFramers, publicBaseUrl, recappHome, VERSION } from "./config.js";
+import { daemonHost, daemonPort, embedOrigins, pageFramers, publicBaseUrl, recappHome, resolvePublicUrl, VERSION } from "./config.js";
 import { closeAllLive, registerLiveRoutes, sleepLive } from "./live/index.js";
 import { ChoiceRefused, choose, earlierRecap, viewed } from "./pipeline/choice.js";
 import { RECORDING_STAGES, runPipeline, stages, startOver } from "./pipeline/index.js";
@@ -184,12 +184,13 @@ async function shutdown(reason: string): Promise<void> {
 export async function serve(): Promise<void> {
   const host = daemonHost();
   const port = daemonPort();
-  const baseUrl = publicBaseUrl(host, port);
+  const publicUrl = await resolvePublicUrl(recappHome());
+  const baseUrl = publicBaseUrl(host, port, publicUrl);
   const store = new RecapStore(join(recappHome(), "recaps"));
   const preparing = new Set<string>();
   const build = buildId();
   await store.load();
-  const access = await Access.open(recappHome(), host, port);
+  const access = await Access.open(recappHome(), host, port, publicUrl);
   const ask = askRoutes({ store, host, port });
   const voice = voiceRoutes({ store });
 
