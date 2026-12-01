@@ -10,6 +10,7 @@ import { themeCss } from "../render/theme.js";
 import { TEMPLATES } from "../templates/index.js";
 import { CAMERA, fitView, interpolateView, toScreen, viewTransform, type CameraView, type Viewport } from "./camera.js";
 import { Hud, type Placement, type PlacedNote } from "./hud.js";
+import { pinPlacements, type PinnedNote } from "./pins.js";
 import { HUD, titleInset } from "../render/hud-layout.js";
 import type { Resolved, SelectedElement, SelectionPayload } from "../core/selection.js";
 import type { Place } from "../core/place.js";
@@ -228,7 +229,7 @@ class VizImpl implements Viz {
     this.measure = drawnMeasure(doc, host.measure, widthStore(doc, container));
     this.root.appendChild(this.measure.element);
     this.stage = make(doc, "g", { class: "rv-stage" }, this.svg);
-    this.hud = new Hud(doc, this.svg, this.measure);
+    this.hud = new Hud(doc, this.svg, this.measure, this.prefix);
     const signs = make(doc, "g", { class: "rv-viewer" });
     this.hud.root.insertBefore(signs, this.hud.root.firstChild);
     const tips = make(doc, "g", { class: "rv-viewer-hud" }, this.hud.root);
@@ -639,6 +640,7 @@ class VizImpl implements Viz {
     let top = this.titleInsets.get(scene.index);
     if (top === undefined) {
       top = titleInset(scene.scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), this.width, this.measure);
+      if (scene.scene.illustrative === true) top = Math.max(top, HUD.titleY + 19 + HUD.titleGap - CAMERA.pad / 2);
       this.titleInsets.set(scene.index, Math.max(0, top));
     }
     return { width: this.width, height: this.height, top: this.titleInsets.get(scene.index) ?? 0, pad: CAMERA.pad };
@@ -707,6 +709,7 @@ class VizImpl implements Viz {
     placed.view.draw(frame, steering ? { zoom: shown.zoom, fromZoom: shown.zoom, toZoom: shown.zoom, p: 1 } : { zoom: drawn.zoom, fromZoom: camera.from.zoom, toZoom: camera.to.zoom, p });
     this.crossFade(placed, camera.from, fade, viewport);
     this.hud.drawTitles(titles, this.width);
+    this.hud.drawExample(scene.scene.illustrative === true, this.width);
     for (const note of frame.common.callouts) {
       const target = note.step === local ? camera.to : camera.from;
       notes.push({ frame: note, placed, at, camera: shown, target, viewport });
@@ -804,15 +807,40 @@ class VizImpl implements Viz {
       const rect = view.anchor(id, at);
       return rect ? [screenRect(rect)] : [];
     });
+    const note = (anchor: Rect, placement: Placement): PlacedNote => ({ bubble: { x: anchor.x + anchor.width / 2 + placement.dx, y: anchor.y + anchor.height / 2 + placement.dy, width: placement.width, height: placement.height }, leader: this.hud.leader(anchor, placement) });
+    const pins = pinPlacements(
+      this.hud,
+      callouts.map((callout): PinnedNote | null => {
+        const anchor = this.noteAnchor(view, callout.at, at, target.zoom);
+        const pin = anchor ? view.calloutPin?.(callout.at, at) : null;
+        if (!anchor || !pin) return null;
+        const corner = toScreen(target, viewport, pin.x, pin.y);
+        return { text: callout.text, anchor: screenRect(anchor), pin: { x: corner.x, y: corner.y, width: pin.width * target.zoom, stack: pin.stack, rows: pin.rows * target.zoom, ...(pin.within ? { within: { top: toScreen(target, viewport, 0, pin.within.top).y, bottom: toScreen(target, viewport, 0, pin.within.bottom).y } } : {}) } };
+      }),
+      bounds,
+    );
     callouts.forEach((callout, i) => {
-      const anchor = view.anchor(callout.at, at);
-      if (!anchor) return;
+      const anchor = this.noteAnchor(view, callout.at, at, target.zoom);
+      const pinned = pins.get(i);
+      if (!anchor || !pinned) return;
+      taken.push(note(screenRect(anchor), pinned));
+      out.set(`callout:${String(step)}:${String(i)}`, pinned);
+    });
+    callouts.forEach((callout, i) => {
+      const anchor = this.noteAnchor(view, callout.at, at, target.zoom);
+      if (!anchor || pins.has(i)) return;
       const screenAnchor = screenRect(anchor);
-      const placement = this.hud.place(callout.text, screenAnchor, obstacles, taken, bounds, focused);
-      taken.push({ bubble: { x: screenAnchor.x + screenAnchor.width / 2 + placement.dx, y: screenAnchor.y + screenAnchor.height / 2 + placement.dy, width: placement.width, height: placement.height }, leader: this.hud.leader(screenAnchor, placement) });
+      const placement = this.hud.place(callout.text, screenAnchor, obstacles, taken, bounds, focused, undefined, view.calloutSide?.(callout.at) ?? null);
+      taken.push(note(screenAnchor, placement));
       out.set(`callout:${String(step)}:${String(i)}`, placement);
     });
     return out;
+  }
+
+  private noteAnchor(view: SceneView, id: string, at: ViewAt, zoom: number): Rect | undefined {
+    const rect = view.anchor(id, at);
+    const room = (view.calloutRoom?.(id) ?? 0) / zoom;
+    return rect && room > 0 ? { x: rect.x - room, y: rect.y - room, width: rect.width + 2 * room, height: rect.height + 2 * room } : rect;
   }
 
   private screenObstacles(view: SceneView, at: ViewAt, camera: CameraView, viewport: Viewport, scene: number): Obstacles {
@@ -838,10 +866,12 @@ class VizImpl implements Viz {
     const keep = new Set<string>();
     for (const note of notes) {
       const placement = this.placementsFor(note.placed, note.frame.step, note.target, note.viewport, note.frame.view).get(note.frame.key);
-      const anchor = note.placed.view.anchor(note.frame.at, note.frame.view ? { step: note.at.step, frame: note.frame.view.frame as ViewAt["frame"] } : note.at);
+      const at: ViewAt = note.frame.view ? { step: note.at.step, frame: note.frame.view.frame as ViewAt["frame"] } : note.at;
+      const anchor = this.noteAnchor(note.placed.view, note.frame.at, at, note.camera.zoom);
       if (!placement || !anchor) continue;
       const a = toScreen(note.camera, note.viewport, anchor.x, anchor.y);
-      this.hud.drawNote(note.frame, { x: a.x, y: a.y, width: anchor.width * note.camera.zoom, height: anchor.height * note.camera.zoom }, placement);
+      const edge = note.placed.view.calloutClip?.(note.frame.at, at) ?? null;
+      this.hud.drawNote(note.frame, { x: a.x, y: a.y, width: anchor.width * note.camera.zoom, height: anchor.height * note.camera.zoom }, placement, edge === null ? null : toScreen(note.camera, note.viewport, 0, edge).y);
       keep.add(note.frame.key);
     }
     this.hud.retainNotes(keep);

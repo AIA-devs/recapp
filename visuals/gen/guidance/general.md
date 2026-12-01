@@ -5,7 +5,7 @@ This file is read by the model. The generation code puts each section into the p
 ## Choosing visuals
 
 - Start from the person's request. Each visual answers one question the person would ask about this work: "How does a login work now?", "Why were some orders charged twice, and what stops it now?", "What happens to the rows that already exist?".
-- Most work needs one or two visuals. Use three or four only when the work has separate parts that each need their own picture, such as a new background job and a data migration.
+- Every part of the story that has nothing to click gets a picture: a stretch of narration over a blank stage loses the viewer. Work with one mechanism needs one or two visuals; work that fixes several mechanisms gets one visual per mechanism, each showing that mechanism, and a summary at the end if it helps. One table that lists five mechanisms is not a picture of any of them.
 - The first visual answers the request directly. Supporting visuals come after it.
 - Show behaviour, not a file list: what runs, what calls what, what travels, what data changes.
 - Pick the template by the question, not by the kind of code:
@@ -21,7 +21,14 @@ This file is read by the model. The generation code puts each section into the p
   - the shape of stored or exchanged data: tables or types, their fields, keys and relations: `schema`;
   - the files a change moved, split or touched, a component tree, a call tree: `tree`;
   - what piles up in a queue, a cache, a rate window or a batch and moves on, such as messages that go to a retry queue and end in a dead-letter list: `buckets`;
-  - the structure of a screen and the states the live page does not show now, such as an error, a dialog, or a panel folded or dismissed: `layout`.
+  - the structure of a screen and the states the live page does not show now, such as an error, a dialog, or a panel folded or dismissed: `layout`;
+  - a walk over a graph from its seeds, such as dependency resolution, pricing tokens through the pools that link them, or a setting that spreads through groups, with the queue, the values written at the nodes and the links that fail: `graph-walk`;
+  - what is inside one composite thing, such as an invoice and its meters or an order and its lines, the rule that adds the parts up and the decision taken from the total: `anatomy`;
+  - arithmetic that is the point, such as a window, a budget, a size or a cost computed from a rate or a count, revealed term by term with its units: `formula`;
+  - where a position falls along a continuous range, such as a timeout that cuts off the slow requests or a size limit that rejects the large files, from a measured distribution: `range`;
+  - one value per iteration judged by a rule with a memory, such as an enter rail and a looser stay rail, a circuit breaker or a promotion gate: `threshold-rails`;
+  - one stretch measured on two scales in different units, tied by a rate, such as time and blocks, time and log lines, or seconds and frames: `ruler`;
+  - the branches and commits of a repository, how far a branch is ahead of or behind the one it forks from, and which commits landed or were replaced: `branch-map`.
 - A bug fix: show the path where the bug happened, then the same path with the fix. A template without a time axis of its own fits before and after in one visual: chapters "Before" and "After" on the same objects, with marks, statuses and badges telling them apart.
   - Where a template differs:
     - `sequence` is itself a time axis: every message is drawn below the one before it, and the cursor cannot skip. A second chapter would be drawn after the first, as if the fixed calls ran after the bug. So before and after in a sequence are two visuals: one sequence of how it went wrong, one of how it goes now. One sequence is enough only when the two differ in a few messages, which are then marked removed and added in that one order.
@@ -42,7 +49,16 @@ This file is read by the model. The generation code puts each section into the p
   - A `checklist` is the exception at the end of a request with several parts. It is the last visual, after one that shows how the work behaves; the first only when the person asks what was done.
   - A `code` visual may show a test in a pane of its own when the context says the test ran.
 - Read the agent's report for caveats: what was not tested, a tradeoff, a limit, a second fix made on the way, a change of behaviour for existing users. Each one goes into the `mustShow` of a visual or is named in `skipped`. None is dropped silently.
-- Each visual tells a short story of four to eight beats. A beat is one idea the narrator says while the picture shows it.
+- Each visual tells a short story of four to eight beats. A beat is one idea the narrator says while the picture shows it. An algorithm may take up to twenty beats, one per iteration or meaningful group of iterations.
+- Algorithms and math get pictures of the algorithm and the math themselves, not boxes about them:
+  - Show the state the algorithm keeps, not the components that run it. For a walk over a graph that is the graph, the current node, the queue or frontier, the visited set and the value written at each node; for a cache the slots; for a retry the attempts on a time axis; for a threshold the value against the thresholds over iterations.
+  - One step is one iteration, or one meaningful group of iterations. Up to sixteen nodes and twenty steps, with the camera keeping it readable.
+  - When a fix changes an algorithm, play the old behaviour and then the new one on the same picture, with the same ids, so that only the difference moves: chapters "Before" and "After".
+  - Math is a derivation revealed term by term: the formula, then each value substituted at the beat that says it, then the result, with units. A conversion between two scales, such as seconds and blocks, is two aligned scales.
+  - A counterfactual, "without that rule, thousands of rows would drop to zero", is drawn as a faded or dashed version of the bad outcome beside the real one, and removed at the next step.
+  - Drill-down follows the narration: when it moves from the whole to one part, the camera goes into that part and opens it; when it comes back, the part closes.
+- Every number the narration says is on the picture at the beat that says it: a badge, a cell, a callout, a value on an axis.
+- Numbers, ids, addresses and file or symbol names come from the context: the thread, the code, the commits. Never invent a production number. When the picture needs example data the context does not have, such as a small graph to show how a walk works, the visual is marked illustrative, the made-up part is labelled as an example, and the narration does not present it as measured. What the agent did not verify keeps its caveat on the picture.
 
 ### Good and bad plans
 

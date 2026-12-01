@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "open-branches",
+  "template": "branch-map",
+  "title": "Four branches around main, and which still matter",
+  "summary": "The event design is merged. A one-commit branch looks replaced by a later fix on main, judged by its files only. An experiment is not in main by sha, and an old rewrite looks abandoned.",
+  "branches": [
+    {"id": "main", "label": "main", "commits": [
+      {"id": "base", "sha": "8e21b07", "label": "release 3.2"},
+      {"id": "design-merge", "sha": "c3a424b", "label": "merge design", "merge": "design"},
+      {"id": "main-more", "count": 4},
+      {"id": "reads-fix", "sha": "f3312f8", "label": "reads vs reorgs", "note": "Landed forty minutes after the hook-reads commit and touches the same two files."}
+    ]},
+    {"id": "design", "label": "feat/event-design", "base": "base", "commits": [
+      {"id": "d-table", "sha": "4b9e0aa", "label": "events table"},
+      {"id": "d-handlers", "sha": "5c1d3e2", "label": "event handlers"},
+      {"id": "d-docs", "sha": "6a0f7b4"}
+    ]},
+    {"id": "hooks", "label": "fix/hook-reads", "base": "design-merge", "commits": [
+      {"id": "hook-fix", "sha": "6f66b51", "label": "hook read paths"}
+    ]},
+    {"id": "experiment", "label": "exp/re-evaluate", "base": "design-merge", "commits": [
+      {"id": "exp-runs", "count": 5},
+      {"id": "exp-last", "sha": "a17c2d9", "label": "re-check all"}
+    ]},
+    {"id": "rewrite", "label": "rewrite/old-plan", "base": "base", "note": "24 files changed in the working copy and never committed; nothing new since 24 Nov.", "commits": [
+      {"id": "rw-start", "sha": "9d0e4c3", "label": "start rewrite"},
+      {"id": "rw-next", "sha": "b3f8a15"}
+    ]}
+  ],
+  "chips": [
+    {"id": "merged", "branch": "design", "label": "merged as c3a424b", "hidden": true},
+    {"id": "superseded", "branch": "hooks", "label": "probably replaced", "tone": "unsure", "hidden": true, "note": "Only the lists of changed files were compared, not the code."},
+    {"id": "not-in-main", "branch": "experiment", "label": "not in main by sha", "tone": "unsure", "hidden": true, "note": "Main may hold the same changes under other shas; their content was not compared."},
+    {"id": "abandoned", "branch": "rewrite", "label": "abandoned, 24 dirty files", "tone": "strong", "hidden": true}
+  ],
+  "links": [
+    {"id": "replaced", "from": "hook-fix", "to": "reads-fix", "kind": "replaced", "label": "file lists only", "hidden": true}
+  ],
+  "steps": [
+    {"say": "Around main there are four other lines of work. Each one forks from a commit on main."},
+    {"say": "The event design was merged into main with one merge commit.", "show": ["merged"], "focus": ["design", "design-merge"]},
+    {"say": "A one-commit branch about hook reads looks replaced by a fix main got forty minutes later. Only the lists of files were compared, not the code.", "show": ["superseded", "replaced"], "focus": ["hook-fix", "reads-fix"]},
+    {"say": "Six commits of an experiment are not in main by sha. Whether main has the same changes under other shas was not checked.", "show": ["not-in-main"], "focus": ["experiment"]},
+    {"say": "An old rewrite has two commits, twenty-four files never committed, and no change since the twenty-fourth.", "show": ["abandoned"], "set": {"rewrite": {"status": "off"}}, "focus": ["rewrite"]},
+    {"say": "The experiment and the old rewrite are the two that wait for a decision: keep them or drop them.", "focus": ["experiment", "rewrite"], "pulse": ["not-in-main", "abandoned"]}
+  ]
+}

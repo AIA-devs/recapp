@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "cache-memory",
+  "template": "formula",
+  "title": "What a bigger price cache costs in memory",
+  "summary": "The cache limit went from 50,000 to 200,000 entries of 4 KB each, so the memory it may hold grows from about 195 MB to about 781 MB.",
+  "lines": [
+    {
+      "id": "size",
+      "label": "memory",
+      "note": "How much memory the cache may hold when it is full.",
+      "terms": [
+        { "sym": "M" },
+        "=",
+        { "id": "n", "sym": "n", "unit": "items", "note": "The entry limit of the cache." },
+        "×",
+        { "id": "s", "sym": "s", "unit": "KB", "note": "The size of one entry." },
+        { "id": "size-result", "terms": ["=", { "text": "200,000", "unit": "KB" }, "≈", { "text": "195", "unit": "MB" }], "result": true, "hidden": true }
+      ]
+    },
+    {
+      "id": "after",
+      "label": "after the fix",
+      "hidden": true,
+      "change": "added",
+      "terms": [
+        { "id": "n2", "sym": "n", "unit": "items" },
+        "×",
+        { "text": "4", "unit": "KB" },
+        { "id": "after-result", "terms": ["=", { "text": "800,000", "unit": "KB" }, "≈", { "text": "781", "unit": "MB" }], "result": true }
+      ]
+    }
+  ],
+  "steps": [
+    { "say": "The cache holds at most n entries of s kilobytes each, so its memory is their product.", "focus": ["size"], "title": "Memory of a full cache" },
+    { "say": "Before the change the limit was fifty thousand entries.", "put": { "n": "50,000" }, "pulse": ["n"], "focus": ["size"] },
+    { "say": "Each entry takes four kilobytes.", "put": { "s": 4 }, "pulse": ["s"], "focus": ["size"] },
+    { "say": "That is two hundred thousand kilobytes, about one hundred and ninety-five megabytes.", "show": ["size-result"], "pulse": ["size-result"], "callout": [{ "at": "size", "text": "A full cache, before the fix." }] },
+    { "part": "After", "say": "With the limit raised to two hundred thousand entries the same entries take about seven hundred and eighty-one megabytes.", "show": ["after"], "put": { "n2": "200,000" }, "set": { "after": { "badge": "4× more" } }, "focus": ["after"], "pulse": ["after-result"] }
+  ]
+}

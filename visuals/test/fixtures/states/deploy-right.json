@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "deploy-right",
+  "template": "states",
+  "title": "A deploy request goes through review, canary and live",
+  "direction": "right",
+  "item": "Deploy request 7",
+  "start": "draft",
+  "states": [
+    { "id": "draft", "label": "Draft", "sublabel": "status = draft" },
+    { "id": "review", "label": "In review", "sublabel": "status = review" },
+    { "id": "approved", "label": "Approved", "sublabel": "status = approved" },
+    { "id": "rejected", "label": "Rejected", "final": true },
+    { "id": "canary", "label": "Canary", "sublabel": "5 % of traffic" },
+    { "id": "live", "label": "Live", "sublabel": "all traffic" },
+    { "id": "rolled-back", "label": "Rolled back", "final": true },
+    { "id": "paused", "label": "Paused", "sublabel": "night window" }
+  ],
+  "transitions": [
+    { "from": "draft", "to": "review", "label": "submit" },
+    { "from": "review", "to": "approved", "label": "two approvals" },
+    { "from": "review", "to": "rejected", "label": "change request" },
+    { "id": "update", "from": "review", "to": "draft", "label": "author updates" },
+    { "id": "recheck", "from": "approved", "to": "approved", "label": "checks rerun" },
+    { "from": "approved", "to": "canary", "label": "start rollout" },
+    { "from": "approved", "to": "paused", "label": "night window" },
+    { "from": "paused", "to": "canary", "label": "morning" },
+    { "id": "probe", "from": "canary", "to": "canary", "label": "health probe" },
+    { "from": "canary", "to": "live", "label": "metrics ok" },
+    { "from": "canary", "to": "rolled-back", "label": "error budget" },
+    { "id": "hotfix", "from": "live", "to": "review", "label": "hotfix needed" },
+    { "id": "retry", "from": "rolled-back", "to": "draft", "label": "new attempt" }
+  ],
+  "steps": [
+    { "at": "draft", "set": { "draft": { "badge": "PR 412" } } },
+    { "at": "review", "set": { "review": { "status": "busy", "badge": "2 of 3" } } },
+    { "at": "approved", "set": { "review": { "status": null, "badge": null }, "approved": { "status": "ok" } } },
+    { "via": ["recheck", "approved->canary"], "tag": "night window", "pulse": ["canary"] },
+    { "via": ["probe", "canary->live"], "set": { "live": { "badge": "100 %" } }, "callout": [{ "at": "live", "text": "All traffic moves over in ten minutes" }] },
+    { "via": ["hotfix"], "tag": null, "focus": ["live", "review"] },
+    { "at": "draft", "camera": ["draft", "review"] },
+    { "at": "rolled-back", "set": { "rolled-back": { "status": "error" } }, "camera": "all" },
+    { "via": ["retry"], "set": { "rolled-back": { "status": null } } }
+  ]
+}

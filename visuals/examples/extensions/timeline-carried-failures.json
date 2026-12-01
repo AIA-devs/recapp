@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "carried-failures",
+  "template": "timeline",
+  "title": "Failed reads were carried into every later sync",
+  "summary": "A full sync saves the list of reads to skip and every incremental sync starts from it. Four reads failed once at 22:33 and were carried into every later sync until the next full sync. After the fix they are carried into one sync only.",
+  "unit": "min",
+  "clock": "18:00",
+  "lanes": [
+    {"id": "full", "label": "Full sync", "ref": [{"file": "sync/full.go", "symbol": "RunFull"}]},
+    {"id": "inc", "label": "Incremental sync", "sublabel": "every 15 min", "runs": {"every": 15, "length": 3, "from": 45, "until": 720}, "ref": [{"file": "sync/incremental.go", "symbol": "RunIncremental"}]},
+    {"id": "skip", "label": "Skip list", "sublabel": "reads to skip", "state": {"levels": [
+      {"time": 30, "value": 13},
+      {"time": 273, "value": 17, "added": 4},
+      {"time": 510, "value": 13}
+    ]}, "note": "Reads that failed and are skipped until a full sync tries them again."}
+  ],
+  "spans": [
+    {"id": "full-a", "lane": "full", "label": "full sync", "start": 0, "end": 30},
+    {"id": "full-b", "lane": "full", "label": "full sync", "start": 480, "end": 510}
+  ],
+  "events": [
+    {"id": "fail", "lane": "inc", "label": "4 reads failed", "time": 273, "hidden": true, "note": "Four reads timed out in one incremental sync."}
+  ],
+  "carries": [
+    {"id": "save", "from": "full-a", "to": "inc#1"},
+    {"id": "hand-1", "from": "inc#16", "to": "inc#17", "hidden": true},
+    {"id": "hand-2", "from": "inc#17", "to": "inc#18", "hidden": true}
+  ],
+  "counters": [
+    {"id": "skipped", "label": "reads skipped per sync", "value": 13}
+  ],
+  "steps": [
+    {"part": "Before", "say": "A full sync at six saves a list of thirteen reads to skip, and every incremental sync, every fifteen minutes, starts from that list.", "focus": ["full-a", "save", "skip"]},
+    {"say": "At 22:33 one incremental sync has four reads fail. They join the list.", "show": ["fail"], "now": 273, "count": {"skipped": 17}, "focus": ["fail", "inc#16"]},
+    {"say": "The next sync starts from all seventeen, and so does every sync after it, until the full sync at two in the morning.", "show": ["hand-1", "hand-2"], "now": 510, "set": {"skipped": {"status": "active"}}, "focus": ["hand-1", "hand-2", "skip"], "pulse": ["full-b"]},
+    {"part": "After", "say": "With the fix, each sync starts from the saved list plus only the failures of the sync before it.", "levels": {"skip": [{"time": 30, "value": 13}, {"time": 273, "value": 17, "added": 4}, {"time": 288, "value": 13}]}, "now": 273, "hide": ["hand-2"], "set": {"skipped": {"status": null}}, "focus": ["skip"]},
+    {"say": "The four failures are carried once, and after the next sync the list is back to thirteen.", "now": 288, "count": {"skipped": 13}, "pulse": ["inc#17"], "focus": ["hand-1", "skip"]}
+  ]
+}

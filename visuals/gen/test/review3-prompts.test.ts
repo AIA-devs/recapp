@@ -19,6 +19,13 @@ const EXAMPLES: Record<string, string> = {
   tree: "tree-refund-files",
   buckets: "buckets-email-retries",
   layout: "layout-order-export",
+  "graph-walk": "graph-walk-token-prices",
+  anatomy: "anatomy-invoice-total",
+  range: "range-pool-gap",
+  "threshold-rails": "threshold-rails-price-source",
+  ruler: "ruler-replay-window",
+  formula: "formula-retry-budget",
+  "branch-map": "branch-map-local-fixes",
 };
 
 const standIn = await loadCatalog(catalogLocation("stand-in"));

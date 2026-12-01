@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "id": "edge-formula",
+  "template": "graph-walk",
+  "title": "A swap fee, worked out inside one link",
+  "illustrative": true,
+  "direction": "right",
+  "nodes": [
+    { "id": "buyer", "label": "Buyer", "seed": true },
+    { "id": "pool", "label": "Pool" }
+  ],
+  "edges": [
+    {
+      "id": "swap",
+      "from": "buyer",
+      "to": "pool",
+      "label": "swap",
+      "inside": {
+        "template": "formula",
+        "lines": [
+          {
+            "id": "fee",
+            "label": "fee",
+            "terms": [
+              { "sym": "F" },
+              "=",
+              { "id": "amount", "sym": "a", "unit": "USDC" },
+              "×",
+              { "id": "rate", "sym": "r", "unit": "%" },
+              { "id": "fee-result", "terms": ["=", { "text": "3", "unit": "USDC" }], "result": true, "hidden": true }
+            ]
+          },
+          {
+            "id": "after",
+            "label": "fixed",
+            "hidden": true,
+            "change": "added",
+            "terms": [
+              { "sym": "F" },
+              "=",
+              { "text": "1,000", "unit": "USDC" },
+              "×",
+              { "text": "0.05", "unit": "%" },
+              { "id": "after-result", "terms": ["=", { "text": "0.5", "unit": "USDC" }], "result": true }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    { "say": "A buyer swaps into a pool.", "enqueue": ["buyer"] },
+    { "say": "The swap link holds the arithmetic of its fee. Open it.", "open": "swap" },
+    { "say": "The fee is the amount times the rate.", "focus": ["fee"] },
+    { "say": "The buyer puts in a thousand USDC.", "put": { "amount": "1,000" }, "pulse": ["amount"], "focus": ["fee"] },
+    { "say": "At three tenths of a percent, that is three USDC.", "put": { "rate": 0.3 }, "show": ["fee-result"], "pulse": ["fee-result"], "focus": ["fee"] },
+    { "say": "The pool was charging too much: the rate is wrong.", "strike": { "rate": true }, "show": ["after"], "focus": ["rate", "after"] },
+    { "say": "Back in the walk.", "open": null }
+  ]
+}

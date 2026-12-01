@@ -16,6 +16,7 @@ export interface SceneBase {
   template: string;
   title: string;
   summary?: string;
+  illustrative?: boolean;
   steps: StepBase[];
 }
 
@@ -96,7 +97,18 @@ export interface Cover {
 export type Shape =
   | { id: string; form: "body"; rect: Rect; radius: number; outline?: Outline }
   | { id: string; form: "line"; points: readonly Spot[]; areas: readonly Rect[] }
-  | { id: string; form: "inset"; rect: Rect };
+  | { id: string; form: "inset"; rect: Rect; halo?: boolean };
+
+export type CalloutSide = "left" | "right";
+
+export interface CalloutPin {
+  x: number;
+  y: number;
+  width: number;
+  stack: string;
+  rows: number;
+  within?: { top: number; bottom: number };
+}
 
 export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   readonly element: SVGGElement;
@@ -110,6 +122,10 @@ export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   shapes?(at: ViewAt<F>): Shape[];
   back?(at: ViewAt<F>): Spot | null;
   covers?(): readonly Cover[];
+  calloutSide?(id: string): CalloutSide | null;
+  calloutRoom?(id: string): number;
+  calloutPin?(id: string, at: ViewAt<F>): CalloutPin | null;
+  calloutClip?(id: string, at: ViewAt<F>): number | null;
   destroy(): void;
 }
 

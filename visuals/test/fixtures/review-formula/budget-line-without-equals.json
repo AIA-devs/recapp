@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "id": "budget-line-without-equals",
+  "template": "formula",
+  "title": "A short definition, then a long chain of comparisons",
+  "align": "equals",
+  "lines": [
+    {
+      "id": "def",
+      "label": "budget",
+      "terms": [
+        {
+          "sym": "B"
+        },
+        "=",
+        {
+          "text": "30",
+          "unit": "s"
+        }
+      ]
+    },
+    {
+      "id": "chain",
+      "label": "the sizes",
+      "terms": [
+        {
+          "text": "1,048,576",
+          "unit": "bytes"
+        },
+        "<",
+        {
+          "text": "2,097,152",
+          "unit": "bytes"
+        },
+        "<",
+        {
+          "text": "4,194,304",
+          "unit": "bytes"
+        },
+        "<",
+        {
+          "text": "8,388,608",
+          "unit": "bytes"
+        },
+        "<",
+        {
+          "text": "16,777,216",
+          "unit": "bytes"
+        },
+        "<",
+        {
+          "text": "33,554,432",
+          "unit": "bytes"
+        },
+        "<",
+        {
+          "text": "67,108,864",
+          "unit": "bytes"
+        },
+        "<",
+        {
+          "text": "134,217,728",
+          "unit": "bytes"
+        },
+        "<",
+        {
+          "text": "268,435,456",
+          "unit": "bytes"
+        },
+        "<",
+        {
+          "text": "536,870,912",
+          "unit": "bytes"
+        },
+        "<",
+        {
+          "text": "1,073,741,824",
+          "unit": "bytes"
+        },
+        "<",
+        {
+          "text": "2,147,483,648",
+          "unit": "bytes"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "say": "The budget is thirty seconds."
+    },
+    {
+      "say": "Each size doubles.",
+      "focus": [
+        "chain"
+      ]
+    }
+  ]
+}

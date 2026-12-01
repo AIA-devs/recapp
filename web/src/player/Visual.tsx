@@ -272,6 +272,11 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
   return (
     <figure className="visual" data-testid="visual" data-state={state} data-step={step} data-point={pointIndex} data-template={visual.template} data-pointed={pointed ? pointed.ids.join(" ") : undefined}>
       <div className="visual-canvas" ref={container} />
+      {scene.scene.illustrative && state !== "failed" && (
+        <span className="visual-example" data-testid="visual-example" title="Example data made up to show how it works, not measured">
+          example
+        </span>
+      )}
       {state === "failed" && <p className="visual-note">The visual could not be drawn.</p>}
     </figure>
   );

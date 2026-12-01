@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Beat, Presentation } from "../presentation.js";
+import { figureRequestRule } from "../figures/rule.js";
 import type { Brief } from "../recap.js";
 import { languageRule } from "./language.js";
 import { FULL, prompt, SHORT, showMode, SIZED, withoutBrowserBeats, writtenShow } from "./script.js";
@@ -57,17 +58,20 @@ test("sizes the show to the work, with no floor of points, unless a length was a
     assert.ok(sized.includes(SIZED));
     assert.match(sized, /A small change, such as a word, a line, a label or one fix, is one point said in well under a minute, at most about 500 characters, with no visual/);
     assert.match(sized, /never to a set number of points/);
-    assert.match(sized, /so that a small change has none and a larger piece of work one for each part worth drawing, at most 3 in the show/);
+    assert.match(sized, /A visual is the default: every point that has no "do" beats gets one/);
+    assert.match(sized, /At most 12 in the show/);
+    assert.match(sized, /A part of the story split into one point per mechanism may take the show up to ten points\./);
     assert.doesNotMatch(sized, /They asked for a (short|full) recap/);
     const short = prompt(null, run(kind), null, templates, "short");
     assert.ok(short.includes(SHORT));
     assert.ok(!short.includes(SIZED));
     assert.match(short, /about a minute, at most about 1,000 characters, in one to three points, however large the work/);
-    assert.match(short, /at most 1 in the show/);
+    assert.match(short, /At most 1 in the show/);
+    assert.doesNotMatch(short, /up to ten points/);
     const full = prompt(null, run(kind), null, templates, "full");
     assert.ok(full.includes(FULL));
     assert.match(full, /every decision made without them and how each thing was checked, in up to seven points/);
-    assert.match(full, /at most 3 in the show/);
+    assert.match(full, /At most 12 in the show/);
   }
   assert.match(prompt(null, run("library", "")), /For work that has nothing to click and takes more than a sentence or two to explain/);
 });
@@ -99,8 +103,11 @@ test("offers the catalog's templates for work with nothing to click, and keeps d
   const templates = [{ name: "flow", summary: "Use for a system of services and what travels between them." }];
   const offered = prompt(null, run("web_app"), null, templates);
   assert.match(offered, /<templates>\n- flow: Use for a system of services and what travels between them\.\n<\/templates>/);
-  assert.match(offered, /put the name of a template from this list in "template"/);
-  assert.match(offered, /at most 3 in the show/);
+  assert.match(offered, /Put the name of a template from this list in "template"/);
+  assert.match(offered, /At most 12 in the show/);
+  assert.match(offered, /A visual is the default: every point that has no "do" beats gets one, unless it is a pure transition of one short sentence/);
+  assert.match(offered, /One point tells one mechanism/);
+  assert.match(offered, /When none of them can, pick the closest one/);
   assert.match(offered, /place its steps between the beats, each with a short sentence said while it plays/);
   assert.match(offered, /Set "step" to 0 on every beat and leave "visuals" as an empty list/);
   const plain = prompt(null, run("web_app"));
@@ -125,4 +132,22 @@ test("keeps the show as written, without show beats before there is a visual", (
   });
   assert.deepEqual(written.points[0]?.beats, [say("Posting is limited."), act]);
   assert.equal(written.points[0]?.template, "flow");
+});
+
+test("the show prompt grows only by the figure request rule and the list of figures already asked for", () => {
+  const templates = [{ name: "flow", summary: "Use for a system of services and what travels between them." }];
+  const figures = Array.from({ length: 50 }, (_, number) => ({ slug: `figure-${number}`, summary: `Figure number ${number}, ${"drawn with many words ".repeat(12)}` }));
+  for (const kind of ["web_app", "library"] as const) {
+    const plain = prompt(null, run(kind), null, templates);
+    const listed = prompt(null, run(kind), null, templates, null, figures);
+    assert.ok(plain.endsWith(`\n\n${figureRequestRule([])}`));
+    assert.ok(listed.endsWith(`\n\n${figureRequestRule(figures)}`));
+    assert.equal(listed.slice(0, plain.length - figureRequestRule([]).length), plain.slice(0, plain.length - figureRequestRule([]).length));
+    assert.equal(listed.length - plain.length, figureRequestRule(figures).length - figureRequestRule([]).length);
+    assert.ok(listed.length - plain.length <= 50 * 140);
+    assert.ok(figureRequestRule([]).length < 1200);
+  }
+  const last = prompt(null, run("web_app"), null, templates, null, figures).split("\n").at(-1) ?? "";
+  assert.match(last, /^- figure-49: Figure number 49, drawn with many words .*…$/);
+  assert.equal(last.length, "- figure-49: ".length + 120);
 });

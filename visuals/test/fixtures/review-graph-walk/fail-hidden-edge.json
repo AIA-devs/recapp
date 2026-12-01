@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "template": "graph-walk",
+  "title": "A link that is shown later",
+  "nodes": [
+    { "id": "s", "label": "Source", "seed": true, "value": "$1" },
+    { "id": "a", "label": "Alpha" },
+    { "id": "b", "label": "Beta" }
+  ],
+  "edges": [
+    { "from": "s", "to": "a", "label": "main" },
+    { "from": "s", "to": "b", "label": "backup", "hidden": true }
+  ],
+  "steps": [
+    { "say": "The walk starts at Source.", "enqueue": ["s"] },
+    { "say": "Source is read. Its backup link is not on the picture yet, but it fails already.", "visit": "s", "enqueue": ["a"], "write": { "a": "$2" }, "fail": { "s->b": "timeout" } },
+    { "say": "Now the backup link is shown, failed.", "show": ["s->b"] },
+    { "say": "Alpha is next.", "visit": "a" }
+  ]
+}

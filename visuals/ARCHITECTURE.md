@@ -31,6 +31,7 @@ src/
     issues.ts              Issue, IssueSink, issue paths ("steps[3].send[0].path[1]"), VizValidationError
     words.ts               quoting, "did you mean", numberText (3.10 point 8)
     limits.ts              the limits table of 3.9
+    text-units.ts          the text constants of 3.9 (UNITS), uiUnits and monoUnits: the width of a text in label sizes
     schema.ts              shared zod pieces: ids, ref, data, change, patches, callouts,
                            the common step fields, sceneSchema(template, content, steps), the deck
     zod-issues.ts          turns zod issues into issues a model can repair from
@@ -58,6 +59,7 @@ src/
                            shape, ports, routed bends, usable by any graph template
   render/                  DOM, shared by every template
     fonts.ts, measure.ts   text styles, canvas text measurement, wrapping
+    estimate.ts            estimateMeasure: the width of each character as Chromium draws it, for every layout-based estimate
     svg.ts                 element creation and cached attribute writes
     text.ts                TextBlock: wrapped, struck, cross-faded text
     glyphs.ts              kind glyphs, status glyphs, mark glyphs, the open sign, the chevron

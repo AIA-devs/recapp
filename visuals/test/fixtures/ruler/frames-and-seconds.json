@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "frames-and-seconds",
+  "template": "ruler",
+  "title": "Thirty frames a second becomes twenty-four",
+  "summary": "A clip cut for thirty frames a second is played at twenty-four, so a four-second cut lasts five seconds.",
+  "illustrative": true,
+  "reference": {"id": "clock", "label": "Playback time", "unit": "s", "subunit": {"unit": "ms", "per": 1000}, "from": 0, "to": 8},
+  "derived": {"id": "frames", "label": "Frame number", "unit": "frames", "align": {"reference": 0, "derived": 0}},
+  "rates": [
+    {"id": "thirty", "label": "30 frames a second", "reference": 1, "derived": 30},
+    {"id": "twenty-four", "label": "24 frames a second", "reference": 1, "derived": 24, "note": "The rate the player runs at."}
+  ],
+  "windows": [
+    {"id": "cut", "label": "cut", "scale": "frames", "from": 30, "to": 150},
+    {"id": "fade", "label": "fade out", "scale": "clock", "from": 2.5, "to": 3.25, "hidden": true, "change": "added"}
+  ],
+  "pins": [
+    {"id": "marker", "label": "marker", "scale": "frames", "at": 96, "readout": true},
+    {"id": "cue", "label": "audio cue", "scale": "clock", "at": 4.1, "readout": true, "hidden": true}
+  ],
+  "gaps": [{"id": "drift", "label": "drift", "from": "marker", "to": "cue", "hidden": true}],
+  "steps": [
+    {"part": "Before", "say": "The cut runs from frame thirty to frame one hundred fifty: four seconds at thirty frames a second.", "title": "A cut of 120 frames", "focus": ["cut"]},
+    {"say": "At twenty-four frames a second the same frames take five seconds.", "rate": "twenty-four", "pulse": ["cut"], "camera": ["cut"]},
+    {"say": "The marker on frame ninety-six moves from three seconds to four.", "title": "Where the marker lands", "focus": ["marker"]},
+    {"part": "After", "say": "The audio cue stays at four point one seconds, so the marker is late.", "show": ["cue", "drift", "fade"], "set": {"drift": {"status": "error"}}, "camera": ["marker", "cue", "drift"]},
+    {"say": "A fade of three quarters of a second ends the cut.", "place": {"cut": {"to": 135}}, "mark": {"cut": "changed"}, "camera": "all", "callout": [{"at": "fade", "text": "Counted in time, so it does not drift"}]}
+  ]
+}

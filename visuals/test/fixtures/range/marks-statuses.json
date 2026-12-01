@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "id": "marks-statuses",
+  "template": "range",
+  "title": "Statuses, marks, hidden bands and two comparisons",
+  "plot": {
+    "id": "hist",
+    "label": "Builds by duration",
+    "axis": {
+      "label": "duration",
+      "unit": "min",
+      "from": 0,
+      "to": 60
+    },
+    "quantity": {
+      "label": "builds"
+    },
+    "bands": [
+      {
+        "id": "m1",
+        "from": 0,
+        "to": 5,
+        "value": 40,
+        "label": "fast"
+      },
+      {
+        "id": "m2",
+        "from": 5,
+        "to": 10,
+        "value": 90,
+        "change": "added"
+      },
+      {
+        "id": "m3",
+        "from": 10,
+        "to": 20,
+        "value": 55
+      },
+      {
+        "id": "m4",
+        "from": 20,
+        "to": 30,
+        "value": 25,
+        "hidden": true
+      },
+      {
+        "id": "m5",
+        "from": 30,
+        "to": 45,
+        "value": 12,
+        "label": "slow"
+      },
+      {
+        "id": "m6",
+        "from": 45,
+        "to": 60,
+        "value": 4
+      }
+    ],
+    "cursor": {
+      "at": 20,
+      "label": "CI timeout"
+    },
+    "sides": {
+      "below": "finished",
+      "above": "timed out"
+    },
+    "active": "builds in this range"
+  },
+  "tiles": [
+    {
+      "id": "out",
+      "label": "timed out",
+      "value": 41,
+      "hidden": true,
+      "change": "changed"
+    },
+    {
+      "id": "ok",
+      "label": "finished",
+      "value": 185,
+      "hidden": true
+    },
+    {
+      "id": "total",
+      "label": "all builds",
+      "value": 226,
+      "hidden": true
+    },
+    {
+      "id": "fail",
+      "label": "failed",
+      "value": "n/a",
+      "hidden": true
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "sum",
+      "label": "adds up",
+      "a": "ok",
+      "b": "total",
+      "within": 20,
+      "relative": false,
+      "hidden": true
+    },
+    {
+      "id": "odd",
+      "label": "failed vs timed out",
+      "a": "fail",
+      "b": "out",
+      "within": 5,
+      "hidden": true,
+      "change": "added"
+    }
+  ],
+  "steps": [
+    {
+      "say": "Builds by duration."
+    },
+    {
+      "say": "Statuses and marks.",
+      "set": {
+        "m2": {
+          "status": "ok"
+        },
+        "m3": {
+          "status": "error"
+        },
+        "m5": {
+          "status": "off"
+        }
+      },
+      "mark": {
+        "m3": "changed",
+        "m6": "removed"
+      }
+    },
+    {
+      "say": "A hidden band is drained too.",
+      "show": [
+        "out"
+      ],
+      "drain": {
+        "above": "out"
+      }
+    },
+    {
+      "say": "Show it drained.",
+      "show": [
+        "m4"
+      ]
+    },
+    {
+      "say": "Checks.",
+      "show": [
+        "ok",
+        "total",
+        "fail",
+        "sum",
+        "odd"
+      ],
+      "focus": [
+        "out",
+        "ok",
+        "total",
+        "sum"
+      ],
+      "drain": {
+        "below": "ok"
+      }
+    },
+    {
+      "say": "Relabel.",
+      "set": {
+        "m1": {
+          "label": "quick"
+        },
+        "hist": {
+          "label": "Builds by wall time"
+        }
+      },
+      "drain": {
+        "above": null,
+        "below": null
+      }
+    }
+  ]
+}

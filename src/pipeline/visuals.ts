@@ -1,6 +1,9 @@
+import { figureRequestsDir } from "../config.js";
+import { recordFigureRequests, sentence } from "../figures/collect.js";
+import { indexSummary } from "../figures/figure-index.js";
 import { SHOW_SCHEMA, type Beat, type Presentation, type ShowAnswer } from "../presentation.js";
 import type { Recap } from "../recap.js";
-import { applyFill, fillNote, fillVisuals, maxVisuals, selectWanted, type FillResult, type Wanted } from "../visuals/fill.js";
+import { applyFill, bareLongPoints, fillNote, fillVisuals, maxVisuals, selectWanted, type FillResult, type Wanted } from "../visuals/fill.js";
 import { openLibrary, type Library } from "../visuals/library.js";
 import type { Stage } from "./index.js";
 import { languageOf } from "./language.js";
@@ -33,6 +36,7 @@ export function mergedFill(results: FillResult[]): FillResult {
     dropped: results.flatMap((result) => result.dropped).sort((a, b) => a.pointIndex - b.pointIndex),
     asks: results.reduce((total, result) => total + result.asks, 0),
     error: results.find((result) => result.error !== null)?.error ?? null,
+    figureRequests: results.flatMap((result) => result.figureRequests),
   };
 }
 
@@ -63,10 +67,11 @@ export const visuals: Stage = {
     }
     const copyId = recap.copyId;
     if (!copyId) throw new Error("There is no copy of the thread to draw the visuals");
-    const { wanted, skipped } = selectWanted(presentation, library.templates, maxVisuals(recap.options.length));
+    const { wanted, skipped, replaced } = selectWanted(presentation, library.templates, maxVisuals(recap.options.length));
     for (const skip of skipped) runtime.progress.visualSettled(skip.pointIndex);
+    const bare = bareLongPoints(presentation);
     if (wanted.length === 0) {
-      await context.note(fillNote({ filled: [], dropped: [], asks: 0, error: null }, skipped, 0));
+      await context.note(fillNote({ filled: [], dropped: [], asks: 0, error: null, figureRequests: [] }, skipped, 0, replaced, bare));
       return;
     }
     const drawing = `The copy is drawing ${wanted.length === 1 ? "1 visual" : `${wanted.length} visuals, each in a copy of its own`}`;
@@ -74,6 +79,7 @@ export const visuals: Stage = {
     const started = Date.now();
     const results: FillResult[] = [];
     const filling = library;
+    const figures = await indexSummary(figureRequestsDir());
     const draw = async (one: Wanted): Promise<void> => {
       let own: string | null = null;
       try {
@@ -82,6 +88,7 @@ export const visuals: Stage = {
           wanted: [one],
           language: languageOf(recap),
           length: recap.options.length ?? null,
+          figures,
           ask: async (prompt) => {
             const answer = await adapter.ask<ShowAnswer>(recap.session, prompt, SHOW_SCHEMA, {
               copyId: own ?? copyId,
@@ -103,6 +110,8 @@ export const visuals: Stage = {
       if (results.length < wanted.length) await context.note(`${drawing}: ${results.length} finished`);
     };
     await Promise.all(wanted.map(draw));
-    await context.note(fillNote(mergedFill(results), skipped, Math.round((Date.now() - started) / 1000)));
+    const result = mergedFill(results);
+    const requested = await recordFigureRequests(result.figureRequests, recap.id, (context.runtime.figures ??= new Set()));
+    await context.note(`${fillNote(result, skipped, Math.round((Date.now() - started) / 1000), replaced, bare)}${requested === "" ? "" : ` ${sentence(requested)}`}`);
   },
 };

@@ -54,6 +54,7 @@ export interface SelectionPayload {
   sceneId: string | null;
   sceneTitle: string;
   template: string;
+  illustrative?: true;
   index: number;
   step: number;
   stepCount: number;
@@ -74,10 +75,12 @@ export interface ItemFacts {
   data?: Readonly<Record<string, DataValue>>;
   extra?: Readonly<Record<string, unknown>>;
   where?: readonly string[];
+  lead?: readonly string[];
   told?: readonly string[];
   packets?: readonly PacketNote[];
   relations: readonly Relation[];
   mark?: Mark | null;
+  inline?: readonly string[];
   sentences?: readonly string[];
   after?: readonly string[];
 }
@@ -111,6 +114,7 @@ export interface SelectionSource<F extends TemplateFrame = TemplateFrame> {
   order(drawn: ReadonlySet<string>): string[];
   label(id: string, state: AnyState): string;
   facts(id: string, at: SelectionAt): ItemFacts | undefined;
+  lead?(step: number): string | null;
   picture?(): string;
   drill?: Drill<F>;
 }
@@ -247,6 +251,7 @@ export function buildPayload(scope: SelectionScope, ids: readonly string[]): Sel
     sceneId: scope.scene.id ?? null,
     sceneTitle: scope.scene.title,
     template: scope.scene.template,
+    ...(scope.scene.illustrative === true ? { illustrative: true as const } : {}),
     index: scope.index,
     step: scope.step,
     stepCount: scope.scene.steps.length,
@@ -273,6 +278,7 @@ const ROLE_WORDS: Readonly<Record<string, string>> = {
   "row-of": "Row of",
   "column-of": "Column of",
   "cell-of": "Cell of",
+  "has-risk": "Risks",
 };
 
 export function roleWords(role: string): string {
@@ -320,7 +326,7 @@ function stateSentences(item: SelectionItem): string[] {
 }
 
 function itemLines(item: SelectionItem, facts: ItemFacts, number: number): string[] {
-  const lines = [[`${String(number)}. ${sentence(headline(item, facts))}`, ...stateSentences(item)].join(" ")];
+  const lines = [[`${String(number)}. ${sentence(headline(item, facts))}`, ...(facts.lead ?? []).map(sentence), ...stateSentences(item), ...(facts.inline ?? []).map(sentence)].join(" ")];
   const add = (text: string) => lines.push(`   ${text}`);
   if (item.note !== undefined) add(`Note: ${sentence(item.note)}`);
   if (item.ref) add(`Code: ${item.ref.map(refText).join("; ")}.`);
@@ -340,6 +346,8 @@ function itemLines(item: SelectionItem, facts: ItemFacts, number: number): strin
   return lines;
 }
 
+export const EXAMPLE_SENTENCE = "This picture is marked as an example: its names and numbers show how it works and were not measured.";
+
 export function selectionText(payload: SelectionPayload, facts: readonly ItemFacts[], scope: Pick<SelectionScope, "sceneNumber" | "sceneCount" | "picture" | "source" | "step">): string {
   const label = (id: string) => scope.source.label(id, scope.source.state(scope.step, id));
   const where = [`in the picture ${quote(payload.sceneTitle)} (${scope.picture})`];
@@ -350,6 +358,9 @@ export function selectionText(payload: SelectionPayload, facts: readonly ItemFac
     if (payload.part !== null) where.push(`chapter ${quote(payload.part)}`);
   }
   const lines = [`The viewer selected ${plural(payload.items.length, "object")} ${where.join(", ")}.`];
+  if (payload.illustrative === true) lines.push(EXAMPLE_SENTENCE);
+  const lead = scope.source.lead?.(scope.step) ?? null;
+  if (lead !== null) lines.push(lead);
   if (payload.openPath.length > 0) lines.push(`The picture is opened to show what is inside ${payload.openPath.map((id) => quote(label(id))).join(" › ")}.`);
   if (payload.stepTitle !== null) lines.push(`Title at this step: ${quote(payload.stepTitle)}.`);
   payload.items.forEach((item, i) => {

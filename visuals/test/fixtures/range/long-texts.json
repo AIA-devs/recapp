@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "id": "long-texts",
+  "template": "range",
+  "title": "Long texts everywhere, one comparison in tile units",
+  "plot": {
+    "id": "p",
+    "label": "A long title of the plot to push the title bar",
+    "axis": {
+      "label": "a long axis label for the range",
+      "unit": "seconds",
+      "from": 0,
+      "to": 3600
+    },
+    "quantity": {
+      "label": "visitors in a session",
+      "unit": "people"
+    },
+    "bands": [
+      {
+        "id": "a",
+        "from": 0,
+        "to": 600,
+        "value": 120000,
+        "label": "warm-up"
+      },
+      {
+        "id": "b",
+        "from": 600,
+        "to": 1200,
+        "value": 98000,
+        "label": "peak"
+      },
+      {
+        "id": "c",
+        "from": 1200,
+        "to": 1800,
+        "value": 64000
+      },
+      {
+        "id": "d",
+        "from": 1800,
+        "to": 3600,
+        "value": 9000,
+        "label": "tail end"
+      }
+    ],
+    "cursor": {
+      "at": 900,
+      "label": "the session timeout"
+    },
+    "sides": {
+      "below": "still signed in to us",
+      "above": "signed out for good"
+    },
+    "active": "signed in at that time"
+  },
+  "tiles": [
+    {
+      "id": "x",
+      "label": "signed out for good",
+      "sublabel": "people per day, after the change",
+      "value": "about 41,700",
+      "unit": "people",
+      "hidden": true
+    },
+    {
+      "id": "y",
+      "label": "counted in the audit",
+      "sublabel": "people per day",
+      "value": 41650,
+      "unit": "people",
+      "hidden": true
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "cmp",
+      "label": "agrees with the audit",
+      "a": "x",
+      "b": "y",
+      "within": 50,
+      "relative": false,
+      "hidden": true
+    }
+  ],
+  "ghosts": [
+    {
+      "id": "gh",
+      "of": "x",
+      "label": "counted as zero",
+      "sublabel": "the old reader",
+      "hidden": true
+    }
+  ],
+  "steps": [
+    {
+      "say": "A scene with long texts.",
+      "title": "A step title of some length that wraps over the picture where it must"
+    },
+    {
+      "say": "Drain.",
+      "show": [
+        "x"
+      ],
+      "drain": {
+        "above": "x"
+      },
+      "set": {
+        "p": {
+          "badge": "after the fix"
+        }
+      },
+      "callout": [
+        {
+          "at": "c",
+          "text": "This band is the busiest"
+        }
+      ]
+    },
+    {
+      "say": "Check.",
+      "show": [
+        "y",
+        "cmp"
+      ],
+      "focus": [
+        "x",
+        "y",
+        "cmp"
+      ]
+    },
+    {
+      "say": "Ghost.",
+      "show": [
+        "gh"
+      ],
+      "focus": [
+        "x",
+        "gh"
+      ]
+    }
+  ]
+}

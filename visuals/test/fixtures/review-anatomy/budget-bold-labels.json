@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "template": "anatomy",
+  "title": "A team quota made of four commitments",
+  "whole": {
+    "id": "quota",
+    "label": "Team quota"
+  },
+  "parts": [
+    {
+      "id": "p0",
+      "label": "Memory commitment",
+      "amount": "1,200",
+      "price": "$0.40",
+      "value": "$480"
+    },
+    {
+      "id": "p1",
+      "label": "Compute commitment",
+      "amount": "1,200",
+      "price": "$0.40",
+      "value": "$480"
+    },
+    {
+      "id": "p2",
+      "label": "Network commitment",
+      "amount": "1,200",
+      "price": "$0.40",
+      "value": "$480"
+    },
+    {
+      "id": "p3",
+      "label": "Warm storage capacity",
+      "amount": "1,200",
+      "price": "$0.40",
+      "value": "$480"
+    }
+  ],
+  "stored": {
+    "id": "last",
+    "label": "last month",
+    "value": "$1,234"
+  },
+  "total": {
+    "id": "now",
+    "label": "this month",
+    "value": "$1,480"
+  },
+  "decision": {
+    "id": "action",
+    "label": "what happens",
+    "outcomes": [
+      {
+        "id": "grant",
+        "label": "grant the quota"
+      },
+      {
+        "id": "warn",
+        "label": "warn the owner"
+      }
+    ]
+  },
+  "ghosts": [
+    {
+      "id": "no-tier",
+      "of": "now",
+      "label": "no free tier",
+      "hidden": true
+    }
+  ],
+  "steps": [
+    {
+      "say": "A team quota is made of four commitments.",
+      "callout": [
+        {
+          "at": "p3.value",
+          "text": "billed per month"
+        }
+      ]
+    },
+    {
+      "say": "Without the free tier the total would be higher.",
+      "show": [
+        "no-tier"
+      ],
+      "focus": [
+        "now",
+        "no-tier"
+      ]
+    },
+    {
+      "say": "The quota is granted.",
+      "hide": [
+        "no-tier"
+      ],
+      "decide": {
+        "action": "grant"
+      },
+      "focus": [
+        "action"
+      ]
+    }
+  ]
+}

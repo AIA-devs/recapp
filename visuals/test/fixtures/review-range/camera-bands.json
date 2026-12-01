@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "id": "review-camera-bands",
+  "template": "range",
+  "title": "A camera on two slow bands",
+  "plot": {
+    "id": "latency",
+    "label": "Searches by response time",
+    "note": "One day of requests from the web client, from the access log.",
+    "axis": {
+      "label": "response time",
+      "unit": "ms",
+      "from": 0,
+      "to": 1000
+    },
+    "quantity": {
+      "label": "requests"
+    },
+    "bands": [
+      {
+        "id": "r1",
+        "from": 0,
+        "to": 100,
+        "value": 4200
+      },
+      {
+        "id": "r2",
+        "from": 100,
+        "to": 200,
+        "value": 3100
+      },
+      {
+        "id": "r3",
+        "from": 200,
+        "to": 300,
+        "value": 1600
+      },
+      {
+        "id": "r4",
+        "from": 300,
+        "to": 400,
+        "value": 900
+      },
+      {
+        "id": "r5",
+        "from": 400,
+        "to": 500,
+        "value": 520
+      },
+      {
+        "id": "r6",
+        "from": 500,
+        "to": 600,
+        "value": 300
+      },
+      {
+        "id": "r7",
+        "from": 600,
+        "to": 700,
+        "value": 180
+      },
+      {
+        "id": "r8",
+        "from": 700,
+        "to": 800,
+        "value": 110
+      },
+      {
+        "id": "r9",
+        "from": 800,
+        "to": 900,
+        "value": 60
+      },
+      {
+        "id": "r10",
+        "from": 900,
+        "to": 1000,
+        "value": 30
+      }
+    ],
+    "cursor": {
+      "at": 300,
+      "label": "client timeout"
+    },
+    "sides": {
+      "below": "answered",
+      "above": "cut off"
+    }
+  },
+  "tiles": [
+    {
+      "id": "cut300",
+      "label": "cut off at 300 ms",
+      "sublabel": "requests a day",
+      "value": 2100,
+      "hidden": true
+    },
+    {
+      "id": "cut800",
+      "label": "cut off at 800 ms",
+      "sublabel": "requests a day",
+      "value": 90,
+      "hidden": true
+    },
+    {
+      "id": "logged",
+      "label": "timeouts in the log",
+      "sublabel": "requests a day",
+      "value": 2093,
+      "hidden": true,
+      "note": "Timeouts the client logged on the same day."
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "log",
+      "label": "matches the client log",
+      "a": "cut300",
+      "b": "logged",
+      "within": 1,
+      "hidden": true
+    }
+  ],
+  "steps": [
+    {
+      "say": "All."
+    },
+    {
+      "say": "The slow ones.",
+      "camera": [
+        "r8",
+        "r9"
+      ]
+    },
+    {
+      "say": "Back.",
+      "camera": "all"
+    }
+  ]
+}

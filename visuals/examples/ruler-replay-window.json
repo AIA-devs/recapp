@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "replay-window",
+  "template": "ruler",
+  "title": "A day counted in blocks is 2.4 hours on a fast chain",
+  "summary": "The replay window was 43,200 blocks, a day at 2 s per block. At 0.2 s per block it covers 2.4 hours, so a restart skipped the blocks between its saved cursor and the window. Counting in time fixes it.",
+  "reference": {"id": "time", "label": "Time before the restart", "unit": "h", "subunit": {"unit": "min", "per": 60}, "from": -24, "to": 0, "tick": 6},
+  "derived": {"id": "blocks", "label": "Block height", "unit": "blocks", "align": {"reference": 0, "derived": 62655732}, "note": "Block 62,655,732 was the head of the chain when the service restarted."},
+  "rates": [
+    {"id": "assumed", "label": "2 s per block", "reference": 1, "derived": 1800, "note": "The block time the window size was computed with: 24 h × 3,600 / 2 s = 43,200 blocks."},
+    {"id": "actual", "label": "0.2 s per block", "reference": 1, "derived": 18000, "note": "The block time of this chain now."}
+  ],
+  "windows": [
+    {"id": "replay", "label": "replay window", "scale": "blocks", "from": 62612532, "to": 62655732, "note": "On a restart, the service replays the last 43,200 blocks.", "ref": [{"file": "sync/replay.go", "symbol": "replayWindowBlocks"}]},
+    {"id": "replay-day", "label": "replay window, fixed", "scale": "time", "from": -24, "to": 0, "hidden": true, "change": "added", "note": "The window is now a day of block time, converted with the chain's real block time."}
+  ],
+  "pins": [
+    {"id": "cursor", "label": "saved cursor", "scale": "blocks", "at": 62609346, "readout": true, "hidden": true, "note": "The last block the service had processed before it stopped."},
+    {"id": "start", "label": "replay start", "scale": "blocks", "at": 62612532, "hidden": true},
+    {"id": "day-start", "label": "replay start, fixed", "scale": "time", "at": -24, "readout": true, "hidden": true, "change": "added"}
+  ],
+  "gaps": [
+    {"id": "skipped", "label": "skipped", "from": "cursor", "to": "start", "hidden": true, "note": "Blocks after the saved cursor and before the replay start: neither the old run nor the replay read them."}
+  ],
+  "steps": [
+    {"part": "Before", "say": "The replay window was set as forty-three thousand two hundred blocks: one day, if a block takes two seconds.", "focus": ["replay"]},
+    {"say": "This chain now makes a block every fifth of a second, so the same forty-three thousand two hundred blocks cover only two point four hours.", "rate": "actual", "pulse": ["replay"]},
+    {"say": "A restart reads its saved cursor, about two and a half hours old, but replays only from the start of the window.", "show": ["cursor", "start", "skipped"], "set": {"skipped": {"status": "error"}}, "camera": ["cursor", "start", "skipped"]},
+    {"say": "The three thousand one hundred eighty-six blocks between them, about ten and a half minutes of events, are never read.", "focus": ["skipped"], "callout": [{"at": "skipped", "text": "Not read by the old run, not replayed"}]},
+    {"part": "After", "say": "The fix counts the window in time: a full day back, whatever the block time. On this chain that is four hundred thirty-two thousand blocks.", "show": ["replay-day"], "mark": {"replay": "removed"}, "camera": "all", "focus": ["replay-day"]},
+    {"say": "Replay now starts a day back, long before the saved cursor, so no block is skipped.", "show": ["day-start"], "hide": ["start", "skipped"], "focus": ["day-start", "cursor"]}
+  ]
+}

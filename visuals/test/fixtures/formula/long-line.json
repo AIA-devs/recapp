@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "long-line",
+  "template": "formula",
+  "title": "One long line continued under its equals sign",
+  "align": "left",
+  "lines": [
+    {
+      "id": "sum",
+      "label": "total backoff",
+      "terms": [
+        { "sym": "T" },
+        "=",
+        { "text": "0.5", "unit": "s" },
+        "+",
+        { "text": "1", "unit": "s" },
+        "+",
+        { "text": "2", "unit": "s" },
+        "+",
+        { "text": "4", "unit": "s" },
+        "+",
+        { "text": "8", "unit": "s" },
+        "+",
+        { "text": "16", "unit": "s" }
+      ]
+    },
+    {
+      "id": "total",
+      "hidden": true,
+      "terms": [{ "id": "total-result", "terms": ["=", { "text": "31.5", "unit": "s" }], "result": true, "hidden": true }]
+    }
+  ],
+  "steps": [{ "say": "Six waits, each double the one before." }, { "say": "Continue under the equals sign.", "show": ["total"] }, { "say": "They add up to thirty-one and a half seconds.", "show": ["total-result"] }]
+}

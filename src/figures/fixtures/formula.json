@@ -1,0 +1,50 @@
+{
+  "slug": "formula",
+  "name": "Formula revealed term by term with substituted values and units",
+  "summary": "A short derivation: the formula, then each value substituted at the sentence that says it, then the result with units; optionally two variants (before/after) side by side.",
+  "whatItShows": "One to four lines of math. Step 1 shows the symbolic formula (window_blocks = 24 h × 3600 / block_time). Step 2 substitutes the assumed value (2 s) and shows 43,200 blocks. Step 3 reinterprets with the real value (43,200 × 0.2 s = 8,640 s ≈ 2.4 h), the wrong assumption struck through. Units are typeset. Can be attached to another scene as a side panel (composition).",
+  "dataSketch": {
+    "lines": [
+      {
+        "id": "f",
+        "tex": "W = \\frac{24\\,h \\cdot 3600}{t_{block}}"
+      },
+      {
+        "id": "s1",
+        "tex": "W = \\frac{86400\\,s}{2\\,s} = 43{,}200\\ \\text{blocks}"
+      },
+      {
+        "id": "s2",
+        "tex": "43{,}200 \\cdot 0.2\\,s = 8{,}640\\,s \\approx 2.4\\,h"
+      }
+    ]
+  },
+  "steps": [
+    "reveal <line>",
+    "substitute <symbol> <value>",
+    "strike <term>",
+    "highlight result"
+  ],
+  "whyNotExisting": [
+    {
+      "template": "code",
+      "missing": "code (contract, not built) shows source lines, not typeset math with substitution"
+    },
+    {
+      "template": "table",
+      "missing": "no expressions"
+    }
+  ],
+  "fallbackUsed": "none",
+  "lostByFallback": "Numbers said aloud (43,200, 2.4 h) never appear on screen.",
+  "example": {
+    "recap": "5fb53d0b",
+    "narration": "That day was counted in blocks, assuming a two-second block time …",
+    "point": 3,
+    "beats": [
+      1,
+      1
+    ]
+  },
+  "priority": 2
+}

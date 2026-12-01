@@ -3,7 +3,7 @@ import { PICTURE } from "../../core/picture.js";
 import type { SizeEstimate } from "../../core/template.js";
 import { quoteList } from "../../core/words.js";
 import { titleInset } from "../../render/hud-layout.js";
-import { boundMeasure } from "./bound.js";
+import { estimateMeasure } from "../../render/measure.js";
 import { computeSequenceLayout, READABLE_ZOOM, REFERENCE_ASPECT } from "./layout.js";
 import { SequenceModel } from "./model.js";
 import type { SequenceScene } from "./types.js";
@@ -25,8 +25,8 @@ function longest(labels: readonly string[]): string {
 
 function computeEstimate(scene: SequenceScene): SizeEstimate {
   const model = new SequenceModel(scene);
-  const layout = computeSequenceLayout(model, boundMeasure, REFERENCE_ASPECT);
-  const top = titleInset(scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), PICTURE.width, boundMeasure);
+  const layout = computeSequenceLayout(model, estimateMeasure, REFERENCE_ASPECT);
+  const top = titleInset(scene.steps.flatMap((step) => (step.title !== undefined ? [step.title] : [])), PICTURE.width, estimateMeasure);
   const size = sequencePictureInLabels(layout.top.width, layout.top.height, top);
   const messages = longest(scene.messages.map((message) => message.label));
   const participants = scene.participants.length;

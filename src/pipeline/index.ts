@@ -1,5 +1,6 @@
 import type { AgentAdapter } from "../agents/types.js";
 import type { RunningApp } from "../app.js";
+import type { FigureKeys } from "../figures/collect.js";
 import type { Recap } from "../recap.js";
 import type { SessionStore } from "../signin-store.js";
 import type { VoiceProvider } from "../voice/types.js";
@@ -17,6 +18,7 @@ export interface Runtime {
   dir: string;
   app: RunningApp | null;
   progress: Progress;
+  figures?: FigureKeys;
 }
 
 export interface StageContext {

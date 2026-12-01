@@ -14,7 +14,7 @@ const NARROW: [number, number][] = [
   [390, 700],
   [390, 300],
 ];
-const NARROW_SOURCES = ["", "model-"];
+const NARROW_SOURCES = ["", "model-", "stress-tree-"];
 const MOMENTS: [string, number | null][] = [
   ["25", 0.25],
   ["50", 0.5],
@@ -35,6 +35,15 @@ const SOURCES: [string, string][] = [
   ["test/fixtures/sequence", "stress-sequence-"],
   ["test/fixtures/pipeline", "stress-pipeline-"],
   ["test/fixtures/table", "stress-"],
+  ["test/fixtures/states", "stress-states-"],
+  ["test/fixtures/graph-walk", "stress-graph-walk-"],
+  ["test/fixtures/anatomy", "stress-anatomy-"],
+  ["test/fixtures/formula", "stress-formula-"],
+  ["test/fixtures/tree", "stress-tree-"],
+  ["test/fixtures/range", "stress-range-"],
+  ["test/fixtures/threshold-rails", "stress-threshold-rails-"],
+  ["test/fixtures/ruler", "stress-ruler-"],
+  ["test/fixtures/branch-map", "stress-branch-map-"],
 ];
 
 async function targets(only: string | undefined): Promise<Target[]> {

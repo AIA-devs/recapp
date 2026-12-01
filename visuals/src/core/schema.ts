@@ -80,6 +80,7 @@ export function sceneSchema<T extends z.core.$ZodLooseShape, S extends z.core.$Z
     template: z.literal(template),
     title: sceneTitleSchema,
     summary: summarySchema.optional(),
+    illustrative: z.boolean().optional().describe("true when the data of the scene were made up to show how something works; the picture then carries the chip \"example\""),
     ...contentShape,
     steps: z.array(step).min(LIMITS.stepsHard.min).max(LIMITS.stepsHard.max),
   });

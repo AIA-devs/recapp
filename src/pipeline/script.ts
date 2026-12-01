@@ -1,3 +1,8 @@
+import { figureRequestsDir } from "../config.js";
+import { recordFigureRequests } from "../figures/collect.js";
+import { indexSummary, type FigureHint } from "../figures/figure-index.js";
+import { requestsOf } from "../figures/request.js";
+import { figureRequestRule } from "../figures/rule.js";
 import { SHOW_SCHEMA, type Beat, type Point, type Presentation, type ShowAnswer } from "../presentation.js";
 import type { Brief, RecapLength, RecapScope } from "../recap.js";
 import { handsFrom } from "../turns.js";
@@ -29,14 +34,15 @@ const DO = `- A "do" beat is one action in the browser. Its "text" is said aloud
 const DIAGRAMS = `For work that has nothing to click and takes more than a sentence or two to explain, such as server logic, data or infrastructure, set "visual" to a mermaid diagram of how it works with a one-line caption, and explain it with say beats. Otherwise set the visual kind to "none" with empty strings. Leave "template" as an empty string.`;
 
 function animated(templates: CatalogEntry[], length: RecapLength | null): string {
-  const most = maxVisuals(length);
-  return `For work that has nothing to click, such as server logic, a limit or a check, stored data, or how a request travels through the system, RECAPP plays an animated visual. Give a visual to a point whose subject cannot be seen on a page and takes more than a sentence or two to explain, and to no other point, so that a small change has none and a larger piece of work one for each part worth drawing, at most ${most} in the show: put the name of a template from this list in "template".
+  return `RECAPP plays an animated visual for what has nothing to click, such as server logic, an algorithm, a limit or a check, stored data, numbers before and after, or how a request travels through the system. A visual is the default: every point that has no "do" beats gets one, unless it is a pure transition of one short sentence. A point with "do" beats keeps the page, and gets a visual beside it only where the logic behind the page is what the point is about. At most ${maxVisuals(length)} in the show. Put the name of a template from this list in "template":
 
 <templates>
 ${templateList(templates)}
 </templates>
 
-You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats, each with a short sentence said while it plays. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on every other point. For other work that has nothing to click and no template fits, also set "visual" to a mermaid diagram; otherwise set the visual kind to "none" with empty strings.`;
+One point tells one mechanism, so that its picture can show that mechanism: when a part of the story has several, such as several fixes or several causes, make each its own point with its own visual, and end with a short summary point if it helps. Pick the template that can show the thing itself: for an algorithm the state it keeps as it runs, for numbers the numbers on an axis or in cells. When none of them can, pick the closest one: a picture that shows part of it is always better than none.
+
+You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats, each with a short sentence said while it plays. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on a point without a visual, and set its visual kind to "none" with empty strings.`;
 }
 
 function screen(mode: ShowMode, run: Run | null | undefined, templates: CatalogEntry[], length: RecapLength | null): string {
@@ -139,7 +145,7 @@ export function sizeRule(length: RecapLength | null | undefined): string {
   return SIZED;
 }
 
-export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = [], length: RecapLength | null = null): string {
+export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = [], length: RecapLength | null = null, figures: FigureHint[] = []): string {
   const narrowed = scopeShow(scope);
   const mode = showMode(run);
   const intro =
@@ -162,10 +168,12 @@ How to tell it:
 - ${opening}
 - Then show each thing they asked for, as it behaves now. In "relatesTo", give the numbers of their messages that the point answers.
 - Show what was decided without them that matters to them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".
-- ${sizeRule(length)}
+- ${sizeRule(length)}${length === "short" ? "" : " A part of the story split into one point per mechanism may take the show up to ten points."}
 - Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
 
-${languageRule(language)}`;
+${languageRule(language)}
+
+${figureRequestRule(figures)}`;
 }
 
 export const script: Stage = {
@@ -179,15 +187,18 @@ export const script: Stage = {
     const library = await openLibrary().catch(() => null);
     const templates = library?.templates ?? [];
     const language = languageOf(recap);
+    const figures = await indexSummary(figureRequestsDir());
     const copyId = recap.copyId;
     const write = (text: string) => adapter.ask<ShowAnswer>(recap.session, text, SHOW_SCHEMA, { copyId, model: recap.options.model ?? undefined, signal: context.signal });
-    let answer = await write(prompt(language, recap.brief?.run, recap.scope ?? null, templates, recap.options.length ?? null));
+    let answer = await write(prompt(language, recap.brief?.run, recap.scope ?? null, templates, recap.options.length ?? null, figures));
+    const requests = requestsOf(answer.data);
     let took = answer.durationMs;
     const wrote = wrongLanguage(language, showProse(answer.data.points));
     if (language && wrote) {
       await context.note(`The copy wrote the show in ${wrote}, so it is asked to write it again in ${language}`);
       answer = await write(rewritePrompt(language, wrote));
       took += answer.durationMs;
+      requests.push(...requestsOf(answer.data));
     }
     const show = writtenShow(answer.data);
     const dropped = showMode(recap.brief?.run) === "diagrams" ? withoutBrowserBeats(show) : 0;
@@ -198,6 +209,8 @@ export const script: Stage = {
     const removed = dropped > 0 ? `, ${dropped} browser steps left out because there is nothing to open` : "";
     const asked = show.points.filter((point) => point.template !== "").length;
     const visuals = asked > 0 ? `, ${asked === 1 ? "1 point asks" : `${asked} points ask`} for a visual` : "";
-    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(took / 1000)} s${removed}${visuals}`);
+    const requested = await recordFigureRequests(requests, recap.id, (context.runtime.figures ??= new Set()));
+    const figureNote = requested === "" ? "" : `, ${requested}`;
+    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(took / 1000)} s${removed}${visuals}${figureNote}`);
   },
 };

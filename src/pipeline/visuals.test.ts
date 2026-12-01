@@ -165,6 +165,6 @@ test("browser steps are matched by their order when a visual puts its steps betw
   const recap = recapOf();
   const presentation = recap.presentation;
   assert.ok(presentation);
-  placeFill(recap, presentation, { filled: [], dropped: [{ pointIndex: 1, template: "flow", issues: [], repairs: 2 }], asks: 3, error: null });
+  placeFill(recap, presentation, { filled: [], dropped: [{ pointIndex: 1, template: "flow", issues: [], repairs: 2 }], asks: 3, error: null, figureRequests: [] });
   assert.equal(recap.snapshots[0]?.beatIndex, 1, "a point that keeps its beats keeps its snapshots where they were");
 });

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "import-backlog",
+  "template": "timeline",
+  "title": "A burst of files no longer waits all day",
+  "summary": "An hourly import took at most a hundred files a run, as many as arrive in an hour, so a burst of three hundred was handed from run to run and never shrank. With up to 250 files a run, it is gone two runs later.",
+  "unit": "min",
+  "clock": "00:00",
+  "lanes": [
+    {"id": "import", "label": "Hourly import", "sublabel": "up to 100 files a run", "runs": {"every": 60, "length": 15, "from": 30, "until": 720}, "ref": [{"file": "jobs/import.ts", "symbol": "runImport"}]},
+    {"id": "backlog", "label": "Backlog", "sublabel": "files waiting", "state": {"levels": [
+      {"time": 0, "value": 0},
+      {"time": 190, "value": 300, "added": 300},
+      {"time": 225, "value": 300}
+    ]}}
+  ],
+  "events": [
+    {"id": "spike", "label": "300 files arrive", "time": 190, "hidden": true}
+  ],
+  "carries": [
+    {"id": "c4", "from": "import#4", "to": "import#5", "hidden": true},
+    {"id": "c5", "from": "import#5", "to": "import#6", "hidden": true}
+  ],
+  "counters": [
+    {"id": "waiting", "label": "files waiting", "value": 0}
+  ],
+  "steps": [
+    {"part": "Before", "say": "An import runs every hour and takes up to a hundred files. About a hundred arrive each hour, so nothing waits.", "focus": ["import"]},
+    {"say": "At ten past three a partner sends three hundred files at once.", "show": ["spike"], "now": 190, "count": {"waiting": 300}, "focus": ["spike", "backlog"]},
+    {"say": "Each run still takes a hundred while a hundred new ones arrive, so the three hundred are handed from run to run and never shrink.", "show": ["c4", "c5"], "now": 345, "focus": ["c4", "c5", "backlog"], "pulse": ["import#6"]},
+    {"part": "After", "say": "With runs of up to two hundred and fifty files, the next run takes half of the backlog.", "levels": {"backlog": [{"time": 0, "value": 0}, {"time": 190, "value": 300, "added": 300}, {"time": 225, "value": 150}, {"time": 285, "value": 0}]}, "set": {"import": {"sublabel": "up to 250 files a run"}}, "mark": {"import": "changed"}, "now": 225, "count": {"waiting": 150}, "hide": ["c5"], "focus": ["import#4", "backlog"]},
+    {"say": "The run after that takes the rest: by a quarter to five nothing waits.", "now": 285, "count": {"waiting": 0}, "pulse": ["import#5"], "focus": ["c4", "backlog"]}
+  ]
+}

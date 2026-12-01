@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "template": "graph-walk",
+  "title": "Edge scene",
+  "direction": "right",
+  "queue": {
+    "label": "Next",
+    "visited": "Done"
+  },
+  "nodes": [
+    {
+      "id": "n0a",
+      "label": "resolve-se",
+      "seed": true,
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n0b",
+      "label": "merge-over",
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n1a",
+      "label": "read-works",
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n1b",
+      "label": "load-defau",
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n2a",
+      "label": "apply-poli",
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n2b",
+      "label": "check-memb",
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n3a",
+      "label": "write-snap",
+      "value": "vmmmmmmm"
+    },
+    {
+      "id": "n3b",
+      "label": "notify-own",
+      "value": "vmmmmmmm"
+    }
+  ],
+  "edges": [
+    {
+      "from": "n0a",
+      "to": "n1a",
+      "label": "requir",
+      "weight": "weight-ten"
+    },
+    {
+      "from": "n0a",
+      "to": "n1b",
+      "label": "overri"
+    },
+    {
+      "from": "n1a",
+      "to": "n2a",
+      "label": "requir",
+      "weight": "weight-ten"
+    },
+    {
+      "from": "n1a",
+      "to": "n2b",
+      "label": "overri"
+    },
+    {
+      "from": "n1b",
+      "to": "n2b",
+      "label": "inheri"
+    },
+    {
+      "from": "n2a",
+      "to": "n3a",
+      "label": "requir",
+      "weight": "weight-ten"
+    },
+    {
+      "from": "n2a",
+      "to": "n3b",
+      "label": "overri"
+    },
+    {
+      "from": "n2b",
+      "to": "n3b",
+      "label": "inheri"
+    },
+    {
+      "from": "n0a",
+      "to": "n0b",
+      "label": "siblin"
+    }
+  ],
+  "steps": [
+    {
+      "enqueue": [
+        "n0a"
+      ]
+    },
+    {
+      "visit": "n0a",
+      "enqueue": [
+        "n1a",
+        "n1b",
+        "n0b"
+      ]
+    },
+    {
+      "visit": "n0b"
+    },
+    {
+      "visit": "n1a"
+    }
+  ]
+}

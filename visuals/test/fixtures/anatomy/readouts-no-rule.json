@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "no-rule",
+  "template": "anatomy",
+  "title": "Parts and a decision, with no rule",
+  "illustrative": true,
+  "whole": { "id": "cart", "label": "Cart", "sublabel": "3 lines" },
+  "parts": [
+    { "id": "shoes", "label": "Shoes", "amount": 2, "price": 59.9, "value": 119.8 },
+    { "id": "socks", "label": "Socks", "amount": 6, "price": 4, "value": 24, "change": "added" }
+  ],
+  "stored": { "id": "saved", "label": "saved total", "value": 100 },
+  "total": { "id": "sum", "label": "total", "value": 143.8 },
+  "threshold": { "id": "free-shipping", "label": "free shipping", "op": ">=", "value": 150 },
+  "decision": { "id": "ship", "label": "shipping", "outcomes": [ { "id": "paid", "label": "paid shipping" }, { "id": "free", "label": "free shipping" } ] },
+  "steps": [
+    { "say": "A cart.", "title": "A cart with two lines" },
+    { "say": "The total is below the bound.", "set": { "free-shipping": { "status": "error" } }, "decide": { "ship": "paid" }, "focus": ["sum", "free-shipping", "ship"] },
+    { "say": "One more pair of socks.", "figures": { "socks.amount": 7, "socks.value": 28, "sum": 147.8 }, "mark": { "socks": "changed" }, "set": { "ship": { "label": "shipping, now" } } },
+    { "say": "Then one more.", "figures": { "socks.amount": 8, "socks.value": 32, "sum": 151.8 }, "set": { "free-shipping": { "status": "ok" } }, "decide": { "ship": "free" } }
+  ]
+}

@@ -1,5 +1,5 @@
 import type { CalloutFrame, TitleFrame } from "../core/frame.js";
-import type { Measure, Obstacles, Rect } from "../core/template.js";
+import type { CalloutSide, Measure, Obstacles, Rect } from "../core/template.js";
 import { overlapArea, segmentHitsRect } from "../layout/geometry.js";
 import { TEXT } from "../render/fonts.js";
 import { wrap } from "../render/measure.js";
@@ -24,9 +24,12 @@ const PLACE = {
   line: 900,
   length: 2,
   narrower: [176, 132, 100],
+  sided: [80, 64],
   narrowCost: 2000,
   bigShare: 0.25,
 } as const;
+
+const CLIP = 6000;
 
 export interface PlacedNote {
   bubble: Rect;
@@ -47,6 +50,7 @@ interface NoteView {
   text: TextBlock;
   size: { width: number; height: number } | null;
   value: string;
+  clip: { id: string; rect: SVGRectElement } | null;
 }
 
 export interface Placement {
@@ -64,11 +68,14 @@ export class Hud {
   private readonly notes = new Map<string, NoteView>();
   private readonly titleLayer: SVGGElement;
   private readonly noteLayer: SVGGElement;
+  private chip: SVGGElement | null = null;
+  private clips = 0;
 
   constructor(
     private readonly doc: Document,
     parent: Element,
     private readonly measure: Measure,
+    private readonly prefix: string = "rv",
   ) {
     this.root = make(doc, "g", { class: "rv-hud" }, parent);
     this.noteLayer = make(doc, "g", {}, this.root);
@@ -98,6 +105,26 @@ export class Hud {
     }
   }
 
+  drawExample(show: boolean, viewportWidth: number): void {
+    if (!show) {
+      this.chip?.remove();
+      this.chip = null;
+      return;
+    }
+    const width = Math.ceil(this.measure.width("example", TEXT.badge)) + 16;
+    if (!this.chip) {
+      const root = make(this.doc, "g", { class: "rv-example-chip" }, this.root);
+      make(this.doc, "rect", { class: "rv-example-box", height: 19, y: 0, rx: 9.5 }, root);
+      const text = make(this.doc, "text", { class: "rv-example-text", "text-anchor": "middle", y: 9.5 + 0.31 * TEXT.badge.size }, root);
+      text.textContent = "example";
+      this.chip = root;
+    }
+    const box = this.chip.firstChild as SVGRectElement;
+    setAttr(box, "width", width);
+    setAttr(this.chip.lastChild as SVGTextElement, "x", width / 2);
+    setAttr(this.chip, "transform", `translate(${String(Math.round(viewportWidth - HUD.titleX - width))} ${String(HUD.titleY - 1)})`);
+  }
+
   noteSize(text: string, wrapWidth: number = HUD.noteMax): { width: number; height: number; lines: string[] } {
     const lines = wrap(text, TEXT.callout, wrapWidth, this.measure);
     let widest = 0;
@@ -108,21 +135,27 @@ export class Hud {
   // Where a callout goes (section 13): never over its own object, the objects its step focuses on, another
   // callout or another callout's leader; over no node, label or line when a place without them exists in
   // the picture; otherwise where it covers the least. In a narrow picture it may wrap narrower to find room.
-  place(text: string, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, focused: readonly Rect[] = [], fixed?: { width: number; height: number }): Placement {
+  place(text: string, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, focused: readonly Rect[] = [], fixed?: { width: number; height: number }, side: CalloutSide | null = null): Placement {
     const big = PLACE.bigShare * bounds.width * bounds.height;
     const avoid = focused.filter((r) => r.width * r.height <= big);
-    let best: { score: number; placement: Placement } | null = null;
     const widths = fixed ? [HUD.noteMax] : [HUD.noteMax, ...PLACE.narrower.filter((w) => w < HUD.noteMax)];
-    widths.forEach((wrapWidth, k) => {
-      if (best && best.score < PLACE.cover) return;
-      const found = this.placeWrapped(text, wrapWidth, anchor, obstacles, placed, bounds, avoid, fixed);
-      const score = found.score + k * PLACE.narrowCost;
-      if (!best || score < best.score) best = { score, placement: found.placement };
-    });
-    return (best as { score: number; placement: Placement } | null)?.placement ?? { dx: 0, dy: 0, ...this.noteSize(text), wrap: HUD.noteMax };
+    const search = (only: CalloutSide | null, enough: number): { score: number; placement: Placement } | null => {
+      let best: { score: number; placement: Placement } | null = null;
+      (only !== null && !fixed ? [...widths, ...PLACE.sided] : widths).forEach((wrapWidth, k) => {
+        if (best && best.score < enough) return;
+        const found = this.placeWrapped(text, wrapWidth, anchor, obstacles, placed, bounds, avoid, fixed, only);
+        if (!Number.isFinite(found.score)) return;
+        const score = found.score + k * PLACE.narrowCost;
+        if (!best || score < best.score) best = { score, placement: found.placement };
+      });
+      return best;
+    };
+    const sided = side !== null ? search(side, PLACE.leaderText) : null;
+    const best = sided ?? search(null, PLACE.cover);
+    return best?.placement ?? { dx: 0, dy: 0, ...this.noteSize(text), wrap: HUD.noteMax };
   }
 
-  private placeWrapped(text: string, wrapWidth: number, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, avoid: readonly Rect[], fixed?: { width: number; height: number }): { score: number; placement: Placement } {
+  private placeWrapped(text: string, wrapWidth: number, anchor: Rect, obstacles: Obstacles, placed: readonly PlacedNote[], bounds: Rect, avoid: readonly Rect[], fixed?: { width: number; height: number }, side: CalloutSide | null = null): { score: number; placement: Placement } {
     const size = fixed ?? this.noteSize(text, wrapWidth);
     const w = size.width;
     const h = size.height;
@@ -160,6 +193,8 @@ export class Hud {
     let best: [number, number] = candidates[0] ?? [cx, cy];
     let bestScore = Infinity;
     candidates.forEach(([x, y], index) => {
+      if (side === "left" && x + w > anchor.x - HUD.noteGap / 2) return;
+      if (side === "right" && x < anchor.x + anchor.width + HUD.noteGap / 2) return;
       const rect = { x, y, width: w, height: h };
       const bx = Math.max(x, Math.min(cx, x + w));
       const by = Math.max(y, Math.min(cy, y + h));
@@ -211,7 +246,7 @@ export class Hud {
     return [bx, by, ax, ay];
   }
 
-  drawNote(frame: CalloutFrame, anchor: Rect, placement: Placement): Rect {
+  drawNote(frame: CalloutFrame, anchor: Rect, placement: Placement, clipTop: number | null = null): Rect {
     let view = this.notes.get(frame.key);
     if (!view) {
       const root = make(this.doc, "g", { class: "rv-note" });
@@ -221,7 +256,7 @@ export class Hud {
       const leader = make(this.doc, "line", { class: "rv-note-leader" }, root);
       const dot = make(this.doc, "circle", { class: "rv-note-dot", r: HUD.noteDot }, root);
       const box = make(this.doc, "rect", { class: "rv-note-box", rx: 8 }, root);
-      view = { root, box, leader, dot, text: new TextBlock(this.doc, root, "rv-note-text", TEXT.callout, this.measure), size: null, value: "" };
+      view = { root, box, leader, dot, text: new TextBlock(this.doc, root, "rv-note-text", TEXT.callout, this.measure), size: null, value: "", clip: null };
       this.notes.set(frame.key, view);
     }
     const cx = anchor.x + anchor.width / 2;
@@ -244,7 +279,22 @@ export class Hud {
     setAttr(view.dot, "cx", ax);
     setAttr(view.dot, "cy", ay);
     setOpacity(view.root, frame.opacity);
+    this.clipNote(view, clipTop);
     return { x, y, width: placement.width, height: placement.height };
+  }
+
+  private clipNote(view: NoteView, top: number | null): void {
+    if (top === null) {
+      if (view.clip) setAttr(view.root, "clip-path", null);
+      return;
+    }
+    if (!view.clip) {
+      const id = `${this.prefix}-noteclip${String(this.clips++)}`;
+      const path = make(this.doc, "clipPath", { id }, view.root);
+      view.clip = { id, rect: make(this.doc, "rect", { x: -CLIP / 2, width: CLIP, height: CLIP }, path) };
+    }
+    setAttr(view.clip.rect, "y", top);
+    setAttr(view.root, "clip-path", `url(#${view.clip.id})`);
   }
 
   private keyOf(root: SVGGElement): string {

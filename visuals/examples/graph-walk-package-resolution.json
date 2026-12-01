@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "id": "package-resolution",
+  "template": "graph-walk",
+  "title": "One failed download no longer stops the install",
+  "summary": "The installer resolves dependencies by walking from the app. A fetch that fails now marks only the packages behind it as unresolved, and the lockfile is still written for the rest.",
+  "direction": "right",
+  "directed": true,
+  "taintLabel": "unresolved",
+  "queue": {
+    "id": "to-resolve",
+    "label": "To resolve",
+    "visited": "Resolved",
+    "note": "Packages with a chosen version whose own dependencies are not resolved yet, next first.",
+    "ref": [{"file": "src/install/resolve.ts", "line": 58, "symbol": "resolveGraph"}]
+  },
+  "nodes": [
+    {"id": "app", "label": "shop-app", "seed": true, "value": "1.0.0", "note": "The project being installed. Its package.json lists three dependencies."},
+    {"id": "router", "label": "router"},
+    {"id": "logger", "label": "logger"},
+    {"id": "http", "label": "http-client"},
+    {
+      "id": "json", "label": "json-parse",
+      "note": "Asked for by router (^3.1) and by http-client (^3.0). One version must fit both ranges.",
+      "inside": {
+        "template": "table",
+        "tables": [
+          {
+            "id": "json-versions", "label": "json-parse versions",
+            "columns": [
+              {"id": "version", "label": "version"},
+              {"id": "fits-31", "label": "fits ^3.1"},
+              {"id": "fits-30", "label": "fits ^3.0"}
+            ],
+            "rows": [
+              {"id": "v300", "cells": {"version": "3.0.0", "fits-31": false, "fits-30": true}},
+              {"id": "v310", "cells": {"version": "3.1.0", "fits-31": true, "fits-30": true}},
+              {"id": "v312", "cells": {"version": "3.1.2", "fits-31": true, "fits-30": true}},
+              {"id": "v400", "cells": {"version": "4.0.0", "fits-31": false, "fits-30": false}}
+            ]
+          }
+        ]
+      }
+    },
+    {"id": "colors", "label": "colors"},
+    {"id": "tls", "label": "tls-lib", "note": "Its metadata could not be fetched, so no version is chosen for it."},
+    {"id": "certs", "label": "ca-certs", "note": "Needed only by tls-lib."}
+  ],
+  "edges": [
+    {"from": "app", "to": "router", "label": "^4.2"},
+    {"from": "app", "to": "logger", "label": "^2.0"},
+    {"from": "app", "to": "http", "label": "^1.8"},
+    {"from": "router", "to": "json", "label": "^3.1"},
+    {"from": "logger", "to": "colors", "label": "~1.4"},
+    {"from": "http", "to": "tls", "label": "^0.9", "note": "The fetch of tls-lib's metadata from the registry.", "ref": [{"file": "src/install/fetch.ts", "line": 112, "symbol": "fetchManifest"}]},
+    {"from": "http", "to": "json", "label": "^3.0"},
+    {"from": "tls", "to": "certs", "label": "^2.2"}
+  ],
+  "ghosts": [
+    {"id": "ghost-abort", "of": "app", "label": "whole install fails", "hidden": true, "note": "Before this change, the first failed fetch aborted the install and no lockfile was written."}
+  ],
+  "steps": [
+    {
+      "say": "The installer resolves shop-app's dependencies by walking from the app itself. Each link is a version range, and each resolved package gets the version it will install.",
+      "enqueue": ["app"]
+    },
+    {
+      "say": "From the app it resolves router, logger and http-client, and queues them.",
+      "visit": "app",
+      "enqueue": ["router", "logger", "http"],
+      "write": {"router": "4.2.1", "logger": "2.3.0", "http": "1.8.4"}
+    },
+    {
+      "say": "Router needs json-parse ^3.1, and 3.1.2 is the newest version that fits.",
+      "visit": "router",
+      "enqueue": ["json"],
+      "write": {"json": "3.1.2"}
+    },
+    {
+      "say": "Logger brings in colors 1.4.0.",
+      "visit": "logger",
+      "enqueue": ["colors"],
+      "write": {"colors": "1.4.0"}
+    },
+    {
+      "say": "Http-client needs tls-lib, and the registry answers 503. Its other dependency, json-parse, is resolved already, and 3.1.2 fits its range too.",
+      "visit": "http",
+      "fail": {"http->tls": "registry 503"},
+      "callout": [{"at": "http->json", "text": "3.1.2 fits ^3.0 too"}]
+    },
+    {
+      "say": "Tls-lib, and ca-certs behind it, can only be reached through that fetch, so both are marked unresolved.",
+      "taint": "spread",
+      "focus": ["tls", "certs", "http->tls"]
+    },
+    {
+      "say": "Inside json-parse: the versions the registry lists, and which of them fit the two ranges that ask for it.",
+      "open": "json"
+    },
+    {
+      "say": "3.1.2 is the newest version that fits both ^3.1 and ^3.0.",
+      "focus": ["json-versions#v312"],
+      "callout": [{"at": "json-versions#v312", "text": "newest that fits both"}]
+    },
+    {
+      "say": "Back in the walk, json-parse is next in the queue.",
+      "open": null,
+      "pulse": ["to-resolve"]
+    },
+    {
+      "say": "Json-parse needs nothing else.",
+      "visit": "json"
+    },
+    {
+      "say": "Colors is the last package in the queue.",
+      "visit": "colors"
+    },
+    {
+      "say": "Before this change, that one failed fetch stopped the whole install, and no lockfile was written.",
+      "visit": null,
+      "show": ["ghost-abort"]
+    },
+    {
+      "say": "Now the lockfile is written for every resolved package, and only tls-lib and ca-certs are reported as unresolved.",
+      "hide": ["ghost-abort"],
+      "focus": ["tls", "certs"]
+    }
+  ]
+}

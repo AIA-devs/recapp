@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "one-part",
+  "template": "anatomy",
+  "title": "One part and nothing else",
+  "whole": { "id": "bag", "label": "A bag" },
+  "parts": [ { "id": "apples", "label": "Apples", "value": "3" } ],
+  "steps": [ { "say": "One part." }, { "say": "It changes.", "figures": { "apples.value": "4" }, "pulse": ["apples.value"] } ]
+}

@@ -22,10 +22,19 @@ const EXAMPLES: Record<string, string> = {
   tree: "tree-refund-files",
   buckets: "buckets-email-retries",
   layout: "layout-order-export",
+  "graph-walk": "graph-walk-token-prices",
+  anatomy: "anatomy-invoice-total",
+  range: "range-pool-gap",
+  "threshold-rails": "threshold-rails-price-source",
+  ruler: "ruler-replay-window",
+  formula: "formula-retry-budget",
+  "branch-map": "branch-map-local-fixes",
 };
 
 const standIn = await loadCatalog(catalogLocation("stand-in"));
-const library = await loadCatalog(catalogLocation("library"));
+const libraryCatalog = await loadCatalog(catalogLocation("library"));
+const FIRST_FOUR = ["flow", "sequence", "pipeline", "table"];
+const library: Catalog = { ...libraryCatalog, index: libraryCatalog.index.filter((entry) => FIRST_FOUR.includes(entry.name)), templates: new Map([...libraryCatalog.templates].filter(([name]) => FIRST_FOUR.includes(name))) };
 
 function docOf(name: string): TemplateDoc {
   const known = standIn.templates.get(name);
@@ -88,7 +97,7 @@ const WRITING_STAGES = ["outline", "objects/main", "steps/main", "repair/main/1"
 
 describe("review 4: no offer of a thing that is not code where no template has a place for it", () => {
   const cases: [string, Catalog, string[]][] = [
-    ["the library's catalog", library, ["flow"]],
+    ["the first four templates of the library's catalog", library, ["flow"]],
     ["the stand-in of four", standIn, ["flow", "sequence", "pipeline", "table"]],
   ];
   for (const [label, catalog, names] of cases) {
@@ -111,7 +120,7 @@ describe("review 4: the four templates with objects that are not code still lear
     buckets: { outline: "an example item, marked as an example, for `buckets`", objects: "items are example items, have no `ref`" },
   };
 
-  it.each(Object.keys(sources))("%s, at the outline, the objects and the steps stage, in a catalog of all thirteen", async (name) => {
+  it.each(Object.keys(sources))("%s, at the outline, the objects and the steps stage, in a catalog of all twenty", async (name) => {
     const want = sources[name] as { outline: string; objects: string; steps?: string };
     const prompts = await promptsFor(all, name);
     expect(ownText(prompts.get("outline")?.prompt ?? "")).toContain(want.outline);

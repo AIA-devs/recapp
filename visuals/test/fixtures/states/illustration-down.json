@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "illustration-down",
+  "template": "states",
+  "title": "The illustration of section 7.3, read downward",
+  "direction": "down",
+  "item": "Thing",
+  "start": "a",
+  "states": [
+    { "id": "a", "label": "A" },
+    { "id": "b", "label": "B" },
+    { "id": "c", "label": "C" },
+    { "id": "d", "label": "D" }
+  ],
+  "transitions": [
+    { "from": "a", "to": "b", "label": "go b" },
+    { "from": "a", "to": "c", "label": "go c" },
+    { "from": "b", "to": "c", "label": "b to c" },
+    { "from": "c", "to": "c", "label": "stay" },
+    { "from": "c", "to": "a", "label": "back" },
+    { "from": "c", "to": "d", "label": "finish" },
+    { "from": "d", "to": "a", "label": "again" }
+  ],
+  "steps": [
+    { "at": "a" },
+    { "at": "b" },
+    { "via": ["b->c", "c->c", "c->c"], "tag": "twice" },
+    { "via": ["c->d", "d->a"], "tag": null },
+    { "via": ["a->c", "c->a"] }
+  ]
+}

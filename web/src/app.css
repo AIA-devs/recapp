@@ -1153,6 +1153,21 @@ pre {
   pointer-events: none;
 }
 
+.visual-example {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  padding: 2px var(--space-3);
+  border: 1px dashed var(--color-muted);
+  border-radius: 999px;
+  color: var(--color-muted);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
 .visual-note {
   position: absolute;
   inset: auto var(--space-5) var(--space-5);

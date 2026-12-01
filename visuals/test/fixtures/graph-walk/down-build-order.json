@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "id": "build-order",
+  "template": "graph-walk",
+  "title": "Which targets a build rebuilds",
+  "illustrative": true,
+  "direction": "down",
+  "directed": true,
+  "taintLabel": "stale",
+  "queue": {
+    "id": "to-build",
+    "label": "To build",
+    "order": "lifo",
+    "visited": "Built"
+  },
+  "nodes": [
+    {
+      "id": "lib",
+      "label": "core-lib",
+      "seed": true,
+      "value": "v12"
+    },
+    {
+      "id": "util",
+      "label": "util",
+      "seed": true,
+      "value": "v7"
+    },
+    {
+      "id": "api",
+      "label": "api-server"
+    },
+    {
+      "id": "web",
+      "label": "web-app",
+      "sublabel": "bundle"
+    },
+    {
+      "id": "cli",
+      "label": "cli"
+    },
+    {
+      "id": "docs",
+      "label": "docs"
+    },
+    {
+      "id": "e2e",
+      "label": "e2e-tests",
+      "inside": {
+        "template": "table",
+        "tables": [
+          {
+            "id": "e2e-runs",
+            "label": "runs",
+            "columns": [
+              {
+                "id": "name",
+                "label": "name"
+              }
+            ],
+            "rows": [
+              {
+                "id": "r1",
+                "cells": {
+                  "name": "login"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "pack",
+      "label": "package"
+    }
+  ],
+  "edges": [
+    {
+      "from": "lib",
+      "to": "api",
+      "label": "imports"
+    },
+    {
+      "from": "lib",
+      "to": "web"
+    },
+    {
+      "from": "util",
+      "to": "web",
+      "count": 14
+    },
+    {
+      "from": "util",
+      "to": "cli",
+      "weight": "3 files"
+    },
+    {
+      "from": "api",
+      "to": "e2e"
+    },
+    {
+      "from": "web",
+      "to": "e2e"
+    },
+    {
+      "from": "web",
+      "to": "docs"
+    },
+    {
+      "from": "e2e",
+      "to": "pack",
+      "label": "needs",
+      "id": "e2e-pack"
+    },
+    {
+      "from": "cli",
+      "to": "pack"
+    },
+    {
+      "from": "api",
+      "to": "web",
+      "id": "api-web",
+      "label": "types"
+    }
+  ],
+  "ghosts": [
+    {
+      "id": "ghost-all",
+      "of": "pack",
+      "label": "rebuilds everything",
+      "sublabel": "8 targets",
+      "hidden": true
+    }
+  ],
+  "steps": [
+    {
+      "say": "The build starts from the two targets that are already built.",
+      "enqueue": [
+        "lib",
+        "util"
+      ]
+    },
+    {
+      "say": "util is taken first. Its import of the cli fails, and the web app joins the queue.",
+      "visit": "util",
+      "enqueue": [
+        "cli",
+        "web"
+      ],
+      "fail": {
+        "util->cli": "no manifest"
+      },
+      "write": {
+        "cli": "v2",
+        "web": "v9"
+      }
+    },
+    {
+      "say": "The cli, and the package behind it, are stale.",
+      "taint": [
+        "cli",
+        "pack"
+      ],
+      "focus": [
+        "cli",
+        "pack"
+      ]
+    },
+    {
+      "say": "The last target queued is the next one taken.",
+      "visit": "web",
+      "enqueue": [
+        "docs",
+        "e2e"
+      ],
+      "write": {
+        "docs": "v1",
+        "e2e": "v4"
+      }
+    },
+    {
+      "say": "The e2e tests queue the package.",
+      "visit": "e2e",
+      "enqueue": [
+        "pack"
+      ]
+    },
+    {
+      "say": "Without the rule everything rebuilds.",
+      "show": [
+        "ghost-all"
+      ],
+      "focus": [
+        "pack",
+        "ghost-all"
+      ]
+    },
+    {
+      "say": "With it, only the stale ones.",
+      "hide": [
+        "ghost-all"
+      ],
+      "visit": null,
+      "set": {
+        "to-build": {
+          "badge": "2 stale"
+        }
+      }
+    }
+  ]
+}
