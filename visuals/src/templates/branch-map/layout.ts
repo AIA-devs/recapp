@@ -42,13 +42,34 @@ function crossings(left: Item, right: Item): number {
   return count;
 }
 
+function crossingsOf<T extends Item>(order: readonly T[]): number {
+  let count = 0;
+  for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) count += crossings(order[i] as T, order[j] as T);
+  return count;
+}
+
 export function orderItems<T extends Item>(items: readonly T[]): T[] {
-  if (items.length < 2 || items.length > 6) return [...items];
+  if (items.length < 2) return [...items];
+  if (items.length > 6) {
+    const out: T[] = [];
+    for (const item of items) {
+      let at = 0;
+      let fewest = Infinity;
+      for (let i = 0; i <= out.length; i++) {
+        const count = crossingsOf([...out.slice(0, i), item, ...out.slice(i)]);
+        if (count < fewest) {
+          fewest = count;
+          at = i;
+        }
+      }
+      out.splice(at, 0, item);
+    }
+    return out;
+  }
   let best: T[] = [...items];
   let bestCount = Infinity;
   for (const order of permutations(items)) {
-    let count = 0;
-    for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) count += crossings(order[i] as T, order[j] as T);
+    const count = crossingsOf(order);
     if (count < bestCount) {
       bestCount = count;
       best = order;
@@ -298,7 +319,10 @@ export function computeBmLayout(model: BmModel, states: readonly BmState[], meas
     if (!from || !to) continue;
     const points = [{ x: from.x, y: from.y }, { x, y: from.y }, { x, y: to.y }, { x: to.x, y: to.y }];
     (fork ? forks : merges).set(connector.id, points);
-    keep(connector.id, points);
+    if (fork) {
+      keep(lanes[from.lane]?.id ?? connector.id, points.slice(0, 2));
+      keep(connector.id, points.slice(1));
+    } else keep(connector.id, points);
   }
   const links = new Map<string, LinkBox>();
   for (const link of model.links) {
@@ -339,7 +363,9 @@ function routeBox(id: string, topology: Topology | undefined, a: DotBox | undefi
       ? [{ x: a.x, y: a.y + oa }, { x: xa, y: a.y + oa }, { x: xa, y: b.y + ob }, { x: b.x, y: b.y + ob }]
       : [{ x: a.x, y: a.y + oa }, { x: xa, y: a.y + oa }, { x: xa, y: yc }, { x: xb, y: yc }, { x: xb, y: b.y + ob }, { x: b.x, y: b.y + ob }];
   const side = b.x >= (points[points.length - 2] as Point).x ? 1 : -1;
-  const end = { x: b.x - side * (b.half + 1.5), y: (points[points.length - 1] as Point).y };
+  const level = (points[points.length - 1] as Point).y;
+  const edge = b.half - BOX.dot + Math.sqrt(Math.max(0, BOX.dot * BOX.dot - (level - b.y) ** 2));
+  const end = { x: b.x - side * (edge + 1.5), y: level };
   const drawn = [...points.slice(0, -1), end];
   return { id, points: drawn, label: null, mid: midpointOf(drawn).at, tip: { at: end, dx: side } };
 }

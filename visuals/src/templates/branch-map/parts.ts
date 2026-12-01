@@ -239,9 +239,9 @@ export class CommitView {
     const half = this.box.half;
     const cls = key === "active" ? "rv-bm-dot-accent" : key === "ok" ? "rv-bm-dot-paper" : key === "off" ? "rv-bm-dot-off" : "rv-bm-dot-ink";
     make(doc, "rect", { class: cls, x: -half, y: -r, width: 2 * half, height: 2 * r, rx: r }, group);
-    if (this.box.run && (key === "idle" || key === "active" || key === "error")) for (const dx of [-7, 0, 7]) make(doc, "circle", { class: "rv-bm-pip", cx: dx, cy: 0, r: 2 }, group);
+    if (this.box.run && (key === "idle" || key === "active")) for (const dx of [-7, 0, 7]) make(doc, "circle", { class: "rv-bm-pip", cx: dx, cy: 0, r: 2 }, group);
     if (key === "ok") make(doc, "path", { class: "rv-bm-glyph-ink", d: "M-3.6 0.2-1 2.8 3.8-2.4" }, group);
-    if (key === "error" && !this.box.run) make(doc, "path", { class: "rv-bm-glyph-paper", d: "M-3 -3 3 3M3 -3-3 3" }, group);
+    if (key === "error") make(doc, "path", { class: "rv-bm-glyph-paper", d: "M-3 -3 3 3M3 -3-3 3" }, group);
     if (key === "off") make(doc, "path", { class: "rv-bm-glyph-mid", d: "M-3.4 3.4 3.4-3.4" }, group);
     return group;
   }

@@ -126,8 +126,9 @@ describe.each(SCENES)("branch-map layout: %s", (_name, make) => {
     for (const [id, box] of layout.links) {
       const link = engine.model.linkOf(id);
       const to = layout.dots.get(link?.to ?? "");
-      expect(Math.abs((box.tip.at.x - (to?.x ?? 0))), id).toBeCloseTo((to?.half ?? 0) + 1.5, 6);
-      expect(Math.abs(box.tip.at.y - (to?.y ?? 0))).toBeLessThanOrEqual(BOX.stub + 1e-6);
+      const level = Math.abs(box.tip.at.y - (to?.y ?? 0));
+      expect(Math.abs((box.tip.at.x - (to?.x ?? 0))), id).toBeCloseTo((to?.half ?? 0) - BOX.dot + Math.sqrt(BOX.dot ** 2 - level ** 2) + 1.5, 6);
+      expect(level).toBeLessThanOrEqual(BOX.stub + 1e-6);
     }
   });
 });

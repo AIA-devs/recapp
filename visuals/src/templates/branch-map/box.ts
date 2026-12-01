@@ -35,7 +35,7 @@ export const BOX = {
   chipGlyph: 1.1 * U,
   chipHeight: 15,
   head: 1.2 * U,
-  stub: 4,
+  stub: 0.5 * U,
   labelGap: 3,
   textRoom: 1.5,
   channelA: 1.7 * U,
