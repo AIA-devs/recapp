@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "id": "merges-and-landings",
+  "template": "branch-map",
+  "title": "Three branches off one commit, a merge and a squash",
+  "summary": "A trunk with a run of 1,240 commits, three branches forking from one commit, one merged, one landed by squash, and the states a commit and a branch can have.",
+  "illustrative": true,
+  "branches": [
+    {
+      "id": "main",
+      "label": "main",
+      "commits": [
+        {
+          "id": "release",
+          "sha": "1a2b3c4d",
+          "label": "release 4.0"
+        },
+        {
+          "id": "many",
+          "count": 1240
+        },
+        {
+          "id": "merge-a",
+          "sha": "5e5e5e5",
+          "label": "merge a",
+          "merge": "a",
+          "hidden": true
+        },
+        {
+          "id": "squash",
+          "sha": "9f8e7d6",
+          "label": "squashed fix",
+          "hidden": true
+        },
+        {
+          "id": "tip",
+          "sha": "c0ffee1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "a",
+      "label": "feat/a",
+      "sublabel": "pushed",
+      "base": "release",
+      "commits": [
+        {
+          "id": "a1",
+          "sha": "a111111",
+          "label": "first"
+        },
+        {
+          "id": "a2",
+          "sha": "a222222"
+        },
+        {
+          "id": "a3",
+          "sha": "a333333",
+          "label": "last"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "label": "fix/b-squashed",
+      "base": "release",
+      "commits": [
+        {
+          "id": "b1",
+          "sha": "b111111",
+          "label": "the fix"
+        },
+        {
+          "id": "b2",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "label": "wip/c",
+      "base": "release",
+      "hidden": true,
+      "commits": [
+        {
+          "id": "c1",
+          "sha": "c111111"
+        }
+      ]
+    }
+  ],
+  "chips": [
+    {
+      "id": "a-merged",
+      "branch": "a",
+      "label": "merged as 5e5e5e5",
+      "hidden": true
+    },
+    {
+      "id": "b-landed",
+      "branch": "b",
+      "label": "landed by squash",
+      "tone": "unsure",
+      "hidden": true
+    },
+    {
+      "id": "c-dead",
+      "branch": "c",
+      "label": "abandoned",
+      "tone": "strong",
+      "hidden": true
+    }
+  ],
+  "brackets": [
+    {
+      "id": "a-all",
+      "branch": "a",
+      "from": "a1",
+      "to": "a3",
+      "label": "the feature",
+      "hidden": true
+    }
+  ],
+  "links": [
+    {
+      "id": "squashed",
+      "from": "b2",
+      "to": "squash",
+      "kind": "landed",
+      "label": "same files",
+      "hidden": true
+    }
+  ],
+  "steps": [
+    {
+      "say": "A release and a long run of commits on main.",
+      "title": "Trunk first",
+      "focus": [
+        "release",
+        "many"
+      ]
+    },
+    {
+      "say": "Three branches fork from the release.",
+      "show": [
+        "c"
+      ],
+      "set": {
+        "a": {
+          "status": "ok",
+          "badge": "green"
+        },
+        "release": {
+          "status": "active"
+        }
+      },
+      "mark": {
+        "a": "added",
+        "a2": "changed"
+      }
+    },
+    {
+      "say": "The first one is merged.",
+      "show": [
+        "merge-a",
+        "a-merged"
+      ],
+      "set": {
+        "a1": {
+          "status": "ok"
+        },
+        "a2": {
+          "status": "error"
+        },
+        "a3": {
+          "status": "off"
+        }
+      }
+    },
+    {
+      "say": "The second landed by squash.",
+      "show": [
+        "squash",
+        "b-landed",
+        "squashed"
+      ],
+      "pulse": [
+        "squashed"
+      ],
+      "focus": [
+        "b2",
+        "squash",
+        "squashed"
+      ]
+    },
+    {
+      "say": "The third is abandoned.",
+      "show": [
+        "c-dead",
+        "tip"
+      ],
+      "set": {
+        "c": {
+          "status": "off"
+        }
+      },
+      "callout": [
+        {
+          "at": "c",
+          "text": "Nothing new for a month"
+        }
+      ],
+      "mark": {
+        "c": "removed"
+      }
+    },
+    {
+      "say": "A bracket over the feature.",
+      "show": [
+        "a-all"
+      ],
+      "camera": [
+        "a"
+      ],
+      "title": "A very long title for the step that goes over the sixty characters of a short caption"
+    }
+  ]
+}
