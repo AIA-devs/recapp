@@ -811,7 +811,7 @@ class VizImpl implements Viz {
     const pins = pinPlacements(
       this.hud,
       callouts.map((callout): PinnedNote | null => {
-        const anchor = view.anchor(callout.at, at);
+        const anchor = this.noteAnchor(view, callout.at, at, target.zoom);
         const pin = anchor ? view.calloutPin?.(callout.at, at) : null;
         if (!anchor || !pin) return null;
         const corner = toScreen(target, viewport, pin.x, pin.y);
@@ -820,14 +820,14 @@ class VizImpl implements Viz {
       bounds,
     );
     callouts.forEach((callout, i) => {
-      const anchor = view.anchor(callout.at, at);
+      const anchor = this.noteAnchor(view, callout.at, at, target.zoom);
       const pinned = pins.get(i);
       if (!anchor || !pinned) return;
       taken.push(note(screenRect(anchor), pinned));
       out.set(`callout:${String(step)}:${String(i)}`, pinned);
     });
     callouts.forEach((callout, i) => {
-      const anchor = view.anchor(callout.at, at);
+      const anchor = this.noteAnchor(view, callout.at, at, target.zoom);
       if (!anchor || pins.has(i)) return;
       const screenAnchor = screenRect(anchor);
       const placement = this.hud.place(callout.text, screenAnchor, obstacles, taken, bounds, focused, undefined, view.calloutSide?.(callout.at) ?? null);
@@ -835,6 +835,12 @@ class VizImpl implements Viz {
       out.set(`callout:${String(step)}:${String(i)}`, placement);
     });
     return out;
+  }
+
+  private noteAnchor(view: SceneView, id: string, at: ViewAt, zoom: number): Rect | undefined {
+    const rect = view.anchor(id, at);
+    const room = (view.calloutRoom?.(id) ?? 0) / zoom;
+    return rect && room > 0 ? { x: rect.x - room, y: rect.y - room, width: rect.width + 2 * room, height: rect.height + 2 * room } : rect;
   }
 
   private screenObstacles(view: SceneView, at: ViewAt, camera: CameraView, viewport: Viewport, scene: number): Obstacles {
@@ -861,7 +867,7 @@ class VizImpl implements Viz {
     for (const note of notes) {
       const placement = this.placementsFor(note.placed, note.frame.step, note.target, note.viewport, note.frame.view).get(note.frame.key);
       const at: ViewAt = note.frame.view ? { step: note.at.step, frame: note.frame.view.frame as ViewAt["frame"] } : note.at;
-      const anchor = note.placed.view.anchor(note.frame.at, at);
+      const anchor = this.noteAnchor(note.placed.view, note.frame.at, at, note.camera.zoom);
       if (!placement || !anchor) continue;
       const a = toScreen(note.camera, note.viewport, anchor.x, anchor.y);
       const edge = note.placed.view.calloutClip?.(note.frame.at, at) ?? null;

@@ -123,6 +123,7 @@ export interface SceneView<F extends TemplateFrame = TemplateFrame> {
   back?(at: ViewAt<F>): Spot | null;
   covers?(): readonly Cover[];
   calloutSide?(id: string): CalloutSide | null;
+  calloutRoom?(id: string): number;
   calloutPin?(id: string, at: ViewAt<F>): CalloutPin | null;
   calloutClip?(id: string, at: ViewAt<F>): number | null;
   destroy(): void;

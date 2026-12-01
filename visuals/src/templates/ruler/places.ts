@@ -93,9 +93,10 @@ export function bandRect(p: Placing, band: BandBox, side: Side, id: string): Rec
   return { x: band.x1, y: trackCentre(p.layout, side, id) - height / 2, width: Math.max(0, band.x2 - band.x1), height };
 }
 
-export function headRect(p: Placing, x: number, side: Side): Rect {
-  const box = side === "top" ? p.layout.top : p.layout.bottom;
-  return { x, y: box.headTop + 1, width: BOX.headWidth, height: BOX.head - 2 };
+export function headRect(p: Placing, x: number, id: string): Rect {
+  const def = p.model.pinDef(id);
+  const box = def && sideOf(p, def.scale) === "top" ? p.layout.top : p.layout.bottom;
+  return { x, y: box.headTop + (p.layout.heads.get(id) ?? 0) * BOX.head + 1, width: BOX.headWidth, height: BOX.head - 2 };
 }
 
 export function stemSpan(p: Placing, side: Side): { y1: number; y2: number } {
@@ -131,7 +132,7 @@ export function objectRects(p: Placing, step: number, sample: Mix, labels: Reado
       if (!def || !at || !state) return out;
       const side = sideOf(p, def.scale);
       const span = stemSpan(p, side);
-      out.push(headRect(p, at.x, side), { x: at.x - 1, y: span.y1, width: 2, height: span.y2 - span.y1 });
+      out.push(headRect(p, at.x, id), { x: at.x - 1, y: span.y1, width: 2, height: span.y2 - span.y1 });
       const width = pinLabelWidth(p, state);
       out.push(lineRect(p, `p:${id}`, startText(p.layout, at.x, width), width));
       if (def.readout) {

@@ -107,15 +107,7 @@ export const keyGap = (id: string): string => `g:${id}`;
 
 const TEXTS = new WeakMap<RulerModel, Map<number, ReadonlyMap<string, string>>>();
 
-export function textsAt(model: RulerModel, step: number): ReadonlyMap<string, string> {
-  let cache = TEXTS.get(model);
-  if (!cache) {
-    cache = new Map();
-    TEXTS.set(model, cache);
-  }
-  const known = cache.get(step);
-  if (known) return known;
-  const lasting = model.lasting(step);
+export function computeTexts(model: RulerModel, lasting: RulerLasting): ReadonlyMap<string, string> {
   const out = new Map<string, string>();
   for (const id of model.windows) {
     const facts = windowFacts(model, id, lasting);
@@ -132,6 +124,18 @@ export function textsAt(model: RulerModel, step: number): ReadonlyMap<string, st
     const facts = gapFacts(model, id, lasting);
     if (facts) out.set(keyGap(id), facts.text);
   }
+  return out;
+}
+
+export function textsAt(model: RulerModel, step: number): ReadonlyMap<string, string> {
+  let cache = TEXTS.get(model);
+  if (!cache) {
+    cache = new Map();
+    TEXTS.set(model, cache);
+  }
+  const known = cache.get(step);
+  if (known) return known;
+  const out = computeTexts(model, model.lasting(step));
   cache.set(step, out);
   return out;
 }

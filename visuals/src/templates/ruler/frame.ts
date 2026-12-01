@@ -3,10 +3,10 @@ import { clamp01, mix, type Motion } from "../../core/frame.js";
 import type { StepMachine } from "../../core/machine.js";
 import { loopPhase, type ObjectFrame } from "../../core/object-frames.js";
 import type { TemplateFrame } from "../../core/template.js";
-import { actionProgress, type Action, type StepTimeline } from "../../core/timeline.js";
-import { axisTicks, textsAt } from "./facts.js";
+import { actionProgress, TIMING, type Action, type StepTimeline } from "../../core/timeline.js";
+import { axisTicks, computeTexts, textsAt } from "./facts.js";
 import type { Pos, RulerLasting, RulerModel, RulerObject } from "./model.js";
-import { PILL_MS, placeAction, RATE_ACTION } from "./state.js";
+import { PILL_MS, placeAction, RATE_ACTION, RATE_MS } from "./state.js";
 import type { RulerStep } from "./types.js";
 
 export type { ObjectFrame } from "../../core/object-frames.js";
@@ -46,9 +46,7 @@ export interface RulerFrame extends TemplateFrame {
 
 export type RulerMachine = StepMachine<RulerObject, RulerStep, RulerLasting, null>;
 
-function textsFor(model: RulerModel, a: number, b: number, weight: (key: string) => number): Map<string, Fading[]> {
-  const before = textsAt(model, a);
-  const after = textsAt(model, b);
+function textsBetween(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, weight: (key: string) => number): Map<string, Fading[]> {
   const out = new Map<string, Fading[]>();
   for (const [key, text] of after) {
     const old = before.get(key);
@@ -62,6 +60,8 @@ function textsFor(model: RulerModel, a: number, b: number, weight: (key: string)
   return out;
 }
 
+const LABEL_FADE = RATE_MS / PILL_MS;
+
 function tickDraws(model: RulerModel, a: string, b: string, u: number): TickDraw[] {
   const first = axisTicks(model, a);
   if (a === b) return first.keys.map((key, i) => ({ value: first.values[i] as number, key, opacity: 1, labels: first.labelled[i] ? [{ text: first.texts[i] as string, opacity: 1 }] : [] }));
@@ -69,6 +69,8 @@ function tickDraws(model: RulerModel, a: string, b: string, u: number): TickDraw
   const inFirst = new Map(first.keys.map((key, i) => [key, i]));
   const inSecond = new Map(second.keys.map((key, i) => [key, i]));
   const out: TickDraw[] = [];
+  const leave = 1 - clamp01(u * LABEL_FADE);
+  const enter = clamp01((u - 1) * LABEL_FADE + 1);
   const label = (set: typeof first, i: number, other: typeof first, j: number | undefined, share: number): Fading[] => {
     if (!set.labelled[i]) return [];
     const same = j !== undefined && other.labelled[j] && other.texts[j] === set.texts[i];
@@ -76,13 +78,13 @@ function tickDraws(model: RulerModel, a: string, b: string, u: number): TickDraw
   };
   first.keys.forEach((key, i) => {
     const j = inSecond.get(key);
-    out.push({ value: first.values[i] as number, key, opacity: j === undefined ? 1 - u : 1, labels: label(first, i, second, j, 1 - u) });
+    out.push({ value: first.values[i] as number, key, opacity: j === undefined ? 1 - u : 1, labels: label(first, i, second, j, leave) });
   });
   second.keys.forEach((key, j) => {
     const i = inFirst.get(key);
-    if (i === undefined) out.push({ value: second.values[j] as number, key, opacity: u, labels: label(second, j, first, undefined, u) });
+    if (i === undefined) out.push({ value: second.values[j] as number, key, opacity: u, labels: label(second, j, first, undefined, enter) });
     else {
-      const extra = label(second, j, first, i, u).filter((entry) => !(first.labelled[i] && first.texts[i] === entry.text));
+      const extra = label(second, j, first, i, enter).filter((entry) => !(first.labelled[i] && first.texts[i] === entry.text));
       const tick = out.find((entry) => entry.key === key);
       if (tick) tick.labels.push(...extra);
     }
@@ -106,8 +108,7 @@ function positions(prev: RulerLasting, cur: RulerLasting, progress: (id: string)
   return { windows, pins };
 }
 
-export function settledSample(model: RulerModel, step: number): Sample {
-  const lasting = model.lasting(step);
+function sampleOf(model: RulerModel, lasting: RulerLasting, texts: ReadonlyMap<string, string>): Sample {
   return {
     opacity: 1,
     from: lasting.rate,
@@ -115,9 +116,22 @@ export function settledSample(model: RulerModel, step: number): Sample {
     e: 1,
     windows: new Map(lasting.windows),
     pins: new Map(lasting.pins),
-    texts: textsFor(model, step, step, () => 1),
+    texts: textsBetween(texts, texts, () => 1),
     ticks: tickDraws(model, lasting.rate, lasting.rate, 1),
   };
+}
+
+export function settledSample(model: RulerModel, step: number): Sample {
+  return sampleOf(model, model.lasting(step), textsAt(model, step));
+}
+
+function movedSample(model: RulerModel, step: number): Sample {
+  const lasting = { ...model.lasting(step), rate: model.lasting(step - 1).rate };
+  return sampleOf(model, lasting, computeTexts(model, lasting));
+}
+
+function crossfade(a: Sample, b: Sample, w: number): Sample[] {
+  return w >= 1 ? [b] : w <= 0 ? [a] : [{ ...a, opacity: 1 - w }, { ...b, opacity: w }];
 }
 
 function span(actions: readonly Action[]): { start: number; end: number } {
@@ -139,23 +153,26 @@ export function computeRulerFrame(model: RulerModel, machine: RulerMachine, step
   const moving = [rateAction, ...[...model.windows, ...model.pins].map(placeOf)].filter((a): a is Action => a !== undefined);
   const pillClock = rateAction ? (motion === "reduced" ? actionProgress(rateAction, t) : clamp01((t - rateAction.start) / PILL_MS)) : 1;
   const objects = machine.objectFrames(step, t, timeline, motion, () => pillClock);
-  const weightOf = (ids: readonly string[]) => {
-    const own = [...(rateAction ? [rateAction] : []), ...ids.map(placeOf).filter((a): a is Action => a !== undefined)];
+  const weightOf = (key: string) => {
+    const [kind, id = "", part] = key.split(":");
+    const gap = kind === "g" ? model.gapDef(id) : undefined;
+    const ids = gap ? [gap.from, gap.to] : [id];
+    const own = [...(rateAction && !(kind === "w" && part === "own") ? [rateAction] : []), ...ids.map(placeOf).filter((a): a is Action => a !== undefined)];
     if (own.length === 0) return 1;
     const { start, end } = span(own);
     return clamp01((t - start) / Math.max(1, end - start));
   };
-  const idsOfKey = (key: string): string[] => {
-    const [kind, id = ""] = key.split(":");
-    if (kind !== "g") return [id];
-    const gap = model.gapDef(id);
-    return gap ? [gap.from, gap.to] : [];
-  };
   let samples: Sample[];
   if (motion === "reduced") {
-    const start = moving.length > 0 ? span(moving).start : 0;
-    const w = moving.length === 0 ? 1 : clamp01((t - start) / 200);
-    samples = w >= 1 || w <= 0 ? [settledSample(model, w >= 1 ? step : step - 1)] : [{ ...settledSample(model, step - 1), opacity: 1 - w }, { ...settledSample(model, step), opacity: w }];
+    const places = [...model.windows, ...model.pins].map(placeOf).filter((a): a is Action => a !== undefined);
+    const first = places.length > 0 ? span(places).start : rateAction?.start ?? 0;
+    const fade = (start: number) => clamp01((t - start) / TIMING.reduced);
+    const old = settledSample(model, step - 1);
+    const next = settledSample(model, step);
+    if (rateAction && places.length > 0 && rateAction.start > first) {
+      const moved = movedSample(model, step);
+      samples = fade(rateAction.start) > 0 ? crossfade(moved, next, fade(rateAction.start)) : crossfade(old, moved, fade(first));
+    } else samples = crossfade(old, next, moving.length === 0 ? 1 : fade(span(moving).start));
   } else {
     const e = rateAction ? motionCurve(actionProgress(rateAction, t)) : 1;
     const { windows, pins } = positions(prev, cur, (id) => motionCurve(actionProgress(placeOf(id), t)));
@@ -167,7 +184,7 @@ export function computeRulerFrame(model: RulerModel, machine: RulerMachine, step
         e,
         windows,
         pins,
-        texts: textsFor(model, step - 1, step, (key) => weightOf(idsOfKey(key))),
+        texts: textsBetween(textsAt(model, step - 1), textsAt(model, step), weightOf),
         ticks: ticksAt(model, prev.rate, cur.rate, actionProgress(rateAction, t)),
       },
     ];

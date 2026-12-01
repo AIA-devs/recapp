@@ -15,7 +15,7 @@ function sizeOf(input: unknown): { width: number; height: number } {
 
 describe("ruler: the size at \"all\" (section 7)", () => {
   it("the two examples give the table of the contract", () => {
-    expect(sizeOf(example("ruler-replay-window"))).toEqual({ width: 89.7, height: 31.6 });
+    expect(sizeOf(example("ruler-replay-window"))).toEqual({ width: 89.7, height: 32.7 });
     expect(sizeOf(example("ruler-log-buffer"))).toEqual({ width: 88.4, height: 27.4 });
   });
 
