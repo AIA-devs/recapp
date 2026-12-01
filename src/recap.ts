@@ -228,6 +228,8 @@ export interface Recap {
   choice?: Choice | null;
   workdir?: string | null;
   merge?: Merged | null;
+  /** Made from what was written after /recapp alone, in a thread with no work in it: the copy explains work it did not do. */
+  fromInstruction?: boolean;
   signIn?: SignIn | null;
   narration?: Narration | null;
   bridge?: RecapBridge | null;

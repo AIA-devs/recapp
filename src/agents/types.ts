@@ -108,6 +108,8 @@ export interface AgentAdapter {
   readonly name: string;
   detect(env: NodeJS.ProcessEnv, cwd: string): SessionRef | null;
   userRequests(session: SessionRef): Promise<UserRequest[]>;
+  /** How many turns of the thread came from tools, not typed by the person: hand-offs, delegated tasks, RECAPP's change requests. */
+  toolTurns?(session: SessionRef): Promise<number>;
   waitUntilIdle(session: SessionRef, timeoutMs: number): Promise<boolean>;
   ask<T>(session: SessionRef, prompt: string, schema: object, options?: AskOptions): Promise<AskResult<T>>;
   stream(session: SessionRef, prompt: string, options: StreamOptions): Promise<StreamResult>;

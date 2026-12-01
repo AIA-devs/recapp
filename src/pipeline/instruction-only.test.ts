@@ -4,9 +4,10 @@ import type { AgentAdapter, AskOptions, AskResult } from "../agents/types.js";
 import { sampleRecap } from "../ask/testing.js";
 import { sampleMr, samplePr } from "../forge/testing.js";
 import { BRIEF_SCHEMA, type Recap } from "../recap.js";
-import { brief, BRIEF_ANSWER_SCHEMA, instructionOnly, instructionPrompt, NO_REQUESTS, prompt, SHOW_FIELDS, WORK_FIELDS } from "./brief.js";
+import { brief, BRIEF_ANSWER_SCHEMA, instructionOnly, instructionPrompt, NO_REQUESTS, ONLY_TOOL_TURNS, prompt, SHOW_FIELDS, WORK_FIELDS } from "./brief.js";
 import { CODE_ONLY_COVERAGE, DEPTH, FOCUS_RUN, LINKS_ONLY_COVERAGE, prToolsPart, RUN_FROM_PROJECT, SEVERAL_LINKS } from "./instruction.js";
 import { runtimeFor } from "./index.js";
+import { EXPLAINING_TELL, prompt as showPrompt } from "./script.js";
 
 interface Asked {
   text: string;
@@ -14,11 +15,12 @@ interface Asked {
   options: AskOptions;
 }
 
-function emptyThread(asked: Asked[], answer: object = { ...sampleRecap().brief }): AgentAdapter {
+function emptyThread(asked: Asked[], answer: object = { ...sampleRecap().brief }, toolTurns = 0): AgentAdapter {
   return {
     name: "claude-code",
     detect: () => null,
     userRequests: async () => [],
+    toolTurns: async () => toolTurns,
     waitUntilIdle: async () => true,
     ask: async <T>(_session: unknown, text: string, schema: object, options: AskOptions = {}): Promise<AskResult<T>> => {
       asked.push({ text, schema, options });
@@ -53,6 +55,7 @@ test("an empty thread started with a merge request link is recapped from the mer
   const notes = await runBrief(recap, emptyThread(asked));
   assert.equal(asked.length, 1);
   assert.deepEqual(recap.requests, [{ index: 1, text, timestamp: null }]);
+  assert.equal(recap.fromInstruction, true);
   assert.ok(recap.brief, "the brief is made");
   assert.equal(asked[0]?.schema, BRIEF_SCHEMA, "nothing to sort out about who wrote what: there is one message");
   const sent = asked[0]?.text ?? "";
@@ -145,4 +148,39 @@ test("an empty thread with nothing after /recapp still fails, and says what to w
     assert.equal(asked.length, 0);
   }
   assert.match(NO_REQUESTS, /write after \/recapp what to explain, a pull or merge request link, or both/);
+});
+
+test("a thread whose turns were all sent by tools is not taken for an empty one", async () => {
+  const asked: Asked[] = [];
+  const recap = recapWith({ kind: "focus", text: MR.url, prs: [MR], run: null });
+  await assert.rejects(runBrief(recap, emptyThread(asked, undefined, 2)), { message: ONLY_TOOL_TURNS });
+  assert.equal(asked.length, 0);
+  assert.match(ONLY_TOOL_TURNS, /Start RECAPP from the thread where the work was asked for/);
+});
+
+test("the show of a recap made from the instruction alone explains the work, never claims it", () => {
+  const run = sampleRecap().brief?.run;
+  const scope = { kind: "focus" as const, text: MR.url, prs: [MR], run: null };
+  const explained = showPrompt(null, run, scope, [], null, [], true);
+  assert.ok(explained.includes(EXPLAINING_TELL));
+  assert.match(EXPLAINING_TELL, /never as the one who built it or decided it/);
+  assert.doesNotMatch(explained, /You did this work|what was decided without them/);
+  const built = showPrompt(null, run, scope);
+  assert.ok(!built.includes(EXPLAINING_TELL));
+  assert.match(built, /You did this work and you are showing it to them/);
+});
+
+test("a recap made from a bare link is in the language of the change, and every item says what the code does", async () => {
+  const mr = sampleMr({ title: "Индексация ликвидности по событиям пулов", body: "Индексатор читает события пулов и перепроверяет тихие пулы, чтобы ликвидность была свежей." });
+  const recap = recapWith({ kind: "focus", text: mr.url, prs: [mr], run: null });
+  await runBrief(recap, emptyThread([]));
+  assert.equal(recap.language, "Russian");
+  assert.match(LINKS_ONLY_COVERAGE, /"result" says what the code does now, in words a non-developer can follow/);
+});
+
+test("a recap of a thread with work is not marked as made from the instruction alone", async () => {
+  const recap = recapWith({ kind: "focus", text: MR.url, prs: [MR], run: null });
+  const adapter = { ...emptyThread([], { ...sampleRecap().brief, notWrittenByPerson: [] }), userRequests: async () => [{ index: 1, text: "Index liquidity from pool events", timestamp: "2026-12-01T00:00:00Z" }] };
+  await runBrief(recap, adapter);
+  assert.equal(recap.fromInstruction, false);
 });

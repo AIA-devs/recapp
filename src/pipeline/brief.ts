@@ -69,6 +69,9 @@ export const SHOW_FIELDS = `- run: how RECAPP starts the product to record the s
 export const NO_REQUESTS =
   "Nothing to recap: this thread has no requests, and nothing was written after /recapp. To recap from a thread with nothing in it, write after /recapp what to explain, a pull or merge request link, or both.";
 
+export const ONLY_TOOL_TURNS =
+  "No requests from the person were found in this thread: everything in it was sent by tools, such as hand-offs, delegated tasks or change requests from a recap. Start RECAPP from the thread where the work was asked for.";
+
 type Focus = Extract<RecapScope, { kind: "focus" }>;
 
 /** A thread with nothing in it but /recapp and words after it: those words, with their links, are what to recap. */
@@ -181,11 +184,13 @@ export const brief: Stage = {
     const scope = recap.scope ?? null;
     const changes = scope?.kind === "changes" ? scope : null;
     const thread = changes ? changes.requests.map((text, index) => ({ index: index + 1, text, timestamp: null })) : await adapter.userRequests(recap.session);
+    const tools = !changes && thread.length === 0 ? ((await adapter.toolTurns?.(recap.session)) ?? 0) : 0;
+    if (tools > 0) throw new Error(ONLY_TOOL_TURNS);
     const alone = changes ? null : instructionOnly(thread, scope);
     const turns = alone ? [instructionRequest(alone)] : thread;
     if (turns.length === 0) throw new Error(NO_REQUESTS);
 
-    recap.language = askedLanguage(recap) ?? threadLanguage(turns.map((turn) => turn.text)) ?? changes?.language ?? null;
+    recap.language = askedLanguage(recap) ?? threadLanguage(turns.map((turn) => turn.text)) ?? changes?.language ?? (alone ? threadLanguage(alone.prs.flatMap((pr) => [pr.title, pr.body])) : null) ?? null;
     const language = recap.language;
     const reading = readingNote(alone, turns.length, languageNote(recap));
     await context.note(reading);
@@ -204,6 +209,7 @@ export const brief: Stage = {
     const { notWrittenByPerson, ...written } = answer.data;
     const person = fromPerson(turns, !changes && !alone && Array.isArray(notWrittenByPerson) ? notWrittenByPerson : []);
     recap.requests = person.kept;
+    recap.fromInstruction = alone !== null;
     recap.brief = onlyPerson(written, person.dropped);
     recap.copyId = answer.copyId;
     const left = person.dropped.length > 0 ? `, ${plural(person.dropped.length, "message", "messages")} that the person did not write left out` : "";

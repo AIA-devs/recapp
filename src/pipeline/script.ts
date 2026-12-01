@@ -155,7 +155,20 @@ export function sizeRule(length: RecapLength | null | undefined): string {
   return SIZED;
 }
 
-export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = [], length: RecapLength | null = null, figures: FigureHint[] = []): string {
+const BUILT_TELL =
+  "- You did this work and you are showing it to them: speak as the one who built the product and knows it, never as if you were seeing it for the first time or only now finding out how it looks.";
+
+const BUILT_ITEMS = `- Then show each thing they asked for, as it behaves now. In "relatesTo", give the numbers of their messages that the point answers.
+- Show what was decided without them that matters to them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".`;
+
+/** For a recap made from what was written after /recapp alone: the copy explains work that someone else did. */
+export const EXPLAINING_TELL =
+  "- This work was not done in this thread and not by you: you read it, in the linked changes or in the project's code, and you are explaining it to them. Speak as someone who has studied it and knows it well, never as the one who built it or decided it: say what the change or the code does, not what you did.";
+
+const EXPLAINING_ITEMS = `- Then go through each item of the brief, as the code does it now. In "relatesTo", give 1, their instruction, for every point.
+- Show the decisions inside it, with their reasons, and anything that does not do what its description promises. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how it was checked, such as "this was read in the code, not run".`;
+
+export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = [], length: RecapLength | null = null, figures: FigureHint[] = [], explaining = false): string {
   const narrowed = scopeShow(scope);
   const mode = showMode(run);
   const intro =
@@ -174,10 +187,9 @@ ${screen(mode, run, templates, length)}
 Set "step" to 0 on every beat and leave "visuals" as an empty list: both are for a later step.
 
 How to tell it:
-- You did this work and you are showing it to them: speak as the one who built the product and knows it, never as if you were seeing it for the first time or only now finding out how it looks.
+${explaining ? EXPLAINING_TELL : BUILT_TELL}
 - ${opening}
-- Then show each thing they asked for, as it behaves now. In "relatesTo", give the numbers of their messages that the point answers.
-- Show what was decided without them that matters to them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".
+${explaining ? EXPLAINING_ITEMS : BUILT_ITEMS}
 - ${sizeRule(length)}${length === "short" ? "" : " A part of the story split into one point per mechanism may take the show up to ten points."}
 - ${DEPTH.replace(/\n/g, "\n  ")}
 - Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
@@ -201,7 +213,7 @@ export const script: Stage = {
     const figures = await indexSummary(figureRequestsDir());
     const copyId = recap.copyId;
     const write = (text: string) => adapter.ask<ShowAnswer>(recap.session, text, SHOW_SCHEMA, { copyId, model: recap.options.model ?? undefined, signal: context.signal });
-    let answer = await write(prompt(language, recap.brief?.run, recap.scope ?? null, templates, recap.options.length ?? null, figures));
+    let answer = await write(prompt(language, recap.brief?.run, recap.scope ?? null, templates, recap.options.length ?? null, figures, recap.fromInstruction === true));
     const requests = requestsOf(answer.data);
     let took = answer.durationMs;
     const wrote = wrongLanguage(language, showProse(answer.data.points));
