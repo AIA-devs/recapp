@@ -17,8 +17,9 @@ import { daemonHost, daemonPort, embedOrigins, pageFramers, publicBaseUrl, recap
 import { closeAllLive, registerLiveRoutes, sleepLive } from "./live/index.js";
 import { ChoiceRefused, choose, earlierRecap, viewed } from "./pipeline/choice.js";
 import { RECORDING_STAGES, runPipeline, stages, startOver } from "./pipeline/index.js";
+import { LINKS_STAGE } from "./pipeline/links.js";
 import { narrationRoutes } from "./pipeline/narration-route.js";
-import { RECAP_LENGTHS, recapLength, type Recap, type RecapLength, type RecapOptions, type RecapScope, type RecapStatus, type RecapSummary, type RecapView } from "./recap.js";
+import { RECAP_LENGTHS, recapLength, scopeLinks, type Recap, type RecapLength, type RecapOptions, type RecapScope, type RecapStatus, type RecapSummary, type RecapView } from "./recap.js";
 import { focusScopeFrom, scopeLabel } from "./pr.js";
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
@@ -197,7 +198,7 @@ export async function serve(): Promise<void> {
     const recap = store.create(
       session,
       options,
-      stages.map((stage) => stage.name),
+      stages.map((stage) => stage.name).filter((name) => name !== LINKS_STAGE || scopeLinks(scope).length > 0),
     );
     if (scope) recap.scope = scope;
     else recap.earlier = earlierRecap(store.list(), recap);

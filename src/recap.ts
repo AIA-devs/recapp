@@ -59,24 +59,50 @@ export interface Product {
   ownerChecked: boolean;
 }
 
+export type Forge = "github" | "gitlab";
+
+/** A pull request (GitHub) or merge request (GitLab) link, as found in what the person wrote after /recapp. */
+export interface PullRequestLink {
+  url: string;
+  forge: Forge;
+  host: string;
+  project: string;
+  number: number;
+  run: boolean;
+}
+
+/** What RECAPP read about a linked pull request before the recap started: its details only, never its diff. */
 export interface PullRequest {
   url: string;
-  owner: string;
-  repo: string;
+  forge: Forge;
+  host: string;
+  project: string;
   number: number;
   title: string;
   body: string;
   base: string;
   head: string;
   headSha: string;
-  files: string[];
-  diff: string;
-  diffCut: boolean;
+  baseSha: string;
+  state: string;
+  merged: boolean;
+  mergeCommitSha: string | null;
+  changedFiles: string | null;
+}
+
+/** The folder that holds the pull request after run, merged into its target branch, which the copy reads and the product starts from. */
+export interface Merged {
+  url: string;
+  top: string;
+  dir: string;
+  base: string;
+  commit: string;
+  alreadyMerged: boolean;
 }
 
 export type RecapScope =
   | { kind: "changes"; from: string; requests: string[]; language?: string | null }
-  | { kind: "focus"; text: string; prs: PullRequest[]; run: string | null }
+  | { kind: "focus"; text: string; links?: PullRequestLink[]; prs: PullRequest[]; run: string | null }
   | { kind: "items"; kept: string[]; left: string[]; since: boolean };
 
 export interface EarlierRecap {
@@ -96,17 +122,43 @@ export function runPullRequest(scope: RecapScope | null | undefined): PullReques
   return scope.prs.find((pr) => pr.url === scope.run) ?? null;
 }
 
+export function scopeLinks(scope: RecapScope | null | undefined): PullRequestLink[] {
+  return scope?.kind === "focus" ? (scope.links ?? []) : [];
+}
+
+type Marked = { forge?: Forge; number: number; project?: string; owner?: string; repo?: string };
+
+function projectOf(pr: Marked): string {
+  return pr.project ?? `${pr.owner ?? ""}/${pr.repo ?? ""}`;
+}
+
+/** "#12" on GitHub, "!53" on GitLab, as each names its own. */
+export function prMark(pr: Pick<Marked, "forge" | "number">): string {
+  return `${pr.forge === "gitlab" ? "!" : "#"}${pr.number}`;
+}
+
+export function prNoun(pr: Pick<Marked, "forge">, plural = false): string {
+  return `${pr.forge === "gitlab" ? "merge request" : "pull request"}${plural ? "s" : ""}`;
+}
+
+function capital(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function scopeLabel(scope: RecapScope | null | undefined): string | null {
   if (scope?.kind === "items") {
     const count = `${scope.kept.length} of ${scope.kept.length + scope.left.length} items`;
     return scope.since ? `Since the last recap: ${count}` : `Chosen: ${count}`;
   }
   if (!scope || scope.kind !== "focus") return null;
-  const [only] = scope.prs;
-  if (only && scope.prs.length === 1) return `Pull request #${only.number}${only.title ? `: ${only.title}` : ""}`;
-  if (scope.prs.length > 1) {
-    const repos = new Set(scope.prs.map((pr) => `${pr.owner}/${pr.repo}`.toLowerCase()));
-    return `Pull requests ${scope.prs.map((pr) => (repos.size > 1 ? `${pr.owner}/${pr.repo}#${pr.number}` : `#${pr.number}`)).join(", ")}`;
+  const read = scope.prs as (Marked & { title?: string })[];
+  const listed: (Marked & { title?: string })[] = read.length > 0 ? read : scopeLinks(scope);
+  const [only] = listed;
+  if (only && listed.length === 1) return `${capital(prNoun(only))} ${prMark(only)}${only.title ? `: ${only.title}` : ""}`;
+  if (listed.length > 1) {
+    const projects = new Set(listed.map((pr) => projectOf(pr).toLowerCase()));
+    const noun = listed.every((pr) => pr.forge === "gitlab") ? "Merge requests" : "Pull requests";
+    return `${noun} ${listed.map((pr) => (projects.size > 1 ? `${projectOf(pr)}${prMark(pr)}` : prMark(pr))).join(", ")}`;
   }
   return `Focus: ${scope.text}`;
 }
@@ -150,6 +202,7 @@ export interface Recap {
   earlier?: EarlierRecap | null;
   choice?: Choice | null;
   workdir?: string | null;
+  merge?: Merged | null;
   signIn?: SignIn | null;
   narration?: Narration | null;
   bridge?: RecapBridge | null;

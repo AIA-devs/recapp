@@ -37,7 +37,7 @@ test("lists every message with its number and keeps the prompt short", () => {
   assert.match(list, /^\[1\] \[27\/11\/2026/);
   assert.match(list, /\n\n\[2\] Ну че там все в порядке\? Работа идет\n\n\[7\] /);
   const text = prompt(requests, null);
-  assert.ok(text.length < 6000, `the prompt is ${text.length} characters for ${pasted.length * 2} characters of messages`);
+  assert.ok(text.length < 7000, `the prompt is ${text.length} characters for ${pasted.length * 2} characters of messages`);
   assert.match(text, /notWrittenByPerson/);
 });
 

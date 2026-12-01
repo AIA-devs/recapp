@@ -4,6 +4,7 @@ import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { AgentAdapter, ToolServer } from "../agents/types.js";
 import type { CurrentChange } from "../changes/current.js";
+import { withCopyAccess } from "../forge/copy.js";
 import type { Recap } from "../recap.js";
 import { activityOf } from "./activity.js";
 import { QuestionBook } from "./book.js";
@@ -334,8 +335,9 @@ export class AskService {
       const recap = this.options.recaps.get(recapId);
       const copyId = book.session.copyId ?? recap?.copyId ?? null;
       if (!recap || !copyId) throw new Error("There is no copy of the thread to answer the question");
-      const adapter = this.options.adapterFor(recap.session.agent);
-      if (!adapter) throw new Error(`No adapter for the agent ${recap.session.agent}`);
+      const own = this.options.adapterFor(recap.session.agent);
+      if (!own) throw new Error(`No adapter for the agent ${recap.session.agent}`);
+      const adapter = withCopyAccess(own, recap);
 
       question.status = "answering";
       this.publishQuestion(recapId, question);

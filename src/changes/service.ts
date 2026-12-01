@@ -11,6 +11,7 @@ import { PICTURES, type AskService, type LivePageSource, type RecapSource } from
 import type { ToolResult } from "../ask/tools.js";
 import type { Moment, Question } from "../ask/types.js";
 import type { Recap, RecapOptions, RecapScope } from "../recap.js";
+import { withCopyAccess } from "../forge/copy.js";
 import { recappHome } from "../config.js";
 import { languageOf } from "../pipeline/language.js";
 import { ChangeBook, MAX_REPORT_CHARS } from "./book.js";
@@ -250,7 +251,7 @@ export class ChangeService {
       .withCopy(recapId, async (copyId) => {
         if (!copyId || abort.signal.aborted) return null;
         try {
-          const answer = await adapter.ask(recap.session, planPrompt(recap, agents, chosen), PLAN_SCHEMA, {
+          const answer = await withCopyAccess(adapter, recap).ask(recap.session, planPrompt(recap, agents, chosen), PLAN_SCHEMA, {
             copyId,
             model: recap.options.model ?? undefined,
             timeoutMs: this.options.planTimeoutMs ?? PLAN_TIMEOUT_MS,
