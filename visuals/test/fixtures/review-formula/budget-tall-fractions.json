@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "budget-tall-fractions",
+  "template": "formula",
+  "title": "Nested ratios, four lines",
+  "align": "equals",
+  "lines": [
+    { "id": "l1", "label": "first", "terms": [ { "sym": "x" }, "=",
+      { "num": [ { "num": [ { "num": [ { "sym": "a" } ], "den": [ { "sym": "b" } ] } ], "den": [ { "sym": "c" } ] } ], "den": [ { "sym": "d" } ] },
+      "×",
+      { "num": [ { "sym": "e" } ], "den": [ { "num": [ { "sym": "f" } ], "den": [ { "num": [ { "sym": "g" } ], "den": [ { "sym": "h" } ] } ] } ] } ] },
+    { "id": "l2", "label": "second", "terms": [ { "sym": "y" }, "=",
+      { "num": [ { "num": [ { "num": [ { "sym": "a" } ], "den": [ { "sym": "b" } ] } ], "den": [ { "sym": "c" } ] } ], "den": [ { "sym": "d" } ] },
+      "×",
+      { "num": [ { "sym": "e" } ], "den": [ { "num": [ { "sym": "f" } ], "den": [ { "num": [ { "sym": "g" } ], "den": [ { "sym": "h" } ] } ] } ] } ] },
+    { "id": "l3", "label": "third", "terms": [ { "sym": "z" }, "=",
+      { "num": [ { "num": [ { "num": [ { "sym": "a" } ], "den": [ { "sym": "b" } ] } ], "den": [ { "sym": "c" } ] } ], "den": [ { "sym": "d" } ] },
+      "×",
+      { "num": [ { "sym": "e" } ], "den": [ { "num": [ { "sym": "f" } ], "den": [ { "num": [ { "sym": "g" } ], "den": [ { "sym": "h" } ] } ] } ] } ] },
+    { "id": "l4", "label": "fourth", "terms": [ { "sym": "w" }, "=",
+      { "num": [ { "num": [ { "num": [ { "sym": "a" } ], "den": [ { "sym": "b" } ] } ], "den": [ { "sym": "c" } ] } ], "den": [ { "sym": "d" } ] },
+      "×",
+      { "num": [ { "sym": "e" } ], "den": [ { "num": [ { "sym": "f" } ], "den": [ { "num": [ { "sym": "g" } ], "den": [ { "sym": "h" } ] } ] } ] } ] }
+  ],
+  "steps": [ { "say": "Four ratios." }, { "say": "The same again.", "focus": ["l1"] } ]
+}

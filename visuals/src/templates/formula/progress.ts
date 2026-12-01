@@ -1,5 +1,6 @@
 import { motionCurve } from "../../core/curve.js";
-import type { Motion } from "../../core/frame.js";
+import { mix, type Motion } from "../../core/frame.js";
+import { ancestorsOf, type Emphasis, type FocusGraph } from "../../core/state.js";
 import { actionProgress, type StepTimeline } from "../../core/timeline.js";
 import { putAction, strikeAction, type FormulaLasting } from "./state.js";
 
@@ -17,6 +18,34 @@ export interface StrikeFrame {
 export interface FieldFrames {
   puts: Map<string, PutFrame>;
   strikes: Map<string, StrikeFrame>;
+}
+
+export interface FormulaPaint extends FieldFrames {
+  parts: Map<string, number>;
+}
+
+export interface Focused {
+  focus: readonly string[] | null;
+  emphasis: ReadonlyMap<string, Emphasis>;
+  graph: FocusGraph;
+  drawn: ReadonlySet<string>;
+}
+
+function partsDim(state: Focused, id: string): number {
+  const emphasis = state.emphasis.get(id);
+  if (emphasis === "dimmed") return 1;
+  const listed = state.focus;
+  if (emphasis !== "focused" || listed === null) return 0;
+  return listed.includes(id) || ancestorsOf(id, state.graph).some((holder) => listed.includes(holder)) ? 0 : 1;
+}
+
+export function settledParts(ids: Iterable<string>, state: Focused): Map<string, number> {
+  return new Map([...ids].map((id) => [id, partsDim(state, id)]));
+}
+
+export function partFrames(ids: Iterable<string>, prev: Focused, cur: Focused, timeline: StepTimeline, t: number): Map<string, number> {
+  const p = timeline.byId.has("focus") ? actionProgress(timeline.byId.get("focus"), t) : 1;
+  return new Map([...ids].map((id) => [id, prev.drawn.has(id) ? mix(partsDim(prev, id), partsDim(cur, id), p) : partsDim(cur, id)]));
 }
 
 const NONE: StrikeFrame = { length: 0, opacity: 0 };

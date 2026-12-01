@@ -46,7 +46,7 @@ export const formulaContentShape = {
 };
 
 export const formulaFieldsShape = {
-  put: z.record(objectRefSchema, z.unknown()).optional().meta({ description: "Map from symbol id to the value drawn in its place (a number, or a short text for exactly that text), or null to return the symbol. Lasting" }),
+  put: z.record(objectRefSchema, z.unknown()).optional().meta({ description: "Map from symbol id to the value drawn in its place (a number, drawn with commas from four digits, such as 43,200, or a short text for exactly that text), or null to return the symbol. Lasting" }),
   strike: z.record(objectRefSchema, z.unknown()).optional().meta({ description: "Map from term id to true (strike it: the assumption it holds is wrong) or null (remove the stroke). Lasting" }),
 };
 

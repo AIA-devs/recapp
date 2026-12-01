@@ -8,7 +8,7 @@ import type { ActionSeed, StepTimeline } from "../../core/timeline.js";
 import type { AnLayout } from "../anatomy/layout.js";
 import type { AnPaint } from "../anatomy/state.js";
 import type { FormulaGeo } from "../formula/layout.js";
-import type { FieldFrames } from "../formula/progress.js";
+import type { FormulaPaint } from "../formula/progress.js";
 import type { GwFrame } from "./frame.js";
 import type { OpenGeo } from "./layout.js";
 import type { GwLasting, GwState } from "./state.js";
@@ -26,7 +26,7 @@ export interface InsideLayout extends InsidePictures {
   height: number;
 }
 
-export type InsidePaint = { template: "anatomy"; paint: AnPaint } | { template: "formula"; paint: FieldFrames };
+export type InsidePaint = { template: "anatomy"; paint: AnPaint } | { template: "formula"; paint: FormulaPaint };
 
 export interface PaintAt {
   step: number;

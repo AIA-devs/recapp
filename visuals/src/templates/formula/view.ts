@@ -71,7 +71,7 @@ export class FormulaView implements SceneView<FormulaFrame> {
   }
 
   draw(frame: FormulaFrame, _camera: CameraState): void {
-    this.picture.draw({ objects: frame.objects, puts: frame.puts, strikes: frame.strikes, opacity: 1 });
+    this.picture.draw({ objects: frame.objects, parts: frame.parts, puts: frame.puts, strikes: frame.strikes, opacity: 1 });
   }
 
   covers(): readonly Cover[] {

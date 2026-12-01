@@ -18,7 +18,12 @@ export function isObject(term: Term): term is TermObject {
 }
 
 export function putText(value: string | number): string {
-  return typeof value === "number" ? numberText(value) : value;
+  if (typeof value !== "number") return value;
+  const plain = numberText(value);
+  const negative = plain.startsWith("-");
+  const [whole = "", fraction] = (negative ? plain.slice(1) : plain).split(".");
+  const grouped = whole.length >= 4 ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : whole;
+  return `${negative ? "−" : ""}${grouped}${fraction !== undefined ? `.${fraction}` : ""}`;
 }
 
 export interface TermVisit {

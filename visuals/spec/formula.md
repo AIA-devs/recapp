@@ -112,7 +112,7 @@ This template takes no ghosts: a wrong assumption is struck through (`strike`, s
 | `hidden`, and named in `show` and `hide` | yes | yes, with an `id` |
 | `set` patch keys | `badge`, `label` | none: a term changes only through `put` and `strike` |
 | `mark` | yes | yes |
-| `focus`, `pulse`, `callout`, `camera` | yes; a callout sits right of the line | yes; a callout sits above the term |
+| `focus`, `pulse`, `callout`, `camera` | yes; a callout sits right of the line | yes; a callout sits above the term, or below it on a line that has a line above it |
 | Tab order | in `lines` order, each line followed by its terms | after its line, in the order of the scene |
 | Item `type` | `line` | `term` |
 
@@ -121,7 +121,7 @@ Neither a line nor a term has a status. Extra item fields and relations are in s
 ## 5. Lines, containers, never dimmed (SPEC 3.10 points 2, 3, 5)
 
 - **Lines.** None in the sense of 3.10 point 2: a line of math has no ends.
-- **Containers.** A line holds its terms; a fraction holds the terms of its `num` and `den`; a group holds its terms. A term without an id belongs, for visibility and focus, to the nearest object that holds it: its line, or a fraction or group with an id. By focus rule 2 (3.4, at any depth) a listed line keeps all its terms bright and a listed group or fraction keeps its inner terms bright. The terms of a line, fraction or group move with its `appear` or `disappear` and have none of their own (3.10 point 3). Which container holds a term never changes.
+- **Containers.** A line holds its terms; a fraction holds the terms of its `num` and `den`; a group holds its terms. A term without an id belongs, for visibility and focus, to the nearest object that holds it: its line, or a fraction or group with an id. By focus rule 2 (3.4, at any depth) a listed line keeps all its terms bright and a listed group or fraction keeps its inner terms bright. A line, group or fraction that is bright only because a term inside it is listed draws its frame, label, mark and badge bright and dims its terms without an id, as 3.4 says. The terms of a line, fraction or group move with its `appear` or `disappear` and have none of their own (3.10 point 3). Which container holds a term never changes.
 - **Never dimmed** (3.10 point 5): nothing beyond the common list of 3.4.
 
 ## 6. Step fields (SPEC 3.10 point 4)
@@ -133,7 +133,7 @@ Neither a line nor a term has a status. Extra item fields and relations are in s
 
 The fields are applied first in the step, in this order: `put`, then `strike`; then the common `show`, `hide`, `set`, `mark`, `camera`.
 
-- **`put`.** A key is the id of a symbol term. A value is a finite number, drawn as 3.10 point 8 says, or a string of 1 to 24 characters, drawn as written. Write a string for a number with grouped digits: a comma between groups of three digits when its whole part has four digits or more, as `ruler` and `branch-map` write the numbers they compute, `"43,200"`; decimals are never grouped. The value lasts until a later `put` changes it or returns the symbol with `null`.
+- **`put`.** A key is the id of a symbol term. A value is a finite number or a string of 1 to 24 characters. A number is drawn in its shortest form (3.10 point 8) with a comma between groups of three digits when its whole part has four digits or more, as `ruler` and `branch-map` write the numbers they compute: `43200` is drawn `43,200`. Decimals are never grouped, and a minus sign is drawn as `−` (U+2212). A string is drawn as written: write one for any other format, such as `"1.50"` or `"3 600"`. The value lasts until a later `put` changes it or returns the symbol with `null`.
 - **`strike`.** A key is the id of any term. A struck term is drawn with the stroke of section 13 over whatever it shows at that step: its symbol, its value, its whole group. It stays struck until a later step writes `null`.
 - **A jump to step N** shows the values and strokes of step N.
 
@@ -154,7 +154,7 @@ References follow 3.6 unchanged. `put` and `strike` may name terms that are not 
 - **`align: "equals"`.** In every line that has a top-level string `=` or `≈`, the first one stands at the same x, the largest that any such line needs. A line without one starts at the left edge of the math column. With `"left"`, every line starts there.
 - **Every term reserves its widest look** over all steps (3.7): a symbol the wider of the symbol with its `sub` and `sup` and every value with its unit that `put` gives it. A hidden term keeps its place, so nothing moves when it appears. A struck term takes no extra room. A term with a mark at some step keeps room for the mark's outline on both sides.
 - **The badge** of a line sits after its math, at the right end of the line.
-- **Callouts** of a line sit right of it, those of a term above it. When any step has a callout, the picture keeps a callout margin at its right.
+- **Callouts** of a line sit right of it, those of a term above it, or below it on a line that has a line above it, where the 1.2 between lines is all the room there is. When any step has a callout, the picture keeps a callout margin at its right.
 - **Regions** for `camera`, `fit`, `point` and the selection rectangle: a line, its row from the label to the badge; a term, its box, the box of its widest look.
 - **What never moves.** Lines, terms and labels keep their places at every step.
 
@@ -164,23 +164,23 @@ References follow 3.6 unchanged. `put` and `strike` may name terms that are not 
 |---|---|---|
 | A `text`, a `sym`, a value or a `unit` (math size 1.25) | 1.25 × Text(it) | — |
 | A `sub` or a `sup` (0.9 label sizes) | 0.9 × Text(it) | — |
-| A string operator | 1.25 × Text(it) + 0.8 | — |
-| A string that is not an operator | 1.25 × Text(it) | — |
+| A string operator | 1.25 × Text(it) + 0.8 | as a text, without script |
+| A string that is not an operator | 1.25 × Text(it) | as a text, without script |
 | The thin space before a `unit` | 0.25, only where a unit is drawn | — |
 | Between two neighbouring terms of a row of which neither is an operator | 0.3 | — |
-| A text | its base + the wider of its `sub` and `sup`, + 0.25 + its unit when it has a unit | 1.8; 2.3 with a `sub` or a `sup`; 2.8 with both |
+| A text | its base + the wider of its `sub` and `sup`, + 0.25 + its unit when it has a unit | 1.22 above its baseline and 0.58 below; + 0.5 above with a `sup`, + 0.5 below with a `sub` |
 | A symbol | the widest of its symbol form, its base + the wider of its `sub` and `sup`, and every value form, the value + 0.25 + its unit when it has a unit | as a text |
-| A fraction | the wider of its numerator row and denominator row + 0.6 | the height of its numerator row + that of its denominator row + 0.6 |
-| A group | its row; + 1.0 with `paren` | its row; + 0.4 with `paren` |
-| A result term | + 0.8 | + 0.4 |
+| A fraction | the wider of its numerator row and denominator row + 0.6 | above its baseline 0.61 + the height of its numerator row, below it the height of its denominator row + 0.3 − 0.31: in all, the two rows + 0.6 |
+| A group | its row; + 1.0 with `paren` | its row; + 0.2 above and + 0.2 below with `paren` |
+| A result term | + 0.8 | + 0.2 above and + 0.2 below |
 | A term with a mark at some step | + 0.8 | — |
-| A row (a line, a numerator, a denominator, a group) | the sum of its terms and the spaces between them | its tallest term |
-| The mark bar of a line with a mark at some step | 0.6, counted once for the picture, as for a table row (SPEC section 8) | — |
+| A row (a line, a numerator, a denominator, a group) | the sum of its terms and the spaces between them | its tallest ascent, at least 1.22, + its deepest descent, at least 0.58: not its tallest term, because a fraction stands on the axis and a script hangs out of the line |
+| The mark bar of a line with a mark at some step | 1.2, counted once for the picture: the mark glyph, 0.9 across, and 0.3 clear before the math | — |
 
-- With `"equals"`, a line's left part is the width of its terms before its first top-level `=` or `≈`, and its right part the rest. The math column is the largest left part + the largest right part, or the widest line when no line has such a term. With `"left"` it is the widest line.
+- With `"equals"`, a line's left part is the width of its terms before its first top-level `=` or `≈`, and its right part the rest. A line without such a term counts its whole width. The math column is the largest of the largest left part + the largest right part and the width of every line without one, which is the widest line when no line has such a term. With `"left"` it is the widest line.
 - The label column is Text(the longest line label over all steps) + 1.2, or 0 when no line has a label.
 - A line with a badge at some step adds 1.2 + Text(its longest badge) + 1.2.
-- The width is 2.4 + the label column + 0.6 when a line has a mark at some step + the math column + the widest badge part + 16.6 when a step has a callout + 6.2.
+- The width is 2.4 + the label column + 1.2 when a line has a mark at some step + the math column + the widest badge part + 16.6 when a step has a callout + 6.2.
 - The height is 2.4 + the heights of the lines + 1.2 × (lines − 1) + 6.0 + T, with T for the step title: 0 when no step has a `title`, 2.9 when the longest has at most 60 characters, 4.5 otherwise, and with `illustrative` as SPEC 3.9 says.
 - The 6.2 and the 6.0 are the 36 px that the runtime leaves on each side of a picture of 1280 by 720. In a composition, section 15 says what is left out.
 
@@ -188,8 +188,8 @@ The estimate is compared with the size budget as SPEC 3.9 says. The two examples
 
 | Example | Label column | Math column | W | H |
 |---|---|---|---|---|
-| `formula-block-window.json` | 9.05 (`fixed, on Base`) | 39.09: the left part of `base`, 14.3, + the right part of `cap`, 24.79 | 57.34 | 19.9 |
-| `formula-retry-budget.json` | 6.7 (`total wait`) | 20.29: the left part of `wait`, 0.88, + the right part of `six`, 19.41 | 36.19 | 20.8 (top band 2.9 for the example chip) |
+| `formula-block-window.json` | 9.05 (`fixed, on Base`) | 39.09: the left part of `base`, 14.3, + the right part of `cap`, 24.79 | 57.94 | 19.9 |
+| `formula-retry-budget.json` | 6.7 (`total wait`) | 20.29: the left part of `wait`, 0.88, + the right part of `six`, 19.41 | 36.79 | 20.8 (top band 2.9 for the example chip) |
 
 Four lines of 24 terms each stay readable at 1280 by 720 only with short texts; the recommended limits of section 12, three lines of twelve terms, give a picture about 60 label sizes wide, and a side panel of two lines about 30.
 
@@ -271,7 +271,7 @@ Example: `W = (24 h × 3,600 s/h) / [struck: 2 s] = 43,200 blocks`.
 
 ## 11. Numbers as text (SPEC 3.10 point 8)
 
-A number given to `put` is written in its shortest form; a string is written as the author wrote it. This template computes no number: it does not add, multiply or round, and it does not check that a line is true. The guidance asks the model to check every line against the context before writing it.
+A number given to `put` is written in its shortest form, with commas from four digits and `−` for a minus sign (section 6); a string is written as the author wrote it. This template computes no number: it does not add, multiply or round, and it does not check that a line is true. The guidance asks the model to check every line against the context before writing it.
 
 ## 12. Limits (SPEC 3.10 point 11)
 
@@ -293,7 +293,7 @@ A number given to `put` is written in its shortest form; a string is written as 
 
 | Thing | Look |
 |---|---|
-| Line | A row, not a body. Its mark is a bar on the left edge of the math, in the mark's line style and colour, with the mark glyph in the bar, as a table row's. The badge sits at the right end of the line. Selection, hover, keyboard focus and pointing are drawn outside the row, as for a body, because lines do not touch. A pulse grows from the row |
+| Line | A row, not a body. Its mark is a bar on the left edge of the math, in the mark's line style and colour, with the mark glyph on the bar, in the left of the bar's room so that it stays clear of the first term, its outline and its pulse. The badge sits at the right end of the line. Selection, hover, keyboard focus and pointing are drawn outside the row, as for a body, because lines do not touch. A pulse grows from the row |
 | Label | System UI font, label size, middle tone |
 | Text, value, unit, number | System UI font at the math size, upright, in ink. A unit follows its number after a thin space |
 | Symbol | System UI font at the math size, italic, in ink. A subscript and a superscript are upright when they are words of more than one letter, italic otherwise |

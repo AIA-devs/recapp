@@ -168,6 +168,23 @@ describe("graph-walk: the checks of a formula inside", () => {
     expect(errorsOf(unknown).join("\n")).toContain("Did you mean \"amount\"?");
   });
 
+  it("the two warnings of the formula contract hold inside: a unit never drawn, a put that changes nothing", () => {
+    const unitless = clone(scene());
+    delete ((unitless["steps"] as Json[])[3] as Json)["put"];
+    expect(warningsOf(unitless).join("\n")).toContain("Symbol \"amount\" has a unit but no step puts a value in it, so the unit is never drawn.");
+    const again = clone(scene());
+    (again["steps"] as Json[])[4] = { say: "x", put: { rate: 0.3, amount: "1,000" }, show: ["fee-result"], focus: ["fee"] };
+    expect(warningsOf(again).join("\n")).toContain("The \"put\" entry for \"amount\" changes nothing: it has that value here already.");
+  });
+
+  it("set on a term of the inside is refused with the message of the formula contract", () => {
+    const bad = clone(scene());
+    (bad["steps"] as Json[])[3] = { say: "x", set: { amount: { badge: "new" } } };
+    const errors = errorsOf(bad).join("\n");
+    expect(errors).toContain("A term takes no \"set\". Change a symbol's value with \"put\", strike it with \"strike\", or show and hide it.");
+    expect(errors).not.toContain("to set.");
+  });
+
   it("the ids of the formula are unique in the whole scene", () => {
     const duplicate = scene();
     ((duplicate["nodes"] as Json[])[1] as Json)["id"] = "rate";

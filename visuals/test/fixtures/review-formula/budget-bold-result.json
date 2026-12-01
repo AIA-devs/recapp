@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "id": "budget-bold-result",
+  "template": "formula",
+  "title": "Every factor of the write cost",
+  "align": "left",
+  "lines": [
+    {
+      "id": "cost",
+      "label": "the write cost of one batch",
+      "terms": [
+        {
+          "sym": "cost"
+        },
+        {
+          "id": "cost-result",
+          "terms": [
+            "=",
+            {
+              "text": "subscribers"
+            },
+            "×",
+            {
+              "text": "requests"
+            },
+            "×",
+            {
+              "text": "retransmits"
+            },
+            "×",
+            {
+              "text": "writes"
+            },
+            "×",
+            {
+              "text": "queries"
+            },
+            "×",
+            {
+              "text": "workers"
+            },
+            "×",
+            {
+              "text": "shards"
+            },
+            "×",
+            {
+              "text": "replicas"
+            },
+            "×",
+            {
+              "text": "regions"
+            },
+            "×",
+            {
+              "text": "availability"
+            },
+            "×",
+            {
+              "text": "partitions"
+            }
+          ],
+          "result": true
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "say": "All the factors."
+    },
+    {
+      "say": "Again.",
+      "focus": [
+        "cost"
+      ]
+    }
+  ]
+}

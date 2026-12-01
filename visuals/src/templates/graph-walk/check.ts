@@ -5,12 +5,14 @@ import { StepMachine } from "../../core/machine.js";
 import type { Patch } from "../../core/state.js";
 import type { CheckContext } from "../../core/template.js";
 import { didYouMean, quote, quoteList } from "../../core/words.js";
+import { termSetError } from "../formula/check.js";
 import { openedFrames } from "./frames.js";
 import { GW_LIMITS, INSIDE_FIELDS, INSIDE_TEMPLATES, WALK_FIELDS, type InsideTemplate } from "./limits.js";
 import { GwModel, valueText, type GwObject } from "./model.js";
 import type { GraphWalkSceneInput } from "./schema.js";
 import { gwHooks, type GwLasting, type GwMoment, type GwState } from "./state.js";
 import type { GwInside, GwScene, GwStep, Value } from "./types.js";
+import { FormulaInside } from "./inside-formula.js";
 import { eachKit, kitOf } from "./insides.js";
 import { usable, visibilityOf, writtenValue, type Visibility } from "./walk.js";
 
@@ -188,6 +190,12 @@ function checkStatusPatches(model: GwModel, sink: IssueSink, step: GwStep, index
     const kind = model.kindOf(id);
     const status = patch.status;
     const path: PathPart[] = ["steps", index, "set", id, "status"];
+    const holder = model.insideOwning(id);
+    if (holder instanceof FormulaInside && holder.model.kindOf(id) === "term") {
+      termSetError(sink, index, id);
+      changed = true;
+      continue;
+    }
     if (kind === "node" && status === "active") {
       sink.error(path, "A node cannot have the status \"active\" from \"set\".", "The current node and the hops show where the walk is. Use \"visit\".");
     } else if (kind === "edge" && (status === "active" || status === "error")) {
