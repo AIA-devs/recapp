@@ -48,7 +48,7 @@ export const BOX = {
 } as const;
 
 export const SPEC_MEASURE: Measure = {
-  width: (text, font) => (font.family === "mono" ? monoUnits(text) : textUnits(text)) * U,
+  width: (text, font) => (font.family === "mono" ? monoUnits(text) : textUnits(text, font.weight >= 600)) * U,
 };
 
 export type Side = "top" | "bottom";

@@ -1,4 +1,5 @@
 import type { Measure } from "../../core/template.js";
+import { monoUnits, uiUnits } from "../../core/text-units.js";
 import { TEXT, type TextStyle } from "../../render/fonts.js";
 
 export const L = 13;
@@ -31,34 +32,13 @@ export interface AnMetrics {
   math(value: string, style: "math" | "mathItalic" | "script" | "scriptItalic" | "mathResult"): number;
 }
 
-function wide(code: number): boolean {
-  return (
-    (code >= 0x1100 && code <= 0x115f) ||
-    (code >= 0x2e80 && code <= 0xa4cf) ||
-    (code >= 0xac00 && code <= 0xd7a3) ||
-    (code >= 0xf900 && code <= 0xfaff) ||
-    (code >= 0xfe30 && code <= 0xfe6f) ||
-    (code >= 0xff00 && code <= 0xff60) ||
-    (code >= 0xffe0 && code <= 0xffe6) ||
-    (code >= 0x20000 && code <= 0x3fffd)
-  );
-}
-
-function uiText(value: string): number {
-  let sum = 0;
-  for (const ch of value) sum += wide(ch.codePointAt(0) ?? 0) ? 1.1 : /[A-Z0-9]/.test(ch) ? 0.7 : 0.55;
-  return sum;
-}
+const BOLD_KINDS: ReadonlySet<TextKind> = new Set<TextKind>(["label", "badge", "outcome"]);
 
 export const ESTIMATE_METRICS: AnMetrics = {
-  text: (value) => uiText(value),
-  mono(value) {
-    let sum = 0;
-    for (const ch of value) sum += wide(ch.codePointAt(0) ?? 0) ? 1.1 : 0.6;
-    return sum;
-  },
+  text: (value, kind = "label") => uiUnits(value, BOLD_KINDS.has(kind)),
+  mono: (value) => monoUnits(value),
   math(value, style) {
-    return (style === "script" || style === "scriptItalic" ? 0.9 : 1.25) * uiText(value);
+    return (style === "script" || style === "scriptItalic" ? 0.9 : 1.25) * uiUnits(value, style === "mathResult");
   },
 };
 

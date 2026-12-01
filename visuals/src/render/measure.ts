@@ -1,27 +1,9 @@
 import type { FontSpec, Measure } from "../core/template.js";
+import { estimateMeasure } from "./estimate.js";
 import { fontString } from "./fonts.js";
 import { SVG_NS } from "./svg.js";
 
-const NARROW = new Set("iljtf.,;:'|!()[]{} ");
-const WIDE = new Set("mwMW@%");
-
-function estimateChar(ch: string): number {
-  if (ch === " ") return 0.3;
-  if (NARROW.has(ch)) return 0.3;
-  if (WIDE.has(ch)) return 0.86;
-  if (ch >= "A" && ch <= "Z") return 0.68;
-  if (ch >= "0" && ch <= "9") return 0.6;
-  return 0.56;
-}
-
-export const estimateMeasure: Measure = {
-  width(text: string, font: FontSpec): number {
-    if (font.family === "mono") return text.length * font.size * 0.62;
-    let sum = 0;
-    for (const ch of text) sum += estimateChar(ch);
-    return sum * font.size * (font.weight >= 600 ? 1.05 : 1);
-  },
-};
+export { estimateMeasure };
 
 export function canvasMeasure(doc: Document | undefined): Measure {
   let context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;

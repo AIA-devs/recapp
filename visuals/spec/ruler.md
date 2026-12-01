@@ -169,8 +169,8 @@ References follow 3.6 unchanged. `place` may name windows and pins that are not 
 
   | Example | Label column | Text lines, reference and derived | W | H |
   |---|---|---|---|---|
-  | `ruler-replay-window.json` | 15.2, `Time before the restart` | 3 and 4: over the steps the labels of `cursor` and `start` take places from the left end to the right end, so each takes a line of its own | 87.4 | 31.6 |
-  | `ruler-log-buffer.json` | 15.15, the pill of `500 lines a minute` | 2 and 3 | 87.35 | 27.4 |
+  | `ruler-replay-window.json` | 17.5, `Time before the restart` | 3 and 4: over the steps the labels of `cursor` and `start` take places from the left end to the right end, so each takes a line of its own | 89.7 | 31.6 |
+  | `ruler-log-buffer.json` | 16.2, the pill of `500 lines a minute` | 2 and 3 | 88.4 | 27.4 |
 
 ## 8. Time (SPEC 3.10 points 6 and 7)
 

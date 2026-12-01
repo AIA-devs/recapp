@@ -158,7 +158,7 @@ References follow 3.6 unchanged. `put` and `strike` may name terms that are not 
 - **Regions** for `camera`, `fit`, `point` and the selection rectangle: a line, its row from the label to the badge; a term, its box, the box of its widest look.
 - **What never moves.** Lines, terms and labels keep their places at every step.
 
-**Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size. Text is measured as SPEC 3.9 says ("Text in an estimate"): Text(s) is the width of s at the label size, and math text, set at 1.25, counts 1.25 × Text(s), which is 0.6875 a character, 0.875 an uppercase letter or a digit and 1.375 a Wide or Fullwidth character. The other constants:
+**Size at `"all"`.** For the size budget of SPEC 3.9 the validator estimates the picture from the scene alone, in multiples of the label size. Text is measured as SPEC 3.9 says ("Text in an estimate"): Text(s) is the width of s at the label size, and math text, set at 1.25, counts 1.25 × Text(s) in semibold, as a term may be set so at a step: 0.8125 a character, 1.0 an uppercase letter or a digit, 1.125 an operator or a symbol and 1.5625 a Wide or Fullwidth character. The other constants:
 
 | Thing | Width | Height |
 |---|---|---|
@@ -188,8 +188,8 @@ The estimate is compared with the size budget as SPEC 3.9 says. The two examples
 
 | Example | Label column | Math column | W | H |
 |---|---|---|---|---|
-| `formula-block-window.json` | 9.05 (`fixed, on Base`) | 39.09: the left part of `base`, 14.3, + the right part of `cap`, 24.79 | 57.94 | 19.9 |
-| `formula-retry-budget.json` | 6.7 (`total wait`) | 20.29: the left part of `wait`, 0.88, + the right part of `six`, 19.41 | 36.79 | 20.8 (top band 2.9 for the example chip) |
+| `formula-block-window.json` | 9.7 (`fixed, on Base`) | 45.71: the left part of `base`, 16.74, + the right part of `cap`, 28.97 | 65.21 | 19.9 |
+| `formula-retry-budget.json` | 7.2 (`total wait`) | 23.91: the left part of `wait`, 1.0, + the right part of `six`, 22.91 | 40.91 | 20.8 (top band 2.9 for the example chip) |
 
 Four lines of 24 terms each stay readable at 1280 by 720 only with short texts; the recommended limits of section 12, three lines of twelve terms, give a picture about 60 label sizes wide, and a side panel of two lines about 30.
 

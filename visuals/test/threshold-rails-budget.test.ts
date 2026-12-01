@@ -32,28 +32,28 @@ function bare(count = 8, failing = false): Json {
 }
 
 describe("threshold-rails: the size of section 8, at \"all\"", () => {
-  it("threshold-rails-price-source.json is 64.75 by 53.0", () => expect(size(example("threshold-rails-price-source"))).toMatchObject({ width: 64.75, height: 53 }));
+  it("threshold-rails-price-source.json is 66 by 53.0", () => expect(size(example("threshold-rails-price-source"))).toMatchObject({ width: 66, height: 53 }));
 
-  it("threshold-rails-canary-rollout.json is 70.05 by 48.5", () => expect(size(example("threshold-rails-canary-rollout"))).toMatchObject({ width: 70.05, height: 48.5 }));
+  it("threshold-rails-canary-rollout.json is 75 by 48.5", () => expect(size(example("threshold-rails-canary-rollout"))).toMatchObject({ width: 75, height: 48.5 }));
 
-  it("the column is 8.9 with a failed iteration, the plot area 40 or n columns, and nothing else is in the width", () => {
-    expect(size(bare(4, true)).width).toBeCloseTo(1.2 + 5.6 + 40 + 10.55 + 1.2 + 6.2, 6);
+  it("the column is 9.6 with a failed iteration, the plot area 40 or n columns, and nothing else is in the width", () => {
+    expect(size(bare(4, true)).width).toBeCloseTo(1.2 + 5.6 + 40 + 11.8 + 1.2 + 6.2, 6);
     const eight = trSizeInLabels(parsed(bare(8, true)));
-    expect(eight?.column).toBeCloseTo(8.9, 6);
+    expect(eight?.column).toBeCloseTo(9.6, 6);
     const model = new TrModel(parsed(bare(8, true)));
-    expect(computeTrLayout(model, SPEC_MEASURE, scaleAxis(model)!).area.width / LABEL_PX).toBeCloseTo(71.2, 6);
+    expect(computeTrLayout(model, SPEC_MEASURE, scaleAxis(model)!).area.width / LABEL_PX).toBeCloseTo(76.8, 6);
     const none = new TrModel(parsed(bare(8)));
     expect(computeTrLayout(none, SPEC_MEASURE, scaleAxis(none)!).area.width / LABEL_PX).toBeCloseTo(40, 6);
   });
 
-  it("eight iterations with a failed one stay under about 100 wide and 55 tall; the budget is not exceeded", () => {
+  it("eight iterations with a failed one stay under about 105 wide and 55 tall; the budget is not exceeded", () => {
     const full = edit((scene) => {
       scene["iterations"] = [...iterationsOf(7, (i) => String(i + 1), (i) => 30 + i * 10), { id: "gap", label: "8", failed: "read failed" }];
       scene["ghosts"] = [{ id: "g", of: "i3", label: "token unpriced", sublabel: "its pools written down", hidden: true }];
       scene["steps"] = [{ upto: "end" }, { show: ["g"] }, { hide: ["g"] }];
     });
     const s = size(full);
-    expect(s.width).toBeLessThan(100);
+    expect(s.width).toBeLessThan(105);
     expect(s.height).toBeLessThan(55);
     expect(warningsOf(full).filter((message) => /label sizes/.test(message))).toEqual([]);
   });

@@ -15,21 +15,24 @@ function sizeOf(input: unknown): { width: number; height: number } {
 
 describe("ruler: the size at \"all\" (section 7)", () => {
   it("the two examples give the table of the contract", () => {
-    expect(sizeOf(example("ruler-replay-window"))).toEqual({ width: 87.4, height: 31.6 });
-    expect(sizeOf(example("ruler-log-buffer"))).toEqual({ width: 87.35, height: 27.4 });
+    expect(sizeOf(example("ruler-replay-window"))).toEqual({ width: 89.7, height: 31.6 });
+    expect(sizeOf(example("ruler-log-buffer"))).toEqual({ width: 88.4, height: 27.4 });
   });
 
-  it("the text constants of SPEC 3.9: 0.55, 0.7 for a capital or a digit, 0.6 mono, 1.1 wide", () => {
-    expect(textUnits("abc")).toBeCloseTo(1.65, 9);
+  it("the text constants of SPEC 3.9: 0.6, 0.65 semibold, 0.7 and 0.8 for a capital or a digit, 0.9 for a symbol, 0.61 mono, 1.25 wide", () => {
+    expect(textUnits("abc")).toBeCloseTo(1.8, 9);
+    expect(textUnits("abc", true)).toBeCloseTo(1.95, 9);
     expect(textUnits("AB1")).toBeCloseTo(2.1, 9);
-    expect(monoUnits("62,000")).toBeCloseTo(3.6, 9);
-    expect(textUnits("漢字")).toBeCloseTo(2.2, 9);
+    expect(textUnits("AB1", true)).toBeCloseTo(2.4, 9);
+    expect(textUnits("a−b")).toBeCloseTo(2.1, 9);
+    expect(monoUnits("62,000")).toBeCloseTo(3.66, 9);
+    expect(textUnits("漢字")).toBeCloseTo(2.5, 9);
   });
 
-  it("the label column of the examples: 15.2 and 15.15", () => {
+  it("the label column of the examples: 17.5 and 16.2", () => {
     const column = (name: string) => computeRulerLayout(engineOf(example(name)).model, SPEC_MEASURE, 1.1 * U).column / U;
-    expect(column("ruler-replay-window")).toBeCloseTo(15.2, 9);
-    expect(column("ruler-log-buffer")).toBeCloseTo(15.15, 9);
+    expect(column("ruler-replay-window")).toBeCloseTo(17.5, 9);
+    expect(column("ruler-log-buffer")).toBeCloseTo(16.2, 9);
   });
 
   it("the band of the step title: 2.9 up to 60 characters, 4.5 over, 0 with no title", () => {

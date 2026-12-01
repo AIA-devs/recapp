@@ -175,8 +175,8 @@ The estimate is compared with the size budget as SPEC 3.9 says. The two examples
 
 | Example | Tiles, ghosts, comparisons | Plot | W | H |
 |---|---|---|---|---|
-| `range-pool-gap.json` | three slots of 18.5 (`41.703 token0`), 57.9 × 6.3; the ghost row 6.3; one comparison | 67.8 × 29.0, its plot area 16 tall because of the ghost | 74.0 | 56.0 (top band 2.9 for the example chip) |
-| `range-request-timeouts.json` | three slots of 12.85 with sublabels, 40.95 × 7.6; one comparison | 68.4 × 31.7 | 74.6 | 49.6 |
+| `range-pool-gap.json` | three slots of 21.1 (`41.703 token0`), 65.7 × 6.3; the ghost row 6.3; one comparison | 67.83 × 29.0, its plot area 16 tall because of the ghost | 74.03 | 56.0 (top band 2.9 for the example chip) |
+| `range-request-timeouts.json` | three slots of 14.75 with sublabels, 46.65 × 7.6; one comparison | 68.44 × 31.7 | 74.64 | 49.6 |
 
 Within the recommended limits of section 12 the plot is about 68 wide and 30 to 33 tall, and the picture is near 75 wide; with tiles and a comparison it is near 50 tall, and a ghost row, which takes 4 from the plot area, and the band of a step title bring it near 56. Long band labels that need many lines, four wide tiles and callouts are what the estimate catches.
 

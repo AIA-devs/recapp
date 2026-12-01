@@ -51,32 +51,35 @@ function scene(shape: { bands?: number; labelled?: boolean; tiles?: number; sub?
 
 describe("range: the size at \"all\" (section 8)", () => {
   it("the two examples give the table of the contract", () => {
-    expect(sizeOf(example("range-pool-gap"))).toEqual({ width: 74, height: 56 });
-    expect(sizeOf(example("range-request-timeouts"))).toEqual({ width: 74.6, height: 49.6 });
+    expect(sizeOf(example("range-pool-gap"))).toEqual({ width: 74.03, height: 56 });
+    expect(sizeOf(example("range-request-timeouts"))).toEqual({ width: 74.64, height: 49.6 });
   });
 
-  it("the text constants: 0.55, 0.7 for an uppercase letter or a digit, 0.6 mono, 1.1 wide", () => {
-    expect(specText("abc")).toBeCloseTo(1.65, 5);
+  it("the text constants: 0.6, 0.65 semibold, 0.7 and 0.8 for an uppercase letter or a digit, 0.9 for a symbol, 0.61 mono, 1.25 wide", () => {
+    expect(specText("abc")).toBeCloseTo(1.8, 5);
+    expect(specText("abc", true)).toBeCloseTo(1.95, 5);
     expect(specText("AB1")).toBeCloseTo(2.1, 5);
-    expect(specMono("1000 ms")).toBeCloseTo(4.2, 5);
-    expect(specText("漢字")).toBeCloseTo(2.2, 5);
-    expect(ESTIMATE.big("41.703 token0")).toBeCloseTo(2 * 8.05 * 13, 5);
+    expect(specText("AB1", true)).toBeCloseTo(2.4, 5);
+    expect(specText("a≤b")).toBeCloseTo(2.1, 5);
+    expect(specMono("1000 ms")).toBeCloseTo(4.27, 5);
+    expect(specText("漢字")).toBeCloseTo(2.5, 5);
+    expect(ESTIMATE.big("41.703 token0")).toBeCloseTo(2 * 9.35 * 13, 5);
   });
 
   it("a tile is 2.4 + the widest of its label, its sublabel and its big text twice the size; every slot takes the largest", () => {
     const layout = computeRangeLayout(engineOf(example("range-pool-gap")).model, engineOf(example("range-pool-gap")).states, ESTIMATE);
-    expect(layout.tileSize.width / 13).toBeCloseTo(18.5, 6);
+    expect(layout.tileSize.width / 13).toBeCloseTo(21.1, 6);
     expect(layout.tileSize.height / 13).toBeCloseTo(6.3, 6);
     const timeouts = computeRangeLayout(engineOf(example("range-request-timeouts")).model, engineOf(example("range-request-timeouts")).states, ESTIMATE);
-    expect(timeouts.tileSize.width / 13).toBeCloseTo(12.85, 6);
+    expect(timeouts.tileSize.width / 13).toBeCloseTo(14.75, 6);
     expect(timeouts.tileSize.height / 13).toBeCloseTo(7.6, 6);
   });
 
-  it("the plot is 67.8 by 29.0 with a ghost and 68.4 by 31.7 without", () => {
+  it("the plot is 67.83 by 29.0 with a ghost and 68.44 by 31.7 without", () => {
     const a = computeRangeLayout(engineOf(example("range-pool-gap")).model, engineOf(example("range-pool-gap")).states, ESTIMATE).plot.frame;
-    expect([a.width / 13, a.height / 13].map((v) => Math.round(v * 100) / 100)).toEqual([67.8, 29]);
+    expect([a.width / 13, a.height / 13].map((v) => Math.round(v * 100) / 100)).toEqual([67.83, 29]);
     const b = computeRangeLayout(engineOf(example("range-request-timeouts")).model, engineOf(example("range-request-timeouts")).states, ESTIMATE).plot.frame;
-    expect([b.width / 13, b.height / 13].map((v) => Math.round(v * 100) / 100)).toEqual([68.4, 31.7]);
+    expect([b.width / 13, b.height / 13].map((v) => Math.round(v * 100) / 100)).toEqual([68.44, 31.7]);
   });
 
   it("the step title adds 2.9 for up to 60 characters and 4.5 beyond; illustrative counts the band of a title of 60 characters", () => {

@@ -1,27 +1,13 @@
+import { uiUnits } from "../../core/text-units.js";
 import type { Measure } from "../../core/template.js";
 import { formulaFacts, type StepFacts } from "./facts.js";
 import { EST, L, mathColumn, sizeLine, type Ctx } from "./size.js";
 import type { FormulaContent } from "./types.js";
 
-const UNITS: Measure = { width: (text, font) => textUnits(text) * font.size };
+const UNITS: Measure = { width: (text, font) => textUnits(text, true) * font.size };
 
-function wide(code: number): boolean {
-  return (
-    (code >= 0x1100 && code <= 0x115f) ||
-    (code >= 0x2e80 && code <= 0xa4cf) ||
-    (code >= 0xac00 && code <= 0xd7a3) ||
-    (code >= 0xf900 && code <= 0xfaff) ||
-    (code >= 0xfe30 && code <= 0xfe6f) ||
-    (code >= 0xff00 && code <= 0xff60) ||
-    (code >= 0xffe0 && code <= 0xffe6) ||
-    (code >= 0x20000 && code <= 0x3fffd)
-  );
-}
-
-export function textUnits(value: string): number {
-  let sum = 0;
-  for (const ch of value) sum += wide(ch.codePointAt(0) ?? 0) ? 1.1 : /[A-Z0-9]/.test(ch) ? 0.7 : 0.55;
-  return sum;
+export function textUnits(value: string, bold = false): number {
+  return uiUnits(value, bold);
 }
 
 export interface FormulaSize {
@@ -47,10 +33,10 @@ export function formulaSize(content: FormulaContent, steps: readonly StepFacts[]
   const ctx: Ctx = { measure: UNITS, facts };
   const sized = content.lines.map((line) => sizeLine(ctx, line));
   const math = mathColumn(sized, content.align).width / L;
-  const longestLabel = Math.max(0, ...[...facts.labels.values()].flat().map(textUnits));
+  const longestLabel = Math.max(0, ...[...facts.labels.values()].flat().map((value) => textUnits(value)));
   const labels = facts.labels.size > 0 ? longestLabel + EST.label : 0;
   const bar = content.lines.some((line) => facts.marked.has(line.id)) ? EST.markBar : 0;
-  const badge = Math.max(0, ...[...facts.badges.values()].map((values) => EST.badge + Math.max(...values.map(textUnits)) + EST.badge));
+  const badge = Math.max(0, ...[...facts.badges.values()].map((values) => EST.badge + Math.max(...values.map((value) => textUnits(value, true))) + EST.badge));
   const callout = facts.callouts ? EST.callout : 0;
   const longest = Math.max(0, ...options.titles.map((title) => [...title].length));
   let top = options.titles.length === 0 ? 0 : longest <= 60 ? EST.band : EST.bandLong;

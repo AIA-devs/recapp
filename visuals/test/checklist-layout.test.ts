@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { uiUnits } from "../src/core/text-units.js";
 import { overlapArea, type Rect } from "../src/layout/geometry.js";
 import { estimateMeasure } from "../src/render/measure.js";
 import { estimateChecklist, score } from "../src/templates/checklist/estimate.js";
@@ -27,18 +28,18 @@ function sized(size: { width: number; height: number }): [number, number] {
 describe("checklist: the size estimate of section 7, in label sizes", () => {
   it("checklist-order-emails: beside is drawn larger in 1280 by 720", () => {
     const estimate = estimateChecklist(model(example("checklist-order-emails")));
-    expect(Object.values(estimate.columns).map(round)).toEqual([28.25, 17.25, 25.5]);
-    expect(sized(estimate.beside)).toEqual([81.8, 40.2]);
-    expect(sized(estimate.below)).toEqual([53.9, 51.5]);
+    expect(Object.values(estimate.columns).map(round)).toEqual([30.6, 18.7, 28.1]);
+    expect(sized(estimate.beside)).toEqual([88.2, 40.2]);
+    expect(sized(estimate.below)).toEqual([57.7, 51.5]);
     expect(estimate.arrangement).toBe("beside");
-    expect(sized(estimate)).toEqual([81.8, 40.2]);
+    expect(sized(estimate)).toEqual([88.2, 40.2]);
   });
 
   it("checklist-dark-mode: a callout on an ask adds its margin, and below is drawn larger", () => {
     const estimate = estimateChecklist(model(example("checklist-dark-mode")));
-    expect(Object.values(estimate.columns).map(round)).toEqual([23.3, 22.2, 28.8]);
-    expect(sized(estimate.beside)).toEqual([101.7, 38.9]);
-    expect(sized(estimate.below)).toEqual([70.5, 48.9]);
+    expect(Object.values(estimate.columns).map(round)).toEqual([25.2, 24.65, 31.2]);
+    expect(sized(estimate.beside)).toEqual([108.45, 38.9]);
+    expect(sized(estimate.below)).toEqual([74.85, 48.9]);
     expect(estimate.arrangement).toBe("below");
   });
 
@@ -52,10 +53,10 @@ describe("checklist: the size estimate of section 7, in label sizes", () => {
       steps: [{ set: { w: { label: "A label of twenty ch" } } }],
     };
     const estimate = estimateChecklist(model(scene));
-    expect(round(estimate.items.get("a")?.width ?? 0)).toBe(round(0.55 * 20 + 2.4 + 1.1));
+    expect(round(estimate.items.get("a")?.width ?? 0)).toBe(round(uiUnits("x".repeat(20)) + 2.4 + 1.1));
     expect(estimate.items.get("b")?.lines).toBe(2);
-    expect(round(estimate.items.get("w")?.width ?? 0)).toBe(round(0.55 * 20 + 2.4));
-    expect(round(estimate.items.get("u")?.width ?? 0)).toBe(round(0.55 * "Unasked not asked".length + 2.4));
+    expect(round(estimate.items.get("w")?.width ?? 0)).toBe(round(uiUnits("A label of twenty ch", true) + 2.4));
+    expect(round(estimate.items.get("u")?.width ?? 0)).toBe(round(uiUnits("Unasked not asked", true) + 2.4));
     const askColumn = 1.3 + 2 * (1.3 * 2 + 1.2) + 1.2;
     expect(round(estimate.beside.height)).toBe(round(2.4 + 2.5 + askColumn));
     expect(round(estimate.beside.width)).toBe(round(2.4 + estimate.columns.ask + 6 + estimate.columns.work));
@@ -73,11 +74,11 @@ describe("checklist: the size estimate of section 7, in label sizes", () => {
       steps: [{}],
     };
     const estimate = estimateChecklist(model(scene));
-    const ask = 0.55 * 20 + 3.5;
-    const risk = 0.55 * 60 + 3.5;
+    const ask = uiUnits("x".repeat(20), true) + 3.5;
+    const risk = uiUnits("z".repeat(60)) + 3.5;
     expect(round(estimate.beside.width)).toBe(round(2.4 + ask + 2.4 + risk));
     expect(round(estimate.below.width)).toBe(round(2.4 + ask));
-    const lines = 1 + Math.ceil((0.55 * 60) / (ask - 3.5));
+    const lines = 1 + Math.ceil(uiUnits("z".repeat(60)) / (ask - 3.5));
     expect(round(estimate.below.height)).toBe(round(2.4 + 2.5 + (1.3 + 2.5) + 1.2 + 1.3 + (1.3 * lines + 1.2)));
   });
 

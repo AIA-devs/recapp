@@ -67,7 +67,7 @@ describe("graph-walk holding an anatomy and a formula in one scene", () => {
   it("every opened frame is estimated, whatever it holds", () => {
     const frames = openedFrames(engineOf(both()).model, engineOf(both()).machine);
     expect(frames.map((frame) => frame.id)).toEqual(["wbnb-x", "usdt-btcb"]);
-    expect(frames[0]).toEqual({ id: "wbnb-x", kind: "edge", width: 69.65, height: 45.2 });
+    expect(frames[0]).toEqual({ id: "wbnb-x", kind: "edge", width: 73.5, height: 45.2 });
   });
 
   it("the objects of either inside are selected as their template says, inside the open holder", () => {

@@ -19,8 +19,8 @@ const SCENES: [string, () => Json][] = [["local-fixes", () => example("branch-ma
 
 describe("branch-map: the size at \"all\" (section 7)", () => {
   it("the two examples give the table of the contract", () => {
-    expect(sizeOf(example("branch-map-local-fixes"))).toEqual({ width: 97.15, height: 23.6 });
-    expect(sizeOf(example("branch-map-open-branches"))).toEqual({ width: 99.6, height: 38.7 });
+    expect(sizeOf(example("branch-map-local-fixes"))).toEqual({ width: 103.1, height: 23.6 });
+    expect(sizeOf(example("branch-map-open-branches"))).toEqual({ width: 105.57, height: 38.7 });
   });
 
   it("the label column, the columns and the head column of the table", () => {
@@ -30,33 +30,36 @@ describe("branch-map: the size at \"all\" (section 7)", () => {
       return { label: layout.labelColumn / U, columns: layout.columns.reduce((sum, column) => sum + column.width, 0) / U, count: layout.columns.length, head: layout.headColumn / U, lanes: layout.lanes.map((lane) => lane.height / U) };
     };
     const a = parts("branch-map-local-fixes");
-    expect(a.label).toBeCloseTo(13.05, 9);
-    expect(a.columns).toBeCloseTo(60.5, 9);
+    expect(a.label).toBeCloseTo(13.7, 9);
+    expect(a.columns).toBeCloseTo(65, 9);
     expect(a.count).toBe(8);
-    expect(a.head).toBeCloseTo(11.4, 9);
+    expect(a.head).toBeCloseTo(12.2, 9);
     a.lanes.forEach((lane) => expect(lane).toBeCloseTo(7.0, 9));
     const b = parts("branch-map-open-branches");
-    expect(b.label).toBeCloseTo(12.85, 9);
-    expect(b.columns).toBeCloseTo(56.9, 9);
+    expect(b.label).toBeCloseTo(13.7, 9);
+    expect(b.columns).toBeCloseTo(60.87, 9);
     expect(b.count).toBe(7);
-    expect(b.head).toBeCloseTo(17.65, 9);
+    expect(b.head).toBeCloseTo(18.8, 9);
     b.lanes.forEach((lane) => expect(lane).toBeCloseTo(5.1, 9));
   });
 
-  it("the text constants of SPEC 3.9: 0.55, 0.7 for a capital or a digit, 0.6 mono, 1.1 wide", () => {
-    expect(textUnits("abc")).toBeCloseTo(1.65, 9);
+  it("the text constants of SPEC 3.9: 0.6, 0.65 semibold, 0.7 and 0.8 for a capital or a digit, 0.9 for a symbol, 0.61 mono, 1.25 wide", () => {
+    expect(textUnits("abc")).toBeCloseTo(1.8, 9);
+    expect(textUnits("abc", true)).toBeCloseTo(1.95, 9);
     expect(textUnits("AB1")).toBeCloseTo(2.1, 9);
-    expect(monoUnits("3fa91c2")).toBeCloseTo(4.2, 9);
-    expect(textUnits("漢字")).toBeCloseTo(2.2, 9);
+    expect(textUnits("AB1", true)).toBeCloseTo(2.4, 9);
+    expect(textUnits("a→b")).toBeCloseTo(2.1, 9);
+    expect(monoUnits("3fa91c2")).toBeCloseTo(4.27, 9);
+    expect(textUnits("漢字")).toBeCloseTo(2.5, 9);
   });
 
-  it("a column is 5.4 wide with a sha alone and about 10 with a label of 16 characters", () => {
+  it("a column is 5.47 wide with a sha alone and 10.8 with a label of 16 characters", () => {
     const sha = clone(bmScene());
     ((((sha["branches"] as Json[])[0] as Json)["commits"] as Json[])[0] as Json)["label"] = "x".repeat(16);
     const wide = computeBmLayout(engineOf(sha).model, engineOf(sha).states, SPEC_MEASURE);
-    expect(wide.columns[0]?.width).toBeCloseTo((16 * 0.55 + 1.2) * U, 9);
+    expect(wide.columns[0]?.width).toBeCloseTo((16 * 0.6 + 1.2) * U, 9);
     delete ((((sha["branches"] as Json[])[0] as Json)["commits"] as Json[])[0] as Json)["label"];
-    expect(computeBmLayout(engineOf(sha).model, engineOf(sha).states, SPEC_MEASURE).columns[0]?.width).toBeCloseTo(5.4 * U, 9);
+    expect(computeBmLayout(engineOf(sha).model, engineOf(sha).states, SPEC_MEASURE).columns[0]?.width).toBeCloseTo(5.47 * U, 9);
   });
 
   it("the band of the step title: 2.9 up to 60 characters, 4.5 over, 0 with no title", () => {

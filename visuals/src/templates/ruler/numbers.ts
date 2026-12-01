@@ -1,5 +1,5 @@
 import { numberText } from "../../core/words.js";
-import { isWide } from "../table/estimate.js";
+import { monoUnits, uiUnits } from "../../core/text-units.js";
 import { decimalText, decimalValue, durationDecimal, times, toDecimal, type Decimal } from "../timeline/numbers.js";
 import type { Subunit } from "./types.js";
 
@@ -109,19 +109,11 @@ export function tickCount(from: number, to: number, tick: number): number {
 export const RULER_UNITS = 60;
 export const LABEL_GAP = 0.6;
 
-const UPPER_OR_DIGIT = /^[\p{Lu}\p{Nd}]$/u;
-
-export function textUnits(text: string): number {
-  let sum = 0;
-  for (const ch of text) sum += isWide(ch.codePointAt(0) ?? 0) ? 1.1 : UPPER_OR_DIGIT.test(ch) ? 0.7 : 0.55;
-  return sum;
+export function textUnits(text: string, bold = false): number {
+  return uiUnits(text, bold);
 }
 
-export function monoUnits(text: string): number {
-  let sum = 0;
-  for (const ch of text) sum += isWide(ch.codePointAt(0) ?? 0) ? 1.1 : 0.6;
-  return sum;
-}
+export { monoUnits };
 
 function thinning(): Generator<number> {
   function* run(): Generator<number> {

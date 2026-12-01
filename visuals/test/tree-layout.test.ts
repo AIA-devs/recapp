@@ -31,50 +31,50 @@ function single(look: "list" | "tree", extra: Json = {}): Json {
 
 describe("tree: the size estimate of section 8.3, in label sizes, with the runtime padding", () => {
   it("the list look: a row is bar, padding, two glyph places, a gap, the label, the status column and padding", () => {
-    expect(sizeOf(single("list"))).toEqual([15.1, 8]);
+    expect(sizeOf(single("list"))).toEqual([15.3, 8]);
   });
 
   it("the list look: a sublabel adds a gap and its text; a badge adds its column; a callout adds the margin", () => {
-    expect(sizeOf(single("list", { sublabel: "xyz" }))).toEqual([17.85, 8]);
+    expect(sizeOf(single("list", { sublabel: "xyz" }))).toEqual([18.2, 8]);
     const badge = single("list");
     (badge["steps"] as Json[])[1] = { set: { a: { badge: "12345" } } };
-    expect(sizeOf(badge)).toEqual([round(15.1 + 0.5 + 2.75 + 1.5), 8]);
+    expect(sizeOf(badge)).toEqual([round(15.3 + 0.5 + 4 + 1.5), 8]);
     const callout = single("list");
     (callout["steps"] as Json[])[1] = { callout: [{ at: "a", text: "Look" }] };
-    expect(sizeOf(callout)).toEqual([round(15.1 + 28 * 0.55), 8]);
+    expect(sizeOf(callout)).toEqual([round(15.3 + 28 * 0.6), 8]);
   });
 
   it("the list look: each step of depth adds 1.5 to its row, and the list is as tall as its tallest step", () => {
     const scene: Json = { version: 1, template: "tree", title: "Deep", look: "list", nodes: [{ id: "a", label: "ab", children: [{ id: "b", label: "ab", children: [{ id: "c", label: "ab" }] }] }], steps: [{}, {}, {}, {}] };
-    expect(sizeOf(scene)).toEqual([round(15.1 + 3), 6 + 6]);
+    expect(sizeOf(scene)).toEqual([round(15.3 + 3), 6 + 6]);
     const folded: Json = { ...scene, nodes: [{ id: "a", label: "ab", collapsed: true, children: [{ id: "b", label: "ab" }, { id: "c", label: "ab" }] }], steps: [{}, { expand: ["a"] }, { collapse: ["a"] }, {}] };
-    expect(sizeOf(folded)).toEqual([round(15.1 + 1.5), 6 + 6]);
+    expect(sizeOf(folded)).toEqual([round(15.3 + 1.5), 6 + 6]);
   });
 
   it("the step title adds 2.9 up to 60 characters and 4.5 beyond", () => {
     const short = single("list");
     (short["steps"] as Json[])[0] = { title: "A short title" };
-    expect(sizeOf(short)).toEqual([15.1, 10.9]);
+    expect(sizeOf(short)).toEqual([15.3, 10.9]);
     const long = single("list");
     (long["steps"] as Json[])[0] = { title: "t".repeat(61) };
-    expect(sizeOf(long)).toEqual([15.1, 12.5]);
+    expect(sizeOf(long)).toEqual([15.3, 12.5]);
   });
 
   it("labels count with their longest text over all steps", () => {
     const scene = single("list");
     (scene["steps"] as Json[])[2] = { set: { a: { label: "abcdefghij" } } };
-    expect(sizeOf(scene)).toEqual([round(15.1 + 0.55 * 8), 8]);
+    expect(sizeOf(scene)).toEqual([round(15.3 + 0.65 * 8), 8]);
   });
 
   it("the tree look: a body is 1.1 + 0.5 + the text + 2.4 wide, and 1.3 + 2.4 tall, or 2.6 + 2.4 with a sublabel", () => {
-    expect(sizeOf(single("tree"))).toEqual([round(5.1 + 6.2), round(3.7 + 6)]);
-    expect(sizeOf(single("tree", { sublabel: "x" }))).toEqual([round(1.1 + 0.5 + 0.55 * 2 + 2.4 + 6.2), round(5 + 6)]);
+    expect(sizeOf(single("tree"))).toEqual([round(5.3 + 6.2), round(3.7 + 6)]);
+    expect(sizeOf(single("tree", { sublabel: "x" }))).toEqual([round(1.1 + 0.5 + 0.65 * 2 + 2.4 + 6.2), round(5 + 6)]);
   });
 
   it("the tree look: a callout slot adds 1.2 + 20 characters, and its height is each callout's lines times 1.3 plus 1.2", () => {
     const scene = single("tree");
     (scene["steps"] as Json[])[1] = { callout: [{ at: "a", text: "x".repeat(25) }] };
-    expect(sizeOf(scene)).toEqual([round(5.1 + 12.2 + 6.2), round(3.8 + 6)]);
+    expect(sizeOf(scene)).toEqual([round(5.3 + 13.2 + 6.2), round(3.8 + 6)]);
     const stacked = single("tree");
     (stacked["steps"] as Json[])[1] = { callout: [{ at: "a", text: "x".repeat(25) }, { at: "a", text: "y" }] };
     expect(sizeOf(stacked)[1]).toEqual(round(3.8 + 2.5 + 6));
@@ -89,16 +89,16 @@ describe("tree: the size estimate of section 8.3, in label sizes, with the runti
       nodes: [{ id: "r", label: "ab", children: [{ id: "a", label: "ab" }, { id: "b", label: "ab" }] }],
       steps: [{}, {}, {}, {}],
     };
-    expect(sizeOf(scene)).toEqual([round(5.1 + 1.2 + 5.1 + 6.2), round(3.7 + 2.4 + 3.7 + 6)]);
+    expect(sizeOf(scene)).toEqual([round(5.3 + 1.2 + 5.3 + 6.2), round(3.7 + 2.4 + 3.7 + 6)]);
     const badged: Json = { ...scene, steps: [{}, { set: { a: { badge: "12345678" } } }, {}, {}] };
-    expect(sizeOf(badged)[0]).toEqual(round(5.1 + (1.5 + 0.55 * 8) / 2 + 5.1 + 6.2));
+    expect(sizeOf(badged)[0]).toEqual(round(5.3 + (1.5 + 0.8 * 8) / 2 + 5.3 + 6.2));
     const roots: Json = { ...scene, nodes: [{ id: "r", label: "ab" }, { id: "s", label: "ab" }] };
-    expect(sizeOf(roots)).toEqual([round(5.1 + 1.2 + 5.1 + 6.2), round(3.7 + 6)]);
+    expect(sizeOf(roots)).toEqual([round(5.3 + 1.2 + 5.3 + 6.2), round(3.7 + 6)]);
   });
 
   it("the examples are inside the budget", () => {
-    expect(sizeOf(example("tree-refund-files"))).toEqual([61.35, 32.9]);
-    expect(sizeOf(example("tree-orders-call-tree"))).toEqual([87.9, 36.1]);
+    expect(sizeOf(example("tree-refund-files"))).toEqual([67.75, 32.9]);
+    expect(sizeOf(example("tree-orders-call-tree"))).toEqual([101.8, 36.1]);
   });
 
   it("a list of 27 rows passes the height budget with no step title, and one of 25 with a step title; one row more does not", () => {
@@ -138,8 +138,8 @@ describe("tree: the size estimate of section 8.3, in label sizes, with the runti
       nodes: [{ id: "r", label: "ab", children: [{ id: "a", label: "ab" }, { id: "b", label: "ab" }, { id: "c", label: "ab" }] }],
       steps: [{}, { callout: [{ at: "r", text: "x" }] }, {}, {}],
     };
-    const body = 1.1 + 0.5 + 0.55 * 2 + 2.4;
-    const slot = 1.2 + 11;
+    const body = 1.1 + 0.5 + 0.65 * 2 + 2.4;
+    const slot = 1.2 + 12;
     const kids = 3 * body + 2 * 1.2;
     const lastCentre = kids - body / 2;
     const left = lastCentre + 0.3 - body - 1.2;

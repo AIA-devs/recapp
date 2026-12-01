@@ -19,38 +19,42 @@ function sizeOf(input: Json): { width: number; height: number } {
 
 describe("anatomy: the size at \"all\" (section 8)", () => {
   it("the two examples give the table of the contract", () => {
-    expect(sizeOf(poolScene())).toEqual({ width: 68.1, height: 42.7 });
-    expect(sizeOf(invoiceScene())).toEqual({ width: 100.5, height: 39.8 });
+    expect(sizeOf(poolScene())).toEqual({ width: 72.1, height: 42.7 });
+    expect(sizeOf(invoiceScene())).toEqual({ width: 103.76, height: 39.8 });
   });
 
-  it("the pieces of the pool: two parts of 13.55 (F 3.0), a card of 30.7 by 33.8, a ghost column of 14.6, a callout margin of 16.6", () => {
+  it("the pieces of the pool: two parts of 15.05 (F 3.05), a card of 33.7 by 33.8, a ghost column of 15.6, a callout margin of 16.6", () => {
     const scene = sceneOf(poolScene());
     const sk = insideEstimate(scene, scene.steps);
-    expect(sk.part?.w).toBeCloseTo(13.55, 5);
-    expect(sk.part?.figure).toBeCloseTo(3.0, 5);
-    expect(sk.card.w).toBeCloseTo(30.7, 5);
+    expect(sk.part?.w).toBeCloseTo(15.05, 5);
+    expect(sk.part?.figure).toBeCloseTo(3.05, 5);
+    expect(sk.card.w).toBeCloseTo(33.7, 5);
     expect(sk.card.h).toBeCloseTo(33.8, 5);
-    expect(sk.ghostColumn?.w).toBeCloseTo(14.6, 5);
+    expect(sk.ghostColumn?.w).toBeCloseTo(15.6, 5);
     expect(sk.margin).toBe(16.6);
   });
 
-  it("the pieces of the invoice: three parts of 24.6, F 14.4 with the struck old text, a card of 78.6, a ghost column of 15.7, no margin", () => {
+  it("the pieces of the invoice: three parts of 25.32, F 14.62 with the struck old text, a card of 80.76, a ghost column of 16.8, no margin", () => {
     const scene = sceneOf(invoiceScene());
     const sk = insideEstimate(scene, scene.steps);
-    expect(sk.part?.w).toBeCloseTo(24.6, 5);
-    expect(sk.part?.figure).toBeCloseTo(14.4, 5);
-    expect(sk.card.w).toBeCloseTo(78.6, 5);
-    expect(sk.ghostColumn?.w).toBeCloseTo(15.7, 5);
+    expect(sk.part?.w).toBeCloseTo(25.32, 5);
+    expect(sk.part?.figure).toBeCloseTo(14.62, 5);
+    expect(sk.card.w).toBeCloseTo(80.76, 5);
+    expect(sk.ghostColumn?.w).toBeCloseTo(16.8, 5);
     expect(sk.margin).toBe(0);
   });
 
-  it("the text constants: 0.55, 0.7 for an uppercase letter or a digit, 0.6 mono, 1.1 wide, math at 1.25 and scripts at 0.9", () => {
-    expect(ESTIMATE_METRICS.text("abc")).toBeCloseTo(1.65, 5);
-    expect(ESTIMATE_METRICS.text("AB1")).toBeCloseTo(2.1, 5);
-    expect(ESTIMATE_METRICS.mono("$1.00")).toBeCloseTo(3, 5);
-    expect(ESTIMATE_METRICS.text("漢字")).toBeCloseTo(2.2, 5);
-    expect(ESTIMATE_METRICS.math("ab", "math")).toBeCloseTo(1.25 * 1.1, 5);
-    expect(ESTIMATE_METRICS.math("ab", "script")).toBeCloseTo(0.9 * 1.1, 5);
+  it("the text constants of SPEC 3.9: 0.6 regular and 0.65 semibold, 0.7 and 0.8 for an uppercase letter or a digit, 0.9 for a symbol, 0.61 mono, 1.25 wide, math at 1.25 and scripts at 0.9", () => {
+    expect(ESTIMATE_METRICS.text("abc", "sublabel")).toBeCloseTo(1.8, 5);
+    expect(ESTIMATE_METRICS.text("abc")).toBeCloseTo(1.95, 5);
+    expect(ESTIMATE_METRICS.text("AB1", "sublabel")).toBeCloseTo(2.1, 5);
+    expect(ESTIMATE_METRICS.text("AB1", "badge")).toBeCloseTo(2.4, 5);
+    expect(ESTIMATE_METRICS.text("a×b", "sublabel")).toBeCloseTo(2.1, 5);
+    expect(ESTIMATE_METRICS.mono("$1.00")).toBeCloseTo(3.05, 5);
+    expect(ESTIMATE_METRICS.text("漢字")).toBeCloseTo(2.5, 5);
+    expect(ESTIMATE_METRICS.math("ab", "math")).toBeCloseTo(1.25 * 1.2, 5);
+    expect(ESTIMATE_METRICS.math("ab", "mathResult")).toBeCloseTo(1.25 * 1.3, 5);
+    expect(ESTIMATE_METRICS.math("ab", "script")).toBeCloseTo(0.9 * 1.2, 5);
   });
 
   it("the step title band: 0 without a title, 2.9 up to 60 characters, 4.5 over, and 2.9 for an illustrative scene", () => {

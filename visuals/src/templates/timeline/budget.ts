@@ -69,7 +69,7 @@ export function labelColumnUnits(model: TimelineModel): number {
   let most = 0;
   for (const lane of model.lanes) {
     const badge = model.longest(lane, "badge");
-    const label = textUnits(model.longest(lane, "label") ?? "", "semibold") + (badge !== null ? textUnits(` ${badge}`, "ui") : 0);
+    const label = textUnits(model.longest(lane, "label") ?? "", "semibold") + (badge !== null ? textUnits(` ${badge}`, "semibold") : 0);
     most = Math.max(most, label, textUnits(model.longest(lane, "sublabel") ?? "", "ui"));
   }
   return most;

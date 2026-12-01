@@ -1,5 +1,6 @@
 import type { Rect } from "../../core/template.js";
 import type { Measure } from "../../core/template.js";
+import { monoUnits, uiUnits } from "../../core/text-units.js";
 import { TEXT, type TextStyle } from "../../render/fonts.js";
 import { CHART_TEXT } from "../chart/layout.js";
 import type { Axis } from "../chart/numbers.js";
@@ -60,34 +61,17 @@ export interface Metrics {
   big(value: string): number;
 }
 
-function wide(code: number): boolean {
-  return (
-    (code >= 0x1100 && code <= 0x115f) ||
-    (code >= 0x2e80 && code <= 0xa4cf) ||
-    (code >= 0xac00 && code <= 0xd7a3) ||
-    (code >= 0xf900 && code <= 0xfaff) ||
-    (code >= 0xfe30 && code <= 0xfe6f) ||
-    (code >= 0xff00 && code <= 0xff60) ||
-    (code >= 0xffe0 && code <= 0xffe6) ||
-    (code >= 0x20000 && code <= 0x3fffd)
-  );
-}
-
-export function specText(value: string): number {
-  let sum = 0;
-  for (const ch of value) sum += wide(ch.codePointAt(0) ?? 0) ? 1.1 : /[A-Z0-9]/.test(ch) ? 0.7 : 0.55;
-  return sum;
+export function specText(value: string, bold = false): number {
+  return uiUnits(value, bold);
 }
 
 export function specMono(value: string): number {
-  let sum = 0;
-  for (const ch of value) sum += wide(ch.codePointAt(0) ?? 0) ? 1.1 : 0.6;
-  return sum;
+  return monoUnits(value);
 }
 
 export const ESTIMATE: Metrics = {
-  text: (value, style) => (style.family === "mono" ? specMono(value) : specText(value)) * L,
-  big: (value) => 2 * specText(value) * L,
+  text: (value, style) => (style.family === "mono" ? specMono(value) : specText(value, style.weight >= 600)) * L,
+  big: (value) => 2 * specText(value, RANGE_TEXT.big.weight >= 600) * L,
 };
 
 export function realMetrics(measure: Measure): Metrics {
